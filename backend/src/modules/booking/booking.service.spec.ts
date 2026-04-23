@@ -1,0 +1,46 @@
+import { Test } from '@nestjs/testing';
+import { ConfigModule } from '@nestjs/config';
+import { AppStore } from '../../store/app.store';
+import { NotificationService } from '../notification/notification.service';
+import { BookingService } from './booking.service';
+
+describe('BookingService', () => {
+  let store: AppStore;
+  let service: BookingService;
+
+  beforeEach(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ isGlobal: true })],
+      providers: [AppStore, NotificationService, BookingService],
+    }).compile();
+
+    store = moduleRef.get(AppStore);
+    service = moduleRef.get(BookingService);
+  });
+
+  it('creates an order, stops, and history', () => {
+    const member = store.listProfiles().find((profile) => profile.role === 'member')!;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const nextDay = new Date();
+    nextDay.setDate(nextDay.getDate() + 2);
+
+    const result = service.createBooking(member, {
+      pickupAddress: 'Pickup',
+      pickupLat: 14.1,
+      pickupLng: 121.1,
+      dropoffAddress: 'Dropoff',
+      dropoffLat: 14.5,
+      dropoffLng: 121.0,
+      recipientName: 'Receiver',
+      recipientContact: '09170000099',
+      preferredPickupDate: tomorrow.toISOString(),
+      preferredDeliveryDate: nextDay.toISOString(),
+      itemDescription: 'Documents',
+    });
+
+    expect(result.referenceCode).toContain('RE-');
+    expect(store.listStops().filter((stop) => stop.orderId == result.id)).toHaveLength(2);
+    expect(store.listOrderHistory(result.id).at(-1)?.toStatus).toBe('confirmed');
+  });
+});

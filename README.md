@@ -1,0 +1,54 @@
+# Renier Express
+
+Renier Express is a delivery operations platform for three core roles: admin, member, and rider. This repository now contains the first working monorepo baseline for the Capstone MVP kickoff sprint.
+
+## Workspace Layout
+
+- `backend/`: NestJS API, Python optimization scripts, Supabase-ready SQL artifacts
+- `mobile/`: Flutter mobile shell for admin, member, and rider flows
+- `Context Files/`: source project documentation used to derive the implementation
+
+## Local Setup
+
+### Backend
+
+1. Copy `backend/.env.example` to `backend/.env`
+2. Install dependencies:
+   `cd backend && npm install`
+3. Start the API:
+   `npm run start:dev`
+
+### Python
+
+1. Create a virtual environment in `backend/python/venv`
+2. Install:
+   `pip install -r backend/python/requirements.txt`
+
+### Mobile
+
+1. Copy `mobile/.env.example` to `mobile/.env`
+2. Install dependencies:
+   `cd mobile && flutter pub get`
+3. Start the app:
+   `flutter run`
+
+## Service Ownership
+
+- `Auth/User`: registration, login, approval queue, role routing
+- `Booking/Address/AI`: booking lifecycle foundation and capacity checks
+- `Batch/Route/Python`: clustering and route optimization thin slice
+- `Status/POD/Notification`: rider execution flow and delivery completion
+- `Flutter`: role-based mobile shells aligned to the API contracts
+
+## Working Agreements
+
+- Branch naming: `feature/<area>`, `fix/<area>`, `docs/<area>`
+- PRs should include: summary, screenshots if UI changed, test notes, known gaps
+- Backend works API-first. Controllers and DTOs are the contract of record.
+- Supabase SQL is committed alongside application code so the runtime and schema stay aligned.
+
+## Current Defaults
+
+- The backend uses an in-memory store for local thin-slice execution when live service credentials are not yet configured.
+- Supabase-ready schema and RLS scripts are included under `backend/supabase/`.
+- Python clustering and optimization run locally via subprocesses from NestJS.

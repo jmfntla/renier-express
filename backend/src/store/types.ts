@@ -1,0 +1,183 @@
+export type UserRole = 'admin' | 'member' | 'rider';
+export type RegistrationStatus = 'pending' | 'approved' | 'rejected';
+export type OrderStatus =
+  | 'order_placed'
+  | 'confirmed'
+  | 'batched'
+  | 'assigned'
+  | 'picked_up'
+  | 'in_transit'
+  | 'arrived_at_hub'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'failed_attempt'
+  | 'rescheduled'
+  | 'returned_to_sender'
+  | 'cancelled';
+export type StopType = 'pickup' | 'delivery';
+export type TimeWindow = 'morning' | 'afternoon' | 'evening';
+export type HubId = 'bulacan' | 'makati';
+export type PaymentStatus = 'paid' | 'unpaid';
+
+export interface Session {
+  token: string;
+  profileId: string;
+}
+
+export interface Profile {
+  id: string;
+  authId: string;
+  role: UserRole;
+  fullName: string;
+  contactNumber: string;
+  email: string;
+  password: string;
+  registrationStatus: RegistrationStatus;
+  dcphIdPhotoUrl?: string;
+  rejectionReason?: string;
+  inviteLinkId?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Address {
+  id: string;
+  profileId: string;
+  label: string;
+  formattedAddress: string;
+  latitude: number;
+  longitude: number;
+  placeId?: string;
+  notes?: string;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+export interface InviteLink {
+  id: string;
+  createdBy: string;
+  token: string;
+  expiresAt: string;
+  usedBy?: string;
+  usedAt?: string;
+  createdAt: string;
+}
+
+export interface RiderProfile {
+  id: string;
+  profileId: string;
+  coverageZone: string[];
+  isAvailable: boolean;
+  vehiclePlate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Order {
+  id: string;
+  referenceCode: string;
+  senderId: string;
+  recipientId?: string;
+  recipientName: string;
+  recipientContact: string;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropoffAddress: string;
+  dropoffLatitude: number;
+  dropoffLongitude: number;
+  preferredPickupDate: string;
+  preferredDeliveryDate: string;
+  timeWindowPreference?: TimeWindow;
+  itemDescription: string;
+  itemPhotoUrl?: string;
+  assignedHub: HubId;
+  currentStatus: OrderStatus;
+  failedAttemptCount: number;
+  paymentStatus?: PaymentStatus;
+  createdAt: string;
+  updatedAt: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
+  cancellationReason?: string;
+}
+
+export interface OrderStatusHistory {
+  id: string;
+  orderId: string;
+  fromStatus?: OrderStatus;
+  toStatus: OrderStatus;
+  changedBy?: string;
+  remarks?: string;
+  createdAt: string;
+}
+
+export interface Stop {
+  id: string;
+  orderId: string;
+  type: StopType;
+  scheduledDate: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  contactName: string;
+  contactNumber: string;
+  batchId?: string;
+  routeSequenceIndex?: number;
+  assignedHub: HubId;
+  isCompleted: boolean;
+  completedAt?: string;
+  riderRemarks?: string;
+  timeWindowPreference?: TimeWindow;
+  isPriority: boolean;
+  createdAt: string;
+}
+
+export interface Batch {
+  id: string;
+  batchDate: string;
+  assignedHub: HubId;
+  assignedRiderId?: string;
+  clusterLabel: number;
+  isManuallyCreated: boolean;
+  isConfirmed: boolean;
+  isRouteOptimized: boolean;
+  stopCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProofOfDelivery {
+  id: string;
+  orderId: string;
+  stopId: string;
+  riderId: string;
+  photoUrl: string;
+  signatureUrl: string;
+  remarks?: string;
+  paymentStatus: PaymentStatus;
+  capturedAt: string;
+  latitude?: number;
+  longitude?: number;
+  createdAt: string;
+}
+
+export interface NotificationRecord {
+  id: string;
+  recipientId: string;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  isRead: boolean;
+  isPersistentAlert: boolean;
+  createdAt: string;
+}
+
+export interface AiTrainingData {
+  id: string;
+  orderId: string;
+  bookingDate: string;
+  bookingCountForDate: number;
+  createdAt: string;
+}

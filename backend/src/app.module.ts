@@ -1,0 +1,39 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { AuthModule } from './modules/auth/auth.module';
+import { UserModule } from './modules/user/user.module';
+import { AddressModule } from './modules/address/address.module';
+import { BookingModule } from './modules/booking/booking.module';
+import { BatchModule } from './modules/batch/batch.module';
+import { RouteModule } from './modules/route/route.module';
+import { StatusModule } from './modules/status/status.module';
+import { PodModule } from './modules/pod/pod.module';
+import { NotificationModule } from './modules/notification/notification.module';
+import { AiModule } from './modules/ai/ai.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { StoreModule } from './store/store.module';
+import { SupabaseModule } from './supabase/supabase.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    StoreModule,
+    SupabaseModule,
+    NotificationModule,
+    AuthModule,
+    UserModule,
+    AddressModule,
+    BookingModule,
+    BatchModule,
+    RouteModule,
+    StatusModule,
+    PodModule,
+    AiModule,
+    AnalyticsModule,
+  ],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule {}
