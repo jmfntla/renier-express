@@ -1,37 +1,143 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'design_tokens.dart';
+
 ThemeData buildAppTheme() {
-  const seed = Color(0xFFB42318);
+  final base = ThemeData(useMaterial3: true);
+  final body = GoogleFonts.beVietnamProTextTheme(base.textTheme);
+  final headings = GoogleFonts.plusJakartaSansTextTheme(body);
 
   return ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: seed,
-      primary: seed,
-      surface: const Color(0xFFF8F4EE),
+    useMaterial3: true,
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          primary: AppColors.primary,
+          secondary: AppColors.teal,
+          error: AppColors.primaryPressed,
+          surface: AppColors.surface,
+        ).copyWith(
+          onPrimary: Colors.white,
+          onSecondary: Colors.white,
+          onSurface: AppColors.textPrimary,
+        ),
+    scaffoldBackgroundColor: AppColors.background,
+    canvasColor: AppColors.surface,
+    textTheme: headings.copyWith(
+      headlineLarge: headings.headlineLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        color: AppColors.textPrimary,
+      ),
+      headlineMedium: headings.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      ),
+      headlineSmall: headings.headlineSmall?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      ),
+      titleLarge: headings.titleLarge?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      ),
+      titleMedium: headings.titleMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: AppColors.textPrimary,
+      ),
+      bodyLarge: body.bodyLarge?.copyWith(color: AppColors.textPrimary),
+      bodyMedium: body.bodyMedium?.copyWith(color: AppColors.textPrimary),
+      bodySmall: body.bodySmall?.copyWith(color: AppColors.textSecondary),
+      labelLarge: GoogleFonts.plusJakartaSans(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: Colors.white,
+      ),
+      labelMedium: body.labelMedium?.copyWith(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w600,
+      ),
+      labelSmall: body.labelSmall?.copyWith(
+        color: AppColors.textSecondary,
+        fontWeight: FontWeight.w600,
+      ),
     ),
-    scaffoldBackgroundColor: const Color(0xFFF7F2EA),
-    textTheme: GoogleFonts.dmSansTextTheme(),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
-      foregroundColor: Color(0xFF1F1A17),
+      foregroundColor: AppColors.textPrimary,
       elevation: 0,
     ),
-    inputDecorationTheme: const InputDecorationTheme(
+    dividerColor: AppColors.border,
+    inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
+      fillColor: AppColors.surface,
+      labelStyle: body.bodyMedium?.copyWith(color: AppColors.textSecondary),
+      hintStyle: body.bodyMedium?.copyWith(color: AppColors.textTertiary),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: BorderRadius.all(AppRadii.sm),
+        borderSide: BorderSide(color: AppColors.borderStrong),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: BorderRadius.all(AppRadii.sm),
+        borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderRadius: BorderRadius.all(AppRadii.sm),
+        borderSide: BorderSide(color: AppColors.primaryPressed, width: 1.5),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderRadius: BorderRadius.all(AppRadii.sm),
+        borderSide: BorderSide(color: AppColors.primaryPressed, width: 1.5),
       ),
     ),
     cardTheme: const CardThemeData(
-      color: Colors.white,
+      color: AppColors.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(24)),
+        borderRadius: BorderRadius.all(AppRadii.md),
       ),
     ),
-    useMaterial3: true,
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(52),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(AppRadii.sm),
+        ),
+        textStyle: GoogleFonts.plusJakartaSans(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.primary, width: 1.5),
+        minimumSize: const Size.fromHeight(48),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(AppRadii.sm),
+        ),
+        textStyle: GoogleFonts.plusJakartaSans(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        textStyle: body.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.textPrimary,
+      contentTextStyle: body.bodyMedium?.copyWith(color: Colors.white),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
   );
 }

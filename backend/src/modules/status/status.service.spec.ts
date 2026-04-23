@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
+import { NotificationService } from '../notification/notification.service';
 import { StatusService } from './status.service';
 
 describe('StatusService', () => {
@@ -8,7 +9,7 @@ describe('StatusService', () => {
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      providers: [AppStore, StatusService],
+      providers: [AppStore, NotificationService, StatusService],
     }).compile();
 
     store = moduleRef.get(AppStore);
@@ -66,5 +67,6 @@ describe('StatusService', () => {
     const updated = service.update(order.id, rider, { toStatus: 'failed_attempt' });
     expect(updated.currentStatus).toBe('failed_attempt');
     expect(updated.failedAttemptCount).toBe(1);
+    expect(store.listNotifications(member.id).at(-1)?.title).toBe('Delivery attempt failed');
   });
 });

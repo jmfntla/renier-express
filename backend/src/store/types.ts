@@ -33,7 +33,7 @@ export interface Profile {
   email: string;
   password: string;
   registrationStatus: RegistrationStatus;
-  dcphIdPhotoUrl?: string;
+  dcphIdPhotoPath?: string;
   rejectionReason?: string;
   inviteLinkId?: string;
   isActive: boolean;
@@ -91,7 +91,7 @@ export interface Order {
   preferredDeliveryDate: string;
   timeWindowPreference?: TimeWindow;
   itemDescription: string;
-  itemPhotoUrl?: string;
+  itemPhotoPath?: string;
   assignedHub: HubId;
   currentStatus: OrderStatus;
   failedAttemptCount: number;
@@ -153,8 +153,8 @@ export interface ProofOfDelivery {
   orderId: string;
   stopId: string;
   riderId: string;
-  photoUrl: string;
-  signatureUrl: string;
+  photoPath: string;
+  signaturePath: string;
   remarks?: string;
   paymentStatus: PaymentStatus;
   capturedAt: string;

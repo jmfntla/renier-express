@@ -53,6 +53,14 @@ class BackendRepository {
         .toList();
   }
 
+  Future<BookingDetail> bookingDetail(String accessToken, String bookingId) async {
+    final response =
+        await _apiClient.get('/bookings/$bookingId', accessToken: accessToken)
+            as Map<String, dynamic>;
+
+    return BookingDetail.fromJson(response);
+  }
+
   Future<BookingSummary> createBooking(
     String accessToken,
     CreateBookingInput input,
@@ -66,6 +74,10 @@ class BackendRepository {
             as Map<String, dynamic>;
 
     return BookingSummary.fromJson(response);
+  }
+
+  Future<void> cancelBooking(String accessToken, String bookingId) async {
+    await _apiClient.patch('/bookings/$bookingId/cancel', accessToken: accessToken);
   }
 
   Future<List<PendingMember>> pendingMembers(String accessToken) async {
@@ -138,5 +150,89 @@ class BackendRepository {
 
     routeStops.sort((a, b) => a.sequence.compareTo(b.sequence));
     return routeStops;
+  }
+
+  Future<List<NotificationItem>> notifications(String accessToken) async {
+    final response =
+        await _apiClient.get('/notifications', accessToken: accessToken)
+            as List<dynamic>;
+
+    return response
+        .map((item) => NotificationItem.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> markNotificationRead(String accessToken, String notificationId) async {
+    await _apiClient.patch(
+      '/notifications/$notificationId/read',
+      accessToken: accessToken,
+    );
+  }
+
+  Future<AdminDashboardSummary> adminDashboard(String accessToken) async {
+    final response =
+        await _apiClient.get(
+              '/admin/analytics/dashboard',
+              accessToken: accessToken,
+            )
+            as Map<String, dynamic>;
+
+    return AdminDashboardSummary.fromJson(response);
+  }
+
+  Future<AiStatusSummary> aiStatus(String accessToken) async {
+    final response =
+        await _apiClient.get('/admin/ai/status', accessToken: accessToken)
+            as Map<String, dynamic>;
+
+    return AiStatusSummary.fromJson(response);
+  }
+
+  Future<CapacitySummary> capacity(String accessToken, DateTime date) async {
+    final response =
+        await _apiClient.get(
+              '/ai/capacity/${date.toIso8601String().split('T').first}',
+              accessToken: accessToken,
+            )
+            as Map<String, dynamic>;
+
+    return CapacitySummary.fromJson(response);
+  }
+
+  Future<void> updateOrderStatus(
+    String accessToken,
+    String orderId, {
+    required String toStatus,
+    String? remarks,
+  }) async {
+    await _apiClient.patch(
+      '/orders/$orderId/status',
+      accessToken: accessToken,
+      data: {
+        'toStatus': toStatus,
+        if (remarks != null && remarks.trim().isNotEmpty) 'remarks': remarks.trim(),
+      },
+    );
+  }
+
+  Future<void> submitPod(
+    String accessToken,
+    String orderId, {
+    required String stopId,
+    required String paymentStatus,
+    String? remarks,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _apiClient.post(
+      '/orders/$orderId/pod',
+      accessToken: accessToken,
+      data: {
+        'stopId': stopId,
+        'photoPath': 'pod-photos/$orderId/$now.jpg',
+        'signaturePath': 'signatures/$orderId/$now.png',
+        'paymentStatus': paymentStatus,
+        if (remarks != null && remarks.trim().isNotEmpty) 'remarks': remarks.trim(),
+      },
+    );
   }
 }

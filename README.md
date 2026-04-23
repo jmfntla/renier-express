@@ -32,6 +32,23 @@ Renier Express is a delivery operations platform for three core roles: admin, me
 3. Start the app:
    `flutter run`
 
+### Start Both Together
+
+From the repo root on Windows PowerShell, you can launch both processes with:
+
+`.\start-local.ps1`
+
+What it does:
+
+- creates `backend/.env` and `mobile/.env` from the example files if they are missing
+- installs backend dependencies if `backend/node_modules` is missing
+- starts the NestJS API in a separate PowerShell window
+- runs `flutter pub get` and then `flutter run` in the current terminal
+
+Optional device selection:
+
+`.\start-local.ps1 -Device emulator-5554`
+
 ## Service Ownership
 
 - `Auth/User`: registration, login, approval queue, role routing

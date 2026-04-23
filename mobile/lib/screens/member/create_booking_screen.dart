@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
 
 class CreateBookingScreen extends ConsumerStatefulWidget {
   const CreateBookingScreen({super.key});
@@ -15,272 +18,385 @@ class CreateBookingScreen extends ConsumerStatefulWidget {
 class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _formKey = GlobalKey<FormState>();
   final _pickupAddressController = TextEditingController(
-    text: 'Muntinlupa City',
+    text: '123 Quezon Ave, QC - Home',
   );
   final _pickupLatController = TextEditingController(text: '14.4081');
   final _pickupLngController = TextEditingController(text: '121.0415');
-  final _dropoffAddressController = TextEditingController(
-    text: 'Paranaque City',
-  );
+  final _dropoffAddressController = TextEditingController();
   final _dropoffLatController = TextEditingController(text: '14.4793');
   final _dropoffLngController = TextEditingController(text: '121.0198');
-  final _recipientNameController = TextEditingController(text: 'Ana Cruz');
-  final _recipientContactController = TextEditingController(
-    text: '09170000123',
-  );
-  final _itemDescriptionController = TextEditingController(
-    text: 'Documents and small parcel',
-  );
-  DateTime _pickupDate = DateTime.now().add(const Duration(days: 1));
-  DateTime _deliveryDate = DateTime.now().add(const Duration(days: 2));
+  final _recipientNameController = TextEditingController();
+  final _recipientContactController = TextEditingController();
+  final _itemDescriptionController = TextEditingController();
+
+  late DateTime _pickupDate;
+  late DateTime _deliveryDate;
   TimeWindowPreference? _timeWindowPreference = TimeWindowPreference.morning;
   bool _isSubmitting = false;
+  bool _isLoadingCapacity = false;
+  CapacitySummary? _capacity;
+  String? _capacityError;
 
-  Future<void> _pickDate({
-    required DateTime initialDate,
-    required ValueChanged<DateTime> onSelected,
-  }) async {
-    final pickedDate = await showDatePicker(
+  @override
+  void initState() {
+    super.initState();
+    _pickupDate = DateTime.now().add(const Duration(days: 1));
+    _deliveryDate = DateTime.now().add(const Duration(days: 2));
+    _loadCapacity();
+  }
+
+  @override
+  void dispose() {
+    _pickupAddressController.dispose();
+    _pickupLatController.dispose();
+    _pickupLngController.dispose();
+    _dropoffAddressController.dispose();
+    _dropoffLatController.dispose();
+    _dropoffLngController.dispose();
+    _recipientNameController.dispose();
+    _recipientContactController.dispose();
+    _itemDescriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCapacity() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    setState(() {
+      _isLoadingCapacity = true;
+      _capacityError = null;
+    });
+
+    try {
+      final result = await ref
+          .read(backendRepositoryProvider)
+          .capacity(token, _deliveryDate);
+      if (mounted) {
+        setState(() => _capacity = result);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _capacityError = error.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingCapacity = false);
+      }
+    }
+  }
+
+  Future<void> _pickPickupDate() async {
+    final picked = await showDatePicker(
       context: context,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      initialDate: initialDate,
+      initialDate: _pickupDate,
+      firstDate: DateTime.now().add(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 90)),
     );
+    if (picked == null) {
+      return;
+    }
 
-    if (pickedDate != null) {
-      onSelected(pickedDate);
+    setState(() {
+      _pickupDate = picked;
+      if (_deliveryDate.isBefore(_pickupDate)) {
+        _deliveryDate = _pickupDate.add(const Duration(days: 1));
+      }
+    });
+    await _loadCapacity();
+  }
+
+  Future<void> _pickDeliveryDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _deliveryDate,
+      firstDate: _pickupDate,
+      lastDate: DateTime.now().add(const Duration(days: 90)),
+    );
+    if (picked == null) {
+      return;
+    }
+
+    setState(() => _deliveryDate = picked);
+    await _loadCapacity();
+  }
+
+  Future<void> _submit() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final session = ref.read(sessionProvider);
+    final token = session?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .createBooking(
+            token,
+            CreateBookingInput(
+              pickupAddress: _pickupAddressController.text,
+              pickupLat: double.parse(_pickupLatController.text),
+              pickupLng: double.parse(_pickupLngController.text),
+              dropoffAddress: _dropoffAddressController.text,
+              dropoffLat: double.parse(_dropoffLatController.text),
+              dropoffLng: double.parse(_dropoffLngController.text),
+              recipientName: _recipientNameController.text,
+              recipientContact: _recipientContactController.text,
+              preferredPickupDate: _pickupDate,
+              preferredDeliveryDate: _deliveryDate,
+              itemDescription: _itemDescriptionController.text,
+              timeWindowPreference: _timeWindowPreference,
+            ),
+          );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Booking created successfully.')),
+      );
+      navigator.pop();
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Create Booking')),
-      body: Form(
+    final session = ref.watch(sessionProvider);
+
+    return AppShell(
+      child: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.zero,
           children: [
-            TextFormField(
-              controller: _pickupAddressController,
-              decoration: const InputDecoration(labelText: 'Pickup address'),
-              validator: (value) => value == null || value.isEmpty
-                  ? 'Pickup address is required'
-                  : null,
+            CenteredTitleBar(
+              title: 'New Booking',
+              leading: IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
+              trailing: Text(
+                '1 of 3',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _pickupLatController,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Center(child: _ProgressDots()),
+                  const SizedBox(height: 22),
+                  Text(
+                    'Pickup Details',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Pickup Address',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  _AddressField(
+                    controller: _pickupAddressController,
+                    icon: Icons.location_on_outlined,
+                    validator: _requiredText('Pickup address is required'),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${session?.fullName ?? 'Member User'} • ${session?.email ?? 'No email'}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'This is your registered contact info',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Divider(height: 1),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Delivery Details',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Recipient Name',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _recipientNameController,
+                    validator: _requiredText('Recipient name is required'),
                     decoration: const InputDecoration(
-                      labelText: 'Pickup latitude',
+                      hintText: 'Recipient\'s full name',
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    validator: _validateNumber,
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _pickupLngController,
+                  const SizedBox(height: 6),
+                  Text(
+                    'Current Sprint 1 flow accepts free-text recipient details.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Recipient Phone',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _recipientContactController,
+                    keyboardType: TextInputType.phone,
+                    validator: _requiredText('Recipient contact is required'),
                     decoration: const InputDecoration(
-                      labelText: 'Pickup longitude',
+                      hintText: '+63 9XX XXX XXXX',
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    validator: _validateNumber,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _dropoffAddressController,
-              decoration: const InputDecoration(labelText: 'Dropoff address'),
-              validator: (value) => value == null || value.isEmpty
-                  ? 'Dropoff address is required'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _dropoffLatController,
+                  const SizedBox(height: 14),
+                  Text(
+                    'Delivery Address',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  _AddressField(
+                    controller: _dropoffAddressController,
+                    icon: Icons.location_on_outlined,
+                    hintText: 'Select delivery address',
+                    validator: _requiredText('Delivery address is required'),
+                  ),
+                  const SizedBox(height: 18),
+                  const Divider(height: 1),
+                  const SizedBox(height: 18),
+                  Text(
+                    'What are you sending?',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Item Description',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _itemDescriptionController,
+                    maxLines: 3,
+                    validator: _requiredText('Item description is required'),
                     decoration: const InputDecoration(
-                      labelText: 'Dropoff latitude',
+                      hintText:
+                          'e.g., Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    validator: _validateNumber,
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _dropoffLngController,
+                  const SizedBox(height: 16),
+                  if (_isLoadingCapacity)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: LinearProgressIndicator(minHeight: 4),
+                    )
+                  else if (_capacity != null)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceAlt,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Capacity on ${DateFormat('MMM d').format(_deliveryDate)}: ${_capacity!.remainingCapacity}/${_capacity!.totalCapacity} remaining',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    )
+                  else if (_capacityError != null)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryTint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(_capacityError!),
+                    ),
+                  DropdownButtonFormField<TimeWindowPreference?>(
+                    initialValue: _timeWindowPreference,
                     decoration: const InputDecoration(
-                      labelText: 'Dropoff longitude',
+                      hintText: 'Preferred time window',
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    validator: _validateNumber,
+                    items: const [
+                      DropdownMenuItem(
+                        value: TimeWindowPreference.morning,
+                        child: Text('Morning'),
+                      ),
+                      DropdownMenuItem(
+                        value: TimeWindowPreference.afternoon,
+                        child: Text('Afternoon'),
+                      ),
+                      DropdownMenuItem(
+                        value: TimeWindowPreference.evening,
+                        child: Text('Evening'),
+                      ),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _timeWindowPreference = value),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _recipientNameController,
-              decoration: const InputDecoration(labelText: 'Recipient name'),
-              validator: (value) => value == null || value.isEmpty
-                  ? 'Recipient name is required'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _recipientContactController,
-              decoration: const InputDecoration(labelText: 'Recipient contact'),
-              validator: (value) => value == null || value.isEmpty
-                  ? 'Recipient contact is required'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _itemDescriptionController,
-              decoration: const InputDecoration(labelText: 'Item description'),
-              validator: (value) => value == null || value.isEmpty
-                  ? 'Item description is required'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<TimeWindowPreference?>(
-              initialValue: _timeWindowPreference,
-              decoration: const InputDecoration(labelText: 'Time window'),
-              items: const [
-                DropdownMenuItem(
-                  value: TimeWindowPreference.morning,
-                  child: Text('Morning'),
-                ),
-                DropdownMenuItem(
-                  value: TimeWindowPreference.afternoon,
-                  child: Text('Afternoon'),
-                ),
-                DropdownMenuItem(
-                  value: TimeWindowPreference.evening,
-                  child: Text('Evening'),
-                ),
-              ],
-              onChanged: (value) =>
-                  setState(() => _timeWindowPreference = value),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await _pickDate(
-                      initialDate: _pickupDate,
-                      onSelected: (value) =>
-                          setState(() => _pickupDate = value),
-                    );
-                  },
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text(
-                    'Pickup: ${_pickupDate.toIso8601String().slice(0, 10)}',
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _DateStub(
+                          label: 'Pickup',
+                          value: DateFormat('MMM d, yyyy').format(_pickupDate),
+                          onTap: _pickPickupDate,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _DateStub(
+                          label: 'Delivery',
+                          value: DateFormat('MMM d, yyyy').format(_deliveryDate),
+                          onTap: _pickDeliveryDate,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await _pickDate(
-                      initialDate: _deliveryDate,
-                      onSelected: (value) =>
-                          setState(() => _deliveryDate = value),
-                    );
-                  },
-                  icon: const Icon(Icons.event_available),
-                  label: Text(
-                    'Delivery: ${_deliveryDate.toIso8601String().slice(0, 10)}',
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: Text(_isSubmitting ? 'Submitting...' : 'Continue'),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'This form now posts directly to /bookings using the current member session.',
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _isSubmitting
-                  ? null
-                  : () async {
-                      final messenger = ScaffoldMessenger.of(context);
-                      final navigator = Navigator.of(context);
-                      if (!_formKey.currentState!.validate()) {
-                        return;
-                      }
-
-                      final session = ref.read(sessionProvider);
-                      final token = session?.accessToken;
-                      if (token == null || token.isEmpty) {
-                        return;
-                      }
-
-                      setState(() => _isSubmitting = true);
-                      try {
-                        await ref
-                            .read(backendRepositoryProvider)
-                            .createBooking(
-                              token,
-                              CreateBookingInput(
-                                pickupAddress: _pickupAddressController.text,
-                                pickupLat: double.parse(
-                                  _pickupLatController.text,
-                                ),
-                                pickupLng: double.parse(
-                                  _pickupLngController.text,
-                                ),
-                                dropoffAddress: _dropoffAddressController.text,
-                                dropoffLat: double.parse(
-                                  _dropoffLatController.text,
-                                ),
-                                dropoffLng: double.parse(
-                                  _dropoffLngController.text,
-                                ),
-                                recipientName: _recipientNameController.text,
-                                recipientContact:
-                                    _recipientContactController.text,
-                                preferredPickupDate: _pickupDate,
-                                preferredDeliveryDate: _deliveryDate,
-                                itemDescription:
-                                    _itemDescriptionController.text,
-                                timeWindowPreference: _timeWindowPreference,
-                              ),
-                            );
-                        messenger.showSnackBar(
-                          const SnackBar(content: Text('Booking created')),
-                        );
-                        navigator.pop();
-                      } catch (error) {
-                        messenger.showSnackBar(
-                          SnackBar(content: Text('$error')),
-                        );
-                      } finally {
-                        if (mounted) {
-                          setState(() => _isSubmitting = false);
-                        }
-                      }
-                    },
-              child: Text(_isSubmitting ? 'Submitting...' : 'Create Booking'),
+                ],
+              ),
             ),
           ],
         ),
@@ -288,19 +404,125 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     );
   }
 
-  String? _validateNumber(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Required';
-    }
-
-    if (double.tryParse(value) == null) {
-      return 'Enter a valid number';
-    }
-
-    return null;
+  FormFieldValidator<String> _requiredText(String message) {
+    return (value) {
+      if (value == null || value.trim().isEmpty) {
+        return message;
+      }
+      return null;
+    };
   }
 }
 
-extension on String {
-  String slice(int start, int end) => substring(start, end);
+class _AddressField extends StatelessWidget {
+  const _AddressField({
+    required this.controller,
+    required this.icon,
+    required this.validator,
+    this.hintText,
+  });
+
+  final TextEditingController controller;
+  final IconData icon;
+  final String? hintText;
+  final String? Function(String?) validator;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      validator: validator,
+      decoration: InputDecoration(
+        hintText: hintText,
+        prefixIcon: Icon(icon, color: AppColors.primary),
+        suffixIcon: Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              'Edit',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgressDots extends StatelessWidget {
+  const _ProgressDots();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _dot(true),
+        const SizedBox(width: 8),
+        _dot(false),
+        const SizedBox(width: 8),
+        _dot(false),
+      ],
+    );
+  }
+
+  Widget _dot(bool active) {
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: active ? AppColors.primary : AppColors.borderStrong,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+}
+
+class _DateStub extends StatelessWidget {
+  const _DateStub({
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.borderStrong),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    value,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const Icon(Icons.calendar_today_outlined, size: 16),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

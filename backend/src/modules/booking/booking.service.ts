@@ -111,7 +111,7 @@ export class BookingService {
       preferredDeliveryDate: dto.preferredDeliveryDate.slice(0, 10),
       timeWindowPreference: dto.timeWindowPreference,
       itemDescription: dto.itemDescription,
-      itemPhotoUrl: dto.itemPhotoUrl,
+      itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
       assignedHub,
       currentStatus: 'order_placed',
       failedAttemptCount: 0,

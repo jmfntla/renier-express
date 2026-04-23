@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../config/design_tokens.dart';
 import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -11,79 +14,263 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _contactController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  final _facebookController = TextEditingController();
+  bool _agreedToTerms = false;
   bool _isSubmitting = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   String? _error;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Member Registration')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(labelText: 'Full name'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _emailController,
-            decoration: const InputDecoration(labelText: 'Email'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _contactController,
-            decoration: const InputDecoration(labelText: 'Contact number'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _passwordController,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Password'),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'This now posts directly to the backend and sends new members into pending approval.',
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.red)),
-          ],
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _isSubmitting
-                ? null
-                : () async {
-                    setState(() {
-                      _isSubmitting = true;
-                      _error = null;
-                    });
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _contactController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    _facebookController.dispose();
+    super.dispose();
+  }
 
-                    try {
-                      await ref
-                          .read(sessionProvider.notifier)
-                          .register(
-                            fullName: _nameController.text,
-                            email: _emailController.text,
-                            contactNumber: _contactController.text,
-                            password: _passwordController.text,
-                          );
-                    } catch (error) {
-                      setState(() => _error = error.toString());
-                    } finally {
-                      if (mounted) {
-                        setState(() => _isSubmitting = false);
-                      }
-                    }
-                  },
-            child: Text(
-              _isSubmitting ? 'Submitting...' : 'Submit Registration',
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    if (!_agreedToTerms) {
+      setState(() => _error = 'You need to accept the terms to continue.');
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+
+    try {
+      await ref
+          .read(sessionProvider.notifier)
+          .register(
+            fullName: _nameController.text.trim(),
+            email: _emailController.text.trim(),
+            contactNumber: _contactController.text.trim(),
+            password: _passwordController.text,
+          );
+    } catch (error) {
+      setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShell(
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          children: [
+            CenteredTitleBar(
+              title: 'Create Account',
+              leading: IconButton(
+                onPressed: () => context.go('/login'),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
-          ),
+            const SizedBox(height: 20),
+            Text(
+              'Join the trusted delivery service for DCPH collectors.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            _LabeledField(
+              label: 'Full Name',
+              child: TextFormField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                validator: _requiredField,
+                decoration: const InputDecoration(hintText: 'Juan Dela Cruz'),
+              ),
+            ),
+            _LabeledField(
+              label: 'Email',
+              child: TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Email is required';
+                  }
+                  if (!value.contains('@')) {
+                    return 'Enter a valid email address';
+                  }
+                  return null;
+                },
+                decoration: const InputDecoration(hintText: 'you@email.com'),
+              ),
+            ),
+            _LabeledField(
+              label: 'Phone Number',
+              child: TextFormField(
+                controller: _contactController,
+                keyboardType: TextInputType.phone,
+                validator: _requiredField,
+                decoration: const InputDecoration(hintText: '+63 9XX XXX XXXX'),
+              ),
+            ),
+            _LabeledField(
+              label: 'Password',
+              child: TextFormField(
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Password is required';
+                  }
+                  if (value.length < 8) {
+                    return 'Use at least 8 characters';
+                  }
+                  return null;
+                },
+                decoration: InputDecoration(
+                  hintText: 'Enter password',
+                  suffixIcon: IconButton(
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            _LabeledField(
+              label: 'Confirm Password',
+              child: TextFormField(
+                controller: _confirmPasswordController,
+                obscureText: _obscureConfirmPassword,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Confirm your password';
+                  }
+                  if (value != _passwordController.text) {
+                    return 'Passwords do not match';
+                  }
+                  return null;
+                },
+                decoration: InputDecoration(
+                  hintText: 'Re-enter password',
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() {
+                      _obscureConfirmPassword = !_obscureConfirmPassword;
+                    }),
+                    icon: Icon(
+                      _obscureConfirmPassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF7FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'DCPH membership verification is required before booking goes live.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _LabeledField(
+              label: 'Facebook Profile URL (Optional)',
+              child: TextFormField(
+                controller: _facebookController,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  hintText: 'https://facebook.com/yourprofile',
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            CheckboxListTile(
+              value: _agreedToTerms,
+              onChanged: (value) =>
+                  setState(() => _agreedToTerms = value ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'I agree to the Terms of Service and Privacy Policy',
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryTint,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.primary),
+                ),
+                child: Text(
+                  _error!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.primaryPressed,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _isSubmitting ? null : _submit,
+              child: Text(_isSubmitting ? 'Registering...' : 'Register'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String? _requiredField(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'This field is required';
+    }
+    return null;
+  }
+}
+
+class _LabeledField extends StatelessWidget {
+  const _LabeledField({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          child,
         ],
       ),
     );

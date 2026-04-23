@@ -33,6 +33,8 @@ class DemoRepository {
 
   final List<RouteStop> _routeStops = const [
     RouteStop(
+      stopId: 'stop-1',
+      orderId: 'order-1',
       sequence: 1,
       type: 'PICKUP',
       contactName: 'Juan Dela Cruz',
@@ -40,8 +42,11 @@ class DemoRepository {
       status: 'Pending',
       batchId: 'BATCH-001',
       scheduledDate: '2026-04-24',
+      isCompleted: false,
     ),
     RouteStop(
+      stopId: 'stop-2',
+      orderId: 'order-1',
       sequence: 2,
       type: 'DELIVERY',
       contactName: 'Ana Cruz',
@@ -49,6 +54,7 @@ class DemoRepository {
       status: 'Out for Delivery',
       batchId: 'BATCH-001',
       scheduledDate: '2026-04-24',
+      isCompleted: false,
     ),
   ];
 

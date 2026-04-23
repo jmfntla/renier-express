@@ -5,12 +5,75 @@ import {
 } from '@nestjs/common';
 import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
 import { AppStore } from '../../store/app.store';
-import { Profile } from '../../store/types';
+import { OrderStatus, Profile } from '../../store/types';
+import { NotificationService } from '../notification/notification.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
 
 @Injectable()
 export class StatusService {
-  constructor(private readonly store: AppStore) {}
+  constructor(
+    private readonly store: AppStore,
+    private readonly notificationService: NotificationService,
+  ) {}
+
+  private getStatusMessage(status: OrderStatus, referenceCode: string) {
+    const labels: Record<OrderStatus, { title: string; body: string }> = {
+      order_placed: {
+        title: 'Order placed',
+        body: `Order ${referenceCode} has been placed.`,
+      },
+      confirmed: {
+        title: 'Booking confirmed',
+        body: `Order ${referenceCode} has been confirmed.`,
+      },
+      batched: {
+        title: 'Order batched',
+        body: `Order ${referenceCode} has been grouped into a delivery batch.`,
+      },
+      assigned: {
+        title: 'Rider assigned',
+        body: `Order ${referenceCode} has been assigned to a rider.`,
+      },
+      picked_up: {
+        title: 'Pickup completed',
+        body: `Order ${referenceCode} has been picked up.`,
+      },
+      in_transit: {
+        title: 'Order in transit',
+        body: `Order ${referenceCode} is currently in transit.`,
+      },
+      arrived_at_hub: {
+        title: 'Arrived at hub',
+        body: `Order ${referenceCode} has arrived at the sorting hub.`,
+      },
+      out_for_delivery: {
+        title: 'Out for delivery',
+        body: `Order ${referenceCode} is out for delivery.`,
+      },
+      delivered: {
+        title: 'Delivered',
+        body: `Order ${referenceCode} has been delivered.`,
+      },
+      failed_attempt: {
+        title: 'Delivery attempt failed',
+        body: `Order ${referenceCode} had a failed delivery attempt.`,
+      },
+      rescheduled: {
+        title: 'Delivery rescheduled',
+        body: `Order ${referenceCode} has been rescheduled for another attempt.`,
+      },
+      returned_to_sender: {
+        title: 'Returning to sender',
+        body: `Order ${referenceCode} is being returned to the sender.`,
+      },
+      cancelled: {
+        title: 'Order cancelled',
+        body: `Order ${referenceCode} has been cancelled.`,
+      },
+    };
+
+    return labels[status];
+  }
 
   update(orderId: string, actor: Profile, dto: UpdateStatusDto) {
     const order = this.store.getOrder(orderId);
@@ -50,6 +113,30 @@ export class StatusService {
     if (!updatedOrder) {
       throw new NotFoundException('Order not found');
     }
+
+    const message = this.getStatusMessage(updatedOrder.currentStatus, updatedOrder.referenceCode);
+    this.notificationService.notify(
+      updatedOrder.senderId,
+      message.title,
+      message.body,
+      { orderId: updatedOrder.id, status: updatedOrder.currentStatus },
+    );
+
+    if (['failed_attempt', 'rescheduled', 'returned_to_sender'].includes(updatedOrder.currentStatus)) {
+      const admin = this.store
+        .listProfiles()
+        .find((profile) => profile.role === 'admin' && profile.id !== actor.id);
+      if (admin) {
+        this.notificationService.notify(
+          admin.id,
+          message.title,
+          `${message.body} Updated by ${actor.fullName}.`,
+          { orderId: updatedOrder.id, status: updatedOrder.currentStatus },
+          true,
+        );
+      }
+    }
+
     return updatedOrder;
   }
 }

@@ -244,7 +244,7 @@
   - Red: Failed
 - **Action Buttons (Bottom):**
   - If Pending/En Route: "Update Status" button (primary, small)
-  - If at current stop: "Mark Picked Up" or "Mark Delivered" button (large, prominent)
+  - If at current stop: "Mark Picked Up", "Mark In Transit", "Mark Arrived at Hub", "Mark Out for Delivery", or "Capture POD & Complete" depending on current status
   - If Delivered: "View POD" button (secondary, small)
 - **Completed Cards:**
   - Teal left border, subtle teal background tint
@@ -295,7 +295,7 @@
 
 **Section 1: Current Status Display**
 - Large status badge at top (colored, 20px text)
-- Shows current status (e.g., "Picked Up", "Out for Delivery", "Nearby")
+- Shows current status (e.g., "Picked Up", "In Transit", "Arrived at Hub", "Out for Delivery")
 
 **Section 2: Delivery Information Card**
 - White card, bordered
@@ -321,17 +321,17 @@
 - Primary Button: "Mark Picked Up"
 
 **If Status = Picked Up:**
+- Primary Button: "Mark In Transit"
+
+**If Status = In Transit:**
+- Primary Button: "Mark Arrived at Hub"
+
+**If Status = Arrived at Hub:**
 - Primary Button: "Mark Out for Delivery"
 
 **If Status = Out for Delivery:**
-- Primary Button: "Mark Nearby"
-- Secondary Button: "Mark Failed Delivery" (red, outlined)
-
-**If Status = Nearby:**
-- Primary Button: "Mark Arrived"
-
-**If Status = Arrived:**
 - Primary Button: "Capture POD & Complete"
+- Secondary Button: "Mark Failed Attempt" (red, outlined)
 
 **Status Update Flow (For Each Button):**
 
@@ -350,18 +350,15 @@
 **If updating to "Out for Delivery" but time preference conflict exists:**
 - Warning in modal: "⚠️ Recipient prefers Morning delivery. Current time is 2:45 PM. Proceed anyway?"
 
-**If updating to "Nearby" but GPS shows rider is >1km from delivery address:**
-- Warning: "⚠️ You're 2.3 km from the delivery address. Are you sure you're nearby?"
-
 **If updating status but previous status was not the immediate prior step:**
 - Error modal: "Cannot skip statuses. Please update to [Expected Status] first."
 - Example: Cannot go from "Picked Up" directly to "Delivered" without intermediate steps
 
-**"Mark Failed Delivery" Action:**
+**"Mark Failed Attempt" Action:**
 - Danger button (red, outlined)
-- Tap: Opens Failed Delivery modal
-- **Failed Delivery Modal:**
-  - Title: "Report Failed Delivery"
+- Tap: Opens Failed Attempt modal
+- **Failed Attempt Modal:**
+  - Title: "Report Failed Attempt"
   - Reason dropdown (required):
     - Recipient not home
     - Incorrect address
@@ -371,7 +368,7 @@
   - Notes textarea (optional, 200 char max)
   - Photo upload (optional): "Attach photo evidence"
   - Primary button: "Submit Report"
-  - On submit: Status → "Failed", admin notified, delivery returned to pool for retry next day
+  - On submit: Status → "Failed Attempt", admin notified, delivery returned to pool for retry next day
 
 ---
 
@@ -379,7 +376,7 @@
 
 ### 6.1 Screen: POD Capture (Proof of Delivery)
 
-**Navigation:** Delivery Execution → Tap "Capture POD & Complete" (when status = Arrived)
+**Navigation:** Delivery Execution → Tap "Capture POD & Complete" (when status = Out for Delivery)
 
 **Top App Bar:** Back arrow, "Proof of Delivery" title
 
@@ -803,7 +800,7 @@
 2. View assigned batch → Route View
 3. Review route map + stop sequence
 4. Start route → Mark All Picked Up (if all from one location)
-5. Navigate to first delivery → Mark statuses (Picked Up → Out for Delivery → Nearby → Arrived)
+5. Navigate to first delivery → Mark statuses (Picked Up → In Transit → Arrived at Hub → Out for Delivery)
 6. Capture POD (photo + remarks)
 7. Complete delivery → Repeat for all stops
 8. Return to batch list → View completed count + earnings
@@ -817,9 +814,9 @@
 6. Confirm → Route updated with new stop
 7. Execute delivery in updated sequence
 
-### 12.3 Reporting Failed Delivery
+### 12.3 Reporting Failed Attempt
 1. At delivery location → Recipient not home
-2. Delivery Execution screen → Tap "Mark Failed Delivery"
+2. Delivery Execution screen → Tap "Mark Failed Attempt"
 3. Select reason: "Recipient not home"
 4. Add notes: "Called 3 times, no answer"
 5. Optionally attach photo (of gate/building)

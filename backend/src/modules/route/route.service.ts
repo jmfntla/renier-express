@@ -10,10 +10,14 @@ import { tmpdir } from 'os';
 import { haversineKm } from '../../common/utils/haversine';
 import { AppStore } from '../../store/app.store';
 import { Profile, Stop } from '../../store/types';
+import { NotificationService } from '../notification/notification.service';
 
 @Injectable()
 export class RouteService {
-  constructor(private readonly store: AppStore) {}
+  constructor(
+    private readonly store: AppStore,
+    private readonly notificationService: NotificationService,
+  ) {}
 
   private buildMatrix(stops: Stop[], depot: { latitude: number; longitude: number }) {
     const points = [depot, ...stops.map((stop) => ({ latitude: stop.latitude, longitude: stop.longitude }))];
@@ -66,6 +70,34 @@ export class RouteService {
       });
       batch.isRouteOptimized = true;
       this.store.saveBatch(batch);
+
+      if (batch.assignedRiderId) {
+        const riderProfile = this.store.getRiderProfile(batch.assignedRiderId);
+        if (riderProfile) {
+          this.notificationService.notify(
+            riderProfile.profileId,
+            'Route optimized',
+            `Your route for batch ${batch.id} is ready.`,
+            { batchId: batch.id, orderedStopIds: output.ordered_stop_ids },
+            true,
+          );
+        }
+      }
+
+      for (const orderId of [...new Set(stops.map((stop) => stop.orderId))]) {
+        const order = this.store.getOrder(orderId);
+        if (!order) {
+          continue;
+        }
+
+        this.notificationService.notify(
+          order.senderId,
+          'Route scheduled',
+          `Order ${order.referenceCode} is on an optimized route for ${batch.batchDate}.`,
+          { orderId: order.id, batchId: batch.id },
+        );
+      }
+
       return {
         batchId,
         orderedStopIds: output.ordered_stop_ids,

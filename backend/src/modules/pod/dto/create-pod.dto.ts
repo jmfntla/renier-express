@@ -1,21 +1,31 @@
-import { IsNumber, IsOptional, IsString } from 'class-validator';
-import { PaymentStatus } from '../../../store/types';
+import { IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreatePodDto {
   @IsString()
   stopId!: string;
 
+  @IsOptional()
   @IsString()
-  photoUrl!: string;
+  photoPath?: string;
 
+  @IsOptional()
   @IsString()
-  signatureUrl!: string;
+  signaturePath?: string;
+
+  @IsOptional()
+  @IsString()
+  photoUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  signatureUrl?: string;
 
   @IsOptional()
   @IsString()
   remarks?: string;
 
-  paymentStatus!: PaymentStatus;
+  @IsIn(['paid', 'unpaid'])
+  paymentStatus!: 'paid' | 'unpaid';
 
   @IsOptional()
   @IsNumber()

@@ -190,7 +190,6 @@ cd backend
 npm install @nestjs/config @nestjs/swagger @nestjs/websockets @nestjs/platform-socket.io
 npm install @supabase/supabase-js
 npm install firebase-admin
-npm install cloudinary
 npm install class-validator class-transformer
 npm install helmet
 npm install --save-dev @types/multer
@@ -340,10 +339,12 @@ FIREBASE_PROJECT_ID=your-firebase-project-id
 FIREBASE_CLIENT_EMAIL=your-firebase-client-email
 FIREBASE_PRIVATE_KEY="your-firebase-private-key"
 
-# Cloudinary
-CLOUDINARY_CLOUD_NAME=your-cloud-name
-CLOUDINARY_API_KEY=your-api-key
-CLOUDINARY_API_SECRET=your-api-secret
+# Supabase Storage
+SUPABASE_STORAGE_DCPH_BUCKET=dcph-ids
+SUPABASE_STORAGE_ITEM_BUCKET=item-photos
+SUPABASE_STORAGE_POD_BUCKET=pod-photos
+SUPABASE_STORAGE_SIGNATURE_BUCKET=signatures
+SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS=3600
 
 # App
 PORT=3000
@@ -449,7 +450,7 @@ These are the external services. One person (Justinn) creates the accounts and s
 
 ### 4.1 Supabase Project
 
-1. Go to https://supabase.com and create a free account.
+1. Go to https://supabase.com and create an account.
 2. Create a new project. Name: `renier-express`. Region: closest to Philippines (Singapore).
 3. Wait for the project to provision.
 4. Go to Settings > API. Copy:
@@ -460,6 +461,8 @@ These are the external services. One person (Justinn) creates the accounts and s
 6. Enable RLS on all tables.
 7. Create the RLS policies.
 8. Go to Authentication > Providers > Enable Email provider. Disable "Confirm email" (your admin approval replaces email confirmation).
+9. Open Storage and create these buckets: `dcph-ids`, `item-photos`, `pod-photos`, `signatures`. Set `dcph-ids`, `pod-photos`, and `signatures` as private buckets.
+10. Upgrade the project to the Pro tier before the team starts storing production-like images so the project includes the required 100 GB storage allocation.
 
 **Everyone uses the SAME Supabase project.** There is one shared database for the entire team during development. This is intentional. You want to see each other's test data. If someone creates a test booking, it should appear in the admin screen on another person's device.
 
@@ -481,11 +484,13 @@ These are the external services. One person (Justinn) creates the accounts and s
 4. Create an API key. For development, leave it unrestricted. Before defense, restrict to your app's package name.
 5. Share the API key. This goes in both `backend/.env` and `mobile/.env`.
 
-### 4.4 Cloudinary
+### 4.4 Supabase Storage
 
-1. Go to https://cloudinary.com and create a free account.
-2. From the dashboard, copy: Cloud Name, API Key, API Secret.
-3. These go in `backend/.env`.
+1. Open the same Supabase project used for database, auth, and realtime.
+2. Upgrade the project to the Pro tier so the team has the required 100 GB storage allocation.
+3. Create these buckets: `dcph-ids`, `item-photos`, `pod-photos`, `signatures`.
+4. Set `dcph-ids`, `pod-photos`, and `signatures` as private buckets. Keep `item-photos` private by default.
+5. No extra third-party storage credentials are needed. The backend uses the existing `SUPABASE_SERVICE_ROLE_KEY` to upload files and generate signed URLs.
 
 ### 4.5 Railway (for deployment only, not needed for local dev)
 
@@ -766,10 +771,10 @@ git config --global core.autocrlf input
 **Option B: Direct message.** Justinn sends the `.env` contents directly to each team member via a secure channel (encrypted chat, not a public group chat).
 
 **What gets shared:**
-- Supabase URL, Anon Key, Service Role Key
+- Supabase URL, Anon Key, Service Role Key, and shared storage bucket names
 - Google Maps API Key
 - Firebase credentials (project ID, client email, private key)
-- Cloudinary credentials (cloud name, API key, API secret)
+- Supabase Storage bucket names and signed URL TTL settings (shared as part of the backend `.env` template)
 
 **What does NOT get shared:**
 - Individual Git passwords or SSH keys (each person uses their own GitHub account)
@@ -794,7 +799,7 @@ git config --global core.autocrlf input
 
 **Day 5-7:** Developer D's Python scripts are called by Developer A's NestJS BatchModule and RouteModule. Integration testing of the full DBSCAN + VRP pipeline.
 
-**Day 8-10:** Developer C's GPS WebSocket is connected to the backend. POD upload flow is end-to-end tested with Cloudinary.
+**Day 8-10:** Developer C's GPS WebSocket is connected to the backend. POD upload flow is end-to-end tested with Supabase Storage.
 
 **Day 11-12:** Full lifecycle testing. One person plays each role (Admin, Member, Rider) and walks through the entire booking-to-delivery flow.
 

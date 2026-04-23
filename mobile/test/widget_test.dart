@@ -6,6 +6,6 @@ import 'package:renier_express/app.dart';
 void main() {
   testWidgets('app boots to login shell', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: RenierExpressApp()));
-    expect(find.text('Renier Express'), findsOneWidget);
+    expect(find.text('Login to Your Account'), findsOneWidget);
   });
 }

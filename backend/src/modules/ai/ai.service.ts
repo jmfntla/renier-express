@@ -30,13 +30,26 @@ export class AiService {
   }
 
   getStatus() {
+    const trainingDataCount = this.store.listAiTrainingData().length;
+    const prophetThreshold = 365;
+    const xgboostThreshold = 500;
+    const progressPercentage = Math.min(
+      100,
+      Math.round((trainingDataCount / prophetThreshold) * 100),
+    );
+
     return {
       phase: 1,
       prophetEnabled: false,
       xgboostEnabled: false,
-      trainingDataCount: this.store.listAiTrainingData().length,
-      prophetThreshold: 365,
-      xgboostThreshold: 500,
+      trainingDataCount,
+      prophetThreshold,
+      xgboostThreshold,
+      remainingForProphet: Math.max(prophetThreshold - trainingDataCount, 0),
+      remainingForXgboost: Math.max(xgboostThreshold - trainingDataCount, 0),
+      progressPercentage,
+      forecastStatus:
+        trainingDataCount >= prophetThreshold ? 'ready_for_prophet' : 'collecting_data',
     };
   }
 }

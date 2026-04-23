@@ -496,7 +496,10 @@
 
 **Section 1: Status Stepper (Primary Component)**
 - Large visual timeline component (full-width)
-- 13 status steps arranged vertically with connecting lines
+- 13 delivery statuses shown as a vertical timeline with connecting lines
+- Status model:
+  - **Core linear statuses (always shown in order):** Order Placed → Confirmed → Batched → Assigned → Picked Up → In Transit → Arrived at Hub → Out for Delivery → Delivered
+  - **Scenario-specific optional statuses:** Failed Attempt, Rescheduled, Returned to Sender, Cancelled
 - Each step shows:
   - **Completed:** Green checkmark icon in circle, green connecting line, timestamp below
   - **Current:** Pulsing red dot in circle, red connecting line, "Current" badge, no timestamp
@@ -506,15 +509,16 @@
   2. Confirmed
   3. Batched
   4. Assigned
-  5. Pickup Scheduled
-  6. Picked Up
-  7. At Sorting Hub
-  8. Sorted
-  9. Out for Delivery
-  10. Nearby
-  11. Arrived
-  12. Delivered
-  13. POD Submitted
+  5. Picked Up
+  6. In Transit
+  7. Arrived at Hub
+  8. Out for Delivery
+  9. Delivered
+- Optional scenario branches can replace the successful path where applicable:
+  - Failed Attempt
+  - Rescheduled
+  - Returned to Sender
+  - Cancelled
 - Timestamps format: "Mar 25, 2:15 PM"
 
 **Section 2: R-25 Estimated Delivery Time (If status ≥ Out for Delivery)**
@@ -578,7 +582,7 @@
 
 **Same layout as active tracking, with additions:**
 
-**Status Stepper:** All 13 steps completed (green checkmarks)
+**Status Stepper:** All core statuses completed through Delivered (green checkmarks); scenario-specific statuses remain unused on successful deliveries
 
 **Section: Proof of Delivery (Replaces R-25 and Map sections)**
 - Large card at top

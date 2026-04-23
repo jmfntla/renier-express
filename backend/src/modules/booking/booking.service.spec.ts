@@ -37,9 +37,11 @@ describe('BookingService', () => {
       preferredPickupDate: tomorrow.toISOString(),
       preferredDeliveryDate: nextDay.toISOString(),
       itemDescription: 'Documents',
+      itemPhotoPath: 'item-photos/order-1/sample.jpg',
     });
 
     expect(result.referenceCode).toContain('RE-');
+    expect(result.itemPhotoPath).toBe('item-photos/order-1/sample.jpg');
     expect(store.listStops().filter((stop) => stop.orderId == result.id)).toHaveLength(2);
     expect(store.listOrderHistory(result.id).at(-1)?.toStatus).toBe('confirmed');
   });

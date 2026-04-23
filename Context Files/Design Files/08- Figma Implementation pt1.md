@@ -125,20 +125,20 @@ Navigate to Design System page → Create color styles for all colors from File 
 - `Accent/Teal` - #008474
 - `Accent/Teal 10%` - #E0F5F2 (light backgrounds)
 
-**Status Colors (13 total):**
-- `Status/Order Placed` - #B8A8A8
-- `Status/Confirmed` - #F59E0B
-- `Status/Batched` - #F59E0B
-- `Status/Assigned` - #F59E0B
-- `Status/Pickup Scheduled` - #3B82F6
-- `Status/Picked Up` - #3B82F6
-- `Status/At Sorting Hub` - #8B5CF6
-- `Status/Sorted` - #8B5CF6
-- `Status/Out for Delivery` - #EF4444
-- `Status/Nearby` - #10B981
-- `Status/Arrived` - #10B981
-- `Status/Delivered` - #059669
-- `Status/POD Submitted` - #059669
+**Status Colors (13 total: 9 core + 4 optional):**
+- `Status/Order Placed` - #D33F49
+- `Status/Confirmed` - #D33F49
+- `Status/Batched` - #B8A8A8
+- `Status/Assigned` - #7A6363
+- `Status/Picked Up` - #F59E0B
+- `Status/In Transit` - #F59E0B
+- `Status/Arrived at Hub` - #F59E0B
+- `Status/Out for Delivery` - #D33F49
+- `Status/Delivered` - #008474
+- `Status/Failed Attempt` - #B32D38
+- `Status/Rescheduled` - #E85D6A
+- `Status/Returned to Sender` - #B32D38
+- `Status/Cancelled` - #B8A8A8
 
 **Neutrals:**
 - `Neutral/900` - #3D2424 (primary text)
@@ -423,33 +423,41 @@ Navigate to Design System page → Create color styles for all colors from File 
 - Background: #FEF3C7
 - Text: #F59E0B
 
-**Pickup Scheduled:**
-- Background: #DBEAFE (light blue)
-- Text: #3B82F6
-
 **Picked Up:**
-- Background: #DBEAFE
-- Text: #3B82F6
+- Background: #FEF3C7
+- Text: #F59E0B
+
+**In Transit:**
+- Background: #FEF3C7
+- Text: #F59E0B
+
+**Arrived at Hub:**
+- Background: #FEF3C7
+- Text: #F59E0B
 
 **Out for Delivery:**
-- Background: #FEE2E2 (light red)
-- Text: #EF4444
-
-**Nearby:**
-- Background: #D1FAE5 (light green)
-- Text: #10B981
-
-**Arrived:**
-- Background: #D1FAE5
-- Text: #10B981
+- Background: #FADBDD
+- Text: #D33F49
 
 **Delivered:**
 - Background: `Accent/Teal 10%`
 - Text: `Accent/Teal`
 
-**POD Submitted:**
-- Background: `Accent/Teal 10%`
-- Text: `Accent/Teal`
+**Failed Attempt:**
+- Background: #FADBDD
+- Text: #B32D38
+
+**Rescheduled:**
+- Background: #FEF3F4
+- Text: #E85D6A
+
+**Returned to Sender:**
+- Background: #FADBDD
+- Text: #B32D38
+
+**Cancelled:**
+- Background: #F9F7F7
+- Text: #B8A8A8
 
 **Failed:**
 - Background: #FEE2E2
@@ -1432,9 +1440,7 @@ To simulate real-time status updates:
 2. Order Tracking - Batched
 3. Order Tracking - Assigned
 4. Order Tracking - Out for Delivery
-5. Order Tracking - Nearby
-6. Order Tracking - Arrived
-7. Order Tracking - Delivered
+5. Order Tracking - Delivered
 
 **Connect with Smart Animate:**
 
@@ -1821,7 +1827,7 @@ Create 4 intermediate frames:
 - OR Use animated GIF
 - OR Annotate: "Pulse animation: Scale 1.0 → 1.1 → 1.0, 1500ms loop, continuous"
 
-**Button Glow (Nearby Status):**
+**Button Glow (Delivery Completion Status):**
 
 **Create button component with 2 variants:**
 - Variant A: Shadow blur 0px, spread 0px, scale 100%

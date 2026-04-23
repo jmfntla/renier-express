@@ -128,6 +128,10 @@ Variants:
 
 ### 1.4 Semantic Status Colors (13 Delivery Statuses)
 
+Delivery progress uses 13 statuses total:
+- 9 core linear statuses: Order Placed, Confirmed, Batched, Assigned, Picked Up, In Transit, Arrived at Hub, Out for Delivery, Delivered
+- 4 scenario-specific optional statuses: Failed Attempt, Rescheduled, Returned to Sender, Cancelled
+
 | Status | Color |
 |--------|-------|
 | Order Placed | `#D33F49` (Primary Red) |
@@ -897,6 +901,8 @@ Extends Standard Card with 4px left border (contextual color).
 **Connector Line:** 2px × 40px, `#E0D4D4` (inactive) / `#008474` (completed).
 
 **13 Status Steps:**
+
+The stepper should always show the 9 core delivery statuses in order. The 4 scenario-specific statuses are optional branches that appear only when triggered by the delivery outcome.
 
 1. Order Placed
 2. Confirmed

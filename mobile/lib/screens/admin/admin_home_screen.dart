@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
   const AdminHomeScreen({super.key});
@@ -14,7 +17,7 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   late Future<_AdminDashboardData> _dashboardFuture;
-  DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
+  final DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   bool _isGenerating = false;
 
   @override
@@ -27,17 +30,24 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
-      return const _AdminDashboardData(pendingMembers: [], batches: []);
+      return _AdminDashboardData.empty();
     }
 
     final repository = ref.read(backendRepositoryProvider);
     final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
-    final pendingMembers = await repository.pendingMembers(token);
-    final batches = await repository.batches(token, date: date);
+    final results = await Future.wait([
+      repository.pendingMembers(token),
+      repository.batches(token, date: date),
+      repository.adminDashboard(token),
+      repository.aiStatus(token),
+    ]);
+
     return _AdminDashboardData(
-      pendingMembers: pendingMembers,
-      batches: batches,
+      pendingMembers: results[0] as List<PendingMember>,
+      batches: results[1] as List<BatchSummary>,
+      analytics: results[2] as AdminDashboardSummary,
+      aiStatus: results[3] as AiStatusSummary,
     );
   }
 
@@ -47,223 +57,472 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await future;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final selectedDateLabel = DateFormat('MMM d, yyyy').format(_selectedDate);
+  Future<void> _generateBatches() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final session = ref.read(sessionProvider);
+    final token = session?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admin Home'),
+    setState(() => _isGenerating = true);
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .generateBatches(token, date: _selectedDate);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Batch generation finished.')),
+      );
+      await _refresh();
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isGenerating = false);
+      }
+    }
+  }
+
+  Future<void> _approveMember(PendingMember member) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final session = ref.read(sessionProvider);
+    final token = session?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    await ref.read(backendRepositoryProvider).approveMember(token, member.id);
+    messenger.showSnackBar(
+      SnackBar(content: Text('${member.fullName} approved')),
+    );
+    await _refresh();
+  }
+
+  void _openNotifications() {
+    context.push('/admin/notifications');
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out'),
+        content: const Text('Do you want to sign out of the admin app?'),
         actions: [
-          IconButton(
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh admin data',
-          ),
           TextButton(
-            onPressed: () => ref.read(sessionProvider.notifier).logout(),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Sign Out'),
           ),
         ],
       ),
-      body: FutureBuilder<_AdminDashboardData>(
+    );
+
+    if (confirmed == true && mounted) {
+      ref.read(sessionProvider.notifier).logout();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(sessionProvider);
+    final firstName = (user?.fullName ?? 'Renier').split(' ').first;
+
+    return AppShell(
+      bottomNavigationBar: AppNavBar(
+        currentIndex: 0,
+        items: const [
+          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
+          AppNavItem(icon: Icons.grid_view_rounded, label: 'Manage'),
+          AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
+          AppNavItem(icon: Icons.tune_rounded, label: 'Settings'),
+        ],
+        onTap: (index) {
+          if (index == 2) {
+            _openNotifications();
+          } else if (index == 3) {
+            _logout();
+          }
+        },
+      ),
+      child: FutureBuilder<_AdminDashboardData>(
         future: _dashboardFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          final dashboard = snapshot.data ?? _AdminDashboardData.empty();
+          final unassignedCount = dashboard.pendingMembers.length;
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('Failed to load admin data: ${snapshot.error}'),
-              ),
-            );
-          }
-
-          final dashboard =
-              snapshot.data ??
-              const _AdminDashboardData(pendingMembers: [], batches: []);
-
-          return ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                DashboardBrandBar(
+                  trailing: NotificationBellButton(
+                    onPressed: _openNotifications,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Sprint 2 admin workflow'),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Pending approvals and batch generation now hit the live backend.',
+                      Text(
+                        'Good afternoon, $firstName',
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () async {
-                              final pickedDate = await showDatePicker(
-                                context: context,
-                                firstDate: DateTime.now().subtract(
-                                  const Duration(days: 30),
-                                ),
-                                lastDate: DateTime.now().add(
-                                  const Duration(days: 365),
-                                ),
-                                initialDate: _selectedDate,
-                              );
-                              if (pickedDate != null) {
-                                setState(() => _selectedDate = pickedDate);
-                                await _refresh();
-                              }
-                            },
-                            icon: const Icon(Icons.calendar_today),
-                            label: Text(selectedDateLabel),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(_selectedDate)}',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                      ),
+                      const SizedBox(height: 18),
+                      if (snapshot.connectionState == ConnectionState.waiting)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 32),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (snapshot.hasError)
+                        EmptyStateCard(
+                          icon: Icons.error_outline_rounded,
+                          title: 'Failed to load dashboard',
+                          message: '${snapshot.error}',
+                        )
+                      else ...[
+                        GridView.count(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 1.1,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          children: [
+                            _DashboardStatCard(
+                              icon: Icons.inventory_2_outlined,
+                              iconTint: AppColors.primary,
+                              iconBg: AppColors.primaryTint,
+                              title: 'Total Orders',
+                              value: '${dashboard.analytics.totalOrders}',
+                              subLabel:
+                                  '${dashboard.analytics.completedOrders} completed',
+                              subLabelColor: AppColors.teal,
+                            ),
+                            _DashboardStatCard(
+                              icon: Icons.grid_view_rounded,
+                              iconTint: AppColors.amber,
+                              iconBg: AppColors.amberTint,
+                              title: 'Active Batches',
+                              value: '${dashboard.batches.length}',
+                              subLabel: '$unassignedCount pending approvals',
+                              subLabelColor: AppColors.primary,
+                            ),
+                            _DashboardStatCard(
+                              icon: Icons.local_shipping_outlined,
+                              iconTint: AppColors.teal,
+                              iconBg: AppColors.tealTint,
+                              title: 'In Transit',
+                              value: '${dashboard.analytics.inTransitOrders}',
+                              subLabel:
+                                  '${dashboard.analytics.failedOrders} failed',
+                            ),
+                            _DashboardStatCard(
+                              icon: Icons.analytics_outlined,
+                              iconTint: AppColors.textTertiary,
+                              iconBg: AppColors.surfaceAlt,
+                              title: 'Completion Rate',
+                              value: '${dashboard.analytics.completionRatePercent}%',
+                              subLabel:
+                                  '${dashboard.analytics.ordersToday} orders today',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          'Quick Actions',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton.icon(
+                          onPressed: _isGenerating ? null : _generateBatches,
+                          icon: const Icon(Icons.grid_view_rounded),
+                          label: Text(
+                            _isGenerating
+                                ? 'Generating...'
+                                : 'Generate Batches Now',
                           ),
-                          FilledButton.icon(
-                            onPressed: _isGenerating
-                                ? null
-                                : () async {
-                                    final messenger = ScaffoldMessenger.of(
-                                      context,
-                                    );
-                                    final session = ref.read(sessionProvider);
-                                    final token = session?.accessToken;
-                                    if (token == null || token.isEmpty) {
-                                      return;
-                                    }
-
-                                    setState(() => _isGenerating = true);
-                                    try {
-                                      await ref
-                                          .read(backendRepositoryProvider)
-                                          .generateBatches(
-                                            token,
-                                            date: _selectedDate,
-                                          );
-                                      messenger.showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Batch generation finished.',
+                        ),
+                        const SizedBox(height: 18),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.border),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: AppColors.shadow,
+                                blurRadius: 10,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    'Demand Forecast',
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceAlt,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      'Phase ${dashboard.aiStatus.phase}',
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                height: 140,
+                                child: CustomPaint(
+                                  painter: _ForecastPainter(),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Training data: ${dashboard.aiStatus.trainingDataCount}/${dashboard.aiStatus.prophetThreshold}',
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Forecast status: ${formatStatusLabel(dashboard.aiStatus.forecastStatus)}',
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (dashboard.pendingMembers.isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          Text(
+                            'Pending Verifications',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          ...dashboard.pendingMembers
+                              .take(3)
+                              .map(
+                                (member) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: SurfaceCard(
+                                    child: Row(
+                                      children: [
+                                        CircleAvatar(
+                                          backgroundColor: AppColors.primaryTint,
+                                          foregroundColor: AppColors.primary,
+                                          child: Text(_initials(member.fullName)),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                member.fullName,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium,
+                                              ),
+                                              Text(
+                                                member.email,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall,
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      );
-                                      await _refresh();
-                                    } catch (error) {
-                                      messenger.showSnackBar(
-                                        SnackBar(content: Text('$error')),
-                                      );
-                                    } finally {
-                                      if (mounted) {
-                                        setState(() => _isGenerating = false);
-                                      }
-                                    }
-                                  },
-                            icon: const Icon(Icons.hub),
-                            label: Text(
-                              _isGenerating
-                                  ? 'Generating...'
-                                  : 'Generate Batches',
-                            ),
-                          ),
+                                        TextButton(
+                                          onPressed: () => _approveMember(member),
+                                          child: const Text('Approve'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                         ],
-                      ),
+                      ],
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Pending Members',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              if (dashboard.pendingMembers.isEmpty)
-                const Card(
-                  child: ListTile(
-                    title: Text('No pending members'),
-                    subtitle: Text('New registrations will appear here.'),
-                  ),
-                ),
-              for (final member in dashboard.pendingMembers)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    child: ListTile(
-                      title: Text(member.fullName),
-                      subtitle: Text(
-                        '${member.email} - ${member.contactNumber}',
-                      ),
-                      trailing: FilledButton(
-                        onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          final session = ref.read(sessionProvider);
-                          final token = session?.accessToken;
-                          if (token == null || token.isEmpty) {
-                            return;
-                          }
-
-                          await ref
-                              .read(backendRepositoryProvider)
-                              .approveMember(token, member.id);
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text('${member.fullName} approved'),
-                            ),
-                          );
-                          await _refresh();
-                        },
-                        child: const Text('Approve'),
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              Text(
-                'Batches for $selectedDateLabel',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              if (dashboard.batches.isEmpty)
-                const Card(
-                  child: ListTile(
-                    title: Text('No batches yet'),
-                    subtitle: Text(
-                      'Generate batches after bookings exist for the selected date.',
-                    ),
-                  ),
-                ),
-              for (final batch in dashboard.batches)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    child: ListTile(
-                      title: Text(batch.id),
-                      subtitle: Text('${batch.hub} - ${batch.stopCount} stops'),
-                      trailing: Text(batch.status),
-                    ),
-                  ),
-                ),
-            ],
+              ],
+            ),
           );
         },
       ),
     );
   }
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.length < 2) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+}
+
+class _DashboardStatCard extends StatelessWidget {
+  const _DashboardStatCard({
+    required this.icon,
+    required this.iconTint,
+    required this.iconBg,
+    required this.title,
+    required this.value,
+    required this.subLabel,
+    this.subLabelColor = AppColors.textSecondary,
+  });
+
+  final IconData icon;
+  final Color iconTint;
+  final Color iconBg;
+  final String title;
+  final String value;
+  final String subLabel;
+  final Color subLabelColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+            child: Icon(icon, color: iconTint),
+          ),
+          const SizedBox(height: 10),
+          Text(title, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 6),
+          Text(value, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 4),
+          Text(
+            subLabel,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: subLabelColor),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ForecastPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = AppColors.border
+      ..strokeWidth = 1;
+
+    for (var i = 0; i < 4; i++) {
+      final y = size.height * i / 3;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final linePaint = Paint()
+      ..color = AppColors.primary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+
+    final dashedPaint = Paint()
+      ..color = AppColors.primary.withValues(alpha: 0.5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+
+    final path = Path()
+      ..moveTo(size.width * 0.05, size.height * 0.85)
+      ..lineTo(size.width * 0.18, size.height * 0.58)
+      ..lineTo(size.width * 0.31, size.height * 0.67)
+      ..lineTo(size.width * 0.44, size.height * 0.42)
+      ..lineTo(size.width * 0.57, size.height * 0.51)
+      ..lineTo(size.width * 0.70, size.height * 0.30)
+      ..lineTo(size.width * 0.82, size.height * 0.43);
+    canvas.drawPath(path, linePaint);
+
+    final dashed = Path()
+      ..moveTo(size.width * 0.82, size.height * 0.43)
+      ..lineTo(size.width * 0.92, size.height * 0.26)
+      ..lineTo(size.width, size.height * 0.34);
+    canvas.drawPath(dashed, dashedPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _AdminDashboardData {
   const _AdminDashboardData({
     required this.pendingMembers,
     required this.batches,
+    required this.analytics,
+    required this.aiStatus,
   });
+
+  factory _AdminDashboardData.empty() {
+    return const _AdminDashboardData(
+      pendingMembers: [],
+      batches: [],
+      analytics: AdminDashboardSummary(
+        totalOrders: 0,
+        completedOrders: 0,
+        inTransitOrders: 0,
+        failedOrders: 0,
+        ordersToday: 0,
+        completedToday: 0,
+        inTransitToday: 0,
+        failedToday: 0,
+        completionRatePercent: 0,
+        trainingDataCount: 0,
+      ),
+      aiStatus: AiStatusSummary(
+        phase: 1,
+        trainingDataCount: 0,
+        prophetThreshold: 0,
+        xgboostThreshold: 0,
+        progressPercentage: 0,
+        forecastStatus: 'collecting_data',
+      ),
+    );
+  }
 
   final List<PendingMember> pendingMembers;
   final List<BatchSummary> batches;
+  final AdminDashboardSummary analytics;
+  final AiStatusSummary aiStatus;
 }

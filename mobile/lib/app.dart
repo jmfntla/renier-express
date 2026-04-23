@@ -7,13 +7,16 @@ import 'package:go_router/go_router.dart';
 import 'config/app_theme.dart';
 import 'models/app_models.dart';
 import 'providers/session_provider.dart';
+import 'screens/common/notifications_screen.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
+import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
 import 'screens/rider/rider_home_screen.dart';
+import 'screens/rider/rider_route_screen.dart';
 
 class RenierExpressApp extends ConsumerWidget {
   const RenierExpressApp({super.key});
@@ -67,15 +70,47 @@ class RenierExpressApp extends ConsumerWidget {
               path: 'bookings/new',
               builder: (context, state) => const CreateBookingScreen(),
             ),
+            GoRoute(
+              path: 'bookings/:id',
+              builder: (context, state) => BookingDetailScreen(
+                bookingId: state.pathParameters['id']!,
+              ),
+            ),
+            GoRoute(
+              path: 'notifications',
+              builder: (context, state) => const NotificationsScreen(
+                title: 'Member Notifications',
+              ),
+            ),
           ],
         ),
         GoRoute(
           path: '/admin',
           builder: (context, state) => const AdminHomeScreen(),
+          routes: [
+            GoRoute(
+              path: 'notifications',
+              builder: (context, state) => const NotificationsScreen(
+                title: 'Admin Notifications',
+              ),
+            ),
+          ],
         ),
         GoRoute(
           path: '/rider',
           builder: (context, state) => const RiderHomeScreen(),
+          routes: [
+            GoRoute(
+              path: 'route',
+              builder: (context, state) => const RiderRouteScreen(),
+            ),
+            GoRoute(
+              path: 'notifications',
+              builder: (context, state) => const NotificationsScreen(
+                title: 'Rider Notifications',
+              ),
+            ),
+          ],
         ),
       ],
     );

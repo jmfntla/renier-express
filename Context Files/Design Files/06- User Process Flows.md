@@ -36,6 +36,13 @@ This three-part document maps complete user journeys across all four roles (Admi
 
 ---
 
+### 1.3 Canonical Delivery Status Rule
+Delivery progress follows 13 statuses total:
+- Core linear statuses: Order Placed, Confirmed, Batched, Assigned, Picked Up, In Transit, Arrived at Hub, Out for Delivery, Delivered
+- Scenario-specific optional statuses: Failed Attempt, Rescheduled, Returned to Sender, Cancelled
+
+Any older references in exploratory flow examples to `Pickup Scheduled`, `Sorted`, `Nearby`, `Arrived`, or `POD Submitted` should be treated as deprecated legacy wording and mapped to the canonical status model above.
+
 ## 2. ADMIN FLOWS
 
 ### 2.1 FLOW: Daily Evening Batch Generation (Core Admin Workflow)
@@ -1210,15 +1217,17 @@ This three-part document maps complete user journeys across all four roles (Admi
 2. Confirmed (2:00 PM Day 1)
 3. Batched (8:00 PM Day 1)
 4. Assigned (8:05 PM Day 1)
-5. Pickup Scheduled (Overnight)
-6. Picked Up (9:30 AM Day 2)
-7. At Sorting Hub (10:00 AM Day 2)
-8. Sorted (10:30 AM Day 2)
-9. Out for Delivery (11:00 AM Day 2)
-10. Nearby (2:25 PM Day 2)
-11. Arrived (2:30 PM Day 2)
-12. Delivered (2:35 PM Day 2)
-13. POD Submitted (2:35 PM Day 2)
+5. Picked Up (9:30 AM Day 2)
+6. In Transit (9:45 AM Day 2)
+7. Arrived at Hub (10:00 AM Day 2)
+8. Out for Delivery (11:00 AM Day 2)
+9. Delivered (2:35 PM Day 2)
+
+**Scenario-Specific Optional Statuses:**
+- Failed Attempt
+- Rescheduled
+- Returned to Sender
+- Cancelled
 
 **Total Notifications:**
 - Member (Juan): 8 (3 email + 5 push)

@@ -489,9 +489,7 @@ To simulate real-time status updates:
 2. Order Tracking - Batched
 3. Order Tracking - Assigned
 4. Order Tracking - Out for Delivery
-5. Order Tracking - Nearby
-6. Order Tracking - Arrived
-7. Order Tracking - Delivered
+5. Order Tracking - Delivered
 
 **Connect with Smart Animate:**
 
@@ -878,7 +876,7 @@ Create 4 intermediate frames:
 - OR Use animated GIF
 - OR Annotate: "Pulse animation: Scale 1.0 → 1.1 → 1.0, 1500ms loop, continuous"
 
-**Button Glow (Nearby Status):**
+**Button Glow (Delivery Completion Status):**
 
 **Create button component with 2 variants:**
 - Variant A: Shadow blur 0px, spread 0px, scale 100%

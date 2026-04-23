@@ -28,7 +28,7 @@ export class AuthService {
       email: dto.email,
       password: dto.password,
       registrationStatus: 'pending',
-      dcphIdPhotoUrl: dto.dcphIdPhotoUrl,
+      dcphIdPhotoPath: dto.dcphIdPhotoPath ?? dto.dcphIdPhotoUrl,
       isActive: true,
     });
 

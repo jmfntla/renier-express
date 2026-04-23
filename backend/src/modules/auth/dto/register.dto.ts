@@ -16,5 +16,9 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  dcphIdPhotoPath?: string;
+
+  @IsOptional()
+  @IsString()
   dcphIdPhotoUrl?: string;
 }

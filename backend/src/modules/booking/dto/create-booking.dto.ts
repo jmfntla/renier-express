@@ -51,5 +51,9 @@ export class CreateBookingDto {
 
   @IsOptional()
   @IsString()
+  itemPhotoPath?: string;
+
+  @IsOptional()
+  @IsString()
   itemPhotoUrl?: string;
 }

@@ -73,7 +73,7 @@ Renier Express replaces a chat-based delivery workflow (screenshots, group chats
 | Backend API | NestJS | 10.x | REST API, WebSocket gateway, business logic, FCM dispatch |
 | Database | Supabase (PostgreSQL 15) | Managed cloud | Primary data store, Row Level Security, Realtime subscriptions |
 | Authentication | Supabase Auth | Managed cloud | Email/password auth with custom claims for role-based access |
-| File storage | Cloudinary | Free tier | POD photos and e-signature images |
+| File storage | Supabase Storage | Pro tier (100 GB) | DCPH ID images, item photos, POD photos, and e-signature images |
 | Realtime | Supabase Realtime | Managed cloud | GPS location streaming, live status updates |
 | Clustering | scikit-learn DBSCAN | Python 3.11+ | Geographic clustering of delivery stops into batches |
 | Route optimization | Google OR-Tools | Python 3.11+ | VRP solver for optimal stop sequencing per batch |
@@ -83,7 +83,7 @@ Renier Express replaces a chat-based delivery workflow (screenshots, group chats
 | E-signature | Flutter signature capture (e.g., `signature_pad` or `hand_signature`) | Latest | Digital signature from receiver at proof of delivery |
 | Offline caching | Hive | Latest | Local caching of assigned routes and delivery details for riders |
 | Hosting (backend) | Railway (Hobby plan) | Managed PaaS | NestJS + Python services deployment |
-| Hosting (database) | Supabase Cloud | Free tier | Managed PostgreSQL |
+| Hosting (database + storage) | Supabase Cloud | Pro tier | Managed PostgreSQL, Auth, Realtime, and Storage |
 | Version control | GitHub | N/A | GitHub Flow branching strategy |
 
 ### 2.2 Infrastructure Architecture
@@ -114,7 +114,7 @@ Renier Express replaces a chat-based delivery workflow (screenshots, group chats
 │  ├── StatusModule (13-state machine, transitions)       │
 │  ├── NotificationModule (FCM dispatch)                  │
 │  ├── GPSModule (WebSocket gateway, location relay)      │
-│  ├── UploadModule (Cloudinary proxy for POD photos)     │
+│  ├── UploadModule (Supabase Storage proxy for images)    │
 │  ├── AnalyticsModule (dashboard data aggregation)       │
 │  ├── AIModule (placeholder endpoints, gated)            │
 │  └── ConfigModule (system settings, cutoff times)       │
@@ -132,10 +132,9 @@ Renier Express replaces a chat-based delivery workflow (screenshots, group chats
 │  Auth (JWT + RBAC)  │  │  ├── Geocoding API              │
 │  Realtime (WS)      │  │  ├── Places Autocomplete        │
 │  Row Level Security │  │  └── Routes API                 │
-│                     │  │                                 │
-│  (No file storage   │  │  Firebase Cloud Messaging       │
-│   - use Cloudinary) │  │                                 │
-│                     │  │  Cloudinary (image uploads)     │
+│  Storage buckets    │  │                                 │
+│  (private + signed  │  │  Firebase Cloud Messaging       │
+│   URL access)       │  │                                 │
 └─────────────────────┘  └─────────────────────────────────┘
 ```
 
@@ -260,7 +259,7 @@ CREATE TABLE profiles (
   contact_number TEXT NOT NULL,
   email TEXT NOT NULL,
   registration_status registration_status NOT NULL DEFAULT 'pending',
-  dcph_id_photo_url TEXT,            -- Cloudinary URL of uploaded DCPH ID
+  dcph_id_photo_path TEXT,           -- Supabase Storage object path of uploaded DCPH ID
   rejection_reason TEXT,
   invite_link_id UUID,               -- FK to invite_links if registered via invite
   is_active BOOLEAN NOT NULL DEFAULT true,
@@ -333,7 +332,7 @@ CREATE TABLE orders (
   
   -- Item
   item_description TEXT NOT NULL,
-  item_photo_url TEXT,                 -- Optional photo of the item
+  item_photo_path TEXT,                -- Optional Supabase Storage object path of the item photo
   
   -- Routing
   assigned_hub hub_id,
@@ -444,8 +443,8 @@ CREATE TABLE proof_of_delivery (
   stop_id UUID NOT NULL REFERENCES stops(id),
   rider_id UUID NOT NULL REFERENCES rider_profiles(id),
   
-  photo_url TEXT NOT NULL,             -- Cloudinary URL
-  signature_url TEXT NOT NULL,         -- Cloudinary URL of e-signature image
+  photo_path TEXT NOT NULL,            -- Supabase Storage object path of the POD photo
+  signature_path TEXT NOT NULL,        -- Supabase Storage object path of the e-signature image
   remarks TEXT,                        -- "delivered, paid" / "left with guard"
   payment_status payment_status NOT NULL,
   
@@ -722,7 +721,7 @@ src/
 │   │   └── gps.service.ts            # Store and relay rider locations
 │   ├── upload/
 │   │   ├── upload.module.ts
-│   │   ├── upload.controller.ts       # POST /upload/image (proxy to Cloudinary)
+│   │   ├── upload.controller.ts       # POST /upload/image (proxy to Supabase Storage)
 │   │   └── upload.service.ts
 │   ├── rider/
 │   │   ├── rider.module.ts
@@ -774,7 +773,7 @@ src/
 1. Client sends: `{ email, password, full_name, contact_number, dcph_id_photo? }`.
 2. Backend calls `supabase.auth.signUp({ email, password })` to create the auth user.
 3. Backend inserts a `profiles` row with `registration_status = 'pending'` and `role = 'member'`.
-4. If a DCPH ID photo is provided, upload it to Cloudinary and store the URL in `dcph_id_photo_url`.
+4. If a DCPH ID photo is provided, upload it to Supabase Storage and store the object path in `dcph_id_photo_path`. Generate a signed URL only when the image needs to be viewed by an authorized user.
 5. Backend sends an FCM notification to the Admin: "New registration pending: [full_name]".
 6. The user cannot use the app until the Admin approves their registration.
 
@@ -800,7 +799,7 @@ src/
 | POST | /bookings/intraday | Bearer | Member | Submit an intra-day booking for insertion into an active route |
 
 **Create booking flow:**
-1. Client sends: `{ pickup_address, pickup_lat, pickup_lng, dropoff_address, dropoff_lat, dropoff_lng, recipient_name, recipient_contact, recipient_id?, preferred_pickup_date, preferred_delivery_date, time_window_preference?, item_description, item_photo_url? }`.
+1. Client sends: `{ pickup_address, pickup_lat, pickup_lng, dropoff_address, dropoff_lat, dropoff_lng, recipient_name, recipient_contact, recipient_id?, preferred_pickup_date, preferred_delivery_date, time_window_preference?, item_description, item_photo_path? }`. The optional item photo is uploaded first to Supabase Storage via the UploadModule, then its object path is included in the booking payload.
 2. Backend validates:
    - The sender (authenticated user) has `registration_status = 'approved'`.
    - `preferred_pickup_date` is at least tomorrow.
@@ -1291,39 +1290,71 @@ export class FcmService {
 
 #### 4.2.8 UploadModule
 
-**Purpose:** Proxy image uploads to Cloudinary. The Flutter client uploads to the NestJS endpoint, which forwards to Cloudinary and returns the URL.
+**Purpose:** Proxy image uploads to Supabase Storage. The Flutter client uploads to the NestJS endpoint, which validates the file, writes it to the correct bucket, and returns the storage metadata needed by the app.
 
 **Endpoints:**
 
 | Method | Path | Auth | Role | Description |
 |--------|------|------|------|-------------|
-| POST | /upload/image | Bearer | Any | Upload an image file. Returns Cloudinary URL. |
-| POST | /upload/signature | Bearer | Rider | Upload an e-signature image. Returns Cloudinary URL. |
+| POST | /upload/image | Bearer | Any | Upload an image file. Returns bucket, object path, and signed or public URL metadata. |
+| POST | /upload/signature | Bearer | Rider | Upload an e-signature image. Returns bucket, object path, and signed URL metadata. |
+
+**Buckets:**
+- `dcph-ids` for DCPH ID uploads. Private bucket.
+- `item-photos` for optional booking item photos. Private bucket by default.
+- `pod-photos` for proof-of-delivery images. Private bucket.
+- `signatures` for recipient e-signatures. Private bucket.
 
 **Image compression rules (enforced server-side as validation, but primarily done client-side in Flutter):**
 - Max dimensions: 1280×960 pixels
 - Max file size: 500 KB
-- Format: JPEG
-- Quality: 70%
+- Format: JPEG for photos, PNG for signatures
+- Quality: 70% for JPEG uploads
 
-**Cloudinary configuration:**
+**Supabase Storage configuration:**
 ```typescript
-// Use cloudinary v2 SDK
-import { v2 as cloudinary } from 'cloudinary';
+import { Injectable } from '@nestjs/common';
+import { SupabaseService } from '../../supabase/supabase.service';
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+@Injectable()
+export class UploadService {
+  constructor(private readonly supabaseService: SupabaseService) {}
 
-// Upload with folder organization
-const result = await cloudinary.uploader.upload(filePath, {
-  folder: 'renier-express/pod',        // or 'renier-express/dcph-ids', 'renier-express/signatures'
-  resource_type: 'image',
-  transformation: [{ width: 1280, height: 960, crop: 'limit', quality: 70 }],
-});
+  async uploadImage(params: {
+    bucket: 'dcph-ids' | 'item-photos' | 'pod-photos' | 'signatures';
+    path: string;
+    fileBuffer: Buffer;
+    contentType: string;
+  }) {
+    const admin = this.supabaseService.getServiceRoleClient();
+
+    const { error } = await admin.storage
+      .from(params.bucket)
+      .upload(params.path, params.fileBuffer, {
+        contentType: params.contentType,
+        upsert: false,
+      });
+
+    if (error) throw error;
+
+    const signed = await admin.storage
+      .from(params.bucket)
+      .createSignedUrl(params.path, 60 * 60);
+
+    return {
+      bucket: params.bucket,
+      path: params.path,
+      signedUrl: signed.data?.signedUrl ?? null,
+    };
+  }
+}
 ```
+
+**Path conventions:**
+- `dcph-ids/{profileId}/{timestamp}.jpg`
+- `item-photos/{orderId}/{timestamp}.jpg`
+- `pod-photos/{orderId}/{stopId}-{timestamp}.jpg`
+- `signatures/{orderId}/{stopId}-{timestamp}.png`
 
 #### 4.2.9 AnalyticsModule
 
@@ -1546,7 +1577,7 @@ else → MemberHomeScreen  // role == 'member'
 2. Signature pad: Full-width canvas for the recipient's digital signature. Export as PNG.
 3. Remarks: Text input (pre-filled with "Delivered" but editable).
 4. Payment status: Toggle between "Paid" and "Unpaid" (refers to the 100 PHP shipping fee).
-5. Submit button: Uploads photo and signature to Cloudinary, creates `proof_of_delivery` row, transitions order status to `delivered`.
+5. Submit button: Uploads photo and signature to Supabase Storage, creates `proof_of_delivery` row with storage object paths, and transitions order status to `delivered`.
 
 **Validation:** All four components (photo, signature, remarks, payment status) are required. The submit button is disabled until all are provided.
 
@@ -1599,10 +1630,12 @@ FIREBASE_PROJECT_ID=renier-express
 FIREBASE_CLIENT_EMAIL=firebase-adminsdk@renier-express.iam.gserviceaccount.com
 FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 
-# Cloudinary
-CLOUDINARY_CLOUD_NAME=your-cloud-name
-CLOUDINARY_API_KEY=123456789012345
-CLOUDINARY_API_SECRET=abc123...
+# Supabase Storage
+SUPABASE_STORAGE_DCPH_BUCKET=dcph-ids
+SUPABASE_STORAGE_ITEM_BUCKET=item-photos
+SUPABASE_STORAGE_POD_BUCKET=pod-photos
+SUPABASE_STORAGE_SIGNATURE_BUCKET=signatures
+SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS=3600
 
 # App Config
 PORT=3000
@@ -1694,11 +1727,13 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 4. Add `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) to the Flutter project.
 5. Configure APNs for iOS push (requires Apple Developer account).
 
-### 7.4 Cloudinary Configuration
+### 7.4 Supabase Storage Configuration
 
-1. Create a free Cloudinary account.
-2. Create upload presets for: `pod-photos`, `signatures`, `dcph-ids`.
-3. Set transformation defaults: max 1280×960, JPEG, quality 70.
+1. Upgrade the Supabase project to the Pro tier so the platform includes the required 100 GB storage allocation.
+2. Create these buckets: `dcph-ids`, `item-photos`, `pod-photos`, `signatures`.
+3. Set `dcph-ids`, `pod-photos`, and `signatures` as private buckets. Keep `item-photos` private unless a later requirement needs public access.
+4. Use signed URLs for read access from the mobile app and keep uploads routed through the NestJS backend using the `service_role` key.
+5. Enforce file validation in the backend: max 1280×960 for photos, 500 KB max upload size, JPEG for photos, PNG for signatures.
 
 ### 7.5 Google Maps Platform Configuration
 

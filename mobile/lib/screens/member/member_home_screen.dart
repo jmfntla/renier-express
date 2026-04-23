@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
+import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
 
 class MemberHomeScreen extends ConsumerStatefulWidget {
   const MemberHomeScreen({super.key});
@@ -37,96 +40,345 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
     await future;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final user = ref.watch(sessionProvider);
+  Future<void> _openNewBooking() async {
+    await context.push('/member/bookings/new');
+    if (mounted) {
+      await _refresh();
+    }
+  }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Member Home - ${user?.fullName ?? ''}'),
+  void _openNotifications() {
+    context.push('/member/notifications');
+  }
+
+  void _openBookingDetail(String bookingId) {
+    context.push('/member/bookings/$bookingId');
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out'),
+        content: const Text('Do you want to sign out of the member app?'),
         actions: [
-          IconButton(
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh bookings',
-          ),
           TextButton(
-            onPressed: () => ref.read(sessionProvider.notifier).logout(),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Sign Out'),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await context.push('/member/bookings/new');
-          if (mounted) {
-            await _refresh();
+    );
+
+    if (confirmed == true && mounted) {
+      ref.read(sessionProvider.notifier).logout();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(sessionProvider);
+    final firstName = (user?.fullName ?? 'Juan').split(' ').first;
+
+    return AppShell(
+      bottomNavigationBar: AppNavBar(
+        currentIndex: 0,
+        items: const [
+          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
+          AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
+          AppNavItem(
+            icon: Icons.notifications_none_rounded,
+            label: 'Notifications',
+          ),
+          AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+        ],
+        onTap: (index) {
+          if (index == 2) {
+            _openNotifications();
+          } else if (index == 3) {
+            _logout();
           }
         },
-        label: const Text('New Booking'),
-        icon: const Icon(Icons.add),
       ),
-      body: FutureBuilder<List<BookingSummary>>(
+      child: FutureBuilder<List<BookingSummary>>(
         future: _bookingsFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          final bookings = snapshot.data ?? const <BookingSummary>[];
+          final activeBookings = bookings
+              .where((booking) => !_isDoneState(booking.status))
+              .take(3)
+              .toList();
+          final recentBookings = bookings
+              .where((booking) => _isDoneState(booking.status))
+              .take(3)
+              .toList();
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('Failed to load bookings: ${snapshot.error}'),
-              ),
-            );
-          }
-
-          final bookings = snapshot.data ?? const [];
-          return ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                DashboardBrandBar(
+                  trailing: NotificationBellButton(
+                    onPressed: _openNotifications,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text('Sprint 2 member flow'),
-                      SizedBox(height: 8),
+                    children: [
                       Text(
-                        'Bookings now come from the live backend while keeping the same member navigation contract.',
+                        'Good afternoon, $firstName',
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'What would you like to send today?',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                      ),
+                      const SizedBox(height: 20),
+                      InkWell(
+                        onTap: _openNewBooking,
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 58,
+                                height: 58,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: const Icon(
+                                  Icons.inventory_2_outlined,
+                                  color: Colors.white,
+                                  size: 28,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Book a Delivery',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    SizedBox(height: 4),
+                                    Text(
+                                      'Send your collectibles anywhere in Metro Manila and beyond',
+                                      style: TextStyle(
+                                        color: Color(0xFFFBEDEE),
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      _SectionTitle(
+                        title: 'Active Orders (${activeBookings.length})',
+                      ),
+                      const SizedBox(height: 12),
+                      if (snapshot.connectionState == ConnectionState.waiting)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (snapshot.hasError)
+                        EmptyStateCard(
+                          icon: Icons.error_outline_rounded,
+                          title: 'Failed to load bookings',
+                          message: '${snapshot.error}',
+                        )
+                      else if (activeBookings.isEmpty)
+                        const EmptyStateCard(
+                          icon: Icons.inventory_2_outlined,
+                          title: 'No active orders',
+                          message:
+                              'Track cards will appear here once bookings are moving.',
+                        )
+                      else
+                        ...activeBookings.map(
+                          (booking) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _MemberOrderCard(
+                              booking: booking,
+                              showTrack: true,
+                              onTrack: () => _openBookingDetail(booking.id),
+                              onTap: () => _openBookingDetail(booking.id),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 18),
+                      _SectionTitle(title: 'Recent Orders'),
+                      const SizedBox(height: 12),
+                      if (recentBookings.isEmpty)
+                        const EmptyStateCard(
+                          icon: Icons.history_rounded,
+                          title: 'No recent orders',
+                          message: 'Delivered bookings will show up here.',
+                        )
+                      else
+                        ...recentBookings.map(
+                          (booking) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _MemberOrderCard(
+                              booking: booking,
+                              onTap: () => _openBookingDetail(booking.id),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              if (bookings.isEmpty)
-                const Card(
-                  child: ListTile(
-                    title: Text('No bookings yet'),
-                    subtitle: Text(
-                      'Create a booking to start the delivery flow.',
-                    ),
-                  ),
-                ),
-              for (final booking in bookings)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    child: ListTile(
-                      title: Text(booking.referenceCode),
-                      subtitle: Text(
-                        '${booking.recipientName} - ${booking.status}',
-                      ),
-                      trailing: Text(booking.deliveryDate),
-                    ),
-                  ),
-                ),
-            ],
+              ],
+            ),
           );
         },
+      ),
+    );
+  }
+
+  bool _isDoneState(String status) {
+    final normalized = status.toLowerCase();
+    return normalized.contains('deliver') ||
+        normalized.contains('cancel') ||
+        normalized.contains('fail');
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(title, style: Theme.of(context).textTheme.titleLarge);
+  }
+}
+
+class _MemberOrderCard extends StatelessWidget {
+  const _MemberOrderCard({
+    required this.booking,
+    this.showTrack = false,
+    this.onTrack,
+    this.onTap,
+  });
+
+  final BookingSummary booking;
+  final bool showTrack;
+  final VoidCallback? onTrack;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final delivered = booking.status.toLowerCase().contains('deliver');
+    final chipBg = delivered ? AppColors.tealTint : AppColors.amberTint;
+    final chipFg = delivered ? AppColors.teal : AppColors.amber;
+    final date = DateTime.tryParse(booking.deliveryDate);
+    final dateLabel =
+        date == null ? booking.deliveryDate : DateFormat('MMM d').format(date);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: SurfaceCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    booking.referenceCode,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(letterSpacing: 0.4),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    booking.recipientName,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  if (!showTrack)
+                    Text(dateLabel, style: Theme.of(context).textTheme.bodySmall)
+                  else
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: chipBg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        formatStatusLabel(booking.status),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: chipFg,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (showTrack)
+              TextButton(
+                onPressed: onTrack,
+                style: TextButton.styleFrom(
+                  backgroundColor: AppColors.tealTint,
+                  foregroundColor: AppColors.teal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 8,
+                  ),
+                ),
+                child: const Text('Track'),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: chipBg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  formatStatusLabel(booking.status),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: chipFg,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

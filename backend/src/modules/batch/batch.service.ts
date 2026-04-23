@@ -9,6 +9,7 @@ import { join } from 'path';
 import { tmpdir } from 'os';
 import { AppStore } from '../../store/app.store';
 import { Batch, Stop } from '../../store/types';
+import { NotificationService } from '../notification/notification.service';
 import { GenerateBatchesDto } from './dto/generate-batches.dto';
 import { UpdateBatchDto } from './dto/update-batch.dto';
 
@@ -19,7 +20,61 @@ interface ClusterOutput {
 
 @Injectable()
 export class BatchService {
-  constructor(private readonly store: AppStore) {}
+  constructor(
+    private readonly store: AppStore,
+    private readonly notificationService: NotificationService,
+  ) {}
+
+  private notifyAssignedRider(batch: Batch): void {
+    if (!batch.assignedRiderId) {
+      return;
+    }
+
+    const riderProfile = this.store.getRiderProfile(batch.assignedRiderId);
+    if (!riderProfile) {
+      return;
+    }
+
+    this.notificationService.notify(
+      riderProfile.profileId,
+      'Batch assigned',
+      `You have been assigned batch ${batch.id} for ${batch.batchDate}.`,
+      { batchId: batch.id, batchDate: batch.batchDate },
+      true,
+    );
+  }
+
+  private notifyBatchConfirmed(batch: Batch): void {
+    const stops = this.store.listStops().filter((stop) => stop.batchId === batch.id);
+    const orderIds = [...new Set(stops.map((stop) => stop.orderId))];
+
+    if (batch.assignedRiderId) {
+      const riderProfile = this.store.getRiderProfile(batch.assignedRiderId);
+      if (riderProfile) {
+        this.notificationService.notify(
+          riderProfile.profileId,
+          'Batch confirmed',
+          `Batch ${batch.id} is confirmed and ready for route optimization.`,
+          { batchId: batch.id, batchDate: batch.batchDate },
+          true,
+        );
+      }
+    }
+
+    for (const orderId of orderIds) {
+      const order = this.store.getOrder(orderId);
+      if (!order) {
+        continue;
+      }
+
+      this.notificationService.notify(
+        order.senderId,
+        'Order assigned to batch',
+        `Order ${order.referenceCode} is now scheduled in batch ${batch.id}.`,
+        { orderId: order.id, batchId: batch.id },
+      );
+    }
+  }
 
   private runCluster(stops: Stop[]): ClusterOutput {
     const inputPath = join(tmpdir(), `renier-batch-${Date.now()}.json`);
@@ -141,6 +196,9 @@ export class BatchService {
       throw new NotFoundException('Batch not found');
     }
 
+    const hadAssignedRiderId = batch.assignedRiderId;
+    const wasConfirmed = batch.isConfirmed;
+
     if (dto.assignedRiderId) {
       batch.assignedRiderId = dto.assignedRiderId;
     }
@@ -155,6 +213,16 @@ export class BatchService {
       }
     }
 
-    return this.store.saveBatch(batch);
+    const savedBatch = this.store.saveBatch(batch);
+
+    if (savedBatch.assignedRiderId && savedBatch.assignedRiderId !== hadAssignedRiderId) {
+      this.notifyAssignedRider(savedBatch);
+    }
+
+    if (!wasConfirmed && savedBatch.isConfirmed) {
+      this.notifyBatchConfirmed(savedBatch);
+    }
+
+    return savedBatch;
   }
 }
