@@ -1,0 +1,128 @@
+# AGENTS.md
+
+## Project Overview
+
+Renier Express is a delivery operations platform with three primary roles:
+
+- `admin`: manages member approvals, batches, routes, and analytics
+- `member`: creates and tracks bookings
+- `rider`: executes routes, updates statuses, and captures proof of delivery
+
+This repository is a monorepo with:
+
+- `backend/`: NestJS API, Python optimization scripts, Supabase SQL artifacts
+- `mobile/`: Flutter mobile app shell
+- `Context Files/`: project source documents and specifications
+
+## Current Implementation State
+
+- The backend has Sprint 1 baseline modules for auth, user approval, addresses, bookings, AI placeholders, batches, routes, status transitions, POD, notifications, and analytics.
+- The backend currently uses an in-memory store for the thin slice runtime.
+- Supabase-ready schema, seed, and RLS SQL live under `backend/supabase/`.
+- Python subprocess scripts for clustering and route ordering live under `backend/python/`.
+- The mobile app is a role-based Flutter shell using a demo repository for now.
+
+## Key Files
+
+- `backend/src/app.module.ts`
+- `backend/src/store/app.store.ts`
+- `backend/supabase/schema.sql`
+- `backend/python/cluster.py`
+- `backend/python/optimize.py`
+- `mobile/lib/app.dart`
+- `mobile/lib/providers/session_provider.dart`
+
+## Local Development
+
+### Backend
+
+```powershell
+cd backend
+npm install
+npm run build
+npm test -- --runInBand
+npm run test:e2e -- --runInBand
+npm run start:dev
+```
+
+Swagger is available at:
+
+- `http://localhost:3000/docs`
+
+### Mobile
+
+```powershell
+cd mobile
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+## Environment Files
+
+Copy these before running locally:
+
+- `backend/.env.example` -> `backend/.env`
+- `mobile/.env.example` -> `mobile/.env`
+
+Current code should still run locally even if live external service credentials are not fully configured, because the thin slice defaults to local/demo behavior.
+
+## Implementation Guidance
+
+- Prefer extending existing backend modules before creating parallel abstractions.
+- Keep API contracts aligned with the Sprint 1 scope already scaffolded.
+- Preserve the current role-routing contract in Flutter:
+  - unauthenticated -> login
+  - pending member -> pending approval
+  - approved admin -> admin home
+  - approved rider -> rider home
+  - approved member -> member home
+- When moving from demo/in-memory behavior to real services, keep the existing controller and DTO contracts stable where possible.
+
+## Testing Priorities
+
+If you change backend business logic, prioritize:
+
+- booking validation
+- hub assignment
+- status transition rules
+- batch generation and route ordering integration
+- POD completion behavior
+
+If you change mobile navigation or shells, prioritize:
+
+- login and registration flow
+- role-based redirects
+- main role home screens rendering cleanly
+
+## Constraints
+
+- Do not remove `Context Files/`; they are source-of-truth project references.
+- Do not replace the current in-memory store with partial Supabase integration unless the full path being introduced is coherent end-to-end.
+- Keep Python script interfaces compatible with the NestJS subprocess calls.
+- Keep changes ASCII unless the file already requires something else.
+
+## Git Workflow
+
+- Main branch: `main`
+- Feature branches:
+  - `feature/<area>`
+  - `fix/<area>`
+  - `docs/<area>`
+
+Preferred flow:
+
+1. Branch from `main`
+2. Implement a focused change
+3. Run relevant tests
+4. Open a PR into `main`
+
+## Good Next Steps
+
+High-value follow-up work includes:
+
+- replace demo/mobile repository calls with real API services
+- replace in-memory backend persistence with Supabase-backed repositories
+- add richer admin and rider screens
+- connect GPS, uploads, and notifications to live providers
