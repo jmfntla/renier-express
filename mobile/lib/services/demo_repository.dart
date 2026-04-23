@@ -5,6 +5,7 @@ class DemoRepository {
 
   final List<BookingSummary> _memberBookings = const [
     BookingSummary(
+      id: 'booking-1',
       referenceCode: 'RE-20260423-0001',
       recipientName: 'Ana Cruz',
       pickupDate: '2026-04-24',
@@ -14,8 +15,20 @@ class DemoRepository {
   ];
 
   final List<BatchSummary> _batches = const [
-    BatchSummary(id: 'BATCH-001', hub: 'Bulacan', stopCount: 6, status: 'Generated'),
-    BatchSummary(id: 'BATCH-002', hub: 'Makati', stopCount: 4, status: 'Confirmed'),
+    BatchSummary(
+      id: 'BATCH-001',
+      hub: 'Bulacan',
+      stopCount: 6,
+      status: 'Generated',
+      batchDate: '2026-04-24',
+    ),
+    BatchSummary(
+      id: 'BATCH-002',
+      hub: 'Makati',
+      stopCount: 4,
+      status: 'Confirmed',
+      batchDate: '2026-04-24',
+    ),
   ];
 
   final List<RouteStop> _routeStops = const [
@@ -25,6 +38,8 @@ class DemoRepository {
       contactName: 'Juan Dela Cruz',
       address: 'Muntinlupa City',
       status: 'Pending',
+      batchId: 'BATCH-001',
+      scheduledDate: '2026-04-24',
     ),
     RouteStop(
       sequence: 2,
@@ -32,6 +47,8 @@ class DemoRepository {
       contactName: 'Ana Cruz',
       address: 'Paranaque City',
       status: 'Out for Delivery',
+      batchId: 'BATCH-001',
+      scheduledDate: '2026-04-24',
     ),
   ];
 

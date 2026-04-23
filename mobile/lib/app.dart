@@ -21,11 +21,13 @@ class RenierExpressApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = GoRouter(
-      refreshListenable:
-          RouterRefreshStream(ref.watch(sessionProvider.notifier).routeRefreshStream),
+      refreshListenable: RouterRefreshStream(
+        ref.watch(sessionProvider.notifier).routeRefreshStream,
+      ),
       redirect: (context, state) {
         final session = ref.read(sessionProvider);
-        final loggingIn = state.uri.path == '/login' || state.uri.path == '/register';
+        final loggingIn =
+            state.uri.path == '/login' || state.uri.path == '/register';
 
         if (session == null) {
           return loggingIn ? null : '/login';
@@ -45,9 +47,18 @@ class RenierExpressApp extends ConsumerWidget {
         }
       },
       routes: [
-        GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-        GoRoute(path: '/register', builder: (context, state) => const RegisterScreen()),
-        GoRoute(path: '/pending', builder: (context, state) => const PendingApprovalScreen()),
+        GoRoute(
+          path: '/login',
+          builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: '/register',
+          builder: (context, state) => const RegisterScreen(),
+        ),
+        GoRoute(
+          path: '/pending',
+          builder: (context, state) => const PendingApprovalScreen(),
+        ),
         GoRoute(
           path: '/member',
           builder: (context, state) => const MemberHomeScreen(),
@@ -58,8 +69,14 @@ class RenierExpressApp extends ConsumerWidget {
             ),
           ],
         ),
-        GoRoute(path: '/admin', builder: (context, state) => const AdminHomeScreen()),
-        GoRoute(path: '/rider', builder: (context, state) => const RiderHomeScreen()),
+        GoRoute(
+          path: '/admin',
+          builder: (context, state) => const AdminHomeScreen(),
+        ),
+        GoRoute(
+          path: '/rider',
+          builder: (context, state) => const RiderHomeScreen(),
+        ),
       ],
     );
 

@@ -12,8 +12,11 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController(text: 'member@renierexpress.local');
+  final _emailController = TextEditingController(
+    text: 'member@renierexpress.local',
+  );
   final _passwordController = TextEditingController(text: 'member123');
+  bool _isSubmitting = false;
   String? _error;
 
   @override
@@ -31,11 +34,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Renier Express', style: Theme.of(context).textTheme.headlineMedium),
+                    Text(
+                      'Renier Express',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
                     const SizedBox(height: 12),
-                    const Text('Use the seeded demo accounts or register a new member.'),
+                    const Text(
+                      'Sign in against the live Nest backend using the seeded local accounts.',
+                    ),
                     const SizedBox(height: 16),
-                    TextField(controller: _emailController, decoration: const InputDecoration(labelText: 'Email')),
+                    TextField(
+                      controller: _emailController,
+                      decoration: const InputDecoration(labelText: 'Email'),
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _passwordController,
@@ -48,16 +59,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ],
                     const SizedBox(height: 16),
                     FilledButton(
-                      onPressed: () async {
-                        try {
-                          await ref
-                              .read(sessionProvider.notifier)
-                              .login(_emailController.text, _passwordController.text);
-                        } catch (error) {
-                          setState(() => _error = error.toString());
-                        }
-                      },
-                      child: const Text('Sign In'),
+                      onPressed: _isSubmitting
+                          ? null
+                          : () async {
+                              setState(() {
+                                _isSubmitting = true;
+                                _error = null;
+                              });
+
+                              try {
+                                await ref
+                                    .read(sessionProvider.notifier)
+                                    .login(
+                                      _emailController.text,
+                                      _passwordController.text,
+                                    );
+                              } catch (error) {
+                                setState(() => _error = error.toString());
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _isSubmitting = false);
+                                }
+                              }
+                            },
+                      child: Text(_isSubmitting ? 'Signing In...' : 'Sign In'),
                     ),
                     TextButton(
                       onPressed: () => context.go('/register'),
