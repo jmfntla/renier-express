@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
+import { inMemoryNotificationRepositoryProvider } from '../../repositories/testing';
 import { BatchService } from './batch.service';
 
 describe('BatchService', () => {
@@ -9,7 +10,12 @@ describe('BatchService', () => {
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      providers: [AppStore, NotificationService, BatchService],
+      providers: [
+        AppStore,
+        inMemoryNotificationRepositoryProvider,
+        NotificationService,
+        BatchService,
+      ],
     }).compile();
 
     store = moduleRef.get(AppStore);
@@ -17,8 +23,12 @@ describe('BatchService', () => {
   });
 
   it('notifies the rider and sender when a batch is assigned and confirmed', () => {
-    const member = store.listProfiles().find((profile) => profile.role === 'member')!;
-    const riderUser = store.listProfiles().find((profile) => profile.role === 'rider')!;
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const riderUser = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
     const riderProfile = store.getRiderByProfileId(riderUser.id)!;
 
     const order = store.createOrder({
@@ -70,9 +80,11 @@ describe('BatchService', () => {
       isConfirmed: true,
     });
 
-    expect(store.listNotifications(riderUser.id).map((item) => item.title)).toEqual(
-      expect.arrayContaining(['Batch assigned', 'Batch confirmed']),
+    expect(
+      store.listNotifications(riderUser.id).map((item) => item.title),
+    ).toEqual(expect.arrayContaining(['Batch assigned', 'Batch confirmed']));
+    expect(store.listNotifications(member.id).at(-1)?.title).toBe(
+      'Order assigned to batch',
     );
-    expect(store.listNotifications(member.id).at(-1)?.title).toBe('Order assigned to batch');
   });
 });

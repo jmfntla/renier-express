@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
+import { inMemoryNotificationRepositoryProvider } from '../../repositories/testing';
 import { PodService } from './pod.service';
 
 describe('PodService', () => {
@@ -9,7 +10,12 @@ describe('PodService', () => {
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      providers: [AppStore, NotificationService, PodService],
+      providers: [
+        AppStore,
+        inMemoryNotificationRepositoryProvider,
+        NotificationService,
+        PodService,
+      ],
     }).compile();
 
     store = moduleRef.get(AppStore);
@@ -17,8 +23,12 @@ describe('PodService', () => {
   });
 
   it('captures POD using storage paths and completes the delivery', () => {
-    const member = store.listProfiles().find((profile) => profile.role === 'member')!;
-    const riderUser = store.listProfiles().find((profile) => profile.role === 'rider')!;
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const riderUser = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
     const riderProfile = store.getRiderByProfileId(riderUser.id)!;
 
     const order = store.createOrder({
@@ -67,6 +77,8 @@ describe('PodService', () => {
     expect(result.pod.signaturePath).toContain('signatures/');
     expect(result.order?.currentStatus).toBe('delivered');
     expect(store.getStop(stop.id)?.isCompleted).toBe(true);
-    expect(store.listNotifications(member.id).at(-1)?.title).toBe('Delivery completed');
+    expect(store.listNotifications(member.id).at(-1)?.title).toBe(
+      'Delivery completed',
+    );
   });
 });

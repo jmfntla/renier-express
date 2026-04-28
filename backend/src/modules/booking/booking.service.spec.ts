@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
+import { inMemoryNotificationRepositoryProvider } from '../../repositories/testing';
 import { BookingService } from './booking.service';
 
 describe('BookingService', () => {
@@ -11,7 +12,12 @@ describe('BookingService', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ isGlobal: true })],
-      providers: [AppStore, NotificationService, BookingService],
+      providers: [
+        AppStore,
+        inMemoryNotificationRepositoryProvider,
+        NotificationService,
+        BookingService,
+      ],
     }).compile();
 
     store = moduleRef.get(AppStore);
@@ -19,7 +25,9 @@ describe('BookingService', () => {
   });
 
   it('creates an order, stops, and history', () => {
-    const member = store.listProfiles().find((profile) => profile.role === 'member')!;
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const nextDay = new Date();
@@ -42,7 +50,11 @@ describe('BookingService', () => {
 
     expect(result.referenceCode).toContain('RE-');
     expect(result.itemPhotoPath).toBe('item-photos/order-1/sample.jpg');
-    expect(store.listStops().filter((stop) => stop.orderId == result.id)).toHaveLength(2);
-    expect(store.listOrderHistory(result.id).at(-1)?.toStatus).toBe('confirmed');
+    expect(
+      store.listStops().filter((stop) => stop.orderId == result.id),
+    ).toHaveLength(2);
+    expect(store.listOrderHistory(result.id).at(-1)?.toStatus).toBe(
+      'confirmed',
+    );
   });
 });

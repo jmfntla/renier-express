@@ -17,8 +17,8 @@ This repository is a monorepo with:
 ## Current Implementation State
 
 - The backend has Sprint 1 baseline modules for auth, user approval, addresses, bookings, AI placeholders, batches, routes, status transitions, POD, notifications, and analytics.
-- The backend currently uses an in-memory store for the thin slice runtime.
-- Supabase-ready schema, seed, and RLS SQL live under `backend/supabase/`.
+- Persistence runs through repository interfaces under `backend/src/repositories/`. Each repository has an in-memory implementation backed by `AppStore` and a Supabase implementation. Module factory providers pick between them based on the `USE_IN_MEMORY_STORE` env flag (default: `true`). Notifications is the first module migrated; remaining modules still go through `AppStore` directly and will move one at a time.
+- Supabase-ready schema, seed, and RLS SQL live under `backend/supabase/`. `schema.sql` has been applied to the shared project; `rls.sql` is being rewritten before it is applied.
 - Python subprocess scripts for clustering and route ordering live under `backend/python/`.
 - The mobile app is a role-based Flutter shell using a demo repository for now.
 

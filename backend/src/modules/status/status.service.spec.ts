@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
+import { inMemoryNotificationRepositoryProvider } from '../../repositories/testing';
 import { StatusService } from './status.service';
 
 describe('StatusService', () => {
@@ -9,7 +10,12 @@ describe('StatusService', () => {
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      providers: [AppStore, NotificationService, StatusService],
+      providers: [
+        AppStore,
+        inMemoryNotificationRepositoryProvider,
+        NotificationService,
+        StatusService,
+      ],
     }).compile();
 
     store = moduleRef.get(AppStore);
@@ -17,8 +23,12 @@ describe('StatusService', () => {
   });
 
   it('allows a valid transition', () => {
-    const member = store.listProfiles().find((profile) => profile.role === 'member')!;
-    const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const admin = store
+      .listProfiles()
+      .find((profile) => profile.role === 'admin')!;
     const order = store.createOrder({
       referenceCode: 'RE-20260423-0001',
       senderId: member.id,
@@ -43,8 +53,12 @@ describe('StatusService', () => {
   });
 
   it('increments failure count when failed attempt is recorded', () => {
-    const member = store.listProfiles().find((profile) => profile.role === 'member')!;
-    const rider = store.listProfiles().find((profile) => profile.role === 'rider')!;
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const rider = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
     const order = store.createOrder({
       referenceCode: 'RE-20260423-0002',
       senderId: member.id,
@@ -64,9 +78,13 @@ describe('StatusService', () => {
       failedAttemptCount: 0,
     });
 
-    const updated = service.update(order.id, rider, { toStatus: 'failed_attempt' });
+    const updated = service.update(order.id, rider, {
+      toStatus: 'failed_attempt',
+    });
     expect(updated.currentStatus).toBe('failed_attempt');
     expect(updated.failedAttemptCount).toBe(1);
-    expect(store.listNotifications(member.id).at(-1)?.title).toBe('Delivery attempt failed');
+    expect(store.listNotifications(member.id).at(-1)?.title).toBe(
+      'Delivery attempt failed',
+    );
   });
 });
