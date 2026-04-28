@@ -6,6 +6,12 @@ import { AppModule } from './../src/app.module';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
+  let originalUseInMemoryStore: string | undefined;
+
+  beforeAll(() => {
+    originalUseInMemoryStore = process.env.USE_IN_MEMORY_STORE;
+    process.env.USE_IN_MEMORY_STORE = 'true';
+  });
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -35,5 +41,13 @@ describe('AppController (e2e)', () => {
 
   afterEach(async () => {
     await app.close();
+  });
+
+  afterAll(() => {
+    if (originalUseInMemoryStore === undefined) {
+      delete process.env.USE_IN_MEMORY_STORE;
+    } else {
+      process.env.USE_IN_MEMORY_STORE = originalUseInMemoryStore;
+    }
   });
 });

@@ -12,6 +12,9 @@ import { SupabaseInviteLinkRepository } from './invite-link.repository.supabase'
 import { NotificationRepository } from './notification.repository';
 import { InMemoryNotificationRepository } from './notification.repository.memory';
 import { SupabaseNotificationRepository } from './notification.repository.supabase';
+import { AddressRepository } from './address.repository';
+import { InMemoryAddressRepository } from './address.repository.memory';
+import { SupabaseAddressRepository } from './address.repository.supabase';
 
 const profileRepositoryProvider: Provider = {
   provide: ProfileRepository,
@@ -52,13 +55,32 @@ const notificationRepositoryProvider: Provider = {
       : new InMemoryNotificationRepository(store),
 };
 
+const addressRepositoryProvider: Provider = {
+  provide: AddressRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseAddressRepository(supabase)
+      : new InMemoryAddressRepository(store),
+};
+
 @Global()
 @Module({
   providers: [
     profileRepositoryProvider,
     inviteLinkRepositoryProvider,
     notificationRepositoryProvider,
+    addressRepositoryProvider,
   ],
-  exports: [ProfileRepository, InviteLinkRepository, NotificationRepository],
+  exports: [
+    ProfileRepository,
+    InviteLinkRepository,
+    NotificationRepository,
+    AddressRepository,
+  ],
 })
 export class RepositoriesModule {}

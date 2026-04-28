@@ -13,6 +13,14 @@
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
+const serverAuthOptions = {
+  auth: {
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+    persistSession: false,
+  },
+};
+
 interface SeedUser {
   email: string;
   password: string;
@@ -53,7 +61,7 @@ async function main() {
       'SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in backend/.env',
     );
   }
-  const client = createClient(url, key);
+  const client = createClient(url, key, serverAuthOptions);
 
   for (const seed of seedUsers) {
     const { data: list, error: listErr } = await client.auth.admin.listUsers();

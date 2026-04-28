@@ -39,9 +39,9 @@ export class AuthGuard implements CanActivate {
     const token = authorization.replace('Bearer ', '').trim();
 
     if (this.mode === 'supabase') {
-      const client = this.supabase.client;
+      const client = this.supabase.authClient;
       if (!client) {
-        throw new UnauthorizedException('Supabase client not configured');
+        throw new UnauthorizedException('Supabase auth client not configured');
       }
       const { data, error } = await client.auth.getUser(token);
       if (error || !data.user) {

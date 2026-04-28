@@ -1,18 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { AppStore } from '../../store/app.store';
+import { AddressRepository } from '../../repositories/address.repository';
 import { Profile } from '../../store/types';
 import { AddressDto } from './dto/address.dto';
 
 @Injectable()
 export class AddressService {
-  constructor(private readonly store: AppStore) {}
+  constructor(private readonly addresses: AddressRepository) {}
 
   list(user: Profile) {
-    return this.store.listAddresses(user.id);
+    return this.addresses.listForProfile(user.id);
   }
 
   create(user: Profile, dto: AddressDto) {
-    return this.store.createAddress({
+    return this.addresses.create({
       profileId: user.id,
       label: dto.label,
       formattedAddress: dto.formattedAddress,
@@ -24,14 +24,13 @@ export class AddressService {
     });
   }
 
-  update(user: Profile, addressId: string, dto: AddressDto) {
-    const address = this.store.getAddress(addressId);
+  async update(user: Profile, addressId: string, dto: AddressDto) {
+    const address = await this.addresses.getById(addressId);
     if (!address || address.profileId !== user.id) {
       throw new NotFoundException('Address not found');
     }
 
-    return this.store.saveAddress({
-      ...address,
+    return this.addresses.update(addressId, {
       label: dto.label,
       formattedAddress: dto.formattedAddress,
       latitude: dto.latitude,
@@ -42,12 +41,12 @@ export class AddressService {
     });
   }
 
-  delete(user: Profile, addressId: string) {
-    const address = this.store.getAddress(addressId);
+  async delete(user: Profile, addressId: string) {
+    const address = await this.addresses.getById(addressId);
     if (!address || address.profileId !== user.id) {
       throw new NotFoundException('Address not found');
     }
-    this.store.deleteAddress(addressId);
+    await this.addresses.delete(addressId);
     return { deleted: true };
   }
 }

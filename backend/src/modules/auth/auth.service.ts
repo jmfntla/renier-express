@@ -117,9 +117,7 @@ export class AuthService {
 
   createInvite(createdBy: string) {
     const token = randomBytes(12).toString('hex');
-    const expiresAt = new Date(
-      Date.now() + 72 * 60 * 60 * 1000,
-    ).toISOString();
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
     return this.invites.create({ createdBy, token, expiresAt });
   }
 
@@ -137,10 +135,10 @@ export class AuthService {
   }
 
   private async loginSupabase(dto: LoginDto): Promise<LoginResult> {
-    const client = this.supabase.client;
+    const client = this.supabase.authClient;
     if (!client) {
       throw new InternalServerErrorException(
-        'Supabase client not configured',
+        'Supabase auth client not configured',
       );
     }
     const { data, error } = await client.auth.signInWithPassword({
@@ -152,7 +150,9 @@ export class AuthService {
     }
     const profile = await this.profiles.getByAuthId(data.user.id);
     if (!profile) {
-      throw new UnauthorizedException('Profile not found for authenticated user');
+      throw new UnauthorizedException(
+        'Profile not found for authenticated user',
+      );
     }
     return {
       accessToken: data.session.access_token,
@@ -165,10 +165,10 @@ export class AuthService {
     email: string,
     password: string,
   ): Promise<string> {
-    const client = this.supabase.client;
+    const client = this.supabase.adminClient;
     if (!client) {
       throw new InternalServerErrorException(
-        'Supabase client not configured',
+        'Supabase admin client not configured',
       );
     }
     const { data, error } = await client.auth.admin.createUser({
