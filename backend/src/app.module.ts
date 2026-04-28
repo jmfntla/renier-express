@@ -15,12 +15,14 @@ import { AiModule } from './modules/ai/ai.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { StoreModule } from './store/store.module';
 import { SupabaseModule } from './supabase/supabase.module';
+import { RepositoriesModule } from './repositories/repositories.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     StoreModule,
     SupabaseModule,
+    RepositoriesModule,
     NotificationModule,
     AuthModule,
     UserModule,

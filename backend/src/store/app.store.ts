@@ -164,6 +164,10 @@ export class AppStore {
     return this.inviteLinks.find((invite) => invite.token === token);
   }
 
+  findInviteById(id: string): InviteLink | undefined {
+    return this.inviteLinks.find((invite) => invite.id === id);
+  }
+
   saveInvite(invite: InviteLink): InviteLink {
     const index = this.inviteLinks.findIndex((item) => item.id === invite.id);
     if (index >= 0) {

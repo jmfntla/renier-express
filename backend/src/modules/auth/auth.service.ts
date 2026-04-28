@@ -1,38 +1,75 @@
 import {
   BadRequestException,
   Injectable,
+  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { randomBytes } from 'crypto';
+import { ConfigService } from '@nestjs/config';
+import { randomBytes, randomUUID } from 'crypto';
 import { AppStore } from '../../store/app.store';
+import { Profile } from '../../store/types';
+import { ProfileRepository } from '../../repositories/profile.repository';
+import { InviteLinkRepository } from '../../repositories/invite-link.repository';
+import { SupabaseService } from '../../supabase/supabase.service';
 import { NotificationService } from '../notification/notification.service';
+import {
+  PersistenceMode,
+  resolvePersistenceMode,
+} from '../../common/utils/persistence-mode';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
+export interface RegisterResult {
+  profile: Profile;
+  nextStep: 'pending_approval' | 'login';
+}
+
+export interface LoginResult {
+  accessToken: string;
+  tokenType: 'Bearer';
+  profile: Profile;
+}
+
 @Injectable()
 export class AuthService {
+  private readonly mode: PersistenceMode;
+
   constructor(
     private readonly store: AppStore,
+    private readonly profiles: ProfileRepository,
+    private readonly invites: InviteLinkRepository,
+    private readonly supabase: SupabaseService,
+    private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
-  ) {}
+  ) {
+    this.mode = resolvePersistenceMode(configService);
+  }
 
-  register(dto: RegisterDto) {
-    if (this.store.getProfileByEmail(dto.email)) {
+  async register(dto: RegisterDto): Promise<RegisterResult> {
+    const existing = await this.profiles.getByEmail(dto.email);
+    if (existing) {
       throw new BadRequestException('Email is already registered');
     }
 
-    const profile = this.store.createProfile({
+    const authId =
+      this.mode === 'supabase'
+        ? await this.createSupabaseAuthUser(dto.email, dto.password)
+        : randomUUID();
+
+    const profile = await this.profiles.create({
+      authId,
       role: 'member',
       fullName: dto.fullName,
       contactNumber: dto.contactNumber,
       email: dto.email,
-      password: dto.password,
+      password: this.mode === 'memory' ? dto.password : undefined,
       registrationStatus: 'pending',
       dcphIdPhotoPath: dto.dcphIdPhotoPath ?? dto.dcphIdPhotoUrl,
       isActive: true,
     });
 
-    const admin = this.store.listProfiles().find((item) => item.role === 'admin');
+    const admins = await this.profiles.list();
+    const admin = admins.find((item) => item.role === 'admin');
     if (admin) {
       this.notificationService.notify(
         admin.id,
@@ -43,63 +80,107 @@ export class AuthService {
       );
     }
 
-    return {
-      profile,
-      nextStep: 'pending_approval',
-    };
+    return { profile, nextStep: 'pending_approval' };
   }
 
-  registerWithInvite(token: string, dto: RegisterDto) {
-    const invite = this.store.findInviteByToken(token);
+  async registerWithInvite(
+    token: string,
+    dto: RegisterDto,
+  ): Promise<RegisterResult> {
+    const invite = await this.invites.findByToken(token);
     if (!invite) {
       throw new BadRequestException('Invite token is invalid');
     }
-
     if (invite.usedAt) {
       throw new BadRequestException('Invite token has already been used');
     }
-
-    const now = new Date();
-    if (new Date(invite.expiresAt) < now) {
+    if (new Date(invite.expiresAt) < new Date()) {
       throw new BadRequestException('Invite token has expired');
     }
 
-    const result = this.register(dto);
-    result.profile.registrationStatus = 'approved';
-    result.profile.inviteLinkId = invite.id;
-    this.store.saveProfile(result.profile);
+    const result = await this.register(dto);
+    const approved = await this.profiles.update(result.profile.id, {
+      registrationStatus: 'approved',
+      inviteLinkId: invite.id,
+    });
+    await this.invites.markUsed(invite.id, approved.id);
 
-    invite.usedBy = result.profile.id;
-    invite.usedAt = now.toISOString();
-    this.store.saveInvite(invite);
-
-    return {
-      ...result,
-      nextStep: 'login',
-    };
+    return { profile: approved, nextStep: 'login' };
   }
 
-  login(dto: LoginDto) {
+  async login(dto: LoginDto): Promise<LoginResult> {
+    if (this.mode === 'supabase') {
+      return this.loginSupabase(dto);
+    }
+    return this.loginMemory(dto);
+  }
+
+  createInvite(createdBy: string) {
+    const token = randomBytes(12).toString('hex');
+    const expiresAt = new Date(
+      Date.now() + 72 * 60 * 60 * 1000,
+    ).toISOString();
+    return this.invites.create({ createdBy, token, expiresAt });
+  }
+
+  private loginMemory(dto: LoginDto): Promise<LoginResult> {
     const profile = this.store.getProfileByEmail(dto.email);
     if (!profile || profile.password !== dto.password) {
       throw new UnauthorizedException('Invalid credentials');
     }
-
     const session = this.store.createSession(profile.id);
-    return {
+    return Promise.resolve({
       accessToken: session.token,
+      tokenType: 'Bearer',
+      profile,
+    });
+  }
+
+  private async loginSupabase(dto: LoginDto): Promise<LoginResult> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new InternalServerErrorException(
+        'Supabase client not configured',
+      );
+    }
+    const { data, error } = await client.auth.signInWithPassword({
+      email: dto.email,
+      password: dto.password,
+    });
+    if (error || !data.session || !data.user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    const profile = await this.profiles.getByAuthId(data.user.id);
+    if (!profile) {
+      throw new UnauthorizedException('Profile not found for authenticated user');
+    }
+    return {
+      accessToken: data.session.access_token,
       tokenType: 'Bearer',
       profile,
     };
   }
 
-  createInvite(createdBy: string) {
-    const token = randomBytes(12).toString('hex');
-    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
-    return this.store.createInviteLink({
-      createdBy,
-      token,
-      expiresAt,
+  private async createSupabaseAuthUser(
+    email: string,
+    password: string,
+  ): Promise<string> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new InternalServerErrorException(
+        'Supabase client not configured',
+      );
+    }
+    const { data, error } = await client.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
     });
+    if (error || !data.user) {
+      throw new BadRequestException(
+        `Could not create auth user: ${error?.message ?? 'unknown error'}`,
+      );
+    }
+    return data.user.id;
   }
 }

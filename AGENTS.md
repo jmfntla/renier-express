@@ -17,7 +17,10 @@ This repository is a monorepo with:
 ## Current Implementation State
 
 - The backend has Sprint 1 baseline modules for auth, user approval, addresses, bookings, AI placeholders, batches, routes, status transitions, POD, notifications, and analytics.
-- Persistence runs through repository interfaces under `backend/src/repositories/`. Each repository has an in-memory implementation backed by `AppStore` and a Supabase implementation. Module factory providers pick between them based on the `USE_IN_MEMORY_STORE` env flag (default: `true`). Notifications is the first module migrated; remaining modules still go through `AppStore` directly and will move one at a time.
+- Persistence runs through repository interfaces under `backend/src/repositories/` (registered in `repositories.module.ts`, marked `@Global()`). Each repository has an in-memory implementation backed by `AppStore` and a Supabase implementation. The factory picks based on the `USE_IN_MEMORY_STORE` env flag (default: `true`).
+- Migrated so far: notifications, profiles (auth flow + admin approval), invite links. Remaining modules still hit `AppStore` directly and will move one at a time.
+- Authentication: when `USE_IN_MEMORY_STORE=false`, `AuthService` uses Supabase Auth (`auth.admin.createUser` + `signInWithPassword`) and `AuthGuard` validates tokens via `auth.getUser`. In memory mode it keeps the legacy custom session table.
+- Supabase seed users: run `npm run seed:supabase` from `backend/` to provision the same admin/rider/member demo accounts that the in-memory store starts with. Idempotent.
 - Supabase-ready schema, seed, and RLS SQL live under `backend/supabase/`. `schema.sql` has been applied to the shared project; `rls.sql` is being rewritten before it is applied.
 - Python subprocess scripts for clustering and route ordering live under `backend/python/`.
 - The mobile app is a role-based Flutter shell using a demo repository for now.

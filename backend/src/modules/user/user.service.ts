@@ -1,54 +1,51 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { AppStore } from '../../store/app.store';
+import { ProfileRepository } from '../../repositories/profile.repository';
 import { NotificationService } from '../notification/notification.service';
 
 @Injectable()
 export class UserService {
   constructor(
-    private readonly store: AppStore,
+    private readonly profiles: ProfileRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
-  pendingMembers() {
-    return this.store
-      .listProfiles()
-      .filter((profile) => profile.role === 'member' && profile.registrationStatus === 'pending');
+  async pendingMembers() {
+    const pending = await this.profiles.listByRegistrationStatus('pending');
+    return pending.filter((profile) => profile.role === 'member');
   }
 
-  verifyMember(profileId: string) {
-    const profile = this.store.getProfile(profileId);
+  async verifyMember(profileId: string) {
+    const profile = await this.profiles.getById(profileId);
     if (!profile) {
       throw new NotFoundException('Member not found');
     }
-
-    profile.registrationStatus = 'approved';
-    profile.updatedAt = new Date().toISOString();
-    this.store.saveProfile(profile);
+    const updated = await this.profiles.update(profileId, {
+      registrationStatus: 'approved',
+    });
     this.notificationService.notify(
-      profile.id,
+      updated.id,
       'Registration approved',
       'Your Renier Express registration has been approved.',
-      { profileId: profile.id },
+      { profileId: updated.id },
     );
-    return profile;
+    return updated;
   }
 
-  rejectMember(profileId: string, reason?: string) {
-    const profile = this.store.getProfile(profileId);
+  async rejectMember(profileId: string, reason?: string) {
+    const profile = await this.profiles.getById(profileId);
     if (!profile) {
       throw new NotFoundException('Member not found');
     }
-
-    profile.registrationStatus = 'rejected';
-    profile.rejectionReason = reason;
-    profile.updatedAt = new Date().toISOString();
-    this.store.saveProfile(profile);
+    const updated = await this.profiles.update(profileId, {
+      registrationStatus: 'rejected',
+      rejectionReason: reason,
+    });
     this.notificationService.notify(
-      profile.id,
+      updated.id,
       'Registration rejected',
       reason ?? 'Your registration needs revision before approval.',
-      { profileId: profile.id },
+      { profileId: updated.id },
     );
-    return profile;
+    return updated;
   }
 }

@@ -1,0 +1,70 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { AppStore } from '../store/app.store';
+import { Profile, RegistrationStatus } from '../store/types';
+import {
+  CreateProfileInput,
+  ProfileRepository,
+  UpdateProfileInput,
+} from './profile.repository';
+
+@Injectable()
+export class InMemoryProfileRepository extends ProfileRepository {
+  constructor(private readonly store: AppStore) {
+    super();
+  }
+
+  list(): Promise<Profile[]> {
+    return Promise.resolve(this.store.listProfiles());
+  }
+
+  listByRegistrationStatus(status: RegistrationStatus): Promise<Profile[]> {
+    return Promise.resolve(
+      this.store
+        .listProfiles()
+        .filter((profile) => profile.registrationStatus === status),
+    );
+  }
+
+  getById(id: string): Promise<Profile | undefined> {
+    return Promise.resolve(this.store.getProfile(id));
+  }
+
+  getByAuthId(authId: string): Promise<Profile | undefined> {
+    return Promise.resolve(
+      this.store.listProfiles().find((profile) => profile.authId === authId),
+    );
+  }
+
+  getByEmail(email: string): Promise<Profile | undefined> {
+    return Promise.resolve(this.store.getProfileByEmail(email));
+  }
+
+  create(input: CreateProfileInput): Promise<Profile> {
+    const profile = this.store.createProfile({
+      role: input.role,
+      fullName: input.fullName,
+      contactNumber: input.contactNumber,
+      email: input.email,
+      password: input.password ?? '',
+      registrationStatus: input.registrationStatus,
+      dcphIdPhotoPath: input.dcphIdPhotoPath,
+      rejectionReason: input.rejectionReason,
+      inviteLinkId: input.inviteLinkId,
+      isActive: input.isActive,
+    });
+    profile.authId = input.authId;
+    this.store.saveProfile(profile);
+    return Promise.resolve(profile);
+  }
+
+  update(id: string, patch: UpdateProfileInput): Promise<Profile> {
+    const profile = this.store.getProfile(id);
+    if (!profile) {
+      throw new NotFoundException('Profile not found');
+    }
+    Object.assign(profile, patch);
+    profile.updatedAt = new Date().toISOString();
+    this.store.saveProfile(profile);
+    return Promise.resolve(profile);
+  }
+}
