@@ -109,10 +109,13 @@ renier-express/
 │   │       ├── analytics/
 │   │       ├── ai/
 │   │       └── config/
-│   ├── python/                       # Python scripts (DBSCAN, OR-Tools)
+│   ├── python/                       # Python scripts (DBSCAN, OR-Tools, Prophet, XGBoost)
 │   │   ├── requirements.txt
 │   │   ├── cluster.py
 │   │   ├── optimize.py
+│   │   ├── forecast.py                  # Prophet demand forecasting: train + predict
+│   │   ├── estimate.py                  # XGBoost delivery time estimation: train + predict
+│   │   ├── models/                      # Serialized model files (joblib)
 │   │   └── utils/
 │   ├── test/
 │   ├── package.json
@@ -211,6 +214,10 @@ cd ../..  # Back to repo root
 scikit-learn==1.5.2
 ortools==9.11.4210
 numpy==1.26.4
+prophet==1.1.6
+xgboost==2.1.3
+pandas==2.2.3
+joblib==1.4.2
 ```
 
 ### 2.4 Create the Flutter App
@@ -267,6 +274,8 @@ backend/coverage/
 backend/python/venv/
 backend/python/__pycache__/
 backend/python/*.pyc
+backend/python/models/*.pkl
+backend/python/models/*.json
 *.egg-info/
 
 # ============ FLUTTER ============
@@ -789,7 +798,7 @@ git config --global core.autocrlf input
 | **A (Backend Lead)** | NestJS core, Supabase schema, auth | Auth, User, Invite, Booking, Status, Notification, Config | None (focuses on API only) | Set up Supabase schema, implement AuthModule, push API stubs |
 | **B (Flutter Lead)** | Flutter architecture, Member screens | None (consumes APIs) | Login, Register, Member Home, Create Booking, Booking List, Booking Detail, Address Picker | Set up Flutter project structure, navigation, Supabase init, login screen |
 | **C (Rider + GPS + POD)** | Rider experience, real-time features | GPS (WebSocket gateway), POD, Upload | Rider Home, Daily Route, Stop Detail, POD Screen, Failed Attempt, Earnings, Insertion Request | Set up rider navigation, connect to route API stub, build route list UI |
-| **D (Algorithms + Admin)** | Python services, admin tools | Batch, Route (Python subprocess integration) | Admin Home, Batch Overview, Batch Detail, Batch Edit, Rider Management, Dashboard, AI Status | Write cluster.py and optimize.py, test with sample data, build admin batch screen |
+| **D (Algorithms + AI + Admin)** | Python services, AI models, admin tools | Batch, Route (Python subprocess integration), AI (Prophet + XGBoost training/inference) | Admin Home, Batch Overview, Batch Detail, Batch Edit, Rider Management, Dashboard, AI Dashboard | Write cluster.py and optimize.py, test with sample data, implement forecast.py and estimate.py with training pipelines, build admin batch and AI dashboard screens |
 
 ### Integration Handshake Points
 
@@ -797,9 +806,9 @@ git config --global core.autocrlf input
 
 **Day 3-4:** Developer A replaces stubs with real Supabase queries. Developers B, C, D switch from mock data to real API calls.
 
-**Day 5-7:** Developer D's Python scripts are called by Developer A's NestJS BatchModule and RouteModule. Integration testing of the full DBSCAN + VRP pipeline.
+**Day 5-7:** Developer D's Python scripts are called by Developer A's NestJS BatchModule and RouteModule. Integration testing of the full DBSCAN + VRP pipeline. Developer D also implements forecast.py and estimate.py with training and prediction modes.
 
-**Day 8-10:** Developer C's GPS WebSocket is connected to the backend. POD upload flow is end-to-end tested with Supabase Storage.
+**Day 8-10:** Developer C's GPS WebSocket is connected to the backend. POD upload flow is end-to-end tested with Supabase Storage. Developer D integrates AIModule endpoints with forecast.py and estimate.py, testing cold-start fallback and model training flow.
 
 **Day 11-12:** Full lifecycle testing. One person plays each role (Admin, Member, Rider) and walks through the entire booking-to-delivery flow.
 
@@ -830,6 +839,10 @@ source venv/bin/activate                  # Activate venv (macOS/Linux)
 venv\Scripts\activate                     # Activate venv (Windows)
 python cluster.py --input test.json       # Test DBSCAN
 python optimize.py --input test.json      # Test OR-Tools
+python forecast.py --mode train --input test_bookings.json   # Train Prophet
+python forecast.py --mode predict --input predict_input.json # Predict with Prophet
+python estimate.py --mode train --input test_deliveries.json # Train XGBoost
+python estimate.py --mode predict --input predict_input.json # Predict with XGBoost
 deactivate                                # Leave venv
 
 # ======== FLUTTER ========

@@ -2,8 +2,8 @@
 
 **Full Title:** Renier Express: A Mobile-Based Scheduled and Batch Delivery Management Platform for Medium-Scale Delivery Services  
 **Project Code Name:** RenRoute  
-**Date:** April 16, 2026  
-**Version:** 4.0
+**Date:** April 28, 2026  
+**Version:** 6.0
 
 ---
 
@@ -13,7 +13,7 @@ This file is the single source of truth for the Renier Express capstone project.
 
 When this file conflicts with any other document, this file takes precedence unless the user explicitly states otherwise.
 
-**Changes from v3.0 to v4.0:** Title changed to mobile-only. Buyer role removed entirely. Web platform removed entirely. Six new features added from panel feedback (B1-B6). Limitations section trimmed. Deployment strategy confirmed as Option A (ship core system first, collect real data during deployment, enable AI in Capstone 2). Timeline updated to reflect final defense date of May 10, 2026.
+**Changes from v5.0 to v6.0:** Prophet demand forecasting is now an admin-facing capacity planning and operational analytics tool. It no longer gates the member-facing booking date picker. Date availability on the booking form is determined by comparing confirmed order counts against an admin-adjustable daily capacity limit. Prophet outputs demand trend charts and historical demand pattern analysis on the admin dashboard. The admin can adjust a specific day's order capacity based on informed decisions from the forecast data.
 
 ---
 
@@ -44,15 +44,15 @@ When this file conflicts with any other document, this file takes precedence unl
 **Capstone 1 (current semester):**
 - Deliverables: Chapters 1-3 of the capstone paper + 50% working system
 - The panel evaluates system design, methodology, literature review, and a demonstrable system with core functionality
-- AI features (Prophet, XGBoost) do NOT need to produce trained results. They need to be designed, architecturally present in the UI, and justified in the documentation. AI features will be disabled/gated in the 50% system.
+- AI features (Prophet, XGBoost) are fully implemented with training pipelines, model inference, and user-facing outputs integrated into the core system
 
 **Capstone 2 (next semester):**
 - Continuation of Capstone 1
 - Deliverables: Complete system, results chapter, ISO 25010 evaluation, defense of the full product
-- AI features activate on real operational data collected during the gap between semesters
+- AI features are already operational and producing outputs. Capstone 2 focuses on evaluation, model accuracy analysis, and system refinement based on accumulated operational data
 
 **Key Dates:**
-- Today: April 16, 2026
+- Today: April 26, 2026
 - Documentation completion target (Ch1-2 revisions + Ch3): April 20, 2026
 - System development: April 21 - May 4, 2026
 - Defense preparation: May 5 - May 9, 2026
@@ -113,7 +113,7 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 **Core pipeline (ships as 50% working system for Capstone 1):**
 
 1. **Membership-gated registration** — Two verification pathways. Primary: registrant uploads a valid DCPH collector ID, admin reviews and approves. Secondary: admin generates a unique, expiring invite link sent via Facebook Messenger.
-2. **Digitized booking lifecycle** — Members submit delivery requests through the mobile app. Each booking gets a unique delivery reference code. Members may also submit an intra-day booking for insertion into an active batch, provided that adding the order delays the remaining stops by no more than 30 minutes. If the delay exceeds 30 minutes, the order is auto-deferred to the next batch cycle.
+2. **Digitized booking lifecycle** — Members submit delivery requests through the mobile app. Each booking gets a unique delivery reference code. The default pickup date starts at tomorrow. A same-day pickup is presented only as an **intra-day insertion request**, not a guarantee, and only when the system detects at least one rider within 30 minutes of the pickup location. The nearby rider must manually approve the insertion. If no rider is within 30 minutes, if the rider declines, or if route simulation shows that the insertion would delay the remaining stops by more than 30 minutes, the request falls back to a pickup date of tomorrow or later.
 3. **Hub-catchment pre-filter** — At the admin-configurable daily cutoff (default approximately 8:00 PM), each booking is assigned to the nearest sorting hub (Bulacan or Makati) based on drop-off coordinates.
 4. **DBSCAN geographic clustering** — Orders within each hub pool are clustered into delivery batches using **location as the primary qualifier**, with **time window preferences and delivery count as secondary qualifiers**. Each batch has admin-configurable minimum and maximum order counts. Single-order batches are not permitted. Outlier orders are folded into the nearest appropriate batch or flagged for manual admin assignment. Admin can manually create, edit, split, merge, or move orders between batches.
 5. **Zone-based rider assignment** — Each batch maps to a rider based on pre-assigned coverage zones. System suggests assignment; admin confirms or overrides.
@@ -121,21 +121,23 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 7. **Event-driven status tracking** — 13 delivery statuses: Order Placed, Confirmed, Batched, Assigned, Picked Up, In Transit, Arrived at Hub (optional), Out for Delivery, Delivered, Failed Attempt, Rescheduled, Returned to Sender, Cancelled. After 3 consecutive failed attempts, the order is automatically marked as Returned to Sender.
 8. **Real-time GPS rider tracking (Out for Delivery only)** — When an order reaches the Out for Delivery status, the system activates real-time GPS tracking of the assigned rider. Visible to the admin and the member who placed the booking. GPS tracking deactivates when the delivery is completed or failed.
 9. **Proof of delivery** — Rider captures a photo, written remarks, a timestamp, and a **digital signature from the receiver (e-signature)**.
-10. **Push notifications** — Members and riders receive in-app and FCM push notifications at each status change. Admin receives the same with persistent re-alerts for new bookings and rider declines.
+10. **Push notifications** — Members and riders receive in-app and FCM push notifications at each status change. Admin receives the same with persistent re-alerts for new bookings and rider declines. For non-member recipients, riders use a **text message shortcut** on the stop detail screen that opens the device's native messaging app with a pre-filled recipient number and status message. The rider sends manually. No automated SMS gateway is used.
 11. **Rider earnings display** — Riders view a running earnings display: completed deliveries multiplied by 50% commission of the 100-peso delivery fee (50 pesos per delivery).
-12. **Admin analytics dashboard** — Delivery volume, batch efficiency, rider activity, rider earnings, demand forecast trends.
+12. **Admin analytics dashboard** — Delivery volume, batch efficiency, rider activity, rider earnings, demand forecast trends, historical demand pattern analysis.
 
-**AI-assisted components (present but gated in Capstone 1, activated in Capstone 2):**
+**AI-assisted components (fully implemented):**
 
-13. **Demand forecasting (R-24)** — Facebook Prophet, trained weekly on historical booking volume. Outputs: forecasted capacity thresholds for booking date picker + demand trend charts on admin dashboard. Evaluation metric: MAPE. In Capstone 1: UI present with data collection progress indicator, not yet trained.
-14. **Delivery time estimation (R-25)** — XGBoost, triggered at Out for Delivery. Outputs: estimated delivery window displayed to the member on the tracking screen. Evaluation metrics: % within 30-minute margin + MAE. In Capstone 1: UI present with rule-based placeholder, not yet trained.
+13. **Demand forecasting (R-24)** — Facebook Prophet, trained weekly on historical booking volume via a manual retraining pipeline. Outputs: demand trend charts and projected daily booking volume on the admin dashboard for capacity planning, plus historical demand pattern analysis (peak days, weekly rhythm, volume trends) for operational analytics. The admin uses these forecasts to make informed decisions about adjusting daily capacity limits, scheduling riders, and preparing hub resources. Evaluation metric: MAPE. The model trains on accumulated booking data and produces forecasts once minimum data thresholds are met. A blended threshold transition model handles early-stage data scarcity.
+14. **Delivery time estimation (R-25)** — XGBoost, triggered when a delivery is marked as "Out for Delivery." Trained on historical delivery data including distance, time of day, day of week, area cluster, and batch size. Outputs: estimated delivery window displayed to the member on the tracking screen. Evaluation metrics: % within 30-minute margin + MAE. The model retrains weekly alongside Prophet.
 
-**Cold-start / phased deployment strategy:**
+**Cold-start handling:**
 
-- Phase 1: AI features architecturally present but gated behind data sufficiency threshold. System uses rule-based static values.
-- Phase 2: Models begin training on real data once minimum thresholds are met.
-- Phase 3: Models operate independently. Rule-based fallbacks retired.
-- Retraining: Manual, weekly schedule. No automated retraining pipeline.
+- The system uses a blended threshold transition model to handle the cold-start period when insufficient historical data exists for model training.
+- During the cold-start period, Prophet outputs are not available on the admin dashboard. The admin relies on the default daily capacity limit (configurable in system settings) to manage booking availability. XGBoost falls back to a static estimated delivery window for the tracking screen.
+- Booking date availability is always determined by comparing confirmed order counts against the admin-adjustable daily capacity limit. This is a deterministic check, not a forecast.
+- Once minimum data thresholds are met (configurable, default: 90 days of booking data for Prophet, 200 completed deliveries for XGBoost), the models begin producing outputs. Prophet forecasts appear on the admin dashboard. XGBoost predictions replace the static delivery window estimate.
+- A data collection progress indicator on the admin dashboard shows accumulation toward the training threshold.
+- Retraining is performed on a manual weekly schedule via a backend endpoint. No automated retraining pipeline is included.
 - Prophet requires several seasons of historical data [Hyndman and Athanasopoulos, 2021].
 - XGBoost stabilizes after several hundred to several thousand observations [Silvey et al., 2024].
 - Synthetic data was rejected: would reflect encoded assumptions rather than observed patterns, making outputs indefensible.
@@ -146,9 +148,9 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 |------|-------------|---------------|
 | **Admin** | Mr. Renier Alvarez. Oversees operations: rider assignment, batch adjustments, member/rider management, analytics. | In-app + FCM push + persistent re-alerts |
 | **Member** | Verified DCPH sellers/buyers. Initiate bookings, track status, view history, monitor rider GPS at Out for Delivery. | In-app + FCM push |
-| **Rider** | Delivery team. Receive batch assignments, carry out deliveries, capture POD with e-signature, view earnings. | In-app + FCM push |
+| **Rider** | Delivery team. Receive batch assignments, carry out deliveries, capture POD with e-signature, view earnings, notify non-member recipients via text message shortcut. | In-app + FCM push + text message shortcut (rider-initiated, for non-member recipients) |
 
-**REMOVED:** Buyer role (non-member recipients). Panel directed all users must be registered DCPH members. Users funneled into downloading and signing up for the app.
+**REMOVED:** Buyer role (non-member recipients). Panel directed all users must be registered DCPH members. Non-member recipients are notified by riders through a text message shortcut (native messaging app, not an automated SMS gateway).
 
 ### 4.3 Tech Stack
 
@@ -157,21 +159,22 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 - **Database and Auth:** Supabase (PostgreSQL, Auth, RLS, Storage, Realtime)
 - **Clustering:** DBSCAN (Python microservice or equivalent)
 - **Route optimization:** Google OR-Tools (VRP solver)
-- **Demand forecasting:** Facebook Prophet (Python) — Capstone 2 activation
-- **Delivery time estimation:** XGBoost (Python) — Capstone 2 activation
+- **Demand forecasting:** Facebook Prophet (Python) — fully implemented with cold-start fallback
+- **Delivery time estimation:** XGBoost (Python) — fully implemented with cold-start fallback
 - **Maps:** Google Maps Platform (address lookup, geocoding, directions, distance matrix)
 - **Push notifications:** Firebase Cloud Messaging (FCM)
+- **Recipient text notification:** Flutter `url_launcher` with `sms:` URI scheme (opens native messaging app with pre-filled fields)
 - **GPS tracking:** Flutter location services, transmitted to backend at Out for Delivery
 - **E-signature:** Flutter signature capture package
 
-**REMOVED:** Next.js, Vercel, Semaphore SMS gateway.
+**REMOVED:** Next.js, Vercel, Semaphore SMS gateway, Buyer role, web tracking page.
 
 ### 4.4 Limitations (POST-PANEL FEEDBACK, trimmed per A4)
 
 1. No digital payment processing. Payment acknowledgment at POD is a manual paid/unpaid field. Insurance, claims, and liability tracking are outside scope.
 2. Real-time GPS tracking is limited to Out for Delivery status only. All other lifecycle stages use manual status updates.
 3. The mobile application provides limited offline functionality. Assigned route lists and delivery details are cached locally so riders can view their stop sequence without connectivity, but status submission, address lookup, map rendering, and route updates require internet.
-4. AI components (Prophet, XGBoost) require real operational data. They are gated behind data sufficiency thresholds and activate in Phase 2 of deployment. DBSCAN and OR-Tools are classical algorithms, not machine learning.
+4. AI components (Prophet, XGBoost) require real operational data. During the cold-start period before sufficient data accumulates, Prophet forecasts are unavailable on the admin dashboard, and XGBoost falls back to a static delivery time estimate. Booking date availability is always determined by confirmed order counts against an admin-adjustable daily capacity limit, independent of the AI components. DBSCAN and OR-Tools are classical algorithms, not machine learning.
 5. The system is designed for Mr. Alvarez's specific operational context and is not intended for generalization.
 6. All users must have smartphones with stable internet connectivity.
 
@@ -205,7 +208,7 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 - B5: Rider commission is 50% of 100-peso delivery fee = 50 pesos per delivery
 - B1: GPS tracking at Out for Delivery visible to admin and booking member only
 - Buyer role removed entirely; all users must be registered DCPH members
-- B6: Intra-day insertion permitted if adding the order delays remaining stops by max 30 minutes; exceeding = auto-defer to next batch
+- B6: Intra-day insertion is a same-day pickup request shown only when a rider is within 30 minutes of the pickup location. The nearby rider must manually approve it. If unavailable, declined, or route delay exceeds 30 minutes, fallback = pickup date tomorrow or later
 
 ---
 
@@ -264,16 +267,15 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 9. Real-time GPS tracking at Out for Delivery (B1)
 10. FCM push notifications
 11. Rider earnings display (B5)
-12. Intra-day insertion with 30-min delay check (B6)
+12. Intra-day insertion request with rider proximity check, manual rider approval, and tomorrow-or-later fallback (B6)
 13. Admin analytics dashboard (basic)
-14. AI placeholder UI (Prophet and XGBoost gated screens with data collection progress)
+14. Prophet demand forecasting with training pipeline, model inference, admin dashboard forecast charts, and historical demand pattern analytics. Cold-start fallback shows empty forecast with data collection progress. Booking date availability uses confirmed order count vs admin-adjustable daily capacity limit (deterministic, not forecast-driven).
+15. XGBoost delivery time estimation with training pipeline, model inference triggered at Out for Delivery, and estimated delivery window on the member tracking screen. Cold-start fallback to rule-based defaults until data thresholds are met.
+16. Manual weekly retraining endpoint for both models
+17. Admin AI status dashboard showing model phase, accuracy metrics, and data collection progress
 
 ### What is NOT built for Capstone 1
-- Prophet model training and prediction
-- XGBoost model training and prediction
-- Python microservice for ML models
-- Weekly retraining cron
-- Data sufficiency threshold logic (beyond a simple counter UI)
+- Automated retraining pipeline (retraining is manual via backend endpoint)
 
 ---
 
@@ -302,7 +304,7 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 
 To give a new Claude session full project context, attach:
 
-1. **This file** (RenierExpress_Master_Context_v4.md) — the single source of truth
+1. **This file** (RenierExpress_Master_Context_v6.md) — the single source of truth
 2. **Panel_Feedback_Consolidated.md** — the authoritative record of all panel directives with action items
 3. **Renier_Express_Day1_Day2_Revisions.md** — the complete revised Chapter 1 text implementing panel feedback
 4. **paraphrased_transcription.pdf** — the client interview transcription (needed for Chapter 3 writing and any scope clarifications)

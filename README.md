@@ -8,6 +8,15 @@ Renier Express is a delivery operations platform for three core roles: admin, me
 - `mobile/`: Flutter mobile shell for admin, member, and rider flows
 - `Context Files/`: source project documentation used to derive the implementation
 
+## Toolchain Versions
+
+The whole team must converge on these versions to avoid lockfile and analyzer drift:
+
+- Node.js **20 LTS** (pinned via `backend/.nvmrc`; run `nvm use` inside `backend/`)
+- npm **10.x** (ships with Node 20)
+- Python **3.11+**
+- Flutter **3.35.x stable** with Dart **^3.11.5** (matches `mobile/pubspec.yaml`). Verify with `flutter --version`.
+
 ## Local Setup
 
 ### Backend

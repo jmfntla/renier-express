@@ -1,8 +1,8 @@
 # Renier Express — Technical Specification for Development Agents
 
 **Document Type:** Implementation Blueprint for AI Coding Agents  
-**Version:** 1.0  
-**Date:** April 22, 2026  
+**Version:** 3.0  
+**Date:** April 28, 2026  
 **Project:** Renier Express: A Mobile-Based Scheduled and Batch Delivery Management Platform  
 **Target Audience:** Claude Code, Cursor, Windsurf, Copilot, or any AI coding agent tasked with implementing this system  
 **Authority:** This document is the authoritative technical specification. If any attached context file conflicts with this document, this document takes precedence.
@@ -20,7 +20,7 @@ You are building a delivery management platform for an informal motorcycle-based
 4. The backend is NestJS (TypeScript). The mobile client is Flutter (Dart). The clustering/optimization service is Python. Do not substitute frameworks.
 5. Supabase is the managed database, auth, and realtime provider. Do not self-host it. Do not use Firebase, MongoDB, or any alternative.
 6. DBSCAN and OR-Tools are classical algorithms, NOT machine learning. They work from day one with zero training data.
-7. Prophet and XGBoost are AI/ML components. They are architecturally present but gated (disabled) in the initial release. Build the UI placeholders and the API endpoints but do not implement model training or inference logic yet.
+7. Prophet and XGBoost are AI/ML components. They are fully implemented with training pipelines, model inference, and user-facing outputs. Prophet is an admin-facing capacity planning and operational analytics tool. It does NOT gate the member-facing booking date picker. Booking date availability is determined by comparing confirmed order counts against an admin-adjustable daily capacity limit. During the cold-start period (before sufficient historical data accumulates), Prophet forecasts are unavailable on the admin dashboard, and XGBoost falls back to a static delivery time estimate. Build the admin AI dashboard with model accuracy metrics, data collection progress, forecast charts, historical demand pattern analysis, and daily capacity override controls.
 8. Payment processing does not exist in this system. There is only a paid/unpaid acknowledgment field at proof of delivery.
 9. No em dashes in any user-facing string or documentation. No semicolons in prose. No contractions.
 
@@ -34,7 +34,7 @@ Renier Express replaces a chat-based delivery workflow (screenshots, group chats
 
 **The core pipeline:**
 1. A Member submits a delivery booking (pickup address, dropoff address, recipient details, preferred date, item description).
-2. The system geocodes both addresses, validates capacity for the requested date, and confirms the order.
+2. The system geocodes both addresses, validates capacity for the requested date by comparing confirmed order counts against the admin-adjustable daily capacity limit, and confirms the order.
 3. At the daily cutoff time (configurable, default 8:00 PM), the system assigns each order to the nearest sorting hub (Bulacan or Makati) based on dropoff coordinates.
 4. DBSCAN clusters all stops scheduled for the next day into geographic batches.
 5. Each batch is mapped to a rider based on pre-assigned coverage zones. The Admin reviews and confirms or overrides.
@@ -116,7 +116,7 @@ Renier Express replaces a chat-based delivery workflow (screenshots, group chats
 │  ├── GPSModule (WebSocket gateway, location relay)      │
 │  ├── UploadModule (Supabase Storage proxy for images)    │
 │  ├── AnalyticsModule (dashboard data aggregation)       │
-│  ├── AIModule (placeholder endpoints, gated)            │
+│  ├── AIModule (demand forecasting, delivery time estimation) │
 │  └── ConfigModule (system settings, cutoff times)       │
 │                                                         │
 │  Python subprocess calls for:                           │
@@ -167,9 +167,14 @@ NestJS RouteService
 │   │   ├── route/
 │   │   └── ...
 ├── python/                 # Python scripts (same repo)
-│   ├── requirements.txt    # scikit-learn, ortools, numpy
+│   ├── requirements.txt    # scikit-learn, ortools, numpy, prophet, xgboost, pandas, joblib
 │   ├── cluster.py          # DBSCAN clustering entry point
 │   ├── optimize.py         # OR-Tools VRP entry point
+│   ├── forecast.py         # Prophet demand forecasting: train + predict
+│   ├── estimate.py         # XGBoost delivery time estimation: train + predict
+│   ├── models/             # Serialized model files (joblib)
+│   │   ├── prophet_model.json
+│   │   └── xgboost_model.json
 │   └── utils/
 │       ├── distance.py     # Google Distance Matrix API calls
 │       └── geo.py          # Coordinate utilities
@@ -524,14 +529,33 @@ CREATE TABLE system_config (
 --   ('dbscan_min_samples', '2'),
 --   ('max_failed_attempts', '3'),
 --   ('intraday_max_delay_minutes', '30'),
---   ('daily_capacity_limit', '150'),        -- Rule-based, Phase 1
---   ('default_delivery_window_minutes', '60'), -- Rule-based, Phase 1
---   ('ai_prophet_enabled', 'false'),
---   ('ai_xgboost_enabled', 'false'),
---   ('ai_data_collection_count', '0');
+--   ('daily_capacity_limit', '150'),        -- Default daily capacity limit, admin-adjustable per date
+--   ('default_delivery_window_minutes', '60'), -- Rule-based fallback during XGBoost cold-start
+--   ('ai_prophet_enabled', 'false'),        -- Auto-enabled when training threshold met
+--   ('ai_xgboost_enabled', 'false'),        -- Auto-enabled when training threshold met
+--   ('ai_data_collection_count', '0'),
+--   ('ai_prophet_threshold', '90'),         -- Days of booking data before Prophet activates
+--   ('ai_xgboost_threshold', '200'),        -- Completed deliveries before XGBoost activates
+--   ('ai_prophet_mape', 'null'),            -- Last trained model MAPE
+--   ('ai_xgboost_mae', 'null'),             -- Last trained model MAE
+--   ('ai_last_retrain_date', 'null');
 
 -- ============================================================
--- AI DATA COLLECTION (for Capstone 2)
+-- DAILY CAPACITY OVERRIDES
+-- ============================================================
+
+CREATE TABLE daily_capacity_overrides (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  target_date DATE NOT NULL UNIQUE,
+  capacity_limit INT NOT NULL,           -- Admin-set capacity for this specific date
+  reason TEXT,                           -- Optional: "Expected high demand per forecast", "Rider unavailable"
+  set_by UUID NOT NULL REFERENCES profiles(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ============================================================
+-- AI DATA COLLECTION AND TRAINING
 -- ============================================================
 
 CREATE TABLE ai_training_data (
@@ -734,8 +758,8 @@ src/
 │   │   └── analytics.service.ts
 │   ├── ai/
 │   │   ├── ai.module.ts
-│   │   ├── ai.controller.ts           # GET /ai/forecast (gated), GET /ai/eta (gated)
-│   │   ├── ai.service.ts             # Returns rule-based defaults in Phase 1
+│   │   ├── ai.controller.ts           # GET /ai/forecast, GET /ai/eta, POST /admin/ai/retrain
+│   │   ├── ai.service.ts             # Manages cold-start fallback, model inference, retraining triggers
 │   │   └── dto/
 │   └── config/
 │       ├── config.module.ts
@@ -747,7 +771,12 @@ src/
 └── python/
     ├── cluster.py
     ├── optimize.py
+    ├── forecast.py               # Prophet training + prediction
+    ├── estimate.py               # XGBoost training + prediction
     ├── requirements.txt
+    ├── models/                   # Serialized model files
+    │   ├── prophet_model.pkl
+    │   └── xgboost_model.pkl
     └── utils/
         ├── distance.py
         └── geo.py
@@ -796,7 +825,7 @@ src/
 | GET | /bookings/:id | Bearer | Member, Admin | Get booking detail |
 | GET | /admin/bookings | Bearer | Admin | List all bookings (paginated, filterable) |
 | PATCH | /bookings/:id/cancel | Bearer | Member, Admin | Cancel a booking (only if status is order_placed or confirmed) |
-| POST | /bookings/intraday | Bearer | Member | Submit an intra-day booking for insertion into an active route |
+| POST | /bookings/intraday | Bearer | Member | Submit a same-day pickup request for possible insertion into an active route |
 
 **Create booking flow:**
 1. Client sends: `{ pickup_address, pickup_lat, pickup_lng, dropoff_address, dropoff_lat, dropoff_lng, recipient_name, recipient_contact, recipient_id?, preferred_pickup_date, preferred_delivery_date, time_window_preference?, item_description, item_photo_path? }`. The optional item photo is uploaded first to Supabase Storage via the UploadModule, then its object path is included in the booking payload.
@@ -804,7 +833,7 @@ src/
    - The sender (authenticated user) has `registration_status = 'approved'`.
    - `preferred_pickup_date` is at least tomorrow.
    - `preferred_delivery_date` is on or after `preferred_pickup_date`.
-   - Capacity for `preferred_delivery_date` is not exceeded (check against `system_config.daily_capacity_limit` or Prophet forecast if AI is enabled).
+   - Capacity for `preferred_delivery_date` is not exceeded. The system checks for a date-specific override in `daily_capacity_overrides`. If one exists, that capacity limit is used. Otherwise, the default `system_config.daily_capacity_limit` applies. The confirmed order count for the date is compared against the applicable limit.
 3. Backend geocodes both addresses using Google Geocoding API (if lat/lng not provided by client).
 4. Backend determines `assigned_hub` based on dropoff coordinates:
    - If dropoff is closer to Bulacan hub coordinates: `assigned_hub = 'bulacan'`.
@@ -822,14 +851,18 @@ src/
 10. Backend inserts a row into `ai_training_data` with `booking_date` and updates the daily booking count (for future Prophet training).
 
 **Intra-day insertion flow:**
-1. Member submits a booking for today's date (pickup or delivery).
-2. Backend finds the active batch for the stop's hub and geographic area.
-3. Backend calls OR-Tools to simulate inserting the new stop into the existing route.
-4. If the insertion delays remaining stops by more than 30 minutes (configurable via `system_config.intraday_max_delay_minutes`), the booking is auto-deferred to the next day. The member is notified.
-5. If the delay is acceptable:
-   - For `standard` insertions: the rider receives an FCM notification to accept or decline. The order status becomes `assigned` only after rider acceptance.
+1. Member submits a **same-day pickup request** for today's date. This is a pickup-side exception to the normal rule that the preferred pickup date starts at tomorrow.
+2. The client must not present same-day pickup as guaranteed. The UI label should be equivalent to `Request Same-Day Pickup`, not `Book Same-Day Pickup`.
+3. Backend checks whether at least one rider is currently projected to be within 30 minutes of the pickup location.
+4. If no rider is within 30 minutes, the same-day request is not offered or is rejected immediately. The member is prompted to choose a pickup date of tomorrow or later.
+5. If a rider is within 30 minutes, backend finds the active batch or route for that rider's hub and geographic area.
+6. Backend calls OR-Tools to simulate inserting the new pickup stop into the existing route.
+7. If the insertion delays remaining stops by more than 30 minutes (configurable via `system_config.intraday_max_delay_minutes`), the request is auto-deferred. The member is notified that same-day pickup could not be confirmed and must choose tomorrow or a later pickup date.
+8. If the delay is acceptable:
+   - For `standard` insertions: the nearby rider receives an FCM notification to accept or decline. The request remains pending until the rider responds.
    - For `priority` insertions (admin-flagged): the rider receives an urgency indicator but still accepts or declines.
-6. If the rider declines, the stop is deferred to the next day.
+9. If the rider accepts, the pickup stop is inserted into the active route and the booking proceeds.
+10. If the rider declines or does not respond within the configured timeout, the request falls back to a pickup date of tomorrow or later.
 
 #### 4.2.3 BatchModule
 
@@ -1373,27 +1406,216 @@ export class UploadService {
 - Average deliveries per rider per day
 - Rider performance table: name, completed, failed, on-time rate, earnings
 - Batch efficiency: average stops per batch, average batches per day
-- AI data collection progress: `count(ai_training_data) / threshold` as percentage bar
-- Demand forecast chart (placeholder in Phase 1, Prophet output in Phase 2)
+- AI data collection progress: `count(ai_training_data) / threshold` as percentage bar (shown during cold-start)
+- Demand forecast chart: Prophet forecast for next 30 days (active after training threshold met, shows cold-start message before then)
+- Historical demand patterns: peak days, weekly rhythm, volume trends (active after training threshold met)
+- Daily capacity management: calendar view with confirmed orders vs capacity limit per date, tap-to-override
+- AI model status: current phase (cold-start or active), last retrain date, Prophet MAPE, XGBoost MAE, manual retrain button
 
-#### 4.2.10 AIModule (Gated)
+#### 4.2.10 AIModule
 
-**Purpose:** Placeholder endpoints and UI support for demand forecasting and delivery time estimation. Returns rule-based defaults in Phase 1.
+**Purpose:** Demand forecasting via Prophet (admin-facing capacity planning and operational analytics) and delivery time estimation via XGBoost (member-facing ETA). Includes training pipelines, model inference, cold-start fallback logic, and manual retraining.
 
 **Endpoints:**
 
 | Method | Path | Auth | Role | Description |
 |--------|------|------|------|-------------|
-| GET | /ai/capacity/:date | Bearer | Member, Admin | Returns available capacity for a date. Phase 1: returns `system_config.daily_capacity_limit` minus actual bookings for that date. |
-| GET | /ai/eta/:orderId | Bearer | Member | Returns estimated delivery window. Phase 1: returns `system_config.default_delivery_window_minutes` as a static value. |
-| GET | /admin/ai/status | Bearer | Admin | Returns AI component status: data collection count, threshold, phase, model accuracy (Phase 2+). |
+| GET | /ai/capacity/:date | Bearer | Member, Admin | Returns available capacity for a date. Checks `daily_capacity_overrides` for a date-specific limit, otherwise uses `system_config.daily_capacity_limit`. Returns the limit minus confirmed order count. Prophet is NOT involved in this endpoint. |
+| GET | /ai/eta/:orderId | Bearer | Member | Returns estimated delivery window. If XGBoost is active, returns model prediction. During cold-start, returns `system_config.default_delivery_window_minutes`. |
+| GET | /admin/ai/status | Bearer | Admin | Returns AI component status: data collection count, thresholds, current phase (cold-start or active), model accuracy metrics (MAPE for Prophet, MAE for XGBoost), last retrain date. |
+| POST | /admin/ai/retrain | Bearer | Admin | Triggers manual retraining of both Prophet and XGBoost models. Returns training results including updated accuracy metrics. |
+| GET | /admin/ai/forecast-chart | Bearer | Admin | Returns Prophet forecast data for the admin dashboard chart (next 30 days of projected daily demand with confidence intervals). During cold-start, returns null. |
+| GET | /admin/ai/demand-patterns | Bearer | Admin | Returns historical demand pattern analysis: peak days, weekly rhythm, volume trends. During cold-start, returns null. |
+| PUT | /admin/capacity/:date | Bearer | Admin | Sets or updates a date-specific capacity override in `daily_capacity_overrides`. Accepts `{ capacity_limit: number, reason?: string }`. |
+| DELETE | /admin/capacity/:date | Bearer | Admin | Removes a date-specific capacity override, reverting to the default daily limit. |
 
-**Phase 1 behavior (current implementation):**
-- `/ai/capacity/:date`: `SELECT COUNT(*) FROM orders WHERE preferred_delivery_date = :date`. Subtract from `daily_capacity_limit`. Return remaining capacity.
-- `/ai/eta/:orderId`: Return `{ estimated_minutes: 60, source: "rule_based", confidence: null }`.
-- `/admin/ai/status`: Return `{ phase: 1, prophet_enabled: false, xgboost_enabled: false, training_data_count: N, prophet_threshold: 365, xgboost_threshold: 500 }`.
+**Cold-start behavior:**
+- On each `/ai/eta/:orderId` call, the service checks `system_config.ai_xgboost_enabled`.
+- If XGBoost is not yet enabled (insufficient data), the service returns the static default along with a `source: "rule_based"` flag.
+- If the model is enabled, the service calls the Python inference script and returns model output along with `source: "model"` and confidence metadata.
+- The `/ai/capacity/:date` endpoint does NOT depend on Prophet. It always uses the deterministic confirmed-order-count vs capacity-limit check, regardless of cold-start state.
 
-**Do NOT implement:** Model training, inference, retraining cron, or any actual ML logic. These are Capstone 2 deliverables.
+**Capacity endpoint behavior:**
+- Always: Check `daily_capacity_overrides` for the target date. If a row exists, use its `capacity_limit`. Otherwise use `system_config.daily_capacity_limit`. Run `SELECT COUNT(*) FROM orders WHERE preferred_delivery_date = :date AND current_status NOT IN ('cancelled', 'returned_to_sender')`. Subtract from the applicable limit. Return remaining capacity with `{ remaining: N, limit: L, source: "config" }`.
+
+**ETA endpoint behavior:**
+- Cold-start: Return `{ estimated_minutes: 60, source: "rule_based", confidence: null }`.
+- Active: Call XGBoost inference with order features (distance, time of day, day of week, area cluster, batch size, stop sequence position). Return `{ estimated_minutes: N, source: "model", confidence: mae_value }`.
+
+**Retraining flow:**
+1. Admin triggers `POST /admin/ai/retrain`.
+2. Backend checks data sufficiency: `COUNT(ai_training_data)` against configured thresholds.
+3. For Prophet: Backend queries aggregated daily booking counts from `ai_training_data`, writes to temp JSON, calls `python3 forecast.py --mode train --input /tmp/prophet_input.json`. The script trains the model and saves it to `python/models/prophet_model.json`. Returns MAPE.
+4. For XGBoost: Backend queries delivery-level feature rows from `ai_training_data` (only rows where `actual_delivery_duration_minutes IS NOT NULL`), writes to temp JSON, calls `python3 estimate.py --mode train --input /tmp/xgboost_input.json`. The script trains the model and saves it to `python/models/xgboost_model.json`. Returns MAE and percentage within 30-minute margin.
+5. Backend updates `system_config`: sets `ai_prophet_enabled` / `ai_xgboost_enabled` to `true`, stores accuracy metrics, updates `ai_last_retrain_date`.
+6. If data is insufficient, the endpoint returns a status indicating how much more data is needed without triggering training.
+
+**Python `forecast.py` implementation:**
+```python
+import json
+import sys
+import pandas as pd
+from prophet import Prophet
+from sklearn.metrics import mean_absolute_percentage_error
+import joblib
+
+def train_prophet(input_data):
+    df = pd.DataFrame(input_data["daily_bookings"])
+    df.columns = ["ds", "y"]
+    df["ds"] = pd.to_datetime(df["ds"])
+    
+    model = Prophet(
+        yearly_seasonality=False,
+        weekly_seasonality=True,
+        daily_seasonality=False,
+        changepoint_prior_scale=0.05
+    )
+    model.fit(df)
+    
+    # Cross-validation for MAPE
+    train_size = int(len(df) * 0.8)
+    train_df = df.iloc[:train_size]
+    test_df = df.iloc[train_size:]
+    
+    eval_model = Prophet(
+        yearly_seasonality=False,
+        weekly_seasonality=True,
+        daily_seasonality=False,
+        changepoint_prior_scale=0.05
+    )
+    eval_model.fit(train_df)
+    future = eval_model.make_future_dataframe(periods=len(test_df))
+    forecast = eval_model.predict(future)
+    
+    predicted = forecast.iloc[train_size:]["yhat"].values
+    actual = test_df["y"].values
+    mape = float(mean_absolute_percentage_error(actual, predicted)) * 100
+    
+    # Save the full model
+    model_path = input_data.get("model_path", "models/prophet_model.json")
+    with open(model_path, "w") as f:
+        json.dump({"status": "trained"}, f)
+    joblib.dump(model, model_path.replace(".json", ".pkl"))
+    
+    return {"status": "trained", "mape": round(mape, 2), "training_rows": len(df)}
+
+def predict_prophet(input_data):
+    model_path = input_data.get("model_path", "models/prophet_model.pkl")
+    model = joblib.load(model_path)
+    
+    periods = input_data.get("periods", 30)
+    future = model.make_future_dataframe(periods=periods)
+    forecast = model.predict(future)
+    
+    result = forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]].tail(periods)
+    result["ds"] = result["ds"].dt.strftime("%Y-%m-%d")
+    
+    return {
+        "forecast": result.to_dict(orient="records"),
+        "status": "predicted"
+    }
+
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "predict"
+    input_path = sys.argv[3] if len(sys.argv) > 3 else "/dev/stdin"
+    
+    with open(input_path, "r") as f:
+        input_data = json.load(f)
+    
+    if mode == "--mode":
+        mode = sys.argv[2]
+    
+    if mode == "train":
+        result = train_prophet(input_data)
+    else:
+        result = predict_prophet(input_data)
+    
+    print(json.dumps(result))
+```
+
+**Python `estimate.py` implementation:**
+```python
+import json
+import sys
+import pandas as pd
+import numpy as np
+from xgboost import XGBRegressor
+from sklearn.metrics import mean_absolute_error
+import joblib
+
+def train_xgboost(input_data):
+    df = pd.DataFrame(input_data["deliveries"])
+    
+    feature_cols = ["distance_km", "day_of_week", "hour_of_day",
+                    "area_cluster", "batch_size", "stop_sequence_position"]
+    target_col = "actual_delivery_duration_minutes"
+    
+    df = df.dropna(subset=[target_col])
+    X = df[feature_cols].fillna(0)
+    y = df[target_col]
+    
+    # Train/test split
+    train_size = int(len(df) * 0.8)
+    X_train, X_test = X.iloc[:train_size], X.iloc[train_size:]
+    y_train, y_test = y.iloc[:train_size], y.iloc[train_size:]
+    
+    model = XGBRegressor(
+        n_estimators=100,
+        max_depth=6,
+        learning_rate=0.1,
+        random_state=42
+    )
+    model.fit(X_train, y_train)
+    
+    # Evaluate
+    predictions = model.predict(X_test)
+    mae = float(mean_absolute_error(y_test, predictions))
+    within_30 = float(np.mean(np.abs(predictions - y_test) <= 30)) * 100
+    
+    # Save model
+    model_path = input_data.get("model_path", "models/xgboost_model.pkl")
+    joblib.dump(model, model_path)
+    
+    return {
+        "status": "trained",
+        "mae": round(mae, 2),
+        "within_30_min_pct": round(within_30, 2),
+        "training_rows": len(df)
+    }
+
+def predict_xgboost(input_data):
+    model_path = input_data.get("model_path", "models/xgboost_model.pkl")
+    model = joblib.load(model_path)
+    
+    features = input_data["features"]
+    X = pd.DataFrame([features])
+    
+    prediction = float(model.predict(X)[0])
+    
+    return {
+        "estimated_minutes": round(prediction),
+        "status": "predicted"
+    }
+
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "predict"
+    input_path = sys.argv[3] if len(sys.argv) > 3 else "/dev/stdin"
+    
+    with open(input_path, "r") as f:
+        input_data = json.load(f)
+    
+    if mode == "--mode":
+        mode = sys.argv[2]
+    
+    if mode == "train":
+        result = train_xgboost(input_data)
+    else:
+        result = predict_xgboost(input_data)
+    
+    print(json.dumps(result))
+```
+
+**Do NOT implement:** Automated retraining pipeline or scheduled cron jobs. Retraining is manual via the admin endpoint.
 
 ---
 
@@ -1486,7 +1708,9 @@ lib/
 │   │   ├── analytics/
 │   │   │   └── dashboard_screen.dart
 │   │   ├── ai/
-│   │   │   └── ai_status_screen.dart          # Data collection progress
+│   │   │   └── ai_dashboard_screen.dart      # Model status, accuracy, retrain, forecast chart, demand patterns
+│   │   ├── capacity/
+│   │   │   └── capacity_management_screen.dart # Daily capacity overrides calendar view
 │   │   └── config/
 │   │       └── system_config_screen.dart
 │   └── common/
@@ -1533,11 +1757,19 @@ else → MemberHomeScreen  // role == 'member'
 5. Recipient (optional: search registered members for autofill)
 6. Item description (text input)
 7. Item photo (optional, camera or gallery)
-8. Preferred pickup date (date picker, minimum: tomorrow)
+8. Preferred pickup date (date picker, minimum: tomorrow, except for the separate same-day pickup request path)
 9. Preferred delivery date (date picker, minimum: pickup date)
 10. Time window preference (dropdown: Morning, Afternoon, Evening, or No Preference)
 
-**Date picker behavior:** The date picker calls `GET /ai/capacity/:date` for each visible date. Dates where capacity is exhausted are shown as unavailable (greyed out). In Phase 1, this is based on a static limit. In Phase 2, this uses Prophet forecasts.
+**Date picker behavior:** The date picker calls `GET /ai/capacity/:date` for each visible date. Dates where capacity is exhausted are shown as unavailable (greyed out). Capacity is determined by comparing confirmed order counts against the applicable daily capacity limit (date-specific override if set, otherwise the default from system configuration). This is a deterministic check independent of Prophet.
+
+**Same-day pickup UX behavior:**
+1. The booking form should show same-day pickup only as a secondary request option and only when the system detects a rider within 30 minutes of the pickup location.
+2. The member-facing copy must make it clear that same-day pickup is subject to manual rider approval and route fit. It is not a guarantee.
+3. Recommended wording is equivalent to:
+   - Action: `Request Same-Day Pickup`
+   - Helper text: `Available because a rider is currently nearby. Final confirmation depends on rider approval and route availability.`
+4. If same-day pickup is unavailable, declined, or times out, the fallback is a normal booking with pickup date set to tomorrow or later.
 
 **Address picker behavior:**
 1. User types in the text field. After 3 characters and a 300ms debounce, the app calls Google Places Autocomplete API.
@@ -1565,6 +1797,7 @@ else → MemberHomeScreen  // role == 'member'
 - At a pickup stop: "Confirm Pickup" button → opens Pickup Confirm screen (verify item description, optional photo).
 - At a delivery stop: "Deliver" button → opens POD screen (camera, signature pad, remarks, paid/unpaid toggle).
 - At any stop: "Failed" button → opens Failed Attempt screen (select reason, add remarks).
+- At any stop: "Notify Recipient via Text" button → opens the device's native messaging app with the recipient's phone number in the "to" field and a pre-filled message body containing the delivery status and reference code. The rider reviews and sends manually. This is not automated SMS. Implementation uses Flutter's `url_launcher` package with the `sms:` URI scheme.
 
 **Drag to reorder:** Rider can long-press and drag stop cards to rearrange the sequence. The reorder is saved locally and synced to the backend via `PATCH /rider/route/reorder`.
 
@@ -1607,8 +1840,10 @@ else → MemberHomeScreen  // role == 'member'
 2. Weekly trend chart: Line chart of daily order volume for the past 7 days.
 3. Rider leaderboard: Table of riders ranked by completed deliveries this week.
 4. Completion rate gauge: Circular percentage indicator.
-5. AI status card: "Phase 1: Collecting Data. [N]/[threshold] records. [X]% complete." Progress bar.
-6. Demand forecast chart placeholder: Empty chart with "Forecast available after [threshold] days of data" message.
+5. AI status card: Shows current model phase. During cold-start: "Collecting Data. [N]/[threshold] records. [X]% complete." with progress bar. After activation: "Models Active. Prophet MAPE: [X]%. XGBoost MAE: [X] min. Last retrained: [date]." with a "Retrain Now" button.
+6. Demand forecast chart: During cold-start, shows empty chart with "Forecast available after [threshold] days of data" message. After Prophet activation, shows a line chart of forecasted daily demand for the next 30 days with confidence intervals.
+7. Historical demand patterns: During cold-start, unavailable. After Prophet activation, shows peak days, weekly rhythm analysis, and volume trend over time.
+8. Daily capacity management: Shows a calendar-style view of the next 14 days. Each day shows the default capacity limit and any date-specific override. The Admin can tap a date to set or adjust its capacity limit. Displays confirmed order count vs capacity limit for each date.
 
 ---
 
@@ -1824,7 +2059,7 @@ export async function generateReferenceCode(supabase: SupabaseClient, date: Date
 - No hub inventory management (physical parcel tracking within the warehouse).
 - No insurance, claims, or liability tracking.
 - No automated member verification against any external API.
-- No automated ML model retraining pipeline.
+- No automated ML model retraining pipeline. Retraining is manual via admin endpoint.
 - No SMS gateway integration (removed per panel directive).
 - No multi-operator/multi-tenant support. This system is for Renier Express only.
 - No Buyer/guest role. All users must be registered DCPH members.
@@ -1834,6 +2069,6 @@ export async function generateReferenceCode(supabase: SupabaseClient, date: Date
 
 ## END OF DOCUMENT
 
-This specification covers the complete system. Implement it module by module, starting with AuthModule and the database schema, then BookingModule, then BatchModule + RouteModule (with Python scripts), then StatusModule, then the Flutter screens by role. The NotificationModule and GPSModule can be wired in parallel once the core pipeline works.
+This specification covers the complete system. Implement it module by module, starting with AuthModule and the database schema, then BookingModule, then BatchModule + RouteModule (with Python scripts), then StatusModule, then AIModule (with Prophet and XGBoost Python scripts), then the Flutter screens by role. The NotificationModule and GPSModule can be wired in parallel once the core pipeline works.
 
-If any ambiguity exists in this document, resolve it by referring to the operational workflows document (`Renier_Express_Operational_Workflows.md`) and the master context file (`RenierExpress_Master_Context_v4.md`). If those conflict with this document, this document takes precedence.
+If any ambiguity exists in this document, resolve it by referring to the operational workflows document (`Renier_Express_Operational_Workflows_v3.md`) and the master context file (`RenierExpress_Master_Context_v6.md`). If those conflict with this document, this document takes precedence.
