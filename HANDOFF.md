@@ -1,143 +1,216 @@
-# Handoff — Supabase Migration (Section B)
+# Handoff — Section C: Uploads + Mobile Real-Capture
 
 **Last session:** 2026-04-29
-**Branch:** `main`, several unpushed commits ahead of origin
-**Working directory clean** at handoff (modulo this file)
+**Branch:** `main`, six unpushed commits ahead of origin
+**Working directory:** clean (modulo this file)
 
-This is a session-scoped scratch doc. Delete it when section B is done.
+Session-scoped scratch doc. Section B (Supabase migration) is effectively
+done; this picks up the next track. Delete when section C lands.
 
 ---
 
 ## TL;DR for the next session
 
-Section B is effectively done for the modules consumed by the running code. All
-domain entities that the app actually reads or writes now route through
-repository abstractions with both in-memory and Supabase implementations.
+The user confirmed mobile/upload tech-stack decisions are already in
+[Context Files/RenierExpress_Technical_Specification_v3.md](Context%20Files/RenierExpress_Technical_Specification_v3.md).
+Don't re-ask — just build it.
 
-The user has **still not verified the live Supabase round-trip** (per the
-previous handoff). That gate stays the same: populate `backend/.env` with the
-real Supabase URL and rotated service-role key, run `npm run seed:supabase`,
-boot the backend, and exercise `POST /auth/login` and `GET /notifications`.
-After that, exercise `POST /bookings` and `GET /admin/analytics/dashboard` to
-confirm the newly-migrated paths.
+Concrete order, smallest dependency first:
+
+1. Backend `UploadModule` (the foundation everything else needs).
+2. Mobile POD wire-up (camera + signature → upload → POD endpoint).
+3. Mobile address picker (Places Autocomplete + map pin).
+4. Mobile rider dedicated screens (split modals).
+5. Remaining DAY10 admin UIs (no new infra needed).
+
+The user wanted to start at step 1.
 
 ---
 
-## What's done
+## Status of section B (Supabase migration) — done
 
-### Recent commits on `main` (this session)
+All entities the running code touches go through repository abstractions
+with both in-memory and Supabase implementations. Six commits this session:
 
 ```
+cf7b3fa docs: refresh AGENTS and HANDOFF after section B migrations
 ae62a9f feat(ai): migrate ai_training_data to Supabase
 3d1270e feat(pod): migrate proof_of_delivery to Supabase
 090c6d7 feat(batch): migrate batches and rider_profiles to Supabase
 b540b8a feat(booking): migrate orders, stops, and order_status_history to Supabase
 ```
 
-Earlier section-B commits (already on `main`):
+What still lives on `AppStore`:
 
-```
-e65e562 chore: address repository migration (commit message lost)
-2c8f645 feat(auth): migrate profiles, invites, and auth to Supabase
-151dd44 fix(supabase): rewrite RLS policies for direct mobile-client access
-cf5129b feat(notifications): repository abstraction with Supabase implementation
-07235d4 chore: onboarding cleanup
-```
+- `system_config` — sync `getSystemConfig<T>(key, fallback)` called inside
+  `BatchService.runCluster`, `AiService.getCapacity`, `BookingService`. Static
+  defaults; low priority. Migrating means making those callers async or
+  pre-loading at boot.
+- `rider_locations`, `device_tokens` — schema exists, no callers in code yet.
 
-### Migration coverage
+After those three: drop `AppStore` entirely.
 
-| Entity                | Repository | Notes |
-|-----------------------|------------|---|
-| Notifications         | done       | fire-and-forget `notify()` preserved |
-| Profiles              | done       | used by AuthService, UserService |
-| Invite links          | done       | used by AuthService |
-| Addresses             | done       | |
-| Orders                | done       | `BookingService.transitionOrder` inlines update + history |
-| Stops                 | done       | |
-| Order status history  | done       | |
-| Batches               | done       | `BatchService` no longer touches `AppStore.transitionOrder` |
-| Rider profiles        | done       | read-only repo (`list`/`getById`/`getByProfileId`) |
-| Proof of delivery     | done       | |
-| AI training data      | done       | `BookingService` writes, `AiService`/`AnalyticsService` count |
-
-### Still on `AppStore`
-
-- **`system_config`** — `getSystemConfig<T>(key, fallback)` is sync and called
-  inside `BatchService.runCluster`, `AiService.getCapacity`, and
-  `BookingService.createBooking`. Migrating means either making those callers
-  async (rippling through `runCluster` which is sync today) or pre-loading
-  config at boot into a cache. Defaults are static, so this is low priority.
-- **`rider_locations`** — table exists in schema, no callers in code.
-- **`device_tokens`** — table exists in schema, no callers in code.
-
-When those three are migrated, drop `AppStore` entirely (per AGENTS.md
-"don't half-migrate" constraint).
+**Live Supabase round-trip is still unverified** (carry-over from prior
+handoff). Gate before any new server-touching work: the user populates
+`backend/.env` with real `SUPABASE_URL`, rotated `SUPABASE_SERVICE_ROLE_KEY`,
+anon key, `USE_IN_MEMORY_STORE=false`; runs `npm run seed:supabase`; boots
+the backend; hits `POST /auth/login`, `GET /notifications`, `POST /bookings`,
+`GET /admin/analytics/dashboard`. If that fails, debug before building more.
 
 ---
 
-## Where to pick up
+## Section C — what to build
 
-Two tracks remain.
+### Tech-stack reference (already decided, do not re-ask)
 
-### Backend
+From [RenierExpress_Technical_Specification_v3.md](Context%20Files/RenierExpress_Technical_Specification_v3.md):
 
-1. **Verify the live Supabase round-trip.** Same gate as last session.
-2. (Optional, low value) migrate `system_config`. Either reshape `runCluster`
-   to async, or add a boot-time `SystemConfigService.load()` that fills an
-   in-memory cache from Supabase.
-3. Drop the in-memory branch once `system_config` is done.
+| Decision | Choice | Lines |
+|---|---|---|
+| Maps | Google Maps Platform (Geocoding, Places Autocomplete, Routes, Maps SDK for Flutter) | 80 |
+| POD photo | `image_picker` + camera, JPEG, compressed | 100 |
+| E-signature | `signature_pad` or `hand_signature`, PNG | 83, 99 |
+| Storage | Supabase Storage, four private buckets: `dcph-ids`, `item-photos`, `pod-photos`, `signatures` | 1336–1339 |
+| Upload proxy | NestJS `UploadModule`: `POST /upload/image`, `POST /upload/signature` → `{bucket, objectPath, signedUrl}` | 1326–1340 |
+| Object paths | `pod-photos/{orderId}/{stopId}-{timestamp}.jpg`, `signatures/{orderId}/{stopId}-{timestamp}.png` | 1389–1390 |
 
-### Mobile (DAY10_CLOSEOUT gaps)
+### Step 1 — Backend UploadModule (start here)
 
-The Flutter shell still has thin-slice implementations that need real product
-work (per `DAY10_CLOSEOUT.md`):
+**Goal.** Flutter clients send a multipart file to NestJS; NestJS validates,
+writes to Supabase Storage with the service-role key, returns bucket +
+object path + signed URL.
 
-- **Booking address selection** — currently typed coordinates. Needs a maps
-  picker + autocomplete. Decision needed: which provider (Google Maps,
-  Mapbox, OpenStreetMap)?
-- **POD camera + signature capture** — currently fakes storage paths. Wire
-  `image_picker` (or `camera`) for the photo and `signature` for the
-  signature pad, then upload to Supabase Storage buckets `pod-photos/` and
-  `signatures/`. Service-role uploads happen server-side; the mobile app
-  should request a signed URL from the backend (not yet implemented).
-- **Rider execution screens** — modals today; pickup, failed-attempt, and POD
-  each need a dedicated screen.
-- **Profile / Settings / History tabs** — placeholder.
+Concrete tasks:
 
-Other DAY10 gaps (no UI yet, backend exists): address CRUD, invite-link
-flow, admin member rejection, admin batch detail / rider assignment, admin
-route-optimization trigger, admin all-bookings, AI ETA endpoint.
+1. **Storage bucket setup.** Add a new SQL artifact (e.g.
+   `backend/supabase/storage.sql`) that creates the four private buckets and
+   any required RLS / policy rows for the storage schema. Apply it to the
+   shared project. Buckets: `dcph-ids`, `item-photos`, `pod-photos`,
+   `signatures`. All private.
+2. **`UploadModule` skeleton.** New module under
+   `backend/src/modules/upload/` with controller + service. Inject
+   `SupabaseService`. Wire it into `app.module.ts`.
+3. **Endpoints.**
+   - `POST /upload/image` (Bearer, any role) — body: bucket selector
+     (`dcph-ids` | `item-photos` | `pod-photos`), file. Validates
+     content-type (JPEG, max 5 MB per spec line 1344), generates object path,
+     uploads via `supabase.storage.from(bucket).upload()`, requests a signed
+     URL (TTL ~1 hour), returns `{bucket, objectPath, signedUrl}`.
+   - `POST /upload/signature` (Bearer, rider only) — same shape but locked
+     to PNG and the `signatures` bucket.
+4. **Object-path generation.** Match the spec conventions exactly. The
+   client passes `orderId` and `stopId` in form fields; the server appends
+   `{timestamp}.{ext}`.
+5. **Supabase impl path only.** Memory mode can return a fake path or a
+   `NotImplementedException` — the upload flow is Supabase-specific by
+   nature. Don't add a memory branch that pretends to upload.
+6. **Specs.** Service-level unit test that mocks `SupabaseService` and
+   verifies path generation + bucket selection. No e2e — the e2e suite
+   doesn't talk to real Supabase.
+7. **Gauntlet.** `npm test`, `npm run test:e2e`, `npm run build`. Then
+   commit as `feat(upload): supabase storage proxy module`.
+
+Watchouts:
+
+- The spec wants the Flutter client to upload to the NestJS endpoint, not
+  directly to Supabase. Don't shortcut by issuing presigned upload URLs —
+  the proxy is intentional so the backend can validate and stamp the path.
+- `@nestjs/platform-express` ships `FileInterceptor`. Use it.
+- Service-role key is the only way to write to private buckets. The
+  controller must require `AuthGuard` so only authenticated users can hit
+  it, but the upload itself uses service role.
+
+### Step 2 — Mobile POD wire-up
+
+The current POD screen sends fake `photoPath` / `signaturePath` strings.
+After step 1 lands:
+
+1. Replace the photo stub with `image_picker` (camera source). Compress to
+   ~1024px max dimension, JPEG 80%. The Dart package is already on most
+   Flutter projects; add to `mobile/pubspec.yaml` if missing.
+2. Replace the signature stub with `signature_pad` (or `hand_signature` —
+   spec mentions both). Capture as PNG bytes.
+3. Add an `UploadService` in `mobile/lib/services/` that POSTs multipart to
+   `/upload/image` and `/upload/signature` with the bearer token from
+   `SessionProvider`. Returns the `objectPath`.
+4. POD submission then becomes: capture photo → upload → capture signature
+   → upload → POST `/orders/:id/pod` with the two returned object paths.
+5. Errors at each upload step should not lose the captured bytes — keep
+   them in screen state and let the user retry.
+
+### Step 3 — Mobile address picker
+
+`address_picker_screen.dart` (referenced in spec line 1670). Google Places
+Autocomplete + map pin.
+
+1. Add `google_maps_flutter` and `google_places_flutter` (or
+   `flutter_google_places`) to `pubspec.yaml`.
+2. API key lives in `mobile/lib/config/maps_config.dart` (spec line 1633).
+   The user will provide the key — do not hardcode or commit one.
+3. Picker returns `{address, lat, lng}` to the booking flow, replacing the
+   typed-coordinate inputs in `CreateBookingScreen`.
+
+### Step 4 — Mobile rider dedicated screens
+
+Split the current modal actions into:
+
+- `pickup_screen.dart` — confirm pickup with photo capture (uses upload flow
+  from step 1).
+- `failed_attempt_screen.dart` — reason picker, photo, status transition to
+  `failed_attempt`.
+- `delivery_pod_screen.dart` — already partially exists; gets the real
+  capture flow from step 2.
+
+### Step 5 — Remaining DAY10 admin UIs
+
+Pure UI on existing API. No infra. List in [DAY10_CLOSEOUT.md](DAY10_CLOSEOUT.md):
+
+- address CRUD
+- invite-link create + register-with-invite
+- admin member rejection
+- admin batch detail + rider assignment update
+- admin route-optimization trigger
+- admin all-bookings screen
+- AI ETA endpoint surfaced in UI
 
 ---
 
-## Migration playbook (still applies)
+## Migration playbook (still applies for any new repos)
 
-See the previous handoff for the full recipe. Short version: define abstract
-repo, add memory + Supabase impls, register both in `RepositoriesModule`,
-add a tester provider in `repositories/testing.ts`, update consumers, run
-`npm test`, `npm run test:e2e`, `npm run build`. Commit per module.
+Define abstract repo, add memory + Supabase impls, register both in
+`RepositoriesModule`, add a tester provider in
+`backend/src/repositories/testing.ts`, update consumers, run
+`npm test`, `npm run test:e2e`, `npm run build`. Commit per logical unit.
+
+Note: section C does NOT need new repositories — `UploadModule` is
+infrastructure (talks to Supabase Storage, not Postgres). Memory mode
+should explicitly throw or return a stub; uploads have no in-memory
+analogue.
 
 ---
 
 ## Open watchouts (carried forward)
 
-- **Windows CRLF noise.** Cosmetic-only diffs may appear in unrelated files;
-  drop them with `git checkout HEAD -- <files>` before staging.
+- **Windows CRLF noise.** Cosmetic-only diffs may appear on unrelated files;
+  drop with `git checkout HEAD -- <files>` before staging.
 - **Lint** still has 16 pre-existing errors in `test/app.e2e-spec.ts`. Out of
-  scope for section B.
+  scope.
 - **`no-floating-promises` is `warn`.** The fire-and-forget
-  `void this.repository.create(...)` pattern in NotificationService is
-  intentional and preserves the 17 sync call sites.
-- **Schema vs TS type mismatches** flagged previously remain:
+  `void this.repository.create(...)` pattern in `NotificationService` is
+  intentional.
+- **Schema vs TS type mismatches** still present:
   - `Profile.password` has no SQL column (memory-only).
   - `Order` SQL has `is_intraday_insertion`, `insertion_type`,
     `insertion_accepted_by_rider` not in TS.
   - `RiderProfile.coverage_zone` is `jsonb` in SQL, `string[]` in TS — the
     Supabase impl tries both array and object shapes.
-  - `Batch.cluster_label` is nullable in SQL, required in TS — Supabase impl
+  - `Batch.cluster_label` nullable in SQL, required in TS — Supabase impl
     falls back to `0`.
   - `AiTrainingData` SQL has more columns than the TS type uses; the
-    Supabase impl only reads/writes the four fields TS knows about.
+    Supabase impl only reads/writes the four fields TS knows.
+- **Service-role key safety.** Never echo it, never write it to tracked
+  files, never run anything against the user's Supabase from the agent
+  machine. Their `.env` may still hold placeholder values.
 
 ---
 
@@ -145,22 +218,27 @@ add a tester provider in `repositories/testing.ts`, update consumers, run
 
 ```bash
 cd backend
-npm test -- --runInBand           # 6 suites, 7 tests, all green
-npm run test:e2e -- --runInBand   # 1 suite, 2 tests, all green
-npm run build
-```
+npm test -- --runInBand           # 6 suites, 7 tests, all green at handoff
+npm run test:e2e -- --runInBand   # 1 suite, 2 tests, all green at handoff
+npm run build                     # clean
 
-All three are green at the end of this session.
+cd ../mobile
+flutter analyze
+flutter test
+```
 
 ---
 
 ## Key files index
 
-- [backend/src/repositories/](backend/src/repositories/) — all repository abstractions and impls
-- [backend/src/repositories/repositories.module.ts](backend/src/repositories/repositories.module.ts) — global DI registration
+- [backend/src/repositories/](backend/src/repositories/) — all repository abstractions and impls (section B output)
+- [backend/src/repositories/repositories.module.ts](backend/src/repositories/repositories.module.ts) — global DI
 - [backend/src/repositories/testing.ts](backend/src/repositories/testing.ts) — in-memory providers for spec files
-- [backend/src/store/app.store.ts](backend/src/store/app.store.ts) — what's left to remove
-- [backend/supabase/schema.sql](backend/supabase/schema.sql) — applied
-- [backend/supabase/rls.sql](backend/supabase/rls.sql) — applied
-- [AGENTS.md](AGENTS.md) — kept in sync with each migration step
+- [backend/src/store/app.store.ts](backend/src/store/app.store.ts) — what's left to remove (system_config + unused tables)
+- [backend/src/supabase/supabase.service.ts](backend/src/supabase/supabase.service.ts) — service-role client, used by UploadModule
+- [backend/src/app.module.ts](backend/src/app.module.ts) — register UploadModule here
+- [backend/supabase/schema.sql](backend/supabase/schema.sql), [rls.sql](backend/supabase/rls.sql) — applied
+- [Context Files/RenierExpress_Technical_Specification_v3.md](Context%20Files/RenierExpress_Technical_Specification_v3.md) — single source of truth for tech stack; trust it before asking the user
+- [Context Files/RenierExpress_Master_Context_v7.md](Context%20Files/RenierExpress_Master_Context_v7.md) — capstone overview
 - [DAY10_CLOSEOUT.md](DAY10_CLOSEOUT.md) — mobile shell gap list
+- [AGENTS.md](AGENTS.md) — kept in sync; update when section C lands
