@@ -2,7 +2,13 @@ import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
-import { inMemoryNotificationRepositoryProvider } from '../../repositories/testing';
+import {
+  inMemoryNotificationRepositoryProvider,
+  inMemoryOrderRepositoryProvider,
+  inMemoryOrderStatusHistoryRepositoryProvider,
+  inMemoryProfileRepositoryProvider,
+  inMemoryStopRepositoryProvider,
+} from '../../repositories/testing';
 import { BookingService } from './booking.service';
 
 describe('BookingService', () => {
@@ -15,6 +21,10 @@ describe('BookingService', () => {
       providers: [
         AppStore,
         inMemoryNotificationRepositoryProvider,
+        inMemoryOrderRepositoryProvider,
+        inMemoryOrderStatusHistoryRepositoryProvider,
+        inMemoryProfileRepositoryProvider,
+        inMemoryStopRepositoryProvider,
         NotificationService,
         BookingService,
       ],
@@ -24,7 +34,7 @@ describe('BookingService', () => {
     service = moduleRef.get(BookingService);
   });
 
-  it('creates an order, stops, and history', () => {
+  it('creates an order, stops, and history', async () => {
     const member = store
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
@@ -33,7 +43,7 @@ describe('BookingService', () => {
     const nextDay = new Date();
     nextDay.setDate(nextDay.getDate() + 2);
 
-    const result = service.createBooking(member, {
+    const result = await service.createBooking(member, {
       pickupAddress: 'Pickup',
       pickupLat: 14.1,
       pickupLng: 121.1,
@@ -51,7 +61,7 @@ describe('BookingService', () => {
     expect(result.referenceCode).toContain('RE-');
     expect(result.itemPhotoPath).toBe('item-photos/order-1/sample.jpg');
     expect(
-      store.listStops().filter((stop) => stop.orderId == result.id),
+      store.listStops().filter((stop) => stop.orderId === result.id),
     ).toHaveLength(2);
     expect(store.listOrderHistory(result.id).at(-1)?.toStatus).toBe(
       'confirmed',

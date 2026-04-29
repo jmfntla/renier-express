@@ -1,0 +1,86 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { AppStore } from '../store/app.store';
+import { Order } from '../store/types';
+import {
+  CreateOrderInput,
+  OrderRepository,
+  UpdateOrderInput,
+} from './order.repository';
+
+@Injectable()
+export class InMemoryOrderRepository extends OrderRepository {
+  constructor(private readonly store: AppStore) {
+    super();
+  }
+
+  list(): Promise<Order[]> {
+    return Promise.resolve(this.store.listOrders());
+  }
+
+  listForSender(senderId: string): Promise<Order[]> {
+    return Promise.resolve(
+      this.store.listOrders().filter((order) => order.senderId === senderId),
+    );
+  }
+
+  getById(id: string): Promise<Order | undefined> {
+    return Promise.resolve(this.store.getOrder(id));
+  }
+
+  create(input: CreateOrderInput): Promise<Order> {
+    return Promise.resolve(this.store.createOrder(input));
+  }
+
+  update(id: string, patch: UpdateOrderInput): Promise<Order> {
+    const order = this.store.getOrder(id);
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    const updated: Order = {
+      ...order,
+      ...patch,
+      recipientId:
+        patch.recipientId === null
+          ? undefined
+          : (patch.recipientId ?? order.recipientId),
+      timeWindowPreference:
+        patch.timeWindowPreference === null
+          ? undefined
+          : (patch.timeWindowPreference ?? order.timeWindowPreference),
+      itemPhotoPath:
+        patch.itemPhotoPath === null
+          ? undefined
+          : (patch.itemPhotoPath ?? order.itemPhotoPath),
+      paymentStatus:
+        patch.paymentStatus === null
+          ? undefined
+          : (patch.paymentStatus ?? order.paymentStatus),
+      cancelledAt:
+        patch.cancelledAt === null
+          ? undefined
+          : (patch.cancelledAt ?? order.cancelledAt),
+      cancelledBy:
+        patch.cancelledBy === null
+          ? undefined
+          : (patch.cancelledBy ?? order.cancelledBy),
+      cancellationReason:
+        patch.cancellationReason === null
+          ? undefined
+          : (patch.cancellationReason ?? order.cancellationReason),
+      updatedAt: new Date().toISOString(),
+    };
+    return Promise.resolve(this.store.saveOrder(updated));
+  }
+
+  countForDeliveryDate(date: string): Promise<number> {
+    return Promise.resolve(this.store.countOrdersForDeliveryDate(date));
+  }
+
+  countCreatedOnDate(date: Date): Promise<number> {
+    const dateToken = date.toISOString().slice(0, 10);
+    const count = this.store
+      .listOrders()
+      .filter((order) => order.createdAt.startsWith(dateToken)).length;
+    return Promise.resolve(count);
+  }
+}

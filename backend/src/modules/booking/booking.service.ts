@@ -5,8 +5,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
+import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
+import { OrderRepository } from '../../repositories/order.repository';
+import { ProfileRepository } from '../../repositories/profile.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
-import { HubId, Profile } from '../../store/types';
+import { HubId, Order, OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 
@@ -14,15 +18,24 @@ import { CreateBookingDto } from './dto/create-booking.dto';
 export class BookingService {
   constructor(
     private readonly store: AppStore,
+    private readonly orders: OrderRepository,
+    private readonly stops: StopRepository,
+    private readonly history: OrderStatusHistoryRepository,
+    private readonly profiles: ProfileRepository,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
   ) {}
 
-  private getHubCoordinates(): Record<HubId, { latitude: number; longitude: number }> {
+  private getHubCoordinates(): Record<
+    HubId,
+    { latitude: number; longitude: number }
+  > {
     return {
       bulacan: {
         latitude: Number(this.configService.get('HUB_BULACAN_LAT', '14.7946')),
-        longitude: Number(this.configService.get('HUB_BULACAN_LNG', '120.8799')),
+        longitude: Number(
+          this.configService.get('HUB_BULACAN_LNG', '120.8799'),
+        ),
       },
       makati: {
         latitude: Number(this.configService.get('HUB_MAKATI_LAT', '14.5547')),
@@ -42,22 +55,55 @@ export class BookingService {
     }
 
     if (new Date(deliveryDate) < new Date(pickupDate)) {
-      throw new BadRequestException('Delivery date must be on or after pickup date');
+      throw new BadRequestException(
+        'Delivery date must be on or after pickup date',
+      );
     }
   }
 
   private requireApprovedMember(user: Profile): void {
     if (user.role !== 'member' || user.registrationStatus !== 'approved') {
-      throw new BadRequestException('Only approved members can create bookings');
+      throw new BadRequestException(
+        'Only approved members can create bookings',
+      );
     }
   }
 
-  listOwnBookings(user: Profile) {
-    return this.store.listOrders().filter((order) => order.senderId === user.id);
+  private async generateReferenceCode(date: Date): Promise<string> {
+    const dateToken = date.toISOString().slice(0, 10).replace(/-/g, '');
+    const count = await this.orders.countCreatedOnDate(date);
+    return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
   }
 
-  getBooking(user: Profile, bookingId: string) {
-    const order = this.store.getOrder(bookingId);
+  private async transitionOrder(
+    order: Order,
+    status: OrderStatus,
+    changedBy?: string,
+    remarks?: string,
+  ): Promise<Order> {
+    const updated = await this.orders.update(order.id, {
+      currentStatus: status,
+    });
+    await this.history.create({
+      orderId: order.id,
+      fromStatus: order.currentStatus,
+      toStatus: status,
+      changedBy,
+      remarks,
+    });
+    return updated;
+  }
+
+  listOwnBookings(user: Profile) {
+    return this.orders.listForSender(user.id);
+  }
+
+  listAllBookings() {
+    return this.orders.list();
+  }
+
+  async getBooking(user: Profile, bookingId: string) {
+    const order = await this.orders.getById(bookingId);
     if (!order) {
       throw new NotFoundException('Booking not found');
     }
@@ -66,25 +112,32 @@ export class BookingService {
       throw new NotFoundException('Booking not found');
     }
 
+    const stops = await this.stops.listForOrder(order.id);
     return {
       ...order,
-      history: this.store.listOrderHistory(order.id),
-      pickupStop: this.store
-        .listStops()
-        .find((stop) => stop.orderId === order.id && stop.type === 'pickup'),
-      deliveryStop: this.store
-        .listStops()
-        .find((stop) => stop.orderId === order.id && stop.type === 'delivery'),
+      history: await this.history.listForOrder(order.id),
+      pickupStop: stops.find((stop) => stop.type === 'pickup'),
+      deliveryStop: stops.find((stop) => stop.type === 'delivery'),
       pod: this.store.getProofOfDeliveryForOrder(order.id),
     };
   }
 
-  createBooking(user: Profile, dto: CreateBookingDto) {
+  async createBooking(user: Profile, dto: CreateBookingDto) {
     this.requireApprovedMember(user);
-    this.validateBookingDates(dto.preferredPickupDate, dto.preferredDeliveryDate);
+    this.validateBookingDates(
+      dto.preferredPickupDate,
+      dto.preferredDeliveryDate,
+    );
 
-    const dailyCapacityLimit = this.store.getSystemConfig<number>('daily_capacity_limit', 150);
-    if (this.store.countOrdersForDeliveryDate(dto.preferredDeliveryDate) >= dailyCapacityLimit) {
+    const dailyCapacityLimit = this.store.getSystemConfig<number>(
+      'daily_capacity_limit',
+      150,
+    );
+    const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
+    if (
+      (await this.orders.countForDeliveryDate(deliveryDate)) >=
+      dailyCapacityLimit
+    ) {
       throw new BadRequestException('Selected delivery date is at capacity');
     }
 
@@ -93,9 +146,9 @@ export class BookingService {
       dto.dropoffLng,
       this.getHubCoordinates(),
     );
-    const referenceCode = this.store.generateReferenceCode(new Date());
+    const referenceCode = await this.generateReferenceCode(new Date());
 
-    const order = this.store.createOrder({
+    const order = await this.orders.create({
       referenceCode,
       senderId: user.id,
       recipientId: dto.recipientId,
@@ -117,7 +170,7 @@ export class BookingService {
       failedAttemptCount: 0,
     });
 
-    this.store.createStop({
+    await this.stops.create({
       orderId: order.id,
       type: 'pickup',
       scheduledDate: order.preferredPickupDate,
@@ -132,7 +185,7 @@ export class BookingService {
       isPriority: false,
     });
 
-    this.store.createStop({
+    await this.stops.create({
       orderId: order.id,
       type: 'delivery',
       scheduledDate: order.preferredDeliveryDate,
@@ -147,14 +200,23 @@ export class BookingService {
       isPriority: false,
     });
 
-    this.store.transitionOrder(order.id, 'confirmed', user.id, 'Booking confirmed');
+    const confirmed = await this.transitionOrder(
+      order,
+      'confirmed',
+      user.id,
+      'Booking confirmed',
+    );
     this.store.addAiTrainingData({
       orderId: order.id,
       bookingDate: order.preferredDeliveryDate,
-      bookingCountForDate: this.store.countOrdersForDeliveryDate(order.preferredDeliveryDate),
+      bookingCountForDate: await this.orders.countForDeliveryDate(
+        order.preferredDeliveryDate,
+      ),
     });
 
-    const admin = this.store.listProfiles().find((profile) => profile.role === 'admin');
+    const admin = (await this.profiles.list()).find(
+      (profile) => profile.role === 'admin',
+    );
     if (admin) {
       this.notificationService.notify(
         admin.id,
@@ -170,11 +232,11 @@ export class BookingService {
       { orderId: order.id },
     );
 
-    return this.getBooking(user, order.id);
+    return this.getBooking(user, confirmed.id);
   }
 
-  cancelBooking(user: Profile, bookingId: string) {
-    const order = this.store.getOrder(bookingId);
+  async cancelBooking(user: Profile, bookingId: string) {
+    const order = await this.orders.getById(bookingId);
     if (!order) {
       throw new NotFoundException('Booking not found');
     }
@@ -187,17 +249,18 @@ export class BookingService {
       throw new BadRequestException('Booking can no longer be cancelled');
     }
 
-    order.currentStatus = 'cancelled';
-    order.cancelledAt = new Date().toISOString();
-    order.cancelledBy = user.id;
-    this.store.saveOrder(order);
-    this.store.addOrderHistory({
+    const updated = await this.orders.update(order.id, {
+      currentStatus: 'cancelled',
+      cancelledAt: new Date().toISOString(),
+      cancelledBy: user.id,
+    });
+    await this.history.create({
       orderId: order.id,
-      fromStatus: 'confirmed',
+      fromStatus: order.currentStatus,
       toStatus: 'cancelled',
       changedBy: user.id,
       remarks: 'Booking cancelled',
     });
-    return order;
+    return updated;
   }
 }

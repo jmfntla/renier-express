@@ -15,6 +15,15 @@ import { SupabaseNotificationRepository } from './notification.repository.supaba
 import { AddressRepository } from './address.repository';
 import { InMemoryAddressRepository } from './address.repository.memory';
 import { SupabaseAddressRepository } from './address.repository.supabase';
+import { OrderRepository } from './order.repository';
+import { InMemoryOrderRepository } from './order.repository.memory';
+import { SupabaseOrderRepository } from './order.repository.supabase';
+import { StopRepository } from './stop.repository';
+import { InMemoryStopRepository } from './stop.repository.memory';
+import { SupabaseStopRepository } from './stop.repository.supabase';
+import { OrderStatusHistoryRepository } from './order-status-history.repository';
+import { InMemoryOrderStatusHistoryRepository } from './order-status-history.repository.memory';
+import { SupabaseOrderStatusHistoryRepository } from './order-status-history.repository.supabase';
 
 const profileRepositoryProvider: Provider = {
   provide: ProfileRepository,
@@ -68,6 +77,45 @@ const addressRepositoryProvider: Provider = {
       : new InMemoryAddressRepository(store),
 };
 
+const orderRepositoryProvider: Provider = {
+  provide: OrderRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseOrderRepository(supabase)
+      : new InMemoryOrderRepository(store),
+};
+
+const stopRepositoryProvider: Provider = {
+  provide: StopRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseStopRepository(supabase)
+      : new InMemoryStopRepository(store),
+};
+
+const orderStatusHistoryRepositoryProvider: Provider = {
+  provide: OrderStatusHistoryRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseOrderStatusHistoryRepository(supabase)
+      : new InMemoryOrderStatusHistoryRepository(store),
+};
+
 @Global()
 @Module({
   providers: [
@@ -75,12 +123,18 @@ const addressRepositoryProvider: Provider = {
     inviteLinkRepositoryProvider,
     notificationRepositoryProvider,
     addressRepositoryProvider,
+    orderRepositoryProvider,
+    stopRepositoryProvider,
+    orderStatusHistoryRepositoryProvider,
   ],
   exports: [
     ProfileRepository,
     InviteLinkRepository,
     NotificationRepository,
     AddressRepository,
+    OrderRepository,
+    StopRepository,
+    OrderStatusHistoryRepository,
   ],
 })
 export class RepositoriesModule {}

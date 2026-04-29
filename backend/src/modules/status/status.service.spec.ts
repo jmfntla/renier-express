@@ -1,7 +1,13 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
-import { inMemoryNotificationRepositoryProvider } from '../../repositories/testing';
+import {
+  inMemoryNotificationRepositoryProvider,
+  inMemoryOrderRepositoryProvider,
+  inMemoryOrderStatusHistoryRepositoryProvider,
+  inMemoryProfileRepositoryProvider,
+  inMemoryStopRepositoryProvider,
+} from '../../repositories/testing';
 import { StatusService } from './status.service';
 
 describe('StatusService', () => {
@@ -13,6 +19,10 @@ describe('StatusService', () => {
       providers: [
         AppStore,
         inMemoryNotificationRepositoryProvider,
+        inMemoryOrderRepositoryProvider,
+        inMemoryOrderStatusHistoryRepositoryProvider,
+        inMemoryProfileRepositoryProvider,
+        inMemoryStopRepositoryProvider,
         NotificationService,
         StatusService,
       ],
@@ -22,7 +32,7 @@ describe('StatusService', () => {
     service = moduleRef.get(StatusService);
   });
 
-  it('allows a valid transition', () => {
+  it('allows a valid transition', async () => {
     const member = store
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
@@ -48,11 +58,13 @@ describe('StatusService', () => {
       failedAttemptCount: 0,
     });
 
-    const updated = service.update(order.id, admin, { toStatus: 'batched' });
+    const updated = await service.update(order.id, admin, {
+      toStatus: 'batched',
+    });
     expect(updated.currentStatus).toBe('batched');
   });
 
-  it('increments failure count when failed attempt is recorded', () => {
+  it('increments failure count when failed attempt is recorded', async () => {
     const member = store
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
@@ -78,7 +90,7 @@ describe('StatusService', () => {
       failedAttemptCount: 0,
     });
 
-    const updated = service.update(order.id, rider, {
+    const updated = await service.update(order.id, rider, {
       toStatus: 'failed_attempt',
     });
     expect(updated.currentStatus).toBe('failed_attempt');

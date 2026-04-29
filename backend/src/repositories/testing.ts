@@ -3,6 +3,14 @@ import { AddressRepository } from './address.repository';
 import { InMemoryAddressRepository } from './address.repository.memory';
 import { NotificationRepository } from './notification.repository';
 import { InMemoryNotificationRepository } from './notification.repository.memory';
+import { OrderStatusHistoryRepository } from './order-status-history.repository';
+import { InMemoryOrderStatusHistoryRepository } from './order-status-history.repository.memory';
+import { OrderRepository } from './order.repository';
+import { InMemoryOrderRepository } from './order.repository.memory';
+import { ProfileRepository } from './profile.repository';
+import { InMemoryProfileRepository } from './profile.repository.memory';
+import { StopRepository } from './stop.repository';
+import { InMemoryStopRepository } from './stop.repository.memory';
 
 export const inMemoryAddressRepositoryProvider: Provider = {
   provide: AddressRepository,
@@ -12,4 +20,24 @@ export const inMemoryAddressRepositoryProvider: Provider = {
 export const inMemoryNotificationRepositoryProvider: Provider = {
   provide: NotificationRepository,
   useClass: InMemoryNotificationRepository,
+};
+
+export const inMemoryOrderRepositoryProvider: Provider = {
+  provide: OrderRepository,
+  useClass: InMemoryOrderRepository,
+};
+
+export const inMemoryOrderStatusHistoryRepositoryProvider: Provider = {
+  provide: OrderStatusHistoryRepository,
+  useClass: InMemoryOrderStatusHistoryRepository,
+};
+
+export const inMemoryProfileRepositoryProvider: Provider = {
+  provide: ProfileRepository,
+  useClass: InMemoryProfileRepository,
+};
+
+export const inMemoryStopRepositoryProvider: Provider = {
+  provide: StopRepository,
+  useClass: InMemoryStopRepository,
 };

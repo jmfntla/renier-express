@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
-import { AppStore } from '../../store/app.store';
+import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
+import { OrderRepository } from '../../repositories/order.repository';
+import { ProfileRepository } from '../../repositories/profile.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
@@ -12,7 +15,10 @@ import { UpdateStatusDto } from './dto/update-status.dto';
 @Injectable()
 export class StatusService {
   constructor(
-    private readonly store: AppStore,
+    private readonly orders: OrderRepository,
+    private readonly stops: StopRepository,
+    private readonly history: OrderStatusHistoryRepository,
+    private readonly profiles: ProfileRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -75,8 +81,8 @@ export class StatusService {
     return labels[status];
   }
 
-  update(orderId: string, actor: Profile, dto: UpdateStatusDto) {
-    const order = this.store.getOrder(orderId);
+  async update(orderId: string, actor: Profile, dto: UpdateStatusDto) {
+    const order = await this.orders.getById(orderId);
     if (!order) {
       throw new NotFoundException('Order not found');
     }
@@ -93,28 +99,37 @@ export class StatusService {
     }
 
     if (dto.toStatus === 'rescheduled') {
-      order.currentStatus = 'failed_attempt';
-      this.store.saveOrder(order);
-      const deliveryStop = this.store
-        .listStops()
-        .find((stop) => stop.orderId === order.id && stop.type === 'delivery');
+      const deliveryStop = (await this.stops.listForOrder(order.id)).find(
+        (stop) => stop.type === 'delivery',
+      );
       if (deliveryStop) {
         const nextDate = new Date(deliveryStop.scheduledDate);
         nextDate.setDate(nextDate.getDate() + 1);
-        deliveryStop.scheduledDate = nextDate.toISOString().slice(0, 10);
-        deliveryStop.isPriority = true;
-        deliveryStop.batchId = undefined;
-        deliveryStop.routeSequenceIndex = undefined;
-        this.store.saveStop(deliveryStop);
+        await this.stops.update(deliveryStop.id, {
+          scheduledDate: nextDate.toISOString().slice(0, 10),
+          isPriority: true,
+          batchId: null,
+          routeSequenceIndex: null,
+        });
       }
     }
 
-    const updatedOrder = this.store.transitionOrder(order.id, dto.toStatus, actor.id, dto.remarks);
-    if (!updatedOrder) {
-      throw new NotFoundException('Order not found');
-    }
+    const updatedOrder = await this.orders.update(order.id, {
+      currentStatus: dto.toStatus,
+      failedAttemptCount: order.failedAttemptCount,
+    });
+    await this.history.create({
+      orderId: order.id,
+      fromStatus: order.currentStatus,
+      toStatus: dto.toStatus,
+      changedBy: actor.id,
+      remarks: dto.remarks,
+    });
 
-    const message = this.getStatusMessage(updatedOrder.currentStatus, updatedOrder.referenceCode);
+    const message = this.getStatusMessage(
+      updatedOrder.currentStatus,
+      updatedOrder.referenceCode,
+    );
     this.notificationService.notify(
       updatedOrder.senderId,
       message.title,
@@ -122,10 +137,14 @@ export class StatusService {
       { orderId: updatedOrder.id, status: updatedOrder.currentStatus },
     );
 
-    if (['failed_attempt', 'rescheduled', 'returned_to_sender'].includes(updatedOrder.currentStatus)) {
-      const admin = this.store
-        .listProfiles()
-        .find((profile) => profile.role === 'admin' && profile.id !== actor.id);
+    if (
+      ['failed_attempt', 'rescheduled', 'returned_to_sender'].includes(
+        updatedOrder.currentStatus,
+      )
+    ) {
+      const admin = (await this.profiles.list()).find(
+        (profile) => profile.role === 'admin' && profile.id !== actor.id,
+      );
       if (admin) {
         this.notificationService.notify(
           admin.id,

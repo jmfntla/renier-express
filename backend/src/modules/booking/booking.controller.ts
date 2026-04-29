@@ -41,7 +41,7 @@ export class BookingController {
   @Get('admin/bookings')
   @Roles('admin')
   listAll() {
-    return this.bookingService['store'].listOrders();
+    return this.bookingService.listAllBookings();
   }
 
   @Patch('bookings/:id/cancel')
