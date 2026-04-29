@@ -18,7 +18,7 @@ This repository is a monorepo with:
 
 - The backend has Sprint 1 baseline modules for auth, user approval, addresses, bookings, AI placeholders, batches, routes, status transitions, POD, notifications, and analytics.
 - Persistence runs through repository interfaces under `backend/src/repositories/` (registered in `repositories.module.ts`, marked `@Global()`). Each repository has an in-memory implementation backed by `AppStore` and a Supabase implementation. The factory picks based on the `USE_IN_MEMORY_STORE` env flag (default: `true`).
-- Migrated so far: notifications, profiles (auth flow + admin approval), invite links, addresses, orders, stops, and order status history. Remaining modules still hit `AppStore` directly and will move one at a time.
+- Migrated so far: notifications, profiles (auth flow + admin approval), invite links, addresses, orders, stops, order status history, batches, rider profiles, proof of delivery, and AI training data. Remaining on `AppStore`: `system_config` (read synchronously from many call sites — needs caller reshape before migration), `rider_locations`, and `device_tokens` (not consumed by the codebase yet).
 - Authentication: when `USE_IN_MEMORY_STORE=false`, `AuthService` uses Supabase Auth (`auth.admin.createUser` + `signInWithPassword`) and `AuthGuard` validates tokens via `auth.getUser`. In memory mode it keeps the legacy custom session table.
 - Supabase seed users: run `npm run seed:supabase` from `backend/` to provision the same admin/rider/member demo accounts that the in-memory store starts with. Idempotent.
 - Supabase-ready schema, seed, and RLS SQL live under `backend/supabase/`. `schema.sql` and the rewritten `rls.sql` have been applied to the shared project.
