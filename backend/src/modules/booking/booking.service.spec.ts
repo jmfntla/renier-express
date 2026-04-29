@@ -7,6 +7,7 @@ import {
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
   inMemoryProfileRepositoryProvider,
+  inMemoryProofOfDeliveryRepositoryProvider,
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { BookingService } from './booking.service';
@@ -24,6 +25,7 @@ describe('BookingService', () => {
         inMemoryOrderRepositoryProvider,
         inMemoryOrderStatusHistoryRepositoryProvider,
         inMemoryProfileRepositoryProvider,
+        inMemoryProofOfDeliveryRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
         BookingService,

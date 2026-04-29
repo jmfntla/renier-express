@@ -6,6 +6,7 @@ import {
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
   inMemoryProfileRepositoryProvider,
+  inMemoryProofOfDeliveryRepositoryProvider,
   inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
@@ -23,6 +24,7 @@ describe('PodService', () => {
         inMemoryOrderRepositoryProvider,
         inMemoryOrderStatusHistoryRepositoryProvider,
         inMemoryProfileRepositoryProvider,
+        inMemoryProofOfDeliveryRepositoryProvider,
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,

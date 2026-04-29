@@ -8,6 +8,7 @@ import { assignNearestHub } from '../../common/utils/hub-assignment';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
+import { ProofOfDeliveryRepository } from '../../repositories/proof-of-delivery.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
@@ -21,6 +22,7 @@ export class BookingService {
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
     private readonly history: OrderStatusHistoryRepository,
+    private readonly pods: ProofOfDeliveryRepository,
     private readonly profiles: ProfileRepository,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
@@ -118,7 +120,7 @@ export class BookingService {
       history: await this.history.listForOrder(order.id),
       pickupStop: stops.find((stop) => stop.type === 'pickup'),
       deliveryStop: stops.find((stop) => stop.type === 'delivery'),
-      pod: this.store.getProofOfDeliveryForOrder(order.id),
+      pod: await this.pods.getForOrder(order.id),
     };
   }
 

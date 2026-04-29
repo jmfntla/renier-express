@@ -15,6 +15,8 @@ import { BatchRepository } from './batch.repository';
 import { InMemoryBatchRepository } from './batch.repository.memory';
 import { RiderProfileRepository } from './rider-profile.repository';
 import { InMemoryRiderProfileRepository } from './rider-profile.repository.memory';
+import { ProofOfDeliveryRepository } from './proof-of-delivery.repository';
+import { InMemoryProofOfDeliveryRepository } from './proof-of-delivery.repository.memory';
 
 export const inMemoryAddressRepositoryProvider: Provider = {
   provide: AddressRepository,
@@ -54,4 +56,9 @@ export const inMemoryBatchRepositoryProvider: Provider = {
 export const inMemoryRiderProfileRepositoryProvider: Provider = {
   provide: RiderProfileRepository,
   useClass: InMemoryRiderProfileRepository,
+};
+
+export const inMemoryProofOfDeliveryRepositoryProvider: Provider = {
+  provide: ProofOfDeliveryRepository,
+  useClass: InMemoryProofOfDeliveryRepository,
 };

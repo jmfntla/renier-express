@@ -6,9 +6,9 @@ import {
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
+import { ProofOfDeliveryRepository } from '../../repositories/proof-of-delivery.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
-import { AppStore } from '../../store/app.store';
 import { Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { CreatePodDto } from './dto/create-pod.dto';
@@ -16,12 +16,12 @@ import { CreatePodDto } from './dto/create-pod.dto';
 @Injectable()
 export class PodService {
   constructor(
-    private readonly store: AppStore,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
     private readonly history: OrderStatusHistoryRepository,
     private readonly profiles: ProfileRepository,
     private readonly riderProfiles: RiderProfileRepository,
+    private readonly pods: ProofOfDeliveryRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -51,7 +51,7 @@ export class PodService {
       throw new BadRequestException('POD photo and signature are required');
     }
 
-    const pod = this.store.createProofOfDelivery({
+    const pod = await this.pods.create({
       orderId,
       stopId: dto.stopId,
       riderId: rider.id,
