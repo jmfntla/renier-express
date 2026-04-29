@@ -19,8 +19,8 @@ import { GenerateBatchesDto } from './dto/generate-batches.dto';
 import { UpdateBatchDto } from './dto/update-batch.dto';
 
 interface ClusterOutput {
-  clusters: Array<{ cluster_id: number; stop_ids: string[] }>;
-  noise: string[];
+  clusters: Array<{ label?: number; cluster_id?: number; stop_ids: string[] }>;
+  noise?: string[];
 }
 
 @Injectable()
@@ -119,6 +119,14 @@ export class BatchService {
         params: {
           eps_km: this.store.getSystemConfig<number>('dbscan_eps_km', 3),
           min_samples: this.store.getSystemConfig<number>('dbscan_min_samples', 2),
+          min_stops_per_batch: this.store.getSystemConfig<number>(
+            'min_stops_per_batch',
+            2,
+          ),
+          max_stops_per_batch: this.store.getSystemConfig<number>(
+            'max_stops_per_batch',
+            25,
+          ),
         },
       }),
     );
@@ -154,10 +162,21 @@ export class BatchService {
 
       const clusterOutput = this.runCluster(hubStops);
       for (const cluster of clusterOutput.clusters) {
+        const label = cluster.label ?? cluster.cluster_id ?? -1;
+        if (label === -1) {
+          for (const stopId of cluster.stop_ids) {
+            const stop = await this.stops.getById(stopId);
+            if (stop) {
+              await this.stops.update(stop.id, { batchId: null });
+            }
+          }
+          continue;
+        }
+
         const batch = await this.batches.create({
           batchDate: date,
           assignedHub: hub,
-          clusterLabel: cluster.cluster_id,
+          clusterLabel: label,
           isManuallyCreated: false,
           isConfirmed: false,
           isRouteOptimized: false,
@@ -177,7 +196,7 @@ export class BatchService {
         }
       }
 
-      for (const stopId of clusterOutput.noise) {
+      for (const stopId of clusterOutput.noise ?? []) {
         const stop = await this.stops.getById(stopId);
         if (stop) {
           await this.stops.update(stop.id, { batchId: null });

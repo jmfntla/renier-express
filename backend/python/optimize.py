@@ -1,19 +1,99 @@
 import argparse
 import json
+import sys
+import os
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from ortools.constraint_solver import routing_enums_pb2, pywrapcp
+from utils.distance import build_distance_matrix, haversine_km
 
 
-def nearest_neighbor(distance_matrix):
-    remaining = set(range(1, len(distance_matrix)))
-    route = []
-    current = 0
+AVERAGE_SPEED_KMH = 30
 
-    while remaining:
-        next_index = min(remaining, key=lambda idx: distance_matrix[current][idx])
-        route.append(next_index)
-        remaining.remove(next_index)
-        current = next_index
 
-    return route
+def solve_vrp(payload):
+    hub = payload["hub"]
+    stops = payload["stops"]
+
+    if not stops:
+        return {"ordered_stop_ids": [], "total_distance_km": 0, "estimated_duration_hours": 0}
+
+    points = [{"lat": hub["lat"], "lng": hub["lng"]}]
+    for s in stops:
+        points.append({"lat": s["lat"], "lng": s["lng"]})
+
+    if "distance_matrix" in payload and payload["distance_matrix"]:
+        raw = payload["distance_matrix"]
+        n = len(raw)
+        distance_matrix = [
+            [int(round(float(raw[i][j]) * 1000)) for j in range(n)]
+            for i in range(n)
+        ]
+    else:
+        distance_matrix = build_distance_matrix(points).tolist()
+
+    manager = pywrapcp.RoutingIndexManager(len(distance_matrix), 1, 0)
+    routing = pywrapcp.RoutingModel(manager)
+
+    def distance_callback(from_index, to_index):
+        from_node = manager.IndexToNode(from_index)
+        to_node = manager.IndexToNode(to_index)
+        return distance_matrix[from_node][to_node]
+
+    transit_callback_index = routing.RegisterTransitCallback(distance_callback)
+    routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)
+
+    search_parameters = pywrapcp.DefaultRoutingSearchParameters()
+    search_parameters.first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    )
+    search_parameters.local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
+    )
+    search_parameters.time_limit.FromSeconds(5)
+
+    solution = routing.SolveWithParameters(search_parameters)
+
+    if not solution:
+        ordered_ids = [s["id"] for s in stops]
+        total_km = sum(
+            haversine_km(
+                points[i]["lat"], points[i]["lng"],
+                points[i + 1]["lat"], points[i + 1]["lng"],
+            )
+            for i in range(len(points) - 1)
+        )
+        return {
+            "ordered_stop_ids": ordered_ids,
+            "total_distance_km": round(total_km, 2),
+            "estimated_duration_hours": round(total_km / AVERAGE_SPEED_KMH, 2),
+        }
+
+    ordered_stop_ids = []
+    total_distance_m = 0
+    index = routing.Start(0)
+    while not routing.IsEnd(index):
+        next_index = solution.Value(routing.NextVar(index))
+        total_distance_m += routing.GetArcCostForVehicle(index, next_index, 0)
+        index = next_index
+        node = manager.IndexToNode(index)
+        if node > 0 and not routing.IsEnd(index):
+            ordered_stop_ids.append(stops[node - 1]["id"])
+
+    if not routing.IsEnd(index):
+        pass
+    last_node = manager.IndexToNode(index)
+    if last_node > 0:
+        ordered_stop_ids.append(stops[last_node - 1]["id"])
+
+    total_km = total_distance_m / 1000.0
+
+    return {
+        "ordered_stop_ids": ordered_stop_ids,
+        "total_distance_km": round(total_km, 2),
+        "estimated_duration_hours": round(total_km / AVERAGE_SPEED_KMH, 2),
+    }
 
 
 if __name__ == "__main__":
@@ -21,9 +101,8 @@ if __name__ == "__main__":
     parser.add_argument("--input", required=True)
     args = parser.parse_args()
 
-    with open(args.input, "r", encoding="utf-8") as handle:
+    with open(args.input, "r", encoding="utf-8-sig") as handle:
         payload = json.load(handle)
 
-    route_indexes = nearest_neighbor(payload["distance_matrix"])
-    ordered_stop_ids = [payload["stops"][index - 1]["id"] for index in route_indexes]
-    print(json.dumps({"ordered_stop_ids": ordered_stop_ids}))
+    result = solve_vrp(payload)
+    print(json.dumps(result))

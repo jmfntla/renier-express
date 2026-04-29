@@ -1,8 +1,12 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { haversineKm } from '../../common/utils/haversine';
+import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
+import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
@@ -15,13 +19,17 @@ import { CreatePodDto } from './dto/create-pod.dto';
 
 @Injectable()
 export class PodService {
+  private readonly logger = new Logger(PodService.name);
+
   constructor(
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
+    private readonly batches: BatchRepository,
     private readonly history: OrderStatusHistoryRepository,
     private readonly profiles: ProfileRepository,
     private readonly riderProfiles: RiderProfileRepository,
     private readonly pods: ProofOfDeliveryRepository,
+    private readonly trainingData: AiTrainingDataRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -83,6 +91,10 @@ export class PodService {
       remarks: dto.remarks,
     });
 
+    this.writeTrainingData(order.id, stop.id).catch((err: unknown) => {
+      this.logger.error(`Failed to write training data: ${err}`);
+    });
+
     this.notificationService.notify(
       order.senderId,
       'Delivery completed',
@@ -115,5 +127,49 @@ export class PodService {
       pod,
       order: updatedOrder,
     };
+  }
+
+  private async writeTrainingData(orderId: string, stopId: string) {
+    const order = await this.orders.getById(orderId);
+    if (!order) return;
+
+    const historyEntries = await this.history.listForOrder(orderId);
+    const ofdEntry = historyEntries.find((h) => h.toStatus === 'out_for_delivery');
+    const deliveredEntry = historyEntries.find((h) => h.toStatus === 'delivered');
+    if (!ofdEntry || !deliveredEntry) return;
+
+    const durationMs =
+      new Date(deliveredEntry.createdAt).getTime() -
+      new Date(ofdEntry.createdAt).getTime();
+    const durationMinutes = Math.round(durationMs / 60000);
+
+    const distanceKm = haversineKm(
+      order.pickupLatitude,
+      order.pickupLongitude,
+      order.dropoffLatitude,
+      order.dropoffLongitude,
+    );
+
+    const ofdDate = new Date(ofdEntry.createdAt);
+    const stop = await this.stops.getById(stopId);
+    const allStops = stop?.batchId
+      ? (await this.stops.list()).filter((s) => s.batchId === stop.batchId)
+      : [];
+    const batch = stop?.batchId
+      ? await this.batches.getById(stop.batchId)
+      : undefined;
+
+    await this.trainingData.create({
+      orderId,
+      bookingDate: order.preferredDeliveryDate,
+      bookingCountForDate: 1,
+      distanceKm: Math.round(distanceKm * 100) / 100,
+      dayOfWeek: ofdDate.getDay(),
+      hourOfDay: ofdDate.getHours(),
+      areaCluster: batch?.clusterLabel,
+      batchSize: allStops.length || undefined,
+      stopSequencePosition: stop?.routeSequenceIndex,
+      actualDeliveryDurationMinutes: durationMinutes,
+    });
   }
 }

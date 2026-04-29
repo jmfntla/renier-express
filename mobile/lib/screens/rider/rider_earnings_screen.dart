@@ -1,0 +1,235 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../config/design_tokens.dart';
+import '../../models/app_models.dart';
+import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
+
+class RiderEarningsScreen extends ConsumerStatefulWidget {
+  const RiderEarningsScreen({super.key});
+
+  @override
+  ConsumerState<RiderEarningsScreen> createState() =>
+      _RiderEarningsScreenState();
+}
+
+class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
+  late Future<RiderEarningsSummary> _earningsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _earningsFuture = _load();
+  }
+
+  Future<RiderEarningsSummary> _load() {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return Future.error('You need to sign in again.');
+    }
+    return ref.read(backendRepositoryProvider).riderEarnings(token);
+  }
+
+  Future<void> _refresh() async {
+    final future = _load();
+    setState(() => _earningsFuture = future);
+    await future;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = NumberFormat.currency(
+      locale: 'en_PH',
+      symbol: 'PHP ',
+      decimalDigits: 0,
+    );
+
+    return AppShell(
+      child: FutureBuilder<RiderEarningsSummary>(
+        future: _earningsFuture,
+        builder: (context, snapshot) {
+          final summary = snapshot.data;
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                CenteredTitleBar(
+                  title: 'Earnings',
+                  leading: IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: snapshot.connectionState == ConnectionState.waiting
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : snapshot.hasError
+                      ? EmptyStateCard(
+                          icon: Icons.error_outline_rounded,
+                          title: 'Unable to load earnings',
+                          message: '${snapshot.error}',
+                        )
+                      : summary == null
+                      ? const EmptyStateCard(
+                          icon: Icons.payments_outlined,
+                          title: 'No earnings yet',
+                          message:
+                              'Completed delivery earnings will appear here.',
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Today',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    currency.format(summary.todayEarningsPhp),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineMedium
+                                        ?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${summary.todayCompleted} completed deliveries',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            SurfaceCard(
+                              tint: AppColors.surfaceAlt,
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.verified_rounded,
+                                    color: AppColors.teal,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      '${summary.totalCompleted} all-time completed deliveries',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                    ),
+                                  ),
+                                  Text(
+                                    currency.format(
+                                      summary.totalEarningsPhp,
+                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(color: AppColors.primary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              'Last 7 Days',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 10),
+                            ...summary.history.map(
+                              (day) => Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: SurfaceCard(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _formatDate(day.date),
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.titleMedium,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${day.completed} deliveries',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    color: AppColors
+                                                        .textSecondary,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        currency.format(day.earningsPhp),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              color: day.earningsPhp > 0
+                                                  ? AppColors.teal
+                                                  : AppColors.textSecondary,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _formatDate(String value) {
+    final date = DateTime.tryParse(value);
+    if (date == null) {
+      return value;
+    }
+    return DateFormat('EEE, MMM d').format(date);
+  }
+}

@@ -1,0 +1,490 @@
+# Renier Express 50% Plan Handoff
+
+Last updated: 2026-04-29
+
+This handoff is tied to `50-PERCENT-PLAN.md`. Use that plan as the source of truth for scope and test criteria. This document describes the current implementation state, what was recently changed, and what remains to reach the 50% defense demo.
+
+## Ground Rules for the Next Agent
+
+- Always compare mobile screens against the prototype screenshots in `Context Files/screenshots/`.
+- For rider work, use `Context Files/screenshots/Rider/` first.
+- Keep API contracts stable unless a plan item explicitly requires a contract change.
+- Preserve the in-memory default behavior while extending Supabase-backed paths coherently.
+- Run the verification commands at the end of this document after any meaningful change.
+
+## Current Verification Baseline
+
+The following passed after the latest work:
+
+```powershell
+cd backend
+npm run build
+npm test -- --runInBand
+npm run test:e2e -- --runInBand
+
+cd ../mobile
+flutter analyze
+flutter test
+```
+
+Live smoke note:
+
+- The live emulator/Supabase POD smoke has not been run from Codex because it requires the
+  actual device camera/signature/location flow and creates live Supabase rows plus Storage
+  objects in `pod-photos`, `signatures`, and `rider_locations`.
+- Before defense, run the active-delivery smoke on Android/emulator against the shared
+  Supabase project and verify: POD uploads, `proof_of_delivery`, `orders.current_status =
+  delivered`, rider GPS rows, route refresh, notifications, rider earnings, and admin
+  analytics.
+
+Known environment issue:
+
+- `backend/python/optimize.py` imports OR-Tools. The local Python environment used during verification did not have `ortools` installed. Run:
+
+```powershell
+cd backend
+pip install -r python/requirements.txt
+```
+
+or install the requirements in the same Python environment used by NestJS subprocess calls.
+
+## Recent Changes Already Done
+
+### Item 8 - POD Screen and Submission
+
+Implemented a dedicated POD screen:
+
+- `mobile/lib/screens/rider/delivery_pod_screen.dart`
+- route: `/rider/pod/:orderId/:stopId`
+
+The screen now follows the rider prototype direction from:
+
+- `Context Files/screenshots/Rider/rider-05-pod-capture.png`
+- `Context Files/screenshots/Rider/rider-05a-pod-submit-confirmation.png`
+
+Included behavior:
+
+- Loads booking detail.
+- Captures a delivery photo with `image_picker`.
+- Captures recipient signature with `hand_signature`.
+- Captures GPS metadata with `geolocator` when permission is available.
+- Shows read-only timestamp/location metadata.
+- Validates photo, signature, and remarks length.
+- Shows confirmation dialog before submission.
+- Uploads photo to `/upload/image` with `bucket=pod-photos`.
+- Uploads signature to `/upload/signature`.
+- Calls `/orders/:id/pod`.
+- Shows full-screen loading overlay.
+- Returns to `/rider/route` after success.
+
+Removed the old inline POD capture UI from:
+
+- `mobile/lib/screens/rider/rider_route_screen.dart`
+
+Backend POD had already been extended to:
+
+- require `out_for_delivery`
+- require photo/signature paths
+- create proof of delivery
+- mark stop completed
+- transition order to `delivered`
+- write `order_status_history`
+- attempt `ai_training_data` write
+- notify sender/admin
+
+Relevant backend file:
+
+- `backend/src/modules/pod/pod.service.ts`
+
+### Item 6 - Continue Delivery Navigation
+
+Updated rider route payload and mobile navigation:
+
+- `backend/src/modules/route/route.service.ts` now includes each route stop's `orderStatus` and `referenceCode`.
+- `mobile/lib/models/app_models.dart` includes those fields in `RouteStop`.
+- `mobile/lib/screens/rider/rider_home_screen.dart` now checks today's stops and sends an `out_for_delivery` delivery stop directly to the POD screen.
+- If no active delivery exists, it still opens the route screen.
+
+Remaining Item 6 gaps are listed below.
+
+### Backend Wiring Fixes
+
+Previously added backend modules were created but not fully mounted. They are now wired:
+
+- `GpsModule` and `RiderModule` are imported in `backend/src/app.module.ts`.
+- `IntradayController` and `IntradayService` are mounted in `backend/src/modules/booking/booking.module.ts`.
+- `NotificationService` can optionally use `FcmService`, preserving existing unit test construction.
+- `backend/src/modules/pod/pod.service.spec.ts` includes the new providers needed by `PodService`.
+
+## Item-by-Item Remaining Work
+
+### Item 1 - Auth: DCPH ID Upload + Invite Link
+
+Status: PARTIAL
+
+Needs:
+
+- Mobile registration file picker for DCPH ID photo.
+- Upload to `/upload/image` with `bucket=dcph-ids` before registration.
+- Send `dcph_id_photo_path` / compatible DTO field during registration.
+- Admin member detail should display signed DCPH ID photo URL.
+- Admin UI should expose invite link generation and copyable deep link.
+- Register-via-invite flow should be tested end-to-end.
+
+Prototype references:
+
+- Use `Context Files/screenshots/Member/` for registration.
+- Use `Context Files/screenshots/Admin/admin-09-member-management.png` and member detail screenshots for admin review UI.
+
+### Item 2 - Admin Approval Queue
+
+Status: DONE per plan, but re-test after Item 1 changes.
+
+Needs:
+
+- Confirm approval/rejection still works after DCPH upload changes.
+- Confirm in-app notification still persists.
+- FCM behavior depends on Item 10.
+
+### Item 3 - Member Booking Flow
+
+Status: DONE per plan, but re-test before defense.
+
+Needs:
+
+- Ensure booking still creates order, pickup stop, delivery stop, and initial history.
+- Ensure pending members cannot book.
+
+### Item 4 - DBSCAN Clustering
+
+Status: BACKEND PARTIAL/NEEDS VALIDATION
+
+Current:
+
+- `backend/python/cluster.py` uses `sklearn.cluster.DBSCAN`.
+- `backend/python/requirements.txt` includes `scikit-learn`.
+- Basic manual script sample succeeded.
+
+Needs:
+
+- Verify input/output still fully matches `BatchService`.
+- Plan expects cluster output as `{ label, stop_ids }`; current code uses `{ cluster_id, stop_ids }` and `noise`.
+- Decide whether to align output to the plan or keep current backend contract. Prefer aligning with the plan if safe.
+- Add/adjust unit coverage for noise handling and min/max batch sizes.
+- Confirm hub pre-filter remains in `BatchService`.
+
+### Item 5 - OR-Tools VRP Route Optimization
+
+Status: BACKEND PARTIAL/ENV BLOCKED
+
+Current:
+
+- `backend/python/optimize.py` uses OR-Tools.
+- `backend/python/utils/distance.py` exists.
+- `backend/src/modules/route/route.service.ts` sends `hub` and `stops` to Python and stores `totalDistanceKm` / `estimatedDurationHours`.
+
+Needs:
+
+- Install Python dependencies in the active runtime.
+- Run a real `POST /admin/routes/optimize/:batchId` against seeded data.
+- Confirm route begins and ends at hub logically.
+- Add/adjust route service tests if practical.
+- Check Supabase schema/repository persistence for `total_distance_km` and `estimated_duration_hours`.
+
+### Item 6 - Rider Assignment + Route Display
+
+Status: PARTIAL
+
+Recently improved:
+
+- "Continue Delivery" can open active POD directly.
+- Route payload includes order status/reference code.
+
+Needs:
+
+- Admin UI needs rider assignment dropdown.
+- `PATCH /admin/batches/:id` assignment path needs manual test.
+- Rider route screen still needs closer prototype fidelity:
+  - map hero with numbered markers
+  - optimized route summary
+  - completed stops with teal check state
+  - current stop with stronger active treatment
+- Continue Delivery should eventually navigate to a dedicated delivery execution screen for non-POD statuses, matching:
+  - `Context Files/screenshots/Rider/rider-04-delivery-execution.png`
+- Current fallback still opens `/rider/route` for non-POD active stops.
+
+### Item 7 - 13-Status Delivery State Machine
+
+Status: DONE per tests
+
+Needs:
+
+- Re-test after delivery execution UI changes.
+- Ensure POD completion stays consistent with status transitions.
+
+### Item 8 - POD: Photo + Timestamp + E-Signature
+
+Status: MOBILE DEDICATED SCREEN IMPLEMENTED, NEEDS DEVICE TEST
+
+Recently improved:
+
+- Dedicated screen exists and submits through the required sequence.
+
+Needs:
+
+- Manual device/emulator test with camera permission.
+- Manual GPS permission test.
+- Test failed photo upload and failed signature upload paths.
+- Verify actual Supabase Storage objects are created in `pod-photos` and `signatures`.
+- Verify `proof_of_delivery` row in Supabase mode.
+- Compare final UI on device with:
+  - `rider-05-pod-capture.png`
+  - `rider-05a-pod-submit-confirmation.png`
+
+### Item 9 - Real-Time GPS Tracking
+
+Status: BACKEND + RIDER MOBILE PARTIAL
+
+Current:
+
+- `backend/src/modules/gps/` exists.
+- `POST /gps/location` and `GET /gps/rider/:riderId/latest` exist.
+- `POST /gps/location` derives rider identity from the authenticated user.
+- `rider_locations` has in-memory and Supabase repositories, selected by persistence mode.
+- `mobile/lib/screens/rider/delivery_pod_screen.dart` posts GPS every 5 seconds while the
+  loaded order is `out_for_delivery`, shows a GPS status row, and stops after POD success or
+  screen disposal.
+
+Needs:
+
+- Member tracking screen must poll and display rider location.
+- Admin map display remains unbuilt.
+- Live device/Supabase smoke must verify actual `rider_locations` rows.
+
+### Item 10 - FCM Push Notifications
+
+Status: BACKEND/MOBILE PARTIAL
+
+Current:
+
+- Device token DTO/repository exists.
+- `POST /notifications/device-token` exists.
+- `device_tokens` has in-memory and Supabase repositories, selected by persistence mode.
+- Mobile requests notification permission after login/register and posts the FCM token to
+  `/notifications/device-token` when Firebase is configured.
+- `FcmService` sends real Firebase Admin messages when `FIREBASE_PROJECT_ID`,
+  `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` are valid.
+- If Firebase credentials are absent or placeholder/invalid, FCM is disabled without breaking
+  local auth, tests, or in-app notification persistence.
+
+Needs:
+
+- Keep in-app notification creation working even if FCM fails.
+- Live device/Supabase smoke must verify a real device token row and a real push notification.
+
+### Item 11 - Rider Earnings Display
+
+Status: MOBILE/BACKEND PARTIAL
+
+Current:
+
+- `backend/src/modules/rider/` exists.
+- `GET /rider/earnings` exists.
+- Calculates PHP 50 per completed delivery stop.
+- `mobile/lib/services/backend_repository.dart` calls `/rider/earnings`.
+- Rider home shows today's completed deliveries and PHP earnings.
+- `mobile/lib/screens/rider/rider_earnings_screen.dart` shows today, all-time, and last-7-days
+  earnings history from the bottom-nav History tab.
+
+Needs:
+
+- Verify against seeded delivered stops.
+
+### Item 12 - Intra-Day Insertion
+
+Status: BACKEND PARTIAL
+
+Current:
+
+- `backend/src/modules/booking/intraday.controller.ts`
+- `backend/src/modules/booking/intraday.service.ts`
+- `backend/src/modules/booking/dto/create-intraday.dto.ts`
+- Mounted in `BookingModule`.
+- Backend now requires an approved member for intra-day creation.
+- Rider accept now verifies the batch is assigned to that rider, rejects stale/non-pending
+  insertion requests, prevents duplicate stop attachment, creates pickup/delivery stops, and
+  re-runs route optimization after insertion. If optimization fails, the insertion still returns
+  as accepted with a failed optimization status for follow-up.
+- Rider decline now verifies the rider profile and rejects stale/non-pending requests before
+  rescheduling to tomorrow.
+- Rider notification data includes a 10-minute `expiresAt` timestamp.
+- `mobile/lib/screens/member/create_booking_screen.dart` has a same-day pickup switch that
+  submits to `POST /bookings/intraday` and surfaces the proximity/fallback API message.
+- `mobile/lib/screens/rider/rider_home_screen.dart` shows an amber same-day insertion banner
+  from persistent intraday notifications, displays a live countdown from `expiresAt`, and lets
+  riders accept or decline with a reason.
+
+Needs:
+
+- Validate lifecycle correctness against plan.
+- Timeout/auto-decline after 10 minutes.
+- Compare rider banner/modal UX with:
+  - `Context Files/screenshots/Rider/rider-02a-insertion-alert.png`
+  - `rider-02b-accept-insertion-modal.png`
+  - `rider-02c-decline-insertion-modal.png`
+- Live-test accept/decline against seeded active batch and nearby rider location.
+
+### Item 13 - Admin Analytics Dashboard
+
+Status: BACKEND/MOBILE PARTIAL
+
+Current:
+
+- `GET /admin/analytics/dashboard` exists.
+- Response now includes the plan-shaped fields:
+  - `totalDeliveriesToday`
+  - `activeBatches`
+  - `availableRiders`
+  - `pendingBookings`
+  - `recentActivity`
+  - `batchEfficiency`
+  - `riderActivity`
+- Existing legacy total/completion fields are still returned for compatibility.
+- Admin home cards now use the four plan dashboard counts.
+
+Needs:
+
+- Compare with:
+  - `Context Files/screenshots/Admin/admin-18-analytics-dashboard.png`
+  - `Context Files/screenshots/Admin/admin-02-dashboard.png`
+- Add richer analytics detail UI for recent activity, batch efficiency, and rider activity.
+- Verify values against seeded Supabase data.
+
+### Item 14 - Prophet Forecasting
+
+Status: COLD-START ENDPOINT PARTIAL
+
+Current:
+
+- `GET /ai/forecast` exists for admin users.
+- When Prophet is disabled, it returns the required cold-start fallback:
+  `{ available: false, days_collected, threshold }`.
+
+Needs:
+
+- `backend/python/forecast.py`
+- train/predict modes
+- `prophet`, `pandas`, `joblib` dependencies
+- backend integration in `AiService`
+- cold-start response for insufficient data
+- dashboard cold-start UI.
+
+### Item 15 - XGBoost ETA
+
+Status: TODO/POD DATA COLLECTION PARTIAL
+
+Current:
+
+- POD completion writes an `ai_training_data` row with delivery duration features when history has `out_for_delivery` and `delivered`.
+
+Needs:
+
+- `backend/python/estimate.py`
+- train/predict modes
+- `xgboost` dependency
+- `GET /ai/eta` model path
+- fallback window from `system_config`
+- trigger/update ETA when status becomes `out_for_delivery`
+- member booking detail ETA display.
+
+### Item 16 - Manual Weekly Retraining Endpoint
+
+Status: TODO
+
+Needs:
+
+- `POST /admin/ai/retrain`
+- target: `all | prophet | xgboost`
+- temp JSON training file
+- run `forecast.py` and/or `estimate.py`
+- update `system_config`
+- return training metrics.
+
+### Item 17 - Admin AI Status Dashboard
+
+Status: BACKEND SHAPE PARTIAL
+
+Current:
+
+- `GET /admin/ai/status` returns the plan-shaped nested `prophet` and `xgboost` objects.
+- The old flat fields are still returned for the current admin dashboard parser.
+
+Needs:
+
+- Admin UI card/progress display.
+- Retrain button that calls Item 16 endpoint.
+
+## Recommended Next Build Order
+
+Continue using `50-PERCENT-PLAN.md` build order, but given the current state, the practical next steps are:
+
+1. Manually test Item 8 on emulator/device with camera, signature, GPS, uploads, and POD completion.
+2. Finish Item 6 delivery execution UX for non-POD statuses using the rider screenshots.
+3. Install Python deps and validate Item 5 route optimization end-to-end.
+4. Validate Item 4 DBSCAN contract and noise behavior.
+5. Add member/admin GPS tracking display.
+6. Live-test Item 10 real Firebase send/device token registration.
+7. Verify Item 11 against seeded delivered stops.
+8. Finish Item 12 intraday lifecycle and mobile banners.
+9. Add Item 13 analytics detail UI and verify seeded values.
+10. Build Items 14-17 AI scripts, retraining, ETA, and status dashboard.
+11. Return to Item 1 auth upload/invite polish.
+
+## Files Most Likely to Matter Next
+
+Backend:
+
+- `backend/src/modules/route/route.service.ts`
+- `backend/src/modules/pod/pod.service.ts`
+- `backend/src/modules/gps/`
+- `backend/src/modules/notification/`
+- `backend/src/modules/rider/`
+- `backend/src/modules/booking/intraday.*`
+- `backend/src/modules/analytics/`
+- `backend/src/modules/ai/`
+- `backend/python/cluster.py`
+- `backend/python/optimize.py`
+- `backend/python/requirements.txt`
+
+Mobile:
+
+- `mobile/lib/screens/rider/delivery_pod_screen.dart`
+- `mobile/lib/screens/rider/rider_route_screen.dart`
+- `mobile/lib/screens/rider/rider_home_screen.dart`
+- `mobile/lib/screens/member/booking_detail_screen.dart`
+- `mobile/lib/screens/member/create_booking_screen.dart`
+- `mobile/lib/screens/admin/admin_home_screen.dart`
+- `mobile/lib/services/backend_repository.dart`
+- `mobile/lib/services/upload_service.dart`
+- `mobile/lib/services/api_client.dart`
+
+Prototype references:
+
+- `Context Files/screenshots/Rider/`
+- `Context Files/screenshots/Member/`
+- `Context Files/screenshots/Admin/`
+
+## Definition of Ready for Defense Demo
+
+Before considering the 50% plan ready, complete the manual gauntlet in `50-PERCENT-PLAN.md`, section 5. The most important demo path is:
+
+1. Seed active delivery.
+2. Rider logs in.
+3. Rider taps Continue Delivery.
+4. Rider lands on active stop/POD flow at the correct time.
+5. Rider captures photo, signature, remarks, payment status.
+6. POD submits successfully.
+7. Order becomes `delivered`.
+8. Route screen shows completed state.
+9. Member/admin notifications exist.
+10. Rider earnings and admin analytics reflect the completed delivery.

@@ -1,0 +1,822 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hand_signature/signature.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+
+import '../../config/design_tokens.dart';
+import '../../models/app_models.dart';
+import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
+
+class DeliveryPodScreen extends ConsumerStatefulWidget {
+  const DeliveryPodScreen({
+    required this.orderId,
+    required this.stopId,
+    super.key,
+    this.routeStop,
+  });
+
+  final String orderId;
+  final String stopId;
+  final RouteStop? routeStop;
+
+  @override
+  ConsumerState<DeliveryPodScreen> createState() => _DeliveryPodScreenState();
+}
+
+class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
+  final _receivedByController = TextEditingController();
+  final _remarksController = TextEditingController();
+  final _imagePicker = ImagePicker();
+  late final HandSignatureControl _signatureControl;
+  late Future<BookingDetail> _detailFuture;
+  late DateTime _capturedAt;
+
+  XFile? _photo;
+  Uint8List? _photoBytes;
+  Position? _position;
+  String _paymentStatus = 'paid';
+  String? _locationError;
+  String? _gpsError;
+  bool _hasSignature = false;
+  bool _isSubmitting = false;
+  bool _gpsActive = false;
+  bool _gpsStarted = false;
+  bool _isPostingGps = false;
+  Timer? _gpsTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _capturedAt = DateTime.now();
+    _signatureControl = HandSignatureControl();
+    _signatureControl.addListener(_syncSignatureState);
+    _remarksController.addListener(_syncFormState);
+    _detailFuture = _loadDetail();
+    _captureLocation();
+  }
+
+  @override
+  void dispose() {
+    _stopGpsTracking();
+    _signatureControl.removeListener(_syncSignatureState);
+    _signatureControl.dispose();
+    _remarksController.removeListener(_syncFormState);
+    _remarksController.dispose();
+    _receivedByController.dispose();
+    super.dispose();
+  }
+
+  Future<BookingDetail> _loadDetail() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return Future.error('You need to sign in again.');
+    }
+    final detail = await ref
+        .read(backendRepositoryProvider)
+        .bookingDetail(token, widget.orderId);
+    if (mounted && detail.status == 'out_for_delivery') {
+      _startGpsTracking();
+    }
+    return detail;
+  }
+
+  void _syncSignatureState() {
+    final hasSignature = _signatureControl.isFilled;
+    if (mounted && hasSignature != _hasSignature) {
+      setState(() => _hasSignature = hasSignature);
+    }
+  }
+
+  void _syncFormState() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  bool get _canSubmit =>
+      !_isSubmitting &&
+      _photo != null &&
+      _hasSignature &&
+      _remarksController.text.trim().length >= 5;
+
+  Future<void> _captureLocation() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        setState(() => _locationError = 'Location unavailable');
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        setState(() => _locationError = 'Location permission denied');
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      if (mounted) {
+        setState(() => _position = position);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _locationError = 'Location unavailable');
+      }
+    }
+  }
+
+  void _startGpsTracking() {
+    if (_gpsStarted) {
+      return;
+    }
+    _gpsStarted = true;
+    _gpsActive = true;
+    _gpsError = null;
+    _postGpsLocation();
+    _gpsTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _postGpsLocation(),
+    );
+  }
+
+  void _stopGpsTracking() {
+    _gpsTimer?.cancel();
+    _gpsTimer = null;
+    _gpsActive = false;
+  }
+
+  Future<void> _postGpsLocation() async {
+    if (_isPostingGps) {
+      return;
+    }
+
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    _isPostingGps = true;
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      await ref
+          .read(backendRepositoryProvider)
+          .recordRiderLocation(
+            token,
+            latitude: position.latitude,
+            longitude: position.longitude,
+            accuracy: position.accuracy,
+            heading: position.heading,
+            speed: position.speed,
+            recordedAt: DateTime.now(),
+          );
+
+      if (mounted) {
+        setState(() {
+          _position = position;
+          _gpsActive = true;
+          _gpsError = null;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _gpsActive = false;
+          _gpsError = _describeError(error);
+        });
+      }
+    } finally {
+      _isPostingGps = false;
+    }
+  }
+
+  Future<void> _capturePhoto() async {
+    try {
+      final photo = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 82,
+        maxWidth: 1280,
+      );
+      if (photo == null) {
+        return;
+      }
+      final bytes = await photo.readAsBytes();
+      if (mounted) {
+        setState(() {
+          _photo = photo;
+          _photoBytes = bytes;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        _showError('Photo capture failed. ${_describeError(error)}');
+      }
+    }
+  }
+
+  void _clearSignature() {
+    _signatureControl.clear();
+  }
+
+  Future<void> _confirmAndSubmit(BookingDetail detail) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Complete This Delivery?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_photoBytes != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(
+                  _photoBytes!,
+                  width: double.infinity,
+                  height: 112,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            const SizedBox(height: 12),
+            if (_receivedByController.text.trim().isNotEmpty)
+              Text('Received by: ${_receivedByController.text.trim()}'),
+            Text('Remarks: ${_remarksController.text.trim()}'),
+            const SizedBox(height: 8),
+            const Text('This cannot be undone. The sender will be notified.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Yes, Complete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _submit(detail);
+    }
+  }
+
+  Future<void> _submit(BookingDetail detail) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty || _photo == null) {
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final signatureImage = await _signatureControl.toImage(
+        width: 900,
+        height: 360,
+        color: AppColors.textPrimary,
+        background: Colors.white,
+        strokeWidth: 2,
+        maxStrokeWidth: 6,
+      );
+      final signatureBytes = signatureImage?.buffer.asUint8List(
+        signatureImage.offsetInBytes,
+        signatureImage.lengthInBytes,
+      );
+      if (signatureBytes == null || signatureBytes.isEmpty) {
+        throw Exception('Unable to export the signature image.');
+      }
+
+      late final String photoPath;
+      try {
+        photoPath = await ref
+            .read(uploadServiceProvider)
+            .uploadImage(
+              accessToken: token,
+              bucket: 'pod-photos',
+              file: _photo!,
+              orderId: detail.id,
+              stopId: widget.stopId,
+            );
+      } catch (error) {
+        throw Exception('Photo upload failed. ${_describeError(error)}');
+      }
+
+      late final String signaturePath;
+      try {
+        signaturePath = await ref
+            .read(uploadServiceProvider)
+            .uploadSignature(
+              accessToken: token,
+              pngBytes: signatureBytes,
+              orderId: detail.id,
+              stopId: widget.stopId,
+            );
+      } catch (error) {
+        throw Exception('Signature upload failed. ${_describeError(error)}');
+      }
+
+      await ref
+          .read(backendRepositoryProvider)
+          .submitPod(
+            token,
+            detail.id,
+            stopId: widget.stopId,
+            photoPath: photoPath,
+            signaturePath: signaturePath,
+            paymentStatus: _paymentStatus,
+            remarks: _combinedRemarks,
+            latitude: _position?.latitude,
+            longitude: _position?.longitude,
+          );
+
+      if (!mounted) {
+        return;
+      }
+      _stopGpsTracking();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('POD submitted for ${detail.referenceCode}.')),
+      );
+      context.go('/rider/route');
+    } catch (error) {
+      if (mounted) {
+        _showError(_describeError(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  String get _combinedRemarks {
+    final receivedBy = _receivedByController.text.trim();
+    final remarks = _remarksController.text.trim();
+    if (receivedBy.isEmpty) {
+      return remarks;
+    }
+    return 'Received by: $receivedBy. $remarks';
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _describeError(Object error) {
+    return error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShell(
+      child: Stack(
+        children: [
+          FutureBuilder<BookingDetail>(
+            future: _detailFuture,
+            builder: (context, snapshot) {
+              final detail = snapshot.data;
+              return ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  CenteredTitleBar(
+                    title: 'Proof of Delivery',
+                    leading: IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                  if (snapshot.connectionState == ConnectionState.waiting)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 80),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (snapshot.hasError)
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: EmptyStateCard(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Unable to load delivery',
+                        message: '${snapshot.error}',
+                      ),
+                    )
+                  else if (detail != null)
+                    _buildContent(context, detail),
+                ],
+              );
+            },
+          ),
+          if (_isSubmitting)
+            Container(
+              color: Colors.black.withValues(alpha: 0.38),
+              child: const Center(
+                child: SurfaceCard(
+                  padding: EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 14),
+                      Text('Uploading proof of delivery...'),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, BookingDetail detail) {
+    final remarksLength = _remarksController.text.trim().length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            detail.referenceCode,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.textTertiary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            widget.routeStop?.contactName ?? detail.recipientName,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            widget.routeStop?.address ?? detail.dropoffAddress,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          _buildCameraSection(context),
+          const SizedBox(height: 16),
+          _buildSignatureSection(context),
+          const SizedBox(height: 16),
+          _buildDetailsSection(context, remarksLength),
+          const SizedBox(height: 16),
+          _buildMetadataSection(context),
+          const SizedBox(height: 18),
+          Text(
+            'This will mark the delivery as complete and notify the sender.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _canSubmit ? () => _confirmAndSubmit(detail) : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.teal,
+                minimumSize: const Size.fromHeight(50),
+              ),
+              child: const Text('Complete Delivery'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCameraSection(BuildContext context) {
+    return Container(
+      height: 330,
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.textPrimary,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: _photoBytes == null
+                ? const _CameraPlaceholder()
+                : Image.memory(_photoBytes!, fit: BoxFit.cover),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            top: 16,
+            child: Text(
+              _photoBytes == null
+                  ? 'Take a clear photo of the delivered item or recipient'
+                  : 'Delivery photo ready',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 18,
+            child: Center(
+              child: _photoBytes == null
+                  ? IconButton(
+                      onPressed: _capturePhoto,
+                      iconSize: 34,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        fixedSize: const Size(68, 68),
+                      ),
+                      icon: const Icon(Icons.photo_camera_rounded),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: _capturePhoto,
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.primary,
+                      ),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Retake Photo'),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSignatureSection(BuildContext context) {
+    return SurfaceCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Recipient Signature',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _hasSignature ? _clearSignature : null,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Clear'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            height: 180,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _hasSignature ? AppColors.teal : AppColors.borderStrong,
+              ),
+            ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: HandSignature(
+                    control: _signatureControl,
+                    drawer: const ShapeSignatureDrawer(
+                      color: AppColors.textPrimary,
+                      width: 2,
+                      maxWidth: 6,
+                    ),
+                  ),
+                ),
+                if (!_hasSignature)
+                  Center(
+                    child: Text(
+                      'Sign here',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailsSection(BuildContext context, int remarksLength) {
+    return SurfaceCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('POD Details', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _receivedByController,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: 'Received By',
+              hintText: 'Name of person who received',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _remarksController,
+            minLines: 3,
+            maxLines: 4,
+            maxLength: 200,
+            decoration: InputDecoration(
+              labelText: 'Rider Remarks',
+              hintText: 'e.g., Paid - Cash, handed to security',
+              errorText: remarksLength == 0 || remarksLength >= 5
+                  ? null
+                  : 'Remarks must be at least 5 characters.',
+            ),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(
+                value: 'paid',
+                icon: Icon(Icons.payments_outlined),
+                label: Text('Paid'),
+              ),
+              ButtonSegment(
+                value: 'unpaid',
+                icon: Icon(Icons.pending_actions_outlined),
+                label: Text('Unpaid'),
+              ),
+            ],
+            selected: {_paymentStatus},
+            onSelectionChanged: (selection) {
+              setState(() => _paymentStatus = selection.first);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetadataSection(BuildContext context) {
+    final locationText = _position == null
+        ? _locationError ?? 'Capturing location...'
+        : '${_position!.latitude.toStringAsFixed(5)}, ${_position!.longitude.toStringAsFixed(5)}';
+    return SurfaceCard(
+      tint: AppColors.surfaceAlt,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Auto-Captured Metadata',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          _MetadataRow(
+            icon: Icons.my_location_rounded,
+            label: 'Location',
+            value: locationText,
+            valueColor: _position == null
+                ? AppColors.amber
+                : AppColors.textPrimary,
+          ),
+          const SizedBox(height: 10),
+          _MetadataRow(
+            icon: Icons.schedule_rounded,
+            label: 'Timestamp',
+            value: DateFormat('MMM d, yyyy \'at\' h:mm a').format(_capturedAt),
+          ),
+          const SizedBox(height: 10),
+          _MetadataRow(
+            icon: Icons.sensors_rounded,
+            label: 'GPS Tracking',
+            value: _gpsActive
+                ? 'Active'
+                : _gpsError == null
+                ? 'Waiting for active delivery'
+                : 'Inactive - $_gpsError',
+            valueColor: _gpsActive
+                ? AppColors.teal
+                : _gpsError == null
+                ? AppColors.amber
+                : AppColors.primary,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CameraPlaceholder extends StatelessWidget {
+  const _CameraPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _GridPainter(),
+      child: Container(
+        color: const Color(0xFF3D4B5C),
+        child: const Center(
+          child: Icon(
+            Icons.photo_camera_outlined,
+            color: Colors.white70,
+            size: 64,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.22)
+      ..strokeWidth = 1;
+    for (final dx in [size.width / 3, size.width * 2 / 3]) {
+      canvas.drawLine(Offset(dx, 0), Offset(dx, size.height), paint);
+    }
+    for (final dy in [size.height / 3, size.height * 2 / 3]) {
+      canvas.drawLine(Offset(0, dy), Offset(size.width, dy), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _MetadataRow extends StatelessWidget {
+  const _MetadataRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: AppColors.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: valueColor ?? AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

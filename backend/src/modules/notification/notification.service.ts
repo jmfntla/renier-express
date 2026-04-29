@@ -1,12 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { NotificationRepository } from '../../repositories/notification.repository';
 import { NotificationRecord } from '../../store/types';
+import { FcmService } from './fcm.service';
 
 @Injectable()
 export class NotificationService {
   private readonly logger = new Logger(NotificationService.name);
 
-  constructor(private readonly repository: NotificationRepository) {}
+  constructor(
+    private readonly repository: NotificationRepository,
+    @Optional() private readonly fcmService?: FcmService,
+  ) {}
 
   notify(
     recipientId: string,
@@ -17,6 +21,9 @@ export class NotificationService {
   ): void {
     void this.repository
       .create({ recipientId, title, body, data, isPersistentAlert })
+      .then(() => {
+        return this.fcmService?.sendPush(recipientId, title, body, data);
+      })
       .catch((error: unknown) => {
         this.logger.error(
           `Failed to persist notification for ${recipientId}: ${

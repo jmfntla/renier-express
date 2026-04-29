@@ -41,6 +41,63 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    async function loadGoogleMapsApi() {
+      try {
+        const response = await fetch('assets/.env', { cache: 'no-store' })
+          .then((result) => (result.ok ? result : fetch('.env', { cache: 'no-store' })));
+        if (!response.ok) {
+          return;
+        }
+
+        const env = await response.text();
+        const line = env
+          .split(/\r?\n/)
+          .map((item) => item.trim())
+          .find((item) => item.startsWith('GOOGLE_MAPS_API_KEY='));
+        if (!line) {
+          return;
+        }
+
+        const apiKey = line
+          .replace('GOOGLE_MAPS_API_KEY=', '')
+          .trim()
+          .replace(/^["']|["']$/g, '');
+        const normalized = apiKey.toLowerCase();
+        if (
+          !apiKey ||
+          normalized === 'maps-key' ||
+          normalized.includes('placeholder') ||
+          normalized.includes('example') ||
+          normalized.includes('your-') ||
+          normalized.includes('todo')
+        ) {
+          return;
+        }
+
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src =
+            'https://maps.googleapis.com/maps/api/js?key=' +
+            encodeURIComponent(apiKey) +
+            '&libraries=places';
+          script.async = true;
+          script.defer = true;
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+      } catch (_) {
+        // Flutter can still boot; the in-app address picker shows a fallback.
+      }
+    }
+
+    loadGoogleMapsApi().finally(() => {
+      const script = document.createElement('script');
+      script.src = 'flutter_bootstrap.js';
+      script.async = true;
+      document.body.appendChild(script);
+    });
+  </script>
 </body>
 </html>

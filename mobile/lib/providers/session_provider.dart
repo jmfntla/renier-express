@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/app_models.dart';
@@ -27,6 +29,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
 
   Future<void> login(String email, String password) async {
     state = await _repository.login(email, password);
+    await _registerDeviceToken();
     _streamController.add(null);
   }
 
@@ -42,12 +45,54 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
       contactNumber: contactNumber,
       password: password,
     );
+    await _registerDeviceToken();
     _streamController.add(null);
   }
 
   void logout() {
     state = null;
     _streamController.add(null);
+  }
+
+  Future<void> _registerDeviceToken() async {
+    final session = state;
+    final accessToken = session?.accessToken;
+    if (accessToken == null || accessToken.isEmpty) {
+      return;
+    }
+
+    try {
+      final messaging = FirebaseMessaging.instance;
+      await messaging.requestPermission();
+      final token = await messaging.getToken();
+      if (token == null || token.isEmpty) {
+        return;
+      }
+
+      await _repository.registerDeviceToken(
+        accessToken,
+        token: token,
+        platform: _platformLabel(),
+      );
+    } catch (_) {
+      // Push registration must not block auth in demo/local environments.
+    }
+  }
+
+  String _platformLabel() {
+    if (kIsWeb) {
+      return 'web';
+    }
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+        return 'ios';
+      case TargetPlatform.android:
+      case TargetPlatform.fuchsia:
+      case TargetPlatform.linux:
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
+        return 'android';
+    }
   }
 
   @override

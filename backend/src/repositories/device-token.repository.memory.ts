@@ -1,0 +1,22 @@
+import { Injectable } from '@nestjs/common';
+import { AppStore } from '../store/app.store';
+import { DeviceToken } from '../store/types';
+import {
+  DeviceTokenRepository,
+  UpsertDeviceTokenInput,
+} from './device-token.repository';
+
+@Injectable()
+export class InMemoryDeviceTokenRepository extends DeviceTokenRepository {
+  constructor(private readonly store: AppStore) {
+    super();
+  }
+
+  upsert(input: UpsertDeviceTokenInput): Promise<DeviceToken> {
+    return Promise.resolve(this.store.upsertDeviceToken(input));
+  }
+
+  listForProfile(profileId: string): Promise<DeviceToken[]> {
+    return Promise.resolve(this.store.getDeviceTokensForProfile(profileId));
+  }
+}

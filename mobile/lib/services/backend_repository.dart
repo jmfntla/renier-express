@@ -79,6 +79,21 @@ class BackendRepository {
     return BookingSummary.fromJson(response);
   }
 
+  Future<BookingSummary> createIntradayBooking(
+    String accessToken,
+    CreateBookingInput input,
+  ) async {
+    final response =
+        await _apiClient.post(
+              '/bookings/intraday',
+              accessToken: accessToken,
+              data: input.toIntradayJson(),
+            )
+            as Map<String, dynamic>;
+
+    return BookingSummary.fromJson(response['order'] as Map<String, dynamic>);
+  }
+
   Future<void> cancelBooking(String accessToken, String bookingId) async {
     await _apiClient.patch(
       '/bookings/$bookingId/cancel',
@@ -168,6 +183,26 @@ class BackendRepository {
         .toList();
   }
 
+  Future<void> registerDeviceToken(
+    String accessToken, {
+    required String token,
+    required String platform,
+  }) async {
+    await _apiClient.post(
+      '/notifications/device-token',
+      accessToken: accessToken,
+      data: {'token': token, 'platform': platform},
+    );
+  }
+
+  Future<RiderEarningsSummary> riderEarnings(String accessToken) async {
+    final response =
+        await _apiClient.get('/rider/earnings', accessToken: accessToken)
+            as Map<String, dynamic>;
+
+    return RiderEarningsSummary.fromJson(response);
+  }
+
   Future<void> markNotificationRead(
     String accessToken,
     String notificationId,
@@ -255,6 +290,61 @@ class BackendRepository {
       '/orders/$orderId/pod',
       accessToken: accessToken,
       data: data,
+    );
+  }
+
+  Future<void> recordRiderLocation(
+    String accessToken, {
+    required double latitude,
+    required double longitude,
+    double? accuracy,
+    double? heading,
+    double? speed,
+    DateTime? recordedAt,
+  }) async {
+    final data = <String, dynamic>{
+      'lat': latitude,
+      'lng': longitude,
+      'recordedAt': (recordedAt ?? DateTime.now()).toIso8601String(),
+    };
+    if (accuracy != null) {
+      data['accuracy'] = accuracy;
+    }
+    if (heading != null) {
+      data['heading'] = heading;
+    }
+    if (speed != null) {
+      data['speed'] = speed;
+    }
+
+    await _apiClient.post(
+      '/gps/location',
+      accessToken: accessToken,
+      data: data,
+    );
+  }
+
+  Future<void> acceptIntradayInsertion(
+    String accessToken, {
+    required String batchId,
+    required String orderId,
+  }) async {
+    await _apiClient.put(
+      '/batches/$batchId/insertions/$orderId/accept',
+      accessToken: accessToken,
+    );
+  }
+
+  Future<void> declineIntradayInsertion(
+    String accessToken, {
+    required String batchId,
+    required String orderId,
+    required String reason,
+  }) async {
+    await _apiClient.put(
+      '/batches/$batchId/insertions/$orderId/decline',
+      accessToken: accessToken,
+      data: {'reason': reason},
     );
   }
 }

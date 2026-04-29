@@ -144,6 +144,29 @@ export interface Batch {
   isConfirmed: boolean;
   isRouteOptimized: boolean;
   stopCount: number;
+  totalDistanceKm?: number;
+  estimatedDurationHours?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RiderLocation {
+  id: string;
+  riderId: string;
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  heading?: number;
+  speed?: number;
+  recordedAt: string;
+  createdAt: string;
+}
+
+export interface DeviceToken {
+  id: string;
+  profileId: string;
+  token: string;
+  platform: 'android' | 'ios' | 'web';
   createdAt: string;
   updatedAt: string;
 }
@@ -179,5 +202,12 @@ export interface AiTrainingData {
   orderId: string;
   bookingDate: string;
   bookingCountForDate: number;
+  distanceKm?: number;
+  dayOfWeek?: number;
+  hourOfDay?: number;
+  areaCluster?: number;
+  batchSize?: number;
+  stopSequencePosition?: number;
+  actualDeliveryDurationMinutes?: number;
   createdAt: string;
 }

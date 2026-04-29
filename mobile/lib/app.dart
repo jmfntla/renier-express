@@ -16,6 +16,8 @@ import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
 import 'screens/rider/rider_home_screen.dart';
+import 'screens/rider/delivery_pod_screen.dart';
+import 'screens/rider/rider_earnings_screen.dart';
 import 'screens/rider/rider_route_screen.dart';
 
 class RenierExpressApp extends ConsumerWidget {
@@ -72,15 +74,13 @@ class RenierExpressApp extends ConsumerWidget {
             ),
             GoRoute(
               path: 'bookings/:id',
-              builder: (context, state) => BookingDetailScreen(
-                bookingId: state.pathParameters['id']!,
-              ),
+              builder: (context, state) =>
+                  BookingDetailScreen(bookingId: state.pathParameters['id']!),
             ),
             GoRoute(
               path: 'notifications',
-              builder: (context, state) => const NotificationsScreen(
-                title: 'Member Notifications',
-              ),
+              builder: (context, state) =>
+                  const NotificationsScreen(title: 'Member Notifications'),
             ),
           ],
         ),
@@ -90,9 +90,8 @@ class RenierExpressApp extends ConsumerWidget {
           routes: [
             GoRoute(
               path: 'notifications',
-              builder: (context, state) => const NotificationsScreen(
-                title: 'Admin Notifications',
-              ),
+              builder: (context, state) =>
+                  const NotificationsScreen(title: 'Admin Notifications'),
             ),
           ],
         ),
@@ -105,10 +104,23 @@ class RenierExpressApp extends ConsumerWidget {
               builder: (context, state) => const RiderRouteScreen(),
             ),
             GoRoute(
-              path: 'notifications',
-              builder: (context, state) => const NotificationsScreen(
-                title: 'Rider Notifications',
+              path: 'earnings',
+              builder: (context, state) => const RiderEarningsScreen(),
+            ),
+            GoRoute(
+              path: 'pod/:orderId/:stopId',
+              builder: (context, state) => DeliveryPodScreen(
+                orderId: state.pathParameters['orderId']!,
+                stopId: state.pathParameters['stopId']!,
+                routeStop: state.extra is RouteStop
+                    ? state.extra! as RouteStop
+                    : null,
               ),
+            ),
+            GoRoute(
+              path: 'notifications',
+              builder: (context, state) =>
+                  const NotificationsScreen(title: 'Rider Notifications'),
             ),
           ],
         ),

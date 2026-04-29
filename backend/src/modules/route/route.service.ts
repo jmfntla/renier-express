@@ -7,12 +7,11 @@ import { execFileSync } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { haversineKm } from '../../common/utils/haversine';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
-import { Profile, Stop } from '../../store/types';
+import { Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 
 @Injectable()
@@ -24,13 +23,6 @@ export class RouteService {
     private readonly riderProfiles: RiderProfileRepository,
     private readonly notificationService: NotificationService,
   ) {}
-
-  private buildMatrix(stops: Stop[], depot: { latitude: number; longitude: number }) {
-    const points = [depot, ...stops.map((stop) => ({ latitude: stop.latitude, longitude: stop.longitude }))];
-    return points.map((from) =>
-      points.map((to) => Math.round(haversineKm(from.latitude, from.longitude, to.latitude, to.longitude) * 1000)),
-    );
-  }
 
   async optimize(batchId: string) {
     const batch = await this.batches.getById(batchId);
@@ -50,30 +42,40 @@ export class RouteService {
     writeFileSync(
       inputPath,
       JSON.stringify({
-        depot,
+        hub: { lat: depot.latitude, lng: depot.longitude },
         stops: stops.map((stop) => ({
           id: stop.id,
-          latitude: stop.latitude,
-          longitude: stop.longitude,
-          address: stop.address,
+          lat: stop.latitude,
+          lng: stop.longitude,
         })),
-        distance_matrix: this.buildMatrix(stops, depot),
       }),
     );
 
     try {
       const scriptPath = join(process.cwd(), 'python', 'optimize.py');
       const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
-      const raw = execFileSync(pythonCommand, [scriptPath, '--input', inputPath], {
-        encoding: 'utf8',
-      });
-      const output = JSON.parse(raw) as { ordered_stop_ids: string[] };
+      const raw = execFileSync(
+        pythonCommand,
+        [scriptPath, '--input', inputPath],
+        {
+          encoding: 'utf8',
+        },
+      );
+      const output = JSON.parse(raw) as {
+        ordered_stop_ids: string[];
+        total_distance_km: number;
+        estimated_duration_hours: number;
+      };
       for (let index = 0; index < output.ordered_stop_ids.length; index += 1) {
         await this.stops.update(output.ordered_stop_ids[index], {
           routeSequenceIndex: index,
         });
       }
-      await this.batches.update(batch.id, { isRouteOptimized: true });
+      await this.batches.update(batch.id, {
+        isRouteOptimized: true,
+        totalDistanceKm: output.total_distance_km,
+        estimatedDurationHours: output.estimated_duration_hours,
+      });
 
       if (batch.assignedRiderId) {
         const riderProfile = await this.riderProfiles.getById(
@@ -107,9 +109,13 @@ export class RouteService {
       return {
         batchId,
         orderedStopIds: output.ordered_stop_ids,
+        totalDistanceKm: output.total_distance_km,
+        estimatedDurationHours: output.estimated_duration_hours,
       };
     } catch (error) {
-      throw new InternalServerErrorException(`Route optimization failed: ${String(error)}`);
+      throw new InternalServerErrorException(
+        `Route optimization failed: ${String(error)}`,
+      );
     } finally {
       unlinkSync(inputPath);
     }
@@ -124,12 +130,25 @@ export class RouteService {
     const today = new Date().toISOString().slice(0, 10);
     const batches = await this.batches.listForRider(rider.id, today);
     const allStops = await this.stops.list();
+    const allOrders = await this.orders.list();
+    const ordersById = new Map(allOrders.map((order) => [order.id, order]));
 
     return batches.map((batch) => ({
       ...batch,
       stops: allStops
         .filter((stop) => stop.batchId === batch.id)
-        .sort((a, b) => (a.routeSequenceIndex ?? 999) - (b.routeSequenceIndex ?? 999)),
+        .sort(
+          (a, b) =>
+            (a.routeSequenceIndex ?? 999) - (b.routeSequenceIndex ?? 999),
+        )
+        .map((stop) => {
+          const order = ordersById.get(stop.orderId);
+          return {
+            ...stop,
+            orderStatus: order?.currentStatus,
+            referenceCode: order?.referenceCode,
+          };
+        }),
     }));
   }
 }

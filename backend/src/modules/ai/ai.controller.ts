@@ -21,6 +21,12 @@ export class AiController {
     return this.aiService.getEta(orderId);
   }
 
+  @Get('ai/forecast')
+  @Roles('admin')
+  getForecast() {
+    return this.aiService.getForecast();
+  }
+
   @Get('admin/ai/status')
   @Roles('admin')
   getStatus() {

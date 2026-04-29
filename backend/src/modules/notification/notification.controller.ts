@@ -1,12 +1,17 @@
-import { Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../../common/guards/auth.guard';
-import { NotificationService } from './notification.service';
 import { Profile } from '../../store/types';
+import { FcmService } from './fcm.service';
+import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
+import { NotificationService } from './notification.service';
 
 @Controller('notifications')
 @UseGuards(AuthGuard)
 export class NotificationController {
-  constructor(private readonly notificationService: NotificationService) {}
+  constructor(
+    private readonly notificationService: NotificationService,
+    private readonly fcmService: FcmService,
+  ) {}
 
   @Get()
   list(@Req() request: { user: Profile }) {
@@ -16,5 +21,17 @@ export class NotificationController {
   @Patch(':id/read')
   markRead(@Param('id') id: string) {
     return this.notificationService.markRead(id);
+  }
+
+  @Post('device-token')
+  registerDeviceToken(
+    @Req() request: { user: Profile },
+    @Body() dto: RegisterDeviceTokenDto,
+  ) {
+    return this.fcmService.registerToken(
+      request.user.id,
+      dto.token,
+      dto.platform,
+    );
   }
 }

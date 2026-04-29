@@ -25,6 +25,7 @@ async function bootstrap() {
     .setDescription('Kickoff sprint API contracts for Renier Express')
     .setVersion('1.0.0')
     .addBearerAuth()
+    .addSecurityRequirements('bearer')
     .build();
   SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, config));
   await app.listen(process.env.PORT ?? 3000);

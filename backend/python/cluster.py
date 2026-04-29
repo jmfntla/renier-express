@@ -1,7 +1,9 @@
 import argparse
 import json
 import math
-from collections import defaultdict
+
+import numpy as np
+from sklearn.cluster import DBSCAN
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -17,91 +19,91 @@ def haversine_km(lat1, lon1, lat2, lon2):
     return radius_km * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+def build_distance_matrix(stops):
+    n = len(stops)
+    matrix = np.zeros((n, n))
+    for i in range(n):
+        for j in range(i + 1, n):
+            d = haversine_km(
+                stops[i]["latitude"],
+                stops[i]["longitude"],
+                stops[j]["latitude"],
+                stops[j]["longitude"],
+            )
+            matrix[i][j] = d
+            matrix[j][i] = d
+    return matrix
+
+
+def _normalized_stop(stop):
+    lat = stop.get("lat", stop.get("latitude"))
+    lng = stop.get("lng", stop.get("longitude"))
+    if lat is None or lng is None:
+        raise ValueError(f"Stop {stop.get('id', '<unknown>')} is missing lat/lng")
+
+    return {
+        **stop,
+        "latitude": float(lat),
+        "longitude": float(lng),
+    }
+
+
 def cluster_stops(input_data):
-    stops = input_data.get("stops", [])
-    eps_km = float(input_data.get("params", {}).get("eps_km", 3.0))
-    min_samples = int(input_data.get("params", {}).get("min_samples", 2))
+    stops = [_normalized_stop(stop) for stop in input_data.get("stops", [])]
+    params = input_data.get("params") or input_data
+    eps_km = float(params.get("eps_km", 3.0))
+    min_samples = int(params.get("min_samples", 2))
+    min_stops = int(params.get("min_stops_per_batch", 2))
+    max_stops = int(params.get("max_stops_per_batch", 25))
 
     if not stops:
         return {"clusters": [], "noise": []}
 
-    labels = {}
-    cluster_id = 0
+    distance_matrix = build_distance_matrix(stops)
 
-    for stop in stops:
-        if stop["id"] in labels:
-            continue
+    db = DBSCAN(eps=eps_km, min_samples=min_samples, metric="precomputed")
+    labels = db.fit_predict(distance_matrix)
 
-        neighbors = [
-            candidate
-            for candidate in stops
-            if haversine_km(
-                stop["latitude"],
-                stop["longitude"],
-                candidate["latitude"],
-                candidate["longitude"],
-            )
-            <= eps_km
-        ]
-
-        if len(neighbors) < min_samples:
-            labels[stop["id"]] = -1
-            continue
-
-        stack = [neighbor["id"] for neighbor in neighbors]
-        labels[stop["id"]] = cluster_id
-
-        while stack:
-            current_id = stack.pop()
-            if labels.get(current_id) == -1:
-                labels[current_id] = cluster_id
-            if current_id in labels:
-                continue
-
-            labels[current_id] = cluster_id
-            current_stop = next(item for item in stops if item["id"] == current_id)
-            current_neighbors = [
-                candidate
-                for candidate in stops
-                if haversine_km(
-                    current_stop["latitude"],
-                    current_stop["longitude"],
-                    candidate["latitude"],
-                    candidate["longitude"],
-                )
-                <= eps_km
-            ]
-            if len(current_neighbors) >= min_samples:
-                stack.extend(
-                    neighbor["id"]
-                    for neighbor in current_neighbors
-                    if neighbor["id"] not in labels
-                )
-
-        cluster_id += 1
-
-    grouped = defaultdict(list)
+    grouped = {}
     noise = []
-    for stop in stops:
-        label = labels.get(stop["id"], -1)
+    for idx, label in enumerate(labels):
+        stop_id = stops[idx]["id"]
         if label == -1:
-            noise.append(stop["id"])
+            noise.append(stop_id)
         else:
-            grouped[label].append(stop["id"])
+            label_int = int(label)
+            if label_int not in grouped:
+                grouped[label_int] = []
+            grouped[label_int].append(stop_id)
 
-    return {
-        "clusters": [
-            {"cluster_id": int(cluster), "stop_ids": stop_ids}
-            for cluster, stop_ids in grouped.items()
-        ],
-        "noise": noise,
-    }
+    final_clusters = []
+    for label_int, stop_ids in grouped.items():
+        if len(stop_ids) > max_stops:
+            for chunk_start in range(0, len(stop_ids), max_stops):
+                chunk = stop_ids[chunk_start : chunk_start + max_stops]
+                if len(chunk) >= min_stops:
+                    final_clusters.append(chunk)
+                else:
+                    noise.extend(chunk)
+        elif len(stop_ids) < min_stops:
+            noise.extend(stop_ids)
+        else:
+            final_clusters.append(stop_ids)
+
+    result_clusters = []
+    for i, stop_ids in enumerate(final_clusters):
+        result_clusters.append({"label": i, "cluster_id": i, "stop_ids": stop_ids})
+
+    if noise:
+        result_clusters.append({"label": -1, "cluster_id": -1, "stop_ids": noise})
+
+    return {"clusters": result_clusters, "noise": noise}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True)
     args = parser.parse_args()
-    with open(args.input, "r", encoding="utf-8") as handle:
-      payload = json.load(handle)
+    with open(args.input, "r", encoding="utf-8-sig") as handle:
+        payload = json.load(handle)
     print(json.dumps(cluster_stops(payload)))

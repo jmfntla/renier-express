@@ -4,6 +4,7 @@ import {
   Address,
   AiTrainingData,
   Batch,
+  DeviceToken,
   InviteLink,
   NotificationRecord,
   Order,
@@ -11,6 +12,7 @@ import {
   OrderStatusHistory,
   Profile,
   ProofOfDelivery,
+  RiderLocation,
   RiderProfile,
   Session,
   Stop,
@@ -34,6 +36,8 @@ export class AppStore {
   private proofOfDelivery: ProofOfDelivery[] = [];
   private notifications: NotificationRecord[] = [];
   private aiTrainingData: AiTrainingData[] = [];
+  private riderLocations: RiderLocation[] = [];
+  private deviceTokens: DeviceToken[] = [];
   private systemConfig: Record<string, unknown> = {
     daily_cutoff_time: '20:00',
     max_stops_per_batch: 25,
@@ -374,5 +378,44 @@ export class AppStore {
     this.saveOrder(order);
     this.addOrderHistory({ orderId, fromStatus, toStatus: status, changedBy, remarks });
     return order;
+  }
+
+  addRiderLocation(input: Omit<RiderLocation, 'id' | 'createdAt'>): RiderLocation {
+    const location = { id: randomUUID(), createdAt: nowIso(), ...input };
+    this.riderLocations.push(location);
+    return location;
+  }
+
+  getLatestRiderLocation(riderId: string): RiderLocation | undefined {
+    return this.riderLocations
+      .filter((loc) => loc.riderId === riderId)
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0];
+  }
+
+  listRiderLocations(riderId: string): RiderLocation[] {
+    return this.riderLocations.filter((loc) => loc.riderId === riderId);
+  }
+
+  upsertDeviceToken(input: Omit<DeviceToken, 'id' | 'createdAt' | 'updatedAt'>): DeviceToken {
+    const existing = this.deviceTokens.find(
+      (dt) => dt.profileId === input.profileId && dt.platform === input.platform,
+    );
+    if (existing) {
+      existing.token = input.token;
+      existing.updatedAt = nowIso();
+      return existing;
+    }
+    const now = nowIso();
+    const dt: DeviceToken = { id: randomUUID(), createdAt: now, updatedAt: now, ...input };
+    this.deviceTokens.push(dt);
+    return dt;
+  }
+
+  getDeviceTokensForProfile(profileId: string): DeviceToken[] {
+    return this.deviceTokens.filter((dt) => dt.profileId === profileId);
+  }
+
+  setSystemConfig(key: string, value: unknown): void {
+    this.systemConfig[key] = value;
   }
 }

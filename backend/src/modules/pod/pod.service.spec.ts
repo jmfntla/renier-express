@@ -3,6 +3,8 @@ import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryNotificationRepositoryProvider,
+  inMemoryAiTrainingDataRepositoryProvider,
+  inMemoryBatchRepositoryProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
   inMemoryProfileRepositoryProvider,
@@ -20,6 +22,8 @@ describe('PodService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AppStore,
+        inMemoryAiTrainingDataRepositoryProvider,
+        inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
         inMemoryOrderRepositoryProvider,
         inMemoryOrderStatusHistoryRepositoryProvider,

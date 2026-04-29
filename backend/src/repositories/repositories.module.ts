@@ -36,6 +36,12 @@ import { SupabaseProofOfDeliveryRepository } from './proof-of-delivery.repositor
 import { AiTrainingDataRepository } from './ai-training-data.repository';
 import { InMemoryAiTrainingDataRepository } from './ai-training-data.repository.memory';
 import { SupabaseAiTrainingDataRepository } from './ai-training-data.repository.supabase';
+import { RiderLocationRepository } from './rider-location.repository';
+import { InMemoryRiderLocationRepository } from './rider-location.repository.memory';
+import { SupabaseRiderLocationRepository } from './rider-location.repository.supabase';
+import { DeviceTokenRepository } from './device-token.repository';
+import { InMemoryDeviceTokenRepository } from './device-token.repository.memory';
+import { SupabaseDeviceTokenRepository } from './device-token.repository.supabase';
 
 const profileRepositoryProvider: Provider = {
   provide: ProfileRepository,
@@ -180,6 +186,32 @@ const aiTrainingDataRepositoryProvider: Provider = {
       : new InMemoryAiTrainingDataRepository(store),
 };
 
+const riderLocationRepositoryProvider: Provider = {
+  provide: RiderLocationRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseRiderLocationRepository(supabase)
+      : new InMemoryRiderLocationRepository(store),
+};
+
+const deviceTokenRepositoryProvider: Provider = {
+  provide: DeviceTokenRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseDeviceTokenRepository(supabase)
+      : new InMemoryDeviceTokenRepository(store),
+};
+
 @Global()
 @Module({
   providers: [
@@ -194,6 +226,8 @@ const aiTrainingDataRepositoryProvider: Provider = {
     riderProfileRepositoryProvider,
     proofOfDeliveryRepositoryProvider,
     aiTrainingDataRepositoryProvider,
+    riderLocationRepositoryProvider,
+    deviceTokenRepositoryProvider,
   ],
   exports: [
     ProfileRepository,
@@ -207,6 +241,8 @@ const aiTrainingDataRepositoryProvider: Provider = {
     RiderProfileRepository,
     ProofOfDeliveryRepository,
     AiTrainingDataRepository,
+    RiderLocationRepository,
+    DeviceTokenRepository,
   ],
 })
 export class RepositoriesModule {}

@@ -37,6 +37,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   TimeWindowPreference? _timeWindowPreference = TimeWindowPreference.morning;
   bool _isSubmitting = false;
   bool _isLoadingCapacity = false;
+  bool _isIntraday = false;
   CapacitySummary? _capacity;
   String? _capacityError;
 
@@ -59,6 +60,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   }
 
   Future<void> _loadCapacity() async {
+    if (_isIntraday) {
+      setState(() {
+        _capacity = null;
+        _capacityError = null;
+        _isLoadingCapacity = false;
+      });
+      return;
+    }
+
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return;
@@ -90,6 +100,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   }
 
   Future<void> _pickPickupDate() async {
+    if (_isIntraday) {
+      return;
+    }
+
     final picked = await showDatePicker(
       context: context,
       initialDate: _pickupDate,
@@ -110,6 +124,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   }
 
   Future<void> _pickDeliveryDate() async {
+    if (_isIntraday) {
+      return;
+    }
+
     final picked = await showDatePicker(
       context: context,
       initialDate: _deliveryDate,
@@ -170,25 +188,40 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
 
     setState(() => _isSubmitting = true);
     try {
+      final input = CreateBookingInput(
+        pickupAddress: _pickupAddressController.text,
+        pickupLat: _pickupLat,
+        pickupLng: _pickupLng,
+        dropoffAddress: _dropoffAddressController.text,
+        dropoffLat: _dropoffLat,
+        dropoffLng: _dropoffLng,
+        recipientName: _recipientNameController.text,
+        recipientContact: _recipientContactController.text,
+        preferredPickupDate: _pickupDate,
+        preferredDeliveryDate: _deliveryDate,
+        itemDescription: _itemDescriptionController.text,
+        timeWindowPreference: _timeWindowPreference,
+      );
+
+      if (_isIntraday) {
+        await ref.read(backendRepositoryProvider).createIntradayBooking(
+          token,
+          input,
+        );
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Same-day pickup request sent to a nearby rider.',
+            ),
+          ),
+        );
+        navigator.pop();
+        return;
+      }
+
       await ref
           .read(backendRepositoryProvider)
-          .createBooking(
-            token,
-            CreateBookingInput(
-              pickupAddress: _pickupAddressController.text,
-              pickupLat: _pickupLat,
-              pickupLng: _pickupLng,
-              dropoffAddress: _dropoffAddressController.text,
-              dropoffLat: _dropoffLat,
-              dropoffLng: _dropoffLng,
-              recipientName: _recipientNameController.text,
-              recipientContact: _recipientContactController.text,
-              preferredPickupDate: _pickupDate,
-              preferredDeliveryDate: _deliveryDate,
-              itemDescription: _itemDescriptionController.text,
-              timeWindowPreference: _timeWindowPreference,
-            ),
-          );
+          .createBooking(token, input);
       messenger.showSnackBar(
         const SnackBar(content: Text('Booking created successfully.')),
       );
@@ -237,6 +270,35 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   Text(
                     'Pickup Details',
                     style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 14),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _isIntraday,
+                    secondary: const Icon(
+                      Icons.flash_on_rounded,
+                      color: AppColors.amber,
+                    ),
+                    title: const Text('Request same-day pickup'),
+                    subtitle: Text(
+                      _isIntraday
+                          ? 'A nearby rider must accept within 10 minutes.'
+                          : 'Standard bookings start tomorrow.',
+                    ),
+                    onChanged: (value) async {
+                      final now = DateTime.now();
+                      setState(() {
+                        _isIntraday = value;
+                        if (value) {
+                          _pickupDate = now;
+                          _deliveryDate = now;
+                        } else {
+                          _pickupDate = now.add(const Duration(days: 1));
+                          _deliveryDate = now.add(const Duration(days: 2));
+                        }
+                      });
+                      await _loadCapacity();
+                    },
                   ),
                   const SizedBox(height: 14),
                   Text(
@@ -408,7 +470,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       Expanded(
                         child: _DateStub(
                           label: 'Pickup',
-                          value: DateFormat('MMM d, yyyy').format(_pickupDate),
+                          value: _isIntraday
+                              ? 'Today'
+                              : DateFormat('MMM d, yyyy').format(_pickupDate),
                           onTap: _pickPickupDate,
                         ),
                       ),
@@ -416,9 +480,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       Expanded(
                         child: _DateStub(
                           label: 'Delivery',
-                          value: DateFormat(
-                            'MMM d, yyyy',
-                          ).format(_deliveryDate),
+                          value: _isIntraday
+                              ? 'Today'
+                              : DateFormat(
+                                  'MMM d, yyyy',
+                                ).format(_deliveryDate),
                           onTap: _pickDeliveryDate,
                         ),
                       ),
@@ -427,7 +493,13 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submit,
-                    child: Text(_isSubmitting ? 'Submitting...' : 'Continue'),
+                    child: Text(
+                      _isSubmitting
+                          ? 'Submitting...'
+                          : _isIntraday
+                          ? 'Request Same-Day Pickup'
+                          : 'Continue',
+                    ),
                   ),
                 ],
               ),

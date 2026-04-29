@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { BatchRepository } from '../../repositories/batch.repository';
+import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
@@ -15,19 +16,38 @@ export class AnalyticsService {
     private readonly profiles: ProfileRepository,
     private readonly riderProfiles: RiderProfileRepository,
     private readonly trainingData: AiTrainingDataRepository,
+    private readonly history: OrderStatusHistoryRepository,
   ) {}
 
   async dashboard() {
-    const [orders, stops, batches, allRiders, allProfiles, trainingDataCount] =
-      await Promise.all([
+    const [
+      orders,
+      stops,
+      batches,
+      allRiders,
+      allProfiles,
+      trainingDataCount,
+      historyByOrder,
+    ] = await Promise.all([
         this.orders.list(),
         this.stops.list(),
         this.batches.list(),
         this.riderProfiles.list(),
         this.profiles.list(),
         this.trainingData.count(),
+        this.orders.list().then(async (items) =>
+          Promise.all(
+            items.map(async (order) => ({
+              order,
+              history: await this.history.listForOrder(order.id),
+            })),
+          ),
+        ),
       ]);
     const today = new Date().toISOString().slice(0, 10);
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    const sevenDaysAgoKey = sevenDaysAgo.toISOString().slice(0, 10);
     const weeklyDates = Array.from({ length: 7 }, (_, index) => {
       const date = new Date();
       date.setDate(date.getDate() - (6 - index));
@@ -44,6 +64,15 @@ export class AnalyticsService {
     const profileById = new Map(
       allProfiles.map((profile) => [profile.id, profile] as const),
     );
+    const stopCountByBatchId = new Map<string, number>();
+    for (const stop of stops) {
+      if (stop.batchId) {
+        stopCountByBatchId.set(
+          stop.batchId,
+          (stopCountByBatchId.get(stop.batchId) ?? 0) + 1,
+        );
+      }
+    }
 
     const leaderboard = new Map<
       string,
@@ -78,6 +107,66 @@ export class AnalyticsService {
       leaderboard.set(riderProfile.id, current);
     }
 
+    const todaysDeliveryOrders = orders.filter(
+      (order) => order.preferredDeliveryDate === today,
+    );
+    const todaysBatches = batches.filter((batch) => batch.batchDate === today);
+    const activeBatches = todaysBatches.filter((batch) => {
+      const batchStops = stops.filter((stop) => stop.batchId === batch.id);
+      return batchStops.length > 0 && batchStops.some((stop) => !stop.isCompleted);
+    }).length;
+    const pendingBookings = orders.filter((order) => {
+      if (order.currentStatus !== 'confirmed') {
+        return false;
+      }
+      const deliveryStop = deliveryStopByOrderId.get(order.id);
+      return !deliveryStop?.batchId;
+    }).length;
+    const recentActivity = historyByOrder
+      .flatMap(({ order, history }) =>
+        history.map((entry) => ({
+          id: entry.id,
+          orderId: order.id,
+          referenceCode: order.referenceCode,
+          fromStatus: entry.fromStatus,
+          toStatus: entry.toStatus,
+          remarks: entry.remarks,
+          createdAt: entry.createdAt,
+        })),
+      )
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .slice(0, 10);
+    const recentBatches = batches.filter(
+      (batch) => batch.batchDate >= sevenDaysAgoKey,
+    );
+    const averageStopsPerBatch =
+      recentBatches.length === 0
+        ? 0
+        : Math.round(
+            (recentBatches.reduce(
+              (sum, batch) => sum + (stopCountByBatchId.get(batch.id) ?? batch.stopCount),
+              0,
+            ) /
+              recentBatches.length) *
+              10,
+          ) / 10;
+    const riderActivity = [...leaderboard.values()].map((item) => ({
+      riderProfileId: item.riderProfileId,
+      riderName: item.riderName,
+      completedDeliveries: stops.filter((stop) => {
+        if (
+          stop.type !== 'delivery' ||
+          !stop.isCompleted ||
+          !stop.completedAt ||
+          stop.completedAt.slice(0, 10) < sevenDaysAgoKey ||
+          !stop.batchId
+        ) {
+          return false;
+        }
+        return batchById.get(stop.batchId)?.assignedRiderId === item.riderProfileId;
+      }).length,
+    }));
+
     const completedOrders = orders.filter((order) => order.currentStatus === 'delivered').length;
     const inTransitOrders = orders.filter((order) =>
       ['in_transit', 'out_for_delivery'].includes(order.currentStatus),
@@ -87,6 +176,16 @@ export class AnalyticsService {
     ).length;
 
     return {
+      totalDeliveriesToday: todaysDeliveryOrders.length,
+      activeBatches,
+      availableRiders: allRiders.filter((rider) => rider.isAvailable).length,
+      pendingBookings,
+      recentActivity,
+      batchEfficiency: {
+        averageStopsPerBatch,
+        batchCount: recentBatches.length,
+      },
+      riderActivity,
       totalOrders: orders.length,
       completedOrders,
       inTransitOrders,

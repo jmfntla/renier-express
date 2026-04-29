@@ -1,0 +1,106 @@
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { SupabaseService } from '../supabase/supabase.service';
+import { RiderLocation } from '../store/types';
+import {
+  CreateRiderLocationInput,
+  RiderLocationRepository,
+} from './rider-location.repository';
+
+interface RiderLocationRow {
+  id: string;
+  rider_id: string;
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+  heading: number | null;
+  speed: number | null;
+  recorded_at: string;
+  created_at: string;
+}
+
+function rowToLocation(row: RiderLocationRow): RiderLocation {
+  return {
+    id: row.id,
+    riderId: row.rider_id,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    accuracy: row.accuracy ?? undefined,
+    heading: row.heading ?? undefined,
+    speed: row.speed ?? undefined,
+    recordedAt: row.recorded_at,
+    createdAt: row.created_at,
+  };
+}
+
+@Injectable()
+export class SupabaseRiderLocationRepository extends RiderLocationRepository {
+  constructor(private readonly supabase: SupabaseService) {
+    super();
+    if (!supabase.client) {
+      throw new InternalServerErrorException(
+        'Supabase client is not configured.',
+      );
+    }
+  }
+
+  private get client(): SupabaseClient {
+    return this.supabase.client!;
+  }
+
+  async create(input: CreateRiderLocationInput): Promise<RiderLocation> {
+    const { data, error } = await this.client
+      .from('rider_locations')
+      .insert({
+        rider_id: input.riderId,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        accuracy: input.accuracy ?? null,
+        heading: input.heading ?? null,
+        speed: input.speed ?? null,
+        recorded_at: input.recordedAt,
+      })
+      .select('*')
+      .single<RiderLocationRow>();
+
+    if (error || !data) {
+      throw new InternalServerErrorException(
+        `create rider location: ${error?.message ?? 'unknown error'}`,
+      );
+    }
+    return rowToLocation(data);
+  }
+
+  async getLatest(riderId: string): Promise<RiderLocation | undefined> {
+    const { data, error } = await this.client
+      .from('rider_locations')
+      .select('*')
+      .eq('rider_id', riderId)
+      .order('recorded_at', { ascending: false })
+      .limit(1)
+      .maybeSingle<RiderLocationRow>();
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `get latest rider location: ${error.message}`,
+      );
+    }
+    return data ? rowToLocation(data) : undefined;
+  }
+
+  async listForRider(riderId: string): Promise<RiderLocation[]> {
+    const { data, error } = await this.client
+      .from('rider_locations')
+      .select('*')
+      .eq('rider_id', riderId)
+      .order('recorded_at', { ascending: false })
+      .returns<RiderLocationRow[]>();
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `list rider locations: ${error.message}`,
+      );
+    }
+    return (data ?? []).map(rowToLocation);
+  }
+}
