@@ -1,7 +1,14 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
-import { inMemoryNotificationRepositoryProvider } from '../../repositories/testing';
+import {
+  inMemoryBatchRepositoryProvider,
+  inMemoryNotificationRepositoryProvider,
+  inMemoryOrderRepositoryProvider,
+  inMemoryOrderStatusHistoryRepositoryProvider,
+  inMemoryRiderProfileRepositoryProvider,
+  inMemoryStopRepositoryProvider,
+} from '../../repositories/testing';
 import { BatchService } from './batch.service';
 
 describe('BatchService', () => {
@@ -12,7 +19,12 @@ describe('BatchService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AppStore,
+        inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
+        inMemoryOrderRepositoryProvider,
+        inMemoryOrderStatusHistoryRepositoryProvider,
+        inMemoryRiderProfileRepositoryProvider,
+        inMemoryStopRepositoryProvider,
         NotificationService,
         BatchService,
       ],
@@ -22,7 +34,7 @@ describe('BatchService', () => {
     service = moduleRef.get(BatchService);
   });
 
-  it('notifies the rider and sender when a batch is assigned and confirmed', () => {
+  it('notifies the rider and sender when a batch is assigned and confirmed', async () => {
     const member = store
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
@@ -75,7 +87,7 @@ describe('BatchService', () => {
       isPriority: false,
     });
 
-    service.update(batch.id, {
+    await service.update(batch.id, {
       assignedRiderId: riderProfile.id,
       isConfirmed: true,
     });

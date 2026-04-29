@@ -1,7 +1,14 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
-import { inMemoryNotificationRepositoryProvider } from '../../repositories/testing';
+import {
+  inMemoryNotificationRepositoryProvider,
+  inMemoryOrderRepositoryProvider,
+  inMemoryOrderStatusHistoryRepositoryProvider,
+  inMemoryProfileRepositoryProvider,
+  inMemoryRiderProfileRepositoryProvider,
+  inMemoryStopRepositoryProvider,
+} from '../../repositories/testing';
 import { PodService } from './pod.service';
 
 describe('PodService', () => {
@@ -13,6 +20,11 @@ describe('PodService', () => {
       providers: [
         AppStore,
         inMemoryNotificationRepositoryProvider,
+        inMemoryOrderRepositoryProvider,
+        inMemoryOrderStatusHistoryRepositoryProvider,
+        inMemoryProfileRepositoryProvider,
+        inMemoryRiderProfileRepositoryProvider,
+        inMemoryStopRepositoryProvider,
         NotificationService,
         PodService,
       ],
@@ -22,7 +34,7 @@ describe('PodService', () => {
     service = moduleRef.get(PodService);
   });
 
-  it('captures POD using storage paths and completes the delivery', () => {
+  it('captures POD using storage paths and completes the delivery', async () => {
     const member = store
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
@@ -64,7 +76,7 @@ describe('PodService', () => {
       isPriority: false,
     });
 
-    const result = service.create(order.id, riderUser, {
+    const result = await service.create(order.id, riderUser, {
       stopId: stop.id,
       photoPath: `pod-photos/${order.id}/${stop.id}.jpg`,
       signaturePath: `signatures/${order.id}/${stop.id}.png`,

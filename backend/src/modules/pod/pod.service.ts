@@ -3,6 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
+import { OrderRepository } from '../../repositories/order.repository';
+import { ProfileRepository } from '../../repositories/profile.repository';
+import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
@@ -12,16 +17,21 @@ import { CreatePodDto } from './dto/create-pod.dto';
 export class PodService {
   constructor(
     private readonly store: AppStore,
+    private readonly orders: OrderRepository,
+    private readonly stops: StopRepository,
+    private readonly history: OrderStatusHistoryRepository,
+    private readonly profiles: ProfileRepository,
+    private readonly riderProfiles: RiderProfileRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
-  create(orderId: string, actor: Profile, dto: CreatePodDto) {
-    const rider = this.store.getRiderByProfileId(actor.id);
+  async create(orderId: string, actor: Profile, dto: CreatePodDto) {
+    const rider = await this.riderProfiles.getByProfileId(actor.id);
     if (!rider) {
       throw new NotFoundException('Rider profile not found');
     }
 
-    const order = this.store.getOrder(orderId);
+    const order = await this.orders.getById(orderId);
     if (!order) {
       throw new NotFoundException('Order not found');
     }
@@ -30,7 +40,7 @@ export class PodService {
       throw new BadRequestException('Order must be out for delivery before POD');
     }
 
-    const stop = this.store.getStop(dto.stopId);
+    const stop = await this.stops.getById(dto.stopId);
     if (!stop || stop.orderId !== orderId) {
       throw new NotFoundException('Delivery stop not found');
     }
@@ -54,14 +64,24 @@ export class PodService {
       longitude: dto.longitude,
     });
 
-    stop.isCompleted = true;
-    stop.completedAt = new Date().toISOString();
-    stop.riderRemarks = dto.remarks;
-    this.store.saveStop(stop);
+    await this.stops.update(stop.id, {
+      isCompleted: true,
+      completedAt: new Date().toISOString(),
+      riderRemarks: dto.remarks,
+    });
 
-    order.paymentStatus = dto.paymentStatus;
-    this.store.saveOrder(order);
-    this.store.transitionOrder(order.id, 'delivered', actor.id, dto.remarks);
+    const fromStatus = order.currentStatus;
+    const updatedOrder = await this.orders.update(order.id, {
+      paymentStatus: dto.paymentStatus,
+      currentStatus: 'delivered',
+    });
+    await this.history.create({
+      orderId: order.id,
+      fromStatus,
+      toStatus: 'delivered',
+      changedBy: actor.id,
+      remarks: dto.remarks,
+    });
 
     this.notificationService.notify(
       order.senderId,
@@ -79,7 +99,9 @@ export class PodService {
       );
     }
 
-    const admin = this.store.listProfiles().find((profile) => profile.role === 'admin');
+    const admin = (await this.profiles.list()).find(
+      (profile) => profile.role === 'admin',
+    );
     if (admin) {
       this.notificationService.notify(
         admin.id,
@@ -91,7 +113,7 @@ export class PodService {
 
     return {
       pod,
-      order: this.store.getOrder(order.id),
+      order: updatedOrder,
     };
   }
 }

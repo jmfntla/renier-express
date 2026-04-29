@@ -8,14 +8,20 @@ import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { haversineKm } from '../../common/utils/haversine';
-import { AppStore } from '../../store/app.store';
+import { BatchRepository } from '../../repositories/batch.repository';
+import { OrderRepository } from '../../repositories/order.repository';
+import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { Profile, Stop } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 
 @Injectable()
 export class RouteService {
   constructor(
-    private readonly store: AppStore,
+    private readonly batches: BatchRepository,
+    private readonly orders: OrderRepository,
+    private readonly stops: StopRepository,
+    private readonly riderProfiles: RiderProfileRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -26,13 +32,15 @@ export class RouteService {
     );
   }
 
-  optimize(batchId: string) {
-    const batch = this.store.getBatch(batchId);
+  async optimize(batchId: string) {
+    const batch = await this.batches.getById(batchId);
     if (!batch) {
       throw new NotFoundException('Batch not found');
     }
 
-    const stops = this.store.listStops().filter((stop) => stop.batchId === batch.id);
+    const stops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batch.id,
+    );
     const depot =
       batch.assignedHub === 'bulacan'
         ? { latitude: 14.7946, longitude: 120.8799, label: 'Bulacan Hub' }
@@ -60,19 +68,17 @@ export class RouteService {
         encoding: 'utf8',
       });
       const output = JSON.parse(raw) as { ordered_stop_ids: string[] };
-      output.ordered_stop_ids.forEach((stopId, index) => {
-        const stop = this.store.getStop(stopId);
-        if (!stop) {
-          return;
-        }
-        stop.routeSequenceIndex = index;
-        this.store.saveStop(stop);
-      });
-      batch.isRouteOptimized = true;
-      this.store.saveBatch(batch);
+      for (let index = 0; index < output.ordered_stop_ids.length; index += 1) {
+        await this.stops.update(output.ordered_stop_ids[index], {
+          routeSequenceIndex: index,
+        });
+      }
+      await this.batches.update(batch.id, { isRouteOptimized: true });
 
       if (batch.assignedRiderId) {
-        const riderProfile = this.store.getRiderProfile(batch.assignedRiderId);
+        const riderProfile = await this.riderProfiles.getById(
+          batch.assignedRiderId,
+        );
         if (riderProfile) {
           this.notificationService.notify(
             riderProfile.profileId,
@@ -85,7 +91,7 @@ export class RouteService {
       }
 
       for (const orderId of [...new Set(stops.map((stop) => stop.orderId))]) {
-        const order = this.store.getOrder(orderId);
+        const order = await this.orders.getById(orderId);
         if (!order) {
           continue;
         }
@@ -109,21 +115,19 @@ export class RouteService {
     }
   }
 
-  riderToday(user: Profile) {
-    const rider = this.store.getRiderByProfileId(user.id);
+  async riderToday(user: Profile) {
+    const rider = await this.riderProfiles.getByProfileId(user.id);
     if (!rider) {
       throw new NotFoundException('Rider profile not found');
     }
 
     const today = new Date().toISOString().slice(0, 10);
-    const batches = this.store
-      .listBatches()
-      .filter((batch) => batch.assignedRiderId === rider.id && batch.batchDate === today);
+    const batches = await this.batches.listForRider(rider.id, today);
+    const allStops = await this.stops.list();
 
     return batches.map((batch) => ({
       ...batch,
-      stops: this.store
-        .listStops()
+      stops: allStops
         .filter((stop) => stop.batchId === batch.id)
         .sort((a, b) => (a.routeSequenceIndex ?? 999) - (b.routeSequenceIndex ?? 999)),
     }));

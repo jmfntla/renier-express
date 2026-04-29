@@ -11,6 +11,10 @@ import { ProfileRepository } from './profile.repository';
 import { InMemoryProfileRepository } from './profile.repository.memory';
 import { StopRepository } from './stop.repository';
 import { InMemoryStopRepository } from './stop.repository.memory';
+import { BatchRepository } from './batch.repository';
+import { InMemoryBatchRepository } from './batch.repository.memory';
+import { RiderProfileRepository } from './rider-profile.repository';
+import { InMemoryRiderProfileRepository } from './rider-profile.repository.memory';
 
 export const inMemoryAddressRepositoryProvider: Provider = {
   provide: AddressRepository,
@@ -40,4 +44,14 @@ export const inMemoryProfileRepositoryProvider: Provider = {
 export const inMemoryStopRepositoryProvider: Provider = {
   provide: StopRepository,
   useClass: InMemoryStopRepository,
+};
+
+export const inMemoryBatchRepositoryProvider: Provider = {
+  provide: BatchRepository,
+  useClass: InMemoryBatchRepository,
+};
+
+export const inMemoryRiderProfileRepositoryProvider: Provider = {
+  provide: RiderProfileRepository,
+  useClass: InMemoryRiderProfileRepository,
 };

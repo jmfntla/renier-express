@@ -7,8 +7,13 @@ import { execFileSync } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import { BatchRepository } from '../../repositories/batch.repository';
+import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
+import { OrderRepository } from '../../repositories/order.repository';
+import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
-import { Batch, Stop } from '../../store/types';
+import { Batch, OrderStatus, Stop } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { GenerateBatchesDto } from './dto/generate-batches.dto';
 import { UpdateBatchDto } from './dto/update-batch.dto';
@@ -22,15 +27,33 @@ interface ClusterOutput {
 export class BatchService {
   constructor(
     private readonly store: AppStore,
+    private readonly batches: BatchRepository,
+    private readonly orders: OrderRepository,
+    private readonly stops: StopRepository,
+    private readonly history: OrderStatusHistoryRepository,
+    private readonly riderProfiles: RiderProfileRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
-  private notifyAssignedRider(batch: Batch): void {
+  private async transitionOrder(
+    orderId: string,
+    toStatus: OrderStatus,
+  ): Promise<void> {
+    const order = await this.orders.getById(orderId);
+    if (!order) {
+      return;
+    }
+    const fromStatus = order.currentStatus;
+    await this.orders.update(orderId, { currentStatus: toStatus });
+    await this.history.create({ orderId, fromStatus, toStatus });
+  }
+
+  private async notifyAssignedRider(batch: Batch): Promise<void> {
     if (!batch.assignedRiderId) {
       return;
     }
 
-    const riderProfile = this.store.getRiderProfile(batch.assignedRiderId);
+    const riderProfile = await this.riderProfiles.getById(batch.assignedRiderId);
     if (!riderProfile) {
       return;
     }
@@ -44,12 +67,16 @@ export class BatchService {
     );
   }
 
-  private notifyBatchConfirmed(batch: Batch): void {
-    const stops = this.store.listStops().filter((stop) => stop.batchId === batch.id);
+  private async notifyBatchConfirmed(batch: Batch): Promise<void> {
+    const stops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batch.id,
+    );
     const orderIds = [...new Set(stops.map((stop) => stop.orderId))];
 
     if (batch.assignedRiderId) {
-      const riderProfile = this.store.getRiderProfile(batch.assignedRiderId);
+      const riderProfile = await this.riderProfiles.getById(
+        batch.assignedRiderId,
+      );
       if (riderProfile) {
         this.notificationService.notify(
           riderProfile.profileId,
@@ -62,7 +89,7 @@ export class BatchService {
     }
 
     for (const orderId of orderIds) {
-      const order = this.store.getOrder(orderId);
+      const order = await this.orders.getById(orderId);
       if (!order) {
         continue;
       }
@@ -110,11 +137,12 @@ export class BatchService {
     }
   }
 
-  generate(dto: GenerateBatchesDto) {
+  async generate(dto: GenerateBatchesDto) {
     const date = dto.date.slice(0, 10);
-    const eligibleStops = this.store
-      .listStops()
-      .filter((stop) => stop.scheduledDate === date && !stop.batchId);
+    const allStops = await this.stops.list();
+    const eligibleStops = allStops.filter(
+      (stop) => stop.scheduledDate === date && !stop.batchId,
+    );
 
     const createdBatches: Batch[] = [];
 
@@ -126,7 +154,7 @@ export class BatchService {
 
       const clusterOutput = this.runCluster(hubStops);
       for (const cluster of clusterOutput.clusters) {
-        const batch = this.store.createBatch({
+        const batch = await this.batches.create({
           batchDate: date,
           assignedHub: hub,
           clusterLabel: cluster.cluster_id,
@@ -137,61 +165,62 @@ export class BatchService {
         });
         createdBatches.push(batch);
         for (const stopId of cluster.stop_ids) {
-          const stop = this.store.getStop(stopId);
+          const stop = await this.stops.getById(stopId);
           if (!stop) {
             continue;
           }
-          stop.batchId = batch.id;
-          this.store.saveStop(stop);
-          const order = this.store.getOrder(stop.orderId);
+          await this.stops.update(stop.id, { batchId: batch.id });
+          const order = await this.orders.getById(stop.orderId);
           if (order && order.currentStatus === 'confirmed') {
-            this.store.transitionOrder(order.id, 'batched');
+            await this.transitionOrder(order.id, 'batched');
           }
         }
       }
 
       for (const stopId of clusterOutput.noise) {
-        const stop = this.store.getStop(stopId);
+        const stop = await this.stops.getById(stopId);
         if (stop) {
-          stop.batchId = undefined;
-          this.store.saveStop(stop);
+          await this.stops.update(stop.id, { batchId: null });
         }
       }
     }
 
+    const refreshed = await this.stops.list();
     return {
       date,
       batches: createdBatches,
-      unassignedStops: this.store
-        .listStops()
-        .filter((stop) => stop.scheduledDate === date && !stop.batchId),
+      unassignedStops: refreshed.filter(
+        (stop) => stop.scheduledDate === date && !stop.batchId,
+      ),
     };
   }
 
-  list(date?: string) {
-    return this.store
-      .listBatches()
-      .filter((batch) => !date || batch.batchDate === date.slice(0, 10))
-      .map((batch) => ({
-        ...batch,
-        stops: this.store.listStops().filter((stop) => stop.batchId === batch.id),
-      }));
+  async list(date?: string) {
+    const batches = date
+      ? await this.batches.listForDate(date.slice(0, 10))
+      : await this.batches.list();
+    const allStops = await this.stops.list();
+    return batches.map((batch) => ({
+      ...batch,
+      stops: allStops.filter((stop) => stop.batchId === batch.id),
+    }));
   }
 
-  get(batchId: string) {
-    const batch = this.store.getBatch(batchId);
+  async get(batchId: string) {
+    const batch = await this.batches.getById(batchId);
     if (!batch) {
       throw new NotFoundException('Batch not found');
     }
 
+    const allStops = await this.stops.list();
     return {
       ...batch,
-      stops: this.store.listStops().filter((stop) => stop.batchId === batch.id),
+      stops: allStops.filter((stop) => stop.batchId === batch.id),
     };
   }
 
-  update(batchId: string, dto: UpdateBatchDto) {
-    const batch = this.store.getBatch(batchId);
+  async update(batchId: string, dto: UpdateBatchDto) {
+    const batch = await this.batches.getById(batchId);
     if (!batch) {
       throw new NotFoundException('Batch not found');
     }
@@ -199,28 +228,39 @@ export class BatchService {
     const hadAssignedRiderId = batch.assignedRiderId;
     const wasConfirmed = batch.isConfirmed;
 
+    const patch: {
+      assignedRiderId?: string;
+      isConfirmed?: boolean;
+    } = {};
     if (dto.assignedRiderId) {
-      batch.assignedRiderId = dto.assignedRiderId;
+      patch.assignedRiderId = dto.assignedRiderId;
     }
     if (dto.isConfirmed !== undefined) {
-      batch.isConfirmed = dto.isConfirmed;
-      const stops = this.store.listStops().filter((stop) => stop.batchId === batch.id);
+      patch.isConfirmed = dto.isConfirmed;
+    }
+
+    const savedBatch = await this.batches.update(batch.id, patch);
+
+    if (dto.isConfirmed) {
+      const allStops = await this.stops.list();
+      const stops = allStops.filter((stop) => stop.batchId === batch.id);
       for (const stop of stops) {
-        const order = this.store.getOrder(stop.orderId);
+        const order = await this.orders.getById(stop.orderId);
         if (order && order.currentStatus === 'batched') {
-          this.store.transitionOrder(order.id, 'assigned');
+          await this.transitionOrder(order.id, 'assigned');
         }
       }
     }
 
-    const savedBatch = this.store.saveBatch(batch);
-
-    if (savedBatch.assignedRiderId && savedBatch.assignedRiderId !== hadAssignedRiderId) {
-      this.notifyAssignedRider(savedBatch);
+    if (
+      savedBatch.assignedRiderId &&
+      savedBatch.assignedRiderId !== hadAssignedRiderId
+    ) {
+      await this.notifyAssignedRider(savedBatch);
     }
 
     if (!wasConfirmed && savedBatch.isConfirmed) {
-      this.notifyBatchConfirmed(savedBatch);
+      await this.notifyBatchConfirmed(savedBatch);
     }
 
     return savedBatch;

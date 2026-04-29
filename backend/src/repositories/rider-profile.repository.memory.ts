@@ -1,0 +1,23 @@
+import { Injectable } from '@nestjs/common';
+import { AppStore } from '../store/app.store';
+import { RiderProfile } from '../store/types';
+import { RiderProfileRepository } from './rider-profile.repository';
+
+@Injectable()
+export class InMemoryRiderProfileRepository extends RiderProfileRepository {
+  constructor(private readonly store: AppStore) {
+    super();
+  }
+
+  list(): Promise<RiderProfile[]> {
+    return Promise.resolve(this.store.listRiderProfiles());
+  }
+
+  getById(id: string): Promise<RiderProfile | undefined> {
+    return Promise.resolve(this.store.getRiderProfile(id));
+  }
+
+  getByProfileId(profileId: string): Promise<RiderProfile | undefined> {
+    return Promise.resolve(this.store.getRiderByProfileId(profileId));
+  }
+}

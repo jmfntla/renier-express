@@ -1,14 +1,30 @@
 import { Injectable } from '@nestjs/common';
+import { BatchRepository } from '../../repositories/batch.repository';
+import { OrderRepository } from '../../repositories/order.repository';
+import { ProfileRepository } from '../../repositories/profile.repository';
+import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 
 @Injectable()
 export class AnalyticsService {
-  constructor(private readonly store: AppStore) {}
+  constructor(
+    private readonly store: AppStore,
+    private readonly orders: OrderRepository,
+    private readonly stops: StopRepository,
+    private readonly batches: BatchRepository,
+    private readonly profiles: ProfileRepository,
+    private readonly riderProfiles: RiderProfileRepository,
+  ) {}
 
-  dashboard() {
-    const orders = this.store.listOrders();
-    const stops = this.store.listStops();
-    const batches = this.store.listBatches();
+  async dashboard() {
+    const [orders, stops, batches, allRiders, allProfiles] = await Promise.all([
+      this.orders.list(),
+      this.stops.list(),
+      this.batches.list(),
+      this.riderProfiles.list(),
+      this.profiles.list(),
+    ]);
     const today = new Date().toISOString().slice(0, 10);
     const weeklyDates = Array.from({ length: 7 }, (_, index) => {
       const date = new Date();
@@ -22,6 +38,10 @@ export class AnalyticsService {
         .map((stop) => [stop.orderId, stop] as const),
     );
     const batchById = new Map(batches.map((batch) => [batch.id, batch] as const));
+    const riderById = new Map(allRiders.map((rider) => [rider.id, rider] as const));
+    const profileById = new Map(
+      allProfiles.map((profile) => [profile.id, profile] as const),
+    );
 
     const leaderboard = new Map<
       string,
@@ -39,9 +59,9 @@ export class AnalyticsService {
         continue;
       }
 
-      const riderProfile = this.store.getRiderProfile(batch.assignedRiderId);
+      const riderProfile = riderById.get(batch.assignedRiderId);
       const riderUser = riderProfile
-        ? this.store.getProfile(riderProfile.profileId)
+        ? profileById.get(riderProfile.profileId)
         : undefined;
       if (!riderProfile || !riderUser) {
         continue;

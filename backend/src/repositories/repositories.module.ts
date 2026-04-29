@@ -24,6 +24,12 @@ import { SupabaseStopRepository } from './stop.repository.supabase';
 import { OrderStatusHistoryRepository } from './order-status-history.repository';
 import { InMemoryOrderStatusHistoryRepository } from './order-status-history.repository.memory';
 import { SupabaseOrderStatusHistoryRepository } from './order-status-history.repository.supabase';
+import { BatchRepository } from './batch.repository';
+import { InMemoryBatchRepository } from './batch.repository.memory';
+import { SupabaseBatchRepository } from './batch.repository.supabase';
+import { RiderProfileRepository } from './rider-profile.repository';
+import { InMemoryRiderProfileRepository } from './rider-profile.repository.memory';
+import { SupabaseRiderProfileRepository } from './rider-profile.repository.supabase';
 
 const profileRepositoryProvider: Provider = {
   provide: ProfileRepository,
@@ -116,6 +122,32 @@ const orderStatusHistoryRepositoryProvider: Provider = {
       : new InMemoryOrderStatusHistoryRepository(store),
 };
 
+const batchRepositoryProvider: Provider = {
+  provide: BatchRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseBatchRepository(supabase)
+      : new InMemoryBatchRepository(store),
+};
+
+const riderProfileRepositoryProvider: Provider = {
+  provide: RiderProfileRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseRiderProfileRepository(supabase)
+      : new InMemoryRiderProfileRepository(store),
+};
+
 @Global()
 @Module({
   providers: [
@@ -126,6 +158,8 @@ const orderStatusHistoryRepositoryProvider: Provider = {
     orderRepositoryProvider,
     stopRepositoryProvider,
     orderStatusHistoryRepositoryProvider,
+    batchRepositoryProvider,
+    riderProfileRepositoryProvider,
   ],
   exports: [
     ProfileRepository,
@@ -135,6 +169,8 @@ const orderStatusHistoryRepositoryProvider: Provider = {
     OrderRepository,
     StopRepository,
     OrderStatusHistoryRepository,
+    BatchRepository,
+    RiderProfileRepository,
   ],
 })
 export class RepositoriesModule {}
