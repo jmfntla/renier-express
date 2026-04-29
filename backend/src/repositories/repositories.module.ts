@@ -33,6 +33,9 @@ import { SupabaseRiderProfileRepository } from './rider-profile.repository.supab
 import { ProofOfDeliveryRepository } from './proof-of-delivery.repository';
 import { InMemoryProofOfDeliveryRepository } from './proof-of-delivery.repository.memory';
 import { SupabaseProofOfDeliveryRepository } from './proof-of-delivery.repository.supabase';
+import { AiTrainingDataRepository } from './ai-training-data.repository';
+import { InMemoryAiTrainingDataRepository } from './ai-training-data.repository.memory';
+import { SupabaseAiTrainingDataRepository } from './ai-training-data.repository.supabase';
 
 const profileRepositoryProvider: Provider = {
   provide: ProfileRepository,
@@ -164,6 +167,19 @@ const proofOfDeliveryRepositoryProvider: Provider = {
       : new InMemoryProofOfDeliveryRepository(store),
 };
 
+const aiTrainingDataRepositoryProvider: Provider = {
+  provide: AiTrainingDataRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseAiTrainingDataRepository(supabase)
+      : new InMemoryAiTrainingDataRepository(store),
+};
+
 @Global()
 @Module({
   providers: [
@@ -177,6 +193,7 @@ const proofOfDeliveryRepositoryProvider: Provider = {
     batchRepositoryProvider,
     riderProfileRepositoryProvider,
     proofOfDeliveryRepositoryProvider,
+    aiTrainingDataRepositoryProvider,
   ],
   exports: [
     ProfileRepository,
@@ -189,6 +206,7 @@ const proofOfDeliveryRepositoryProvider: Provider = {
     BatchRepository,
     RiderProfileRepository,
     ProofOfDeliveryRepository,
+    AiTrainingDataRepository,
   ],
 })
 export class RepositoriesModule {}

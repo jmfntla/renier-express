@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
+import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
@@ -24,6 +25,7 @@ export class BookingService {
     private readonly history: OrderStatusHistoryRepository,
     private readonly pods: ProofOfDeliveryRepository,
     private readonly profiles: ProfileRepository,
+    private readonly trainingData: AiTrainingDataRepository,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
   ) {}
@@ -208,7 +210,7 @@ export class BookingService {
       user.id,
       'Booking confirmed',
     );
-    this.store.addAiTrainingData({
+    await this.trainingData.create({
       orderId: order.id,
       bookingDate: order.preferredDeliveryDate,
       bookingCountForDate: await this.orders.countForDeliveryDate(

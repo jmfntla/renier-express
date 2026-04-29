@@ -1,30 +1,32 @@
 import { Injectable } from '@nestjs/common';
+import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
-import { AppStore } from '../../store/app.store';
 
 @Injectable()
 export class AnalyticsService {
   constructor(
-    private readonly store: AppStore,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
     private readonly batches: BatchRepository,
     private readonly profiles: ProfileRepository,
     private readonly riderProfiles: RiderProfileRepository,
+    private readonly trainingData: AiTrainingDataRepository,
   ) {}
 
   async dashboard() {
-    const [orders, stops, batches, allRiders, allProfiles] = await Promise.all([
-      this.orders.list(),
-      this.stops.list(),
-      this.batches.list(),
-      this.riderProfiles.list(),
-      this.profiles.list(),
-    ]);
+    const [orders, stops, batches, allRiders, allProfiles, trainingDataCount] =
+      await Promise.all([
+        this.orders.list(),
+        this.stops.list(),
+        this.batches.list(),
+        this.riderProfiles.list(),
+        this.profiles.list(),
+        this.trainingData.count(),
+      ]);
     const today = new Date().toISOString().slice(0, 10);
     const weeklyDates = Array.from({ length: 7 }, (_, index) => {
       const date = new Date();
@@ -89,7 +91,7 @@ export class AnalyticsService {
       completedOrders,
       inTransitOrders,
       failedOrders,
-      trainingDataCount: this.store.listAiTrainingData().length,
+      trainingDataCount,
       todaysSummary: {
         date: today,
         ordersToday: orders.filter((order) => order.preferredDeliveryDate === today).length,

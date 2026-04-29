@@ -1,13 +1,22 @@
 import { Injectable } from '@nestjs/common';
+import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
+import { OrderRepository } from '../../repositories/order.repository';
 import { AppStore } from '../../store/app.store';
 
 @Injectable()
 export class AiService {
-  constructor(private readonly store: AppStore) {}
+  constructor(
+    private readonly store: AppStore,
+    private readonly orders: OrderRepository,
+    private readonly trainingData: AiTrainingDataRepository,
+  ) {}
 
-  getCapacity(date: string) {
-    const dailyLimit = this.store.getSystemConfig<number>('daily_capacity_limit', 150);
-    const used = this.store.countOrdersForDeliveryDate(date);
+  async getCapacity(date: string) {
+    const dailyLimit = this.store.getSystemConfig<number>(
+      'daily_capacity_limit',
+      150,
+    );
+    const used = await this.orders.countForDeliveryDate(date);
     return {
       date,
       remainingCapacity: Math.max(dailyLimit - used, 0),
@@ -29,8 +38,8 @@ export class AiService {
     };
   }
 
-  getStatus() {
-    const trainingDataCount = this.store.listAiTrainingData().length;
+  async getStatus() {
+    const trainingDataCount = await this.trainingData.count();
     const prophetThreshold = 365;
     const xgboostThreshold = 500;
     const progressPercentage = Math.min(

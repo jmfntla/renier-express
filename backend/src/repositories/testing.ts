@@ -17,6 +17,8 @@ import { RiderProfileRepository } from './rider-profile.repository';
 import { InMemoryRiderProfileRepository } from './rider-profile.repository.memory';
 import { ProofOfDeliveryRepository } from './proof-of-delivery.repository';
 import { InMemoryProofOfDeliveryRepository } from './proof-of-delivery.repository.memory';
+import { AiTrainingDataRepository } from './ai-training-data.repository';
+import { InMemoryAiTrainingDataRepository } from './ai-training-data.repository.memory';
 
 export const inMemoryAddressRepositoryProvider: Provider = {
   provide: AddressRepository,
@@ -61,4 +63,9 @@ export const inMemoryRiderProfileRepositoryProvider: Provider = {
 export const inMemoryProofOfDeliveryRepositoryProvider: Provider = {
   provide: ProofOfDeliveryRepository,
   useClass: InMemoryProofOfDeliveryRepository,
+};
+
+export const inMemoryAiTrainingDataRepositoryProvider: Provider = {
+  provide: AiTrainingDataRepository,
+  useClass: InMemoryAiTrainingDataRepository,
 };

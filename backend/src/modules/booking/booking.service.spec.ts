@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
+  inMemoryAiTrainingDataRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
@@ -21,6 +22,7 @@ describe('BookingService', () => {
       imports: [ConfigModule.forRoot({ isGlobal: true })],
       providers: [
         AppStore,
+        inMemoryAiTrainingDataRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
         inMemoryOrderRepositoryProvider,
         inMemoryOrderStatusHistoryRepositoryProvider,
