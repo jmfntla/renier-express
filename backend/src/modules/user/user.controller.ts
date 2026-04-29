@@ -11,6 +11,11 @@ import { VerifyUserDto } from './dto/verify-user.dto';
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  @Get()
+  members() {
+    return this.userService.members();
+  }
+
   @Get('pending')
   pendingMembers() {
     return this.userService.pendingMembers();

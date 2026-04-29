@@ -23,6 +23,9 @@ type OrderStatus =
   | 'confirmed'
   | 'batched'
   | 'assigned'
+  | 'picked_up'
+  | 'in_transit'
+  | 'arrived_at_hub'
   | 'out_for_delivery';
 
 interface ProfileRow {
@@ -62,22 +65,51 @@ async function main() {
   const member = await getProfile(client, 'member@renierexpress.local');
   const rider = await getRiderProfile(client);
   const hub: HubId = 'makati';
+  await deletePreviousSmokeData(client);
 
-  const order = await insertOrder(client, {
-    referenceCode: `RE-SMOKE-${today.replace(/-/g, '')}-${runToken}`,
+  const statusFlowOrder = await insertOrder(client, {
+    referenceCode: `RE-SMOKE-STATUS-${today.replace(/-/g, '')}-${runToken}`,
     senderId: member.id,
     date: today,
     hub,
+    currentStatus: 'assigned',
+    recipientName: 'Status Flow Recipient',
+    recipientContact: '09170000001',
+    pickupAddress: '123 Quezon Ave, Quezon City',
+    pickupLatitude: 14.6417,
+    pickupLongitude: 121.0342,
+    dropoffAddress: '34 Libertad St, Mandaluyong City',
+    dropoffLatitude: 14.5792,
+    dropoffLongitude: 121.0359,
+    itemDescription: 'Seeded status-flow parcel',
+  });
+
+  const podOrder = await insertOrder(client, {
+    referenceCode: `RE-SMOKE-POD-${today.replace(/-/g, '')}-${runToken}`,
+    senderId: member.id,
+    date: today,
+    hub,
+    currentStatus: 'out_for_delivery',
+    recipientName: 'POD Ready Recipient',
+    recipientContact: '09170000002',
+    pickupAddress: '675 EDSA, Makati City',
+    pickupLatitude: 14.5547,
+    pickupLongitude: 121.0244,
+    dropoffAddress: 'Ayala Center, Makati',
+    dropoffLatitude: 14.5515,
+    dropoffLongitude: 121.025,
+    itemDescription: 'Seeded POD smoke parcel',
   });
 
   const batch = await insertBatch(client, {
     date: today,
     hub,
     riderProfileId: rider.id,
+    stopCount: 4,
   });
 
-  const pickupStop = await insertStop(client, {
-    orderId: order.id,
+  const statusPickupStop = await insertStop(client, {
+    orderId: statusFlowOrder.id,
     batchId: batch.id,
     type: 'pickup',
     sequence: 0,
@@ -88,38 +120,138 @@ async function main() {
     longitude: 121.0342,
     contactName: member.full_name,
     contactNumber: member.contact_number,
-    isCompleted: true,
+    isCompleted: false,
   });
 
-  const deliveryStop = await insertStop(client, {
-    orderId: order.id,
+  const statusDeliveryStop = await insertStop(client, {
+    orderId: statusFlowOrder.id,
     batchId: batch.id,
     type: 'delivery',
     sequence: 1,
     date: today,
     hub,
-    address: 'Ayala Center, Makati',
-    latitude: 14.5515,
-    longitude: 121.025,
-    contactName: 'Smoke Test Recipient',
-    contactNumber: '09171234567',
+    address: '34 Libertad St, Mandaluyong City',
+    latitude: 14.5792,
+    longitude: 121.0359,
+    contactName: 'Status Flow Recipient',
+    contactNumber: '09170000001',
     isCompleted: false,
   });
 
-  await insertHistory(client, order.id, [
+  const podPickupStop = await insertStop(client, {
+    orderId: podOrder.id,
+    batchId: batch.id,
+    type: 'pickup',
+    sequence: 2,
+    date: today,
+    hub,
+    address: '675 EDSA, Makati City',
+    latitude: 14.5547,
+    longitude: 121.0244,
+    contactName: member.full_name,
+    contactNumber: member.contact_number,
+    isCompleted: true,
+  });
+
+  const podDeliveryStop = await insertStop(client, {
+    orderId: podOrder.id,
+    batchId: batch.id,
+    type: 'delivery',
+    sequence: 3,
+    date: today,
+    hub,
+    address: 'Ayala Center, Makati',
+    latitude: 14.5515,
+    longitude: 121.025,
+    contactName: 'POD Ready Recipient',
+    contactNumber: '09170000002',
+    isCompleted: false,
+  });
+
+  await insertHistory(client, statusFlowOrder.id, [
     ['confirmed', 'Booking confirmed for mobile smoke test'],
     ['batched', 'Seeded into smoke-test batch'],
     ['assigned', 'Assigned to seeded rider'],
+  ]);
+
+  await insertHistory(client, podOrder.id, [
+    ['confirmed', 'Booking confirmed for POD smoke test'],
+    ['batched', 'Seeded into smoke-test batch'],
+    ['assigned', 'Assigned to seeded rider'],
+    ['picked_up', 'Seed advanced to pickup completed'],
+    ['in_transit', 'Seed advanced to in transit'],
+    ['arrived_at_hub', 'Seed advanced to hub arrival'],
     ['out_for_delivery', 'Ready for POD smoke test'],
   ]);
 
-  console.log('Active delivery seeded.');
+  console.log('Active rider test data seeded.');
   console.log(`Date: ${today}`);
-  console.log(`Order: ${order.reference_code} (${order.id})`);
   console.log(`Batch: ${batch.id}`);
-  console.log(`Pickup stop: ${pickupStop.id}`);
-  console.log(`Delivery stop: ${deliveryStop.id}`);
-  console.log('Login as rider@renierexpress.local / rider123 to test POD.');
+  console.log(
+    `Status flow order: ${statusFlowOrder.reference_code} (${statusFlowOrder.id})`,
+  );
+  console.log(`  Pickup stop: ${statusPickupStop.id}`);
+  console.log(`  Delivery stop: ${statusDeliveryStop.id}`);
+  console.log(
+    `POD-ready order: ${podOrder.reference_code} (${podOrder.id})`,
+  );
+  console.log(`  Pickup stop: ${podPickupStop.id}`);
+  console.log(`  Delivery stop: ${podDeliveryStop.id}`);
+  console.log(
+    'Login as rider@renierexpress.local / rider123, then tap Continue Delivery.',
+  );
+  console.log(
+    'Expected: first stop opens status-flow execution, and a second stop is already ready for POD.',
+  );
+}
+
+async function deletePreviousSmokeData(client: SupabaseClient) {
+  const { data: smokeOrders, error } = await client
+    .from('orders')
+    .select('id,reference_code')
+    .like('reference_code', 'RE-SMOKE-%')
+    .returns<OrderRow[]>();
+  if (error) throw error;
+  if (!smokeOrders || smokeOrders.length == 0) {
+    return;
+  }
+
+  const orderIds = smokeOrders.map((order) => order.id);
+  const { data: smokeStops, error: stopError } = await client
+    .from('stops')
+    .select('batch_id')
+    .in('order_id', orderIds)
+    .returns<Array<{ batch_id: string | null }>>();
+  if (stopError) throw stopError;
+
+  const batchIds = Array.from(
+    new Set(
+      (smokeStops ?? [])
+        .map((stop) => stop.batch_id)
+        .filter((batchId): batchId is string => batchId != null),
+    ),
+  );
+
+  const deleteOps = [
+    client.from('order_status_history').delete().in('order_id', orderIds),
+    client.from('proof_of_delivery').delete().in('order_id', orderIds),
+    client.from('ai_training_data').delete().in('order_id', orderIds),
+    client.from('stops').delete().in('order_id', orderIds),
+    client.from('orders').delete().in('id', orderIds),
+  ];
+
+  for (const op of deleteOps) {
+    const { error: deleteError } = await op;
+    if (deleteError) throw deleteError;
+  }
+
+  if (batchIds.length > 0) {
+    const { error: batchDeleteError } = await client
+      .from('batches')
+      .delete()
+      .in('id', batchIds);
+    if (batchDeleteError) throw batchDeleteError;
+  }
 }
 
 async function getProfile(client: SupabaseClient, email: string) {
@@ -157,6 +289,16 @@ async function insertOrder(
     senderId: string;
     date: string;
     hub: HubId;
+    currentStatus: OrderStatus;
+    recipientName: string;
+    recipientContact: string;
+    pickupAddress: string;
+    pickupLatitude: number;
+    pickupLongitude: number;
+    dropoffAddress: string;
+    dropoffLatitude: number;
+    dropoffLongitude: number;
+    itemDescription: string;
   },
 ) {
   const { data, error } = await client
@@ -164,20 +306,20 @@ async function insertOrder(
     .insert({
       reference_code: input.referenceCode,
       sender_id: input.senderId,
-      recipient_name: 'Smoke Test Recipient',
-      recipient_contact: '09171234567',
-      pickup_address: '123 Quezon Ave, Quezon City',
-      pickup_latitude: 14.6417,
-      pickup_longitude: 121.0342,
-      dropoff_address: 'Ayala Center, Makati',
-      dropoff_latitude: 14.5515,
-      dropoff_longitude: 121.025,
+      recipient_name: input.recipientName,
+      recipient_contact: input.recipientContact,
+      pickup_address: input.pickupAddress,
+      pickup_latitude: input.pickupLatitude,
+      pickup_longitude: input.pickupLongitude,
+      dropoff_address: input.dropoffAddress,
+      dropoff_latitude: input.dropoffLatitude,
+      dropoff_longitude: input.dropoffLongitude,
       preferred_pickup_date: input.date,
       preferred_delivery_date: input.date,
       time_window_preference: 'morning',
-      item_description: 'Seeded smoke-test parcel',
+      item_description: input.itemDescription,
       assigned_hub: input.hub,
-      current_status: 'out_for_delivery',
+      current_status: input.currentStatus,
       failed_attempt_count: 0,
     })
     .select('id,reference_code')
@@ -188,7 +330,7 @@ async function insertOrder(
 
 async function insertBatch(
   client: SupabaseClient,
-  input: { date: string; hub: HubId; riderProfileId: string },
+  input: { date: string; hub: HubId; riderProfileId: string; stopCount: number },
 ) {
   const { data, error } = await client
     .from('batches')
@@ -200,7 +342,7 @@ async function insertBatch(
       is_manually_created: true,
       is_confirmed: true,
       is_route_optimized: true,
-      stop_count: 2,
+      stop_count: input.stopCount,
     })
     .select('id')
     .single<BatchRow>();

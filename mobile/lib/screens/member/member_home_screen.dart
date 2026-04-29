@@ -50,7 +50,9 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
   Future<void> _refresh({bool silent = false}) async {
     final future = _loadBookings();
     if (mounted) {
-      setState(() => _bookingsFuture = future);
+      setState(() {
+        _bookingsFuture = future;
+      });
     }
     await future;
   }
@@ -71,25 +73,15 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
   }
 
   Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppConfirmationDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign out'),
-        content: const Text('Do you want to sign out of the member app?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Sign Out'),
-          ),
-        ],
-      ),
+      title: 'Sign out',
+      message: 'Do you want to sign out of the member app?',
+      confirmLabel: 'Sign Out',
+      destructive: true,
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       ref.read(sessionProvider.notifier).logout();
     }
   }
@@ -114,6 +106,8 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
         onTap: (index) {
           if (index == 2) {
             _openNotifications();
+          } else if (index == 1) {
+            context.push('/member/orders');
           } else if (index == 3) {
             _logout();
           }

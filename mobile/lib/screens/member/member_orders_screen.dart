@@ -1,0 +1,291 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../config/design_tokens.dart';
+import '../../models/app_models.dart';
+import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
+
+class MemberOrdersScreen extends ConsumerStatefulWidget {
+  const MemberOrdersScreen({super.key});
+
+  @override
+  ConsumerState<MemberOrdersScreen> createState() => _MemberOrdersScreenState();
+}
+
+class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
+  late Future<List<BookingSummary>> _ordersFuture;
+  String _filter = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _ordersFuture = _load();
+  }
+
+  Future<List<BookingSummary>> _load() {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return Future.error('You need to sign in again.');
+    }
+    return ref.read(backendRepositoryProvider).memberBookings(token);
+  }
+
+  Future<void> _refresh() async {
+    final future = _load();
+    setState(() {
+      _ordersFuture = future;
+    });
+    await future;
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Sign out',
+      message: 'Do you want to sign out of the member app?',
+      confirmLabel: 'Sign Out',
+      destructive: true,
+    );
+
+    if (confirmed && mounted) {
+      ref.read(sessionProvider.notifier).logout();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShell(
+      bottomNavigationBar: AppNavBar(
+        currentIndex: 1,
+        items: const [
+          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
+          AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
+          AppNavItem(
+            icon: Icons.notifications_none_rounded,
+            label: 'Notifications',
+          ),
+          AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+        ],
+        onTap: (index) {
+          if (index == 0) {
+            context.go('/member');
+          } else if (index == 2) {
+            context.push('/member/notifications');
+          } else if (index == 3) {
+            _logout();
+          }
+        },
+      ),
+      child: FutureBuilder<List<BookingSummary>>(
+        future: _ordersFuture,
+        builder: (context, snapshot) {
+          final orders = _filtered(snapshot.data ?? const []);
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                CenteredTitleBar(
+                  title: 'Order History',
+                  trailing: IconButton(
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.search_rounded, size: 20),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _FilterRow(
+                        selected: _filter,
+                        onSelected: (value) => setState(() => _filter = value),
+                      ),
+                      const SizedBox(height: 18),
+                      if (snapshot.connectionState == ConnectionState.waiting)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (snapshot.hasError)
+                        EmptyStateCard(
+                          icon: Icons.error_outline_rounded,
+                          title: 'Unable to load orders',
+                          message: '${snapshot.error}',
+                        )
+                      else if (orders.isEmpty)
+                        const EmptyStateCard(
+                          icon: Icons.inventory_2_outlined,
+                          title: 'No orders found',
+                          message:
+                              'Bookings that match this filter appear here.',
+                        )
+                      else
+                        ...orders.map(
+                          (order) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _OrderHistoryCard(
+                              order: order,
+                              onTap: () =>
+                                  context.push('/member/bookings/${order.id}'),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  List<BookingSummary> _filtered(List<BookingSummary> orders) {
+    return orders.where((order) {
+      final status = order.status;
+      switch (_filter) {
+        case 'active':
+          return !['delivered', 'cancelled', 'failed_attempt'].contains(status);
+        case 'delivered':
+          return status == 'delivered';
+        case 'cancelled':
+          return status == 'cancelled';
+        default:
+          return true;
+      }
+    }).toList();
+  }
+}
+
+class _FilterRow extends StatelessWidget {
+  const _FilterRow({required this.selected, required this.onSelected});
+
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final item in const [
+          ('all', 'All'),
+          ('active', 'Active'),
+          ('delivered', 'Delivered'),
+          ('cancelled', 'Cancelled'),
+        ])
+          ChoiceChip(
+            label: Text(item.$2),
+            selected: selected == item.$1,
+            onSelected: (_) => onSelected(item.$1),
+          ),
+      ],
+    );
+  }
+}
+
+class _OrderHistoryCard extends StatelessWidget {
+  const _OrderHistoryCard({required this.order, required this.onTap});
+
+  final BookingSummary order;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = DateTime.tryParse(order.deliveryDate);
+    final dateLabel = date == null
+        ? order.deliveryDate
+        : DateFormat('MMM d').format(date.toLocal());
+    final delivered = order.status == 'delivered';
+    final cancelled = order.status == 'cancelled';
+    final pillColor = delivered
+        ? AppColors.teal
+        : cancelled
+        ? AppColors.textTertiary
+        : AppColors.amber;
+    final pillBg = delivered
+        ? AppColors.tealTint
+        : cancelled
+        ? AppColors.surfaceAlt
+        : AppColors.amberTint;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: SurfaceCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    order.referenceCode,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                ),
+                InfoPill(
+                  label: formatStatusLabel(order.status),
+                  backgroundColor: pillBg,
+                  foregroundColor: pillColor,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              order.recipientName,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(
+                  Icons.map_outlined,
+                  size: 16,
+                  color: AppColors.textTertiary,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Delivery date',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 15,
+                  color: AppColors.textTertiary,
+                ),
+                const SizedBox(width: 7),
+                Text(dateLabel, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+            if (!delivered && !cancelled) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: onTap,
+                  style: TextButton.styleFrom(
+                    backgroundColor: AppColors.tealTint,
+                    foregroundColor: AppColors.teal,
+                  ),
+                  child: const Text('Track Order ->'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

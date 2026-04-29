@@ -81,7 +81,7 @@ export class StatusService {
     return labels[status];
   }
 
-  async update(orderId: string, actor: Profile, dto: UpdateStatusDto) {
+  async update(orderId: string, actor: Profile, dto: UpdateStatusDto): Promise<import('../../store/types').Order> {
     const order = await this.orders.getById(orderId);
     if (!order) {
       throw new NotFoundException('Order not found');
@@ -154,6 +154,14 @@ export class StatusService {
           true,
         );
       }
+    }
+
+    // Auto-chain: picked_up automatically advances to in_transit
+    if (updatedOrder.currentStatus === 'picked_up') {
+      return this.update(orderId, actor, {
+        toStatus: 'in_transit' as OrderStatus,
+        remarks: 'Auto-advanced from picked up',
+      });
     }
 
     return updatedOrder;

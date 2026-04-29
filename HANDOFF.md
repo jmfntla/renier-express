@@ -1,243 +1,120 @@
-# Handoff - Section C: Uploads, Maps, Rider POD Smoke
+# Handoff - Renier Express 50% Demo Stabilization
 
-**Last session:** 2026-04-29
-**Branch:** `main`
-**Working directory:** dirty; current local changes are intentional and not
-committed.
+**Last updated:** 2026-04-30  
+**Branch:** `main`  
+**Working directory:** dirty; current local changes are intentional and not committed.
 
-This handoff replaces the older stale Section C handoff. The repo has moved
-past "wire-up pending"; the current problem is that live/mobile rider POD smoke
-testing exposed UX and submission failures.
+This handoff is the short operational summary. For item-by-item 50% plan state,
+use `50-PERCENT-HANDOFF.md` and `50-PERCENT-PLAN.md`.
 
 ---
 
-## Current Local Changes Not Yet Committed
+## Latest Live State
 
-- `backend/src/main.ts`
-  - Added global Swagger bearer security requirements so Swagger auth applies
-    to protected endpoints after clicking Authorize.
-- `backend/src/modules/upload/upload.controller.ts`
-  - Added Swagger multipart metadata for `POST /upload/image` and
-    `POST /upload/signature`.
-  - Swagger now renders `bucket`, `orderId`, `stopId`, and file picker fields
-    instead of a JSON body.
-- `mobile/web/index.html`
-  - Added Google Maps JS bootstrap for Flutter web.
-  - Loader reads `GOOGLE_MAPS_API_KEY` from Flutter's bundled `.env` asset and
-    loads Maps JavaScript API with `libraries=places` before Flutter boots.
-- `backend/scripts/seed-active-delivery.ts`
-  - New dev seed helper that creates a ready-to-test active delivery for the
-    seeded rider.
-- `backend/package.json`
-  - Added `npm run seed:active-delivery`.
-
-Validation run after these changes:
-
-```powershell
-cd backend
-npm run build
-
-cd ../mobile
-flutter analyze
-flutter test
-```
-
-Results: backend build passed; mobile analyze and widget test passed.
+- Rider POD submission has been confirmed successful by the user after the
+  retry/schema fixes.
+- Supabase `proof_of_delivery` was out of sync with repo schema. The code now
+  supports both legacy `photo_url` / `signature_url` and current
+  `photo_path` / `signature_path`.
+- Durable SQL patch exists at:
+  `backend/supabase/patches/2026-04-30-proof-of-delivery-path-columns.sql`.
+- New order/history/detail surfaces were added for member, admin, and rider.
+- Admin Manage is now a shared tabbed workspace for:
+  - Batches
+  - Members
+  - Riders
+  - Orders
+- Admin Orders now has search + status/date filtering equivalent in spirit to
+  the member order-history filters.
+- Recent UI polish addressed:
+  - misaligned confirmation dialog Cancel buttons
+  - login button `->` text
+  - booking detail card width/layout
+  - admin dashboard stat-card bottom overflow
+  - completed booking POD thumbnail display
+  - Profile/Settings nav behavior on newly added order/history screens
 
 ---
 
-## Live Test Status From User
+## Important Recent Files
 
-Completed/confirmed:
+Backend:
 
-- Supabase private buckets exist:
-  - `dcph-ids`
-  - `item-photos`
-  - `pod-photos`
-  - `signatures`
-- Backend live Swagger smoke was partially exercised.
-- Swagger auth confusion was resolved: Swagger bearer auth should receive only
-  the raw `accessToken`, not `Bearer <token>`.
-- Swagger upload form issue was addressed with multipart OpenAPI decorators.
-- Android emulator was found/started as `emulator-5554`.
-- Google Maps key is present in env files.
-- Active rider delivery seeding was made easier through
-  `npm run seed:active-delivery`.
-
-Failed smoke result:
-
-- Rider POD test failed on mobile.
-- UX issue: when a rider taps **Continue Delivery**, the app should navigate
-  directly to the order/stop currently being delivered from the active batch,
-  not leave the rider to hunt through the batch/stops list.
-- Functional issue: submitting POD currently appears to do nothing. User saw no
-  visible confirmation, no status change, no UI refresh, and no clear error.
-
-Treat the failed POD smoke as the highest-priority next task.
-
----
-
-## Immediate Next Engineering Work
-
-1. **Fix rider "Continue Delivery" navigation.**
-   - Expected behavior: from rider home, Continue Delivery should open the
-     current active delivery stop/order directly.
-   - The active target should be selected from today's assigned rider batches,
-     preferring a delivery stop whose order is `out_for_delivery`.
-   - If no `out_for_delivery` stop exists, fall back to the next actionable
-     incomplete stop.
-   - Avoid making the rider browse batch/stops manually during the active
-     delivery workflow.
-
-2. **Promote POD from modal to a dedicated screen.**
-   - Existing modal flow lives in
-     `mobile/lib/screens/rider/rider_route_screen.dart`.
-   - Handoff target from prior plan remains valid:
-     `mobile/lib/screens/rider/delivery_pod_screen.dart`.
-   - The dedicated screen should show order/recipient/address context, photo
-     capture, signature capture, payment status, remarks, and a clear submit
-     button.
-
-3. **Make POD submission observable and debuggable.**
-   - On submit, show loading state.
-   - On upload failure, show the backend/client error message.
-   - On POD success, show confirmation and navigate/refresh to show delivered
-     state.
-   - Confirm the backend call sequence is:
-     1. `POST /upload/image` -> `pod-photos`
-     2. `POST /upload/signature` -> `signatures`
-     3. `POST /orders/:id/pod`
-   - Verify Supabase Storage object creation and `orders.current_status`
-     transition to `delivered`.
-
-4. **Add focused logging or temporary diagnostics if needed.**
-   - Mobile errors may currently be swallowed by modal lifecycle or hidden
-     behind a SnackBar that is not visible after navigation/pop.
-   - Check `ApiClient.postMultipart`, `UploadService`, and
-     `BackendRepository.submitPod` response/error handling.
-
----
-
-## How To Seed An Active Delivery Now
-
-Prerequisite: backend `.env` points at Supabase and uses
-`USE_IN_MEMORY_STORE=false`.
-
-From `backend/`:
-
-```powershell
-npm run seed:supabase
-npm run seed:active-delivery
-npm run start:dev
-```
-
-Then log into mobile as:
-
-```text
-rider@renierexpress.local
-rider123
-```
-
-The seed helper creates:
-
-- a new order for today's date
-- a two-stop batch assigned to the seeded rider
-- an already completed pickup stop
-- an incomplete delivery stop
-- order status `out_for_delivery`
-
-This should make the rider POD path testable immediately.
-
-Important: the agent did not run `seed:active-delivery` because it writes to the
-user's Supabase project.
-
----
-
-## Maps/Address Picker Notes
-
-For Android emulator smoke:
-
-```env
-API_ANDROID_EMULATOR_BASE_URL=http://10.0.2.2:3000
-GOOGLE_MAPS_API_KEY=<real key>
-```
-
-Required Google products for Android testing:
-
-- Maps SDK for Android
-- Places API
-- Geocoding API
-
-For Chrome/web testing also enable:
-
-- Maps JavaScript API
-
-If Places autocomplete still fails on web, test on Android emulator/device.
-The current `GooglePlacesService` calls Google REST endpoints from Dart; browser
-CORS may still limit web usage even when map rendering works.
-
----
-
-## Known Commands
-
-Start backend:
-
-```powershell
-cd backend
-npm run start:dev
-```
-
-Launch emulator if VS Code does not list it:
-
-```powershell
-cd mobile
-flutter emulators --launch renier_api_36
-flutter devices
-flutter run -d emulator-5554
-```
-
-Verification gauntlet:
-
-```powershell
-cd backend
-npm test -- --runInBand
-npm run test:e2e -- --runInBand
-npm run build
-
-cd ../mobile
-flutter analyze
-flutter test
-```
-
----
-
-## Files To Inspect First Next Session
-
-- `mobile/lib/screens/rider/rider_home_screen.dart`
-  - likely place for Continue Delivery routing.
-- `mobile/lib/screens/rider/rider_route_screen.dart`
-  - current modal action/POD flow.
-- `mobile/lib/services/backend_repository.dart`
-  - status update and POD submit API calls.
-- `mobile/lib/services/upload_service.dart`
-  - image/signature multipart upload wrapper.
-- `mobile/lib/services/api_client.dart`
-  - multipart and error handling.
 - `backend/src/modules/pod/pod.service.ts`
-  - expected POD completion behavior.
+- `backend/src/repositories/proof-of-delivery.repository.supabase.ts`
+- `backend/src/modules/booking/booking.service.ts`
+- `backend/src/modules/booking/booking.module.ts`
 - `backend/src/modules/upload/upload.service.ts`
-  - upload validation and signed URL creation.
-- `backend/scripts/seed-active-delivery.ts`
-  - active delivery smoke data setup.
+- `backend/src/modules/rider/rider.controller.ts`
+- `backend/src/modules/rider/rider.service.ts`
+- `backend/src/modules/user/user.controller.ts`
+- `backend/src/modules/user/user.service.ts`
+- `backend/src/modules/batch/batch.service.ts`
+- `backend/supabase/patches/2026-04-30-proof-of-delivery-path-columns.sql`
+
+Mobile:
+
+- `mobile/lib/app.dart`
+- `mobile/lib/widgets/app_ui.dart`
+- `mobile/lib/models/app_models.dart`
+- `mobile/lib/services/api_client.dart`
+- `mobile/lib/services/backend_repository.dart`
+- `mobile/lib/screens/member/booking_detail_screen.dart`
+- `mobile/lib/screens/member/member_orders_screen.dart`
+- `mobile/lib/screens/admin/admin_home_screen.dart`
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
+- `mobile/lib/screens/rider/rider_delivery_history_screen.dart`
+- `mobile/lib/screens/rider/delivery_pod_screen.dart`
+- `mobile/lib/screens/auth/login_screen.dart`
 
 ---
 
-## Important Product Expectation
+## Verification Recently Run
 
-Rider execution should behave like an operational workflow, not a batch browser:
+```powershell
+cd backend
+npm run build
 
-- Continue Delivery opens the current delivery task.
-- POD submission gives clear progress and success/failure feedback.
-- After successful POD, the rider sees the stop/order as delivered without
-  needing to manually refresh or backtrack.
+cd ../mobile
+flutter analyze
+```
 
+Both passed in the latest checks for the admin Manage update.
+
+---
+
+## What To Test Next On Emulator
+
+1. Rider:
+   - Log in as `rider@renierexpress.local`.
+   - Complete an active POD.
+   - Open History from bottom nav.
+   - Tap completed delivery and confirm detail page shows POD thumbnail.
+
+2. Member:
+   - Log in as member.
+   - Open Orders from bottom nav.
+   - Tap active and delivered orders.
+   - Confirm booking detail cards are full-width and no layout overflow appears.
+
+3. Admin:
+   - Log in as admin.
+   - Confirm dashboard stat cards no longer show bottom overflow.
+   - Open Manage from bottom nav.
+   - Switch across Batches, Members, Riders, and Orders.
+   - Confirm search/filter controls work on each tab.
+   - Tap an order and confirm details render.
+
+4. Cross-role nav:
+   - On Member Orders, Admin Orders, and Rider History screens, tap the
+     Profile/Settings bottom-nav item and confirm the sign-out dialog appears
+     with aligned full-width buttons.
+
+---
+
+## Still Important
+
+- Run the full `50-PERCENT-PLAN.md` verification gauntlet before defense.
+- The new refresh behavior is polling/return-refresh, not true Supabase realtime.
+- `backend/python/optimize.py` requires Python deps from
+  `backend/python/requirements.txt` in the runtime used by NestJS subprocesses.

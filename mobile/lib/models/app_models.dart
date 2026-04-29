@@ -96,6 +96,11 @@ class BookingSummary {
     required this.pickupDate,
     required this.deliveryDate,
     required this.status,
+    this.senderName,
+    this.pickupAddress,
+    this.dropoffAddress,
+    this.batchId,
+    this.assignedHub,
   });
 
   factory BookingSummary.fromJson(Map<String, dynamic> json) {
@@ -106,6 +111,11 @@ class BookingSummary {
       pickupDate: json['preferredPickupDate'] as String,
       deliveryDate: json['preferredDeliveryDate'] as String,
       status: json['currentStatus'] as String,
+      senderName: json['senderName'] as String?,
+      pickupAddress: json['pickupAddress'] as String?,
+      dropoffAddress: json['dropoffAddress'] as String?,
+      batchId: json['batchId'] as String?,
+      assignedHub: json['assignedHub'] as String?,
     );
   }
 
@@ -115,6 +125,11 @@ class BookingSummary {
   final String pickupDate;
   final String deliveryDate;
   final String status;
+  final String? senderName;
+  final String? pickupAddress;
+  final String? dropoffAddress;
+  final String? batchId;
+  final String? assignedHub;
 }
 
 class BookingHistoryEntry {
@@ -151,6 +166,8 @@ class PodSummary {
     required this.paymentStatus,
     required this.capturedAt,
     this.remarks,
+    this.photoUrl,
+    this.signatureUrl,
   });
 
   factory PodSummary.fromJson(Map<String, dynamic> json) {
@@ -161,6 +178,8 @@ class PodSummary {
       paymentStatus: json['paymentStatus'] as String? ?? '',
       capturedAt: json['capturedAt'] as String? ?? '',
       remarks: json['remarks'] as String?,
+      photoUrl: json['photoUrl'] as String?,
+      signatureUrl: json['signatureUrl'] as String?,
     );
   }
 
@@ -170,6 +189,8 @@ class PodSummary {
   final String paymentStatus;
   final String capturedAt;
   final String? remarks;
+  final String? photoUrl;
+  final String? signatureUrl;
 }
 
 class BookingDetail {
@@ -177,17 +198,28 @@ class BookingDetail {
     required this.id,
     required this.referenceCode,
     required this.recipientName,
+    required this.recipientContact,
     required this.pickupAddress,
+    required this.pickupLatitude,
+    required this.pickupLongitude,
     required this.dropoffAddress,
+    required this.dropoffLatitude,
+    required this.dropoffLongitude,
     required this.pickupDate,
     required this.deliveryDate,
     required this.status,
     required this.itemDescription,
     required this.history,
+    this.timeWindowPreference,
     this.pickupStopId,
     this.deliveryStopId,
     this.paymentStatus,
     this.pod,
+    this.assignedRiderId,
+    this.pickupContactName,
+    this.pickupContactNumber,
+    this.deliveryContactName,
+    this.deliveryContactNumber,
   });
 
   factory BookingDetail.fromJson(Map<String, dynamic> json) {
@@ -195,16 +227,34 @@ class BookingDetail {
       id: json['id'] as String,
       referenceCode: json['referenceCode'] as String? ?? '',
       recipientName: json['recipientName'] as String? ?? '',
+      recipientContact: json['recipientContact'] as String? ?? '',
       pickupAddress: json['pickupAddress'] as String? ?? '',
+      pickupLatitude: (json['pickupLatitude'] as num?)?.toDouble() ?? 0,
+      pickupLongitude: (json['pickupLongitude'] as num?)?.toDouble() ?? 0,
       dropoffAddress: json['dropoffAddress'] as String? ?? '',
+      dropoffLatitude: (json['dropoffLatitude'] as num?)?.toDouble() ?? 0,
+      dropoffLongitude: (json['dropoffLongitude'] as num?)?.toDouble() ?? 0,
       pickupDate: json['preferredPickupDate'] as String? ?? '',
       deliveryDate: json['preferredDeliveryDate'] as String? ?? '',
       status: json['currentStatus'] as String? ?? '',
       itemDescription: json['itemDescription'] as String? ?? '',
+      timeWindowPreference: json['timeWindowPreference'] as String?,
       pickupStopId:
           (json['pickupStop'] as Map<String, dynamic>?)?['id'] as String?,
       deliveryStopId:
           (json['deliveryStop'] as Map<String, dynamic>?)?['id'] as String?,
+      pickupContactName:
+          (json['pickupStop'] as Map<String, dynamic>?)?['contactName']
+              as String?,
+      pickupContactNumber:
+          (json['pickupStop'] as Map<String, dynamic>?)?['contactNumber']
+              as String?,
+      deliveryContactName:
+          (json['deliveryStop'] as Map<String, dynamic>?)?['contactName']
+              as String?,
+      deliveryContactNumber:
+          (json['deliveryStop'] as Map<String, dynamic>?)?['contactNumber']
+              as String?,
       paymentStatus: json['paymentStatus'] as String?,
       history: ((json['history'] as List<dynamic>?) ?? const [])
           .map(
@@ -215,23 +265,70 @@ class BookingDetail {
       pod: json['pod'] is Map<String, dynamic>
           ? PodSummary.fromJson(json['pod'] as Map<String, dynamic>)
           : null,
+      assignedRiderId: json['assignedRiderId'] as String?,
     );
   }
 
   final String id;
   final String referenceCode;
   final String recipientName;
+  final String recipientContact;
   final String pickupAddress;
+  final double pickupLatitude;
+  final double pickupLongitude;
   final String dropoffAddress;
+  final double dropoffLatitude;
+  final double dropoffLongitude;
   final String pickupDate;
   final String deliveryDate;
   final String status;
   final String itemDescription;
+  final String? timeWindowPreference;
   final String? pickupStopId;
   final String? deliveryStopId;
   final String? paymentStatus;
   final List<BookingHistoryEntry> history;
   final PodSummary? pod;
+  final String? assignedRiderId;
+  final String? pickupContactName;
+  final String? pickupContactNumber;
+  final String? deliveryContactName;
+  final String? deliveryContactNumber;
+}
+
+class RiderLocationSnapshot {
+  const RiderLocationSnapshot({
+    required this.id,
+    required this.riderId,
+    required this.latitude,
+    required this.longitude,
+    required this.recordedAt,
+    this.accuracy,
+    this.heading,
+    this.speed,
+  });
+
+  factory RiderLocationSnapshot.fromJson(Map<String, dynamic> json) {
+    return RiderLocationSnapshot(
+      id: json['id'] as String? ?? '',
+      riderId: json['riderId'] as String? ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      recordedAt: json['recordedAt'] as String? ?? '',
+      accuracy: (json['accuracy'] as num?)?.toDouble(),
+      heading: (json['heading'] as num?)?.toDouble(),
+      speed: (json['speed'] as num?)?.toDouble(),
+    );
+  }
+
+  final String id;
+  final String riderId;
+  final double latitude;
+  final double longitude;
+  final String recordedAt;
+  final double? accuracy;
+  final double? heading;
+  final double? speed;
 }
 
 class PendingMember {
@@ -264,23 +361,28 @@ class BatchSummary {
     required this.stopCount,
     required this.status,
     required this.batchDate,
+    this.assignedRiderName,
+    this.totalDistanceKm,
+    this.estimatedDurationHours,
   });
 
   factory BatchSummary.fromJson(Map<String, dynamic> json) {
-    final isConfirmed = json['isConfirmed'] as bool? ?? false;
-    final isRouteOptimized = json['isRouteOptimized'] as bool? ?? false;
-    final status = isRouteOptimized
-        ? 'Optimized'
-        : isConfirmed
-        ? 'Confirmed'
-        : 'Generated';
-
     return BatchSummary(
       id: json['id'] as String,
       hub: json['assignedHub'] as String,
-      stopCount: json['stopCount'] as int? ?? 0,
-      status: status,
+      stopCount:
+          json['deliveryCount'] as int? ?? json['stopCount'] as int? ?? 0,
+      status:
+          json['statusLabel'] as String? ??
+          _batchStatusFromFlags(
+            isConfirmed: json['isConfirmed'] as bool? ?? false,
+            isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
+          ),
       batchDate: json['batchDate'] as String,
+      assignedRiderName: json['assignedRiderName'] as String?,
+      totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
+      estimatedDurationHours: (json['estimatedDurationHours'] as num?)
+          ?.toDouble(),
     );
   }
 
@@ -289,6 +391,132 @@ class BatchSummary {
   final int stopCount;
   final String status;
   final String batchDate;
+  final String? assignedRiderName;
+  final double? totalDistanceKm;
+  final double? estimatedDurationHours;
+}
+
+class BatchGenerationResult {
+  const BatchGenerationResult({
+    required this.date,
+    required this.batches,
+    required this.unassignedStopCount,
+  });
+
+  factory BatchGenerationResult.fromJson(Map<String, dynamic> json) {
+    return BatchGenerationResult(
+      date: json['date'] as String? ?? '',
+      batches: ((json['batches'] as List<dynamic>?) ?? const [])
+          .map((item) => BatchSummary.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      unassignedStopCount:
+          (json['unassignedStops'] as List<dynamic>?)?.length ?? 0,
+    );
+  }
+
+  final String date;
+  final List<BatchSummary> batches;
+  final int unassignedStopCount;
+}
+
+String _batchStatusFromFlags({
+  required bool isConfirmed,
+  required bool isRouteOptimized,
+}) {
+  if (isRouteOptimized) {
+    return 'Active';
+  }
+  if (isConfirmed) {
+    return 'Assigned';
+  }
+  return 'Draft';
+}
+
+class AdminMemberSummary {
+  const AdminMemberSummary({
+    required this.id,
+    required this.fullName,
+    required this.email,
+    required this.contactNumber,
+    required this.registrationStatus,
+    required this.isActive,
+    required this.bookingCount,
+    required this.createdAt,
+    this.lastBookingAt,
+  });
+
+  factory AdminMemberSummary.fromJson(Map<String, dynamic> json) {
+    return AdminMemberSummary(
+      id: json['id'] as String,
+      fullName: json['fullName'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      contactNumber: json['contactNumber'] as String? ?? '',
+      registrationStatus: json['registrationStatus'] as String? ?? 'pending',
+      isActive: json['isActive'] as bool? ?? true,
+      bookingCount: json['bookingCount'] as int? ?? 0,
+      createdAt: json['createdAt'] as String? ?? '',
+      lastBookingAt: json['lastBookingAt'] as String?,
+    );
+  }
+
+  final String id;
+  final String fullName;
+  final String email;
+  final String contactNumber;
+  final String registrationStatus;
+  final bool isActive;
+  final int bookingCount;
+  final String createdAt;
+  final String? lastBookingAt;
+}
+
+class AdminRiderSummary {
+  const AdminRiderSummary({
+    required this.id,
+    required this.profileId,
+    required this.fullName,
+    required this.email,
+    required this.contactNumber,
+    required this.coverageZone,
+    required this.isAvailable,
+    required this.status,
+    required this.currentBatchStopCount,
+    required this.remainingStops,
+    required this.completedToday,
+    this.currentBatchId,
+  });
+
+  factory AdminRiderSummary.fromJson(Map<String, dynamic> json) {
+    return AdminRiderSummary(
+      id: json['id'] as String,
+      profileId: json['profileId'] as String? ?? '',
+      fullName: json['fullName'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      contactNumber: json['contactNumber'] as String? ?? '',
+      coverageZone: ((json['coverageZone'] as List<dynamic>?) ?? const [])
+          .map((zone) => zone.toString())
+          .toList(),
+      isAvailable: json['isAvailable'] as bool? ?? true,
+      status: json['status'] as String? ?? 'available',
+      currentBatchStopCount: json['currentBatchStopCount'] as int? ?? 0,
+      remainingStops: json['remainingStops'] as int? ?? 0,
+      completedToday: json['completedToday'] as int? ?? 0,
+      currentBatchId: json['currentBatchId'] as String?,
+    );
+  }
+
+  final String id;
+  final String profileId;
+  final String fullName;
+  final String email;
+  final String contactNumber;
+  final List<String> coverageZone;
+  final bool isAvailable;
+  final String status;
+  final int currentBatchStopCount;
+  final int remainingStops;
+  final int completedToday;
+  final String? currentBatchId;
 }
 
 class RouteStop {
@@ -414,7 +642,9 @@ class RiderEarningsSummary {
       todayCompleted: json['today_completed'] as int? ?? 0,
       todayEarningsPhp: json['today_earnings_php'] as int? ?? 0,
       history: ((json['history'] as List<dynamic>?) ?? const [])
-          .map((item) => RiderEarningsDay.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) => RiderEarningsDay.fromJson(item as Map<String, dynamic>),
+          )
           .toList(),
     );
   }
@@ -424,6 +654,77 @@ class RiderEarningsSummary {
   final int todayCompleted;
   final int todayEarningsPhp;
   final List<RiderEarningsDay> history;
+}
+
+class RiderDeliveryHistory {
+  const RiderDeliveryHistory({
+    required this.total,
+    required this.completed,
+    required this.failed,
+    required this.deliveries,
+  });
+
+  factory RiderDeliveryHistory.fromJson(Map<String, dynamic> json) {
+    return RiderDeliveryHistory(
+      total: json['total'] as int? ?? 0,
+      completed: json['completed'] as int? ?? 0,
+      failed: json['failed'] as int? ?? 0,
+      deliveries: ((json['deliveries'] as List<dynamic>?) ?? const [])
+          .map(
+            (item) => RiderDeliveryItem.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(),
+    );
+  }
+
+  final int total;
+  final int completed;
+  final int failed;
+  final List<RiderDeliveryItem> deliveries;
+}
+
+class RiderDeliveryItem {
+  const RiderDeliveryItem({
+    required this.orderId,
+    required this.stopId,
+    required this.referenceCode,
+    required this.pickupAddress,
+    required this.dropoffAddress,
+    required this.recipientName,
+    required this.status,
+    required this.earningsPhp,
+    this.batchId,
+    this.completedAt,
+    this.scheduledDate,
+  });
+
+  factory RiderDeliveryItem.fromJson(Map<String, dynamic> json) {
+    return RiderDeliveryItem(
+      orderId: json['orderId'] as String? ?? '',
+      stopId: json['stopId'] as String? ?? '',
+      batchId: json['batchId'] as String?,
+      referenceCode: json['referenceCode'] as String? ?? '',
+      pickupAddress: json['pickupAddress'] as String? ?? '',
+      dropoffAddress: json['dropoffAddress'] as String? ?? '',
+      recipientName: json['recipientName'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      completedAt: json['completedAt'] as String?,
+      scheduledDate: json['scheduledDate'] as String?,
+      earningsPhp: json['earningsPhp'] as int? ?? 0,
+    );
+  }
+
+  final String orderId;
+  final String stopId;
+  final String? batchId;
+  final String referenceCode;
+  final String pickupAddress;
+  final String dropoffAddress;
+  final String recipientName;
+  final String status;
+  final String? completedAt;
+  final String? scheduledDate;
+  final int earningsPhp;
 }
 
 class AdminDashboardSummary {
@@ -448,7 +749,8 @@ class AdminDashboardSummary {
     final todaysSummary =
         json['todaysSummary'] as Map<String, dynamic>? ?? const {};
     return AdminDashboardSummary(
-      totalDeliveriesToday: json['totalDeliveriesToday'] as int? ??
+      totalDeliveriesToday:
+          json['totalDeliveriesToday'] as int? ??
           todaysSummary['ordersToday'] as int? ??
           0,
       activeBatches: json['activeBatches'] as int? ?? 0,
@@ -491,24 +793,49 @@ class AiStatusSummary {
     required this.xgboostThreshold,
     required this.progressPercentage,
     required this.forecastStatus,
+    this.prophetEnabled = false,
+    this.prophetPhase = 'cold_start',
+    this.prophetDaysCollected = 0,
+    this.prophetLastRetrain,
+    this.prophetMape,
+    this.xgboostEnabled = false,
+    this.xgboostPhase = 'cold_start',
+    this.xgboostDeliveriesCollected = 0,
+    this.xgboostLastRetrain,
+    this.xgboostMae,
+    this.xgboostWithin30,
   });
 
   factory AiStatusSummary.fromJson(Map<String, dynamic> json) {
-    final prophet = json['prophet'] as Map<String, dynamic>?;
-    final xgboost = json['xgboost'] as Map<String, dynamic>?;
+    final prophet = json['prophet'] as Map<String, dynamic>? ?? {};
+    final xgboost = json['xgboost'] as Map<String, dynamic>? ?? {};
     return AiStatusSummary(
       phase: json['phase'] as int? ?? 1,
-      trainingDataCount: json['trainingDataCount'] as int? ??
-          xgboost?['deliveries_collected'] as int? ??
+      trainingDataCount:
+          json['trainingDataCount'] as int? ??
+          xgboost['deliveries_collected'] as int? ??
           0,
-      prophetThreshold: json['prophetThreshold'] as int? ??
-          prophet?['threshold_days'] as int? ??
-          0,
-      xgboostThreshold: json['xgboostThreshold'] as int? ??
-          xgboost?['threshold_deliveries'] as int? ??
-          0,
+      prophetThreshold:
+          json['prophetThreshold'] as int? ??
+          prophet['threshold_days'] as int? ??
+          90,
+      xgboostThreshold:
+          json['xgboostThreshold'] as int? ??
+          xgboost['threshold_deliveries'] as int? ??
+          200,
       progressPercentage: json['progressPercentage'] as int? ?? 0,
       forecastStatus: json['forecastStatus'] as String? ?? 'collecting_data',
+      prophetEnabled: prophet['enabled'] as bool? ?? false,
+      prophetPhase: prophet['phase'] as String? ?? 'cold_start',
+      prophetDaysCollected: prophet['days_collected'] as int? ?? 0,
+      prophetLastRetrain: prophet['last_retrain'] as String?,
+      prophetMape: (prophet['mape'] as num?)?.toDouble(),
+      xgboostEnabled: xgboost['enabled'] as bool? ?? false,
+      xgboostPhase: xgboost['phase'] as String? ?? 'cold_start',
+      xgboostDeliveriesCollected: xgboost['deliveries_collected'] as int? ?? 0,
+      xgboostLastRetrain: xgboost['last_retrain'] as String?,
+      xgboostMae: (xgboost['mae'] as num?)?.toDouble(),
+      xgboostWithin30: (xgboost['within_30min_pct'] as num?)?.toDouble(),
     );
   }
 
@@ -518,6 +845,17 @@ class AiStatusSummary {
   final int xgboostThreshold;
   final int progressPercentage;
   final String forecastStatus;
+  final bool prophetEnabled;
+  final String prophetPhase;
+  final int prophetDaysCollected;
+  final String? prophetLastRetrain;
+  final double? prophetMape;
+  final bool xgboostEnabled;
+  final String xgboostPhase;
+  final int xgboostDeliveriesCollected;
+  final String? xgboostLastRetrain;
+  final double? xgboostMae;
+  final double? xgboostWithin30;
 }
 
 class CapacitySummary {

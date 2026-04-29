@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
+import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
@@ -14,12 +15,14 @@ import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
+import { UploadService } from '../upload/upload.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 
 @Injectable()
 export class BookingService {
   constructor(
     private readonly store: AppStore,
+    private readonly batches: BatchRepository,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
     private readonly history: OrderStatusHistoryRepository,
@@ -28,6 +31,7 @@ export class BookingService {
     private readonly trainingData: AiTrainingDataRepository,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly uploadService: UploadService,
   ) {}
 
   private getHubCoordinates(): Record<
@@ -99,11 +103,11 @@ export class BookingService {
   }
 
   listOwnBookings(user: Profile) {
-    return this.orders.listForSender(user.id);
+    return this.listBookings({ senderId: user.id });
   }
 
   listAllBookings() {
-    return this.orders.list();
+    return this.listBookings();
   }
 
   async getBooking(user: Profile, bookingId: string) {
@@ -117,12 +121,33 @@ export class BookingService {
     }
 
     const stops = await this.stops.listForOrder(order.id);
+    const pickupStop = stops.find((stop) => stop.type === 'pickup');
+    const deliveryStop = stops.find((stop) => stop.type === 'delivery');
+    const assignedBatch = deliveryStop?.batchId
+      ? await this.batches.getById(deliveryStop.batchId)
+      : undefined;
+    const pod = await this.pods.getForOrder(order.id);
+    const podWithSignedUrls = pod
+      ? {
+          ...pod,
+          photoUrl: await this.uploadService.createSignedUrl(
+            'pod-photos',
+            pod.photoPath,
+          ),
+          signatureUrl: await this.uploadService.createSignedUrl(
+            'signatures',
+            pod.signaturePath,
+          ),
+        }
+      : undefined;
+
     return {
       ...order,
       history: await this.history.listForOrder(order.id),
-      pickupStop: stops.find((stop) => stop.type === 'pickup'),
-      deliveryStop: stops.find((stop) => stop.type === 'delivery'),
-      pod: await this.pods.getForOrder(order.id),
+      pickupStop,
+      deliveryStop,
+      pod: podWithSignedUrls,
+      assignedRiderId: assignedBatch?.assignedRiderId,
     };
   }
 
@@ -266,5 +291,32 @@ export class BookingService {
       remarks: 'Booking cancelled',
     });
     return updated;
+  }
+
+  private async listBookings({ senderId }: { senderId?: string } = {}) {
+    const [orders, profiles, stops] = await Promise.all([
+      senderId ? this.orders.listForSender(senderId) : this.orders.list(),
+      this.profiles.list(),
+      this.stops.list(),
+    ]);
+
+    const profileById = new Map(
+      profiles.map((profile) => [profile.id, profile] as const),
+    );
+    const deliveryStopByOrderId = new Map(
+      stops
+        .filter((stop) => stop.type === 'delivery')
+        .map((stop) => [stop.orderId, stop] as const),
+    );
+
+    return [...orders]
+      .sort((left, right) =>
+        right.preferredDeliveryDate.localeCompare(left.preferredDeliveryDate),
+      )
+      .map((order) => ({
+        ...order,
+        senderName: profileById.get(order.senderId)?.fullName,
+        batchId: deliveryStopByOrderId.get(order.id)?.batchId,
+      }));
   }
 }

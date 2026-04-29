@@ -1,4 +1,4 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -31,5 +31,11 @@ export class AiController {
   @Roles('admin')
   getStatus() {
     return this.aiService.getStatus();
+  }
+
+  @Post('admin/ai/retrain')
+  @Roles('admin')
+  retrain(@Body() body: { target?: 'all' | 'prophet' | 'xgboost' }) {
+    return this.aiService.retrain(body.target ?? 'all');
   }
 }

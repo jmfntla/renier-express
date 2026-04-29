@@ -713,3 +713,76 @@ class AppNavItem {
   final IconData icon;
   final String label;
 }
+
+Future<bool> showAppConfirmationDialog({
+  required BuildContext context,
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'Cancel',
+  bool destructive = false,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (context) => AppConfirmationDialog(
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      destructive: destructive,
+    ),
+  );
+  return result ?? false;
+}
+
+class AppConfirmationDialog extends StatelessWidget {
+  const AppConfirmationDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    super.key,
+    this.cancelLabel = 'Cancel',
+    this.destructive = false,
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+  final String cancelLabel;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 22),
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              side: BorderSide.none,
+              foregroundColor: AppColors.primary,
+            ),
+            child: Text(cancelLabel),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              backgroundColor: destructive ? AppColors.primary : null,
+            ),
+            child: Text(confirmLabel),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -10,10 +10,11 @@ import { tmpdir } from 'os';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
+import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
-import { Batch, OrderStatus, Stop } from '../../store/types';
+import { Batch, Order, OrderStatus, Profile, RiderProfile, Stop } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { GenerateBatchesDto } from './dto/generate-batches.dto';
 import { UpdateBatchDto } from './dto/update-batch.dto';
@@ -32,6 +33,7 @@ export class BatchService {
     private readonly stops: StopRepository,
     private readonly history: OrderStatusHistoryRepository,
     private readonly riderProfiles: RiderProfileRepository,
+    private readonly profiles: ProfileRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -218,10 +220,27 @@ export class BatchService {
     const batches = date
       ? await this.batches.listForDate(date.slice(0, 10))
       : await this.batches.list();
-    const allStops = await this.stops.list();
+    const [allStops, allOrders, riderProfiles, profiles] = await Promise.all([
+      this.stops.list(),
+      this.orders.list(),
+      this.riderProfiles.list(),
+      this.profiles.list(),
+    ]);
+    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const riderById = new Map(
+      riderProfiles.map((rider) => [rider.id, rider] as const),
+    );
+    const profileById = new Map(
+      profiles.map((profile) => [profile.id, profile] as const),
+    );
     return batches.map((batch) => ({
-      ...batch,
-      stops: allStops.filter((stop) => stop.batchId === batch.id),
+      ...this.toBatchListItem(
+        batch,
+        allStops.filter((stop) => stop.batchId === batch.id),
+        orderById,
+        riderById,
+        profileById,
+      ),
     }));
   }
 
@@ -283,5 +302,48 @@ export class BatchService {
     }
 
     return savedBatch;
+  }
+
+  private toBatchListItem(
+    batch: Batch,
+    stops: Stop[],
+    orderById: Map<string, Order>,
+    riderById: Map<string, RiderProfile>,
+    profileById: Map<string, Profile>,
+  ) {
+    const deliveryStops = stops.filter((stop) => stop.type === 'delivery');
+    const relatedOrders = deliveryStops
+      .map((stop) => orderById.get(stop.orderId))
+      .filter((order): order is Order => order != null);
+    const rider = batch.assignedRiderId
+      ? riderById.get(batch.assignedRiderId)
+      : undefined;
+    const riderProfile = rider ? profileById.get(rider.profileId) : undefined;
+
+    let statusLabel = 'Draft';
+    if (
+      deliveryStops.length > 0 &&
+      deliveryStops.every((stop) => stop.isCompleted)
+    ) {
+      statusLabel = 'Completed';
+    } else if (
+      relatedOrders.some((order) =>
+        ['picked_up', 'in_transit', 'arrived_at_hub', 'out_for_delivery'].includes(
+          order.currentStatus,
+        ),
+      )
+    ) {
+      statusLabel = 'Active';
+    } else if (batch.assignedRiderId || batch.isConfirmed) {
+      statusLabel = 'Assigned';
+    }
+
+    return {
+      ...batch,
+      stops,
+      statusLabel,
+      deliveryCount: deliveryStops.length,
+      assignedRiderName: riderProfile?.fullName,
+    };
   }
 }

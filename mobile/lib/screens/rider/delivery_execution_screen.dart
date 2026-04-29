@@ -1,0 +1,694 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import '../../config/design_tokens.dart';
+import '../../config/maps_config.dart';
+import '../../models/app_models.dart';
+import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
+
+class DeliveryExecutionScreen extends ConsumerStatefulWidget {
+  const DeliveryExecutionScreen({
+    required this.orderId,
+    required this.stopId,
+    super.key,
+    this.routeStop,
+  });
+
+  final String orderId;
+  final String stopId;
+  final RouteStop? routeStop;
+
+  @override
+  ConsumerState<DeliveryExecutionScreen> createState() =>
+      _DeliveryExecutionScreenState();
+}
+
+class _DeliveryExecutionScreenState
+    extends ConsumerState<DeliveryExecutionScreen> {
+  final _remarksController = TextEditingController();
+  late Future<BookingDetail> _detailFuture;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _detailFuture = _load();
+  }
+
+  @override
+  void dispose() {
+    _remarksController.dispose();
+    super.dispose();
+  }
+
+  Future<BookingDetail> _load() {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return Future.error('You need to sign in again.');
+    }
+    return ref
+        .read(backendRepositoryProvider)
+        .bookingDetail(token, widget.orderId);
+  }
+
+  Future<void> _refresh() async {
+    final future = _load();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _detailFuture = future;
+    });
+    await future;
+  }
+
+  Future<void> _handleAction(BookingDetail detail, String action) async {
+    if (action == 'submit_pod') {
+      await context.push(
+        '/rider/pod/${detail.id}/${widget.stopId}',
+        extra: widget.routeStop,
+      );
+      if (mounted) {
+        await _refresh();
+      }
+      return;
+    }
+
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: _confirmationTitle(action),
+      message: _confirmationMessage(action),
+      confirmLabel: _labelForAction(action),
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .updateOrderStatus(
+            token,
+            detail.id,
+            toStatus: action,
+            remarks: _remarksController.text,
+          );
+
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Updated ${detail.referenceCode} to ${formatStatusLabel(action)}.',
+          ),
+        ),
+      );
+      _remarksController.clear();
+      await _refresh();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  String _confirmationTitle(String action) {
+    switch (action) {
+      case 'picked_up':
+        return 'Mark Pickup Complete?';
+      case 'in_transit':
+        return 'Mark In Transit?';
+      case 'arrived_at_hub':
+        return 'Confirm Arrival at Hub?';
+      case 'out_for_delivery':
+        return 'Start Final Delivery Leg?';
+      case 'failed_attempt':
+        return 'Mark Delivery Failed?';
+      case 'rescheduled':
+        return 'Reschedule This Delivery?';
+      default:
+        return 'Update Delivery Status?';
+    }
+  }
+
+  String _confirmationMessage(String action) {
+    switch (action) {
+      case 'picked_up':
+        return 'This confirms the package has been picked up from the sender and will automatically mark it as in transit.';
+      case 'arrived_at_hub':
+        return 'This confirms the package has arrived at the assigned hub.';
+      case 'out_for_delivery':
+        return 'This updates the stop to out for delivery and prepares the POD step.';
+      case 'failed_attempt':
+        return 'Use this when delivery could not be completed at the destination.';
+      case 'rescheduled':
+        return 'Use this after a failed attempt to send the delivery back into the schedule.';
+      default:
+        return 'This status update will be saved immediately.';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShell(
+      child: FutureBuilder<BookingDetail>(
+        future: _detailFuture,
+        builder: (context, snapshot) {
+          final detail = snapshot.data;
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                CenteredTitleBar(
+                  title: _screenTitle(),
+                  leading: IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: snapshot.connectionState == ConnectionState.waiting
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : snapshot.hasError
+                      ? EmptyStateCard(
+                          icon: Icons.error_outline_rounded,
+                          title: 'Unable to load stop',
+                          message: '${snapshot.error}',
+                        )
+                      : detail == null
+                      ? const EmptyStateCard(
+                          icon: Icons.route_rounded,
+                          title: 'Stop not found',
+                          message: 'The selected stop could not be loaded.',
+                        )
+                      : _buildContent(context, detail),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, BookingDetail detail) {
+    final primaryAction = _primaryAction(detail.status, _currentStopType);
+    final secondaryAction = _secondaryAction(detail.status, _currentStopType);
+    final pickupLatLng =
+        _hasValidCoordinates(detail.pickupLatitude, detail.pickupLongitude)
+        ? LatLng(detail.pickupLatitude, detail.pickupLongitude)
+        : null;
+    final deliveryLatLng =
+        _hasValidCoordinates(detail.dropoffLatitude, detail.dropoffLongitude)
+        ? LatLng(detail.dropoffLatitude, detail.dropoffLongitude)
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          detail.referenceCode,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.textTertiary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        _RouteHeroMap(
+          pickupLatLng: pickupLatLng,
+          deliveryLatLng: deliveryLatLng,
+          isDeliveryStop: _currentStopType == 'DELIVERY',
+          sequence: widget.routeStop?.sequence,
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: InfoPill(
+            label: formatStatusLabel(detail.status),
+            backgroundColor: _statusBackground(detail.status),
+            foregroundColor: _statusForeground(detail.status),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _StopInfoCard(
+          title: 'Pickup',
+          address: detail.pickupAddress,
+          personLabel: 'Sender',
+          personName: detail.pickupContactName ?? 'Pickup contact',
+          contactNumber: detail.pickupContactNumber,
+          actionLabel: 'Pickup stop',
+          tint: _currentStopType == 'PICKUP'
+              ? AppColors.primaryTint
+              : Colors.white,
+          accent: AppColors.primary,
+        ),
+        const SizedBox(height: 12),
+        _StopInfoCard(
+          title: 'Delivery',
+          address: detail.dropoffAddress,
+          personLabel: 'Recipient',
+          personName: detail.deliveryContactName ?? detail.recipientName,
+          contactNumber:
+              detail.deliveryContactNumber ?? detail.recipientContact,
+          actionLabel: 'Delivery stop',
+          tint: _currentStopType == 'DELIVERY'
+              ? const Color(0xFFFFF1F2)
+              : Colors.white,
+          accent: const Color(0xFFD9465A),
+        ),
+        const SizedBox(height: 12),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'Item'),
+              const SizedBox(height: 10),
+              Text(
+                detail.itemDescription,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Delivery preference: ${_deliveryPreference(detail)}',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'Reference Code'),
+              const SizedBox(height: 10),
+              Text(
+                detail.referenceCode,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'Update Status'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _remarksController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: _currentStopType == 'DELIVERY'
+                      ? 'Add a rider note for this delivery stop'
+                      : 'Add a pickup or transit note',
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (primaryAction != null)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => _handleAction(detail, primaryAction),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryAction == 'submit_pod'
+                          ? AppColors.teal
+                          : AppColors.primary,
+                      minimumSize: const Size.fromHeight(50),
+                    ),
+                    child: Text(
+                      _isSubmitting
+                          ? 'Saving...'
+                          : _labelForAction(primaryAction),
+                    ),
+                  ),
+                )
+              else
+                const Text('No further rider action is available right now.'),
+              if (secondaryAction != null) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => _handleAction(detail, secondaryAction),
+                    child: Text(_labelForAction(secondaryAction)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String get _currentStopType => widget.routeStop?.type ?? 'DELIVERY';
+
+  String _screenTitle() {
+    final kind = _currentStopType == 'PICKUP' ? 'Pickup' : 'Delivery';
+    final sequence = widget.routeStop?.sequence;
+    return sequence == null ? kind : '$kind $sequence';
+  }
+
+  String _deliveryPreference(BookingDetail detail) {
+    final window = detail.timeWindowPreference?.trim();
+    if (window != null && window.isNotEmpty) {
+      return formatStatusLabel(window);
+    }
+    return 'Standard';
+  }
+
+  String? _primaryAction(String status, String stopType) {
+    if (stopType == 'PICKUP') {
+      switch (status) {
+        case 'assigned':
+          // Backend auto-advances picked_up → in_transit
+          return 'picked_up';
+        case 'picked_up':
+        case 'in_transit':
+          return 'arrived_at_hub';
+      }
+    }
+
+    if (stopType == 'DELIVERY') {
+      switch (status) {
+        case 'assigned':
+        case 'in_transit':
+        case 'arrived_at_hub':
+          // Backend auto-advances out_for_delivery from arrived_at_hub
+          return 'out_for_delivery';
+        case 'out_for_delivery':
+          return 'submit_pod';
+        case 'failed_attempt':
+          return 'rescheduled';
+      }
+    }
+
+    return null;
+  }
+
+  String? _secondaryAction(String status, String stopType) {
+    if (stopType == 'DELIVERY' && status == 'out_for_delivery') {
+      return 'failed_attempt';
+    }
+    return null;
+  }
+
+  String _labelForAction(String action) {
+    switch (action) {
+      case 'picked_up':
+        return 'Mark Picked Up';
+      case 'arrived_at_hub':
+        return 'Mark Arrived at Hub';
+      case 'out_for_delivery':
+        return 'Mark Out for Delivery';
+      case 'failed_attempt':
+        return 'Mark Failed Attempt';
+      case 'rescheduled':
+        return 'Reschedule Delivery';
+      case 'submit_pod':
+        return 'Capture POD & Complete';
+      default:
+        return formatStatusLabel(action);
+    }
+  }
+}
+
+class _RouteHeroMap extends StatelessWidget {
+  const _RouteHeroMap({
+    required this.pickupLatLng,
+    required this.deliveryLatLng,
+    required this.isDeliveryStop,
+    this.sequence,
+  });
+
+  final LatLng? pickupLatLng;
+  final LatLng? deliveryLatLng;
+  final bool isDeliveryStop;
+  final int? sequence;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!MapsConfig.isConfigured ||
+        (pickupLatLng == null && deliveryLatLng == null)) {
+      return _RouteHeroFallback(sequence: sequence);
+    }
+
+    final anchor = isDeliveryStop
+        ? (deliveryLatLng ?? pickupLatLng!)
+        : (pickupLatLng ?? deliveryLatLng!);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: SizedBox(
+        height: 250,
+        child: GoogleMap(
+          initialCameraPosition: CameraPosition(target: anchor, zoom: 12.2),
+          markers: {
+            if (pickupLatLng != null)
+              Marker(
+                markerId: const MarkerId('pickup'),
+                position: pickupLatLng!,
+                infoWindow: const InfoWindow(title: 'Pickup'),
+                icon: BitmapDescriptor.defaultMarkerWithHue(
+                  isDeliveryStop
+                      ? BitmapDescriptor.hueRose
+                      : BitmapDescriptor.hueRed,
+                ),
+              ),
+            if (deliveryLatLng != null)
+              Marker(
+                markerId: const MarkerId('delivery'),
+                position: deliveryLatLng!,
+                infoWindow: const InfoWindow(title: 'Delivery'),
+                icon: BitmapDescriptor.defaultMarkerWithHue(
+                  isDeliveryStop
+                      ? BitmapDescriptor.hueRed
+                      : BitmapDescriptor.hueAzure,
+                ),
+              ),
+          },
+          myLocationButtonEnabled: false,
+          zoomControlsEnabled: false,
+          mapToolbarEnabled: false,
+        ),
+      ),
+    );
+  }
+}
+
+class _RouteHeroFallback extends StatelessWidget {
+  const _RouteHeroFallback({this.sequence});
+
+  final int? sequence;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 250,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1F3559), Color(0xFF4B5E80)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _MapGridPainter())),
+          const Positioned(
+            left: 18,
+            bottom: 36,
+            child: Text(
+              'Manila',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 56,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 28,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: CircleAvatar(
+                radius: 18,
+                backgroundColor: const Color(0xFFD9465A),
+                child: Text(
+                  '${sequence ?? 1}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const Positioned(
+            bottom: 70,
+            right: 80,
+            child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF2C7DFF)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MapGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.12)
+      ..strokeWidth = 1;
+
+    for (var row = 1; row < 6; row++) {
+      final dy = size.height * row / 6;
+      canvas.drawLine(Offset(0, dy), Offset(size.width, dy), paint);
+    }
+    for (var col = 1; col < 6; col++) {
+      final dx = size.width * col / 6;
+      canvas.drawLine(Offset(dx, 0), Offset(dx, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _StopInfoCard extends StatelessWidget {
+  const _StopInfoCard({
+    required this.title,
+    required this.address,
+    required this.personLabel,
+    required this.personName,
+    required this.actionLabel,
+    required this.tint,
+    required this.accent,
+    this.contactNumber,
+  });
+
+  final String title;
+  final String address;
+  final String personLabel;
+  final String personName;
+  final String? contactNumber;
+  final String actionLabel;
+  final Color tint;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      tint: tint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.textTertiary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(address, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            '$personLabel: $personName${contactNumber == null || contactNumber!.trim().isEmpty ? '' : '  •  $contactNumber'}',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: accent),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  actionLabel,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(Icons.open_in_new_rounded, size: 16, color: accent),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+bool _hasValidCoordinates(double latitude, double longitude) {
+  return latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
+}
+
+Color _statusForeground(String status) {
+  switch (status) {
+    case 'delivered':
+      return AppColors.teal;
+    case 'failed_attempt':
+      return AppColors.primary;
+    default:
+      return AppColors.amber;
+  }
+}
+
+Color _statusBackground(String status) {
+  switch (status) {
+    case 'delivered':
+      return AppColors.tealTint;
+    case 'failed_attempt':
+      return AppColors.primaryTint;
+    default:
+      return AppColors.amberTint;
+  }
+}

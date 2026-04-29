@@ -48,6 +48,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(
+        () => _error = 'Enter your email address above, then tap Forgot Password.',
+      );
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+
+    try {
+      await ref.read(backendRepositoryProvider).requestPasswordReset(email);
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'If an account exists with that email, a reset link has been sent.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _error = error.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
   void _prefill(String email, String password) {
     setState(() {
       _emailController.text = email;
@@ -98,13 +134,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Forgot password flow is not wired yet.'),
-                    ),
-                  );
-                },
+                onPressed: _isSubmitting ? null : _forgotPassword,
                 child: const Text('Forgot Password?'),
               ),
             ),
@@ -131,7 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _isSubmitting ? null : _submit,
-              child: Text(_isSubmitting ? 'Logging in...' : 'Login ->'),
+              child: Text(_isSubmitting ? 'Logging in...' : 'Login'),
             ),
             const SizedBox(height: 16),
             Wrap(

@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 
+import '../../config/design_tokens.dart';
+import '../../config/maps_config.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
@@ -12,12 +17,20 @@ class BookingDetailScreen extends ConsumerStatefulWidget {
   final String bookingId;
 
   @override
-  ConsumerState<BookingDetailScreen> createState() => _BookingDetailScreenState();
+  ConsumerState<BookingDetailScreen> createState() =>
+      _BookingDetailScreenState();
 }
 
 class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   late Future<BookingDetail> _detailFuture;
   bool _isCancelling = false;
+  BookingDetail? _latestDetail;
+  RiderLocationSnapshot? _latestRiderLocation;
+  Timer? _liveRefreshTimer;
+  bool _isTrackingLoading = false;
+  bool _isRefreshingDetail = false;
+  bool _isRefreshingTracking = false;
+  String? _trackingError;
 
   @override
   void initState() {
@@ -25,18 +38,147 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     _detailFuture = _load();
   }
 
-  Future<BookingDetail> _load() {
+  @override
+  void dispose() {
+    _liveRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<BookingDetail> _load() async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       throw Exception('Missing access token');
     }
-    return ref.read(backendRepositoryProvider).bookingDetail(token, widget.bookingId);
+
+    final detail = await ref
+        .read(backendRepositoryProvider)
+        .bookingDetail(token, widget.bookingId);
+
+    if (!mounted) {
+      return detail;
+    }
+
+    _latestDetail = detail;
+    _configureLiveTracking(detail);
+    if (_shouldPollTracking(detail)) {
+      unawaited(_refreshTracking());
+    }
+    return detail;
   }
 
   Future<void> _refresh() async {
     final future = _load();
-    setState(() => _detailFuture = future);
+    setState(() {
+      _detailFuture = future;
+    });
     await future;
+  }
+
+  Future<void> _refreshDetailSilently() async {
+    if (_isRefreshingDetail) {
+      return;
+    }
+
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    _isRefreshingDetail = true;
+    try {
+      final detail = await ref
+          .read(backendRepositoryProvider)
+          .bookingDetail(token, widget.bookingId);
+      if (!mounted) {
+        return;
+      }
+
+      _latestDetail = detail;
+      _configureLiveTracking(detail);
+      setState(() {
+        _detailFuture = Future<BookingDetail>.value(detail);
+      });
+    } catch (_) {
+      // Silent polling should never interrupt the detail screen.
+    } finally {
+      _isRefreshingDetail = false;
+    }
+  }
+
+  Future<void> _refreshTracking() async {
+    final detail = _latestDetail;
+    if (detail == null ||
+        !_shouldPollTracking(detail) ||
+        _isRefreshingTracking) {
+      return;
+    }
+
+    final token = ref.read(sessionProvider)?.accessToken;
+    final riderId = detail.assignedRiderId;
+    if (token == null || token.isEmpty || riderId == null || riderId.isEmpty) {
+      return;
+    }
+
+    _isRefreshingTracking = true;
+    if (mounted) {
+      setState(() {
+        _isTrackingLoading = true;
+        _trackingError = null;
+      });
+    }
+
+    try {
+      final latest = await ref
+          .read(backendRepositoryProvider)
+          .latestRiderLocation(token, riderId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _latestRiderLocation = latest;
+        _isTrackingLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _trackingError = error.toString().replaceFirst('Exception: ', '');
+        _isTrackingLoading = false;
+      });
+    } finally {
+      _isRefreshingTracking = false;
+    }
+  }
+
+  Future<void> _refreshLiveDeliveryState() async {
+    await _refreshDetailSilently();
+    final detail = _latestDetail;
+    if (detail != null && _shouldPollTracking(detail)) {
+      await _refreshTracking();
+    }
+  }
+
+  void _configureLiveTracking(BookingDetail detail) {
+    if (_shouldPollTracking(detail)) {
+      _liveRefreshTimer ??= Timer.periodic(
+        const Duration(seconds: 10),
+        (_) => unawaited(_refreshLiveDeliveryState()),
+      );
+      return;
+    }
+
+    _liveRefreshTimer?.cancel();
+    _liveRefreshTimer = null;
+    if (_latestRiderLocation != null ||
+        _trackingError != null ||
+        _isTrackingLoading) {
+      setState(() {
+        _latestRiderLocation = null;
+        _trackingError = null;
+        _isTrackingLoading = false;
+      });
+    }
   }
 
   Future<void> _cancelBooking(BookingDetail detail) async {
@@ -51,16 +193,18 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Booking cancelled.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Booking cancelled.')));
       await _refresh();
     } catch (error) {
       if (!mounted) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
       );
     } finally {
       if (mounted) {
@@ -75,7 +219,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       child: FutureBuilder<BookingDetail>(
         future: _detailFuture,
         builder: (context, snapshot) {
-          final detail = snapshot.data;
+          final detail = snapshot.data ?? _latestDetail;
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -85,17 +229,22 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                   title: 'Booking Details',
                   leading: IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                  child: snapshot.connectionState == ConnectionState.waiting
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child:
+                      snapshot.connectionState == ConnectionState.waiting &&
+                          detail == null
                       ? const Padding(
                           padding: EdgeInsets.symmetric(vertical: 48),
                           child: Center(child: CircularProgressIndicator()),
                         )
-                      : snapshot.hasError
+                      : snapshot.hasError && detail == null
                       ? EmptyStateCard(
                           icon: Icons.error_outline_rounded,
                           title: 'Unable to load booking',
@@ -110,47 +259,18 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SurfaceCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    detail.referenceCode,
-                                    style: Theme.of(context).textTheme.bodySmall,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    detail.recipientName,
-                                    style: Theme.of(context).textTheme.titleLarge,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  InfoPill(label: formatStatusLabel(detail.status)),
-                                  const SizedBox(height: 16),
-                                  _InfoLine(
-                                    label: 'Pickup date',
-                                    value: _formatDate(detail.pickupDate),
-                                  ),
-                                  _InfoLine(
-                                    label: 'Delivery date',
-                                    value: _formatDate(detail.deliveryDate),
-                                  ),
-                                  _InfoLine(
-                                    label: 'Payment',
-                                    value: detail.paymentStatus == null
-                                        ? 'Not yet recorded'
-                                        : formatStatusLabel(detail.paymentStatus!),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            _FullWidthCard(child: _SummaryCard(detail: detail)),
                             const SizedBox(height: 16),
-                            SurfaceCard(
+                            _FullWidthCard(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const SectionHeader(title: 'Route Info'),
                                   const SizedBox(height: 12),
-                                  _InfoLine(label: 'Pickup address', value: detail.pickupAddress),
+                                  _InfoLine(
+                                    label: 'Pickup address',
+                                    value: detail.pickupAddress,
+                                  ),
                                   _InfoLine(
                                     label: 'Dropoff address',
                                     value: detail.dropoffAddress,
@@ -162,8 +282,21 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                 ],
                               ),
                             ),
+                            if (_shouldShowTrackingCard(detail)) ...[
+                              const SizedBox(height: 16),
+                              _FullWidthCard(
+                                child: _LiveTrackingSection(
+                                  detail: detail,
+                                  latestLocation: _latestRiderLocation,
+                                  isLoading: _isTrackingLoading,
+                                  errorMessage: _trackingError,
+                                  onRefresh: _refreshLiveDeliveryState,
+                                  formatTimestamp: _formatTimestamp,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 16),
-                            SurfaceCard(
+                            _FullWidthCard(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -174,7 +307,9 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                   else
                                     ...detail.history.reversed.map(
                                       (entry) => Padding(
-                                        padding: const EdgeInsets.only(bottom: 10),
+                                        padding: const EdgeInsets.only(
+                                          bottom: 12,
+                                        ),
                                         child: _HistoryRow(entry: entry),
                                       ),
                                     ),
@@ -183,34 +318,28 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                             ),
                             if (detail.pod != null) ...[
                               const SizedBox(height: 16),
-                              SurfaceCard(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const SectionHeader(title: 'Proof of Delivery'),
-                                    const SizedBox(height: 12),
-                                    _InfoLine(
-                                      label: 'Captured at',
-                                      value: _formatTimestamp(detail.pod!.capturedAt),
-                                    ),
-                                    _InfoLine(
-                                      label: 'Payment status',
-                                      value: formatStatusLabel(detail.pod!.paymentStatus),
-                                    ),
-                                    _InfoLine(
-                                      label: 'Remarks',
-                                      value: detail.pod!.remarks ?? 'No remarks',
-                                    ),
-                                  ],
+                              _FullWidthCard(
+                                child: _PodSection(
+                                  pod: detail.pod!,
+                                  capturedAt: _formatTimestamp(
+                                    detail.pod!.capturedAt,
+                                  ),
                                 ),
                               ),
                             ],
                             if (_canCancel(detail.status)) ...[
                               const SizedBox(height: 16),
-                              ElevatedButton(
-                                onPressed: _isCancelling ? null : () => _cancelBooking(detail),
-                                child: Text(
-                                  _isCancelling ? 'Cancelling...' : 'Cancel Booking',
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  onPressed: _isCancelling
+                                      ? null
+                                      : () => _cancelBooking(detail),
+                                  child: Text(
+                                    _isCancelling
+                                        ? 'Cancelling...'
+                                        : 'Cancel Booking',
+                                  ),
                                 ),
                               ),
                             ],
@@ -229,12 +358,19 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     return status == 'order_placed' || status == 'confirmed';
   }
 
-  String _formatDate(String raw) {
-    final parsed = DateTime.tryParse(raw);
-    if (parsed == null) {
-      return raw;
-    }
-    return DateFormat('MMM d, yyyy').format(parsed.toLocal());
+  bool _canViewTracking() {
+    final role = ref.read(sessionProvider)?.role;
+    return role == UserRole.member || role == UserRole.admin;
+  }
+
+  bool _shouldShowTrackingCard(BookingDetail detail) {
+    return _canViewTracking() && detail.status == 'out_for_delivery';
+  }
+
+  bool _shouldPollTracking(BookingDetail detail) {
+    return _shouldShowTrackingCard(detail) &&
+        detail.assignedRiderId != null &&
+        detail.assignedRiderId!.isNotEmpty;
   }
 
   String _formatTimestamp(String raw) {
@@ -243,6 +379,432 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       return raw;
     }
     return DateFormat('MMM d, yyyy h:mm a').format(parsed.toLocal());
+  }
+}
+
+class _FullWidthCard extends StatelessWidget {
+  const _FullWidthCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: SurfaceCard(child: child),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.detail});
+
+  final BookingDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final payment = detail.paymentStatus == null
+        ? 'Not yet recorded'
+        : formatStatusLabel(detail.paymentStatus!);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                detail.referenceCode,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
+              ),
+            ),
+            const SizedBox(width: 10),
+            InfoPill(
+              label: formatStatusLabel(detail.status),
+              backgroundColor: _statusBackground(detail.status),
+              foregroundColor: _statusColor(detail.status),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          detail.recipientName,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 18,
+          runSpacing: 12,
+          children: [
+            _CompactMeta(label: 'Pickup', value: _date(detail.pickupDate)),
+            _CompactMeta(label: 'Delivery', value: _date(detail.deliveryDate)),
+            _CompactMeta(label: 'Payment', value: payment),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static Color _statusColor(String status) {
+    return status == 'delivered'
+        ? AppColors.teal
+        : status == 'cancelled'
+        ? AppColors.textTertiary
+        : AppColors.primary;
+  }
+
+  static Color _statusBackground(String status) {
+    return status == 'delivered'
+        ? AppColors.tealTint
+        : status == 'cancelled'
+        ? AppColors.surfaceAlt
+        : AppColors.primaryTint;
+  }
+
+  String _date(String raw) {
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) {
+      return raw;
+    }
+    return DateFormat('MMM d, yyyy').format(parsed.toLocal());
+  }
+}
+
+class _CompactMeta extends StatelessWidget {
+  const _CompactMeta({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 104),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(value, style: Theme.of(context).textTheme.titleMedium),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveTrackingSection extends StatelessWidget {
+  const _LiveTrackingSection({
+    required this.detail,
+    required this.latestLocation,
+    required this.isLoading,
+    required this.errorMessage,
+    required this.onRefresh,
+    required this.formatTimestamp,
+  });
+
+  final BookingDetail detail;
+  final RiderLocationSnapshot? latestLocation;
+  final bool isLoading;
+  final String? errorMessage;
+  final Future<void> Function() onRefresh;
+  final String Function(String raw) formatTimestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final destination = LatLng(detail.dropoffLatitude, detail.dropoffLongitude);
+    final canShowMap =
+        MapsConfig.isConfigured &&
+        _hasValidCoordinates(detail.dropoffLatitude, detail.dropoffLongitude) &&
+        latestLocation != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+          title: 'Live Tracking',
+          actionLabel: 'Refresh',
+          onActionTap: () => unawaited(onRefresh()),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            InfoPill(
+              label: latestLocation == null ? 'Waiting for GPS' : 'GPS Active',
+              backgroundColor: latestLocation == null
+                  ? AppColors.primaryTint
+                  : AppColors.tealTint,
+              foregroundColor: latestLocation == null
+                  ? AppColors.primary
+                  : AppColors.teal,
+              icon: latestLocation == null
+                  ? Icons.sensors_outlined
+                  : Icons.location_searching_rounded,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                latestLocation == null
+                    ? 'The rider location will appear after the next delivery ping.'
+                    : 'Last updated ${formatTimestamp(latestLocation!.recordedAt)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+        if (isLoading) ...[
+          const SizedBox(height: 12),
+          const LinearProgressIndicator(minHeight: 4),
+        ],
+        if (errorMessage != null && errorMessage!.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _TrackingNotice(
+            icon: Icons.error_outline_rounded,
+            message: errorMessage!,
+          ),
+        ],
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 220,
+          child: canShowMap
+              ? _TrackingMapPreview(
+                  riderLocation: latestLocation!,
+                  destination: destination,
+                )
+              : _TrackingMapFallback(
+                  hasLocation: latestLocation != null,
+                  mapsConfigured: MapsConfig.isConfigured,
+                ),
+        ),
+        const SizedBox(height: 14),
+        _InfoLine(label: 'Dropoff destination', value: detail.dropoffAddress),
+        _InfoLine(
+          label: 'Destination coordinates',
+          value:
+              '${detail.dropoffLatitude.toStringAsFixed(5)}, ${detail.dropoffLongitude.toStringAsFixed(5)}',
+        ),
+        if (latestLocation != null) ...[
+          _InfoLine(
+            label: 'Rider coordinates',
+            value:
+                '${latestLocation!.latitude.toStringAsFixed(5)}, ${latestLocation!.longitude.toStringAsFixed(5)}',
+          ),
+          if (latestLocation!.accuracy != null)
+            _InfoLine(
+              label: 'GPS accuracy',
+              value: '${latestLocation!.accuracy!.toStringAsFixed(1)} m',
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TrackingMapPreview extends StatelessWidget {
+  const _TrackingMapPreview({
+    required this.riderLocation,
+    required this.destination,
+  });
+
+  final RiderLocationSnapshot riderLocation;
+  final LatLng destination;
+
+  @override
+  Widget build(BuildContext context) {
+    final riderLatLng = LatLng(riderLocation.latitude, riderLocation.longitude);
+    final center = LatLng(
+      (riderLatLng.latitude + destination.latitude) / 2,
+      (riderLatLng.longitude + destination.longitude) / 2,
+    );
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.all(AppRadii.md),
+      child: GoogleMap(
+        initialCameraPosition: CameraPosition(target: center, zoom: 12.5),
+        markers: {
+          Marker(
+            markerId: const MarkerId('rider'),
+            position: riderLatLng,
+            infoWindow: const InfoWindow(title: 'Rider'),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueAzure,
+            ),
+          ),
+          Marker(
+            markerId: const MarkerId('destination'),
+            position: destination,
+            infoWindow: const InfoWindow(title: 'Dropoff'),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueRed,
+            ),
+          ),
+        },
+        myLocationButtonEnabled: false,
+        zoomControlsEnabled: false,
+        mapToolbarEnabled: false,
+      ),
+    );
+  }
+}
+
+class _TrackingMapFallback extends StatelessWidget {
+  const _TrackingMapFallback({
+    required this.hasLocation,
+    required this.mapsConfigured,
+  });
+
+  final bool hasLocation;
+  final bool mapsConfigured;
+
+  @override
+  Widget build(BuildContext context) {
+    final message = !mapsConfigured
+        ? 'Add a valid Google Maps key to view the live map.'
+        : hasLocation
+        ? 'The live location is available below even if the map cannot render here.'
+        : 'Waiting for the rider to send the next GPS update.';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: const BorderRadius.all(AppRadii.md),
+        border: Border.all(color: AppColors.borderStrong),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryTint,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Icon(
+                  Icons.map_outlined,
+                  color: AppColors.primary,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Map unavailable',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TrackingNotice extends StatelessWidget {
+  const _TrackingNotice({required this.icon, required this.message});
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(message, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PodSection extends StatelessWidget {
+  const _PodSection({required this.pod, required this.capturedAt});
+
+  final PodSummary pod;
+  final String capturedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader(title: 'Proof of Delivery'),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _PodThumbnail(url: pod.photoUrl),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _InfoLine(label: 'Captured at', value: capturedAt),
+                  _InfoLine(
+                    label: 'Payment status',
+                    value: formatStatusLabel(pod.paymentStatus),
+                  ),
+                  _InfoLine(
+                    label: 'Remarks',
+                    value: pod.remarks ?? 'No remarks',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PodThumbnail extends StatelessWidget {
+  const _PodThumbnail({this.url});
+
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 78,
+      height: 78,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.tealTint,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: url == null || url!.isEmpty
+          ? const Icon(Icons.image_outlined, color: AppColors.teal)
+          : Image.network(
+              url!,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.broken_image_outlined,
+                color: AppColors.teal,
+              ),
+            ),
+    );
   }
 }
 
@@ -261,7 +823,11 @@ class _InfoLine extends StatelessWidget {
         children: [
           Text(label, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 4),
-          Text(value, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleMedium,
+            softWrap: true,
+          ),
         ],
       ),
     );
@@ -282,8 +848,20 @@ class _HistoryRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.fiber_manual_record, size: 10),
-        const SizedBox(width: 10),
+        Column(
+          children: [
+            Container(
+              width: 9,
+              height: 9,
+              margin: const EdgeInsets.only(top: 6),
+              decoration: const BoxDecoration(
+                color: AppColors.teal,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,7 +872,8 @@ class _HistoryRow extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(createdAt, style: Theme.of(context).textTheme.bodySmall),
-              if (entry.remarks != null && entry.remarks!.trim().isNotEmpty) ...[
+              if (entry.remarks != null &&
+                  entry.remarks!.trim().isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(entry.remarks!),
               ],
@@ -304,4 +883,8 @@ class _HistoryRow extends StatelessWidget {
       ],
     );
   }
+}
+
+bool _hasValidCoordinates(double latitude, double longitude) {
+  return latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
 }

@@ -22,6 +22,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   final DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   Timer? _refreshTimer;
   bool _isGenerating = false;
+  bool _isRetraining = false;
 
   @override
   void initState() {
@@ -69,7 +70,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     if (!mounted) {
       return;
     }
-    setState(() => _dashboardFuture = future);
+    setState(() {
+      _dashboardFuture = future;
+    });
     await future;
   }
 
@@ -118,30 +121,48 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await _refresh();
   }
 
+  Future<void> _retrainModels() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final session = ref.read(sessionProvider);
+    final token = session?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    setState(() => _isRetraining = true);
+    try {
+      await ref.read(backendRepositoryProvider).retrainModels(token);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Model retraining complete.')),
+      );
+      await _refresh();
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isRetraining = false);
+      }
+    }
+  }
+
   void _openNotifications() {
     context.push('/admin/notifications');
   }
 
   Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppConfirmationDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign out'),
-        content: const Text('Do you want to sign out of the admin app?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Sign Out'),
-          ),
-        ],
-      ),
+      title: 'Sign out',
+      message: 'Do you want to sign out of the admin app?',
+      confirmLabel: 'Sign Out',
+      destructive: true,
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       ref.read(sessionProvider.notifier).logout();
     }
   }
@@ -161,7 +182,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           AppNavItem(icon: Icons.tune_rounded, label: 'Settings'),
         ],
         onTap: (index) {
-          if (index == 2) {
+          if (index == 1) {
+            context.push('/admin/orders');
+          } else if (index == 2) {
             _openNotifications();
           } else if (index == 3) {
             _logout();
@@ -217,7 +240,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                           crossAxisCount: 2,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
-                          childAspectRatio: 1.1,
+                          childAspectRatio: 1.0,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           children: [
@@ -277,68 +300,58 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                           ),
                         ),
                         const SizedBox(height: 18),
-                        Container(
+                        Text(
+                          'AI Models',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 12),
+                        _AiModelCard(
+                          title: 'Prophet Demand Forecast',
+                          phase: dashboard.aiStatus.prophetPhase,
+                          enabled: dashboard.aiStatus.prophetEnabled,
+                          collected: dashboard.aiStatus.prophetDaysCollected,
+                          threshold: dashboard.aiStatus.prophetThreshold,
+                          unit: 'days',
+                          lastRetrain: dashboard.aiStatus.prophetLastRetrain,
+                          metric: dashboard.aiStatus.prophetMape != null
+                              ? 'MAPE: ${(dashboard.aiStatus.prophetMape! * 100).toStringAsFixed(1)}%'
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        _AiModelCard(
+                          title: 'XGBoost Delivery ETA',
+                          phase: dashboard.aiStatus.xgboostPhase,
+                          enabled: dashboard.aiStatus.xgboostEnabled,
+                          collected:
+                              dashboard.aiStatus.xgboostDeliveriesCollected,
+                          threshold: dashboard.aiStatus.xgboostThreshold,
+                          unit: 'deliveries',
+                          lastRetrain: dashboard.aiStatus.xgboostLastRetrain,
+                          metric: dashboard.aiStatus.xgboostMae != null
+                              ? 'MAE: ${dashboard.aiStatus.xgboostMae!.toStringAsFixed(1)} min  |  ${dashboard.aiStatus.xgboostWithin30 != null ? '${(dashboard.aiStatus.xgboostWithin30! * 100).toStringAsFixed(0)}%' : '--'} within 30 min'
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.border),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: AppColors.shadow,
-                                blurRadius: 10,
-                                offset: Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    'Demand Forecast',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                  const Spacer(),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 4,
+                          child: OutlinedButton.icon(
+                            onPressed: _isRetraining
+                                ? null
+                                : _retrainModels,
+                            icon: _isRetraining
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surfaceAlt,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      'Phase ${dashboard.aiStatus.phase}',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              SizedBox(
-                                height: 140,
-                                child: CustomPaint(
-                                  painter: _ForecastPainter(),
-                                  child: const SizedBox.expand(),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Training data: ${dashboard.aiStatus.trainingDataCount}/${dashboard.aiStatus.prophetThreshold}',
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Forecast status: ${formatStatusLabel(dashboard.aiStatus.forecastStatus)}',
-                              ),
-                            ],
+                                  )
+                                : const Icon(Icons.model_training_rounded),
+                            label: Text(
+                              _isRetraining
+                                  ? 'Retraining...'
+                                  : 'Retrain Models',
+                            ),
                           ),
                         ),
                         if (dashboard.pendingMembers.isNotEmpty) ...[
@@ -439,25 +452,30 @@ class _DashboardStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SurfaceCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-            child: Icon(icon, color: iconTint),
+            child: Icon(icon, color: iconTint, size: 21),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(title, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 6),
+          const Spacer(),
           Text(value, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 4),
-          Text(
-            subLabel,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: subLabelColor),
+          const SizedBox(height: 2),
+          Flexible(
+            child: Text(
+              subLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: subLabelColor),
+            ),
           ),
         ],
       ),
@@ -465,47 +483,115 @@ class _DashboardStatCard extends StatelessWidget {
   }
 }
 
-class _ForecastPainter extends CustomPainter {
+class _AiModelCard extends StatelessWidget {
+  const _AiModelCard({
+    required this.title,
+    required this.phase,
+    required this.enabled,
+    required this.collected,
+    required this.threshold,
+    required this.unit,
+    this.lastRetrain,
+    this.metric,
+  });
+
+  final String title;
+  final String phase;
+  final bool enabled;
+  final int collected;
+  final int threshold;
+  final String unit;
+  final String? lastRetrain;
+  final String? metric;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = AppColors.border
-      ..strokeWidth = 1;
+  Widget build(BuildContext context) {
+    final progress = threshold > 0 ? (collected / threshold).clamp(0.0, 1.0) : 0.0;
+    final phaseColor = enabled ? AppColors.teal : AppColors.textTertiary;
+    final phaseBg = enabled ? AppColors.tealTint : AppColors.surfaceAlt;
 
-    for (var i = 0; i < 4; i++) {
-      final y = size.height * i / 3;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    final linePaint = Paint()
-      ..color = AppColors.primary
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-
-    final dashedPaint = Paint()
-      ..color = AppColors.primary.withValues(alpha: 0.5)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-
-    final path = Path()
-      ..moveTo(size.width * 0.05, size.height * 0.85)
-      ..lineTo(size.width * 0.18, size.height * 0.58)
-      ..lineTo(size.width * 0.31, size.height * 0.67)
-      ..lineTo(size.width * 0.44, size.height * 0.42)
-      ..lineTo(size.width * 0.57, size.height * 0.51)
-      ..lineTo(size.width * 0.70, size.height * 0.30)
-      ..lineTo(size.width * 0.82, size.height * 0.43);
-    canvas.drawPath(path, linePaint);
-
-    final dashed = Path()
-      ..moveTo(size.width * 0.82, size.height * 0.43)
-      ..lineTo(size.width * 0.92, size.height * 0.26)
-      ..lineTo(size.width, size.height * 0.34);
-    canvas.drawPath(dashed, dashedPaint);
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: phaseBg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  enabled ? 'Active' : 'Cold Start',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: phaseColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '$collected / $threshold $unit collected',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              minHeight: 6,
+              value: progress,
+              backgroundColor: AppColors.surfaceAlt,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                enabled ? AppColors.teal : AppColors.amber,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                lastRetrain != null
+                    ? 'Last retrain: ${_formatDate(lastRetrain!)}'
+                    : 'Never retrained',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              const Spacer(),
+              if (metric != null)
+                Text(
+                  metric!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  String _formatDate(String iso) {
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return iso;
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  }
 }
 
 class _AdminDashboardData {

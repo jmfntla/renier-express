@@ -48,67 +48,20 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
     if (!mounted) {
       return;
     }
-    setState(() => _routeFuture = future);
+    setState(() {
+      _routeFuture = future;
+    });
     await future;
   }
 
   Future<void> _openActions(RouteStop stop) async {
-    final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-
-    final detail = await ref
-        .read(backendRepositoryProvider)
-        .bookingDetail(token, stop.orderId);
-    if (!mounted) {
-      return;
-    }
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        final navigator = Navigator.of(sheetContext);
-        final messenger = ScaffoldMessenger.of(context);
-        return _RiderActionSheet(
-          detail: detail,
-          stop: stop,
-          onStatusUpdate: (toStatus, remarks) async {
-            await ref
-                .read(backendRepositoryProvider)
-                .updateOrderStatus(
-                  token,
-                  detail.id,
-                  toStatus: toStatus,
-                  remarks: remarks,
-                );
-            if (!mounted) {
-              return;
-            }
-            navigator.pop();
-            messenger.showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Updated ${detail.referenceCode} to ${formatStatusLabel(toStatus)}.',
-                ),
-              ),
-            );
-            await _refresh();
-          },
-          onStartPod: () {
-            navigator.pop();
-            context
-                .push('/rider/pod/${detail.id}/${stop.stopId}', extra: stop)
-                .then((_) {
-                  if (mounted) {
-                    _refresh();
-                  }
-                });
-          },
-        );
-      },
+    await context.push(
+      '/rider/execute/${stop.orderId}/${stop.stopId}',
+      extra: stop,
     );
+    if (mounted) {
+      await _refresh();
+    }
   }
 
   @override
@@ -215,7 +168,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
                                         alignment: Alignment.centerRight,
                                         child: OutlinedButton(
                                           onPressed: () => _openActions(stop),
-                                          child: const Text('Manage Stop'),
+                                          child: const Text('Open Stop'),
                                         ),
                                       ),
                                     ],
@@ -232,155 +185,5 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
         },
       ),
     );
-  }
-}
-
-class _RiderActionSheet extends StatefulWidget {
-  const _RiderActionSheet({
-    required this.detail,
-    required this.stop,
-    required this.onStatusUpdate,
-    required this.onStartPod,
-  });
-
-  final BookingDetail detail;
-  final RouteStop stop;
-  final Future<void> Function(String toStatus, String? remarks) onStatusUpdate;
-  final VoidCallback onStartPod;
-
-  @override
-  State<_RiderActionSheet> createState() => _RiderActionSheetState();
-}
-
-class _RiderActionSheetState extends State<_RiderActionSheet> {
-  final _remarksController = TextEditingController();
-  bool _isBusy = false;
-
-  @override
-  void dispose() {
-    _remarksController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final actions = _actionsForStatus(widget.detail.status, widget.stop.type);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.detail.referenceCode,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              widget.stop.contactName,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 6),
-            Text('Current status: ${formatStatusLabel(widget.detail.status)}'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _remarksController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                hintText: 'Remarks for this stop',
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (actions.isEmpty)
-              const Text('No available actions for this stop right now.')
-            else
-              ...actions.map(
-                (action) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: action == 'submit_pod'
-                      ? ElevatedButton.icon(
-                          onPressed: _isBusy ? null : widget.onStartPod,
-                          icon: const Icon(Icons.verified_rounded),
-                          label: const Text('Capture POD & Complete'),
-                        )
-                      : OutlinedButton(
-                          onPressed: _isBusy
-                              ? null
-                              : () => _runStatusAction(
-                                  action,
-                                  _remarksController.text,
-                                ),
-                          child: Text(_labelForAction(action)),
-                        ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<String> _actionsForStatus(String status, String stopType) {
-    if (stopType == 'PICKUP') {
-      switch (status) {
-        case 'assigned':
-          return ['picked_up'];
-        case 'picked_up':
-          return ['in_transit'];
-        case 'in_transit':
-          return ['arrived_at_hub'];
-      }
-    }
-
-    if (stopType == 'DELIVERY') {
-      switch (status) {
-        case 'assigned':
-        case 'in_transit':
-        case 'arrived_at_hub':
-          return ['out_for_delivery'];
-        case 'out_for_delivery':
-          return ['submit_pod', 'failed_attempt'];
-        case 'failed_attempt':
-          return ['rescheduled'];
-      }
-    }
-
-    return const [];
-  }
-
-  String _labelForAction(String action) {
-    switch (action) {
-      case 'picked_up':
-        return 'Mark Picked Up';
-      case 'in_transit':
-        return 'Mark In Transit';
-      case 'arrived_at_hub':
-        return 'Mark Arrived at Hub';
-      case 'out_for_delivery':
-        return 'Mark Out for Delivery';
-      case 'failed_attempt':
-        return 'Mark Failed Attempt';
-      case 'rescheduled':
-        return 'Reschedule Delivery';
-      default:
-        return formatStatusLabel(action);
-    }
-  }
-
-  Future<void> _runStatusAction(String toStatus, String? remarks) async {
-    setState(() => _isBusy = true);
-    try {
-      await widget.onStatusUpdate(toStatus, remarks);
-    } finally {
-      if (mounted) {
-        setState(() => _isBusy = false);
-      }
-    }
   }
 }

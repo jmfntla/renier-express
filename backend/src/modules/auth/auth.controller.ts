@@ -34,6 +34,12 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Post('auth/forgot-password')
+  async forgotPassword(@Body() body: { email: string }) {
+    await this.authService.forgotPassword(body.email);
+    return { message: 'If an account exists, a reset link has been sent.' };
+  }
+
   @UseGuards(AuthGuard, RolesGuard)
   @Roles('admin')
   @Post('admin/invites')

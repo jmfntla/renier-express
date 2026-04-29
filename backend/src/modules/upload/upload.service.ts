@@ -90,6 +90,25 @@ export class UploadService {
     });
   }
 
+  async createSignedUrl(bucket: string, objectPath: string) {
+    if (this.mode !== 'supabase') {
+      return undefined;
+    }
+
+    const client = this.supabase.adminClient;
+    if (!client || !objectPath.trim()) {
+      return undefined;
+    }
+
+    const { data, error } = await client.storage
+      .from(bucket)
+      .createSignedUrl(objectPath, SIGNED_URL_TTL_SECONDS);
+    if (error || !data?.signedUrl) {
+      return undefined;
+    }
+    return data.signedUrl;
+  }
+
   buildObjectPath(args: {
     bucket: string;
     ext: string;

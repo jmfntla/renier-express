@@ -44,6 +44,14 @@ export class PodService {
       throw new NotFoundException('Order not found');
     }
 
+    const existingPod = await this.pods.getForOrder(orderId);
+    if (existingPod && order.currentStatus === 'delivered') {
+      return {
+        pod: existingPod,
+        order,
+      };
+    }
+
     if (order.currentStatus !== 'out_for_delivery') {
       throw new BadRequestException('Order must be out for delivery before POD');
     }
@@ -59,18 +67,20 @@ export class PodService {
       throw new BadRequestException('POD photo and signature are required');
     }
 
-    const pod = await this.pods.create({
-      orderId,
-      stopId: dto.stopId,
-      riderId: rider.id,
-      photoPath,
-      signaturePath,
-      remarks: dto.remarks,
-      paymentStatus: dto.paymentStatus,
-      capturedAt: new Date().toISOString(),
-      latitude: dto.latitude,
-      longitude: dto.longitude,
-    });
+    const pod =
+      existingPod ??
+      (await this.pods.create({
+        orderId,
+        stopId: dto.stopId,
+        riderId: rider.id,
+        photoPath,
+        signaturePath,
+        remarks: dto.remarks,
+        paymentStatus: dto.paymentStatus,
+        capturedAt: new Date().toISOString(),
+        latitude: dto.latitude,
+        longitude: dto.longitude,
+      }));
 
     await this.stops.update(stop.id, {
       isCompleted: true,

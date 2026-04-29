@@ -4,16 +4,26 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 
-describe('AppController (e2e)', () => {
+/**
+ * End-to-end integration tests.
+ * All tests run against the full NestJS app with in-memory persistence —
+ * no database, no Supabase, no external services required.
+ *
+ * Run: npm run test:e2e
+ */
+describe('Renier Express E2E', () => {
   let app: INestApplication<App>;
-  let originalUseInMemoryStore: string | undefined;
 
-  beforeAll(() => {
-    originalUseInMemoryStore = process.env.USE_IN_MEMORY_STORE;
+  // Tokens and IDs populated during the auth flows and reused below.
+  let memberToken: string;
+  let riderToken: string;
+  let adminToken: string;
+  let createdBookingId: string;
+  let createdBatchId: string;
+
+  beforeAll(async () => {
     process.env.USE_IN_MEMORY_STORE = 'true';
-  });
 
-  beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -22,32 +32,405 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
-  });
-
-  it('/health (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/health')
-      .expect(200)
-      .expect(({ body }) => {
-        expect(body.status).toBe('ok');
-        expect(body.persistence).toBe('in_memory');
-      });
-  });
-
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+    delete process.env.USE_IN_MEMORY_STORE;
   });
 
-  afterAll(() => {
-    if (originalUseInMemoryStore === undefined) {
-      delete process.env.USE_IN_MEMORY_STORE;
-    } else {
-      process.env.USE_IN_MEMORY_STORE = originalUseInMemoryStore;
-    }
+  // ─── Health ────────────────────────────────────────────────────────────────
+
+  describe('Health', () => {
+    it('GET /health returns ok with in_memory persistence', async () => {
+      const res = await request(app.getHttpServer()).get('/health').expect(200);
+      expect(res.body.status).toBe('ok');
+      expect(res.body.persistence).toBe('in_memory');
+    });
+  });
+
+  // ─── Auth ──────────────────────────────────────────────────────────────────
+
+  describe('Auth — login (seeded demo accounts)', () => {
+    it('member logs in and receives an access token', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'member@renierexpress.local', password: 'member123' })
+        .expect(201);
+
+      expect(res.body.accessToken).toBeTruthy();
+      expect(res.body.profile.role).toBe('member');
+      memberToken = res.body.accessToken;
+    });
+
+    it('rider logs in and receives an access token', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'rider@renierexpress.local', password: 'rider123' })
+        .expect(201);
+
+      expect(res.body.accessToken).toBeTruthy();
+      expect(res.body.profile.role).toBe('rider');
+      riderToken = res.body.accessToken;
+    });
+
+    it('admin logs in and receives an access token', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'admin@renierexpress.local', password: 'admin123' })
+        .expect(201);
+
+      expect(res.body.accessToken).toBeTruthy();
+      expect(res.body.profile.role).toBe('admin');
+      adminToken = res.body.accessToken;
+    });
+
+    it('wrong password returns 401', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'member@renierexpress.local', password: 'wrongpassword' })
+        .expect(401);
+    });
+
+    it('unknown email returns 401', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'ghost@nowhere.com', password: 'irrelevant' })
+        .expect(401);
+    });
+  });
+
+  describe('Auth — register', () => {
+    it('registers a new member and puts them in pending_approval', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'New Tester',
+          email: 'newtester@example.com',
+          contactNumber: '09170001234',
+          password: 'testpass123',
+        })
+        .expect(201);
+
+      expect(res.body.nextStep).toBe('pending_approval');
+      expect(res.body.profile.registrationStatus).toBe('pending');
+    });
+
+    it('rejects duplicate email', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Duplicate',
+          email: 'newtester@example.com',
+          contactNumber: '09170001235',
+          password: 'testpass123',
+        })
+        .expect(400);
+    });
+  });
+
+  describe('Auth — forgot password', () => {
+    it('responds with 201 for a known email (silent — no email sent in memory mode)', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/forgot-password')
+        .send({ email: 'member@renierexpress.local' })
+        .expect(201);
+
+      expect(res.body.message).toContain('reset link');
+    });
+
+    it('responds with 201 for an unknown email without revealing existence', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/forgot-password')
+        .send({ email: 'ghost@nowhere.com' })
+        .expect(201);
+
+      expect(res.body.message).toContain('reset link');
+    });
+  });
+
+  // ─── Member — Booking ──────────────────────────────────────────────────────
+
+  describe('Member — bookings', () => {
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const dayAfter = new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0];
+
+    it('requires auth', async () => {
+      await request(app.getHttpServer()).get('/bookings').expect(401);
+    });
+
+    it('creates a booking', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          pickupAddress: '123 Quezon Ave, QC',
+          pickupLat: 14.6349,
+          pickupLng: 121.0312,
+          dropoffAddress: '456 Ayala Ave, Makati',
+          dropoffLat: 14.5547,
+          dropoffLng: 121.0244,
+          recipientName: 'Test Recipient',
+          recipientContact: '09170000099',
+          preferredPickupDate: tomorrow,
+          preferredDeliveryDate: dayAfter,
+          itemDescription: 'Hot Wheels diecast x5',
+          timeWindowPreference: 'morning',
+        })
+        .expect(201);
+
+      expect(res.body.order).toBeDefined();
+      expect(res.body.order.currentStatus).toBe('order_placed');
+      expect(res.body.order.recipientName).toBe('Test Recipient');
+      createdBookingId = res.body.order.id;
+    });
+
+    it('lists bookings for the authenticated member', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body.length).toBeGreaterThan(0);
+    });
+
+    it('returns booking detail', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/bookings/${createdBookingId}`)
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200);
+
+      expect(res.body.id).toBe(createdBookingId);
+      expect(res.body.recipientName).toBe('Test Recipient');
+      expect(res.body.history).toBeDefined();
+    });
+
+    it('cancels the booking', async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/bookings/${createdBookingId}/cancel`)
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200);
+
+      expect(res.body.currentStatus).toBe('cancelled');
+    });
+
+    it('cannot cancel an already-cancelled booking', async () => {
+      await request(app.getHttpServer())
+        .patch(`/bookings/${createdBookingId}/cancel`)
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(400);
+    });
+  });
+
+  // ─── Admin — Batch Generation ───────────────────────────────────────────────
+
+  describe('Admin — batch generation', () => {
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+
+    it('requires admin auth', async () => {
+      await request(app.getHttpServer())
+        .post('/admin/batches/generate')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ date: tomorrow })
+        .expect(403);
+    });
+
+    it('generates batches for a given date', async () => {
+      // Create a booking first so there is something to batch
+      const dayAfter = new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0];
+      await request(app.getHttpServer())
+        .post('/bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          pickupAddress: 'Bulacan Hub Area',
+          pickupLat: 14.7942,
+          pickupLng: 120.8800,
+          dropoffAddress: '789 Bulacan Street',
+          dropoffLat: 14.8000,
+          dropoffLng: 120.8900,
+          recipientName: 'Batch Test Recipient',
+          recipientContact: '09170000088',
+          preferredPickupDate: tomorrow,
+          preferredDeliveryDate: dayAfter,
+          itemDescription: 'Tomica diecast x3',
+        });
+
+      const res = await request(app.getHttpServer())
+        .post('/admin/batches/generate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ date: dayAfter })
+        .expect(201);
+
+      expect(Array.isArray(res.body.batches)).toBe(true);
+      if (res.body.batches.length > 0) {
+        createdBatchId = res.body.batches[0].id;
+        expect(res.body.batches[0].stopCount).toBeGreaterThan(0);
+      }
+    });
+
+    it('lists batches', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/admin/batches')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body)).toBe(true);
+    });
+  });
+
+  // ─── Admin — Member Management ─────────────────────────────────────────────
+
+  describe('Admin — member management', () => {
+    let pendingMemberId: string;
+
+    it('lists all members', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/admin/members')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body)).toBe(true);
+      const pending = res.body.find(
+        (m: { registrationStatus: string }) => m.registrationStatus === 'pending',
+      );
+      if (pending) {
+        pendingMemberId = pending.id;
+      }
+    });
+
+    it('approves a pending member', async () => {
+      if (!pendingMemberId) {
+        // Register one so there's something to approve
+        await request(app.getHttpServer())
+          .post('/auth/register')
+          .send({
+            fullName: 'Pending Approver',
+            email: 'pending.approver@example.com',
+            contactNumber: '09170009999',
+            password: 'testpass123',
+          });
+        const listRes = await request(app.getHttpServer())
+          .get('/admin/members')
+          .set('Authorization', `Bearer ${adminToken}`);
+        const pending = listRes.body.find(
+          (m: { registrationStatus: string }) => m.registrationStatus === 'pending',
+        );
+        pendingMemberId = pending?.id;
+      }
+
+      if (pendingMemberId) {
+        const res = await request(app.getHttpServer())
+          .post(`/admin/members/${pendingMemberId}/approve`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+
+        expect(res.body.registrationStatus).toBe('approved');
+      }
+    });
+  });
+
+  // ─── Rider — Route ─────────────────────────────────────────────────────────
+
+  describe('Rider — route', () => {
+    it('returns today route stops for the rider', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/rider/route/today')
+        .set('Authorization', `Bearer ${riderToken}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body)).toBe(true);
+    });
+
+    it('requires rider auth', async () => {
+      await request(app.getHttpServer())
+        .get('/rider/route/today')
+        .expect(401);
+    });
+  });
+
+  // ─── Rider — Status Updates ────────────────────────────────────────────────
+
+  describe('Rider — order status update', () => {
+    let activeOrderId: string;
+
+    beforeAll(async () => {
+      // Create a booking and advance it to a state the rider can act on
+      const dayAfter = new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0];
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+
+      const bookingRes = await request(app.getHttpServer())
+        .post('/bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          pickupAddress: 'Pickup for status test',
+          pickupLat: 14.5,
+          pickupLng: 121.0,
+          dropoffAddress: 'Dropoff for status test',
+          dropoffLat: 14.6,
+          dropoffLng: 121.1,
+          recipientName: 'Status Test Recipient',
+          recipientContact: '09170000077',
+          preferredPickupDate: tomorrow,
+          preferredDeliveryDate: dayAfter,
+          itemDescription: 'Status test item',
+        });
+
+      activeOrderId = bookingRes.body.order?.id;
+    });
+
+    it('advances order status to picked_up', async () => {
+      if (!activeOrderId) return;
+
+      const res = await request(app.getHttpServer())
+        .patch(`/orders/${activeOrderId}/status`)
+        .set('Authorization', `Bearer ${riderToken}`)
+        .send({ toStatus: 'picked_up', remarks: 'Picked up from sender' })
+        .expect(200);
+
+      expect(['picked_up', 'in_transit']).toContain(res.body.currentStatus);
+    });
+  });
+
+  // ─── Notifications ─────────────────────────────────────────────────────────
+
+  describe('Notifications', () => {
+    let firstNotificationId: string;
+
+    it('returns notification list for the member', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/notifications')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body)).toBe(true);
+      if (res.body.length > 0) {
+        firstNotificationId = res.body[0].id;
+      }
+    });
+
+    it('marks a notification as read', async () => {
+      if (!firstNotificationId) return;
+
+      await request(app.getHttpServer())
+        .patch(`/notifications/${firstNotificationId}/read`)
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200);
+    });
+
+    it('requires auth', async () => {
+      await request(app.getHttpServer()).get('/notifications').expect(401);
+    });
+  });
+
+  // ─── AI Status ─────────────────────────────────────────────────────────────
+
+  describe('AI status', () => {
+    it('returns AI model phase info for admin', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/admin/ai/status')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body).toHaveProperty('phase');
+    });
   });
 });

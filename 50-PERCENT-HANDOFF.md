@@ -116,6 +116,197 @@ Relevant backend file:
   error instead of leaving the rider stuck behind the loading overlay.
 - Needs live emulator/device re-test to confirm which step, if any, still fails.
 
+2026-04-30 second follow-up after "Complete Delivery" still appeared stuck:
+
+- The POD screen now dismisses the keyboard before showing the confirmation dialog.
+- The confirmation dialog no longer decodes/renders the captured photo preview, reducing UI
+  work at the exact tap point.
+- Signature export was reduced from `900x360` to `512x256` with `fit: true` to avoid heavy
+  PNG work on-device.
+- The screen now displays a persistent last-submit-step panel below the POD warning text.
+- Each submit step also prints `POD submit step: ...` to the Flutter debug console.
+- If it still sticks, record the visible step panel text or the last `POD submit step` log.
+
+2026-04-30 third follow-up after mobile returned `Request failed (500)`:
+
+- `backend/src/modules/pod/pod.service.ts` now treats POD completion as retry-safe. If a
+  previous attempt already inserted a `proof_of_delivery` row for the order, a retry reuses
+  that POD record and continues stop/order/history completion instead of hitting the unique
+  `proof_of_delivery.order_id` constraint again.
+- If the order is already `delivered` and a POD row exists, the endpoint returns the existing
+  successful POD/order result instead of failing the rider retry path.
+- `backend/src/modules/pod/pod.service.spec.ts` now covers the partial previous-attempt retry.
+- `mobile/lib/services/api_client.dart` now reads nested backend error messages from the
+  global exception filter payload, so future 500s should show the actual backend message
+  instead of only `Request failed (500)`.
+
+2026-04-30 fourth follow-up after backend returned
+`create pod: could not find the "photo_path" column of "proof_of_delivery" in the schema cache`:
+
+- The live Supabase project appears to have an older `proof_of_delivery` schema than
+  `backend/supabase/schema.sql`.
+- `backend/src/repositories/proof-of-delivery.repository.supabase.ts` now supports both the
+  current `photo_path` / `signature_path` columns and the older `photo_url` /
+  `signature_url` columns as a compatibility fallback.
+- Added durable SQL patch:
+  `backend/supabase/patches/2026-04-30-proof-of-delivery-path-columns.sql`.
+- Run that SQL in Supabase to align the shared project permanently, then restart/retry POD.
+- Later live schema error showed legacy `photo_url` was still `NOT NULL`; the patch now
+  backfills old/new columns both directions and drops `NOT NULL` from legacy URL columns.
+  The repository also writes both old and new column shapes while the shared schema catches up.
+
+### 2026-04-30 - Cross-Role Order History and Detail Navigation
+
+Added missing order/detail surfaces inspired by the prototype screenshots:
+
+- Rider delivery history:
+  - `backend/src/modules/rider/rider.controller.ts` exposes `GET /rider/deliveries`.
+  - `backend/src/modules/rider/rider.service.ts` returns assigned delivery totals and
+    completed delivery rows.
+  - `mobile/lib/screens/rider/rider_delivery_history_screen.dart` follows
+    `Context Files/screenshots/Rider/rider-06-delivery-history.png`.
+  - Rider History bottom-nav now opens delivery history, and each completed delivery opens
+    shared booking detail via `/rider/bookings/:id`.
+- Member order history:
+  - `mobile/lib/screens/member/member_orders_screen.dart` follows
+    `Context Files/screenshots/Member/member-11-order-history.png`.
+  - Member Orders bottom-nav now opens `/member/orders`; cards open `/member/bookings/:id`.
+- Admin order management:
+  - `mobile/lib/screens/admin/admin_orders_screen.dart` follows the admin list/detail design
+    direction from `admin-14-order-management.png` and `admin-15-order-detail.png`.
+  - Admin Manage bottom-nav now opens `/admin/orders`; cards open `/admin/bookings/:id`.
+- Shared route additions live in `mobile/lib/app.dart`.
+
+Verification run after these changes:
+
+```powershell
+cd backend
+npm run build
+npm test -- --runInBand src/modules/pod/pod.service.spec.ts
+
+cd ../mobile
+flutter analyze
+flutter test
+```
+
+### 2026-04-30 - Admin Manage Workspace + Admin Order Filtering
+
+Expanded the admin `Manage` area from a single order list into a shared tabbed workspace
+based on the admin screenshots:
+
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
+- screenshot references:
+  - `Context Files/screenshots/Admin/admin-03-batch-management.png`
+  - `Context Files/screenshots/Admin/admin-09-member-management.png`
+  - `Context Files/screenshots/Admin/admin-12-rider-management.png`
+  - `Context Files/screenshots/Admin/admin-14-order-management.png`
+
+Implemented mobile behavior:
+
+- Admin Manage now has four sub-tabs inside one screen:
+  - `Batches`
+  - `Members`
+  - `Riders`
+  - `Orders`
+- Each sub-tab has its own search/filter surface matching the prototype direction.
+- The `Orders` sub-tab now includes member-history-style filtering for admin:
+  - search
+  - status filter
+  - date filter
+- The route now supports deep-linking to a specific admin manage sub-tab:
+  - `/admin/orders?tab=batches`
+  - `/admin/orders?tab=members`
+  - `/admin/orders?tab=riders`
+  - `/admin/orders?tab=orders`
+- Batch generation remains available from the Manage workspace FAB when the Batches tab is active.
+
+Added backend/admin summary data to support the Manage workspace:
+
+- `GET /admin/members`
+  - `backend/src/modules/user/user.controller.ts`
+  - `backend/src/modules/user/user.service.ts`
+- `GET /admin/riders`
+  - `backend/src/modules/rider/rider.controller.ts`
+  - `backend/src/modules/rider/rider.service.ts`
+- Enriched `GET /admin/bookings` list shaping:
+  - sender name
+  - pickup/dropoff addresses
+  - batch id
+  - `backend/src/modules/booking/booking.service.ts`
+- Enriched `GET /admin/batches` list shaping:
+  - display-oriented status label
+  - delivery count
+  - assigned rider name
+  - existing route metric passthrough
+  - `backend/src/modules/batch/batch.service.ts`
+
+Mobile repository/model additions for this work:
+
+- `mobile/lib/models/app_models.dart`
+  - `AdminMemberSummary`
+  - `AdminRiderSummary`
+  - richer `BookingSummary`
+  - richer `BatchSummary`
+- `mobile/lib/services/backend_repository.dart`
+  - `adminMembers()`
+  - `adminRiders()`
+
+Verification run after this change:
+
+```powershell
+cd backend
+npm run build
+
+cd ../mobile
+flutter analyze
+```
+
+Current known gap:
+
+- The new admin Manage workspace is list/search/filter complete for the 50% demo path, but
+  it is still summary-level UI. It does not yet implement the full member detail, rider
+  detail, batch detail/editor, rider assignment dropdown, or admin settings flows shown in
+  the deeper prototype screens.
+
+### 2026-04-30 - UI Polish, Detail Cards, and POD Thumbnail
+
+Latest mobile/backend polish after live emulator review:
+
+- POD smoke status:
+  - User confirmed POD was successfully submitted after the schema/retry fixes.
+  - Remaining POD-related live checks: confirm thumbnail signed URL renders on completed
+    booking detail, route/history refreshes, notifications, earnings, and admin analytics.
+- Shared confirmation dialogs:
+  - Added `AppConfirmationDialog` / `showAppConfirmationDialog` in
+    `mobile/lib/widgets/app_ui.dart`.
+  - Member/admin/rider sign-out dialogs and POD completion confirmation now use stacked,
+    full-width actions so Cancel is no longer misaligned.
+- Login polish:
+  - Removed the literal `->` from the login button in
+    `mobile/lib/screens/auth/login_screen.dart`.
+- New order/history screen nav fixes:
+  - Member Orders, Admin Orders, and Rider Delivery History bottom nav Profile/Settings
+    slot now triggers the same sign-out confirmation behavior as role home screens.
+- Booking detail layout:
+  - `mobile/lib/screens/member/booking_detail_screen.dart` now forces detail cards to full
+    width and uses a cleaner responsive summary layout.
+  - Backend booking detail now adds signed POD URLs via `UploadService.createSignedUrl`.
+  - Completed booking detail shows a POD photo thumbnail when `pod.photoUrl` is available.
+- Admin dashboard layout:
+  - `mobile/lib/screens/admin/admin_home_screen.dart` stat cards were tightened and given
+    more vertical room to eliminate bottom overflow warnings.
+
+Verification run after latest polish:
+
+```powershell
+cd backend
+npm run build
+
+cd ../mobile
+flutter analyze
+flutter test
+```
+
 ### Item 6 - Continue Delivery Navigation
 
 Updated rider route payload and mobile navigation:
@@ -234,7 +425,9 @@ Recently improved:
 
 Needs:
 
-- Admin UI needs rider assignment dropdown.
+- Admin Manage workspace now has Batches/Members/Riders/Orders list surfaces, but batch cards
+  are still summary-only.
+- Admin UI still needs rider assignment dropdown and full batch detail/editor flow.
 - `PATCH /admin/batches/:id` assignment path needs manual test.
 - Rider route screen still needs closer prototype fidelity:
   - map hero with numbered markers
@@ -399,6 +592,8 @@ Needs:
 - Compare with:
   - `Context Files/screenshots/Admin/admin-18-analytics-dashboard.png`
   - `Context Files/screenshots/Admin/admin-02-dashboard.png`
+- Keep the current Manage workspace aligned with analytics/dashboard drill-down paths. The
+  dashboard still links into admin management, but deeper drill-down behavior is not built yet.
 - Add richer analytics detail UI for recent activity, batch efficiency, and rider activity.
 - Verify values against seeded Supabase data.
 - Fix admin dashboard/list refresh after database/API changes. On 2026-04-30, admin views did
@@ -512,6 +707,7 @@ Mobile:
 - `mobile/lib/screens/member/booking_detail_screen.dart`
 - `mobile/lib/screens/member/create_booking_screen.dart`
 - `mobile/lib/screens/admin/admin_home_screen.dart`
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
 - `mobile/lib/services/backend_repository.dart`
 - `mobile/lib/services/upload_service.dart`
 - `mobile/lib/services/api_client.dart`

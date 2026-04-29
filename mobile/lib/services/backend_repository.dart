@@ -43,9 +43,26 @@ class BackendRepository {
     );
   }
 
+  Future<void> requestPasswordReset(String email) async {
+    await _apiClient.post(
+      '/auth/forgot-password',
+      data: {'email': email.trim()},
+    );
+  }
+
   Future<List<BookingSummary>> memberBookings(String accessToken) async {
     final response =
         await _apiClient.get('/bookings', accessToken: accessToken)
+            as List<dynamic>;
+
+    return response
+        .map((item) => BookingSummary.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<BookingSummary>> adminBookings(String accessToken) async {
+    final response =
+        await _apiClient.get('/admin/bookings', accessToken: accessToken)
             as List<dynamic>;
 
     return response
@@ -111,6 +128,18 @@ class BackendRepository {
         .toList();
   }
 
+  Future<List<AdminMemberSummary>> adminMembers(String accessToken) async {
+    final response =
+        await _apiClient.get('/admin/members', accessToken: accessToken)
+            as List<dynamic>;
+
+    return response
+        .map(
+          (item) => AdminMemberSummary.fromJson(item as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
   Future<void> approveMember(String accessToken, String memberId) async {
     await _apiClient.post(
       '/admin/members/$memberId/verify',
@@ -132,7 +161,7 @@ class BackendRepository {
         .toList();
   }
 
-  Future<List<BatchSummary>> generateBatches(
+  Future<BatchGenerationResult> generateBatches(
     String accessToken, {
     required DateTime date,
   }) async {
@@ -144,9 +173,16 @@ class BackendRepository {
             )
             as Map<String, dynamic>;
 
-    final batches = response['batches'] as List<dynamic>? ?? const [];
-    return batches
-        .map((item) => BatchSummary.fromJson(item as Map<String, dynamic>))
+    return BatchGenerationResult.fromJson(response);
+  }
+
+  Future<List<AdminRiderSummary>> adminRiders(String accessToken) async {
+    final response =
+        await _apiClient.get('/admin/riders', accessToken: accessToken)
+            as List<dynamic>;
+
+    return response
+        .map((item) => AdminRiderSummary.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -203,6 +239,14 @@ class BackendRepository {
     return RiderEarningsSummary.fromJson(response);
   }
 
+  Future<RiderDeliveryHistory> riderDeliveries(String accessToken) async {
+    final response =
+        await _apiClient.get('/rider/deliveries', accessToken: accessToken)
+            as Map<String, dynamic>;
+
+    return RiderDeliveryHistory.fromJson(response);
+  }
+
   Future<void> markNotificationRead(
     String accessToken,
     String notificationId,
@@ -230,6 +274,21 @@ class BackendRepository {
             as Map<String, dynamic>;
 
     return AiStatusSummary.fromJson(response);
+  }
+
+  Future<Map<String, dynamic>> retrainModels(
+    String accessToken, {
+    String target = 'all',
+  }) async {
+    final response =
+        await _apiClient.post(
+              '/admin/ai/retrain',
+              accessToken: accessToken,
+              data: {'target': target},
+            )
+            as Map<String, dynamic>;
+
+    return response;
   }
 
   Future<CapacitySummary> capacity(String accessToken, DateTime date) async {
@@ -322,6 +381,22 @@ class BackendRepository {
       accessToken: accessToken,
       data: data,
     );
+  }
+
+  Future<RiderLocationSnapshot?> latestRiderLocation(
+    String accessToken,
+    String riderId,
+  ) async {
+    final response = await _apiClient.get(
+      '/gps/rider/$riderId/latest',
+      accessToken: accessToken,
+    );
+
+    if (response == null) {
+      return null;
+    }
+
+    return RiderLocationSnapshot.fromJson(response as Map<String, dynamic>);
   }
 
   Future<void> acceptIntradayInsertion(

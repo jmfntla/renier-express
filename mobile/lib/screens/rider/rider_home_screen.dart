@@ -114,7 +114,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
   }
 
   void _openEarnings() {
-    context.push('/rider/earnings');
+    context.push('/rider/history');
   }
 
   void _continueDelivery(List<RouteStop> stops) {
@@ -147,7 +147,16 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     }).firstOrNull;
 
     if (nextStop != null) {
-      _openRoute();
+      context
+          .push(
+            '/rider/execute/${nextStop.orderId}/${nextStop.stopId}',
+            extra: nextStop,
+          )
+          .then((_) {
+            if (mounted) {
+              _refresh();
+            }
+          });
       return;
     }
 
@@ -248,25 +257,15 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
   }
 
   Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppConfirmationDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign out'),
-        content: const Text('Do you want to sign out of the rider app?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Sign Out'),
-          ),
-        ],
-      ),
+      title: 'Sign out',
+      message: 'Do you want to sign out of the rider app?',
+      confirmLabel: 'Sign Out',
+      destructive: true,
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       ref.read(sessionProvider.notifier).logout();
     }
   }

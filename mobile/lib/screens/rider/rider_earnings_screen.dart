@@ -34,7 +34,9 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
 
   Future<void> _refresh() async {
     final future = _load();
-    setState(() => _earningsFuture = future);
+    setState(() {
+      _earningsFuture = future;
+    });
     await future;
   }
 
@@ -120,9 +122,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     '${summary.todayCompleted} completed deliveries',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                    ),
+                                    style: const TextStyle(color: Colors.white),
                                   ),
                                 ],
                               ),
@@ -146,9 +146,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                     ),
                                   ),
                                   Text(
-                                    currency.format(
-                                      summary.totalEarningsPhp,
-                                    ),
+                                    currency.format(summary.totalEarningsPhp),
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleMedium
@@ -191,8 +189,8 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                                   .textTheme
                                                   .bodyMedium
                                                   ?.copyWith(
-                                                    color: AppColors
-                                                        .textSecondary,
+                                                    color:
+                                                        AppColors.textSecondary,
                                                   ),
                                             ),
                                           ],

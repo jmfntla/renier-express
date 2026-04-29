@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -50,6 +50,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   bool _gpsStarted = false;
   bool _isPostingGps = false;
   String _submitStep = 'Preparing proof of delivery...';
+  String? _lastSubmitStep;
   Timer? _gpsTimer;
 
   @override
@@ -238,47 +239,31 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   }
 
   Future<void> _confirmAndSubmit(BookingDetail detail) async {
+    FocusScope.of(context).unfocus();
+    setState(() => _lastSubmitStep = 'Confirming delivery completion...');
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (!mounted) {
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Complete This Delivery?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_photoBytes != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.memory(
-                  _photoBytes!,
-                  width: double.infinity,
-                  height: 112,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            const SizedBox(height: 12),
-            if (_receivedByController.text.trim().isNotEmpty)
-              Text('Received by: ${_receivedByController.text.trim()}'),
-            Text('Remarks: ${_remarksController.text.trim()}'),
-            const SizedBox(height: 8),
-            const Text('This cannot be undone. The sender will be notified.'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Yes, Complete'),
-          ),
-        ],
+      builder: (context) => AppConfirmationDialog(
+        title: 'Complete This Delivery?',
+        message: [
+          if (_receivedByController.text.trim().isNotEmpty)
+            'Received by: ${_receivedByController.text.trim()}',
+          'Remarks: ${_remarksController.text.trim()}',
+          'This cannot be undone. The sender will be notified.',
+        ].join('\n\n'),
+        confirmLabel: 'Yes, Complete',
       ),
     );
 
     if (confirmed == true) {
       await _submit(detail);
+    } else if (mounted) {
+      setState(() => _lastSubmitStep = null);
     }
   }
 
@@ -296,12 +281,13 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       final signatureImage = await _runSubmitStep(
         'Exporting recipient signature...',
         () => _signatureControl.toImage(
-          width: 900,
-          height: 360,
+          width: 512,
+          height: 256,
           color: AppColors.textPrimary,
           background: Colors.white,
           strokeWidth: 2,
           maxStrokeWidth: 6,
+          fit: true,
         ),
       );
       final signatureBytes = signatureImage?.buffer.asUint8List(
@@ -368,6 +354,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
         return;
       }
       _stopGpsTracking();
+      setState(() => _lastSubmitStep = 'Delivery completed.');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('POD submitted for ${detail.referenceCode}.')),
       );
@@ -375,6 +362,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     } catch (error) {
       if (mounted) {
         _showError(_describeError(error));
+        setState(() => _lastSubmitStep = _describeError(error));
       }
     } finally {
       if (mounted) {
@@ -385,8 +373,12 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
 
   Future<T> _runSubmitStep<T>(String label, Future<T> Function() action) async {
     if (mounted) {
-      setState(() => _submitStep = label);
+      setState(() {
+        _submitStep = label;
+        _lastSubmitStep = label;
+      });
     }
+    debugPrint('POD submit step: $label');
 
     return action().timeout(
       const Duration(seconds: 35),
@@ -524,6 +516,29 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 10),
+          if (_lastSubmitStep != null) ...[
+            SurfaceCard(
+              tint: AppColors.surfaceAlt,
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _lastSubmitStep!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(

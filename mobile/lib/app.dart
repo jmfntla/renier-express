@@ -9,13 +9,17 @@ import 'models/app_models.dart';
 import 'providers/session_provider.dart';
 import 'screens/common/notifications_screen.dart';
 import 'screens/admin/admin_home_screen.dart';
+import 'screens/admin/admin_orders_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
+import 'screens/member/member_orders_screen.dart';
+import 'screens/rider/rider_delivery_history_screen.dart';
 import 'screens/rider/rider_home_screen.dart';
+import 'screens/rider/delivery_execution_screen.dart';
 import 'screens/rider/delivery_pod_screen.dart';
 import 'screens/rider/rider_earnings_screen.dart';
 import 'screens/rider/rider_route_screen.dart';
@@ -78,6 +82,10 @@ class RenierExpressApp extends ConsumerWidget {
                   BookingDetailScreen(bookingId: state.pathParameters['id']!),
             ),
             GoRoute(
+              path: 'orders',
+              builder: (context, state) => const MemberOrdersScreen(),
+            ),
+            GoRoute(
               path: 'notifications',
               builder: (context, state) =>
                   const NotificationsScreen(title: 'Member Notifications'),
@@ -88,6 +96,17 @@ class RenierExpressApp extends ConsumerWidget {
           path: '/admin',
           builder: (context, state) => const AdminHomeScreen(),
           routes: [
+            GoRoute(
+              path: 'orders',
+              builder: (context, state) => AdminOrdersScreen(
+                initialTab: state.uri.queryParameters['tab'] ?? 'batches',
+              ),
+            ),
+            GoRoute(
+              path: 'bookings/:id',
+              builder: (context, state) =>
+                  BookingDetailScreen(bookingId: state.pathParameters['id']!),
+            ),
             GoRoute(
               path: 'notifications',
               builder: (context, state) =>
@@ -104,8 +123,27 @@ class RenierExpressApp extends ConsumerWidget {
               builder: (context, state) => const RiderRouteScreen(),
             ),
             GoRoute(
+              path: 'execute/:orderId/:stopId',
+              builder: (context, state) => DeliveryExecutionScreen(
+                orderId: state.pathParameters['orderId']!,
+                stopId: state.pathParameters['stopId']!,
+                routeStop: state.extra is RouteStop
+                    ? state.extra! as RouteStop
+                    : null,
+              ),
+            ),
+            GoRoute(
               path: 'earnings',
               builder: (context, state) => const RiderEarningsScreen(),
+            ),
+            GoRoute(
+              path: 'history',
+              builder: (context, state) => const RiderDeliveryHistoryScreen(),
+            ),
+            GoRoute(
+              path: 'bookings/:id',
+              builder: (context, state) =>
+                  BookingDetailScreen(bookingId: state.pathParameters['id']!),
             ),
             GoRoute(
               path: 'pod/:orderId/:stopId',

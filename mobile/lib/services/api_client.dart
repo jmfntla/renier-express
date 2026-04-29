@@ -178,6 +178,19 @@ class ApiClient {
       if (message is List && message.isNotEmpty) {
         return message.join(', ');
       }
+      final nestedError = payload['error'];
+      if (nestedError is Map<String, dynamic>) {
+        final nestedMessage = nestedError['message'];
+        if (nestedMessage is String && nestedMessage.trim().isNotEmpty) {
+          return nestedMessage;
+        }
+        if (nestedMessage is List && nestedMessage.isNotEmpty) {
+          return nestedMessage.join(', ');
+        }
+      }
+      if (nestedError is String && nestedError.trim().isNotEmpty) {
+        return nestedError;
+      }
     }
 
     if (statusCode == 401) {

@@ -1,15 +1,33 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { execFileSync } from 'child_process';
+import { join } from 'path';
+import { tmpdir } from 'os';
+import { writeFileSync, unlinkSync } from 'fs';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { AppStore } from '../../store/app.store';
 
 @Injectable()
 export class AiService {
+  private readonly logger = new Logger(AiService.name);
+
   constructor(
     private readonly store: AppStore,
     private readonly orders: OrderRepository,
     private readonly trainingData: AiTrainingDataRepository,
   ) {}
+
+  private get pythonCommand() {
+    return process.platform === 'win32' ? 'python' : 'python3';
+  }
+
+  private runPython(script: string, args: string[]): string {
+    const scriptPath = join(process.cwd(), 'python', script);
+    return execFileSync(this.pythonCommand, [scriptPath, ...args], {
+      encoding: 'utf8',
+      timeout: 120_000,
+    });
+  }
 
   async getCapacity(date: string) {
     const dailyLimit = this.store.getSystemConfig<number>(
@@ -26,13 +44,74 @@ export class AiService {
     };
   }
 
-  getEta(orderId: string) {
+  async getEta(orderId: string) {
+    const xgboostEnabled = this.store.getSystemConfig<boolean>(
+      'ai_xgboost_enabled',
+      false,
+    );
+    const defaultMinutes = this.store.getSystemConfig<number>(
+      'default_delivery_window_minutes',
+      60,
+    );
+
+    if (!xgboostEnabled) {
+      return {
+        orderId,
+        estimatedMinutes: defaultMinutes,
+        source: 'rule_based',
+        confidence: null,
+      };
+    }
+
+    try {
+      const order = await this.orders.getById(orderId);
+      if (!order) {
+        return {
+          orderId,
+          estimatedMinutes: defaultMinutes,
+          source: 'rule_based',
+          confidence: null,
+        };
+      }
+
+      const features = {
+        distanceKm: 0,
+        dayOfWeek: new Date().getDay(),
+        hourOfDay: new Date().getHours(),
+        areaCluster: 0,
+        batchSize: 1,
+        stopSequencePosition: 0,
+      };
+
+      const inputPath = join(tmpdir(), `renier-eta-${Date.now()}.json`);
+      writeFileSync(inputPath, JSON.stringify(features));
+
+      try {
+        const raw = this.runPython('estimate.py', [
+          '--mode',
+          'predict',
+          '--input',
+          inputPath,
+        ]);
+        const result = JSON.parse(raw);
+        if (result.success) {
+          return {
+            orderId,
+            estimatedMinutes: result.estimated_minutes,
+            source: 'xgboost',
+            confidence: 'model',
+          };
+        }
+      } finally {
+        try { unlinkSync(inputPath); } catch { /* ignore */ }
+      }
+    } catch (error) {
+      this.logger.warn(`XGBoost ETA failed, falling back: ${error}`);
+    }
+
     return {
       orderId,
-      estimatedMinutes: this.store.getSystemConfig<number>(
-        'default_delivery_window_minutes',
-        60,
-      ),
+      estimatedMinutes: defaultMinutes,
       source: 'rule_based',
       confidence: null,
     };
@@ -123,11 +202,97 @@ export class AiService {
       };
     }
 
+    try {
+      const raw = this.runPython('forecast.py', ['--mode', 'predict']);
+      const result = JSON.parse(raw);
+      if (result.success) {
+        return {
+          available: true,
+          forecast: result.forecast,
+          days_collected: status.prophet.days_collected,
+          threshold: status.prophet.threshold_days,
+        };
+      }
+    } catch (error) {
+      this.logger.warn(`Prophet forecast failed: ${error}`);
+    }
+
     return {
       available: false,
-      message: 'Prophet model prediction is not implemented yet.',
       days_collected: status.prophet.days_collected,
       threshold: status.prophet.threshold_days,
     };
+  }
+
+  async retrain(target: 'all' | 'prophet' | 'xgboost') {
+    const trainingRows = await this.trainingData.list();
+    const inputPath = join(tmpdir(), `renier-training-${Date.now()}.json`);
+    writeFileSync(inputPath, JSON.stringify(trainingRows));
+
+    const result: Record<string, unknown> = {};
+
+    try {
+      if (target === 'all' || target === 'prophet') {
+        try {
+          const raw = this.runPython('forecast.py', [
+            '--mode',
+            'train',
+            '--input',
+            inputPath,
+          ]);
+          const prophetResult = JSON.parse(raw);
+          result.prophet = prophetResult;
+          if (prophetResult.success) {
+            this.store.setSystemConfig('ai_prophet_enabled', true);
+            this.store.setSystemConfig('ai_prophet_mape', prophetResult.mape);
+            this.store.setSystemConfig(
+              'ai_last_retrain_date',
+              new Date().toISOString(),
+            );
+          }
+        } catch (error) {
+          this.logger.error(`Prophet training failed: ${error}`);
+          result.prophet = {
+            success: false,
+            error: `${error}`,
+          };
+        }
+      }
+
+      if (target === 'all' || target === 'xgboost') {
+        try {
+          const raw = this.runPython('estimate.py', [
+            '--mode',
+            'train',
+            '--input',
+            inputPath,
+          ]);
+          const xgboostResult = JSON.parse(raw);
+          result.xgboost = xgboostResult;
+          if (xgboostResult.success) {
+            this.store.setSystemConfig('ai_xgboost_enabled', true);
+            this.store.setSystemConfig('ai_xgboost_mae', xgboostResult.mae);
+            this.store.setSystemConfig(
+              'ai_xgboost_within_30min_pct',
+              xgboostResult.within_30min_pct,
+            );
+            this.store.setSystemConfig(
+              'ai_last_retrain_date',
+              new Date().toISOString(),
+            );
+          }
+        } catch (error) {
+          this.logger.error(`XGBoost training failed: ${error}`);
+          result.xgboost = {
+            success: false,
+            error: `${error}`,
+          };
+        }
+      }
+    } finally {
+      try { unlinkSync(inputPath); } catch { /* ignore */ }
+    }
+
+    return result;
   }
 }

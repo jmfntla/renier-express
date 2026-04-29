@@ -161,6 +161,20 @@ export class AuthService {
     };
   }
 
+  async forgotPassword(email: string): Promise<void> {
+    const profile = await this.profiles.getByEmail(email);
+    if (!profile) {
+      return;
+    }
+
+    if (this.mode === 'supabase') {
+      const client = this.supabase.authClient;
+      if (client) {
+        await client.auth.resetPasswordForEmail(email);
+      }
+    }
+  }
+
   private async createSupabaseAuthUser(
     email: string,
     password: string,

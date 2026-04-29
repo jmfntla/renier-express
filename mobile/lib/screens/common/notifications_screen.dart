@@ -12,7 +12,8 @@ class NotificationsScreen extends ConsumerStatefulWidget {
   final String title;
 
   @override
-  ConsumerState<NotificationsScreen> createState() => _NotificationsScreenState();
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
@@ -34,7 +35,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   Future<void> _refresh() async {
     final future = _loadNotifications();
-    setState(() => _notificationsFuture = future);
+    setState(() {
+      _notificationsFuture = future;
+    });
     await future;
   }
 
@@ -47,7 +50,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       return;
     }
 
-    await ref.read(backendRepositoryProvider).markNotificationRead(token, item.id);
+    await ref
+        .read(backendRepositoryProvider)
+        .markNotificationRead(token, item.id);
     await _refresh();
   }
 
@@ -67,7 +72,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   title: widget.title,
                   leading: IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
                   ),
                 ),
                 Padding(
@@ -90,7 +98,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         const EmptyStateCard(
                           icon: Icons.notifications_none_rounded,
                           title: 'No notifications yet',
-                          message: 'Core events will appear here once the workflow is active.',
+                          message:
+                              'Core events will appear here once the workflow is active.',
                         )
                       else
                         ...notifications.map(
@@ -100,8 +109,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                               onTap: () => _markRead(item),
                               borderRadius: BorderRadius.circular(16),
                               child: SurfaceCard(
-                                tint: item.isRead ? null : const Color(0xFFFFF3F4),
-                                borderColor: item.isRead ? null : const Color(0xFFF5C2C7),
+                                tint: item.isRead
+                                    ? null
+                                    : const Color(0xFFFFF3F4),
+                                borderColor: item.isRead
+                                    ? null
+                                    : const Color(0xFFF5C2C7),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -119,18 +132,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             item.title,
-                                            style: Theme.of(context).textTheme.titleMedium,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.titleMedium,
                                           ),
                                           const SizedBox(height: 4),
                                           Text(item.body),
                                           const SizedBox(height: 8),
                                           Text(
                                             _formatTimestamp(item.createdAt),
-                                            style: Theme.of(context).textTheme.bodySmall,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
                                           ),
                                         ],
                                       ),
