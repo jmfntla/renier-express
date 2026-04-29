@@ -72,6 +72,23 @@ class ApiClient {
     );
   }
 
+  Future<dynamic> postMultipart(
+    String path, {
+    required Map<String, dynamic> fields,
+    required MultipartFile file,
+    required String accessToken,
+  }) {
+    final formData = FormData.fromMap({...fields, 'file': file});
+
+    return _send(
+      path,
+      accessToken: accessToken,
+      contentType: Headers.multipartFormDataContentType,
+      request: (url, options) =>
+          _dio.post<dynamic>(url, data: formData, options: options),
+    );
+  }
+
   Future<dynamic> patch(String path, {Object? data, String? accessToken}) {
     return _send(
       path,
@@ -86,13 +103,17 @@ class ApiClient {
     required Future<Response<dynamic>> Function(String url, Options options)
     request,
     String? accessToken,
+    String? contentType,
   }) async {
     DioException? lastConnectivityError;
 
     for (final baseUrl in _baseUrls) {
       final url = _composeUrl(baseUrl, path);
       try {
-        final response = await request(url, _options(accessToken));
+        final response = await request(
+          url,
+          _options(accessToken, contentType: contentType),
+        );
         return _unwrap(response.data);
       } on DioException catch (error) {
         if (_isConnectivityIssue(error)) {
@@ -111,13 +132,13 @@ class ApiClient {
     );
   }
 
-  Options _options(String? accessToken) {
+  Options _options(String? accessToken, {String? contentType}) {
     final headers = <String, dynamic>{};
     if (accessToken != null && accessToken.isNotEmpty) {
       headers['Authorization'] = 'Bearer $accessToken';
     }
 
-    return Options(headers: headers);
+    return Options(headers: headers, contentType: contentType);
   }
 
   String _composeUrl(String baseUrl, String path) {

@@ -5,11 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/app_models.dart';
 import '../services/api_client.dart';
 import '../services/backend_repository.dart';
+import '../services/upload_service.dart';
 
 final apiClientProvider = Provider((ref) => ApiClient());
 
 final backendRepositoryProvider = Provider(
   (ref) => BackendRepository(ref.watch(apiClientProvider)),
+);
+
+final uploadServiceProvider = Provider(
+  (ref) => UploadService(ref.watch(apiClientProvider)),
 );
 
 class SessionNotifier extends StateNotifier<SessionUser?> {

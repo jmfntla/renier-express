@@ -53,7 +53,10 @@ class BackendRepository {
         .toList();
   }
 
-  Future<BookingDetail> bookingDetail(String accessToken, String bookingId) async {
+  Future<BookingDetail> bookingDetail(
+    String accessToken,
+    String bookingId,
+  ) async {
     final response =
         await _apiClient.get('/bookings/$bookingId', accessToken: accessToken)
             as Map<String, dynamic>;
@@ -77,7 +80,10 @@ class BackendRepository {
   }
 
   Future<void> cancelBooking(String accessToken, String bookingId) async {
-    await _apiClient.patch('/bookings/$bookingId/cancel', accessToken: accessToken);
+    await _apiClient.patch(
+      '/bookings/$bookingId/cancel',
+      accessToken: accessToken,
+    );
   }
 
   Future<List<PendingMember>> pendingMembers(String accessToken) async {
@@ -162,7 +168,10 @@ class BackendRepository {
         .toList();
   }
 
-  Future<void> markNotificationRead(String accessToken, String notificationId) async {
+  Future<void> markNotificationRead(
+    String accessToken,
+    String notificationId,
+  ) async {
     await _apiClient.patch(
       '/notifications/$notificationId/read',
       accessToken: accessToken,
@@ -210,7 +219,8 @@ class BackendRepository {
       accessToken: accessToken,
       data: {
         'toStatus': toStatus,
-        if (remarks != null && remarks.trim().isNotEmpty) 'remarks': remarks.trim(),
+        if (remarks != null && remarks.trim().isNotEmpty)
+          'remarks': remarks.trim(),
       },
     );
   }
@@ -219,20 +229,32 @@ class BackendRepository {
     String accessToken,
     String orderId, {
     required String stopId,
+    required String photoPath,
+    required String signaturePath,
     required String paymentStatus,
     String? remarks,
+    double? latitude,
+    double? longitude,
   }) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final data = <String, dynamic>{
+      'stopId': stopId,
+      'photoPath': photoPath,
+      'signaturePath': signaturePath,
+      'paymentStatus': paymentStatus,
+      if (remarks != null && remarks.trim().isNotEmpty)
+        'remarks': remarks.trim(),
+    };
+    if (latitude != null) {
+      data['latitude'] = latitude;
+    }
+    if (longitude != null) {
+      data['longitude'] = longitude;
+    }
+
     await _apiClient.post(
       '/orders/$orderId/pod',
       accessToken: accessToken,
-      data: {
-        'stopId': stopId,
-        'photoPath': 'pod-photos/$orderId/$now.jpg',
-        'signaturePath': 'signatures/$orderId/$now.png',
-        'paymentStatus': paymentStatus,
-        if (remarks != null && remarks.trim().isNotEmpty) 'remarks': remarks.trim(),
-      },
+      data: data,
     );
   }
 }

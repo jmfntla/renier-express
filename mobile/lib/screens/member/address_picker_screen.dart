@@ -1,0 +1,528 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import '../../config/design_tokens.dart';
+import '../../config/maps_config.dart';
+import '../../services/places_service.dart';
+import '../../widgets/app_ui.dart';
+
+class AddressPickerScreen extends StatefulWidget {
+  const AddressPickerScreen({
+    required this.title,
+    required this.initialAddress,
+    required this.initialLatitude,
+    required this.initialLongitude,
+    super.key,
+  });
+
+  final String title;
+  final String initialAddress;
+  final double initialLatitude;
+  final double initialLongitude;
+
+  @override
+  State<AddressPickerScreen> createState() => _AddressPickerScreenState();
+}
+
+class _AddressPickerScreenState extends State<AddressPickerScreen> {
+  final _queryController = TextEditingController();
+  final _placesService = GooglePlacesService();
+
+  Timer? _debounce;
+  GoogleMapController? _mapController;
+  late AddressSelection _selection;
+  List<PlacesPrediction> _predictions = const [];
+  bool _isSearching = false;
+  bool _isLocating = false;
+  String? _searchError;
+
+  @override
+  void initState() {
+    super.initState();
+    _selection = AddressSelection(
+      address: widget.initialAddress,
+      latitude: widget.initialLatitude,
+      longitude: widget.initialLongitude,
+    );
+    _queryController.text = widget.initialAddress;
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _mapController?.dispose();
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String value) async {
+    final query = value.trim();
+    if (!MapsConfig.isConfigured || query.length < 3) {
+      setState(() {
+        _predictions = const [];
+        _searchError = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _isSearching = true;
+      _searchError = null;
+    });
+
+    try {
+      final results = await _placesService.autocomplete(query);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _predictions = results);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _predictions = const [];
+        _searchError = _cleanError(error);
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isSearching = false);
+      }
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () => _search(value));
+  }
+
+  Future<void> _choosePrediction(PlacesPrediction prediction) async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _queryController.text = prediction.description;
+      _predictions = const [];
+      _isSearching = true;
+      _searchError = null;
+    });
+
+    try {
+      final details = await _placesService.details(prediction.placeId);
+      await _setSelection(details, animate: true);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _searchError = _cleanError(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSearching = false);
+      }
+    }
+  }
+
+  Future<void> _setSelection(
+    AddressSelection selection, {
+    bool animate = false,
+  }) async {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _selection = selection;
+      if (selection.address.trim().isNotEmpty) {
+        _queryController.text = selection.address;
+      }
+    });
+
+    if (animate && _mapController != null) {
+      await _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(selection.latLng, 16),
+      );
+    }
+  }
+
+  Future<void> _selectMapPoint(LatLng position) async {
+    var address = _queryController.text.trim();
+    try {
+      address = await _placesService.reverseGeocode(position) ?? address;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_cleanError(error))));
+      }
+    }
+
+    await _setSelection(
+      AddressSelection(
+        address: address,
+        latitude: position.latitude,
+        longitude: position.longitude,
+      ),
+    );
+  }
+
+  Future<void> _useCurrentLocation() async {
+    setState(() => _isLocating = true);
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw Exception('Location services are turned off.');
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception('Location permission is required.');
+      }
+
+      final position = await Geolocator.getCurrentPosition();
+      final latLng = LatLng(position.latitude, position.longitude);
+      final address =
+          await _placesService.reverseGeocode(latLng) ??
+          _queryController.text.trim();
+      await _setSelection(
+        AddressSelection(
+          address: address.isEmpty ? 'Current location' : address,
+          latitude: position.latitude,
+          longitude: position.longitude,
+        ),
+        animate: true,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_cleanError(error))));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLocating = false);
+      }
+    }
+  }
+
+  void _confirm() {
+    final address = _queryController.text.trim();
+    if (address.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Address is required.')));
+      return;
+    }
+
+    Navigator.of(context).pop(_selection.copyWith(address: address));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShell(
+      child: Column(
+        children: [
+          CenteredTitleBar(
+            title: widget.title,
+            leading: IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            ),
+            trailing: IconButton(
+              tooltip: 'Use address',
+              onPressed: _confirm,
+              icon: const Icon(Icons.check_rounded, size: 22),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+              children: [
+                TextField(
+                  controller: _queryController,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  onChanged: _onQueryChanged,
+                  decoration: InputDecoration(
+                    hintText: 'Search address',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _queryController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear',
+                            onPressed: () {
+                              _queryController.clear();
+                              _onQueryChanged('');
+                              setState(() => _searchError = null);
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                ),
+                if (_isSearching)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: LinearProgressIndicator(minHeight: 4),
+                  ),
+                if (!MapsConfig.isConfigured)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: _InlineNotice(
+                      icon: Icons.key_off_rounded,
+                      text: 'Map search needs a valid Google Maps key.',
+                    ),
+                  ),
+                if (_searchError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: _InlineNotice(
+                      icon: Icons.error_outline_rounded,
+                      text: _searchError!,
+                    ),
+                  ),
+                if (_predictions.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _PredictionList(
+                    predictions: _predictions,
+                    onSelected: _choosePrediction,
+                  ),
+                ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 300,
+                  child: MapsConfig.isConfigured
+                      ? _MapPreview(
+                          selection: _selection,
+                          onMapCreated: (controller) =>
+                              _mapController = controller,
+                          onTap: _selectMapPoint,
+                        )
+                      : const _MapFallback(),
+                ),
+                const SizedBox(height: 14),
+                SurfaceCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryTint,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.place_outlined,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _queryController.text.trim().isEmpty
+                                  ? 'Selected address'
+                                  : _queryController.text.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_selection.latitude.toStringAsFixed(5)}, ${_selection.longitude.toStringAsFixed(5)}',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _isLocating ? null : _useCurrentLocation,
+                        icon: _isLocating
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.my_location_rounded, size: 18),
+                        label: Text(_isLocating ? 'Locating...' : 'Use GPS'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _confirm,
+                        child: const Text('Use Address'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _cleanError(Object error) {
+    return error.toString().replaceFirst('Exception: ', '');
+  }
+}
+
+class _PredictionList extends StatelessWidget {
+  const _PredictionList({required this.predictions, required this.onSelected});
+
+  final List<PlacesPrediction> predictions;
+  final ValueChanged<PlacesPrediction> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var index = 0; index < predictions.length; index++) ...[
+            ListTile(
+              leading: const Icon(
+                Icons.location_on_outlined,
+                color: AppColors.primary,
+              ),
+              title: Text(
+                predictions[index].description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => onSelected(predictions[index]),
+            ),
+            if (index < predictions.length - 1)
+              const Divider(height: 1, color: AppColors.border),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MapPreview extends StatelessWidget {
+  const _MapPreview({
+    required this.selection,
+    required this.onMapCreated,
+    required this.onTap,
+  });
+
+  final AddressSelection selection;
+  final ValueChanged<GoogleMapController> onMapCreated;
+  final ValueChanged<LatLng> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: const BorderRadius.all(AppRadii.md),
+      child: GoogleMap(
+        initialCameraPosition: CameraPosition(
+          target: selection.latLng,
+          zoom: 15,
+        ),
+        markers: {
+          Marker(
+            markerId: const MarkerId('selected_address'),
+            position: selection.latLng,
+            draggable: true,
+            onDragEnd: onTap,
+          ),
+        },
+        myLocationButtonEnabled: false,
+        zoomControlsEnabled: false,
+        onMapCreated: onMapCreated,
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class _MapFallback extends StatelessWidget {
+  const _MapFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: const BorderRadius.all(AppRadii.md),
+        border: Border.all(color: AppColors.borderStrong),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: AppColors.primaryTint,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(
+                Icons.map_outlined,
+                color: AppColors.primary,
+                size: 30,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Map unavailable',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineNotice extends StatelessWidget {
+  const _InlineNotice({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/maps_config.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../services/places_service.dart';
 import '../../widgets/app_ui.dart';
+import 'address_picker_screen.dart';
 
 class CreateBookingScreen extends ConsumerStatefulWidget {
   const CreateBookingScreen({super.key});
@@ -20,15 +23,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _pickupAddressController = TextEditingController(
     text: '123 Quezon Ave, QC - Home',
   );
-  final _pickupLatController = TextEditingController(text: '14.4081');
-  final _pickupLngController = TextEditingController(text: '121.0415');
   final _dropoffAddressController = TextEditingController();
-  final _dropoffLatController = TextEditingController(text: '14.4793');
-  final _dropoffLngController = TextEditingController(text: '121.0198');
   final _recipientNameController = TextEditingController();
   final _recipientContactController = TextEditingController();
   final _itemDescriptionController = TextEditingController();
 
+  double _pickupLat = MapsConfig.fallbackPickup.latitude;
+  double _pickupLng = MapsConfig.fallbackPickup.longitude;
+  double _dropoffLat = MapsConfig.fallbackDropoff.latitude;
+  double _dropoffLng = MapsConfig.fallbackDropoff.longitude;
   late DateTime _pickupDate;
   late DateTime _deliveryDate;
   TimeWindowPreference? _timeWindowPreference = TimeWindowPreference.morning;
@@ -48,11 +51,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   @override
   void dispose() {
     _pickupAddressController.dispose();
-    _pickupLatController.dispose();
-    _pickupLngController.dispose();
     _dropoffAddressController.dispose();
-    _dropoffLatController.dispose();
-    _dropoffLngController.dispose();
     _recipientNameController.dispose();
     _recipientContactController.dispose();
     _itemDescriptionController.dispose();
@@ -125,6 +124,37 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     await _loadCapacity();
   }
 
+  Future<void> _selectAddress({required bool pickup}) async {
+    final controller = pickup
+        ? _pickupAddressController
+        : _dropoffAddressController;
+    final selection = await Navigator.of(context).push<AddressSelection>(
+      MaterialPageRoute(
+        builder: (context) => AddressPickerScreen(
+          title: pickup ? 'Pickup Address' : 'Delivery Address',
+          initialAddress: controller.text,
+          initialLatitude: pickup ? _pickupLat : _dropoffLat,
+          initialLongitude: pickup ? _pickupLng : _dropoffLng,
+        ),
+      ),
+    );
+
+    if (selection == null || !mounted) {
+      return;
+    }
+
+    setState(() {
+      controller.text = selection.address;
+      if (pickup) {
+        _pickupLat = selection.latitude;
+        _pickupLng = selection.longitude;
+      } else {
+        _dropoffLat = selection.latitude;
+        _dropoffLng = selection.longitude;
+      }
+    });
+  }
+
   Future<void> _submit() async {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -146,11 +176,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
             token,
             CreateBookingInput(
               pickupAddress: _pickupAddressController.text,
-              pickupLat: double.parse(_pickupLatController.text),
-              pickupLng: double.parse(_pickupLngController.text),
+              pickupLat: _pickupLat,
+              pickupLng: _pickupLng,
               dropoffAddress: _dropoffAddressController.text,
-              dropoffLat: double.parse(_dropoffLatController.text),
-              dropoffLng: double.parse(_dropoffLngController.text),
+              dropoffLat: _dropoffLat,
+              dropoffLng: _dropoffLng,
               recipientName: _recipientNameController.text,
               recipientContact: _recipientContactController.text,
               preferredPickupDate: _pickupDate,
@@ -217,6 +247,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   _AddressField(
                     controller: _pickupAddressController,
                     icon: Icons.location_on_outlined,
+                    onTap: () => _selectAddress(pickup: true),
                     validator: _requiredText('Pickup address is required'),
                   ),
                   const SizedBox(height: 14),
@@ -293,6 +324,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     controller: _dropoffAddressController,
                     icon: Icons.location_on_outlined,
                     hintText: 'Select delivery address',
+                    onTap: () => _selectAddress(pickup: false),
                     validator: _requiredText('Delivery address is required'),
                   ),
                   const SizedBox(height: 18),
@@ -384,7 +416,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       Expanded(
                         child: _DateStub(
                           label: 'Delivery',
-                          value: DateFormat('MMM d, yyyy').format(_deliveryDate),
+                          value: DateFormat(
+                            'MMM d, yyyy',
+                          ).format(_deliveryDate),
                           onTap: _pickDeliveryDate,
                         ),
                       ),
@@ -418,12 +452,14 @@ class _AddressField extends StatelessWidget {
   const _AddressField({
     required this.controller,
     required this.icon,
+    required this.onTap,
     required this.validator,
     this.hintText,
   });
 
   final TextEditingController controller;
   final IconData icon;
+  final VoidCallback onTap;
   final String? hintText;
   final String? Function(String?) validator;
 
@@ -432,21 +468,17 @@ class _AddressField extends StatelessWidget {
     return TextFormField(
       controller: controller,
       validator: validator,
+      readOnly: true,
+      minLines: 1,
+      maxLines: 2,
+      onTap: onTap,
       decoration: InputDecoration(
         hintText: hintText,
         prefixIcon: Icon(icon, color: AppColors.primary),
-        suffixIcon: Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: Center(
-            widthFactor: 1,
-            child: Text(
-              'Edit',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ),
+        suffixIcon: IconButton(
+          tooltip: 'Pick address',
+          onPressed: onTap,
+          icon: const Icon(Icons.map_outlined, color: AppColors.primary),
         ),
       ),
     );
@@ -483,11 +515,7 @@ class _ProgressDots extends StatelessWidget {
 }
 
 class _DateStub extends StatelessWidget {
-  const _DateStub({
-    required this.label,
-    required this.value,
-    this.onTap,
-  });
+  const _DateStub({required this.label, required this.value, this.onTap});
 
   final String label;
   final String value;

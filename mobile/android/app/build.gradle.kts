@@ -6,6 +6,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+fun readEnvValue(key: String): String? {
+    val envFile = rootProject.file("../.env")
+    if (!envFile.exists()) {
+        return null
+    }
+    return envFile.readLines()
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() && !it.startsWith("#") && it.startsWith("$key=") }
+        ?.substringAfter("=")
+        ?.trim()
+}
+
 android {
     namespace = "com.renierexpress.renier_express"
     compileSdk = flutter.compileSdkVersion
@@ -29,6 +41,10 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["googleMapsApiKey"] =
+            providers.environmentVariable("GOOGLE_MAPS_API_KEY").orNull
+                ?: readEnvValue("GOOGLE_MAPS_API_KEY")
+                ?: "maps-key"
     }
 
     buildTypes {
