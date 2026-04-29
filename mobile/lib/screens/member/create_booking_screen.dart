@@ -204,28 +204,23 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       );
 
       if (_isIntraday) {
-        await ref.read(backendRepositoryProvider).createIntradayBooking(
-          token,
-          input,
-        );
+        await ref
+            .read(backendRepositoryProvider)
+            .createIntradayBooking(token, input);
         messenger.showSnackBar(
           const SnackBar(
-            content: Text(
-              'Same-day pickup request sent to a nearby rider.',
-            ),
+            content: Text('Same-day pickup request sent to a nearby rider.'),
           ),
         );
-        navigator.pop();
+        navigator.pop(true);
         return;
       }
 
-      await ref
-          .read(backendRepositoryProvider)
-          .createBooking(token, input);
+      await ref.read(backendRepositoryProvider).createBooking(token, input);
       messenger.showSnackBar(
         const SnackBar(content: Text('Booking created successfully.')),
       );
-      navigator.pop();
+      navigator.pop(true);
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
@@ -482,9 +477,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           label: 'Delivery',
                           value: _isIntraday
                               ? 'Today'
-                              : DateFormat(
-                                  'MMM d, yyyy',
-                                ).format(_deliveryDate),
+                              : DateFormat('MMM d, yyyy').format(_deliveryDate),
                           onTap: _pickDeliveryDate,
                         ),
                       ),

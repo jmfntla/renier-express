@@ -22,6 +22,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
   late Future<RiderEarningsSummary> _earningsFuture;
   late Future<List<NotificationItem>> _notificationsFuture;
   Timer? _countdownTimer;
+  Timer? _refreshTimer;
   bool _isHandlingInsertion = false;
 
   @override
@@ -35,11 +36,16 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
         setState(() {});
       }
     });
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _refresh(),
+    );
   }
 
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _refreshTimer?.cancel();
     super.dispose();
   }
 
@@ -85,6 +91,9 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     final routeFuture = _loadRouteStops();
     final earningsFuture = _loadEarnings();
     final notificationsFuture = _loadNotifications();
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _routeStopsFuture = routeFuture;
       _earningsFuture = earningsFuture;
@@ -97,8 +106,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     context.push('/rider/notifications');
   }
 
-  void _openRoute() {
-    context.push('/rider/route');
+  Future<void> _openRoute() async {
+    await context.push('/rider/route');
+    if (mounted) {
+      await _refresh();
+    }
   }
 
   void _openEarnings() {
@@ -115,10 +127,16 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     }).firstOrNull;
 
     if (outForDeliveryStop != null) {
-      context.push(
-        '/rider/pod/${outForDeliveryStop.orderId}/${outForDeliveryStop.stopId}',
-        extra: outForDeliveryStop,
-      );
+      context
+          .push(
+            '/rider/pod/${outForDeliveryStop.orderId}/${outForDeliveryStop.stopId}',
+            extra: outForDeliveryStop,
+          )
+          .then((_) {
+            if (mounted) {
+              _refresh();
+            }
+          });
       return;
     }
 
@@ -129,11 +147,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     }).firstOrNull;
 
     if (nextStop != null) {
-      context.push('/rider/route');
+      _openRoute();
       return;
     }
 
-    context.push('/rider/route');
+    _openRoute();
   }
 
   Future<void> _acceptInsertion({
@@ -148,18 +166,18 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
 
     setState(() => _isHandlingInsertion = true);
     try {
-      await ref.read(backendRepositoryProvider).acceptIntradayInsertion(
-        token,
-        batchId: batchId,
-        orderId: orderId,
-      );
+      await ref
+          .read(backendRepositoryProvider)
+          .acceptIntradayInsertion(token, batchId: batchId, orderId: orderId);
       messenger.showSnackBar(
         const SnackBar(content: Text('Insertion accepted and route updated.')),
       );
       await _refresh();
     } catch (error) {
       messenger.showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
       );
     } finally {
       if (mounted) {
@@ -204,19 +222,23 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
 
     setState(() => _isHandlingInsertion = true);
     try {
-      await ref.read(backendRepositoryProvider).declineIntradayInsertion(
-        token,
-        batchId: batchId,
-        orderId: orderId,
-        reason: reason,
-      );
+      await ref
+          .read(backendRepositoryProvider)
+          .declineIntradayInsertion(
+            token,
+            batchId: batchId,
+            orderId: orderId,
+            reason: reason,
+          );
       messenger.showSnackBar(
         const SnackBar(content: Text('Insertion declined.')),
       );
       await _refresh();
     } catch (error) {
       messenger.showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
       );
     } finally {
       if (mounted) {

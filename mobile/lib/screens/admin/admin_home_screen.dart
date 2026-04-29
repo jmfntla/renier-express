@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,12 +20,23 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   late Future<_AdminDashboardData> _dashboardFuture;
   final DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
+  Timer? _refreshTimer;
   bool _isGenerating = false;
 
   @override
   void initState() {
     super.initState();
     _dashboardFuture = _loadDashboard();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _refresh(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<_AdminDashboardData> _loadDashboard() async {
@@ -53,6 +66,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   Future<void> _refresh() async {
     final future = _loadDashboard();
+    if (!mounted) {
+      return;
+    }
     setState(() => _dashboardFuture = future);
     await future;
   }
@@ -181,8 +197,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       Text(
                         'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(_selectedDate)}',
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: 18),
                       if (snapshot.connectionState == ConnectionState.waiting)
@@ -283,8 +299,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                 children: [
                                   Text(
                                     'Demand Forecast',
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
                                   ),
                                   const Spacer(),
                                   Container(
@@ -298,8 +315,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                     ),
                                     child: Text(
                                       'Phase ${dashboard.aiStatus.phase}',
-                                      style:
-                                          Theme.of(context).textTheme.bodySmall,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
                                     ),
                                   ),
                                 ],
@@ -339,9 +357,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                     child: Row(
                                       children: [
                                         CircleAvatar(
-                                          backgroundColor: AppColors.primaryTint,
+                                          backgroundColor:
+                                              AppColors.primaryTint,
                                           foregroundColor: AppColors.primary,
-                                          child: Text(_initials(member.fullName)),
+                                          child: Text(
+                                            _initials(member.fullName),
+                                          ),
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
@@ -351,21 +372,22 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                             children: [
                                               Text(
                                                 member.fullName,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleMedium,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.titleMedium,
                                               ),
                                               Text(
                                                 member.email,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodySmall,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.bodySmall,
                                               ),
                                             ],
                                           ),
                                         ),
                                         TextButton(
-                                          onPressed: () => _approveMember(member),
+                                          onPressed: () =>
+                                              _approveMember(member),
                                           child: const Text('Approve'),
                                         ),
                                       ],
@@ -433,10 +455,9 @@ class _DashboardStatCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             subLabel,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: subLabelColor),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: subLabelColor),
           ),
         ],
       ),

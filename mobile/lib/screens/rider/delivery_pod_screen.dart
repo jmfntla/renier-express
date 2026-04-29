@@ -49,6 +49,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   bool _gpsActive = false;
   bool _gpsStarted = false;
   bool _isPostingGps = false;
+  String _submitStep = 'Preparing proof of delivery...';
   Timer? _gpsTimer;
 
   @override
@@ -287,15 +288,21 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       return;
     }
 
-    setState(() => _isSubmitting = true);
+    setState(() {
+      _isSubmitting = true;
+      _submitStep = 'Preparing proof of delivery...';
+    });
     try {
-      final signatureImage = await _signatureControl.toImage(
-        width: 900,
-        height: 360,
-        color: AppColors.textPrimary,
-        background: Colors.white,
-        strokeWidth: 2,
-        maxStrokeWidth: 6,
+      final signatureImage = await _runSubmitStep(
+        'Exporting recipient signature...',
+        () => _signatureControl.toImage(
+          width: 900,
+          height: 360,
+          color: AppColors.textPrimary,
+          background: Colors.white,
+          strokeWidth: 2,
+          maxStrokeWidth: 6,
+        ),
       );
       final signatureBytes = signatureImage?.buffer.asUint8List(
         signatureImage.offsetInBytes,
@@ -307,46 +314,55 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
 
       late final String photoPath;
       try {
-        photoPath = await ref
-            .read(uploadServiceProvider)
-            .uploadImage(
-              accessToken: token,
-              bucket: 'pod-photos',
-              file: _photo!,
-              orderId: detail.id,
-              stopId: widget.stopId,
-            );
+        photoPath = await _runSubmitStep(
+          'Uploading delivery photo...',
+          () => ref
+              .read(uploadServiceProvider)
+              .uploadImage(
+                accessToken: token,
+                bucket: 'pod-photos',
+                file: _photo!,
+                orderId: detail.id,
+                stopId: widget.stopId,
+              ),
+        );
       } catch (error) {
         throw Exception('Photo upload failed. ${_describeError(error)}');
       }
 
       late final String signaturePath;
       try {
-        signaturePath = await ref
-            .read(uploadServiceProvider)
-            .uploadSignature(
-              accessToken: token,
-              pngBytes: signatureBytes,
-              orderId: detail.id,
-              stopId: widget.stopId,
-            );
+        signaturePath = await _runSubmitStep(
+          'Uploading recipient signature...',
+          () => ref
+              .read(uploadServiceProvider)
+              .uploadSignature(
+                accessToken: token,
+                pngBytes: signatureBytes,
+                orderId: detail.id,
+                stopId: widget.stopId,
+              ),
+        );
       } catch (error) {
         throw Exception('Signature upload failed. ${_describeError(error)}');
       }
 
-      await ref
-          .read(backendRepositoryProvider)
-          .submitPod(
-            token,
-            detail.id,
-            stopId: widget.stopId,
-            photoPath: photoPath,
-            signaturePath: signaturePath,
-            paymentStatus: _paymentStatus,
-            remarks: _combinedRemarks,
-            latitude: _position?.latitude,
-            longitude: _position?.longitude,
-          );
+      await _runSubmitStep(
+        'Completing delivery...',
+        () => ref
+            .read(backendRepositoryProvider)
+            .submitPod(
+              token,
+              detail.id,
+              stopId: widget.stopId,
+              photoPath: photoPath,
+              signaturePath: signaturePath,
+              paymentStatus: _paymentStatus,
+              remarks: _combinedRemarks,
+              latitude: _position?.latitude,
+              longitude: _position?.longitude,
+            ),
+      );
 
       if (!mounted) {
         return;
@@ -365,6 +381,19 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
         setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  Future<T> _runSubmitStep<T>(String label, Future<T> Function() action) async {
+    if (mounted) {
+      setState(() => _submitStep = label);
+    }
+
+    return action().timeout(
+      const Duration(seconds: 35),
+      onTimeout: () => throw TimeoutException(
+        '$label timed out. Check the backend connection and try again.',
+      ),
+    );
   }
 
   String get _combinedRemarks {
@@ -431,15 +460,18 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           if (_isSubmitting)
             Container(
               color: Colors.black.withValues(alpha: 0.38),
-              child: const Center(
+              child: Center(
                 child: SurfaceCard(
-                  padding: EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 20,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 14),
-                      Text('Uploading proof of delivery...'),
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 14),
+                      Text(_submitStep),
                     ],
                   ),
                 ),

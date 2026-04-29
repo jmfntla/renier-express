@@ -17,6 +17,7 @@ class UploadService {
     String? orderId,
     String? stopId,
   }) async {
+    final bytes = await file.readAsBytes();
     final response =
         await _apiClient.postMultipart(
               '/upload/image',
@@ -26,8 +27,8 @@ class UploadService {
                 if (orderId != null && orderId.isNotEmpty) 'orderId': orderId,
                 if (stopId != null && stopId.isNotEmpty) 'stopId': stopId,
               },
-              file: MultipartFile.fromBytes(
-                await file.readAsBytes(),
+              file: () => MultipartFile.fromBytes(
+                bytes,
                 filename: _filename(file.name, fallback: 'pod-photo.jpg'),
                 contentType: DioMediaType('image', 'jpeg'),
               ),
@@ -51,7 +52,7 @@ class UploadService {
                 if (orderId != null && orderId.isNotEmpty) 'orderId': orderId,
                 if (stopId != null && stopId.isNotEmpty) 'stopId': stopId,
               },
-              file: MultipartFile.fromBytes(
+              file: () => MultipartFile.fromBytes(
                 pngBytes,
                 filename: 'signature.png',
                 contentType: DioMediaType('image', 'png'),

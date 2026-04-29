@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,11 +17,22 @@ class RiderRouteScreen extends ConsumerStatefulWidget {
 
 class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
   late Future<List<RouteStop>> _routeFuture;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _routeFuture = _load();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _refresh(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<List<RouteStop>> _load() {
@@ -32,6 +45,9 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
 
   Future<void> _refresh() async {
     final future = _load();
+    if (!mounted) {
+      return;
+    }
     setState(() => _routeFuture = future);
     await future;
   }
@@ -82,7 +98,13 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
           },
           onStartPod: () {
             navigator.pop();
-            context.push('/rider/pod/${detail.id}/${stop.stopId}', extra: stop);
+            context
+                .push('/rider/pod/${detail.id}/${stop.stopId}', extra: stop)
+                .then((_) {
+                  if (mounted) {
+                    _refresh();
+                  }
+                });
           },
         );
       },

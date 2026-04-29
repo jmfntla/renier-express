@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,11 +19,22 @@ class MemberHomeScreen extends ConsumerStatefulWidget {
 
 class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
   late Future<List<BookingSummary>> _bookingsFuture;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _bookingsFuture = _loadBookings();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _refresh(silent: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<List<BookingSummary>> _loadBookings() {
@@ -34,14 +47,16 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
     return ref.read(backendRepositoryProvider).memberBookings(token);
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool silent = false}) async {
     final future = _loadBookings();
-    setState(() => _bookingsFuture = future);
+    if (mounted) {
+      setState(() => _bookingsFuture = future);
+    }
     await future;
   }
 
   Future<void> _openNewBooking() async {
-    await context.push('/member/bookings/new');
+    await context.push<bool>('/member/bookings/new');
     if (mounted) {
       await _refresh();
     }
@@ -140,8 +155,8 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                       Text(
                         'What would you like to send today?',
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       InkWell(
@@ -299,8 +314,9 @@ class _MemberOrderCard extends StatelessWidget {
     final chipBg = delivered ? AppColors.tealTint : AppColors.amberTint;
     final chipFg = delivered ? AppColors.teal : AppColors.amber;
     final date = DateTime.tryParse(booking.deliveryDate);
-    final dateLabel =
-        date == null ? booking.deliveryDate : DateFormat('MMM d').format(date);
+    final dateLabel = date == null
+        ? booking.deliveryDate
+        : DateFormat('MMM d').format(date);
 
     return InkWell(
       onTap: onTap,
@@ -315,10 +331,9 @@ class _MemberOrderCard extends StatelessWidget {
                 children: [
                   Text(
                     booking.referenceCode,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(letterSpacing: 0.4),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(letterSpacing: 0.4),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -327,7 +342,10 @@ class _MemberOrderCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   if (!showTrack)
-                    Text(dateLabel, style: Theme.of(context).textTheme.bodySmall)
+                    Text(
+                      dateLabel,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    )
                   else
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -341,9 +359,9 @@ class _MemberOrderCard extends StatelessWidget {
                       child: Text(
                         formatStatusLabel(booking.status),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: chipFg,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          color: chipFg,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                 ],
@@ -364,7 +382,10 @@ class _MemberOrderCard extends StatelessWidget {
               )
             else
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: chipBg,
                   borderRadius: BorderRadius.circular(999),
@@ -372,9 +393,9 @@ class _MemberOrderCard extends StatelessWidget {
                 child: Text(
                   formatStatusLabel(booking.status),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: chipFg,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: chipFg,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
           ],

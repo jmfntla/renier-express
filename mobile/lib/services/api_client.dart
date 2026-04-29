@@ -8,6 +8,7 @@ class ApiClient {
       _dio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 8),
+          sendTimeout: const Duration(seconds: 25),
           receiveTimeout: const Duration(seconds: 20),
           headers: const {
             'Content-Type': 'application/json',
@@ -75,17 +76,17 @@ class ApiClient {
   Future<dynamic> postMultipart(
     String path, {
     required Map<String, dynamic> fields,
-    required MultipartFile file,
+    required MultipartFile Function() file,
     required String accessToken,
   }) {
-    final formData = FormData.fromMap({...fields, 'file': file});
-
     return _send(
       path,
       accessToken: accessToken,
       contentType: Headers.multipartFormDataContentType,
-      request: (url, options) =>
-          _dio.post<dynamic>(url, data: formData, options: options),
+      request: (url, options) {
+        final formData = FormData.fromMap({...fields, 'file': file()});
+        return _dio.post<dynamic>(url, data: formData, options: options);
+      },
     );
   }
 
@@ -161,6 +162,7 @@ class ApiClient {
   bool _isConnectivityIssue(DioException error) {
     return error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.connectionError ||
+        error.type == DioExceptionType.sendTimeout ||
         error.type == DioExceptionType.receiveTimeout;
   }
 

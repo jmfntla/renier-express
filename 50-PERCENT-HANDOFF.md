@@ -1,6 +1,6 @@
 # Renier Express 50% Plan Handoff
 
-Last updated: 2026-04-29
+Last updated: 2026-04-30
 
 This handoff is tied to `50-PERCENT-PLAN.md`. Use that plan as the source of truth for scope and test criteria. This document describes the current implementation state, what was recently changed, and what remains to reach the 50% defense demo.
 
@@ -29,9 +29,17 @@ flutter test
 
 Live smoke note:
 
-- The live emulator/Supabase POD smoke has not been run from Codex because it requires the
-  actual device camera/signature/location flow and creates live Supabase rows plus Storage
-  objects in `pod-photos`, `signatures`, and `rider_locations`.
+- 2026-04-30 user live-test observation: after tapping Submit POD, the rider app still
+  freezes and does not proceed. Treat Item 8 as blocked for the defense path until the
+  exact failing step is isolated (photo upload, signature upload, POD API call, loading
+  overlay/navigation, or backend exception).
+- 2026-04-30 user live-test observation: member can create a new order and the row reflects
+  in Supabase, but the member "current orders" view does not refresh automatically. The user
+  had to log out and log back in before the new order appeared.
+- 2026-04-30 user live-test observation: admin and rider screens also do not show live
+  updates after database/API changes. These screens need explicit refresh-on-return,
+  pull-to-refresh, polling, or Supabase realtime/API invalidation depending on the chosen
+  implementation path.
 - Before defense, run the active-delivery smoke on Android/emulator against the shared
   Supabase project and verify: POD uploads, `proof_of_delivery`, `orders.current_status =
   delivered`, rider GPS rows, route refresh, notifications, rider earnings, and admin
@@ -96,6 +104,18 @@ Relevant backend file:
 
 - `backend/src/modules/pod/pod.service.ts`
 
+2026-04-30 follow-up patch after live freeze report:
+
+- `mobile/lib/services/api_client.dart` now has a multipart send timeout and rebuilds
+  multipart `FormData`/`MultipartFile` per base URL retry instead of reusing a consumed
+  upload body.
+- `mobile/lib/services/upload_service.dart` now passes upload file factories for safe retry.
+- `mobile/lib/screens/rider/delivery_pod_screen.dart` now shows the exact submit step
+  (`Exporting recipient signature`, `Uploading delivery photo`, `Uploading recipient
+  signature`, `Completing delivery`) and each step times out after 35 seconds with a visible
+  error instead of leaving the rider stuck behind the loading overlay.
+- Needs live emulator/device re-test to confirm which step, if any, still fails.
+
 ### Item 6 - Continue Delivery Navigation
 
 Updated rider route payload and mobile navigation:
@@ -106,6 +126,14 @@ Updated rider route payload and mobile navigation:
 - If no active delivery exists, it still opens the route screen.
 
 Remaining Item 6 gaps are listed below.
+
+2026-04-30 refresh patch:
+
+- Member home, admin home, rider home, and rider route now poll every 15 seconds while mounted.
+- Member booking creation pops with a success result and member home refreshes after returning.
+- Rider home and rider route refresh after returning from route/POD screens.
+- This is polling/refresh behavior, not true Supabase realtime. Live-test whether this is
+  acceptable for the 50% defense demo.
 
 ### Backend Wiring Fixes
 
@@ -148,12 +176,16 @@ Needs:
 
 ### Item 3 - Member Booking Flow
 
-Status: DONE per plan, but re-test before defense.
+Status: DONE per plan, but MOBILE REFRESH BUG FOUND IN LIVE TEST.
 
 Needs:
 
 - Ensure booking still creates order, pickup stop, delivery stop, and initial history.
 - Ensure pending members cannot book.
+- Fix current-orders refresh after successful booking creation. On 2026-04-30, the order
+  persisted to Supabase but did not appear in the member current orders view until logout/login.
+  Check repository caching/session state and refresh behavior after navigation back to member
+  home/current orders.
 
 ### Item 4 - DBSCAN Clustering
 
@@ -193,7 +225,7 @@ Needs:
 
 ### Item 6 - Rider Assignment + Route Display
 
-Status: PARTIAL
+Status: PARTIAL, LIVE REFRESH BUG FOUND
 
 Recently improved:
 
@@ -212,6 +244,8 @@ Needs:
 - Continue Delivery should eventually navigate to a dedicated delivery execution screen for non-POD statuses, matching:
   - `Context Files/screenshots/Rider/rider-04-delivery-execution.png`
 - Current fallback still opens `/rider/route` for non-POD active stops.
+- Fix rider screen refresh after route/order changes. On 2026-04-30, rider views did not
+  show live updates after database/API changes without a full session refresh.
 
 ### Item 7 - 13-Status Delivery State Machine
 
@@ -224,7 +258,7 @@ Needs:
 
 ### Item 8 - POD: Photo + Timestamp + E-Signature
 
-Status: MOBILE DEDICATED SCREEN IMPLEMENTED, NEEDS DEVICE TEST
+Status: MOBILE DEDICATED SCREEN IMPLEMENTED, LIVE SUBMISSION FREEZE BUG
 
 Recently improved:
 
@@ -232,6 +266,10 @@ Recently improved:
 
 Needs:
 
+- Debug live freeze after tapping Submit POD. User observed on 2026-04-30 that the app freezes
+  and does not proceed. Instrument/log each step: confirmation dialog return, photo multipart
+  upload, signature multipart upload, `/orders/:id/pod`, loading overlay dismissal, route
+  navigation, and backend logs.
 - Manual device/emulator test with camera permission.
 - Manual GPS permission test.
 - Test failed photo upload and failed signature upload paths.
@@ -260,6 +298,10 @@ Needs:
 - Member tracking screen must poll and display rider location.
 - Admin map display remains unbuilt.
 - Live device/Supabase smoke must verify actual `rider_locations` rows.
+- Broader live-update behavior is missing across roles. Decide whether Capstone 1 needs true
+  Supabase realtime subscriptions or acceptable polling/manual refresh. At minimum, member,
+  admin, and rider screens need deterministic refresh after writes and when returning to a
+  screen.
 
 ### Item 10 - FCM Push Notifications
 
@@ -336,7 +378,7 @@ Needs:
 
 ### Item 13 - Admin Analytics Dashboard
 
-Status: BACKEND/MOBILE PARTIAL
+Status: BACKEND/MOBILE PARTIAL, LIVE REFRESH BUG FOUND
 
 Current:
 
@@ -359,6 +401,8 @@ Needs:
   - `Context Files/screenshots/Admin/admin-02-dashboard.png`
 - Add richer analytics detail UI for recent activity, batch efficiency, and rider activity.
 - Verify values against seeded Supabase data.
+- Fix admin dashboard/list refresh after database/API changes. On 2026-04-30, admin views did
+  not show live updates based on database changes.
 
 ### Item 14 - Prophet Forecasting
 
@@ -428,17 +472,21 @@ Needs:
 
 Continue using `50-PERCENT-PLAN.md` build order, but given the current state, the practical next steps are:
 
-1. Manually test Item 8 on emulator/device with camera, signature, GPS, uploads, and POD completion.
-2. Finish Item 6 delivery execution UX for non-POD statuses using the rider screenshots.
-3. Install Python deps and validate Item 5 route optimization end-to-end.
-4. Validate Item 4 DBSCAN contract and noise behavior.
-5. Add member/admin GPS tracking display.
-6. Live-test Item 10 real Firebase send/device token registration.
-7. Verify Item 11 against seeded delivered stops.
-8. Finish Item 12 intraday lifecycle and mobile banners.
-9. Add Item 13 analytics detail UI and verify seeded values.
-10. Build Items 14-17 AI scripts, retraining, ETA, and status dashboard.
-11. Return to Item 1 auth upload/invite polish.
+1. Debug the live Submit POD freeze and prove the full POD completion path works end-to-end.
+2. Fix cross-role data refresh after writes/database changes:
+   - member current orders after creating a booking
+   - admin dashboards/lists after database/API updates
+   - rider route/home after order, batch, POD, and insertion updates
+3. Finish Item 6 delivery execution UX for non-POD statuses using the rider screenshots.
+4. Install Python deps and validate Item 5 route optimization end-to-end.
+5. Validate Item 4 DBSCAN contract and noise behavior.
+6. Add member/admin GPS tracking display.
+7. Live-test Item 10 real Firebase send/device token registration.
+8. Verify Item 11 against seeded delivered stops.
+9. Finish Item 12 intraday lifecycle and mobile banners.
+10. Add Item 13 analytics detail UI and verify seeded values.
+11. Build Items 14-17 AI scripts, retraining, ETA, and status dashboard.
+12. Return to Item 1 auth upload/invite polish.
 
 ## Files Most Likely to Matter Next
 
