@@ -13,6 +13,7 @@ import { PodModule } from './modules/pod/pod.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { UploadModule } from './modules/upload/upload.module';
 import { StoreModule } from './store/store.module';
 import { SupabaseModule } from './supabase/supabase.module';
 import { RepositoriesModule } from './repositories/repositories.module';
@@ -34,6 +35,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     PodModule,
     AiModule,
     AnalyticsModule,
+    UploadModule,
   ],
   controllers: [AppController],
   providers: [AppService],
