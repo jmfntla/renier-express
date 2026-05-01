@@ -275,59 +275,68 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
           onChanged: (value) => setState(() => _searchQuery = value),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _FilterDropdown(
-                value: _batchDateFilter,
-                items: const [
-                  ('today', 'Today'),
-                  ('tomorrow', 'Tomorrow'),
-                  ('all', 'All Dates'),
-                ],
-                onChanged: (value) {
-                  if (value == null) {
-                    return;
-                  }
-                  _reloadBatchesForDate(value);
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _FilterDropdown(
-                value: _batchHubFilter,
-                items: const [
-                  ('all', 'All Hubs'),
-                  ('bulacan', 'Bulacan'),
-                  ('makati', 'Makati'),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _batchHubFilter = value);
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _FilterDropdown(
-                value: _batchStatusFilter,
-                items: const [
-                  ('all', 'All Status'),
-                  ('draft', 'Draft'),
-                  ('assigned', 'Assigned'),
-                  ('active', 'Active'),
-                  ('completed', 'Completed'),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _batchStatusFilter = value);
-                  }
-                },
-              ),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 390;
+            final gap = compact ? 6.0 : 10.0;
+            return Row(
+              children: [
+                Expanded(
+                  child: _FilterDropdown(
+                    value: _batchDateFilter,
+                    compact: compact,
+                    items: const [
+                      ('today', 'Today'),
+                      ('tomorrow', 'Tomorrow'),
+                      ('all', 'All Dates'),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) {
+                        return;
+                      }
+                      _reloadBatchesForDate(value);
+                    },
+                  ),
+                ),
+                SizedBox(width: gap),
+                Expanded(
+                  child: _FilterDropdown(
+                    value: _batchHubFilter,
+                    compact: compact,
+                    items: const [
+                      ('all', 'All Hubs'),
+                      ('bulacan', 'Bulacan'),
+                      ('makati', 'Makati'),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _batchHubFilter = value);
+                      }
+                    },
+                  ),
+                ),
+                SizedBox(width: gap),
+                Expanded(
+                  child: _FilterDropdown(
+                    value: _batchStatusFilter,
+                    compact: compact,
+                    items: const [
+                      ('all', 'All Status'),
+                      ('draft', 'Draft'),
+                      ('assigned', 'Assigned'),
+                      ('active', 'Active'),
+                      ('completed', 'Completed'),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _batchStatusFilter = value);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 16),
         if (filtered.isEmpty)
@@ -666,17 +675,22 @@ class _ManageTabBar extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text(
-                        item.$2,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: selected == item.$1
-                                  ? AppColors.primary
-                                  : AppColors.textSecondary,
-                              fontWeight: selected == item.$1
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          item.$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: selected == item.$1
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                                fontWeight: selected == item.$1
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                        ),
                       ),
                     ),
                     Container(
@@ -727,24 +741,55 @@ class _FilterDropdown extends StatelessWidget {
     required this.value,
     required this.items,
     required this.onChanged,
+    this.compact = false,
   });
 
   final String value;
   final List<(String, String)> items;
   final ValueChanged<String?> onChanged;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final labelStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontSize: compact ? 13 : null,
+      color: AppColors.textPrimary,
+    );
+
     return DropdownButtonFormField<String>(
       initialValue: value,
       onChanged: onChanged,
-      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+      isExpanded: true,
+      icon: Icon(Icons.keyboard_arrow_down_rounded, size: compact ? 18 : 22),
+      selectedItemBuilder: (context) => [
+        for (final item in items)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              item.$2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
+          ),
+      ],
       items: [
         for (final item in items)
-          DropdownMenuItem<String>(value: item.$1, child: Text(item.$2)),
+          DropdownMenuItem<String>(
+            value: item.$1,
+            child: Text(
+              item.$2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
+          ),
       ],
-      decoration: const InputDecoration(
-        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: InputDecoration(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: compact ? 8 : 14,
+          vertical: 10,
+        ),
       ),
     );
   }

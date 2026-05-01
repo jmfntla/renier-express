@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../config/design_tokens.dart';
 import '../../providers/session_provider.dart';
@@ -26,6 +29,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   String? _error;
+  XFile? _dcphIdPhoto;
 
   @override
   void dispose() {
@@ -36,6 +40,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _confirmPasswordController.dispose();
     _facebookController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDcphIdPhoto() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (picked != null) {
+      setState(() => _dcphIdPhoto = picked);
+    }
   }
 
   Future<void> _submit() async {
@@ -53,6 +70,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
 
     try {
+      String? dcphIdPhotoPath;
+      if (_dcphIdPhoto != null) {
+        dcphIdPhotoPath = await ref
+            .read(uploadServiceProvider)
+            .uploadImage(
+              accessToken: '',
+              bucket: 'dcph-ids',
+              file: _dcphIdPhoto!,
+            );
+      }
+
       await ref
           .read(sessionProvider.notifier)
           .register(
@@ -60,6 +88,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             email: _emailController.text.trim(),
             contactNumber: _contactController.text.trim(),
             password: _passwordController.text,
+            dcphIdPhotoPath: dcphIdPhotoPath,
           );
     } catch (error) {
       setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
@@ -198,6 +227,76 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            _LabeledField(
+              label: 'DCPH ID Photo (Optional)',
+              child: GestureDetector(
+                onTap: _isSubmitting ? null : _pickDcphIdPhoto,
+                child: Container(
+                  height: 140,
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _dcphIdPhoto != null
+                          ? AppColors.teal
+                          : AppColors.textTertiary.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: _dcphIdPhoto != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(11),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.file(
+                                File(_dcphIdPhoto!.path),
+                                fit: BoxFit.cover,
+                              ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: Material(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () =>
+                                        setState(() => _dcphIdPhoto = null),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(6),
+                                      child: Icon(
+                                        Icons.close_rounded,
+                                        color: Colors.white,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.add_a_photo_outlined,
+                              size: 32,
+                              color: AppColors.textTertiary,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tap to upload your DCPH ID',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
             _LabeledField(
               label: 'Facebook Profile URL (Optional)',
               child: TextFormField(

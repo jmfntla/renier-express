@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
@@ -106,83 +107,272 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
                           message:
                               'Optimized rider batches will appear here once assigned.',
                         )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Stops in sequence',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 12),
-                            ...stops.map(
-                              (stop) => Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: SurfaceCard(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          CircleAvatar(
-                                            radius: 16,
-                                            child: Text('${stop.sequence}'),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  '${stop.type} - ${stop.contactName}',
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.titleMedium,
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Text(stop.address),
-                                              ],
-                                            ),
-                                          ),
-                                          InfoPill(
-                                            label: stop.status,
-                                            backgroundColor: stop.isCompleted
-                                                ? const Color(0xFFE8FFF2)
-                                                : const Color(0xFFFFF4E8),
-                                            foregroundColor: stop.isCompleted
-                                                ? const Color(0xFF0E9F6E)
-                                                : const Color(0xFFD97706),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        'Batch ${stop.batchId} - ${stop.scheduledDate}',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodySmall,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: OutlinedButton(
-                                          onPressed: () => _openActions(stop),
-                                          child: const Text('Open Stop'),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      : _buildRouteContent(context, stops),
                 ),
               ],
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildRouteContent(BuildContext context, List<RouteStop> stops) {
+    final completed = stops.where((s) => s.isCompleted).length;
+    final total = stops.length;
+    final activeStop = stops.cast<RouteStop?>().firstWhere(
+      (s) => !s!.isCompleted,
+      orElse: () => null,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _RouteSummaryCard(
+          totalStops: total,
+          completedStops: completed,
+          activeStopType: activeStop?.type,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Stops in sequence',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 12),
+        ...stops.map(
+          (stop) {
+            final isActive = activeStop != null &&
+                stop.stopId == activeStop.stopId;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _RouteStopCard(
+                stop: stop,
+                isActive: isActive,
+                onTap: () => _openActions(stop),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _RouteSummaryCard extends StatelessWidget {
+  const _RouteSummaryCard({
+    required this.totalStops,
+    required this.completedStops,
+    this.activeStopType,
+  });
+
+  final int totalStops;
+  final int completedStops;
+  final String? activeStopType;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = totalStops > 0
+        ? (completedStops / totalStops).clamp(0.0, 1.0)
+        : 0.0;
+    final allDone = completedStops >= totalStops && totalStops > 0;
+
+    return SurfaceCard(
+      tint: allDone ? AppColors.tealTint : AppColors.primaryTint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                allDone
+                    ? Icons.check_circle_rounded
+                    : Icons.route_rounded,
+                color: allDone ? AppColors.teal : AppColors.primary,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  allDone
+                      ? 'All stops completed'
+                      : activeStopType == 'PICKUP'
+                          ? 'Next: Pickup stop'
+                          : 'Next: Delivery stop',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: allDone ? AppColors.teal : AppColors.primary,
+                  ),
+                ),
+              ),
+              Text(
+                '$completedStops / $totalStops',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: allDone ? AppColors.teal : AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              minHeight: 6,
+              value: progress,
+              backgroundColor: Colors.white,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                allDone ? AppColors.teal : AppColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RouteStopCard extends StatelessWidget {
+  const _RouteStopCard({
+    required this.stop,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final RouteStop stop;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = stop.isCompleted
+        ? AppColors.tealTint
+        : isActive
+            ? const Color(0xFFFFF4E8)
+            : Colors.white;
+
+    return SurfaceCard(
+      tint: tint,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _SequenceBadge(
+                  sequence: stop.sequence,
+                  isCompleted: stop.isCompleted,
+                  isActive: isActive,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${stop.type == 'PICKUP' ? 'Pickup' : 'Delivery'} - ${stop.contactName}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        stop.address,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                InfoPill(
+                  label: stop.status,
+                  backgroundColor: stop.isCompleted
+                      ? AppColors.tealTint
+                      : isActive
+                          ? AppColors.amberTint
+                          : AppColors.surfaceAlt,
+                  foregroundColor: stop.isCompleted
+                      ? AppColors.teal
+                      : isActive
+                          ? AppColors.amber
+                          : AppColors.textTertiary,
+                ),
+              ],
+            ),
+            if (stop.referenceCode.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                stop.referenceCode,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ],
+            if (isActive && !stop.isCompleted) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: onTap,
+                  child: Text(
+                    stop.orderStatus == 'out_for_delivery'
+                        ? 'Capture POD & Complete'
+                        : 'Open Stop',
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SequenceBadge extends StatelessWidget {
+  const _SequenceBadge({
+    required this.sequence,
+    required this.isCompleted,
+    required this.isActive,
+  });
+
+  final int sequence;
+  final bool isCompleted;
+  final bool isActive;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isCompleted) {
+      return Container(
+        width: 34,
+        height: 34,
+        decoration: const BoxDecoration(
+          color: AppColors.teal,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+      );
+    }
+
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: isActive ? AppColors.primary : AppColors.surfaceAlt,
+        shape: BoxShape.circle,
+        border: isActive
+            ? null
+            : Border.all(color: AppColors.textTertiary.withValues(alpha: 0.4)),
+      ),
+      child: Center(
+        child: Text(
+          '$sequence',
+          style: TextStyle(
+            color: isActive ? Colors.white : AppColors.textSecondary,
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
       ),
     );
   }

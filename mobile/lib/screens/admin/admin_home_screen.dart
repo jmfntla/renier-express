@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -22,7 +23,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   final DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   Timer? _refreshTimer;
   bool _isGenerating = false;
-  bool _isRetraining = false;
 
   @override
   void initState() {
@@ -54,14 +54,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       repository.pendingMembers(token),
       repository.batches(token, date: date),
       repository.adminDashboard(token),
-      repository.aiStatus(token),
     ]);
 
     return _AdminDashboardData(
       pendingMembers: results[0] as List<PendingMember>,
       batches: results[1] as List<BatchSummary>,
       analytics: results[2] as AdminDashboardSummary,
-      aiStatus: results[3] as AiStatusSummary,
     );
   }
 
@@ -121,7 +119,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await _refresh();
   }
 
-  Future<void> _retrainModels() async {
+  Future<void> _generateInviteLink() async {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
@@ -129,23 +127,68 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       return;
     }
 
-    setState(() => _isRetraining = true);
     try {
-      await ref.read(backendRepositoryProvider).retrainModels(token);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Model retraining complete.')),
+      final result = await ref
+          .read(backendRepositoryProvider)
+          .generateInviteLink(token);
+      final inviteToken = result['token'] as String? ?? '';
+      final link = 'renierexpress://register?token=$inviteToken';
+
+      if (!mounted) return;
+
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Invite Link Generated'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Share this link with the member. It expires in 72 hours.',
+                style: Theme.of(ctx).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SelectableText(
+                  link,
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: link));
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Link copied to clipboard')),
+                );
+                Navigator.of(ctx).pop();
+              },
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: const Text('Copy'),
+            ),
+          ],
+        ),
       );
-      await _refresh();
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
           content: Text(error.toString().replaceFirst('Exception: ', '')),
         ),
       );
-    } finally {
-      if (mounted) {
-        setState(() => _isRetraining = false);
-      }
     }
   }
 
@@ -248,7 +291,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                               icon: Icons.inventory_2_outlined,
                               iconTint: AppColors.primary,
                               iconBg: AppColors.primaryTint,
-                              title: 'Deliveries Today',
+                              title: 'Total Deliveries',
                               value:
                                   '${dashboard.analytics.totalDeliveriesToday}',
                               subLabel:
@@ -261,7 +304,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                               iconBg: AppColors.amberTint,
                               title: 'Active Batches',
                               value: '${dashboard.analytics.activeBatches}',
-                              subLabel: '$unassignedCount pending approvals',
+                              subLabel: '$unassignedCount unassigned',
                               subLabelColor: AppColors.primary,
                             ),
                             _DashboardStatCard(
@@ -271,7 +314,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                               title: 'Available Riders',
                               value: '${dashboard.analytics.availableRiders}',
                               subLabel:
-                                  '${dashboard.analytics.inTransitOrders} in transit',
+                                  '${dashboard.analytics.inTransitOrders} on route',
                             ),
                             _DashboardStatCard(
                               icon: Icons.analytics_outlined,
@@ -279,8 +322,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                               iconBg: AppColors.surfaceAlt,
                               title: 'Pending Bookings',
                               value: '${dashboard.analytics.pendingBookings}',
-                              subLabel:
-                                  '${dashboard.analytics.completionRatePercent}% completion',
+                              subLabel: 'Not yet batched',
                             ),
                           ],
                         ),
@@ -290,68 +332,34 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 12),
-                        ElevatedButton.icon(
-                          onPressed: _isGenerating ? null : _generateBatches,
-                          icon: const Icon(Icons.grid_view_rounded),
-                          label: Text(
-                            _isGenerating
-                                ? 'Generating...'
-                                : 'Generate Batches Now',
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: _isGenerating ? null : _generateBatches,
+                            icon: const Icon(Icons.grid_view_rounded),
+                            label: Text(
+                              _isGenerating
+                                  ? 'Generating...'
+                                  : 'Generate Batches Now',
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 18),
-                        Text(
-                          'AI Models',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        _AiModelCard(
-                          title: 'Prophet Demand Forecast',
-                          phase: dashboard.aiStatus.prophetPhase,
-                          enabled: dashboard.aiStatus.prophetEnabled,
-                          collected: dashboard.aiStatus.prophetDaysCollected,
-                          threshold: dashboard.aiStatus.prophetThreshold,
-                          unit: 'days',
-                          lastRetrain: dashboard.aiStatus.prophetLastRetrain,
-                          metric: dashboard.aiStatus.prophetMape != null
-                              ? 'MAPE: ${(dashboard.aiStatus.prophetMape! * 100).toStringAsFixed(1)}%'
-                              : null,
-                        ),
-                        const SizedBox(height: 12),
-                        _AiModelCard(
-                          title: 'XGBoost Delivery ETA',
-                          phase: dashboard.aiStatus.xgboostPhase,
-                          enabled: dashboard.aiStatus.xgboostEnabled,
-                          collected:
-                              dashboard.aiStatus.xgboostDeliveriesCollected,
-                          threshold: dashboard.aiStatus.xgboostThreshold,
-                          unit: 'deliveries',
-                          lastRetrain: dashboard.aiStatus.xgboostLastRetrain,
-                          metric: dashboard.aiStatus.xgboostMae != null
-                              ? 'MAE: ${dashboard.aiStatus.xgboostMae!.toStringAsFixed(1)} min  |  ${dashboard.aiStatus.xgboostWithin30 != null ? '${(dashboard.aiStatus.xgboostWithin30! * 100).toStringAsFixed(0)}%' : '--'} within 30 min'
-                              : null,
-                        ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
-                            onPressed: _isRetraining
-                                ? null
-                                : _retrainModels,
-                            icon: _isRetraining
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.model_training_rounded),
-                            label: Text(
-                              _isRetraining
-                                  ? 'Retraining...'
-                                  : 'Retrain Models',
-                            ),
+                            onPressed: () => context.push('/admin/orders'),
+                            icon: const Icon(Icons.inventory_2_outlined),
+                            label: const Text('View All Orders'),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _generateInviteLink,
+                            icon: const Icon(Icons.person_add_alt_1_rounded),
+                            label: const Text('Generate Invite Link'),
                           ),
                         ),
                         if (dashboard.pendingMembers.isNotEmpty) ...[
@@ -483,123 +491,11 @@ class _DashboardStatCard extends StatelessWidget {
   }
 }
 
-class _AiModelCard extends StatelessWidget {
-  const _AiModelCard({
-    required this.title,
-    required this.phase,
-    required this.enabled,
-    required this.collected,
-    required this.threshold,
-    required this.unit,
-    this.lastRetrain,
-    this.metric,
-  });
-
-  final String title;
-  final String phase;
-  final bool enabled;
-  final int collected;
-  final int threshold;
-  final String unit;
-  final String? lastRetrain;
-  final String? metric;
-
-  @override
-  Widget build(BuildContext context) {
-    final progress = threshold > 0 ? (collected / threshold).clamp(0.0, 1.0) : 0.0;
-    final phaseColor = enabled ? AppColors.teal : AppColors.textTertiary;
-    final phaseBg = enabled ? AppColors.tealTint : AppColors.surfaceAlt;
-
-    return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: phaseBg,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  enabled ? 'Active' : 'Cold Start',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: phaseColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '$collected / $threshold $unit collected',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              minHeight: 6,
-              value: progress,
-              backgroundColor: AppColors.surfaceAlt,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                enabled ? AppColors.teal : AppColors.amber,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text(
-                lastRetrain != null
-                    ? 'Last retrain: ${_formatDate(lastRetrain!)}'
-                    : 'Never retrained',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textTertiary,
-                ),
-              ),
-              const Spacer(),
-              if (metric != null)
-                Text(
-                  metric!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatDate(String iso) {
-    final dt = DateTime.tryParse(iso);
-    if (dt == null) return iso;
-    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
-  }
-}
-
 class _AdminDashboardData {
   const _AdminDashboardData({
     required this.pendingMembers,
     required this.batches,
     required this.analytics,
-    required this.aiStatus,
   });
 
   factory _AdminDashboardData.empty() {
@@ -622,19 +518,10 @@ class _AdminDashboardData {
         completionRatePercent: 0,
         trainingDataCount: 0,
       ),
-      aiStatus: AiStatusSummary(
-        phase: 1,
-        trainingDataCount: 0,
-        prophetThreshold: 0,
-        xgboostThreshold: 0,
-        progressPercentage: 0,
-        forecastStatus: 'collecting_data',
-      ),
     );
   }
 
   final List<PendingMember> pendingMembers;
   final List<BatchSummary> batches;
   final AdminDashboardSummary analytics;
-  final AiStatusSummary aiStatus;
 }

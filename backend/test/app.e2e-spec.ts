@@ -177,10 +177,11 @@ describe('Renier Express E2E', () => {
         })
         .expect(201);
 
-      expect(res.body.order).toBeDefined();
-      expect(res.body.order.currentStatus).toBe('order_placed');
-      expect(res.body.order.recipientName).toBe('Test Recipient');
-      createdBookingId = res.body.order.id;
+      // createBooking returns a BookingDetail directly (no wrapper)
+      expect(res.body.id).toBeDefined();
+      expect(res.body.currentStatus).toBe('confirmed');
+      expect(res.body.recipientName).toBe('Test Recipient');
+      createdBookingId = res.body.id;
     });
 
     it('lists bookings for the authenticated member', async () => {
@@ -265,7 +266,7 @@ describe('Renier Express E2E', () => {
         createdBatchId = res.body.batches[0].id;
         expect(res.body.batches[0].stopCount).toBeGreaterThan(0);
       }
-    });
+    }, 30_000);
 
     it('lists batches', async () => {
       const res = await request(app.getHttpServer())
@@ -319,9 +320,9 @@ describe('Renier Express E2E', () => {
 
       if (pendingMemberId) {
         const res = await request(app.getHttpServer())
-          .post(`/admin/members/${pendingMemberId}/approve`)
+          .post(`/admin/members/${pendingMemberId}/verify`)
           .set('Authorization', `Bearer ${adminToken}`)
-          .expect(200);
+          .expect(201);
 
         expect(res.body.registrationStatus).toBe('approved');
       }

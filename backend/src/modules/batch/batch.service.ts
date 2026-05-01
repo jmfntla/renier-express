@@ -1,6 +1,6 @@
 import {
   Injectable,
-  InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { execFileSync } from 'child_process';
@@ -26,6 +26,8 @@ interface ClusterOutput {
 
 @Injectable()
 export class BatchService {
+  private readonly logger = new Logger(BatchService.name);
+
   constructor(
     private readonly store: AppStore,
     private readonly batches: BatchRepository,
@@ -105,6 +107,92 @@ export class BatchService {
     }
   }
 
+  private haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLng = ((lng2 - lng1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  private runClusterFallback(stops: Stop[]): ClusterOutput {
+    const eps = this.store.getSystemConfig<number>('dbscan_eps_km', 3);
+    const minSamples = this.store.getSystemConfig<number>('dbscan_min_samples', 2);
+    const maxStops = this.store.getSystemConfig<number>('max_stops_per_batch', 25);
+    const n = stops.length;
+
+    const UNVISITED = -2;
+    const NOISE = -1;
+    const labels = new Array<number>(n).fill(UNVISITED);
+    let clusterCount = 0;
+
+    const getNeighbors = (idx: number): number[] => {
+      const result: number[] = [];
+      for (let i = 0; i < n; i++) {
+        if (i === idx) continue;
+        const d = this.haversineKm(
+          stops[idx].latitude,
+          stops[idx].longitude,
+          stops[i].latitude,
+          stops[i].longitude,
+        );
+        if (d <= eps) result.push(i);
+      }
+      return result;
+    };
+
+    for (let i = 0; i < n; i++) {
+      if (labels[i] !== UNVISITED) continue;
+      const neighs = getNeighbors(i);
+      if (neighs.length < minSamples - 1) {
+        labels[i] = NOISE;
+        continue;
+      }
+      labels[i] = clusterCount;
+      const queue = [...neighs];
+      while (queue.length > 0) {
+        const q = queue.shift()!;
+        if (labels[q] === NOISE) labels[q] = clusterCount;
+        if (labels[q] !== UNVISITED) continue;
+        labels[q] = clusterCount;
+        const qNeighs = getNeighbors(q);
+        if (qNeighs.length >= minSamples - 1) queue.push(...qNeighs);
+      }
+      clusterCount++;
+    }
+
+    const clusterMap = new Map<number, string[]>();
+    const noiseIds: string[] = [];
+    for (let i = 0; i < n; i++) {
+      if (labels[i] === NOISE) {
+        noiseIds.push(stops[i].id);
+      } else {
+        const existing = clusterMap.get(labels[i]) ?? [];
+        existing.push(stops[i].id);
+        clusterMap.set(labels[i], existing);
+      }
+    }
+
+    // Force noise stops into their own cluster if nothing else was formed
+    if (clusterMap.size === 0 && noiseIds.length > 0) {
+      return { clusters: [{ label: 0, stop_ids: noiseIds }] };
+    }
+
+    const clusters: Array<{ label: number; stop_ids: string[] }> = [];
+    let nextLabel = 0;
+    for (const stopIds of clusterMap.values()) {
+      for (let i = 0; i < stopIds.length; i += maxStops) {
+        clusters.push({ label: nextLabel++, stop_ids: stopIds.slice(i, i + maxStops) });
+      }
+    }
+
+    return { clusters, noise: noiseIds };
+  }
+
   private runCluster(stops: Stop[]): ClusterOutput {
     const inputPath = join(tmpdir(), `renier-batch-${Date.now()}.json`);
     writeFileSync(
@@ -138,12 +226,14 @@ export class BatchService {
       const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
       const raw = execFileSync(pythonCommand, [scriptPath, '--input', inputPath], {
         encoding: 'utf8',
+        timeout: 30_000,
       });
       return JSON.parse(raw) as ClusterOutput;
     } catch (error) {
-      throw new InternalServerErrorException(`DBSCAN failed: ${String(error)}`);
+      this.logger.warn(`Python DBSCAN unavailable, using JS fallback: ${String(error)}`);
+      return this.runClusterFallback(stops);
     } finally {
-      unlinkSync(inputPath);
+      try { unlinkSync(inputPath); } catch { /* ignore cleanup errors */ }
     }
   }
 

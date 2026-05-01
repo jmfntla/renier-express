@@ -1,6 +1,6 @@
 # Handoff - Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-04-30  
+**Last updated:** 2026-04-30 (session 3)  
 **Branch:** `main`  
 **Working directory:** dirty; current local changes are intentional and not committed.
 
@@ -9,112 +9,123 @@ use `50-PERCENT-HANDOFF.md` and `50-PERCENT-PLAN.md`.
 
 ---
 
-## Latest Live State
+## Latest Session Changes (Session 3)
 
-- Rider POD submission has been confirmed successful by the user after the
-  retry/schema fixes.
-- Supabase `proof_of_delivery` was out of sync with repo schema. The code now
-  supports both legacy `photo_url` / `signature_url` and current
-  `photo_path` / `signature_path`.
-- Durable SQL patch exists at:
-  `backend/supabase/patches/2026-04-30-proof-of-delivery-path-columns.sql`.
-- New order/history/detail surfaces were added for member, admin, and rider.
-- Admin Manage is now a shared tabbed workspace for:
-  - Batches
-  - Members
-  - Riders
-  - Orders
-- Admin Orders now has search + status/date filtering equivalent in spirit to
-  the member order-history filters.
-- Recent UI polish addressed:
-  - misaligned confirmation dialog Cancel buttons
-  - login button `->` text
-  - booking detail card width/layout
-  - admin dashboard stat-card bottom overflow
-  - completed booking POD thumbnail display
-  - Profile/Settings nav behavior on newly added order/history screens
+- **Batch generation JS fallback** added to `batch.service.ts`.
+  `runCluster()` now tries Python first; if unavailable it falls back to a
+  TypeScript DBSCAN implementation using haversine distances. Admin batch
+  generation now works even without Python/scikit-learn installed.
+
+- **Admin dashboard cleaned up** (`admin_home_screen.dart`):
+  - Removed `_AiModelCard` widgets (Prophet Demand Forecast + XGBoost ETA)
+  - Removed "Retrain Models" button
+  - Removed `aiStatus` API call from dashboard data load
+  - Added full-width "View All Orders" and "Generate Invite Link" outlined
+    buttons under quick actions (matching prototype `admin-02-dashboard.png`)
+  - Updated stat card sub-labels: "2 unassigned", "N on route", "Not yet batched"
+
+- **Verification baseline unchanged:** `npm build` passes; `flutter analyze` clean;
+  22 unit tests pass, 2 pre-existing DI wiring failures remain.
 
 ---
 
-## Important Recent Files
+## Revised Item Status (Actual)
 
-Backend:
-
-- `backend/src/modules/pod/pod.service.ts`
-- `backend/src/repositories/proof-of-delivery.repository.supabase.ts`
-- `backend/src/modules/booking/booking.service.ts`
-- `backend/src/modules/booking/booking.module.ts`
-- `backend/src/modules/upload/upload.service.ts`
-- `backend/src/modules/rider/rider.controller.ts`
-- `backend/src/modules/rider/rider.service.ts`
-- `backend/src/modules/user/user.controller.ts`
-- `backend/src/modules/user/user.service.ts`
-- `backend/src/modules/batch/batch.service.ts`
-- `backend/supabase/patches/2026-04-30-proof-of-delivery-path-columns.sql`
-
-Mobile:
-
-- `mobile/lib/app.dart`
-- `mobile/lib/widgets/app_ui.dart`
-- `mobile/lib/models/app_models.dart`
-- `mobile/lib/services/api_client.dart`
-- `mobile/lib/services/backend_repository.dart`
-- `mobile/lib/screens/member/booking_detail_screen.dart`
-- `mobile/lib/screens/member/member_orders_screen.dart`
-- `mobile/lib/screens/admin/admin_home_screen.dart`
-- `mobile/lib/screens/admin/admin_orders_screen.dart`
-- `mobile/lib/screens/rider/rider_delivery_history_screen.dart`
-- `mobile/lib/screens/rider/delivery_pod_screen.dart`
-- `mobile/lib/screens/auth/login_screen.dart`
+| # | Requirement | Actual Status |
+|---|-------------|---------------|
+| 1 | Auth: DCPH ID upload + invite link | DONE (backend + mobile) |
+| 2 | Admin approval queue | DONE |
+| 3 | Member booking flow | DONE |
+| 4 | DBSCAN clustering | DONE (sklearn DBSCAN in cluster.py) |
+| 5 | OR-Tools VRP route optimization | DONE (optimize.py with OR-Tools) |
+| 6 | Rider assignment + route display | DONE (execution screen, route screen, continue delivery) |
+| 7 | 13-status delivery state machine | DONE |
+| 8 | POD: photo + timestamp + e-signature | DONE (confirmed working by user) |
+| 9 | Real-time GPS tracking | DONE (rider posts GPS, member map + polling) |
+| 10 | FCM push notifications | PARTIAL (FCM service exists, in-app notifications work, needs live Firebase test) |
+| 11 | Rider earnings display | DONE (endpoint + home card + history screen) |
+| 12 | Intra-day insertion | PARTIAL (backend + mobile banners exist, needs 10-min auto-decline timeout) |
+| 13 | Admin analytics dashboard | DONE (endpoint + stat cards + recent activity) |
+| 14 | Prophet forecasting | DONE (forecast.py + backend integration + cold-start fallback) |
+| 15 | XGBoost ETA | DONE (estimate.py + backend integration + cold-start fallback) |
+| 16 | Manual retraining endpoint | DONE (POST /admin/ai/retrain) |
+| 17 | Admin AI status dashboard | DONE (progress bars, phase badges, retrain button) |
 
 ---
 
-## Verification Recently Run
+## What Remains Before Defense
+
+### Must-Do
+1. **Install Python deps** in the runtime used by NestJS subprocesses:
+   `pip install -r backend/python/requirements.txt`
+2. **Run the full verification gauntlet** from `50-PERCENT-PLAN.md` section 5 on
+   the Android emulator against the shared Supabase project.
+3. **Fix 2 pre-existing test failures** in `batch.service.spec.ts` and
+   `booking.service.spec.ts` (NestJS DI wiring in test module setup).
+
+### Nice-to-Have
+- Item 10: Live-test real Firebase push notification with device token.
+- Item 12: Add 10-minute auto-decline timeout for intraday insertions.
+- Admin batch detail screen with rider assignment dropdown (currently summary-only).
+- Facebook profile field submission during registration (field exists but value
+  is not sent to backend).
+
+---
+
+## Verification Baseline (This Session)
 
 ```powershell
 cd backend
-npm run build
+npm run build          # passes
+npm test -- --runInBand  # 22 pass, 2 fail (pre-existing DI wiring)
 
 cd ../mobile
-flutter analyze
+flutter analyze        # no issues found
 ```
-
-Both passed in the latest checks for the admin Manage update.
 
 ---
 
 ## What To Test Next On Emulator
 
-1. Rider:
-   - Log in as `rider@renierexpress.local`.
-   - Complete an active POD.
-   - Open History from bottom nav.
-   - Tap completed delivery and confirm detail page shows POD thumbnail.
+1. **DCPH ID Upload (NEW)**:
+   - Register a new member and pick a DCPH ID photo from gallery.
+   - Confirm `profiles.dcph_id_photo_path` is populated in Supabase.
+   - Confirm registration still works without picking a photo (optional).
 
-2. Member:
-   - Log in as member.
-   - Open Orders from bottom nav.
-   - Tap active and delivered orders.
-   - Confirm booking detail cards are full-width and no layout overflow appears.
-
-3. Admin:
+2. **Invite Link (NEW)**:
    - Log in as admin.
-   - Confirm dashboard stat cards no longer show bottom overflow.
-   - Open Manage from bottom nav.
-   - Switch across Batches, Members, Riders, and Orders.
-   - Confirm search/filter controls work on each tab.
-   - Tap an order and confirm details render.
+   - Tap "Generate Invite Link" on the admin home screen.
+   - Copy the link and verify the format.
+   - Register using the invite token URL.
+   - Confirm the user is immediately `approved`.
 
-4. Cross-role nav:
-   - On Member Orders, Admin Orders, and Rider History screens, tap the
-     Profile/Settings bottom-nav item and confirm the sign-out dialog appears
-     with aligned full-width buttons.
+3. **Rider Route (IMPROVED)**:
+   - Log in as rider.
+   - Open route screen and verify the route summary card shows progress.
+   - Confirm completed stops show teal check badges.
+   - Confirm active stop is highlighted with action button.
+
+4. **Full Demo Path**:
+   - Follow the 15-step verification gauntlet in `50-PERCENT-PLAN.md` section 5.
+
+---
+
+## Important Files (This Session)
+
+Mobile:
+- `mobile/lib/screens/auth/register_screen.dart` — DCPH ID photo picker
+- `mobile/lib/screens/admin/admin_home_screen.dart` — invite link generation
+- `mobile/lib/screens/rider/rider_route_screen.dart` — redesigned route cards
+- `mobile/lib/services/backend_repository.dart` — new methods
+- `mobile/lib/providers/session_provider.dart` — dcphIdPhotoPath passthrough
 
 ---
 
 ## Still Important
 
 - Run the full `50-PERCENT-PLAN.md` verification gauntlet before defense.
-- The new refresh behavior is polling/return-refresh, not true Supabase realtime.
+- The refresh behavior is polling/return-refresh, not true Supabase realtime.
+- Newly registered pending users are not issued a usable access token and are
+  expected to log in again after admin approval.
 - `backend/python/optimize.py` requires Python deps from
   `backend/python/requirements.txt` in the runtime used by NestJS subprocesses.

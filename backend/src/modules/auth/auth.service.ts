@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -32,6 +33,7 @@ export interface LoginResult {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly mode: PersistenceMode;
 
   constructor(
@@ -56,30 +58,25 @@ export class AuthService {
         ? await this.createSupabaseAuthUser(dto.email, dto.password)
         : randomUUID();
 
-    const profile = await this.profiles.create({
-      authId,
-      role: 'member',
-      fullName: dto.fullName,
-      contactNumber: dto.contactNumber,
-      email: dto.email,
-      password: this.mode === 'memory' ? dto.password : undefined,
-      registrationStatus: 'pending',
-      dcphIdPhotoPath: dto.dcphIdPhotoPath ?? dto.dcphIdPhotoUrl,
-      isActive: true,
-    });
-
-    const admins = await this.profiles.list();
-    const admin = admins.find((item) => item.role === 'admin');
-    if (admin) {
-      this.notificationService.notify(
-        admin.id,
-        'New registration pending',
-        `Pending member approval: ${profile.fullName}`,
-        { profileId: profile.id },
-        true,
-      );
+    let profile: Profile;
+    try {
+      profile = await this.profiles.create({
+        authId,
+        role: 'member',
+        fullName: dto.fullName,
+        contactNumber: dto.contactNumber,
+        email: dto.email,
+        password: this.mode === 'memory' ? dto.password : undefined,
+        registrationStatus: 'pending',
+        dcphIdPhotoPath: dto.dcphIdPhotoPath ?? dto.dcphIdPhotoUrl,
+        isActive: true,
+      });
+    } catch (error) {
+      await this.cleanupSupabaseAuthUser(authId);
+      throw error;
     }
 
+    await this.notifyAdminOfPendingRegistration(profile);
     return { profile, nextStep: 'pending_approval' };
   }
 
@@ -196,5 +193,47 @@ export class AuthService {
       );
     }
     return data.user.id;
+  }
+
+  private async cleanupSupabaseAuthUser(authId: string): Promise<void> {
+    if (this.mode !== 'supabase') {
+      return;
+    }
+
+    const client = this.supabase.adminClient;
+    if (!client) {
+      return;
+    }
+
+    const { error } = await client.auth.admin.deleteUser(authId);
+    if (error) {
+      this.logger.warn(
+        `Failed to roll back auth user ${authId}: ${error.message}`,
+      );
+    }
+  }
+
+  private async notifyAdminOfPendingRegistration(
+    profile: Profile,
+  ): Promise<void> {
+    try {
+      const admins = await this.profiles.list();
+      const admin = admins.find((item) => item.role === 'admin');
+      if (admin) {
+        this.notificationService.notify(
+          admin.id,
+          'New registration pending',
+          `Pending member approval: ${profile.fullName}`,
+          { profileId: profile.id },
+          true,
+        );
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Registered ${profile.email}, but could not notify admins: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 }

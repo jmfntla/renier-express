@@ -38,12 +38,14 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     required String email,
     required String contactNumber,
     required String password,
+    String? dcphIdPhotoPath,
   }) async {
     state = await _repository.register(
       fullName: fullName,
       email: email,
       contactNumber: contactNumber,
       password: password,
+      dcphIdPhotoPath: dcphIdPhotoPath,
     );
     await _registerDeviceToken();
     _streamController.add(null);

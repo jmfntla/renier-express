@@ -20,7 +20,7 @@ interface ProfileRow {
   contact_number: string;
   email: string;
   registration_status: RegistrationStatus;
-  dcph_id_photo_path: string | null;
+  dcph_id_photo_path?: string | null;
   rejection_reason: string | null;
   invite_link_id: string | null;
   is_active: boolean;
@@ -153,20 +153,24 @@ export class SupabaseProfileRepository extends ProfileRepository {
   }
 
   async create(input: CreateProfileInput): Promise<Profile> {
+    const payload: Record<string, unknown> = {
+      auth_id: input.authId,
+      role: input.role,
+      full_name: input.fullName,
+      contact_number: input.contactNumber,
+      email: input.email,
+      registration_status: input.registrationStatus,
+      rejection_reason: input.rejectionReason ?? null,
+      invite_link_id: input.inviteLinkId ?? null,
+      is_active: input.isActive,
+    };
+    if (input.dcphIdPhotoPath !== undefined) {
+      payload.dcph_id_photo_path = input.dcphIdPhotoPath;
+    }
+
     const { data, error } = await this.client
       .from('profiles')
-      .insert({
-        auth_id: input.authId,
-        role: input.role,
-        full_name: input.fullName,
-        contact_number: input.contactNumber,
-        email: input.email,
-        registration_status: input.registrationStatus,
-        dcph_id_photo_path: input.dcphIdPhotoPath ?? null,
-        rejection_reason: input.rejectionReason ?? null,
-        invite_link_id: input.inviteLinkId ?? null,
-        is_active: input.isActive,
-      })
+      .insert(payload)
       .select('*')
       .single<ProfileRow>();
     if (error || !data) {

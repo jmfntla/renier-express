@@ -64,18 +64,35 @@ class _RiderDeliveryHistoryScreenState
 
   List<RiderDeliveryItem> _applyFilters(List<RiderDeliveryItem> deliveries) {
     return deliveries.where((d) {
-      if (_statusFilter == 'delivered' && d.status != 'delivered') return false;
+      if (_statusFilter == 'delivered' && d.status != 'delivered') {
+        return false;
+      }
       if (_statusFilter == 'failed' &&
           d.status != 'failed_attempt' &&
-          d.status != 'returned_to_sender') return false;
-
+          d.status != 'returned_to_sender') {
+        return false;
+      }
       if (_dateFilter != 'all') {
         final completedDate = DateTime.tryParse(d.completedAt ?? '');
-        if (completedDate == null) return false;
+        if (completedDate == null) {
+          return false;
+        }
         final today = DateUtils.dateOnly(DateTime.now());
-        if (_dateFilter == 'today' && !DateUtils.isSameDay(completedDate, today)) return false;
-        if (_dateFilter == 'this_week' && completedDate.isBefore(today.subtract(Duration(days: today.weekday - 1)))) return false;
-        if (_dateFilter == 'this_month' && (completedDate.month != today.month || completedDate.year != today.year)) return false;
+        if (_dateFilter == 'today' &&
+            !DateUtils.isSameDay(completedDate, today)) {
+          return false;
+        }
+        if (_dateFilter == 'this_week' &&
+            completedDate.isBefore(
+              today.subtract(Duration(days: today.weekday - 1)),
+            )) {
+          return false;
+        }
+        if (_dateFilter == 'this_month' &&
+            (completedDate.month != today.month ||
+                completedDate.year != today.year)) {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -169,52 +186,56 @@ class _RiderDeliveryHistoryScreenState
                           title: 'No deliveries yet',
                           message: 'Completed deliveries will appear here.',
                         )
-                      : Builder(builder: (_) {
-                          final filtered = _applyFilters(history.deliveries);
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _HistoryStats(history: history),
-                              const SizedBox(height: 16),
-                              Row(
-                                children: [
-                                  _FilterChip(
-                                    label: _dateFilterLabel(),
-                                    onPressed: _cycleDateFilter,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  _FilterChip(
-                                    label: _statusFilterLabel(),
-                                    onPressed: _cycleStatusFilter,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 18),
-                              Text(
-                                'Deliveries (${filtered.length})',
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
-                              const SizedBox(height: 12),
-                              if (filtered.isEmpty)
-                                const EmptyStateCard(
-                                  icon: Icons.local_shipping_outlined,
-                                  title: 'No matching deliveries',
-                                  message:
-                                      'Try changing the filters above.',
-                                )
-                              else
-                                ...filtered.map(
-                                  (delivery) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: _RiderDeliveryCard(
-                                      delivery: delivery,
-                                      onTap: () => _openDetail(delivery.orderId),
+                      : Builder(
+                          builder: (_) {
+                            final filtered = _applyFilters(history.deliveries);
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _HistoryStats(history: history),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    _FilterChip(
+                                      label: _dateFilterLabel(),
+                                      onPressed: _cycleDateFilter,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    _FilterChip(
+                                      label: _statusFilterLabel(),
+                                      onPressed: _cycleStatusFilter,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 18),
+                                Text(
+                                  'Deliveries (${filtered.length})',
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                                const SizedBox(height: 12),
+                                if (filtered.isEmpty)
+                                  const EmptyStateCard(
+                                    icon: Icons.local_shipping_outlined,
+                                    title: 'No matching deliveries',
+                                    message: 'Try changing the filters above.',
+                                  )
+                                else
+                                  ...filtered.map(
+                                    (delivery) => Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12,
+                                      ),
+                                      child: _RiderDeliveryCard(
+                                        delivery: delivery,
+                                        onTap: () =>
+                                            _openDetail(delivery.orderId),
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          );
-                        }),
+                              ],
+                            );
+                          },
+                        ),
                 ),
               ],
             ),
