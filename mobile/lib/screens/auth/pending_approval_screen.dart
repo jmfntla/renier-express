@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
@@ -16,15 +17,22 @@ class PendingApprovalScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         children: [
-          AppTopBar(
-            title: 'Registration Submitted',
-            subtitle: user?.fullName ?? 'Member',
-            actions: [
-              TextButton(
-                onPressed: () => ref.read(sessionProvider.notifier).logout(),
-                child: const Text('Sign Out'),
-              ),
-            ],
+          TestKeys.semantics(
+            TestKeys.pendingApprovalHeader,
+            AppTopBar(
+              title: 'Registration Submitted',
+              subtitle: user?.fullName ?? 'Member',
+              actions: [
+                TestKeys.semantics(
+                  TestKeys.accountStatusLogout,
+                  TextButton(
+                    key: TestKeys.accountStatusLogout,
+                    onPressed: () => ref.read(sessionProvider.notifier).logout(),
+                    child: const Text('Sign Out'),
+                  ),
+                ),
+              ],
+            ),
           ),
           SurfaceCard(
             tint: AppColors.amberTint,
@@ -103,10 +111,13 @@ class PendingApprovalScreen extends ConsumerWidget {
                   value: user?.email ?? 'Not available',
                 ),
                 const SizedBox(height: 10),
-                _InfoRow(
-                  icon: Icons.person_outline_rounded,
-                  label: 'Status',
-                  value: 'Awaiting admin approval',
+                TestKeys.semantics(
+                  TestKeys.pendingApprovalStatus,
+                  _InfoRow(
+                    icon: Icons.person_outline_rounded,
+                    label: 'Status',
+                    value: 'Awaiting admin approval',
+                  ),
                 ),
               ],
             ),

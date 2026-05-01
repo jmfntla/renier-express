@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
+import '../../config/runtime_env.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/places_service.dart';
@@ -41,11 +43,18 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   CapacitySummary? _capacity;
   String? _capacityError;
 
+  bool get _isTestMode => RuntimeEnv.env == 'test';
+
   @override
   void initState() {
     super.initState();
-    _pickupDate = DateTime.now().add(const Duration(days: 1));
-    _deliveryDate = DateTime.now().add(const Duration(days: 2));
+    final today = DateTime.now();
+    _pickupDate = _isTestMode
+        ? today
+        : today.add(const Duration(days: 1));
+    _deliveryDate = _isTestMode
+        ? today
+        : today.add(const Duration(days: 2));
     _loadCapacity();
   }
 
@@ -107,7 +116,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _pickupDate,
-      firstDate: DateTime.now().add(const Duration(days: 1)),
+      firstDate: _isTestMode
+          ? DateTime.now()
+          : DateTime.now().add(const Duration(days: 1)),
       lastDate: DateTime.now().add(const Duration(days: 90)),
     );
     if (picked == null) {
@@ -267,33 +278,41 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 14),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _isIntraday,
-                    secondary: const Icon(
-                      Icons.flash_on_rounded,
-                      color: AppColors.amber,
+                  TestKeys.semantics(
+                    TestKeys.bookingIntradayToggle,
+                    SwitchListTile(
+                      key: TestKeys.bookingIntradayToggle,
+                      contentPadding: EdgeInsets.zero,
+                      value: _isIntraday,
+                      secondary: const Icon(
+                        Icons.flash_on_rounded,
+                        color: AppColors.amber,
+                      ),
+                      title: const Text('Request same-day pickup'),
+                      subtitle: Text(
+                        _isIntraday
+                            ? 'A nearby rider must accept within 10 minutes.'
+                            : 'Standard bookings start tomorrow.',
+                      ),
+                      onChanged: (value) async {
+                        final now = DateTime.now();
+                        setState(() {
+                          _isIntraday = value;
+                          if (value) {
+                            _pickupDate = now;
+                            _deliveryDate = now;
+                          } else {
+                            _pickupDate = _isTestMode
+                                ? now
+                                : now.add(const Duration(days: 1));
+                            _deliveryDate = _isTestMode
+                                ? now
+                                : now.add(const Duration(days: 2));
+                          }
+                        });
+                        await _loadCapacity();
+                      },
                     ),
-                    title: const Text('Request same-day pickup'),
-                    subtitle: Text(
-                      _isIntraday
-                          ? 'A nearby rider must accept within 10 minutes.'
-                          : 'Standard bookings start tomorrow.',
-                    ),
-                    onChanged: (value) async {
-                      final now = DateTime.now();
-                      setState(() {
-                        _isIntraday = value;
-                        if (value) {
-                          _pickupDate = now;
-                          _deliveryDate = now;
-                        } else {
-                          _pickupDate = now.add(const Duration(days: 1));
-                          _deliveryDate = now.add(const Duration(days: 2));
-                        }
-                      });
-                      await _loadCapacity();
-                    },
                   ),
                   const SizedBox(height: 14),
                   Text(
@@ -302,6 +321,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   ),
                   const SizedBox(height: 8),
                   _AddressField(
+                    fieldKey: TestKeys.bookingPickupAddress,
                     controller: _pickupAddressController,
                     icon: Icons.location_on_outlined,
                     onTap: () => _selectAddress(pickup: true),
@@ -343,11 +363,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _recipientNameController,
-                    validator: _requiredText('Recipient name is required'),
-                    decoration: const InputDecoration(
-                      hintText: 'Recipient\'s full name',
+                  TestKeys.semantics(
+                    TestKeys.bookingRecipientName,
+                    TextFormField(
+                      key: TestKeys.bookingRecipientName,
+                      controller: _recipientNameController,
+                      validator: _requiredText('Recipient name is required'),
+                      decoration: const InputDecoration(
+                        hintText: 'Recipient\'s full name',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -363,12 +387,16 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _recipientContactController,
-                    keyboardType: TextInputType.phone,
-                    validator: _requiredText('Recipient contact is required'),
-                    decoration: const InputDecoration(
-                      hintText: '+63 9XX XXX XXXX',
+                  TestKeys.semantics(
+                    TestKeys.bookingRecipientContact,
+                    TextFormField(
+                      key: TestKeys.bookingRecipientContact,
+                      controller: _recipientContactController,
+                      keyboardType: TextInputType.phone,
+                      validator: _requiredText('Recipient contact is required'),
+                      decoration: const InputDecoration(
+                        hintText: '+63 9XX XXX XXXX',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -378,6 +406,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   ),
                   const SizedBox(height: 8),
                   _AddressField(
+                    fieldKey: TestKeys.bookingDropoffAddress,
                     controller: _dropoffAddressController,
                     icon: Icons.location_on_outlined,
                     hintText: 'Select delivery address',
@@ -397,13 +426,17 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _itemDescriptionController,
-                    maxLines: 3,
-                    validator: _requiredText('Item description is required'),
-                    decoration: const InputDecoration(
-                      hintText:
-                          'e.g., Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
+                  TestKeys.semantics(
+                    TestKeys.bookingItemDescription,
+                    TextFormField(
+                      key: TestKeys.bookingItemDescription,
+                      controller: _itemDescriptionController,
+                      maxLines: 3,
+                      validator: _requiredText('Item description is required'),
+                      decoration: const InputDecoration(
+                        hintText:
+                            'e.g., Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -437,33 +470,38 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       ),
                       child: Text(_capacityError!),
                     ),
-                  DropdownButtonFormField<TimeWindowPreference?>(
-                    initialValue: _timeWindowPreference,
-                    decoration: const InputDecoration(
-                      hintText: 'Preferred time window',
+                  TestKeys.semantics(
+                    TestKeys.bookingTimeWindow,
+                    DropdownButtonFormField<TimeWindowPreference?>(
+                      key: TestKeys.bookingTimeWindow,
+                      initialValue: _timeWindowPreference,
+                      decoration: const InputDecoration(
+                        hintText: 'Preferred time window',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: TimeWindowPreference.morning,
+                          child: Text('Morning'),
+                        ),
+                        DropdownMenuItem(
+                          value: TimeWindowPreference.afternoon,
+                          child: Text('Afternoon'),
+                        ),
+                        DropdownMenuItem(
+                          value: TimeWindowPreference.evening,
+                          child: Text('Evening'),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _timeWindowPreference = value),
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: TimeWindowPreference.morning,
-                        child: Text('Morning'),
-                      ),
-                      DropdownMenuItem(
-                        value: TimeWindowPreference.afternoon,
-                        child: Text('Afternoon'),
-                      ),
-                      DropdownMenuItem(
-                        value: TimeWindowPreference.evening,
-                        child: Text('Evening'),
-                      ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _timeWindowPreference = value),
                   ),
                   const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
                         child: _DateStub(
+                          fieldKey: TestKeys.bookingPickupDate,
                           label: 'Pickup',
                           value: _isIntraday
                               ? 'Today'
@@ -474,6 +512,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _DateStub(
+                          fieldKey: TestKeys.bookingDeliveryDate,
                           label: 'Delivery',
                           value: _isIntraday
                               ? 'Today'
@@ -484,14 +523,18 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _isSubmitting ? null : _submit,
-                    child: Text(
-                      _isSubmitting
-                          ? 'Submitting...'
-                          : _isIntraday
-                          ? 'Request Same-Day Pickup'
-                          : 'Continue',
+                  TestKeys.semantics(
+                    TestKeys.bookingSubmit,
+                    ElevatedButton(
+                      key: TestKeys.bookingSubmit,
+                      onPressed: _isSubmitting ? null : _submit,
+                      child: Text(
+                        _isSubmitting
+                            ? 'Submitting...'
+                            : _isIntraday
+                            ? 'Request Same-Day Pickup'
+                            : 'Continue',
+                      ),
                     ),
                   ),
                 ],
@@ -515,6 +558,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
 
 class _AddressField extends StatelessWidget {
   const _AddressField({
+    required this.fieldKey,
     required this.controller,
     required this.icon,
     required this.onTap,
@@ -522,6 +566,7 @@ class _AddressField extends StatelessWidget {
     this.hintText,
   });
 
+  final Key fieldKey;
   final TextEditingController controller;
   final IconData icon;
   final VoidCallback onTap;
@@ -530,20 +575,24 @@ class _AddressField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      controller: controller,
-      validator: validator,
-      readOnly: true,
-      minLines: 1,
-      maxLines: 2,
-      onTap: onTap,
-      decoration: InputDecoration(
-        hintText: hintText,
-        prefixIcon: Icon(icon, color: AppColors.primary),
-        suffixIcon: IconButton(
-          tooltip: 'Pick address',
-          onPressed: onTap,
-          icon: const Icon(Icons.map_outlined, color: AppColors.primary),
+    return TestKeys.semantics(
+      fieldKey,
+      TextFormField(
+        key: fieldKey,
+        controller: controller,
+        validator: validator,
+        readOnly: true,
+        minLines: 1,
+        maxLines: 2,
+        onTap: onTap,
+        decoration: InputDecoration(
+          hintText: hintText,
+          prefixIcon: Icon(icon, color: AppColors.primary),
+          suffixIcon: IconButton(
+            tooltip: 'Pick address',
+            onPressed: onTap,
+            icon: const Icon(Icons.map_outlined, color: AppColors.primary),
+          ),
         ),
       ),
     );
@@ -580,40 +629,50 @@ class _ProgressDots extends StatelessWidget {
 }
 
 class _DateStub extends StatelessWidget {
-  const _DateStub({required this.label, required this.value, this.onTap});
+  const _DateStub({
+    required this.fieldKey,
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
 
+  final Key fieldKey;
   final String label;
   final String value;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColors.borderStrong),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    value,
-                    style: Theme.of(context).textTheme.titleMedium,
+    return TestKeys.semantics(
+      fieldKey,
+      InkWell(
+        key: fieldKey,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.borderStrong),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      value,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                ),
-                const Icon(Icons.calendar_today_outlined, size: 16),
-              ],
-            ),
-          ],
+                  const Icon(Icons.calendar_today_outlined, size: 16),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

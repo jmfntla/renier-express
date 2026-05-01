@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
@@ -136,6 +137,68 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     }
   }
 
+  Future<void> _assignBatch(
+    BatchSummary batch,
+    List<AdminRiderSummary> riders,
+  ) async {
+    final availableRiders = [...riders]
+      ..sort((left, right) {
+        final leftRank = left.status == 'available' ? 0 : 1;
+        final rightRank = right.status == 'available' ? 0 : 1;
+        if (leftRank != rightRank) {
+          return leftRank - rightRank;
+        }
+        return left.fullName.compareTo(right.fullName);
+      });
+
+    final selectedRider = await showModalBottomSheet<AdminRiderSummary>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _BatchRiderAssignmentSheet(
+        batch: batch,
+        riders: availableRiders,
+      ),
+    );
+    if (selectedRider == null || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .updateBatch(
+            token,
+            batch.id,
+            assignedRiderId: selectedRider.id,
+            isConfirmed: true,
+          );
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Assigned ${selectedRider.fullName} to ${batch.id}.',
+          ),
+        ),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
   Future<void> _approveMember(AdminMemberSummary member) async {
     final messenger = ScaffoldMessenger.of(context);
     final token = ref.read(sessionProvider)?.accessToken;
@@ -146,6 +209,78 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     await ref.read(backendRepositoryProvider).approveMember(token, member.id);
     messenger.showSnackBar(
       SnackBar(content: Text('${member.fullName} approved')),
+    );
+    await _refresh();
+  }
+
+  Future<void> _rejectMember(AdminMemberSummary member) async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Reject member',
+      message: 'Reject ${member.fullName} for now?',
+      confirmLabel: 'Reject',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    await ref.read(backendRepositoryProvider).rejectMember(
+      token,
+      member.id,
+      rejectionReason: 'Registration needs revision before approval.',
+    );
+    messenger.showSnackBar(
+      SnackBar(content: Text('${member.fullName} rejected')),
+    );
+    await _refresh();
+  }
+
+  Future<void> _suspendMember(AdminMemberSummary member) async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Suspend member',
+      message: 'Suspend ${member.fullName} from new bookings?',
+      confirmLabel: 'Suspend',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    await ref.read(backendRepositoryProvider).suspendMember(
+      token,
+      member.id,
+      reason: 'This account has been suspended by an admin.',
+    );
+    messenger.showSnackBar(
+      SnackBar(content: Text('${member.fullName} suspended')),
+    );
+    await _refresh();
+  }
+
+  Future<void> _reactivateMember(AdminMemberSummary member) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    await ref.read(backendRepositoryProvider).reactivateMember(token, member.id);
+    messenger.showSnackBar(
+      SnackBar(content: Text('${member.fullName} reactivated')),
     );
     await _refresh();
   }
@@ -211,20 +346,26 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
         },
       ),
       floatingActionButton: _selectedTab == _AdminManageTab.batches
-          ? FloatingActionButton(
-              onPressed: _isGenerating ? null : _generateBatches,
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              child: _isGenerating
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Icon(Icons.add_rounded),
+          ? TestKeys.semantics(
+              TestKeys.adminGenerateBatches,
+              FloatingActionButton(
+                key: TestKeys.adminGenerateBatches,
+                onPressed: _isGenerating ? null : _generateBatches,
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                child: _isGenerating
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      )
+                    : const Icon(Icons.add_rounded),
+              ),
             )
           : null,
       child: FutureBuilder<_AdminManageData>(
@@ -278,7 +419,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   Widget _buildTabContent(_AdminManageData data) {
     switch (_selectedTab) {
       case _AdminManageTab.batches:
-        return _buildBatchTab(data.batches);
+        return _buildBatchTab(data.batches, data.riders);
       case _AdminManageTab.members:
         return _buildMemberTab(data.members);
       case _AdminManageTab.riders:
@@ -288,7 +429,10 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     }
   }
 
-  Widget _buildBatchTab(List<BatchSummary> batches) {
+  Widget _buildBatchTab(
+    List<BatchSummary> batches,
+    List<AdminRiderSummary> riders,
+  ) {
     final filtered = _filteredBatches(batches);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,7 +517,10 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
           ...filtered.map(
             (batch) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _BatchManagementCard(batch: batch),
+              child: _BatchManagementCard(
+                batch: batch,
+                onAssign: () => _assignBatch(batch, riders),
+              ),
             ),
           ),
       ],
@@ -429,6 +576,16 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
                 member: member,
                 onApprove: _isPendingMember(member)
                     ? () => _approveMember(member)
+                    : null,
+                onReject: _isPendingMember(member)
+                    ? () => _rejectMember(member)
+                    : null,
+                onSuspend:
+                    member.registrationStatus == 'approved' && member.isActive
+                    ? () => _suspendMember(member)
+                    : null,
+                onReactivate: !member.isActive
+                    ? () => _reactivateMember(member)
                     : null,
               ),
             ),
@@ -678,6 +835,15 @@ class _ManageTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Key keyForTab(_AdminManageTab tab) {
+      return switch (tab) {
+        _AdminManageTab.members => TestKeys.adminManageMembersTab,
+        _AdminManageTab.batches => TestKeys.adminManageBatchesTab,
+        _AdminManageTab.riders => const ValueKey('admin.manage.tab.riders'),
+        _AdminManageTab.orders => const ValueKey('admin.manage.tab.orders'),
+      };
+    }
+
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -692,38 +858,42 @@ class _ManageTabBar extends StatelessWidget {
             (_AdminManageTab.orders, 'Orders'),
           ])
             Expanded(
-              child: InkWell(
-                onTap: () => onSelected(item.$1),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          item.$2,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: selected == item.$1
-                                    ? AppColors.primary
-                                    : AppColors.textSecondary,
-                                fontWeight: selected == item.$1
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
+              child: TestKeys.semantics(
+                keyForTab(item.$1),
+                InkWell(
+                  key: keyForTab(item.$1),
+                  onTap: () => onSelected(item.$1),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            item.$2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: selected == item.$1
+                                      ? AppColors.primary
+                                      : AppColors.textSecondary,
+                                  fontWeight: selected == item.$1
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                          ),
                         ),
                       ),
-                    ),
-                    Container(
-                      height: 2.5,
-                      color: selected == item.$1
-                          ? AppColors.primary
-                          : Colors.transparent,
-                    ),
-                  ],
+                      Container(
+                        height: 2.5,
+                        color: selected == item.$1
+                            ? AppColors.primary
+                            : Colors.transparent,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -746,14 +916,18 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      initialValue: value,
-      onChanged: onChanged,
-      decoration: InputDecoration(
-        hintText: hintText,
-        suffixIcon: const Icon(
-          Icons.search_rounded,
-          color: AppColors.textSecondary,
+    return TestKeys.semantics(
+      TestKeys.adminManageSearch,
+      TextFormField(
+        key: TestKeys.adminManageSearch,
+        initialValue: value,
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          hintText: hintText,
+          suffixIcon: const Icon(
+            Icons.search_rounded,
+            color: AppColors.textSecondary,
+          ),
         ),
       ),
     );
@@ -923,9 +1097,10 @@ class _ManagementCardFrame extends StatelessWidget {
 }
 
 class _BatchManagementCard extends StatelessWidget {
-  const _BatchManagementCard({required this.batch});
+  const _BatchManagementCard({required this.batch, this.onAssign});
 
   final BatchSummary batch;
+  final VoidCallback? onAssign;
 
   @override
   Widget build(BuildContext context) {
@@ -940,91 +1115,226 @@ class _BatchManagementCard extends StatelessWidget {
 
     return _ManagementCardFrame(
       accentColor: accent,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: TestKeys.semantics(
+        TestKeys.adminBatchCard(batch.id),
+        Container(
+          key: TestKeys.adminBatchCard(batch.id),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  batch.id,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      batch.id,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
+                  InfoPill(
+                    label: hubLabel,
+                    backgroundColor: AppColors.primaryTint,
+                    foregroundColor: AppColors.primary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              RichText(
+                text: TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${batch.stopCount}',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.headlineMedium?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' deliveries',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              InfoPill(
-                label: hubLabel,
-                backgroundColor: AppColors.primaryTint,
-                foregroundColor: AppColors.primary,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: '${batch.stopCount}',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w800,
-                  ),
+              const SizedBox(height: 8),
+              Text(
+                batch.assignedRiderName == null
+                    ? 'Not assigned'
+                    : 'Rider: ${batch.assignedRiderName}',
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: batch.assignedRiderName == null
+                      ? AppColors.primary
+                      : AppColors.textPrimary,
+                  fontWeight: batch.assignedRiderName == null
+                      ? FontWeight.w600
+                      : FontWeight.w500,
                 ),
-                TextSpan(
-                  text: ' deliveries',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              ),
+              if (batch.totalDistanceKm != null ||
+                  batch.estimatedDurationHours != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '${batch.totalDistanceKm?.toStringAsFixed(1) ?? '--'} km  ~${batch.estimatedDurationHours?.toStringAsFixed(1) ?? '--'} hrs',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                   ),
                 ),
               ],
-            ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: InfoPill(
+                        label: batch.status,
+                        backgroundColor: statusPill.$1,
+                        foregroundColor: statusPill.$2,
+                      ),
+                    ),
+                  ),
+                  if (onAssign != null)
+                    TestKeys.semantics(
+                      TestKeys.adminBatchAssign(batch.id),
+                      OutlinedButton(
+                        key: TestKeys.adminBatchAssign(batch.id),
+                        onPressed: onAssign,
+                        child: Text(
+                          batch.assignedRiderId == null
+                              ? 'Assign Rider'
+                              : 'Reassign Rider',
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            batch.assignedRiderName == null
-                ? 'Not assigned'
-                : 'Rider: ${batch.assignedRiderName}',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: batch.assignedRiderName == null
-                  ? AppColors.primary
-                  : AppColors.textPrimary,
-              fontWeight: batch.assignedRiderName == null
-                  ? FontWeight.w600
-                  : FontWeight.w500,
-            ),
-          ),
-          if (batch.totalDistanceKm != null ||
-              batch.estimatedDurationHours != null) ...[
-            const SizedBox(height: 8),
+        ),
+      ),
+    );
+  }
+}
+
+class _BatchRiderAssignmentSheet extends StatelessWidget {
+  const _BatchRiderAssignmentSheet({
+    required this.batch,
+    required this.riders,
+  });
+
+  final BatchSummary batch;
+  final List<AdminRiderSummary> riders;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              '${batch.totalDistanceKm?.toStringAsFixed(1) ?? '--'} km  ~${batch.estimatedDurationHours?.toStringAsFixed(1) ?? '--'} hrs',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              'Assign rider to ${batch.id}',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
+            const SizedBox(height: 6),
+            Text(
+              'Choose the rider who should handle this batch. Confirming the assignment will also mark the batch ready for route work.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (riders.isEmpty)
+              const EmptyStateCard(
+                icon: Icons.electric_moped_outlined,
+                title: 'No riders available',
+                message: 'Riders will appear here once their profiles are ready.',
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: riders.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final rider = riders[index];
+                    final statusLabel = rider.status == 'available'
+                        ? 'Available'
+                        : formatStatusLabel(rider.status);
+                    final subtitle = rider.coverageZone.isEmpty
+                        ? rider.email
+                        : '${rider.coverageZone.join(', ')} | ${rider.email}';
+
+                    return TestKeys.semantics(
+                      TestKeys.adminBatchAssignOption(rider.id),
+                      ListTile(
+                        key: TestKeys.adminBatchAssignOption(rider.id),
+                        onTap: () => Navigator.of(context).pop(rider),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: const BorderSide(color: AppColors.border),
+                        ),
+                        tileColor: rider.status == 'available'
+                            ? AppColors.tealTint
+                            : AppColors.surface,
+                        leading: CircleAvatar(
+                          backgroundColor: rider.status == 'available'
+                              ? AppColors.teal
+                              : AppColors.surfaceAlt,
+                          foregroundColor: rider.status == 'available'
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                          child: const Icon(Icons.electric_moped_rounded),
+                        ),
+                        title: Text(rider.fullName),
+                        subtitle: Text(subtitle),
+                        trailing: InfoPill(
+                          label: statusLabel,
+                          backgroundColor: rider.status == 'available'
+                              ? AppColors.tealTint
+                              : AppColors.surfaceAlt,
+                          foregroundColor: rider.status == 'available'
+                              ? AppColors.teal
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
           ],
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: InfoPill(
-              label: batch.status,
-              backgroundColor: statusPill.$1,
-              foregroundColor: statusPill.$2,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
 class _MemberManagementCard extends StatelessWidget {
-  const _MemberManagementCard({required this.member, this.onApprove});
+  const _MemberManagementCard({
+    required this.member,
+    this.onApprove,
+    this.onReject,
+    this.onSuspend,
+    this.onReactivate,
+  });
 
   final AdminMemberSummary member;
   final VoidCallback? onApprove;
+  final VoidCallback? onReject;
+  final VoidCallback? onSuspend;
+  final VoidCallback? onReactivate;
 
   @override
   Widget build(BuildContext context) {
@@ -1080,11 +1390,53 @@ class _MemberManagementCard extends StatelessWidget {
                     backgroundColor: palette.$1,
                     foregroundColor: palette.$2,
                   ),
-                  if (onApprove != null) ...[
+                  if (onApprove != null ||
+                      onReject != null ||
+                      onSuspend != null ||
+                      onReactivate != null) ...[
                     const SizedBox(height: 10),
-                    TextButton(
-                      onPressed: onApprove,
-                      child: const Text('Approve'),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        if (onApprove != null)
+                          TestKeys.semantics(
+                            TestKeys.adminPendingApprove(member.id),
+                            TextButton(
+                              key: TestKeys.adminPendingApprove(member.id),
+                              onPressed: onApprove,
+                              child: const Text('Approve'),
+                            ),
+                          ),
+                        if (onReject != null)
+                          TestKeys.semantics(
+                            TestKeys.adminPendingReject(member.id),
+                            TextButton(
+                              key: TestKeys.adminPendingReject(member.id),
+                              onPressed: onReject,
+                              child: const Text('Reject'),
+                            ),
+                          ),
+                        if (onSuspend != null)
+                          TestKeys.semantics(
+                            TestKeys.adminMemberSuspend(member.id),
+                            TextButton(
+                              key: TestKeys.adminMemberSuspend(member.id),
+                              onPressed: onSuspend,
+                              child: const Text('Suspend'),
+                            ),
+                          ),
+                        if (onReactivate != null)
+                          TestKeys.semantics(
+                            TestKeys.adminMemberReactivate(member.id),
+                            TextButton(
+                              key: TestKeys.adminMemberReactivate(member.id),
+                              onPressed: onReactivate,
+                              child: const Text('Reactivate'),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],

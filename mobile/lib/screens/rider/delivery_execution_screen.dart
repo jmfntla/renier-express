@@ -5,6 +5,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
@@ -325,33 +326,41 @@ class _DeliveryExecutionScreenState
             children: [
               const SectionHeader(title: 'Update Status'),
               const SizedBox(height: 12),
-              TextField(
-                controller: _remarksController,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  hintText: _currentStopType == 'DELIVERY'
-                      ? 'Add a rider note for this delivery stop'
-                      : 'Add a pickup or transit note',
+              TestKeys.semantics(
+                TestKeys.riderRemarks,
+                TextField(
+                  key: TestKeys.riderRemarks,
+                  controller: _remarksController,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: _currentStopType == 'DELIVERY'
+                        ? 'Add a rider note for this delivery stop'
+                        : 'Add a pickup or transit note',
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
               if (primaryAction != null)
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting
-                        ? null
-                        : () => _handleAction(detail, primaryAction),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryAction == 'submit_pod'
-                          ? AppColors.teal
-                          : AppColors.primary,
-                      minimumSize: const Size.fromHeight(50),
-                    ),
-                    child: Text(
-                      _isSubmitting
-                          ? 'Saving...'
-                          : _labelForAction(primaryAction),
+                  child: TestKeys.semantics(
+                    TestKeys.riderPrimaryAction,
+                    ElevatedButton(
+                      key: TestKeys.riderPrimaryAction,
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => _handleAction(detail, primaryAction),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryAction == 'submit_pod'
+                            ? AppColors.teal
+                            : AppColors.primary,
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                      child: Text(
+                        _isSubmitting
+                            ? 'Saving...'
+                            : _labelForAction(primaryAction),
+                      ),
                     ),
                   ),
                 )
@@ -361,11 +370,15 @@ class _DeliveryExecutionScreenState
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: _isSubmitting
-                        ? null
-                        : () => _handleAction(detail, secondaryAction),
-                    child: Text(_labelForAction(secondaryAction)),
+                  child: TestKeys.semantics(
+                    TestKeys.riderSecondaryAction,
+                    OutlinedButton(
+                      key: TestKeys.riderSecondaryAction,
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => _handleAction(detail, secondaryAction),
+                      child: Text(_labelForAction(secondaryAction)),
+                    ),
                   ),
                 ),
               ],

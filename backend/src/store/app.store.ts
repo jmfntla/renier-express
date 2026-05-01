@@ -25,6 +25,7 @@ function nowIso(): string {
 @Injectable()
 export class AppStore {
   private sessions: Session[] = [];
+  private readonly seedProfileIds = new Set<string>();
   private profiles: Profile[] = [];
   private addresses: Address[] = [];
   private inviteLinks: InviteLink[] = [];
@@ -99,6 +100,9 @@ export class AppStore {
         updatedAt: createdAt,
       },
     ];
+    for (const profile of this.profiles) {
+      this.seedProfileIds.add(profile.id);
+    }
 
     this.riderProfiles = [
       {
@@ -122,10 +126,14 @@ export class AppStore {
   }
 
   getProfileByEmail(email: string): Profile | undefined {
-    return this.profiles.find((profile) => profile.email.toLowerCase() === email.toLowerCase());
+    return this.profiles.find(
+      (profile) => profile.email.toLowerCase() === email.toLowerCase(),
+    );
   }
 
-  createProfile(input: Omit<Profile, 'id' | 'authId' | 'createdAt' | 'updatedAt'>): Profile {
+  createProfile(
+    input: Omit<Profile, 'id' | 'authId' | 'createdAt' | 'updatedAt'>,
+  ): Profile {
     const createdAt = nowIso();
     const profile: Profile = {
       id: randomUUID(),
@@ -234,7 +242,12 @@ export class AppStore {
 
   createOrder(input: Omit<Order, 'id' | 'createdAt' | 'updatedAt'>): Order {
     const createdAt = nowIso();
-    const order: Order = { id: randomUUID(), createdAt, updatedAt: createdAt, ...input };
+    const order: Order = {
+      id: randomUUID(),
+      createdAt,
+      updatedAt: createdAt,
+      ...input,
+    };
     this.orders.push(order);
     return order;
   }
@@ -249,7 +262,9 @@ export class AppStore {
     return order;
   }
 
-  addOrderHistory(input: Omit<OrderStatusHistory, 'id' | 'createdAt'>): OrderStatusHistory {
+  addOrderHistory(
+    input: Omit<OrderStatusHistory, 'id' | 'createdAt'>,
+  ): OrderStatusHistory {
     const history = { id: randomUUID(), createdAt: nowIso(), ...input };
     this.orderStatusHistory.push(history);
     return history;
@@ -285,7 +300,12 @@ export class AppStore {
 
   createBatch(input: Omit<Batch, 'id' | 'createdAt' | 'updatedAt'>): Batch {
     const createdAt = nowIso();
-    const batch = { id: randomUUID(), createdAt, updatedAt: createdAt, ...input };
+    const batch = {
+      id: randomUUID(),
+      createdAt,
+      updatedAt: createdAt,
+      ...input,
+    };
     this.batches.push(batch);
     return batch;
   }
@@ -313,13 +333,20 @@ export class AppStore {
     input: Omit<NotificationRecord, 'id' | 'createdAt' | 'isRead'> &
       Pick<NotificationRecord, 'isPersistentAlert'>,
   ): NotificationRecord {
-    const notification = { id: randomUUID(), isRead: false, createdAt: nowIso(), ...input };
+    const notification = {
+      id: randomUUID(),
+      isRead: false,
+      createdAt: nowIso(),
+      ...input,
+    };
     this.notifications.push(notification);
     return notification;
   }
 
   listNotifications(profileId: string): NotificationRecord[] {
-    return this.notifications.filter((notification) => notification.recipientId === profileId);
+    return this.notifications.filter(
+      (notification) => notification.recipientId === profileId,
+    );
   }
 
   markNotificationRead(id: string): NotificationRecord | undefined {
@@ -330,7 +357,20 @@ export class AppStore {
     return notification;
   }
 
-  createProofOfDelivery(input: Omit<ProofOfDelivery, 'id' | 'createdAt'>): ProofOfDelivery {
+  markAllNotificationsRead(profileId: string): number {
+    let count = 0;
+    for (const notification of this.notifications) {
+      if (notification.recipientId === profileId && !notification.isRead) {
+        notification.isRead = true;
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  createProofOfDelivery(
+    input: Omit<ProofOfDelivery, 'id' | 'createdAt'>,
+  ): ProofOfDelivery {
     const pod = { id: randomUUID(), createdAt: nowIso(), ...input };
     this.proofOfDelivery.push(pod);
     return pod;
@@ -340,7 +380,9 @@ export class AppStore {
     return this.proofOfDelivery.find((pod) => pod.orderId === orderId);
   }
 
-  addAiTrainingData(input: Omit<AiTrainingData, 'id' | 'createdAt'>): AiTrainingData {
+  addAiTrainingData(
+    input: Omit<AiTrainingData, 'id' | 'createdAt'>,
+  ): AiTrainingData {
     const entry = { id: randomUUID(), createdAt: nowIso(), ...input };
     this.aiTrainingData.push(entry);
     return entry;
@@ -355,7 +397,8 @@ export class AppStore {
   }
 
   countOrdersForDeliveryDate(date: string): number {
-    return this.orders.filter((order) => order.preferredDeliveryDate === date).length;
+    return this.orders.filter((order) => order.preferredDeliveryDate === date)
+      .length;
   }
 
   generateReferenceCode(date: Date): string {
@@ -366,7 +409,12 @@ export class AppStore {
     return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
   }
 
-  transitionOrder(orderId: string, status: OrderStatus, changedBy?: string, remarks?: string): Order | undefined {
+  transitionOrder(
+    orderId: string,
+    status: OrderStatus,
+    changedBy?: string,
+    remarks?: string,
+  ): Order | undefined {
     const order = this.getOrder(orderId);
     if (!order) {
       return undefined;
@@ -376,11 +424,19 @@ export class AppStore {
     order.currentStatus = status;
     order.updatedAt = nowIso();
     this.saveOrder(order);
-    this.addOrderHistory({ orderId, fromStatus, toStatus: status, changedBy, remarks });
+    this.addOrderHistory({
+      orderId,
+      fromStatus,
+      toStatus: status,
+      changedBy,
+      remarks,
+    });
     return order;
   }
 
-  addRiderLocation(input: Omit<RiderLocation, 'id' | 'createdAt'>): RiderLocation {
+  addRiderLocation(
+    input: Omit<RiderLocation, 'id' | 'createdAt'>,
+  ): RiderLocation {
     const location = { id: randomUUID(), createdAt: nowIso(), ...input };
     this.riderLocations.push(location);
     return location;
@@ -396,9 +452,12 @@ export class AppStore {
     return this.riderLocations.filter((loc) => loc.riderId === riderId);
   }
 
-  upsertDeviceToken(input: Omit<DeviceToken, 'id' | 'createdAt' | 'updatedAt'>): DeviceToken {
+  upsertDeviceToken(
+    input: Omit<DeviceToken, 'id' | 'createdAt' | 'updatedAt'>,
+  ): DeviceToken {
     const existing = this.deviceTokens.find(
-      (dt) => dt.profileId === input.profileId && dt.platform === input.platform,
+      (dt) =>
+        dt.profileId === input.profileId && dt.platform === input.platform,
     );
     if (existing) {
       existing.token = input.token;
@@ -406,7 +465,12 @@ export class AppStore {
       return existing;
     }
     const now = nowIso();
-    const dt: DeviceToken = { id: randomUUID(), createdAt: now, updatedAt: now, ...input };
+    const dt: DeviceToken = {
+      id: randomUUID(),
+      createdAt: now,
+      updatedAt: now,
+      ...input,
+    };
     this.deviceTokens.push(dt);
     return dt;
   }
@@ -417,5 +481,64 @@ export class AppStore {
 
   setSystemConfig(key: string, value: unknown): void {
     this.systemConfig[key] = value;
+  }
+
+  resetTestRun(testRunId?: string) {
+    const matches = <T extends { testRunId?: string }>(item: T) =>
+      testRunId ? item.testRunId === testRunId : item.testRunId != null;
+    const countMatching = <T extends { testRunId?: string }>(items: T[]) =>
+      items.filter(matches).length;
+
+    const testProfileIds = new Set(
+      this.profiles.filter(matches).map((profile) => profile.id),
+    );
+
+    const counts = {
+      aiTrainingData: countMatching(this.aiTrainingData),
+      proofOfDelivery: countMatching(this.proofOfDelivery),
+      orderStatusHistory: countMatching(this.orderStatusHistory),
+      notifications: countMatching(this.notifications),
+      riderLocations: countMatching(this.riderLocations),
+      deviceTokens: countMatching(this.deviceTokens),
+      stops: countMatching(this.stops),
+      batches: countMatching(this.batches),
+      orders: countMatching(this.orders),
+      profiles: countMatching(this.profiles),
+    };
+
+    this.aiTrainingData = this.aiTrainingData.filter(
+      (entry) => !matches(entry),
+    );
+    this.proofOfDelivery = this.proofOfDelivery.filter(
+      (entry) => !matches(entry),
+    );
+    this.orderStatusHistory = this.orderStatusHistory.filter(
+      (entry) => !matches(entry),
+    );
+    this.notifications = this.notifications.filter((entry) => !matches(entry));
+    this.riderLocations = this.riderLocations.filter(
+      (entry) => !matches(entry),
+    );
+    this.deviceTokens = this.deviceTokens.filter((entry) => !matches(entry));
+    this.stops = this.stops.filter((entry) => !matches(entry));
+    this.batches = this.batches.filter((entry) => !matches(entry));
+    this.orders = this.orders.filter((entry) => !matches(entry));
+    this.profiles = this.profiles.filter((profile) => !matches(profile));
+    this.riderProfiles = this.riderProfiles.filter(
+      (profile) => !testProfileIds.has(profile.profileId),
+    );
+    this.addresses = this.addresses.filter(
+      (address) => !testProfileIds.has(address.profileId),
+    );
+    this.inviteLinks = this.inviteLinks.filter(
+      (invite) =>
+        !testProfileIds.has(invite.createdBy) &&
+        !testProfileIds.has(invite.usedBy ?? ''),
+    );
+    this.sessions = this.sessions.filter(
+      (session) => !testProfileIds.has(session.profileId),
+    );
+
+    return counts;
   }
 }

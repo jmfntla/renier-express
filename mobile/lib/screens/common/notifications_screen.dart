@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../services/notification_routes.dart';
 import '../../widgets/app_ui.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -56,6 +59,29 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     await _refresh();
   }
 
+  Future<void> _markAllRead() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    await ref.read(backendRepositoryProvider).markAllNotificationsRead(token);
+    await _refresh();
+  }
+
+  Future<void> _openNotification(NotificationItem item) async {
+    await _markRead(item);
+    if (!mounted) {
+      return;
+    }
+
+    final session = ref.read(sessionProvider);
+    final route = resolveNotificationRoute(session, item.data);
+    if (route != null && route.isNotEmpty) {
+      context.push(route);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppShell(
@@ -83,6 +109,18 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (notifications.any((item) => !item.isRead))
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TestKeys.semantics(
+                            TestKeys.notificationsMarkAllRead,
+                            TextButton(
+                              key: TestKeys.notificationsMarkAllRead,
+                              onPressed: _markAllRead,
+                              child: const Text('Mark all read'),
+                            ),
+                          ),
+                        ),
                       if (snapshot.connectionState == ConnectionState.waiting)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 48),
@@ -105,55 +143,60 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         ...notifications.map(
                           (item) => Padding(
                             padding: const EdgeInsets.only(bottom: 12),
-                            child: InkWell(
-                              onTap: () => _markRead(item),
-                              borderRadius: BorderRadius.circular(16),
-                              child: SurfaceCard(
-                                tint: item.isRead
-                                    ? null
-                                    : const Color(0xFFFFF3F4),
-                                borderColor: item.isRead
-                                    ? null
-                                    : const Color(0xFFF5C2C7),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 10,
-                                      height: 10,
-                                      margin: const EdgeInsets.only(top: 6),
-                                      decoration: BoxDecoration(
-                                        color: item.isRead
-                                            ? const Color(0xFFD0D5DD)
-                                            : const Color(0xFFD33F49),
-                                        shape: BoxShape.circle,
+                            child: TestKeys.semantics(
+                              TestKeys.notificationItem(item.id),
+                              InkWell(
+                                key: TestKeys.notificationItem(item.id),
+                                onTap: () => _openNotification(item),
+                                borderRadius: BorderRadius.circular(16),
+                                child: SurfaceCard(
+                                  tint: item.isRead
+                                      ? null
+                                      : const Color(0xFFFFF3F4),
+                                  borderColor: item.isRead
+                                      ? null
+                                      : const Color(0xFFF5C2C7),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 10,
+                                        height: 10,
+                                        margin: const EdgeInsets.only(top: 6),
+                                        decoration: BoxDecoration(
+                                          color: item.isRead
+                                              ? const Color(0xFFD0D5DD)
+                                              : const Color(0xFFD33F49),
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.title,
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.titleMedium,
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(item.body),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            _formatTimestamp(item.createdAt),
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
-                                          ),
-                                        ],
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.title,
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.titleMedium,
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(item.body),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              _formatTimestamp(item.createdAt),
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodySmall,
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

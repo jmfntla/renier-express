@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import { HubId, Stop, StopType, TimeWindow } from '../store/types';
 import {
@@ -14,6 +15,7 @@ import {
 
 interface StopRow {
   id: string;
+  test_run_id: string | null;
   order_id: string;
   type: StopType;
   scheduled_date: string;
@@ -36,6 +38,7 @@ interface StopRow {
 function rowToStop(row: StopRow): Stop {
   return {
     id: row.id,
+    testRunId: row.test_run_id ?? undefined,
     orderId: row.order_id,
     type: row.type,
     scheduledDate: row.scheduled_date,
@@ -148,6 +151,7 @@ export class SupabaseStopRepository extends StopRepository {
         longitude: input.longitude,
         contact_name: input.contactName,
         contact_number: input.contactNumber,
+        test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
         batch_id: input.batchId ?? null,
         route_sequence_index: input.routeSequenceIndex ?? null,
         assigned_hub: input.assignedHub,

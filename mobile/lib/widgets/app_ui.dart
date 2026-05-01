@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../config/design_tokens.dart';
+import '../config/test_keys.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({
@@ -109,32 +110,36 @@ class NotificationBellButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: AppColors.surfaceAlt,
-        minimumSize: const Size(36, 36),
-        maximumSize: const Size(36, 36),
-        padding: EdgeInsets.zero,
-      ),
-      icon: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          const Icon(
-            Icons.notifications_none_rounded,
-            size: 20,
-            color: AppColors.textPrimary,
-          ),
-          if (hasUnread)
-            const Positioned(
-              right: -1,
-              top: -1,
-              child: CircleAvatar(
-                radius: 4,
-                backgroundColor: AppColors.primary,
-              ),
+    return TestKeys.semantics(
+      const ValueKey('notifications.bell'),
+      IconButton(
+        key: const ValueKey('notifications.bell'),
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.surfaceAlt,
+          minimumSize: const Size(36, 36),
+          maximumSize: const Size(36, 36),
+          padding: EdgeInsets.zero,
+        ),
+        icon: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(
+              Icons.notifications_none_rounded,
+              size: 20,
+              color: AppColors.textPrimary,
             ),
-        ],
+            if (hasUnread)
+              const Positioned(
+                right: -1,
+                top: -1,
+                child: CircleAvatar(
+                  radius: 4,
+                  backgroundColor: AppColors.primary,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -659,44 +664,50 @@ class AppNavBar extends StatelessWidget {
         children: [
           for (var index = 0; index < items.length; index++)
             Expanded(
-              child: InkWell(
-                onTap: () => onTap(index),
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 3,
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
-                          color: index == currentIndex
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(999),
+              child: TestKeys.semantics(
+                TestKeys.navItem(items[index].label),
+                InkWell(
+                  key: TestKeys.navItem(items[index].label),
+                  onTap: () => onTap(index),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 3,
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: index == currentIndex
+                                ? AppColors.primary
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                         ),
-                      ),
-                      Icon(
-                        items[index].icon,
-                        color: index == currentIndex
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        items[index].label,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        Icon(
+                          items[index].icon,
                           color: index == currentIndex
                               ? AppColors.primary
                               : AppColors.textSecondary,
-                          fontWeight: index == currentIndex
-                              ? FontWeight.w700
-                              : FontWeight.w500,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          items[index].label,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelSmall?.copyWith(
+                            color: index == currentIndex
+                                ? AppColors.primary
+                                : AppColors.textSecondary,
+                            fontWeight: index == currentIndex
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -760,26 +771,34 @@ class AppConfirmationDialog extends StatelessWidget {
       actions: [
         SizedBox(
           width: double.infinity,
-          child: OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              side: BorderSide.none,
-              foregroundColor: AppColors.primary,
+          child: TestKeys.semantics(
+            const ValueKey('dialog.cancel'),
+            OutlinedButton(
+              key: const ValueKey('dialog.cancel'),
+              onPressed: () => Navigator.of(context).pop(false),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                side: BorderSide.none,
+                foregroundColor: AppColors.primary,
+              ),
+              child: Text(cancelLabel),
             ),
-            child: Text(cancelLabel),
           ),
         ),
         const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              backgroundColor: destructive ? AppColors.primary : null,
+          child: TestKeys.semantics(
+            const ValueKey('dialog.confirm'),
+            ElevatedButton(
+              key: const ValueKey('dialog.confirm'),
+              onPressed: () => Navigator.of(context).pop(true),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                backgroundColor: destructive ? AppColors.primary : null,
+              ),
+              child: Text(confirmLabel),
             ),
-            child: Text(confirmLabel),
           ),
         ),
       ],

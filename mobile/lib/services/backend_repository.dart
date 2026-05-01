@@ -163,6 +163,43 @@ class BackendRepository {
     );
   }
 
+  Future<void> rejectMember(
+    String accessToken,
+    String memberId, {
+    String? rejectionReason,
+  }) async {
+    await _apiClient.post(
+      '/admin/members/$memberId/reject',
+      accessToken: accessToken,
+      data: {
+        if (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+          'rejectionReason': rejectionReason.trim(),
+      },
+    );
+  }
+
+  Future<void> suspendMember(
+    String accessToken,
+    String memberId, {
+    String? reason,
+  }) async {
+    await _apiClient.post(
+      '/admin/members/$memberId/suspend',
+      accessToken: accessToken,
+      data: {
+        if (reason != null && reason.trim().isNotEmpty)
+          'rejectionReason': reason.trim(),
+      },
+    );
+  }
+
+  Future<void> reactivateMember(String accessToken, String memberId) async {
+    await _apiClient.post(
+      '/admin/members/$memberId/reactivate',
+      accessToken: accessToken,
+    );
+  }
+
   Future<List<BatchSummary>> batches(String accessToken, {String? date}) async {
     final response =
         await _apiClient.get(
@@ -190,6 +227,22 @@ class BackendRepository {
             as Map<String, dynamic>;
 
     return BatchGenerationResult.fromJson(response);
+  }
+
+  Future<void> updateBatch(
+    String accessToken,
+    String batchId, {
+    String? assignedRiderId,
+    bool? isConfirmed,
+  }) async {
+    await _apiClient.patch(
+      '/admin/batches/$batchId',
+      accessToken: accessToken,
+      data: {
+        if (assignedRiderId != null) 'assignedRiderId': assignedRiderId,
+        if (isConfirmed != null) 'isConfirmed': isConfirmed,
+      },
+    );
   }
 
   Future<List<AdminRiderSummary>> adminRiders(String accessToken) async {
@@ -269,6 +322,13 @@ class BackendRepository {
   ) async {
     await _apiClient.patch(
       '/notifications/$notificationId/read',
+      accessToken: accessToken,
+    );
+  }
+
+  Future<void> markAllNotificationsRead(String accessToken) async {
+    await _apiClient.patch(
+      '/notifications/read/all',
       accessToken: accessToken,
     );
   }

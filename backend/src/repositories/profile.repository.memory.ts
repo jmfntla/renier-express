@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { Profile, RegistrationStatus } from '../store/types';
 import {
@@ -40,19 +41,21 @@ export class InMemoryProfileRepository extends ProfileRepository {
   }
 
   create(input: CreateProfileInput): Promise<Profile> {
+    const taggedInput = withRequestTestRunId(input);
     const profile = this.store.createProfile({
-      role: input.role,
-      fullName: input.fullName,
-      contactNumber: input.contactNumber,
-      email: input.email,
-      password: input.password ?? '',
-      registrationStatus: input.registrationStatus,
-      dcphIdPhotoPath: input.dcphIdPhotoPath,
-      rejectionReason: input.rejectionReason,
-      inviteLinkId: input.inviteLinkId,
-      isActive: input.isActive,
+      role: taggedInput.role,
+      fullName: taggedInput.fullName,
+      contactNumber: taggedInput.contactNumber,
+      email: taggedInput.email,
+      password: taggedInput.password ?? '',
+      registrationStatus: taggedInput.registrationStatus,
+      dcphIdPhotoPath: taggedInput.dcphIdPhotoPath,
+      rejectionReason: taggedInput.rejectionReason,
+      inviteLinkId: taggedInput.inviteLinkId,
+      isActive: taggedInput.isActive,
+      testRunId: taggedInput.testRunId,
     });
-    profile.authId = input.authId;
+    profile.authId = taggedInput.authId;
     this.store.saveProfile(profile);
     return Promise.resolve(profile);
   }

@@ -23,6 +23,11 @@ export class NotificationController {
     return this.notificationService.markRead(id);
   }
 
+  @Patch('read/all')
+  markAllRead(@Req() request: { user: Profile }) {
+    return this.notificationService.markAllRead(request.user.id);
+  }
+
   @Post('device-token')
   registerDeviceToken(
     @Req() request: { user: Profile },

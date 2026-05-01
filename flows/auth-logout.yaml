@@ -1,0 +1,12 @@
+appId: com.renierexpress.renier_express
+---
+- runFlow:
+    file: _helpers/login.yaml
+    env:
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+- tapOn:
+    id: "nav.(settings|profile)"
+- tapOn:
+    id: "dialog.confirm"
+- assertVisible: "Login to Your Account"

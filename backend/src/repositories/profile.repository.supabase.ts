@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import { Profile, RegistrationStatus, UserRole } from '../store/types';
 import {
@@ -15,6 +16,7 @@ import {
 interface ProfileRow {
   id: string;
   auth_id: string | null;
+  test_run_id: string | null;
   role: UserRole;
   full_name: string;
   contact_number: string;
@@ -32,6 +34,7 @@ function rowToProfile(row: ProfileRow): Profile {
   return {
     id: row.id,
     authId: row.auth_id ?? '',
+    testRunId: row.test_run_id ?? undefined,
     role: row.role,
     fullName: row.full_name,
     contactNumber: row.contact_number,
@@ -51,7 +54,8 @@ function patchToRow(patch: UpdateProfileInput): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (patch.role !== undefined) out.role = patch.role;
   if (patch.fullName !== undefined) out.full_name = patch.fullName;
-  if (patch.contactNumber !== undefined) out.contact_number = patch.contactNumber;
+  if (patch.contactNumber !== undefined)
+    out.contact_number = patch.contactNumber;
   if (patch.email !== undefined) out.email = patch.email;
   if (patch.registrationStatus !== undefined)
     out.registration_status = patch.registrationStatus;
@@ -87,9 +91,7 @@ export class SupabaseProfileRepository extends ProfileRepository {
       .select('*')
       .returns<ProfileRow[]>();
     if (error) {
-      throw new InternalServerErrorException(
-        `list profiles: ${error.message}`,
-      );
+      throw new InternalServerErrorException(`list profiles: ${error.message}`);
     }
     return (data ?? []).map(rowToProfile);
   }
@@ -155,6 +157,7 @@ export class SupabaseProfileRepository extends ProfileRepository {
   async create(input: CreateProfileInput): Promise<Profile> {
     const payload: Record<string, unknown> = {
       auth_id: input.authId,
+      test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
       role: input.role,
       full_name: input.fullName,
       contact_number: input.contactNumber,

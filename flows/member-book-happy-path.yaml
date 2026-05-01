@@ -1,0 +1,53 @@
+appId: com.renierexpress.renier_express
+---
+- runFlow:
+    file: _helpers/login.yaml
+    env:
+      EMAIL: ${E2E_MEMBER_EMAIL}
+      PASSWORD: ${E2E_MEMBER_PASSWORD}
+- assertVisible:
+    id: "member.home.book_delivery"
+- tapOn:
+    id: "member.home.book_delivery"
+- assertVisible:
+    id: "booking.recipient_name"
+- tapOn:
+    id: "booking.recipient_name"
+- inputText: "Collector Recipient"
+- tapOn:
+    id: "booking.recipient_contact"
+- inputText: "09171234567"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "booking.dropoff_address"
+    direction: DOWN
+- tapOn:
+    id: "booking.dropoff_address"
+- assertVisible: "Delivery Address"
+- tapOn:
+    id: "address.search"
+- inputText: "Makati City"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "address.use_address"
+    direction: DOWN
+- tapOn:
+    id: "address.use_address"
+- scrollUntilVisible:
+    element:
+      id: "booking.item_description"
+    direction: DOWN
+- tapOn:
+    id: "booking.item_description"
+- inputText: "Hot Wheels and diecast order for E2E verification"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "booking.submit"
+    direction: DOWN
+- tapOn:
+    id: "booking.submit"
+- assertVisible:
+    id: "member.home.book_delivery"

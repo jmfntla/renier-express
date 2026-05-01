@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { OrderStatusHistory } from '../store/types';
 import {
@@ -17,6 +18,8 @@ export class InMemoryOrderStatusHistoryRepository extends OrderStatusHistoryRepo
   }
 
   create(input: CreateOrderStatusHistoryInput): Promise<OrderStatusHistory> {
-    return Promise.resolve(this.store.addOrderHistory(input));
+    return Promise.resolve(
+      this.store.addOrderHistory(withRequestTestRunId(input)),
+    );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
@@ -256,12 +257,15 @@ class _RouteStopCard extends StatelessWidget {
 
     return SurfaceCard(
       tint: tint,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: TestKeys.semantics(
+        TestKeys.riderStopItem(stop.stopId),
+        InkWell(
+          key: TestKeys.riderStopItem(stop.stopId),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Row(
               children: [
                 _SequenceBadge(
@@ -329,6 +333,7 @@ class _RouteStopCard extends StatelessWidget {
               ),
             ],
           ],
+          ),
         ),
       ),
     );

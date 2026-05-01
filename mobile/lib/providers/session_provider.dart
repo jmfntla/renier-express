@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/app_models.dart';
 import '../services/api_client.dart';
 import '../services/backend_repository.dart';
+import '../services/session_storage.dart';
 import '../services/upload_service.dart';
 
 final apiClientProvider = Provider((ref) => ApiClient());
@@ -21,19 +22,25 @@ final uploadServiceProvider = Provider(
 );
 
 class SessionNotifier extends StateNotifier<SessionUser?> {
-  SessionNotifier(this._repository) : super(null);
+  SessionNotifier(this._repository)
+    : _storage = SessionStorage(),
+      super(null) {
+    _bindSupabaseAuth();
+    unawaited(_restoreSession());
+  }
 
   final BackendRepository _repository;
+  final SessionStorage _storage;
   final StreamController<void> _streamController = StreamController.broadcast();
+  StreamSubscription<AuthState>? _supabaseAuthSubscription;
 
   Stream<void> get routeRefreshStream => _streamController.stream;
 
   Future<void> login(String email, String password) async {
-    final session = await _repository.login(email, password);
-    state = session;
-    await _attachSupabaseSession(session);
+    var session = await _repository.login(email, password);
+    session = await _attachSupabaseSession(session) ?? session;
+    await _setSession(session, announceRouteChange: true);
     await _registerDeviceToken();
-    _streamController.add(null);
   }
 
   Future<void> register({
@@ -43,36 +50,42 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     required String password,
     String? dcphIdPhotoPath,
   }) async {
-    state = await _repository.register(
+    final registered = await _repository.register(
       fullName: fullName,
       email: email,
       contactNumber: contactNumber,
       password: password,
       dcphIdPhotoPath: dcphIdPhotoPath,
     );
-    final session = state;
-    if (session != null) {
-      await _attachSupabaseSession(session);
-    }
+    final session = await _attachSupabaseSession(registered) ?? registered;
+    await _setSession(session, announceRouteChange: true);
     await _registerDeviceToken();
-    _streamController.add(null);
   }
 
   void logout() {
-    unawaited(_signOutSupabaseSession());
-    state = null;
-    _streamController.add(null);
+    unawaited(_clearSession(announceRouteChange: true));
   }
 
-  Future<void> _attachSupabaseSession(SessionUser session) async {
+  Future<SessionUser?> _attachSupabaseSession(SessionUser session) async {
     final refreshToken = session.refreshToken;
     if (refreshToken == null || refreshToken.isEmpty) {
-      return;
+      return session;
     }
     try {
-      await Supabase.instance.client.auth.setSession(refreshToken);
+      final response = await Supabase.instance.client.auth.setSession(
+        refreshToken,
+      );
+      final refreshed = response.session;
+      if (refreshed == null) {
+        return session;
+      }
+      return session.copyWith(
+        accessToken: refreshed.accessToken,
+        refreshToken: refreshed.refreshToken,
+        expiresAt: refreshed.expiresAt,
+      );
     } catch (_) {
-      // Realtime will silently fall back to anon; UI keeps polling fallback.
+      return null;
     }
   }
 
@@ -81,6 +94,78 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
       await Supabase.instance.client.auth.signOut();
     } catch (_) {
       // Supabase may be unavailable in local/demo environments.
+    }
+  }
+
+  Future<void> _restoreSession() async {
+    final stored = await _storage.read();
+    if (stored == null) {
+      return;
+    }
+
+    final restored = await _attachSupabaseSession(stored);
+    if (restored == null) {
+      await _clearSession(signOutSupabase: false, announceRouteChange: true);
+      return;
+    }
+
+    await _setSession(restored, announceRouteChange: true);
+  }
+
+  void _bindSupabaseAuth() {
+    try {
+      _supabaseAuthSubscription = Supabase.instance.client.auth.onAuthStateChange
+          .listen((authState) {
+            final current = state;
+            if (current == null) {
+              return;
+            }
+
+            final nextSession = authState.session;
+            if (nextSession == null) {
+              unawaited(
+                _clearSession(signOutSupabase: false, announceRouteChange: true),
+              );
+              return;
+            }
+
+            unawaited(
+              _setSession(
+                current.copyWith(
+                  accessToken: nextSession.accessToken,
+                  refreshToken: nextSession.refreshToken,
+                  expiresAt: nextSession.expiresAt,
+                ),
+              ),
+            );
+          });
+    } catch (_) {
+      // Supabase may be unavailable in local/demo environments.
+    }
+  }
+
+  Future<void> _setSession(
+    SessionUser session, {
+    bool announceRouteChange = false,
+  }) async {
+    state = session;
+    await _storage.write(session);
+    if (announceRouteChange) {
+      _streamController.add(null);
+    }
+  }
+
+  Future<void> _clearSession({
+    bool signOutSupabase = true,
+    bool announceRouteChange = false,
+  }) async {
+    if (signOutSupabase) {
+      await _signOutSupabaseSession();
+    }
+    state = null;
+    await _storage.clear();
+    if (announceRouteChange) {
+      _streamController.add(null);
     }
   }
 
@@ -127,6 +212,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
 
   @override
   void dispose() {
+    _supabaseAuthSubscription?.cancel();
     _streamController.close();
     super.dispose();
   }

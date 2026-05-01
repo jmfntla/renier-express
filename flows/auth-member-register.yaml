@@ -1,0 +1,45 @@
+appId: com.renierexpress.renier_express
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Login to Your Account"
+- tapOn:
+    id: "login.register_link"
+- assertVisible: "Create Account"
+- tapOn:
+    id: "register.full_name"
+- inputText: ${E2E_MEMBER_NAME}
+- tapOn:
+    id: "register.email"
+- inputText: ${E2E_MEMBER_EMAIL}
+- tapOn:
+    id: "register.contact"
+- inputText: ${E2E_MEMBER_CONTACT}
+- tapOn:
+    id: "register.password"
+- inputText: ${E2E_MEMBER_PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "register.confirm_password"
+    direction: DOWN
+- tapOn:
+    id: "register.confirm_password"
+- inputText: ${E2E_MEMBER_PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "register.terms"
+    direction: DOWN
+- tapOn:
+    id: "register.terms"
+- scrollUntilVisible:
+    element:
+      id: "register.submit"
+    direction: DOWN
+- tapOn:
+    id: "register.submit"
+- assertVisible:
+    id: "pending.approval.header"
+- assertVisible:
+    id: "pending.approval.status"

@@ -105,4 +105,41 @@ export class UserService {
     );
     return updated;
   }
+
+  async suspendMember(profileId: string, reason?: string) {
+    const profile = await this.profiles.getById(profileId);
+    if (!profile) {
+      throw new NotFoundException('Member not found');
+    }
+    const updated = await this.profiles.update(profileId, {
+      isActive: false,
+      rejectionReason: reason ?? profile.rejectionReason,
+    });
+    this.notificationService.notify(
+      updated.id,
+      'Account suspended',
+      reason ?? 'Your Renier Express account has been suspended.',
+      { profileId: updated.id, suspended: true },
+      true,
+    );
+    return updated;
+  }
+
+  async reactivateMember(profileId: string) {
+    const profile = await this.profiles.getById(profileId);
+    if (!profile) {
+      throw new NotFoundException('Member not found');
+    }
+    const updated = await this.profiles.update(profileId, {
+      isActive: true,
+    });
+    this.notificationService.notify(
+      updated.id,
+      'Account reactivated',
+      'Your Renier Express account is active again.',
+      { profileId: updated.id, suspended: false },
+      true,
+    );
+    return updated;
+  }
 }

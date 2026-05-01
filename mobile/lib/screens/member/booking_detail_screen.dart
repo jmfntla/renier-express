@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
@@ -341,10 +342,14 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                             if (detail.pod != null) ...[
                               const SizedBox(height: 16),
                               _FullWidthCard(
-                                child: _PodSection(
-                                  pod: detail.pod!,
-                                  capturedAt: _formatTimestamp(
-                                    detail.pod!.capturedAt,
+                                child: TestKeys.semantics(
+                                  TestKeys.bookingDetailPodSection,
+                                  _PodSection(
+                                    key: TestKeys.bookingDetailPodSection,
+                                    pod: detail.pod!,
+                                    capturedAt: _formatTimestamp(
+                                      detail.pod!.capturedAt,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -353,14 +358,18 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                               const SizedBox(height: 16),
                               SizedBox(
                                 width: double.infinity,
-                                child: ElevatedButton(
-                                  onPressed: _isCancelling
-                                      ? null
-                                      : () => _cancelBooking(detail),
-                                  child: Text(
-                                    _isCancelling
-                                        ? 'Cancelling...'
-                                        : 'Cancel Booking',
+                                child: TestKeys.semantics(
+                                  TestKeys.bookingCancel,
+                                  ElevatedButton(
+                                    key: TestKeys.bookingCancel,
+                                    onPressed: _isCancelling
+                                        ? null
+                                        : () => _cancelBooking(detail),
+                                    child: Text(
+                                      _isCancelling
+                                          ? 'Cancelling...'
+                                          : 'Cancel Booking',
+                                    ),
                                   ),
                                 ),
                               ),
@@ -445,10 +454,14 @@ class _SummaryCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            InfoPill(
-              label: formatStatusLabel(detail.status),
-              backgroundColor: _statusBackground(detail.status),
-              foregroundColor: _statusColor(detail.status),
+            TestKeys.semantics(
+              TestKeys.bookingDetailStatus,
+              InfoPill(
+                key: TestKeys.bookingDetailStatus,
+                label: formatStatusLabel(detail.status),
+                backgroundColor: _statusBackground(detail.status),
+                foregroundColor: _statusColor(detail.status),
+              ),
             ),
           ],
         ),
@@ -761,7 +774,11 @@ class _TrackingNotice extends StatelessWidget {
 }
 
 class _PodSection extends StatelessWidget {
-  const _PodSection({required this.pod, required this.capturedAt});
+  const _PodSection({
+    required this.pod,
+    required this.capturedAt,
+    super.key,
+  });
 
   final PodSummary pod;
   final String capturedAt;

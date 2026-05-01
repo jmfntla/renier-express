@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AiTrainingData } from '../store/types';
 import {
@@ -9,6 +10,7 @@ import {
 
 interface AiTrainingDataRow {
   id: string;
+  test_run_id: string | null;
   order_id: string;
   booking_date: string | null;
   booking_count_for_date: number | null;
@@ -18,6 +20,7 @@ interface AiTrainingDataRow {
 function rowToData(row: AiTrainingDataRow): AiTrainingData {
   return {
     id: row.id,
+    testRunId: row.test_run_id ?? undefined,
     orderId: row.order_id,
     bookingDate: row.booking_date ?? '',
     bookingCountForDate: row.booking_count_for_date ?? 0,
@@ -43,7 +46,9 @@ export class SupabaseAiTrainingDataRepository extends AiTrainingDataRepository {
   async list(): Promise<AiTrainingData[]> {
     const { data, error } = await this.client
       .from('ai_training_data')
-      .select('id, order_id, booking_date, booking_count_for_date, created_at')
+      .select(
+        'id, test_run_id, order_id, booking_date, booking_count_for_date, created_at',
+      )
       .order('created_at', { ascending: false })
       .returns<AiTrainingDataRow[]>();
     if (error) {
@@ -71,10 +76,13 @@ export class SupabaseAiTrainingDataRepository extends AiTrainingDataRepository {
       .from('ai_training_data')
       .insert({
         order_id: input.orderId,
+        test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
         booking_date: input.bookingDate,
         booking_count_for_date: input.bookingCountForDate,
       })
-      .select('id, order_id, booking_date, booking_count_for_date, created_at')
+      .select(
+        'id, test_run_id, order_id, booking_date, booking_count_for_date, created_at',
+      )
       .single<AiTrainingDataRow>();
     if (error || !data) {
       throw new InternalServerErrorException(

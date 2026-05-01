@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
@@ -450,20 +451,24 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                                       style: TextStyle(color: Colors.white),
                                     ),
                                   ),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                      foregroundColor: AppColors.primary,
-                                      minimumSize: const Size(140, 36),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 0,
+                                  TestKeys.semantics(
+                                    TestKeys.riderContinueDelivery,
+                                    ElevatedButton(
+                                      key: TestKeys.riderContinueDelivery,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.white,
+                                        foregroundColor: AppColors.primary,
+                                        minimumSize: const Size(140, 36),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 0,
+                                        ),
                                       ),
+                                      onPressed: stops.isEmpty
+                                          ? null
+                                          : () => _continueDelivery(stops),
+                                      child: const Text('Continue Delivery'),
                                     ),
-                                    onPressed: stops.isEmpty
-                                        ? null
-                                        : () => _continueDelivery(stops),
-                                    child: const Text('Continue Delivery'),
                                   ),
                                 ],
                               ),

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+import '../config/runtime_env.dart';
 
 class ApiClient {
   ApiClient()
@@ -21,23 +22,18 @@ class ApiClient {
   final List<String> _baseUrls;
 
   static List<String> _resolveBaseUrls() {
-    String? envValue(String key) {
-      try {
-        final value = dotenv.env[key]?.trim();
-        if (value == null || value.isEmpty) {
-          return null;
-        }
-        return value.replaceFirst(RegExp(r'/$'), '');
-      } catch (_) {
-        return null;
-      }
-    }
+    String? normalized(String? value) =>
+        value == null || value.isEmpty
+            ? null
+            : value.replaceFirst(RegExp(r'/$'), '');
 
     final urls = <String>[
-      if (envValue('API_BASE_URL') case final String baseUrl) baseUrl,
-      if (envValue('API_LAN_BASE_URL') case final String baseUrl) baseUrl,
+      if (normalized(RuntimeEnv.apiBaseUrl) case final String baseUrl) baseUrl,
+      if (normalized(RuntimeEnv.apiLanBaseUrl) case final String baseUrl)
+        baseUrl,
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-        envValue('API_ANDROID_EMULATOR_BASE_URL') ?? 'http://10.0.2.2:3000',
+        normalized(RuntimeEnv.apiAndroidEmulatorBaseUrl) ??
+            'http://10.0.2.2:3000',
       if (!kIsWeb && defaultTargetPlatform != TargetPlatform.android) ...const [
         'http://127.0.0.1:3000',
         'http://localhost:3000',
@@ -146,6 +142,10 @@ class ApiClient {
     final headers = <String, dynamic>{};
     if (accessToken != null && accessToken.isNotEmpty) {
       headers['Authorization'] = 'Bearer $accessToken';
+    }
+    final testRunId = RuntimeEnv.testRunId;
+    if (testRunId != null && testRunId.isNotEmpty) {
+      headers['X-Test-Run-Id'] = testRunId;
     }
 
     return Options(headers: headers, contentType: contentType);

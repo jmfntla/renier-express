@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -125,6 +126,9 @@ export class AuthService {
     if (!profile || profile.password !== dto.password) {
       throw new UnauthorizedException('Invalid credentials');
     }
+    if (!profile.isActive) {
+      throw new ForbiddenException('Your account is suspended.');
+    }
     const session = this.store.createSession(profile.id);
     return Promise.resolve({
       accessToken: session.token,
@@ -154,6 +158,9 @@ export class AuthService {
       throw new UnauthorizedException(
         'Profile not found for authenticated user',
       );
+    }
+    if (!profile.isActive) {
+      throw new ForbiddenException('Your account is suspended.');
     }
     return {
       accessToken: data.session.access_token,

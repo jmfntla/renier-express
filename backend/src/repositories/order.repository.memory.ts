@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { Order } from '../store/types';
 import {
@@ -28,7 +29,7 @@ export class InMemoryOrderRepository extends OrderRepository {
   }
 
   create(input: CreateOrderInput): Promise<Order> {
-    return Promise.resolve(this.store.createOrder(input));
+    return Promise.resolve(this.store.createOrder(withRequestTestRunId(input)));
   }
 
   update(id: string, patch: UpdateOrderInput): Promise<Order> {

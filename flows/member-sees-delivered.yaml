@@ -1,0 +1,23 @@
+appId: com.renierexpress.renier_express
+---
+- runFlow:
+    file: _helpers/login.yaml
+    env:
+      EMAIL: ${E2E_MEMBER_EMAIL}
+      PASSWORD: ${E2E_MEMBER_PASSWORD}
+- tapOn:
+    id: "nav.orders"
+- assertVisible: "Order History"
+- tapOn:
+    id: "member.orders.filter.delivered"
+- scrollUntilVisible:
+    element:
+      id: "member.orders.item.*"
+    direction: DOWN
+- tapOn:
+    id: "member.orders.item.*"
+- assertVisible: "Booking Details"
+- assertVisible:
+    id: "booking.detail.pod_section"
+- assertVisible:
+    id: "booking.detail.status"

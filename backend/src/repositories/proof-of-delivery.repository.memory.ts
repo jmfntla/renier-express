@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { ProofOfDelivery } from '../store/types';
 import {
@@ -17,6 +18,8 @@ export class InMemoryProofOfDeliveryRepository extends ProofOfDeliveryRepository
   }
 
   create(input: CreateProofOfDeliveryInput): Promise<ProofOfDelivery> {
-    return Promise.resolve(this.store.createProofOfDelivery(input));
+    return Promise.resolve(
+      this.store.createProofOfDelivery(withRequestTestRunId(input)),
+    );
   }
 }

@@ -34,6 +34,7 @@ SessionUser _fakeUser(UserRole role) {
     fullName: 'Test User',
     role: role,
     registrationStatus: RegistrationStatus.approved,
+    isActive: true,
     accessToken: 'fake-token',
   );
 }

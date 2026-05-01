@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import { Batch, HubId } from '../store/types';
 import {
@@ -14,6 +15,7 @@ import {
 
 interface BatchRow {
   id: string;
+  test_run_id: string | null;
   batch_date: string;
   assigned_hub: HubId;
   assigned_rider_id: string | null;
@@ -29,6 +31,7 @@ interface BatchRow {
 function rowToBatch(row: BatchRow): Batch {
   return {
     id: row.id,
+    testRunId: row.test_run_id ?? undefined,
     batchDate: row.batch_date,
     assignedHub: row.assigned_hub,
     assignedRiderId: row.assigned_rider_id ?? undefined,
@@ -104,10 +107,7 @@ export class SupabaseBatchRepository extends BatchRepository {
     return (data ?? []).map(rowToBatch);
   }
 
-  async listForRider(
-    riderProfileId: string,
-    date?: string,
-  ): Promise<Batch[]> {
+  async listForRider(riderProfileId: string, date?: string): Promise<Batch[]> {
     let query = this.client
       .from('batches')
       .select('*')
@@ -143,6 +143,7 @@ export class SupabaseBatchRepository extends BatchRepository {
       .from('batches')
       .insert({
         batch_date: input.batchDate,
+        test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
         assigned_hub: input.assignedHub,
         assigned_rider_id: input.assignedRiderId ?? null,
         cluster_label: input.clusterLabel,

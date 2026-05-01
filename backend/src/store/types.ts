@@ -27,6 +27,7 @@ export interface Session {
 export interface Profile {
   id: string;
   authId: string;
+  testRunId?: string;
   role: UserRole;
   fullName: string;
   contactNumber: string;
@@ -76,6 +77,7 @@ export interface RiderProfile {
 
 export interface Order {
   id: string;
+  testRunId?: string;
   referenceCode: string;
   senderId: string;
   recipientId?: string;
@@ -105,6 +107,7 @@ export interface Order {
 
 export interface OrderStatusHistory {
   id: string;
+  testRunId?: string;
   orderId: string;
   fromStatus?: OrderStatus;
   toStatus: OrderStatus;
@@ -115,6 +118,7 @@ export interface OrderStatusHistory {
 
 export interface Stop {
   id: string;
+  testRunId?: string;
   orderId: string;
   type: StopType;
   scheduledDate: string;
@@ -136,6 +140,7 @@ export interface Stop {
 
 export interface Batch {
   id: string;
+  testRunId?: string;
   batchDate: string;
   assignedHub: HubId;
   assignedRiderId?: string;
@@ -152,6 +157,7 @@ export interface Batch {
 
 export interface RiderLocation {
   id: string;
+  testRunId?: string;
   riderId: string;
   latitude: number;
   longitude: number;
@@ -164,6 +170,7 @@ export interface RiderLocation {
 
 export interface DeviceToken {
   id: string;
+  testRunId?: string;
   profileId: string;
   token: string;
   platform: 'android' | 'ios' | 'web';
@@ -173,6 +180,7 @@ export interface DeviceToken {
 
 export interface ProofOfDelivery {
   id: string;
+  testRunId?: string;
   orderId: string;
   stopId: string;
   riderId: string;
@@ -188,6 +196,7 @@ export interface ProofOfDelivery {
 
 export interface NotificationRecord {
   id: string;
+  testRunId?: string;
   recipientId: string;
   title: string;
   body: string;
@@ -199,6 +208,7 @@ export interface NotificationRecord {
 
 export interface AiTrainingData {
   id: string;
+  testRunId?: string;
   orderId: string;
   bookingDate: string;
   bookingCountForDate: number;

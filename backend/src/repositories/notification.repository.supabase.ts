@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import { NotificationRecord } from '../store/types';
 import {
@@ -9,6 +10,7 @@ import {
 
 interface NotificationRow {
   id: string;
+  test_run_id: string | null;
   recipient_id: string;
   title: string;
   body: string;
@@ -21,6 +23,7 @@ interface NotificationRow {
 function rowToRecord(row: NotificationRow): NotificationRecord {
   return {
     id: row.id,
+    testRunId: row.test_run_id ?? undefined,
     recipientId: row.recipient_id,
     title: row.title,
     body: row.body,
@@ -51,6 +54,7 @@ export class SupabaseNotificationRepository extends NotificationRepository {
       .from('notifications')
       .insert({
         recipient_id: input.recipientId,
+        test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
         title: input.title,
         body: input.body,
         data: input.data ?? null,
@@ -97,5 +101,22 @@ export class SupabaseNotificationRepository extends NotificationRepository {
       );
     }
     return data ? rowToRecord(data) : undefined;
+  }
+
+  async markAllRead(profileId: string): Promise<number> {
+    const { data, error } = await this.client
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('recipient_id', profileId)
+      .eq('is_read', false)
+      .select('id');
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Failed to mark all notifications read: ${error.message}`,
+      );
+    }
+
+    return data?.length ?? 0;
   }
 }

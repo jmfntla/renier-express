@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import { DeviceToken } from '../store/types';
 import {
@@ -9,6 +10,7 @@ import {
 
 interface DeviceTokenRow {
   id: string;
+  test_run_id: string | null;
   profile_id: string;
   token: string;
   platform: 'android' | 'ios' | 'web';
@@ -20,6 +22,7 @@ interface DeviceTokenRow {
 function rowToDeviceToken(row: DeviceTokenRow): DeviceToken {
   return {
     id: row.id,
+    testRunId: row.test_run_id ?? undefined,
     profileId: row.profile_id,
     token: row.token,
     platform: row.platform,
@@ -49,6 +52,7 @@ export class SupabaseDeviceTokenRepository extends DeviceTokenRepository {
       .upsert(
         {
           profile_id: input.profileId,
+          test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
           token: input.token,
           platform: input.platform,
           is_active: true,

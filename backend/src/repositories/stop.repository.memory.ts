@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { Stop } from '../store/types';
 import {
@@ -28,7 +29,7 @@ export class InMemoryStopRepository extends StopRepository {
   }
 
   create(input: CreateStopInput): Promise<Stop> {
-    return Promise.resolve(this.store.createStop(input));
+    return Promise.resolve(this.store.createStop(withRequestTestRunId(input)));
   }
 
   update(id: string, patch: UpdateStopInput): Promise<Stop> {

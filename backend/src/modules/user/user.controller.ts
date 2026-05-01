@@ -30,4 +30,14 @@ export class UserController {
   reject(@Param('id') id: string, @Body() dto: VerifyUserDto) {
     return this.userService.rejectMember(id, dto.rejectionReason);
   }
+
+  @Post(':id/suspend')
+  suspend(@Param('id') id: string, @Body() dto: VerifyUserDto) {
+    return this.userService.suspendMember(id, dto.rejectionReason);
+  }
+
+  @Post(':id/reactivate')
+  reactivate(@Param('id') id: string) {
+    return this.userService.reactivateMember(id);
+  }
 }

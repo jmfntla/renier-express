@@ -1,0 +1,26 @@
+appId: com.renierexpress.renier_express
+---
+- runFlow:
+    file: _helpers/login.yaml
+    env:
+      EMAIL: "admin@renierexpress.local"
+      PASSWORD: "admin123"
+- tapOn:
+    id: "nav.manage"
+- tapOn:
+    id: "admin.manage.search"
+- eraseText
+- inputText: ${E2E_BATCH_ID}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "admin.batch.assign.${E2E_BATCH_ID}"
+    direction: DOWN
+- tapOn:
+    id: "admin.batch.assign.${E2E_BATCH_ID}"
+- scrollUntilVisible:
+    element:
+      id: "admin.batch.assign.option.${E2E_RIDER_ID}"
+    direction: DOWN
+- tapOn:
+    id: "admin.batch.assign.option.${E2E_RIDER_ID}"

@@ -26,6 +26,7 @@ CREATE TYPE payment_status AS ENUM ('paid', 'unpaid');
 CREATE TABLE profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   auth_id UUID UNIQUE,
+  test_run_id TEXT,
   role user_role NOT NULL DEFAULT 'member',
   full_name TEXT NOT NULL,
   contact_number TEXT NOT NULL,
@@ -74,6 +75,7 @@ CREATE TABLE rider_profiles (
 
 CREATE TABLE orders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   reference_code TEXT NOT NULL UNIQUE,
   sender_id UUID NOT NULL REFERENCES profiles(id),
   recipient_id UUID REFERENCES profiles(id),
@@ -106,6 +108,7 @@ CREATE TABLE orders (
 
 CREATE TABLE order_status_history (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   from_status order_status,
   to_status order_status NOT NULL,
@@ -116,6 +119,7 @@ CREATE TABLE order_status_history (
 
 CREATE TABLE batches (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   batch_date DATE NOT NULL,
   assigned_hub hub_id NOT NULL,
   assigned_rider_id UUID REFERENCES rider_profiles(id),
@@ -130,6 +134,7 @@ CREATE TABLE batches (
 
 CREATE TABLE stops (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   type stop_type NOT NULL,
   scheduled_date DATE NOT NULL,
@@ -151,6 +156,7 @@ CREATE TABLE stops (
 
 CREATE TABLE proof_of_delivery (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   order_id UUID NOT NULL UNIQUE REFERENCES orders(id),
   stop_id UUID NOT NULL REFERENCES stops(id),
   rider_id UUID NOT NULL REFERENCES rider_profiles(id),
@@ -166,6 +172,7 @@ CREATE TABLE proof_of_delivery (
 
 CREATE TABLE rider_locations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   rider_id UUID NOT NULL REFERENCES rider_profiles(id),
   latitude DOUBLE PRECISION NOT NULL,
   longitude DOUBLE PRECISION NOT NULL,
@@ -178,6 +185,7 @@ CREATE TABLE rider_locations (
 
 CREATE TABLE notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   recipient_id UUID NOT NULL REFERENCES profiles(id),
   title TEXT NOT NULL,
   body TEXT NOT NULL,
@@ -189,6 +197,7 @@ CREATE TABLE notifications (
 
 CREATE TABLE device_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   profile_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   token TEXT NOT NULL,
   platform TEXT NOT NULL,
@@ -207,6 +216,7 @@ CREATE TABLE system_config (
 
 CREATE TABLE ai_training_data (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
   order_id UUID NOT NULL REFERENCES orders(id),
   distance_km DOUBLE PRECISION,
   day_of_week INT,
@@ -221,8 +231,18 @@ CREATE TABLE ai_training_data (
 );
 
 CREATE INDEX orders_sender_id_idx ON orders(sender_id);
+CREATE INDEX orders_test_run_id_idx ON orders(test_run_id);
 CREATE INDEX orders_status_idx ON orders(current_status);
+CREATE INDEX order_status_history_test_run_id_idx ON order_status_history(test_run_id);
 CREATE INDEX stops_scheduled_date_idx ON stops(scheduled_date);
 CREATE INDEX stops_batch_id_idx ON stops(batch_id);
+CREATE INDEX stops_test_run_id_idx ON stops(test_run_id);
 CREATE INDEX batches_batch_date_idx ON batches(batch_date);
+CREATE INDEX batches_test_run_id_idx ON batches(test_run_id);
 CREATE INDEX notifications_recipient_id_idx ON notifications(recipient_id);
+CREATE INDEX notifications_test_run_id_idx ON notifications(test_run_id);
+CREATE INDEX profiles_test_run_id_idx ON profiles(test_run_id);
+CREATE INDEX proof_of_delivery_test_run_id_idx ON proof_of_delivery(test_run_id);
+CREATE INDEX rider_locations_test_run_id_idx ON rider_locations(test_run_id);
+CREATE INDEX device_tokens_test_run_id_idx ON device_tokens(test_run_id);
+CREATE INDEX ai_training_data_test_run_id_idx ON ai_training_data(test_run_id);

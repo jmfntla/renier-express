@@ -1,5 +1,6 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import 'runtime_env.dart';
 
 class MapsConfig {
   const MapsConfig._();
@@ -9,7 +10,7 @@ class MapsConfig {
   static const fallbackDropoff = LatLng(14.4793, 121.0198);
 
   static String? get googleMapsApiKey {
-    final value = _envValue('GOOGLE_MAPS_API_KEY');
+    final value = RuntimeEnv.googleMapsApiKey;
     if (value == null || _looksLikePlaceholder(value)) {
       return null;
     }
@@ -17,15 +18,6 @@ class MapsConfig {
   }
 
   static bool get isConfigured => googleMapsApiKey != null;
-
-  static String? _envValue(String key) {
-    try {
-      final value = dotenv.env[key]?.trim();
-      return value == null || value.isEmpty ? null : value;
-    } catch (_) {
-      return null;
-    }
-  }
 
   static bool _looksLikePlaceholder(String value) {
     final normalized = value.toLowerCase();

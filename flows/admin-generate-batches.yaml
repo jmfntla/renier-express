@@ -1,0 +1,15 @@
+appId: com.renierexpress.renier_express
+---
+- runFlow:
+    file: _helpers/login.yaml
+    env:
+      EMAIL: "admin@renierexpress.local"
+      PASSWORD: "admin123"
+- tapOn:
+    id: "nav.manage"
+- assertVisible:
+    id: "admin.batches.generate"
+- tapOn:
+    id: "admin.batches.generate"
+- tapOn:
+    id: "dialog.confirm"

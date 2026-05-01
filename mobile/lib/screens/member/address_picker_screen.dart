@@ -6,6 +6,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
+import '../../config/test_keys.dart';
 import '../../services/places_service.dart';
 import '../../widgets/app_ui.dart';
 
@@ -242,25 +243,29 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
               children: [
-                TextField(
-                  controller: _queryController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  onChanged: _onQueryChanged,
-                  decoration: InputDecoration(
-                    hintText: 'Search address',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _queryController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear',
-                            onPressed: () {
-                              _queryController.clear();
-                              _onQueryChanged('');
-                              setState(() => _searchError = null);
-                            },
-                            icon: const Icon(Icons.close_rounded),
-                          ),
+                TestKeys.semantics(
+                  TestKeys.addressSearch,
+                  TextField(
+                    key: TestKeys.addressSearch,
+                    controller: _queryController,
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    onChanged: _onQueryChanged,
+                    decoration: InputDecoration(
+                      hintText: 'Search address',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _queryController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear',
+                              onPressed: () {
+                                _queryController.clear();
+                                _onQueryChanged('');
+                                setState(() => _searchError = null);
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
                   ),
                 ),
                 if (_isSearching)
@@ -364,9 +369,13 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: ElevatedButton(
-                        onPressed: _confirm,
-                        child: const Text('Use Address'),
+                      child: TestKeys.semantics(
+                        TestKeys.addressUseAddress,
+                        ElevatedButton(
+                          key: TestKeys.addressUseAddress,
+                          onPressed: _confirm,
+                          child: const Text('Use Address'),
+                        ),
                       ),
                     ),
                   ],

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,43 +8,68 @@ import 'package:go_router/go_router.dart';
 import 'config/app_theme.dart';
 import 'models/app_models.dart';
 import 'providers/session_provider.dart';
-import 'screens/common/notifications_screen.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/admin/admin_orders_screen.dart';
+import 'screens/auth/account_status_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
+import 'screens/common/notifications_screen.dart';
 import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
 import 'screens/member/member_orders_screen.dart';
-import 'screens/rider/rider_delivery_history_screen.dart';
-import 'screens/rider/rider_home_screen.dart';
 import 'screens/rider/delivery_execution_screen.dart';
 import 'screens/rider/delivery_pod_screen.dart';
+import 'screens/rider/rider_delivery_history_screen.dart';
 import 'screens/rider/rider_earnings_screen.dart';
+import 'screens/rider/rider_home_screen.dart';
 import 'screens/rider/rider_route_screen.dart';
+import 'services/notification_routes.dart';
 
-class RenierExpressApp extends ConsumerWidget {
+class RenierExpressApp extends ConsumerStatefulWidget {
   const RenierExpressApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = GoRouter(
+  ConsumerState<RenierExpressApp> createState() => _RenierExpressAppState();
+}
+
+class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
+  final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+  late final GoRouter _router;
+  StreamSubscription<RemoteMessage>? _openedAppSubscription;
+  StreamSubscription<RemoteMessage>? _foregroundMessageSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _router = GoRouter(
       refreshListenable: RouterRefreshStream(
-        ref.watch(sessionProvider.notifier).routeRefreshStream,
+        ref.read(sessionProvider.notifier).routeRefreshStream,
       ),
       redirect: (context, state) {
         final session = ref.read(sessionProvider);
-        final loggingIn =
+        final authPath =
             state.uri.path == '/login' || state.uri.path == '/register';
 
         if (session == null) {
-          return loggingIn ? null : '/login';
+          return authPath ? null : '/login';
+        }
+
+        if (!session.isActive) {
+          return state.uri.path == '/account-status/suspended'
+              ? null
+              : '/account-status/suspended';
         }
 
         if (session.registrationStatus == RegistrationStatus.pending) {
           return state.uri.path == '/pending' ? null : '/pending';
+        }
+
+        if (session.registrationStatus == RegistrationStatus.rejected) {
+          return state.uri.path == '/account-status/rejected'
+              ? null
+              : '/account-status/rejected';
         }
 
         switch (session.role) {
@@ -67,6 +93,12 @@ class RenierExpressApp extends ConsumerWidget {
         GoRoute(
           path: '/pending',
           builder: (context, state) => const PendingApprovalScreen(),
+        ),
+        GoRoute(
+          path: '/account-status/:mode',
+          builder: (context, state) => AccountStatusScreen(
+            mode: state.pathParameters['mode'] ?? 'rejected',
+          ),
         ),
         GoRoute(
           path: '/member',
@@ -164,12 +196,83 @@ class RenierExpressApp extends ConsumerWidget {
         ),
       ],
     );
+    _bindNotificationRouting();
+  }
 
+  @override
+  void dispose() {
+    _openedAppSubscription?.cancel();
+    _foregroundMessageSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Renier Express',
       theme: buildAppTheme(),
-      routerConfig: router,
+      scaffoldMessengerKey: _scaffoldMessengerKey,
+      routerConfig: _router,
       debugShowCheckedModeBanner: false,
+    );
+  }
+
+  void _bindNotificationRouting() {
+    try {
+      _openedAppSubscription = FirebaseMessaging.onMessageOpenedApp.listen(
+        _openMessage,
+      );
+      _foregroundMessageSubscription = FirebaseMessaging.onMessage.listen(
+        _showForegroundMessage,
+      );
+      unawaited(_openInitialMessage());
+    } catch (_) {
+      // Firebase may be unavailable in local/demo environments.
+    }
+  }
+
+  Future<void> _openInitialMessage() async {
+    try {
+      final message = await FirebaseMessaging.instance.getInitialMessage();
+      if (message != null) {
+        _openMessage(message);
+      }
+    } catch (_) {
+      // Ignore Firebase initialization issues in local environments.
+    }
+  }
+
+  void _openMessage(RemoteMessage message) {
+    final route = resolveNotificationRoute(
+      ref.read(sessionProvider),
+      Map<String, dynamic>.from(message.data),
+    );
+    if (route != null && route.isNotEmpty) {
+      _router.go(route);
+    }
+  }
+
+  void _showForegroundMessage(RemoteMessage message) {
+    final session = ref.read(sessionProvider);
+    final notification = message.notification;
+    if (session == null || notification == null) {
+      return;
+    }
+
+    final route = resolveNotificationRoute(
+      session,
+      Map<String, dynamic>.from(message.data),
+    );
+    _scaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(
+        content: Text(notification.title ?? notification.body ?? 'New update'),
+        action: route == null
+            ? null
+            : SnackBarAction(
+                label: 'Open',
+                onPressed: () => _router.go(route),
+              ),
+      ),
     );
   }
 }

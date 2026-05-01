@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { AiTrainingData } from '../store/types';
 import {
@@ -21,6 +22,8 @@ export class InMemoryAiTrainingDataRepository extends AiTrainingDataRepository {
   }
 
   create(input: CreateAiTrainingDataInput): Promise<AiTrainingData> {
-    return Promise.resolve(this.store.addAiTrainingData(input));
+    return Promise.resolve(
+      this.store.addAiTrainingData(withRequestTestRunId(input)),
+    );
   }
 }

@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import { PaymentStatus, ProofOfDelivery } from '../store/types';
 import {
@@ -9,6 +10,7 @@ import {
 
 interface ProofOfDeliveryRow {
   id: string;
+  test_run_id: string | null;
   order_id: string;
   stop_id: string;
   rider_id: string;
@@ -27,6 +29,7 @@ interface ProofOfDeliveryRow {
 function rowToPod(row: ProofOfDeliveryRow): ProofOfDelivery {
   return {
     id: row.id,
+    testRunId: row.test_run_id ?? undefined,
     orderId: row.order_id,
     stopId: row.stop_id,
     riderId: row.rider_id,
@@ -82,6 +85,7 @@ export class SupabaseProofOfDeliveryRepository extends ProofOfDeliveryRepository
       order_id: input.orderId,
       stop_id: input.stopId,
       rider_id: input.riderId,
+      test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
       photo_path: input.photoPath,
       signature_path: input.signaturePath,
       photo_url: input.photoPath,

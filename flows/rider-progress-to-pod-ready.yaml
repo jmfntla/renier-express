@@ -1,0 +1,23 @@
+appId: com.renierexpress.renier_express
+---
+- runFlow:
+    file: _helpers/login.yaml
+    env:
+      EMAIL: ${E2E_RIDER_EMAIL}
+      PASSWORD: ${E2E_RIDER_PASSWORD}
+- assertVisible:
+    id: "rider.home.continue_delivery"
+- tapOn:
+    id: "rider.home.continue_delivery"
+- assertVisible:
+    id: "rider.status.primary_action"
+- tapOn:
+    id: "rider.status.primary_action"
+- tapOn:
+    id: "dialog.confirm"
+- assertVisible:
+    id: "rider.status.primary_action"
+- tapOn:
+    id: "rider.status.primary_action"
+- tapOn:
+    id: "dialog.confirm"

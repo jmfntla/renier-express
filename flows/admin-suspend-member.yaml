@@ -1,0 +1,25 @@
+appId: com.renierexpress.renier_express
+---
+- runFlow:
+    file: _helpers/login.yaml
+    env:
+      EMAIL: "admin@renierexpress.local"
+      PASSWORD: "admin123"
+- tapOn:
+    id: "nav.manage"
+- tapOn:
+    id: "admin.manage.tab.members"
+- tapOn:
+    id: "admin.manage.search"
+- eraseText
+- inputText: ${TARGET_MEMBER_EMAIL}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "admin.members.suspend.*"
+    direction: DOWN
+- tapOn:
+    id: "admin.members.suspend.*"
+- tapOn:
+    id: "dialog.confirm"
+- assertVisible: "suspended"

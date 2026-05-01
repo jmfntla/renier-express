@@ -38,7 +38,11 @@ export class IntradayService {
   ) {}
 
   async createIntraday(user: Profile, dto: CreateIntradayDto) {
-    if (user.role !== 'member' || user.registrationStatus !== 'approved') {
+    if (
+      user.role !== 'member' ||
+      user.registrationStatus !== 'approved' ||
+      !user.isActive
+    ) {
       throw new BadRequestException(
         'Only approved members can create intra-day bookings',
       );

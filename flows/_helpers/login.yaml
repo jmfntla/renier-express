@@ -1,0 +1,16 @@
+appId: com.renierexpress.renier_express
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Login to Your Account"
+- tapOn:
+    id: "login.email"
+- eraseText
+- inputText: ${EMAIL}
+- tapOn:
+    id: "login.password"
+- eraseText
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login.submit"

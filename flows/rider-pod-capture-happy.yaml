@@ -1,0 +1,36 @@
+appId: com.renierexpress.renier_express
+---
+- runFlow:
+    file: _helpers/login.yaml
+    env:
+      EMAIL: ${E2E_RIDER_EMAIL}
+      PASSWORD: ${E2E_RIDER_PASSWORD}
+- assertVisible:
+    id: "rider.home.continue_delivery"
+- tapOn:
+    id: "rider.home.continue_delivery"
+- assertVisible:
+    id: "pod.received_by"
+- scrollUntilVisible:
+    element:
+      id: "pod.use_test_photo"
+    direction: DOWN
+- tapOn:
+    id: "pod.use_test_photo"
+- tapOn:
+    id: "pod.use_test_signature"
+- tapOn:
+    id: "pod.received_by"
+- inputText: "Collector Recipient"
+- tapOn:
+    id: "pod.remarks"
+- inputText: "Delivered successfully to recipient"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "pod.submit"
+    direction: DOWN
+- tapOn:
+    id: "pod.submit"
+- tapOn:
+    id: "dialog.confirm"

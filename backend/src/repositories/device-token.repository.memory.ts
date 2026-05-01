@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { DeviceToken } from '../store/types';
 import {
@@ -13,7 +14,9 @@ export class InMemoryDeviceTokenRepository extends DeviceTokenRepository {
   }
 
   upsert(input: UpsertDeviceTokenInput): Promise<DeviceToken> {
-    return Promise.resolve(this.store.upsertDeviceToken(input));
+    return Promise.resolve(
+      this.store.upsertDeviceToken(withRequestTestRunId(input)),
+    );
   }
 
   listForProfile(profileId: string): Promise<DeviceToken[]> {

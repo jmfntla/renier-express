@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
@@ -197,10 +198,20 @@ class _FilterRow extends StatelessWidget {
           ('delivered', 'Delivered'),
           ('cancelled', 'Cancelled'),
         ])
-          ChoiceChip(
-            label: Text(item.$2),
-            selected: selected == item.$1,
-            onSelected: (_) => onSelected(item.$1),
+          TestKeys.semantics(
+            switch (item.$1) {
+              'delivered' => TestKeys.memberOrdersFilterDelivered,
+              _ => ValueKey('member.orders.filter.${item.$1}'),
+            },
+            ChoiceChip(
+              key: switch (item.$1) {
+                'delivered' => TestKeys.memberOrdersFilterDelivered,
+                _ => ValueKey('member.orders.filter.${item.$1}'),
+              },
+              label: Text(item.$2),
+              selected: selected == item.$1,
+              onSelected: (_) => onSelected(item.$1),
+            ),
           ),
       ],
     );
@@ -232,75 +243,82 @@ class _OrderHistoryCard extends StatelessWidget {
         ? AppColors.surfaceAlt
         : AppColors.amberTint;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: SurfaceCard(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    order.referenceCode,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textTertiary,
+    return TestKeys.semantics(
+      TestKeys.memberOrderItem(order.id),
+      InkWell(
+        key: TestKeys.memberOrderItem(order.id),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: SurfaceCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      order.referenceCode,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
                     ),
                   ),
-                ),
-                InfoPill(
-                  label: formatStatusLabel(order.status),
-                  backgroundColor: pillBg,
-                  foregroundColor: pillColor,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              order.recipientName,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                const Icon(
-                  Icons.map_outlined,
-                  size: 16,
-                  color: AppColors.textTertiary,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    'Delivery date',
+                  InfoPill(
+                    label: formatStatusLabel(order.status),
+                    backgroundColor: pillBg,
+                    foregroundColor: pillColor,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                order.recipientName,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.map_outlined,
+                    size: 16,
+                    color: AppColors.textTertiary,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'Delivery date',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 15,
+                    color: AppColors.textTertiary,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    dateLabel,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                ),
-                const Icon(
-                  Icons.calendar_today_outlined,
-                  size: 15,
-                  color: AppColors.textTertiary,
-                ),
-                const SizedBox(width: 7),
-                Text(dateLabel, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-            if (!delivered && !cancelled) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: onTap,
-                  style: TextButton.styleFrom(
-                    backgroundColor: AppColors.tealTint,
-                    foregroundColor: AppColors.teal,
-                  ),
-                  child: const Text('Track Order ->'),
-                ),
+                ],
               ),
+              if (!delivered && !cancelled) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: onTap,
+                    style: TextButton.styleFrom(
+                      backgroundColor: AppColors.tealTint,
+                      foregroundColor: AppColors.teal,
+                    ),
+                    child: const Text('Track Order ->'),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

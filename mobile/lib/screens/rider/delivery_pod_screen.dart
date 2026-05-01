@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/runtime_env.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
@@ -49,6 +52,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   bool _gpsActive = false;
   bool _gpsStarted = false;
   bool _isPostingGps = false;
+  bool _useTestSignature = false;
   String _submitStep = 'Preparing proof of delivery...';
   String? _lastSubmitStep;
   Timer? _gpsTimer;
@@ -107,6 +111,8 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       _photo != null &&
       _hasSignature &&
       _remarksController.text.trim().length >= 5;
+
+  bool get _isTestMode => RuntimeEnv.env == 'test';
 
   Future<void> _captureLocation() async {
     try {
@@ -234,8 +240,30 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     }
   }
 
+  void _useTestPhoto() {
+    final bytes = base64Decode(_testPhotoJpegBase64);
+    setState(() {
+      _photo = XFile.fromData(
+        bytes,
+        name: 'pod-test.jpg',
+        mimeType: 'image/jpeg',
+      );
+      _photoBytes = bytes;
+    });
+  }
+
+  void _useGeneratedSignature() {
+    setState(() {
+      _useTestSignature = true;
+      _hasSignature = true;
+    });
+  }
+
   void _clearSignature() {
     _signatureControl.clear();
+    if (mounted) {
+      setState(() => _useTestSignature = false);
+    }
   }
 
   Future<void> _confirmAndSubmit(BookingDetail detail) async {
@@ -278,25 +306,31 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       _submitStep = 'Preparing proof of delivery...';
     });
     try {
-      final signatureImage = await _runSubmitStep(
-        'Exporting recipient signature...',
-        () => _signatureControl.toImage(
-          width: 512,
-          height: 256,
-          color: AppColors.textPrimary,
-          background: Colors.white,
-          strokeWidth: 2,
-          maxStrokeWidth: 6,
-          fit: true,
-        ),
-      );
-      final signatureBytes = signatureImage?.buffer.asUint8List(
-        signatureImage.offsetInBytes,
-        signatureImage.lengthInBytes,
-      );
+      Uint8List? signatureBytes;
+      if (_useTestSignature) {
+        signatureBytes = base64Decode(_testSignaturePngBase64);
+      } else {
+        final signatureImage = await _runSubmitStep(
+          'Exporting recipient signature...',
+          () => _signatureControl.toImage(
+            width: 512,
+            height: 256,
+            color: AppColors.textPrimary,
+            background: Colors.white,
+            strokeWidth: 2,
+            maxStrokeWidth: 6,
+            fit: true,
+          ),
+        );
+        signatureBytes = signatureImage?.buffer.asUint8List(
+          signatureImage.offsetInBytes,
+          signatureImage.lengthInBytes,
+        );
+      }
       if (signatureBytes == null || signatureBytes.isEmpty) {
         throw Exception('Unable to export the signature image.');
       }
+      final exportedSignatureBytes = signatureBytes;
 
       late final String photoPath;
       try {
@@ -324,7 +358,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               .read(uploadServiceProvider)
               .uploadSignature(
                 accessToken: token,
-                pngBytes: signatureBytes,
+                pngBytes: exportedSignatureBytes,
                 orderId: detail.id,
                 stopId: widget.stopId,
               ),
@@ -541,13 +575,17 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           ],
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _canSubmit ? () => _confirmAndSubmit(detail) : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.teal,
-                minimumSize: const Size.fromHeight(50),
+            child: TestKeys.semantics(
+              TestKeys.podSubmit,
+              ElevatedButton(
+                key: TestKeys.podSubmit,
+                onPressed: _canSubmit ? () => _confirmAndSubmit(detail) : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.teal,
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: const Text('Complete Delivery'),
               ),
-              child: const Text('Complete Delivery'),
             ),
           ),
         ],
@@ -592,15 +630,39 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             bottom: 18,
             child: Center(
               child: _photoBytes == null
-                  ? IconButton(
-                      onPressed: _capturePhoto,
-                      iconSize: 34,
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        fixedSize: const Size(68, 68),
-                      ),
-                      icon: const Icon(Icons.photo_camera_rounded),
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TestKeys.semantics(
+                          TestKeys.podCameraButton,
+                          IconButton(
+                            key: TestKeys.podCameraButton,
+                            onPressed: _capturePhoto,
+                            iconSize: 34,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              fixedSize: const Size(68, 68),
+                            ),
+                            icon: const Icon(Icons.photo_camera_rounded),
+                          ),
+                        ),
+                        if (_isTestMode) ...[
+                          const SizedBox(height: 10),
+                          TestKeys.semantics(
+                            TestKeys.podUseTestPhoto,
+                            OutlinedButton(
+                              key: TestKeys.podUseTestPhoto,
+                              onPressed: _useTestPhoto,
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppColors.primary,
+                              ),
+                              child: const Text('Use Test Photo'),
+                            ),
+                          ),
+                        ],
+                      ],
                     )
                   : OutlinedButton.icon(
                       onPressed: _capturePhoto,
@@ -632,6 +694,15 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
+              if (_isTestMode)
+                TestKeys.semantics(
+                  TestKeys.podUseTestSignature,
+                  TextButton(
+                    key: TestKeys.podUseTestSignature,
+                    onPressed: _useGeneratedSignature,
+                    child: const Text('Use Test Signature'),
+                  ),
+                ),
               TextButton.icon(
                 onPressed: _hasSignature ? _clearSignature : null,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
@@ -653,12 +724,16 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: HandSignature(
-                    control: _signatureControl,
-                    drawer: const ShapeSignatureDrawer(
-                      color: AppColors.textPrimary,
-                      width: 2,
-                      maxWidth: 6,
+                  child: TestKeys.semantics(
+                    TestKeys.podSignaturePad,
+                    HandSignature(
+                      key: TestKeys.podSignaturePad,
+                      control: _signatureControl,
+                      drawer: const ShapeSignatureDrawer(
+                        color: AppColors.textPrimary,
+                        width: 2,
+                        maxWidth: 6,
+                      ),
                     ),
                   ),
                 ),
@@ -687,46 +762,58 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
         children: [
           Text('POD Details', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          TextField(
-            controller: _receivedByController,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'Received By',
-              hintText: 'Name of person who received',
+          TestKeys.semantics(
+            TestKeys.podReceivedBy,
+            TextField(
+              key: TestKeys.podReceivedBy,
+              controller: _receivedByController,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Received By',
+                hintText: 'Name of person who received',
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _remarksController,
-            minLines: 3,
-            maxLines: 4,
-            maxLength: 200,
-            decoration: InputDecoration(
-              labelText: 'Rider Remarks',
-              hintText: 'e.g., Paid - Cash, handed to security',
-              errorText: remarksLength == 0 || remarksLength >= 5
-                  ? null
-                  : 'Remarks must be at least 5 characters.',
+          TestKeys.semantics(
+            TestKeys.podRemarks,
+            TextField(
+              key: TestKeys.podRemarks,
+              controller: _remarksController,
+              minLines: 3,
+              maxLines: 4,
+              maxLength: 200,
+              decoration: InputDecoration(
+                labelText: 'Rider Remarks',
+                hintText: 'e.g., Paid - Cash, handed to security',
+                errorText: remarksLength == 0 || remarksLength >= 5
+                    ? null
+                    : 'Remarks must be at least 5 characters.',
+              ),
             ),
           ),
           const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(
-                value: 'paid',
-                icon: Icon(Icons.payments_outlined),
-                label: Text('Paid'),
-              ),
-              ButtonSegment(
-                value: 'unpaid',
-                icon: Icon(Icons.pending_actions_outlined),
-                label: Text('Unpaid'),
-              ),
-            ],
-            selected: {_paymentStatus},
-            onSelectionChanged: (selection) {
-              setState(() => _paymentStatus = selection.first);
-            },
+          TestKeys.semantics(
+            TestKeys.podPaymentStatus,
+            SegmentedButton<String>(
+              key: TestKeys.podPaymentStatus,
+              segments: const [
+                ButtonSegment(
+                  value: 'paid',
+                  icon: Icon(Icons.payments_outlined),
+                  label: Text('Paid'),
+                ),
+                ButtonSegment(
+                  value: 'unpaid',
+                  icon: Icon(Icons.pending_actions_outlined),
+                  label: Text('Unpaid'),
+                ),
+              ],
+              selected: {_paymentStatus},
+              onSelectionChanged: (selection) {
+                setState(() => _paymentStatus = selection.first);
+              },
+            ),
           ),
         ],
       ),
@@ -782,6 +869,12 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     );
   }
 }
+
+const _testPhotoJpegBase64 =
+    '/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQEBUQEBAVFQ8PEA8PDw8QDw8PDw8QFREWFhURFRUYHSggGBolGxUVITEhJSkrLi4uFx8zODMsNygtLisBCgoKDg0OGhAQGi0lHyUtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAAEAAQMBIgACEQEDEQH/xAAXAAADAQAAAAAAAAAAAAAAAAAAAQID/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEAMQAAAB6gD/xAAVEAEBAAAAAAAAAAAAAAAAAAABAP/aAAgBAQABPwCf/8QAFBEBAAAAAAAAAAAAAAAAAAAAEP/aAAgBAgEBPwCf/8QAFBEBAAAAAAAAAAAAAAAAAAAAEP/aAAgBAwEBPwCf/9k=';
+
+const _testSignaturePngBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y1koX8AAAAASUVORK5CYII=';
 
 class _CameraPlaceholder extends StatelessWidget {
   const _CameraPlaceholder();

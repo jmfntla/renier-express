@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
@@ -356,13 +357,19 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                         const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: _isGenerating ? null : _generateBatches,
-                            icon: const Icon(Icons.grid_view_rounded),
-                            label: Text(
-                              _isGenerating
-                                  ? 'Generating...'
-                                  : 'Generate Batches Now',
+                          child: TestKeys.semantics(
+                            TestKeys.adminGenerateBatches,
+                            ElevatedButton.icon(
+                              key: TestKeys.adminGenerateBatches,
+                              onPressed: _isGenerating
+                                  ? null
+                                  : _generateBatches,
+                              icon: const Icon(Icons.grid_view_rounded),
+                              label: Text(
+                                _isGenerating
+                                    ? 'Generating...'
+                                    : 'Generate Batches Now',
+                              ),
                             ),
                           ),
                         ),
@@ -428,10 +435,18 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                             ],
                                           ),
                                         ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              _approveMember(member),
-                                          child: const Text('Approve'),
+                                        TestKeys.semantics(
+                                          TestKeys.adminPendingApprove(
+                                            member.id,
+                                          ),
+                                          TextButton(
+                                            key: TestKeys.adminPendingApprove(
+                                              member.id,
+                                            ),
+                                            onPressed: () =>
+                                                _approveMember(member),
+                                            child: const Text('Approve'),
+                                          ),
                                         ),
                                       ],
                                     ),

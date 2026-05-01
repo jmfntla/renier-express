@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RiderLocation } from '../store/types';
 import {
@@ -9,6 +10,7 @@ import {
 
 interface RiderLocationRow {
   id: string;
+  test_run_id: string | null;
   rider_id: string;
   latitude: number;
   longitude: number;
@@ -22,6 +24,7 @@ interface RiderLocationRow {
 function rowToLocation(row: RiderLocationRow): RiderLocation {
   return {
     id: row.id,
+    testRunId: row.test_run_id ?? undefined,
     riderId: row.rider_id,
     latitude: row.latitude,
     longitude: row.longitude,
@@ -53,6 +56,7 @@ export class SupabaseRiderLocationRepository extends RiderLocationRepository {
       .from('rider_locations')
       .insert({
         rider_id: input.riderId,
+        test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
         latitude: input.latitude,
         longitude: input.longitude,
         accuracy: input.accuracy ?? null,

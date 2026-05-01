@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
@@ -104,28 +105,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 40),
             Text('Email', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            TextField(
-              controller: _emailController,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(hintText: 'member@email.com'),
+            TestKeys.semantics(
+              TestKeys.loginEmail,
+              TextField(
+                key: TestKeys.loginEmail,
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(hintText: 'member@email.com'),
+              ),
             ),
             const SizedBox(height: 14),
             Text('Password', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            TextField(
-              controller: _passwordController,
-              obscureText: _obscurePassword,
-              decoration: InputDecoration(
-                hintText: 'Enter password',
-                suffixIcon: IconButton(
-                  onPressed: () {
-                    setState(() => _obscurePassword = !_obscurePassword);
-                  },
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    color: AppColors.textSecondary,
+            TestKeys.semantics(
+              TestKeys.loginPassword,
+              TextField(
+                key: TestKeys.loginPassword,
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                decoration: InputDecoration(
+                  hintText: 'Enter password',
+                  suffixIcon: IconButton(
+                    onPressed: () {
+                      setState(() => _obscurePassword = !_obscurePassword);
+                    },
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               ),
@@ -133,9 +142,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: _isSubmitting ? null : _forgotPassword,
-                child: const Text('Forgot Password?'),
+              child: TestKeys.semantics(
+                TestKeys.loginForgotPassword,
+                TextButton(
+                  key: TestKeys.loginForgotPassword,
+                  onPressed: _isSubmitting ? null : _forgotPassword,
+                  child: const Text('Forgot Password?'),
+                ),
               ),
             ),
             if (_error != null) ...[
@@ -159,9 +172,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _isSubmitting ? null : _submit,
-              child: Text(_isSubmitting ? 'Logging in...' : 'Login'),
+            TestKeys.semantics(
+              TestKeys.loginSubmit,
+              ElevatedButton(
+                key: TestKeys.loginSubmit,
+                onPressed: _isSubmitting ? null : _submit,
+                child: Text(_isSubmitting ? 'Logging in...' : 'Login'),
+              ),
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -196,13 +213,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                GestureDetector(
-                  onTap: () => context.go('/register'),
-                  child: Text(
-                    'Register',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w600,
+                TestKeys.semantics(
+                  TestKeys.loginRegisterLink,
+                  GestureDetector(
+                    key: TestKeys.loginRegisterLink,
+                    onTap: () => context.go('/register'),
+                    child: Text(
+                      'Register',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),

@@ -40,4 +40,8 @@ export class NotificationService {
   markRead(notificationId: string): Promise<NotificationRecord | undefined> {
     return this.repository.markRead(notificationId);
   }
+
+  markAllRead(profileId: string): Promise<number> {
+    return this.repository.markAllRead(profileId);
+  }
 }

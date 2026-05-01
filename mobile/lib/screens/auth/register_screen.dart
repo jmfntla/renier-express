@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
@@ -124,62 +125,80 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             const SizedBox(height: 16),
             _LabeledField(
               label: 'Full Name',
-              child: TextFormField(
-                controller: _nameController,
-                textCapitalization: TextCapitalization.words,
-                validator: _requiredField,
-                decoration: const InputDecoration(hintText: 'Juan Dela Cruz'),
+              child: TestKeys.semantics(
+                TestKeys.registerFullName,
+                TextFormField(
+                  key: TestKeys.registerFullName,
+                  controller: _nameController,
+                  textCapitalization: TextCapitalization.words,
+                  validator: _requiredField,
+                  decoration: const InputDecoration(hintText: 'Juan Dela Cruz'),
+                ),
               ),
             ),
             _LabeledField(
               label: 'Email',
-              child: TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Email is required';
-                  }
-                  if (!value.contains('@')) {
-                    return 'Enter a valid email address';
-                  }
-                  return null;
-                },
-                decoration: const InputDecoration(hintText: 'you@email.com'),
+              child: TestKeys.semantics(
+                TestKeys.registerEmail,
+                TextFormField(
+                  key: TestKeys.registerEmail,
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Email is required';
+                    }
+                    if (!value.contains('@')) {
+                      return 'Enter a valid email address';
+                    }
+                    return null;
+                  },
+                  decoration: const InputDecoration(hintText: 'you@email.com'),
+                ),
               ),
             ),
             _LabeledField(
               label: 'Phone Number',
-              child: TextFormField(
-                controller: _contactController,
-                keyboardType: TextInputType.phone,
-                validator: _requiredField,
-                decoration: const InputDecoration(hintText: '+63 9XX XXX XXXX'),
+              child: TestKeys.semantics(
+                TestKeys.registerContact,
+                TextFormField(
+                  key: TestKeys.registerContact,
+                  controller: _contactController,
+                  keyboardType: TextInputType.phone,
+                  validator: _requiredField,
+                  decoration: const InputDecoration(
+                    hintText: '+63 9XX XXX XXXX',
+                  ),
+                ),
               ),
             ),
             _LabeledField(
               label: 'Password',
-              child: TextFormField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Password is required';
-                  }
-                  if (value.length < 8) {
-                    return 'Use at least 8 characters';
-                  }
-                  return null;
-                },
-                decoration: InputDecoration(
-                  hintText: 'Enter password',
-                  suffixIcon: IconButton(
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+              child: TestKeys.semantics(
+                TestKeys.registerPassword,
+                TextFormField(
+                  key: TestKeys.registerPassword,
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Password is required';
+                    }
+                    if (value.length < 8) {
+                      return 'Use at least 8 characters';
+                    }
+                    return null;
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Enter password',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
                   ),
                 ),
@@ -187,28 +206,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
             _LabeledField(
               label: 'Confirm Password',
-              child: TextFormField(
-                controller: _confirmPasswordController,
-                obscureText: _obscureConfirmPassword,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Confirm your password';
-                  }
-                  if (value != _passwordController.text) {
-                    return 'Passwords do not match';
-                  }
-                  return null;
-                },
-                decoration: InputDecoration(
-                  hintText: 'Re-enter password',
-                  suffixIcon: IconButton(
-                    onPressed: () => setState(() {
-                      _obscureConfirmPassword = !_obscureConfirmPassword;
-                    }),
-                    icon: Icon(
-                      _obscureConfirmPassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+              child: TestKeys.semantics(
+                TestKeys.registerConfirmPassword,
+                TextFormField(
+                  key: TestKeys.registerConfirmPassword,
+                  controller: _confirmPasswordController,
+                  obscureText: _obscureConfirmPassword,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Confirm your password';
+                    }
+                    if (value != _passwordController.text) {
+                      return 'Passwords do not match';
+                    }
+                    return null;
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Re-enter password',
+                    suffixIcon: IconButton(
+                      onPressed: () => setState(() {
+                        _obscureConfirmPassword = !_obscureConfirmPassword;
+                      }),
+                      icon: Icon(
+                        _obscureConfirmPassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
                   ),
                 ),
@@ -308,14 +331,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            CheckboxListTile(
-              value: _agreedToTerms,
-              onChanged: (value) =>
-                  setState(() => _agreedToTerms = value ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'I agree to the Terms of Service and Privacy Policy',
+            TestKeys.semantics(
+              TestKeys.registerTerms,
+              CheckboxListTile(
+                key: TestKeys.registerTerms,
+                value: _agreedToTerms,
+                onChanged: (value) =>
+                    setState(() => _agreedToTerms = value ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'I agree to the Terms of Service and Privacy Policy',
+                ),
               ),
             ),
             if (_error != null) ...[
@@ -336,9 +363,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _isSubmitting ? null : _submit,
-              child: Text(_isSubmitting ? 'Registering...' : 'Register'),
+            TestKeys.semantics(
+              TestKeys.registerSubmit,
+              ElevatedButton(
+                key: TestKeys.registerSubmit,
+                onPressed: _isSubmitting ? null : _submit,
+                child: Text(_isSubmitting ? 'Registering...' : 'Register'),
+              ),
             ),
           ],
         ),

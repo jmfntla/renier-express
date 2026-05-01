@@ -1,3 +1,4 @@
+import type { NextFunction, Request, Response } from 'express';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -5,11 +6,22 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+import { runWithRequestContext } from './common/request-context';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(helmet());
   app.enableCors();
+  app.use((request: Request, _response: Response, next: NextFunction) => {
+    const raw = request.headers['x-test-run-id'];
+    const testRunId = Array.isArray(raw) ? raw[0] : raw;
+    runWithRequestContext(
+      {
+        testRunId: testRunId?.trim() || undefined,
+      },
+      next,
+    );
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

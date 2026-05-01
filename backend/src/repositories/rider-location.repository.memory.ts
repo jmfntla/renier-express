@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { RiderLocation } from '../store/types';
 import {
@@ -13,7 +14,9 @@ export class InMemoryRiderLocationRepository extends RiderLocationRepository {
   }
 
   create(input: CreateRiderLocationInput): Promise<RiderLocation> {
-    return Promise.resolve(this.store.addRiderLocation(input));
+    return Promise.resolve(
+      this.store.addRiderLocation(withRequestTestRunId(input)),
+    );
   }
 
   getLatest(riderId: string): Promise<RiderLocation | undefined> {

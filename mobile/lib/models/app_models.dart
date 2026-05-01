@@ -61,9 +61,11 @@ class SessionUser {
     required this.fullName,
     required this.role,
     required this.registrationStatus,
+    required this.isActive,
     this.accessToken,
     this.refreshToken,
     this.expiresAt,
+    this.rejectionReason,
   });
 
   factory SessionUser.fromProfileJson(
@@ -80,9 +82,28 @@ class SessionUser {
       registrationStatus: registrationStatusFromJson(
         json['registrationStatus'] as String,
       ),
+      isActive: json['isActive'] as bool? ?? true,
       accessToken: accessToken,
       refreshToken: refreshToken,
       expiresAt: expiresAt,
+      rejectionReason: json['rejectionReason'] as String?,
+    );
+  }
+
+  factory SessionUser.fromStoredJson(Map<String, dynamic> json) {
+    return SessionUser(
+      id: json['id'] as String,
+      email: json['email'] as String,
+      fullName: json['fullName'] as String,
+      role: userRoleFromJson(json['role'] as String),
+      registrationStatus: registrationStatusFromJson(
+        json['registrationStatus'] as String,
+      ),
+      isActive: json['isActive'] as bool? ?? true,
+      accessToken: json['accessToken'] as String?,
+      refreshToken: json['refreshToken'] as String?,
+      expiresAt: json['expiresAt'] as int?,
+      rejectionReason: json['rejectionReason'] as String?,
     );
   }
 
@@ -91,9 +112,60 @@ class SessionUser {
   final String fullName;
   final UserRole role;
   final RegistrationStatus registrationStatus;
+  final bool isActive;
   final String? accessToken;
   final String? refreshToken;
   final int? expiresAt;
+  final String? rejectionReason;
+
+  SessionUser copyWith({
+    String? id,
+    String? email,
+    String? fullName,
+    UserRole? role,
+    RegistrationStatus? registrationStatus,
+    bool? isActive,
+    String? accessToken,
+    String? refreshToken,
+    int? expiresAt,
+    String? rejectionReason,
+  }) {
+    return SessionUser(
+      id: id ?? this.id,
+      email: email ?? this.email,
+      fullName: fullName ?? this.fullName,
+      role: role ?? this.role,
+      registrationStatus: registrationStatus ?? this.registrationStatus,
+      isActive: isActive ?? this.isActive,
+      accessToken: accessToken ?? this.accessToken,
+      refreshToken: refreshToken ?? this.refreshToken,
+      expiresAt: expiresAt ?? this.expiresAt,
+      rejectionReason: rejectionReason ?? this.rejectionReason,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'email': email,
+      'fullName': fullName,
+      'role': switch (role) {
+        UserRole.admin => 'admin',
+        UserRole.member => 'member',
+        UserRole.rider => 'rider',
+      },
+      'registrationStatus': switch (registrationStatus) {
+        RegistrationStatus.pending => 'pending',
+        RegistrationStatus.approved => 'approved',
+        RegistrationStatus.rejected => 'rejected',
+      },
+      'isActive': isActive,
+      'accessToken': accessToken,
+      'refreshToken': refreshToken,
+      'expiresAt': expiresAt,
+      'rejectionReason': rejectionReason,
+    };
+  }
 }
 
 class BookingSummary {
@@ -369,6 +441,7 @@ class BatchSummary {
     required this.stopCount,
     required this.status,
     required this.batchDate,
+    this.assignedRiderId,
     this.assignedRiderName,
     this.totalDistanceKm,
     this.estimatedDurationHours,
@@ -387,6 +460,7 @@ class BatchSummary {
             isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
           ),
       batchDate: json['batchDate'] as String,
+      assignedRiderId: json['assignedRiderId'] as String?,
       assignedRiderName: json['assignedRiderName'] as String?,
       totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
       estimatedDurationHours: (json['estimatedDurationHours'] as num?)
@@ -399,6 +473,7 @@ class BatchSummary {
   final int stopCount;
   final String status;
   final String batchDate;
+  final String? assignedRiderId;
   final String? assignedRiderName;
   final double? totalDistanceKm;
   final double? estimatedDurationHours;

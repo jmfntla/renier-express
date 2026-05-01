@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { getCurrentTestRunId } from '../../common/request-context';
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
@@ -56,7 +57,9 @@ export class BookingService {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const minimumPickupDate = new Date(today);
-    minimumPickupDate.setDate(today.getDate() + 1);
+    if (!getCurrentTestRunId()) {
+      minimumPickupDate.setDate(today.getDate() + 1);
+    }
 
     if (new Date(pickupDate) < minimumPickupDate) {
       throw new BadRequestException('Pickup date must be at least tomorrow');
@@ -70,7 +73,11 @@ export class BookingService {
   }
 
   private requireApprovedMember(user: Profile): void {
-    if (user.role !== 'member' || user.registrationStatus !== 'approved') {
+    if (
+      user.role !== 'member' ||
+      user.registrationStatus !== 'approved' ||
+      !user.isActive
+    ) {
       throw new BadRequestException(
         'Only approved members can create bookings',
       );

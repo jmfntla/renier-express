@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentTestRunId } from '../common/request-context';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   HubId,
@@ -20,6 +21,7 @@ import {
 
 interface OrderRow {
   id: string;
+  test_run_id: string | null;
   reference_code: string;
   sender_id: string;
   recipient_id: string | null;
@@ -50,6 +52,7 @@ interface OrderRow {
 function rowToOrder(row: OrderRow): Order {
   return {
     id: row.id,
+    testRunId: row.test_run_id ?? undefined,
     referenceCode: row.reference_code,
     senderId: row.sender_id,
     recipientId: row.recipient_id ?? undefined,
@@ -216,6 +219,7 @@ export class SupabaseOrderRepository extends OrderRepository {
       current_status: input.currentStatus,
       failed_attempt_count: input.failedAttemptCount,
       payment_status: input.paymentStatus ?? null,
+      test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
       cancelled_at: input.cancelledAt ?? null,
       cancelled_by: input.cancelledBy ?? null,
       cancellation_reason: input.cancellationReason ?? null,

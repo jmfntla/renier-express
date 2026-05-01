@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { Batch } from '../store/types';
 import {
@@ -40,7 +41,7 @@ export class InMemoryBatchRepository extends BatchRepository {
   }
 
   create(input: CreateBatchInput): Promise<Batch> {
-    return Promise.resolve(this.store.createBatch(input));
+    return Promise.resolve(this.store.createBatch(withRequestTestRunId(input)));
   }
 
   update(id: string, patch: UpdateBatchInput): Promise<Batch> {

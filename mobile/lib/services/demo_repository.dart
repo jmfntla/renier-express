@@ -72,6 +72,7 @@ class DemoRepository {
         fullName: 'Admin User',
         role: UserRole.admin,
         registrationStatus: RegistrationStatus.approved,
+        isActive: true,
       );
     }
 
@@ -82,6 +83,7 @@ class DemoRepository {
         fullName: 'Rider User',
         role: UserRole.rider,
         registrationStatus: RegistrationStatus.approved,
+        isActive: true,
       );
     }
 
@@ -92,6 +94,7 @@ class DemoRepository {
         fullName: 'Member User',
         role: UserRole.member,
         registrationStatus: RegistrationStatus.approved,
+        isActive: true,
       );
     }
 
@@ -105,6 +108,7 @@ class DemoRepository {
       fullName: fullName,
       role: UserRole.member,
       registrationStatus: RegistrationStatus.pending,
+      isActive: true,
     );
   }
 
