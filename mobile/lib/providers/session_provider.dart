@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/app_models.dart';
 import '../services/api_client.dart';
@@ -28,7 +29,9 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   Stream<void> get routeRefreshStream => _streamController.stream;
 
   Future<void> login(String email, String password) async {
-    state = await _repository.login(email, password);
+    final session = await _repository.login(email, password);
+    state = session;
+    await _attachSupabaseSession(session);
     await _registerDeviceToken();
     _streamController.add(null);
   }
@@ -47,13 +50,38 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
       password: password,
       dcphIdPhotoPath: dcphIdPhotoPath,
     );
+    final session = state;
+    if (session != null) {
+      await _attachSupabaseSession(session);
+    }
     await _registerDeviceToken();
     _streamController.add(null);
   }
 
   void logout() {
+    unawaited(_signOutSupabaseSession());
     state = null;
     _streamController.add(null);
+  }
+
+  Future<void> _attachSupabaseSession(SessionUser session) async {
+    final refreshToken = session.refreshToken;
+    if (refreshToken == null || refreshToken.isEmpty) {
+      return;
+    }
+    try {
+      await Supabase.instance.client.auth.setSession(refreshToken);
+    } catch (_) {
+      // Realtime will silently fall back to anon; UI keeps polling fallback.
+    }
+  }
+
+  Future<void> _signOutSupabaseSession() async {
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {
+      // Supabase may be unavailable in local/demo environments.
+    }
   }
 
   Future<void> _registerDeviceToken() async {

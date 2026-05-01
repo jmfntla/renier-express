@@ -27,6 +27,8 @@ export interface RegisterResult {
 
 export interface LoginResult {
   accessToken: string;
+  refreshToken: string | null;
+  expiresAt: number | null;
   tokenType: 'Bearer';
   profile: Profile;
 }
@@ -126,6 +128,8 @@ export class AuthService {
     const session = this.store.createSession(profile.id);
     return Promise.resolve({
       accessToken: session.token,
+      refreshToken: null,
+      expiresAt: null,
       tokenType: 'Bearer',
       profile,
     });
@@ -153,6 +157,8 @@ export class AuthService {
     }
     return {
       accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      expiresAt: data.session.expires_at ?? null,
       tokenType: 'Bearer',
       profile,
     };

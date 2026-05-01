@@ -17,6 +17,8 @@ class BackendRepository {
     return SessionUser.fromProfileJson(
       response['profile'] as Map<String, dynamic>,
       accessToken: response['accessToken'] as String?,
+      refreshToken: response['refreshToken'] as String?,
+      expiresAt: response['expiresAt'] as int?,
     );
   }
 

@@ -62,11 +62,15 @@ class SessionUser {
     required this.role,
     required this.registrationStatus,
     this.accessToken,
+    this.refreshToken,
+    this.expiresAt,
   });
 
   factory SessionUser.fromProfileJson(
     Map<String, dynamic> json, {
     String? accessToken,
+    String? refreshToken,
+    int? expiresAt,
   }) {
     return SessionUser(
       id: json['id'] as String,
@@ -77,6 +81,8 @@ class SessionUser {
         json['registrationStatus'] as String,
       ),
       accessToken: accessToken,
+      refreshToken: refreshToken,
+      expiresAt: expiresAt,
     );
   }
 
@@ -86,6 +92,8 @@ class SessionUser {
   final UserRole role;
   final RegistrationStatus registrationStatus;
   final String? accessToken;
+  final String? refreshToken;
+  final int? expiresAt;
 }
 
 class BookingSummary {

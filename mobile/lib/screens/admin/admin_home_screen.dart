@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
+import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
@@ -29,7 +30,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     super.initState();
     _dashboardFuture = _loadDashboard();
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 15),
+      const Duration(seconds: 60),
       (_) => _refresh(),
     );
   }
@@ -212,6 +213,27 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh());
+      }
+    });
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh());
+      }
+    });
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh());
+      }
+    });
+    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh());
+      }
+    });
+
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Renier').split(' ').first;
 

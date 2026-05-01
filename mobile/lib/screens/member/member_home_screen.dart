@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
+import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
@@ -26,7 +27,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
     super.initState();
     _bookingsFuture = _loadBookings();
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 15),
+      const Duration(seconds: 60),
       (_) => _refresh(silent: true),
     );
   }
@@ -88,6 +89,17 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh(silent: true));
+      }
+    });
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh(silent: true));
+      }
+    });
+
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Juan').split(' ').first;
 

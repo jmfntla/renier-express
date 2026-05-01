@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
 import '../../models/app_models.dart';
+import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
@@ -26,7 +27,6 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   bool _isCancelling = false;
   BookingDetail? _latestDetail;
   RiderLocationSnapshot? _latestRiderLocation;
-  Timer? _liveRefreshTimer;
   bool _isTrackingLoading = false;
   bool _isRefreshingDetail = false;
   bool _isRefreshingTracking = false;
@@ -36,12 +36,6 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   void initState() {
     super.initState();
     _detailFuture = _load();
-  }
-
-  @override
-  void dispose() {
-    _liveRefreshTimer?.cancel();
-    super.dispose();
   }
 
   Future<BookingDetail> _load() async {
@@ -59,7 +53,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     }
 
     _latestDetail = detail;
-    _configureLiveTracking(detail);
+    _clearTrackingIfUnavailable(detail);
     if (_shouldPollTracking(detail)) {
       unawaited(_refreshTracking());
     }
@@ -94,7 +88,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       }
 
       _latestDetail = detail;
-      _configureLiveTracking(detail);
+      _clearTrackingIfUnavailable(detail);
       setState(() {
         _detailFuture = Future<BookingDetail>.value(detail);
       });
@@ -159,26 +153,27 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     }
   }
 
-  void _configureLiveTracking(BookingDetail detail) {
-    if (_shouldPollTracking(detail)) {
-      _liveRefreshTimer ??= Timer.periodic(
-        const Duration(seconds: 10),
-        (_) => unawaited(_refreshLiveDeliveryState()),
-      );
-      return;
-    }
-
-    _liveRefreshTimer?.cancel();
-    _liveRefreshTimer = null;
-    if (_latestRiderLocation != null ||
-        _trackingError != null ||
-        _isTrackingLoading) {
+  void _clearTrackingIfUnavailable(BookingDetail detail) {
+    if (!_shouldPollTracking(detail) &&
+        (_latestRiderLocation != null ||
+            _trackingError != null ||
+            _isTrackingLoading)) {
       setState(() {
         _latestRiderLocation = null;
         _trackingError = null;
         _isTrackingLoading = false;
       });
     }
+  }
+
+  bool _isTerminalStatus(BookingDetail detail) {
+    const terminal = {'delivered', 'cancelled', 'returned_to_sender'};
+    return terminal.contains(detail.status);
+  }
+
+  bool _isTerminalForCurrentDetail() {
+    final detail = _latestDetail;
+    return detail == null ? false : _isTerminalStatus(detail);
   }
 
   Future<void> _cancelBooking(BookingDetail detail) async {
@@ -215,6 +210,33 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+      if (mounted && !_isTerminalForCurrentDetail()) {
+        unawaited(_refreshDetailSilently());
+      }
+    });
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+      if (mounted && !_isTerminalForCurrentDetail()) {
+        unawaited(_refreshDetailSilently());
+      }
+    });
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) {
+      if (mounted && !_isTerminalForCurrentDetail()) {
+        unawaited(_refreshDetailSilently());
+      }
+    });
+    ref.listen<AsyncValue<void>>(proofOfDeliveryChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refreshDetailSilently());
+      }
+    });
+    ref.listen<AsyncValue<void>>(riderLocationsChangesProvider, (_, __) {
+      final detail = _latestDetail;
+      if (mounted && detail != null && _shouldPollTracking(detail)) {
+        unawaited(_refreshTracking());
+      }
+    });
+
     return AppShell(
       child: FutureBuilder<BookingDetail>(
         future: _detailFuture,

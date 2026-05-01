@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
+import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
@@ -18,22 +19,11 @@ class RiderRouteScreen extends ConsumerStatefulWidget {
 
 class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
   late Future<List<RouteStop>> _routeFuture;
-  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _routeFuture = _load();
-    _refreshTimer = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) => _refresh(),
-    );
-  }
-
-  @override
-  void dispose() {
-    _refreshTimer?.cancel();
-    super.dispose();
   }
 
   Future<List<RouteStop>> _load() {
@@ -67,6 +57,22 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh());
+      }
+    });
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh());
+      }
+    });
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) {
+      if (mounted) {
+        unawaited(_refresh());
+      }
+    });
+
     return AppShell(
       child: FutureBuilder<List<RouteStop>>(
         future: _routeFuture,
