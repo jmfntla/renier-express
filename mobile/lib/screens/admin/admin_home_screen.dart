@@ -170,9 +170,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                 ),
                 child: SelectableText(
                   link,
-                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                  ),
+                  style: Theme.of(
+                    ctx,
+                  ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
                 ),
               ),
             ],
@@ -206,21 +206,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   }
 
   void _openNotifications() {
-    context.push('/admin/notifications');
-  }
-
-  Future<void> _logout() async {
-    final confirmed = await showAppConfirmationDialog(
-      context: context,
-      title: 'Sign out',
-      message: 'Do you want to sign out of the admin app?',
-      confirmLabel: 'Sign Out',
-      destructive: true,
-    );
-
-    if (confirmed && mounted) {
-      ref.read(sessionProvider.notifier).logout();
-    }
+    context.go('/admin/notifications');
   }
 
   @override
@@ -249,231 +235,202 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Renier').split(' ').first;
 
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: 0,
-        items: const [
-          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-          AppNavItem(icon: Icons.grid_view_rounded, label: 'Manage'),
-          AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
-          AppNavItem(icon: Icons.tune_rounded, label: 'Settings'),
-        ],
-        onTap: (index) {
-          if (index == 1) {
-            context.push('/admin/orders');
-          } else if (index == 2) {
-            _openNotifications();
-          } else if (index == 3) {
-            _logout();
-          }
-        },
-      ),
-      child: FutureBuilder<_AdminDashboardData>(
-        future: _dashboardFuture,
-        builder: (context, snapshot) {
-          final dashboard = snapshot.data ?? _AdminDashboardData.empty();
-          final unassignedCount = dashboard.pendingMembers.length;
+    return FutureBuilder<_AdminDashboardData>(
+      future: _dashboardFuture,
+      builder: (context, snapshot) {
+        final dashboard = snapshot.data ?? _AdminDashboardData.empty();
+        final unassignedCount = dashboard.pendingMembers.length;
 
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                DashboardBrandBar(
-                  trailing: NotificationBellButton(
-                    onPressed: _openNotifications,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Good afternoon, $firstName',
-                        style: Theme.of(context).textTheme.headlineSmall,
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              DashboardBrandBar(
+                trailing: NotificationBellButton(onPressed: _openNotifications),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Good afternoon, $firstName',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(_selectedDate)}',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textSecondary,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(_selectedDate)}',
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                    ),
+                    const SizedBox(height: 18),
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (snapshot.hasError)
+                      EmptyStateCard(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Failed to load dashboard',
+                        message: '${snapshot.error}',
+                      )
+                    else ...[
+                      GridView.count(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 1.0,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: [
+                          _DashboardStatCard(
+                            icon: Icons.inventory_2_outlined,
+                            iconTint: AppColors.primary,
+                            iconBg: AppColors.primaryTint,
+                            title: 'Total Deliveries',
+                            value:
+                                '${dashboard.analytics.totalDeliveriesToday}',
+                            subLabel:
+                                '${dashboard.analytics.completedOrders} completed',
+                            subLabelColor: AppColors.teal,
+                          ),
+                          _DashboardStatCard(
+                            icon: Icons.grid_view_rounded,
+                            iconTint: AppColors.amber,
+                            iconBg: AppColors.amberTint,
+                            title: 'Active Batches',
+                            value: '${dashboard.analytics.activeBatches}',
+                            subLabel: '$unassignedCount unassigned',
+                            subLabelColor: AppColors.primary,
+                          ),
+                          _DashboardStatCard(
+                            icon: Icons.local_shipping_outlined,
+                            iconTint: AppColors.teal,
+                            iconBg: AppColors.tealTint,
+                            title: 'Available Riders',
+                            value: '${dashboard.analytics.availableRiders}',
+                            subLabel:
+                                '${dashboard.analytics.inTransitOrders} on route',
+                          ),
+                          _DashboardStatCard(
+                            icon: Icons.analytics_outlined,
+                            iconTint: AppColors.textTertiary,
+                            iconBg: AppColors.surfaceAlt,
+                            title: 'Pending Bookings',
+                            value: '${dashboard.analytics.pendingBookings}',
+                            subLabel: 'Not yet batched',
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 18),
-                      if (snapshot.connectionState == ConnectionState.waiting)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 32),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (snapshot.hasError)
-                        EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Failed to load dashboard',
-                          message: '${snapshot.error}',
-                        )
-                      else ...[
-                        GridView.count(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 1.0,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          children: [
-                            _DashboardStatCard(
-                              icon: Icons.inventory_2_outlined,
-                              iconTint: AppColors.primary,
-                              iconBg: AppColors.primaryTint,
-                              title: 'Total Deliveries',
-                              value:
-                                  '${dashboard.analytics.totalDeliveriesToday}',
-                              subLabel:
-                                  '${dashboard.analytics.completedOrders} completed',
-                              subLabelColor: AppColors.teal,
+                      Text(
+                        'Quick Actions',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TestKeys.semantics(
+                          TestKeys.adminGenerateBatches,
+                          ElevatedButton.icon(
+                            key: TestKeys.adminGenerateBatches,
+                            onPressed: _isGenerating ? null : _generateBatches,
+                            icon: const Icon(Icons.grid_view_rounded),
+                            label: Text(
+                              _isGenerating
+                                  ? 'Generating...'
+                                  : 'Generate Batches Now',
                             ),
-                            _DashboardStatCard(
-                              icon: Icons.grid_view_rounded,
-                              iconTint: AppColors.amber,
-                              iconBg: AppColors.amberTint,
-                              title: 'Active Batches',
-                              value: '${dashboard.analytics.activeBatches}',
-                              subLabel: '$unassignedCount unassigned',
-                              subLabelColor: AppColors.primary,
-                            ),
-                            _DashboardStatCard(
-                              icon: Icons.local_shipping_outlined,
-                              iconTint: AppColors.teal,
-                              iconBg: AppColors.tealTint,
-                              title: 'Available Riders',
-                              value: '${dashboard.analytics.availableRiders}',
-                              subLabel:
-                                  '${dashboard.analytics.inTransitOrders} on route',
-                            ),
-                            _DashboardStatCard(
-                              icon: Icons.analytics_outlined,
-                              iconTint: AppColors.textTertiary,
-                              iconBg: AppColors.surfaceAlt,
-                              title: 'Pending Bookings',
-                              value: '${dashboard.analytics.pendingBookings}',
-                              subLabel: 'Not yet batched',
-                            ),
-                          ],
+                          ),
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.go('/admin/orders'),
+                          icon: const Icon(Icons.inventory_2_outlined),
+                          label: const Text('View All Orders'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _generateInviteLink,
+                          icon: const Icon(Icons.person_add_alt_1_rounded),
+                          label: const Text('Generate Invite Link'),
+                        ),
+                      ),
+                      if (dashboard.pendingMembers.isNotEmpty) ...[
                         const SizedBox(height: 18),
                         Text(
-                          'Quick Actions',
+                          'Pending Verifications',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: TestKeys.semantics(
-                            TestKeys.adminGenerateBatches,
-                            ElevatedButton.icon(
-                              key: TestKeys.adminGenerateBatches,
-                              onPressed: _isGenerating
-                                  ? null
-                                  : _generateBatches,
-                              icon: const Icon(Icons.grid_view_rounded),
-                              label: Text(
-                                _isGenerating
-                                    ? 'Generating...'
-                                    : 'Generate Batches Now',
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: () => context.push('/admin/orders'),
-                            icon: const Icon(Icons.inventory_2_outlined),
-                            label: const Text('View All Orders'),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: _generateInviteLink,
-                            icon: const Icon(Icons.person_add_alt_1_rounded),
-                            label: const Text('Generate Invite Link'),
-                          ),
-                        ),
-                        if (dashboard.pendingMembers.isNotEmpty) ...[
-                          const SizedBox(height: 18),
-                          Text(
-                            'Pending Verifications',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 12),
-                          ...dashboard.pendingMembers
-                              .take(3)
-                              .map(
-                                (member) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: SurfaceCard(
-                                    child: Row(
-                                      children: [
-                                        CircleAvatar(
-                                          backgroundColor:
-                                              AppColors.primaryTint,
-                                          foregroundColor: AppColors.primary,
-                                          child: Text(
-                                            _initials(member.fullName),
-                                          ),
+                        ...dashboard.pendingMembers
+                            .take(3)
+                            .map(
+                              (member) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: SurfaceCard(
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        backgroundColor: AppColors.primaryTint,
+                                        foregroundColor: AppColors.primary,
+                                        child: Text(_initials(member.fullName)),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              member.fullName,
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.titleMedium,
+                                            ),
+                                            Text(
+                                              member.email,
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodySmall,
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                member.fullName,
-                                                style: Theme.of(
-                                                  context,
-                                                ).textTheme.titleMedium,
-                                              ),
-                                              Text(
-                                                member.email,
-                                                style: Theme.of(
-                                                  context,
-                                                ).textTheme.bodySmall,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        TestKeys.semantics(
-                                          TestKeys.adminPendingApprove(
+                                      ),
+                                      TestKeys.semantics(
+                                        TestKeys.adminPendingApprove(member.id),
+                                        TextButton(
+                                          key: TestKeys.adminPendingApprove(
                                             member.id,
                                           ),
-                                          TextButton(
-                                            key: TestKeys.adminPendingApprove(
-                                              member.id,
-                                            ),
-                                            onPressed: () =>
-                                                _approveMember(member),
-                                            child: const Text('Approve'),
-                                          ),
+                                          onPressed: () =>
+                                              _approveMember(member),
+                                          child: const Text('Approve'),
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                        ],
+                            ),
                       ],
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

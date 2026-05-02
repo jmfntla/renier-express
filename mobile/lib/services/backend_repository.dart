@@ -151,7 +151,7 @@ class BackendRepository {
     String accessToken,
     String bookingId, {
     bool forceRefresh = false,
-  ) {
+  }) {
     return _readThroughCache(
       'booking.detail:$bookingId',
       forceRefresh: forceRefresh,

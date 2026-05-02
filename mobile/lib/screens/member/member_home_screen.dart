@@ -52,10 +52,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
         .memberBookings(token, forceRefresh: forceRefresh);
   }
 
-  Future<void> _refresh({
-    bool silent = false,
-    bool forceRefresh = true,
-  }) async {
+  Future<void> _refresh({bool silent = false, bool forceRefresh = true}) async {
     final future = _loadBookings(forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
@@ -123,149 +120,158 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
             padding: EdgeInsets.zero,
             children: [
               DashboardBrandBar(
-                trailing: NotificationBellButton(
-                  onPressed: _openNotifications,
-                ),
+                trailing: NotificationBellButton(onPressed: _openNotifications),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                      Text(
-                        'Good afternoon, $firstName',
-                        style: Theme.of(context).textTheme.headlineSmall,
+                    Text(
+                      'Good afternoon, $firstName',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'What would you like to send today?',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textSecondary,
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'What would you like to send today?',
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      TestKeys.semantics(
-                        TestKeys.memberHomeBookDelivery,
-                        InkWell(
-                          key: TestKeys.memberHomeBookDelivery,
-                          onTap: _openNewBooking,
-                          borderRadius: BorderRadius.circular(18),
-                          child: Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 58,
-                                  height: 58,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Icon(
-                                    Icons.inventory_2_outlined,
-                                    color: Colors.white,
-                                    size: 28,
-                                  ),
+                    ),
+                    const SizedBox(height: 20),
+                    TestKeys.semantics(
+                      TestKeys.memberHomeBookDelivery,
+                      InkWell(
+                        key: TestKeys.memberHomeBookDelivery,
+                        onTap: _openNewBooking,
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 58,
+                                height: 58,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                const SizedBox(width: 16),
-                                const Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Book a Delivery',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      SizedBox(height: 4),
-                                      Text(
-                                        'Send your collectibles anywhere in Metro Manila and beyond',
-                                        style: TextStyle(
-                                          color: Color(0xFFFBEDEE),
-                                          height: 1.35,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                child: const Icon(
+                                  Icons.inventory_2_outlined,
+                                  color: Colors.white,
+                                  size: 28,
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 16),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Book a Delivery',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    SizedBox(height: 4),
+                                    Text(
+                                      'Send your collectibles anywhere in Metro Manila and beyond',
+                                      style: TextStyle(
+                                        color: Color(0xFFFBEDEE),
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      _SectionTitle(
-                        title: 'Active Orders (${activeBookings.length})',
-                        actionLabel: 'View All',
-                        onActionTap: () => context.go('/member/orders'),
-                      ),
-                      const SizedBox(height: 12),
-                      if (snapshot.connectionState == ConnectionState.waiting)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (snapshot.hasError)
-                        EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Failed to load bookings',
-                          message: '${snapshot.error}',
-                        )
-                      else if (activeBookings.isEmpty)
+                    ),
+                    const SizedBox(height: 22),
+                    _SectionTitle(
+                      title: 'Active Orders (${activeBookings.length})',
+                      titleKey: TestKeys.memberHomeActiveSection,
+                      actionLabel: 'View All',
+                      actionKey: TestKeys.memberHomeViewAllActive,
+                      onActionTap: () => context.go('/member/orders'),
+                    ),
+                    const SizedBox(height: 12),
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (snapshot.hasError)
+                      EmptyStateCard(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Failed to load bookings',
+                        message: '${snapshot.error}',
+                      )
+                    else if (activeBookings.isEmpty)
+                      TestKeys.semantics(
+                        TestKeys.memberHomeEmptyActive,
                         const EmptyStateCard(
+                          key: TestKeys.memberHomeEmptyActive,
                           icon: Icons.inventory_2_outlined,
                           title: 'No active orders',
                           message:
                               'Track cards will appear here once bookings are moving.',
-                        )
-                      else
-                        ...activeBookings.map(
-                          (booking) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _MemberOrderCard(
-                              booking: booking,
-                              showTrack: true,
-                              onTrack: () => _openBookingDetail(booking.id),
-                              onTap: () => _openBookingDetail(booking.id),
-                            ),
+                        ),
+                      )
+                    else
+                      ...activeBookings.map(
+                        (booking) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _MemberOrderCard(
+                            booking: booking,
+                            showTrack: true,
+                            onTrack: () => _openBookingDetail(booking.id),
+                            onTap: () => _openBookingDetail(booking.id),
                           ),
                         ),
-                      const SizedBox(height: 18),
-                      _SectionTitle(
-                        title: 'Recent Orders',
-                        actionLabel: 'View All',
-                        onActionTap: () => context.go('/member/orders'),
                       ),
-                      const SizedBox(height: 12),
-                      if (recentBookings.isEmpty)
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 340),
-                            child: const EmptyStateCard(
+                    const SizedBox(height: 18),
+                    _SectionTitle(
+                      title: 'Recent Orders',
+                      titleKey: TestKeys.memberHomeRecentSection,
+                      actionLabel: 'View All',
+                      actionKey: TestKeys.memberHomeViewAllRecent,
+                      onActionTap: () => context.go('/member/orders'),
+                    ),
+                    const SizedBox(height: 12),
+                    if (recentBookings.isEmpty)
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 340),
+                          child: TestKeys.semantics(
+                            TestKeys.memberHomeEmptyRecent,
+                            const EmptyStateCard(
+                              key: TestKeys.memberHomeEmptyRecent,
                               icon: Icons.history_rounded,
                               title: 'No recent orders',
                               message: 'Delivered bookings will show up here.',
                             ),
                           ),
-                        )
-                      else
-                        ...recentBookings.map(
-                          (booking) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _MemberOrderCard(
-                              booking: booking,
-                              onTap: () => _openBookingDetail(booking.id),
-                            ),
+                        ),
+                      )
+                    else
+                      ...recentBookings.map(
+                        (booking) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _MemberOrderCard(
+                            booking: booking,
+                            onTap: () => _openBookingDetail(booking.id),
                           ),
                         ),
+                      ),
                   ],
                 ),
               ),
@@ -287,29 +293,48 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({
     required this.title,
+    this.titleKey,
     this.actionLabel,
+    this.actionKey,
     this.onActionTap,
   });
 
   final String title;
+  final Key? titleKey;
   final String? actionLabel;
+  final Key? actionKey;
   final VoidCallback? onActionTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
-        if (actionLabel != null && onActionTap != null)
-          TextButton(
-            onPressed: onActionTap,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              padding: EdgeInsets.zero,
+    final resolvedTitleKey = titleKey ?? ValueKey('member.section.$title');
+
+    return TestKeys.semantics(
+      resolvedTitleKey,
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              key: resolvedTitleKey,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            child: Text(actionLabel!),
           ),
-      ],
+          if (actionLabel != null && onActionTap != null)
+            TestKeys.semantics(
+              actionKey ?? ValueKey('member.section.action.$title'),
+              TextButton(
+                key: actionKey,
+                onPressed: onActionTap,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: EdgeInsets.zero,
+                ),
+                child: Text(actionLabel!),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -337,87 +362,96 @@ class _MemberOrderCard extends StatelessWidget {
         ? booking.deliveryDate
         : DateFormat('MMM d').format(date);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: SurfaceCard(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    booking.referenceCode,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(letterSpacing: 0.4),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    booking.recipientName,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  if (!showTrack)
+    return TestKeys.semantics(
+      TestKeys.memberHomeOrderItem(booking.id),
+      InkWell(
+        key: TestKeys.memberHomeOrderItem(booking.id),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: SurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      dateLabel,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: chipBg,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        formatStatusLabel(booking.status),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: chipFg,
-                          fontWeight: FontWeight.w600,
+                      booking.referenceCode,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(letterSpacing: 0.4),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      booking.recipientName,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    if (!showTrack)
+                      Text(
+                        dateLabel,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: chipBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          formatStatusLabel(booking.status),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: chipFg,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
                       ),
+                  ],
+                ),
+              ),
+              if (showTrack)
+                TestKeys.semantics(
+                  TestKeys.memberHomeTrackOrder(booking.id),
+                  TextButton(
+                    key: TestKeys.memberHomeTrackOrder(booking.id),
+                    onPressed: onTrack,
+                    style: TextButton.styleFrom(
+                      backgroundColor: AppColors.tealTint,
+                      foregroundColor: AppColors.teal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 8,
+                      ),
                     ),
-                ],
-              ),
-            ),
-            if (showTrack)
-              TextButton(
-                onPressed: onTrack,
-                style: TextButton.styleFrom(
-                  backgroundColor: AppColors.tealTint,
-                  foregroundColor: AppColors.teal,
+                    child: const Text('Track'),
+                  ),
+                )
+              else
+                Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 8,
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: chipBg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    formatStatusLabel(booking.status),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: chipFg,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-                child: const Text('Track'),
-              )
-            else
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: chipBg,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  formatStatusLabel(booking.status),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: chipFg,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

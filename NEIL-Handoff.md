@@ -103,10 +103,102 @@ Files:
 8. Session user model updated for profile metadata
 
 - Added `createdAt` to the frontend `SessionUser` model so profile can show a `Member since ...` line when backend data includes it
+- Added optional `contactNumber` to `SessionUser` so rider/admin profile UIs can render account contact info when provided by backend auth/profile payloads
 
 Files:
 
 - `mobile/lib/models/app_models.dart`
+
+9. Admin bottom navigation made persistent across the main admin tabs
+
+- Reworked admin routing to use a shared shell for:
+  - `Home`
+  - `Manage`
+  - `Alerts`
+  - `Settings`
+- Admin notifications now live inside the same persistent admin shell
+- Admin home and admin manage screens no longer each own their own bottom nav
+
+Files:
+
+- `mobile/lib/app.dart`
+- `mobile/lib/screens/admin/admin_shell_screen.dart`
+- `mobile/lib/screens/admin/admin_home_screen.dart`
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
+- `mobile/lib/screens/common/notifications_screen.dart`
+
+10. Added admin settings/profile page
+
+- Created the admin settings tab based on:
+  - `Context Files/screenshots/Admin/admin-16-settings.png`
+- Included:
+  - admin identity card
+  - `Open Analytics Dashboard` CTA
+  - batch configuration section
+  - business configuration section
+  - notifications section
+  - data/export section
+  - account section
+  - logout button
+- Current settings rows are placeholders for now and show a snackbar instead of opening separate pages:
+  - Cutoff Time
+  - Manual Capacity Override
+  - Delivery Fee
+  - Push Preferences
+  - Export All Data
+  - Change Email
+  - Change Password
+
+Files:
+
+- `mobile/lib/screens/admin/admin_profile_screen.dart`
+- `mobile/lib/config/test_keys.dart`
+
+11. Rider bottom navigation made persistent across the main rider tabs
+
+- Reworked rider routing to use a shared shell for:
+  - `Batches`
+  - `History`
+  - `Alerts`
+  - `Profile`
+- Rider notifications now live inside the same persistent rider shell
+- Rider home and rider delivery history screens no longer each own their own bottom nav
+- Rider route / execution / POD flows remain outside the shell as task/detail screens
+
+Files:
+
+- `mobile/lib/app.dart`
+- `mobile/lib/screens/rider/rider_shell_screen.dart`
+- `mobile/lib/screens/rider/rider_home_screen.dart`
+- `mobile/lib/screens/rider/rider_delivery_history_screen.dart`
+- `mobile/lib/screens/common/notifications_screen.dart`
+
+12. Added rider profile page
+
+- Created the rider profile tab based on:
+  - `Context Files/screenshots/Rider/rider-08-profile.png`
+- Included:
+  - edit affordance
+  - rider initials avatar
+  - name / contact / email block
+  - coverage-zone summary chips
+  - rider-since label
+  - total deliveries and this-month stats
+  - account/settings rows
+  - logout button
+- Current settings rows are placeholders for now and show a snackbar instead of opening separate pages:
+  - Edit Profile
+  - Change Email
+  - Change Password
+  - Help & Support
+- `Push Notifications` routes to rider notifications
+- Coverage zones are derived from rider delivery history data when available, with a sensible fallback when not
+
+Files:
+
+- `mobile/lib/screens/rider/rider_profile_screen.dart`
+- `mobile/lib/models/app_models.dart`
+- `mobile/lib/config/test_keys.dart`
 
 ## Screenshot References Used
 
@@ -114,10 +206,35 @@ Files:
 - `Context Files/screenshots/Member/member-11-order-history.png`
 - `Context Files/screenshots/Member/member-12-profile.png`
 - `Context Files/screenshots/Member/member-13-notifications.png`
+- `Context Files/screenshots/Admin/admin-16-settings.png`
+- `Context Files/screenshots/Admin/admin-17-notifications.png`
+- `Context Files/screenshots/Rider/rider-06-delivery-history.png`
+- `Context Files/screenshots/Rider/rider-07-notifications.png`
+- `Context Files/screenshots/Rider/rider-08-profile.png`
 
-## E2E / Naming Read-Only Notes
+## E2E / Naming Updates
 
-No E2E identifiers were edited during the naming review. Current flow hooks are still primarily driven by `ValueKey` + Semantics identifiers defined in:
+The initial naming review was read-only, but the later E2E guideline pass did add and centralize member-screen test identifiers to better match the Maestro workflow.
+
+What was updated:
+
+- Added central member test keys in:
+  - `mobile/lib/config/test_keys.dart`
+- Kept existing IDs used by current flows intact
+- Added dual-key coverage (`ValueKey` + `TestKeys.semantics`) for member screens we changed earlier, including:
+  - member home section headers and `View All` actions
+  - member home order cards and `Track` buttons
+  - member home empty states
+  - member orders header and refresh action
+  - all member order filter chips via centralized keys
+  - member orders empty state
+  - member notifications header and empty state
+  - member profile header
+  - all member profile settings rows
+  - member profile logout button
+- Added central keys for new admin/rider profile actions and headers used in the new persistent-shell/profile work
+
+Current flow hooks are still primarily driven by `ValueKey` + Semantics identifiers defined in:
 
 - `mobile/lib/config/test_keys.dart`
 
@@ -151,4 +268,8 @@ Current E2E mismatch found during read-only inspection:
 
 - `flutter analyze` was run on the touched member files after the member navigation/profile/notifications work
 - `flutter analyze` was run again after the recent layout fixes
+- `dart format` was run on the member E2E-hook updates
+- `flutter analyze` was run after the admin/rider shell + profile work
+- `flutter test` passed after updating the widget test harness for shell-hosted tab screens
+- `flutter build apk --debug` passed after the admin/rider shell + profile work
 

@@ -72,11 +72,19 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              CenteredTitleBar(
-                title: 'Order History',
-                trailing: IconButton(
-                  onPressed: _refresh,
-                  icon: const Icon(Icons.search_rounded, size: 20),
+              TestKeys.semantics(
+                TestKeys.memberOrdersHeader,
+                CenteredTitleBar(
+                  key: TestKeys.memberOrdersHeader,
+                  title: 'Order History',
+                  trailing: TestKeys.semantics(
+                    TestKeys.memberOrdersRefresh,
+                    IconButton(
+                      key: TestKeys.memberOrdersRefresh,
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.search_rounded, size: 20),
+                    ),
+                  ),
                 ),
               ),
               Padding(
@@ -84,40 +92,44 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                      _FilterRow(
-                        selected: _filter,
-                        onSelected: (value) => setState(() => _filter = value),
-                      ),
-                      const SizedBox(height: 18),
-                      if (snapshot.connectionState == ConnectionState.waiting)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (snapshot.hasError)
-                        EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load orders',
-                          message: '${snapshot.error}',
-                        )
-                      else if (orders.isEmpty)
+                    _FilterRow(
+                      selected: _filter,
+                      onSelected: (value) => setState(() => _filter = value),
+                    ),
+                    const SizedBox(height: 18),
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (snapshot.hasError)
+                      EmptyStateCard(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Unable to load orders',
+                        message: '${snapshot.error}',
+                      )
+                    else if (orders.isEmpty)
+                      TestKeys.semantics(
+                        TestKeys.memberOrdersEmpty,
                         const EmptyStateCard(
+                          key: TestKeys.memberOrdersEmpty,
                           icon: Icons.inventory_2_outlined,
                           title: 'No orders found',
                           message:
                               'Bookings that match this filter appear here.',
-                        )
-                      else
-                        ...orders.map(
-                          (order) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _OrderHistoryCard(
-                              order: order,
-                              onTap: () =>
-                                  context.push('/member/bookings/${order.id}'),
-                            ),
+                        ),
+                      )
+                    else
+                      ...orders.map(
+                        (order) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _OrderHistoryCard(
+                            order: order,
+                            onTap: () =>
+                                context.push('/member/bookings/${order.id}'),
                           ),
                         ),
+                      ),
                   ],
                 ),
               ),
@@ -154,10 +166,10 @@ class _FilterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = [
-      ('all', 'All', 2),
-      ('active', 'Active', 3),
-      ('delivered', 'Delivered', 4),
-      ('cancelled', 'Cancelled', 4),
+      ('all', 'All', 2, TestKeys.memberOrdersFilterAll),
+      ('active', 'Active', 3, TestKeys.memberOrdersFilterActive),
+      ('delivered', 'Delivered', 4, TestKeys.memberOrdersFilterDelivered),
+      ('cancelled', 'Cancelled', 4, TestKeys.memberOrdersFilterCancelled),
     ];
 
     return Row(
@@ -166,15 +178,9 @@ class _FilterRow extends StatelessWidget {
           Expanded(
             flex: items[index].$3,
             child: TestKeys.semantics(
-              switch (items[index].$1) {
-                'delivered' => TestKeys.memberOrdersFilterDelivered,
-                _ => ValueKey('member.orders.filter.${items[index].$1}'),
-              },
+              items[index].$4,
               ChoiceChip(
-                key: switch (items[index].$1) {
-                  'delivered' => TestKeys.memberOrdersFilterDelivered,
-                  _ => ValueKey('member.orders.filter.${items[index].$1}'),
-                },
+                key: items[index].$4,
                 label: SizedBox(
                   width: double.infinity,
                   child: Text(
@@ -182,13 +188,16 @@ class _FilterRow extends StatelessWidget {
                     maxLines: 1,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 labelPadding: EdgeInsets.zero,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
                 selected: selected == items[index].$1,
@@ -282,10 +291,7 @@ class _OrderHistoryCard extends StatelessWidget {
                     color: AppColors.textTertiary,
                   ),
                   const SizedBox(width: 7),
-                  Text(
-                    dateLabel,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  Text(dateLabel, style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
               if (!delivered && !cancelled) ...[

@@ -59,7 +59,9 @@ class _MemberNotificationsScreenState
     if (token == null || token.isEmpty) {
       return;
     }
-    await ref.read(backendRepositoryProvider).markNotificationRead(token, item.id);
+    await ref
+        .read(backendRepositoryProvider)
+        .markNotificationRead(token, item.id);
     await _refresh();
   }
 
@@ -98,9 +100,13 @@ class _MemberNotificationsScreenState
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              _NotificationsHeader(
-                showMarkAllRead: notifications.any((item) => !item.isRead),
-                onMarkAllRead: _markAllRead,
+              TestKeys.semantics(
+                TestKeys.memberNotificationsHeader,
+                _NotificationsHeader(
+                  key: TestKeys.memberNotificationsHeader,
+                  showMarkAllRead: notifications.any((item) => !item.isRead),
+                  onMarkAllRead: _markAllRead,
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
@@ -119,18 +125,23 @@ class _MemberNotificationsScreenState
                         message: '${snapshot.error}',
                       )
                     else if (notifications.isEmpty)
-                      const EmptyStateCard(
-                        icon: Icons.notifications_none_rounded,
-                        title: 'No notifications yet',
-                        message:
-                            'Booking and delivery updates will appear here once activity starts.',
+                      TestKeys.semantics(
+                        TestKeys.memberNotificationsEmpty,
+                        const EmptyStateCard(
+                          key: TestKeys.memberNotificationsEmpty,
+                          icon: Icons.notifications_none_rounded,
+                          title: 'No notifications yet',
+                          message:
+                              'Booking and delivery updates will appear here once activity starts.',
+                        ),
                       )
                     else
                       ...sections.expand(
                         (section) => [
                           Text(
                             section.label,
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
                                   color: AppColors.textSecondary,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -198,6 +209,7 @@ class _NotificationsHeader extends StatelessWidget {
   const _NotificationsHeader({
     required this.showMarkAllRead,
     required this.onMarkAllRead,
+    super.key,
   });
 
   final bool showMarkAllRead;
@@ -219,9 +231,9 @@ class _NotificationsHeader extends StatelessWidget {
             child: Text(
               'Notifications',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           SizedBox(
@@ -308,9 +320,8 @@ class _NotificationCard extends StatelessWidget {
                         const SizedBox(width: 12),
                         Text(
                           _formatTimestamp(item.createdAt),
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: AppColors.textTertiary,
-                              ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textTertiary),
                         ),
                       ],
                     ),
@@ -318,9 +329,9 @@ class _NotificationCard extends StatelessWidget {
                     Text(
                       item.body,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textSecondary,
-                            height: 1.35,
-                          ),
+                        color: AppColors.textSecondary,
+                        height: 1.35,
+                      ),
                     ),
                   ],
                 ),
