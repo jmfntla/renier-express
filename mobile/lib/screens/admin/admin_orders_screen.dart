@@ -44,7 +44,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     _manageFuture = _load();
   }
 
-  Future<_AdminManageData> _load() async {
+  Future<_AdminManageData> _load({bool forceRefresh = false}) async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.error('You need to sign in again.');
@@ -54,10 +54,10 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final batchDate = _batchDateQueryValue();
 
     final results = await Future.wait([
-      repository.adminBookings(token),
-      repository.adminMembers(token),
-      repository.adminRiders(token),
-      repository.batches(token, date: batchDate),
+      repository.adminBookings(token, forceRefresh: forceRefresh),
+      repository.adminMembers(token, forceRefresh: forceRefresh),
+      repository.adminRiders(token, forceRefresh: forceRefresh),
+      repository.batches(token, date: batchDate, forceRefresh: forceRefresh),
     ]);
 
     return _AdminManageData(
@@ -69,7 +69,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   }
 
   Future<void> _refresh() async {
-    final future = _load();
+    final future = _load(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -155,10 +155,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => _BatchRiderAssignmentSheet(
-        batch: batch,
-        riders: availableRiders,
-      ),
+      builder: (context) =>
+          _BatchRiderAssignmentSheet(batch: batch, riders: availableRiders),
     );
     if (selectedRider == null || !mounted) {
       return;
@@ -181,9 +179,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
           );
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            'Assigned ${selectedRider.fullName} to ${batch.id}.',
-          ),
+          content: Text('Assigned ${selectedRider.fullName} to ${batch.id}.'),
         ),
       );
       await _refresh();
@@ -231,11 +227,13 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       return;
     }
 
-    await ref.read(backendRepositoryProvider).rejectMember(
-      token,
-      member.id,
-      rejectionReason: 'Registration needs revision before approval.',
-    );
+    await ref
+        .read(backendRepositoryProvider)
+        .rejectMember(
+          token,
+          member.id,
+          rejectionReason: 'Registration needs revision before approval.',
+        );
     messenger.showSnackBar(
       SnackBar(content: Text('${member.fullName} rejected')),
     );
@@ -260,11 +258,13 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       return;
     }
 
-    await ref.read(backendRepositoryProvider).suspendMember(
-      token,
-      member.id,
-      reason: 'This account has been suspended by an admin.',
-    );
+    await ref
+        .read(backendRepositoryProvider)
+        .suspendMember(
+          token,
+          member.id,
+          reason: 'This account has been suspended by an admin.',
+        );
     messenger.showSnackBar(
       SnackBar(content: Text('${member.fullName} suspended')),
     );
@@ -278,141 +278,110 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       return;
     }
 
-    await ref.read(backendRepositoryProvider).reactivateMember(token, member.id);
+    await ref
+        .read(backendRepositoryProvider)
+        .reactivateMember(token, member.id);
     messenger.showSnackBar(
       SnackBar(content: Text('${member.fullName} reactivated')),
     );
     await _refresh();
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showAppConfirmationDialog(
-      context: context,
-      title: 'Sign out',
-      message: 'Do you want to sign out of the admin app?',
-      confirmLabel: 'Sign Out',
-      destructive: true,
-    );
-
-    if (confirmed && mounted) {
-      ref.read(sessionProvider.notifier).logout();
-    }
-  }
-
-  void _openNotifications() {
-    context.push('/admin/notifications');
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
 
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: 1,
-        items: const [
-          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-          AppNavItem(icon: Icons.grid_view_rounded, label: 'Manage'),
-          AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
-          AppNavItem(icon: Icons.tune_rounded, label: 'Settings'),
-        ],
-        onTap: (index) {
-          if (index == 0) {
-            context.go('/admin');
-          } else if (index == 2) {
-            _openNotifications();
-          } else if (index == 3) {
-            _logout();
-          }
-        },
-      ),
-      floatingActionButton: _selectedTab == _AdminManageTab.batches
-          ? TestKeys.semantics(
-              TestKeys.adminGenerateBatches,
-              FloatingActionButton(
-                key: TestKeys.adminGenerateBatches,
-                onPressed: _isGenerating ? null : _generateBatches,
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                child: _isGenerating
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white,
-                          ),
-                        ),
-                      )
-                    : const Icon(Icons.add_rounded),
+    return FutureBuilder<_AdminManageData>(
+      future: _manageFuture,
+      builder: (context, snapshot) {
+        final data = snapshot.data ?? _AdminManageData.empty();
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          floatingActionButton: _selectedTab == _AdminManageTab.batches
+              ? TestKeys.semantics(
+                  TestKeys.adminGenerateBatches,
+                  FloatingActionButton(
+                    key: TestKeys.adminGenerateBatches,
+                    onPressed: _isGenerating ? null : _generateBatches,
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    child: _isGenerating
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : const Icon(Icons.add_rounded),
+                  ),
+                )
+              : null,
+          body: SafeArea(
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [
+                  CenteredTitleBar(
+                    title: _titleForTab(_selectedTab),
+                    leading: IconButton(
+                      onPressed: () => context.go('/admin'),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                    ),
+                    trailing: IconButton(
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                    ),
+                  ),
+                  _ManageTabBar(
+                    selected: _selectedTab,
+                    onSelected: (tab) => setState(() => _selectedTab = tab),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                    child: snapshot.connectionState == ConnectionState.waiting
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 56),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : snapshot.hasError
+                        ? EmptyStateCard(
+                            icon: Icons.error_outline_rounded,
+                            title: 'Unable to load management data',
+                            message: '${snapshot.error}',
+                          )
+                        : _buildTabContent(data),
+                  ),
+                ],
               ),
-            )
-          : null,
-      child: FutureBuilder<_AdminManageData>(
-        future: _manageFuture,
-        builder: (context, snapshot) {
-          final data = snapshot.data ?? _AdminManageData.empty();
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: _titleForTab(_selectedTab),
-                  leading: IconButton(
-                    onPressed: () => context.go('/admin'),
-                    icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                  ),
-                  trailing: IconButton(
-                    onPressed: _refresh,
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
-                  ),
-                ),
-                _ManageTabBar(
-                  selected: _selectedTab,
-                  onSelected: (tab) => setState(() => _selectedTab = tab),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  child: snapshot.connectionState == ConnectionState.waiting
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 56),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      : snapshot.hasError
-                      ? EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load management data',
-                          message: '${snapshot.error}',
-                        )
-                      : _buildTabContent(data),
-                ),
-              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -1128,9 +1097,7 @@ class _BatchManagementCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       batch.id,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleMedium?.copyWith(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1148,18 +1115,15 @@ class _BatchManagementCard extends StatelessWidget {
                   children: [
                     TextSpan(
                       text: '${batch.stopCount}',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.headlineMedium?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w800,
+                          ),
                     ),
                     TextSpan(
                       text: ' deliveries',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleMedium?.copyWith(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -1227,10 +1191,7 @@ class _BatchManagementCard extends StatelessWidget {
 }
 
 class _BatchRiderAssignmentSheet extends StatelessWidget {
-  const _BatchRiderAssignmentSheet({
-    required this.batch,
-    required this.riders,
-  });
+  const _BatchRiderAssignmentSheet({required this.batch, required this.riders});
 
   final BatchSummary batch;
   final List<AdminRiderSummary> riders;
@@ -1251,16 +1212,17 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Choose the rider who should handle this batch. Confirming the assignment will also mark the batch ready for route work.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             if (riders.isEmpty)
               const EmptyStateCard(
                 icon: Icons.electric_moped_outlined,
                 title: 'No riders available',
-                message: 'Riders will appear here once their profiles are ready.',
+                message:
+                    'Riders will appear here once their profiles are ready.',
               )
             else
               Flexible(

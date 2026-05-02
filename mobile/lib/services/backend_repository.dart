@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../models/app_models.dart';
 import 'api_client.dart';
 
@@ -5,6 +7,47 @@ class BackendRepository {
   BackendRepository(this._apiClient);
 
   final ApiClient _apiClient;
+  final Map<String, _CacheEntry<dynamic>> _responseCache = {};
+  final Map<String, Future<dynamic>> _inflightRequests = {};
+
+  static const Duration _defaultCacheTtl = Duration(seconds: 45);
+
+  void clearCache() {
+    _responseCache.clear();
+    _inflightRequests.clear();
+  }
+
+  Future<void> preloadMemberPrimaryData(String accessToken) async {
+    await Future.wait([
+      _swallowErrors(memberBookings(accessToken)),
+      _swallowErrors(notifications(accessToken)),
+    ]);
+  }
+
+  Future<void> preloadAdminPrimaryData(String accessToken) async {
+    final today = _dateKey(DateTime.now());
+    final tomorrow = _dateKey(DateTime.now().add(const Duration(days: 1)));
+
+    await Future.wait([
+      _swallowErrors(pendingMembers(accessToken)),
+      _swallowErrors(adminBookings(accessToken)),
+      _swallowErrors(adminMembers(accessToken)),
+      _swallowErrors(adminRiders(accessToken)),
+      _swallowErrors(batches(accessToken, date: today)),
+      _swallowErrors(batches(accessToken, date: tomorrow)),
+      _swallowErrors(adminDashboard(accessToken)),
+      _swallowErrors(notifications(accessToken)),
+    ]);
+  }
+
+  Future<void> preloadRiderPrimaryData(String accessToken) async {
+    await Future.wait([
+      _swallowErrors(riderTodayRoute(accessToken)),
+      _swallowErrors(riderDeliveries(accessToken)),
+      _swallowErrors(riderEarnings(accessToken)),
+      _swallowErrors(notifications(accessToken)),
+    ]);
+  }
 
   Future<SessionUser> login(String email, String password) async {
     final response =
@@ -66,35 +109,60 @@ class BackendRepository {
     );
   }
 
-  Future<List<BookingSummary>> memberBookings(String accessToken) async {
-    final response =
-        await _apiClient.get('/bookings', accessToken: accessToken)
-            as List<dynamic>;
+  Future<List<BookingSummary>> memberBookings(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'member.bookings',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/bookings', accessToken: accessToken)
+                as List<dynamic>;
 
-    return response
-        .map((item) => BookingSummary.fromJson(item as Map<String, dynamic>))
-        .toList();
+        return response
+            .map((item) => BookingSummary.fromJson(item as Map<String, dynamic>))
+            .toList();
+      },
+    );
   }
 
-  Future<List<BookingSummary>> adminBookings(String accessToken) async {
-    final response =
-        await _apiClient.get('/admin/bookings', accessToken: accessToken)
-            as List<dynamic>;
+  Future<List<BookingSummary>> adminBookings(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.bookings',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/admin/bookings', accessToken: accessToken)
+                as List<dynamic>;
 
-    return response
-        .map((item) => BookingSummary.fromJson(item as Map<String, dynamic>))
-        .toList();
+        return response
+            .map((item) => BookingSummary.fromJson(item as Map<String, dynamic>))
+            .toList();
+      },
+    );
   }
 
   Future<BookingDetail> bookingDetail(
     String accessToken,
-    String bookingId,
-  ) async {
-    final response =
-        await _apiClient.get('/bookings/$bookingId', accessToken: accessToken)
-            as Map<String, dynamic>;
+    String bookingId, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'booking.detail:$bookingId',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/bookings/$bookingId', accessToken: accessToken)
+                as Map<String, dynamic>;
 
-    return BookingDetail.fromJson(response);
+        return BookingDetail.fromJson(response);
+      },
+    );
   }
 
   Future<BookingSummary> createBooking(
@@ -109,6 +177,7 @@ class BackendRepository {
             )
             as Map<String, dynamic>;
 
+    _invalidatePrefixes(_bookingDataPrefixes);
     return BookingSummary.fromJson(response);
   }
 
@@ -124,6 +193,7 @@ class BackendRepository {
             )
             as Map<String, dynamic>;
 
+    _invalidatePrefixes(_bookingDataPrefixes);
     return BookingSummary.fromJson(response['order'] as Map<String, dynamic>);
   }
 
@@ -132,28 +202,47 @@ class BackendRepository {
       '/bookings/$bookingId/cancel',
       accessToken: accessToken,
     );
+    _invalidatePrefixes(_bookingDataPrefixes);
   }
 
-  Future<List<PendingMember>> pendingMembers(String accessToken) async {
-    final response =
-        await _apiClient.get('/admin/members/pending', accessToken: accessToken)
-            as List<dynamic>;
+  Future<List<PendingMember>> pendingMembers(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.members.pending',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/admin/members/pending', accessToken: accessToken)
+                as List<dynamic>;
 
-    return response
-        .map((item) => PendingMember.fromJson(item as Map<String, dynamic>))
-        .toList();
+        return response
+            .map((item) => PendingMember.fromJson(item as Map<String, dynamic>))
+            .toList();
+      },
+    );
   }
 
-  Future<List<AdminMemberSummary>> adminMembers(String accessToken) async {
-    final response =
-        await _apiClient.get('/admin/members', accessToken: accessToken)
-            as List<dynamic>;
+  Future<List<AdminMemberSummary>> adminMembers(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.members.all',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/admin/members', accessToken: accessToken)
+                as List<dynamic>;
 
-    return response
-        .map(
-          (item) => AdminMemberSummary.fromJson(item as Map<String, dynamic>),
-        )
-        .toList();
+        return response
+            .map(
+              (item) => AdminMemberSummary.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
+      },
+    );
   }
 
   Future<void> approveMember(String accessToken, String memberId) async {
@@ -161,6 +250,7 @@ class BackendRepository {
       '/admin/members/$memberId/verify',
       accessToken: accessToken,
     );
+    _invalidatePrefixes(_adminMemberPrefixes);
   }
 
   Future<void> rejectMember(
@@ -176,6 +266,7 @@ class BackendRepository {
           'rejectionReason': rejectionReason.trim(),
       },
     );
+    _invalidatePrefixes(_adminMemberPrefixes);
   }
 
   Future<void> suspendMember(
@@ -191,6 +282,7 @@ class BackendRepository {
           'rejectionReason': reason.trim(),
       },
     );
+    _invalidatePrefixes(_adminMemberPrefixes);
   }
 
   Future<void> reactivateMember(String accessToken, String memberId) async {
@@ -198,20 +290,32 @@ class BackendRepository {
       '/admin/members/$memberId/reactivate',
       accessToken: accessToken,
     );
+    _invalidatePrefixes(_adminMemberPrefixes);
   }
 
-  Future<List<BatchSummary>> batches(String accessToken, {String? date}) async {
-    final response =
-        await _apiClient.get(
-              '/admin/batches',
-              accessToken: accessToken,
-              queryParameters: date == null ? null : {'date': date},
-            )
-            as List<dynamic>;
+  Future<List<BatchSummary>> batches(
+    String accessToken, {
+    String? date,
+    bool forceRefresh = false,
+  }) {
+    final key = 'admin.batches:${date ?? 'all'}';
+    return _readThroughCache(
+      key,
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/batches',
+                  accessToken: accessToken,
+                  queryParameters: date == null ? null : {'date': date},
+                )
+                as List<dynamic>;
 
-    return response
-        .map((item) => BatchSummary.fromJson(item as Map<String, dynamic>))
-        .toList();
+        return response
+            .map((item) => BatchSummary.fromJson(item as Map<String, dynamic>))
+            .toList();
+      },
+    );
   }
 
   Future<BatchGenerationResult> generateBatches(
@@ -226,6 +330,7 @@ class BackendRepository {
             )
             as Map<String, dynamic>;
 
+    _invalidatePrefixes(_adminBatchPrefixes);
     return BatchGenerationResult.fromJson(response);
   }
 
@@ -239,53 +344,85 @@ class BackendRepository {
       '/admin/batches/$batchId',
       accessToken: accessToken,
       data: {
-        if (assignedRiderId != null) 'assignedRiderId': assignedRiderId,
-        if (isConfirmed != null) 'isConfirmed': isConfirmed,
+        if (assignedRiderId case final riderId?) 'assignedRiderId': riderId,
+        if (isConfirmed case final confirmed?) 'isConfirmed': confirmed,
+      },
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
+  Future<List<AdminRiderSummary>> adminRiders(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.riders',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/admin/riders', accessToken: accessToken)
+                as List<dynamic>;
+
+        return response
+            .map(
+              (item) => AdminRiderSummary.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
       },
     );
   }
 
-  Future<List<AdminRiderSummary>> adminRiders(String accessToken) async {
-    final response =
-        await _apiClient.get('/admin/riders', accessToken: accessToken)
-            as List<dynamic>;
+  Future<List<RouteStop>> riderTodayRoute(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'rider.route.today',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/rider/route/today', accessToken: accessToken)
+                as List<dynamic>;
 
-    return response
-        .map((item) => AdminRiderSummary.fromJson(item as Map<String, dynamic>))
-        .toList();
+        final routeStops = <RouteStop>[];
+        for (final batch in response.cast<Map<String, dynamic>>()) {
+          final batchId = batch['id'] as String? ?? '';
+          final stops = batch['stops'] as List<dynamic>? ?? const [];
+          routeStops.addAll(
+            stops.map(
+              (item) => RouteStop.fromJson(
+                item as Map<String, dynamic>,
+                batchId: batchId,
+              ),
+            ),
+          );
+        }
+
+        routeStops.sort((a, b) => a.sequence.compareTo(b.sequence));
+        return routeStops;
+      },
+    );
   }
 
-  Future<List<RouteStop>> riderTodayRoute(String accessToken) async {
-    final response =
-        await _apiClient.get('/rider/route/today', accessToken: accessToken)
-            as List<dynamic>;
+  Future<List<NotificationItem>> notifications(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'notifications',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/notifications', accessToken: accessToken)
+                as List<dynamic>;
 
-    final routeStops = <RouteStop>[];
-    for (final batch in response.cast<Map<String, dynamic>>()) {
-      final batchId = batch['id'] as String? ?? '';
-      final stops = batch['stops'] as List<dynamic>? ?? const [];
-      routeStops.addAll(
-        stops.map(
-          (item) => RouteStop.fromJson(
-            item as Map<String, dynamic>,
-            batchId: batchId,
-          ),
-        ),
-      );
-    }
-
-    routeStops.sort((a, b) => a.sequence.compareTo(b.sequence));
-    return routeStops;
-  }
-
-  Future<List<NotificationItem>> notifications(String accessToken) async {
-    final response =
-        await _apiClient.get('/notifications', accessToken: accessToken)
-            as List<dynamic>;
-
-    return response
-        .map((item) => NotificationItem.fromJson(item as Map<String, dynamic>))
-        .toList();
+        return response
+            .map(
+              (item) => NotificationItem.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
+      },
+    );
   }
 
   Future<void> registerDeviceToken(
@@ -300,20 +437,38 @@ class BackendRepository {
     );
   }
 
-  Future<RiderEarningsSummary> riderEarnings(String accessToken) async {
-    final response =
-        await _apiClient.get('/rider/earnings', accessToken: accessToken)
-            as Map<String, dynamic>;
+  Future<RiderEarningsSummary> riderEarnings(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'rider.earnings',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/rider/earnings', accessToken: accessToken)
+                as Map<String, dynamic>;
 
-    return RiderEarningsSummary.fromJson(response);
+        return RiderEarningsSummary.fromJson(response);
+      },
+    );
   }
 
-  Future<RiderDeliveryHistory> riderDeliveries(String accessToken) async {
-    final response =
-        await _apiClient.get('/rider/deliveries', accessToken: accessToken)
-            as Map<String, dynamic>;
+  Future<RiderDeliveryHistory> riderDeliveries(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'rider.deliveries',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/rider/deliveries', accessToken: accessToken)
+                as Map<String, dynamic>;
 
-    return RiderDeliveryHistory.fromJson(response);
+        return RiderDeliveryHistory.fromJson(response);
+      },
+    );
   }
 
   Future<void> markNotificationRead(
@@ -324,6 +479,7 @@ class BackendRepository {
       '/notifications/$notificationId/read',
       accessToken: accessToken,
     );
+    _invalidatePrefixes(['notifications']);
   }
 
   Future<void> markAllNotificationsRead(String accessToken) async {
@@ -331,25 +487,44 @@ class BackendRepository {
       '/notifications/read/all',
       accessToken: accessToken,
     );
+    _invalidatePrefixes(['notifications']);
   }
 
-  Future<AdminDashboardSummary> adminDashboard(String accessToken) async {
-    final response =
-        await _apiClient.get(
-              '/admin/analytics/dashboard',
-              accessToken: accessToken,
-            )
-            as Map<String, dynamic>;
+  Future<AdminDashboardSummary> adminDashboard(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.dashboard',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/analytics/dashboard',
+                  accessToken: accessToken,
+                )
+                as Map<String, dynamic>;
 
-    return AdminDashboardSummary.fromJson(response);
+        return AdminDashboardSummary.fromJson(response);
+      },
+    );
   }
 
-  Future<AiStatusSummary> aiStatus(String accessToken) async {
-    final response =
-        await _apiClient.get('/admin/ai/status', accessToken: accessToken)
-            as Map<String, dynamic>;
+  Future<AiStatusSummary> aiStatus(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.ai.status',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/admin/ai/status', accessToken: accessToken)
+                as Map<String, dynamic>;
 
-    return AiStatusSummary.fromJson(response);
+        return AiStatusSummary.fromJson(response);
+      },
+    );
   }
 
   Future<Map<String, dynamic>> retrainModels(
@@ -364,18 +539,30 @@ class BackendRepository {
             )
             as Map<String, dynamic>;
 
+    _invalidatePrefixes(['admin.ai.status']);
     return response;
   }
 
-  Future<CapacitySummary> capacity(String accessToken, DateTime date) async {
-    final response =
-        await _apiClient.get(
-              '/ai/capacity/${date.toIso8601String().split('T').first}',
-              accessToken: accessToken,
-            )
-            as Map<String, dynamic>;
+  Future<CapacitySummary> capacity(
+    String accessToken,
+    DateTime date, {
+    bool forceRefresh = false,
+  }) {
+    final dateKey = _dateKey(date);
+    return _readThroughCache(
+      'ai.capacity:$dateKey',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/ai/capacity/$dateKey',
+                  accessToken: accessToken,
+                )
+                as Map<String, dynamic>;
 
-    return CapacitySummary.fromJson(response);
+        return CapacitySummary.fromJson(response);
+      },
+    );
   }
 
   Future<void> updateOrderStatus(
@@ -393,6 +580,7 @@ class BackendRepository {
           'remarks': remarks.trim(),
       },
     );
+    _invalidatePrefixes(_orderLifecyclePrefixes(orderId));
   }
 
   Future<void> submitPod(
@@ -426,6 +614,7 @@ class BackendRepository {
       accessToken: accessToken,
       data: data,
     );
+    _invalidatePrefixes(_orderLifecyclePrefixes(orderId));
   }
 
   Future<void> recordRiderLocation(
@@ -484,6 +673,7 @@ class BackendRepository {
       '/batches/$batchId/insertions/$orderId/accept',
       accessToken: accessToken,
     );
+    _invalidatePrefixes(_adminBatchPrefixes);
   }
 
   Future<void> declineIntradayInsertion(
@@ -497,5 +687,112 @@ class BackendRepository {
       accessToken: accessToken,
       data: {'reason': reason},
     );
+    _invalidatePrefixes(_adminBatchPrefixes);
   }
+
+  Future<T> _readThroughCache<T>(
+    String key, {
+    required Future<T> Function() loader,
+    bool forceRefresh = false,
+    Duration ttl = _defaultCacheTtl,
+  }) {
+    final inflight = _inflightRequests[key];
+    if (inflight != null) {
+      return inflight.then((value) => value as T);
+    }
+
+    if (!forceRefresh) {
+      final cached = _responseCache[key];
+      if (cached != null && !cached.isExpired(ttl)) {
+        return Future<T>.value(cached.value as T);
+      }
+    }
+
+    final future = loader().then((value) {
+      _responseCache[key] = _CacheEntry<dynamic>(value);
+      return value;
+    });
+
+    _inflightRequests[key] = future;
+    return future.whenComplete(() => _inflightRequests.remove(key));
+  }
+
+  void _invalidatePrefixes(Iterable<String> prefixes) {
+    if (prefixes.isEmpty) {
+      return;
+    }
+
+    bool matches(String key) {
+      for (final prefix in prefixes) {
+        if (key.startsWith(prefix)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    _responseCache.removeWhere((key, _) => matches(key));
+    _inflightRequests.removeWhere((key, _) => matches(key));
+  }
+
+  Future<void> _swallowErrors<T>(Future<T> future) async {
+    try {
+      await future;
+    } catch (_) {
+      // Warm-up requests should never break the active screen.
+    }
+  }
+
+  String _dateKey(DateTime date) => date.toIso8601String().split('T').first;
+
+  static const List<String> _bookingDataPrefixes = [
+    'member.bookings',
+    'admin.bookings',
+    'booking.detail:',
+    'admin.dashboard',
+    'admin.batches:',
+    'rider.route.today',
+    'rider.deliveries',
+    'rider.earnings',
+    'notifications',
+  ];
+
+  static const List<String> _adminMemberPrefixes = [
+    'admin.members.pending',
+    'admin.members.all',
+    'admin.dashboard',
+  ];
+
+  static const List<String> _adminBatchPrefixes = [
+    'admin.batches:',
+    'admin.bookings',
+    'admin.dashboard',
+    'rider.route.today',
+    'rider.deliveries',
+    'rider.earnings',
+    'notifications',
+  ];
+
+  List<String> _orderLifecyclePrefixes(String orderId) {
+    return [
+      'member.bookings',
+      'admin.bookings',
+      'booking.detail:$orderId',
+      'admin.dashboard',
+      'admin.batches:',
+      'rider.route.today',
+      'rider.deliveries',
+      'rider.earnings',
+      'notifications',
+    ];
+  }
+}
+
+class _CacheEntry<T> {
+  _CacheEntry(this.value) : cachedAt = DateTime.now();
+
+  final T value;
+  final DateTime cachedAt;
+
+  bool isExpired(Duration ttl) => DateTime.now().difference(cachedAt) > ttl;
 }

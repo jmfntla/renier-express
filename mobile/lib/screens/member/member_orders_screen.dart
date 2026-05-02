@@ -29,16 +29,18 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
     _ordersFuture = _load();
   }
 
-  Future<List<BookingSummary>> _load() {
+  Future<List<BookingSummary>> _load({bool forceRefresh = false}) {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.error('You need to sign in again.');
     }
-    return ref.read(backendRepositoryProvider).memberBookings(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .memberBookings(token, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
-    final future = _load();
+    final future = _load(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -48,118 +50,93 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
     await future;
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showAppConfirmationDialog(
-      context: context,
-      title: 'Sign out',
-      message: 'Do you want to sign out of the member app?',
-      confirmLabel: 'Sign Out',
-      destructive: true,
-    );
-
-    if (confirmed && mounted) {
-      ref.read(sessionProvider.notifier).logout();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
 
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: 1,
-        items: const [
-          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-          AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
-          AppNavItem(
-            icon: Icons.notifications_none_rounded,
-            label: 'Notifications',
-          ),
-          AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
-        ],
-        onTap: (index) {
-          if (index == 0) {
-            context.go('/member');
-          } else if (index == 2) {
-            context.push('/member/notifications');
-          } else if (index == 3) {
-            _logout();
-          }
-        },
-      ),
-      child: FutureBuilder<List<BookingSummary>>(
-        future: _ordersFuture,
-        builder: (context, snapshot) {
-          final orders = _filtered(snapshot.data ?? const []);
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
+    return FutureBuilder<List<BookingSummary>>(
+      future: _ordersFuture,
+      builder: (context, snapshot) {
+        final orders = _filtered(snapshot.data ?? const []);
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              TestKeys.semantics(
+                TestKeys.memberOrdersHeader,
                 CenteredTitleBar(
+                  key: TestKeys.memberOrdersHeader,
                   title: 'Order History',
-                  trailing: IconButton(
-                    onPressed: _refresh,
-                    icon: const Icon(Icons.search_rounded, size: 20),
+                  trailing: TestKeys.semantics(
+                    TestKeys.memberOrdersRefresh,
+                    IconButton(
+                      key: TestKeys.memberOrdersRefresh,
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.search_rounded, size: 20),
+                    ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _FilterRow(
-                        selected: _filter,
-                        onSelected: (value) => setState(() => _filter = value),
-                      ),
-                      const SizedBox(height: 18),
-                      if (snapshot.connectionState == ConnectionState.waiting)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (snapshot.hasError)
-                        EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load orders',
-                          message: '${snapshot.error}',
-                        )
-                      else if (orders.isEmpty)
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _FilterRow(
+                      selected: _filter,
+                      onSelected: (value) => setState(() => _filter = value),
+                    ),
+                    const SizedBox(height: 18),
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (snapshot.hasError)
+                      EmptyStateCard(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Unable to load orders',
+                        message: '${snapshot.error}',
+                      )
+                    else if (orders.isEmpty)
+                      TestKeys.semantics(
+                        TestKeys.memberOrdersEmpty,
                         const EmptyStateCard(
+                          key: TestKeys.memberOrdersEmpty,
                           icon: Icons.inventory_2_outlined,
                           title: 'No orders found',
                           message:
                               'Bookings that match this filter appear here.',
-                        )
-                      else
-                        ...orders.map(
-                          (order) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _OrderHistoryCard(
-                              order: order,
-                              onTap: () =>
-                                  context.push('/member/bookings/${order.id}'),
-                            ),
+                        ),
+                      )
+                    else
+                      ...orders.map(
+                        (order) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _OrderHistoryCard(
+                            order: order,
+                            onTap: () =>
+                                context.push('/member/bookings/${order.id}'),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -188,31 +165,48 @@ class _FilterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    const items = [
+      ('all', 'All', 2, TestKeys.memberOrdersFilterAll),
+      ('active', 'Active', 3, TestKeys.memberOrdersFilterActive),
+      ('delivered', 'Delivered', 4, TestKeys.memberOrdersFilterDelivered),
+      ('cancelled', 'Cancelled', 4, TestKeys.memberOrdersFilterCancelled),
+    ];
+
+    return Row(
       children: [
-        for (final item in const [
-          ('all', 'All'),
-          ('active', 'Active'),
-          ('delivered', 'Delivered'),
-          ('cancelled', 'Cancelled'),
-        ])
-          TestKeys.semantics(
-            switch (item.$1) {
-              'delivered' => TestKeys.memberOrdersFilterDelivered,
-              _ => ValueKey('member.orders.filter.${item.$1}'),
-            },
-            ChoiceChip(
-              key: switch (item.$1) {
-                'delivered' => TestKeys.memberOrdersFilterDelivered,
-                _ => ValueKey('member.orders.filter.${item.$1}'),
-              },
-              label: Text(item.$2),
-              selected: selected == item.$1,
-              onSelected: (_) => onSelected(item.$1),
+        for (var index = 0; index < items.length; index++) ...[
+          Expanded(
+            flex: items[index].$3,
+            child: TestKeys.semantics(
+              items[index].$4,
+              ChoiceChip(
+                key: items[index].$4,
+                label: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    items[index].$2,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                labelPadding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                selected: selected == items[index].$1,
+                onSelected: (_) => onSelected(items[index].$1),
+              ),
             ),
           ),
+          if (index != items.length - 1) const SizedBox(width: 10),
+        ],
       ],
     );
   }
@@ -297,10 +291,7 @@ class _OrderHistoryCard extends StatelessWidget {
                     color: AppColors.textTertiary,
                   ),
                   const SizedBox(width: 7),
-                  Text(
-                    dateLabel,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  Text(dateLabel, style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
               if (!delivered && !cancelled) ...[

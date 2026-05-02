@@ -1,0 +1,507 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../config/design_tokens.dart';
+import '../../config/test_keys.dart';
+import '../../models/app_models.dart';
+import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
+
+class MemberProfileScreen extends ConsumerStatefulWidget {
+  const MemberProfileScreen({super.key});
+
+  @override
+  ConsumerState<MemberProfileScreen> createState() =>
+      _MemberProfileScreenState();
+}
+
+class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
+  late Future<List<BookingSummary>> _bookingsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _bookingsFuture = _loadBookings();
+  }
+
+  Future<List<BookingSummary>> _loadBookings({bool forceRefresh = false}) {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return Future.value(const []);
+    }
+    return ref
+        .read(backendRepositoryProvider)
+        .memberBookings(token, forceRefresh: forceRefresh);
+  }
+
+  Future<void> _refresh() async {
+    final future = _loadBookings(forceRefresh: true);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _bookingsFuture = future;
+    });
+    await future;
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Sign out',
+      message: 'Do you want to sign out of the member app?',
+      confirmLabel: 'Logout',
+      destructive: true,
+    );
+    if (confirmed && mounted) {
+      ref.read(sessionProvider.notifier).logout();
+    }
+  }
+
+  void _openPlaceholder(String label) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$label is not wired yet in the member flow.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    final fullName = session?.fullName ?? 'Member';
+    final email = session?.email ?? '';
+    final initials = _initials(fullName);
+    final memberSince = _memberSinceLabel(session?.createdAt);
+
+    return FutureBuilder<List<BookingSummary>>(
+      future: _bookingsFuture,
+      builder: (context, snapshot) {
+        final bookings = snapshot.data ?? const <BookingSummary>[];
+        final totalBookings = bookings.length;
+        final completedBookings = bookings
+            .where((item) => item.status.toLowerCase().contains('deliver'))
+            .length;
+        final activeBookings = bookings
+            .where((item) => !_isClosed(item.status))
+            .length;
+
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              TestKeys.semantics(
+                TestKeys.memberProfileHeader,
+                const CenteredTitleBar(
+                  key: TestKeys.memberProfileHeader,
+                  title: 'Profile',
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 40,
+                            backgroundColor: AppColors.primaryTint,
+                            child: Text(
+                              initials,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            fullName,
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                email,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: AppColors.textSecondary),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.verified_rounded,
+                                size: 16,
+                                color: AppColors.teal,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            memberSince,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textTertiary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SurfaceCard(
+                      tint: AppColors.tealTint,
+                      borderColor: AppColors.tealTint,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: const BoxDecoration(
+                              color: AppColors.surface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.check_circle_outline_rounded,
+                              color: AppColors.teal,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Verified DCPH Member',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: AppColors.teal,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Your account is active',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: AppColors.teal),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SurfaceCard(
+                      padding: EdgeInsets.zero,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _ProfileStat(
+                              icon: Icons.inventory_2_outlined,
+                              iconColor: AppColors.primary,
+                              value: totalBookings.toString(),
+                              label: 'Total Bookings',
+                            ),
+                          ),
+                          const _VerticalDivider(),
+                          Expanded(
+                            child: _ProfileStat(
+                              icon: Icons.check_rounded,
+                              iconColor: AppColors.teal,
+                              value: completedBookings.toString(),
+                              label: 'Completed',
+                            ),
+                          ),
+                          const _VerticalDivider(),
+                          Expanded(
+                            child: _ProfileStat(
+                              icon: Icons.hourglass_top_rounded,
+                              iconColor: AppColors.amber,
+                              value: activeBookings.toString(),
+                              label: 'Active',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      'Account Settings',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _SettingsGroup(
+                      items: [
+                        _SettingsItem(
+                          icon: Icons.person_outline_rounded,
+                          label: 'Edit Profile',
+                          testKey: TestKeys.memberProfileEditProfile,
+                          onTap: () => _openPlaceholder('Edit Profile'),
+                        ),
+                        _SettingsItem(
+                          icon: Icons.location_on_outlined,
+                          label: 'Saved Addresses',
+                          testKey: TestKeys.memberProfileSavedAddresses,
+                          onTap: () => _openPlaceholder('Saved Addresses'),
+                        ),
+                        _SettingsItem(
+                          icon: Icons.mail_outline_rounded,
+                          label: 'Change Email',
+                          testKey: TestKeys.memberProfileChangeEmail,
+                          onTap: () => _openPlaceholder('Change Email'),
+                        ),
+                        _SettingsItem(
+                          icon: Icons.lock_outline_rounded,
+                          label: 'Change Password',
+                          testKey: TestKeys.memberProfileChangePassword,
+                          onTap: () => _openPlaceholder('Change Password'),
+                        ),
+                        _SettingsItem(
+                          icon: Icons.notifications_none_rounded,
+                          label: 'Push Notifications',
+                          testKey: TestKeys.memberProfilePushNotifications,
+                          onTap: () => context.go('/member/notifications'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'Support & Info',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _SettingsGroup(
+                      items: [
+                        _SettingsItem(
+                          icon: Icons.help_outline_rounded,
+                          label: 'Help & FAQs',
+                          testKey: TestKeys.memberProfileHelpFaqs,
+                          onTap: () => _openPlaceholder('Help & FAQs'),
+                        ),
+                        _SettingsItem(
+                          icon: Icons.content_paste_search_outlined,
+                          label: 'Delivery Guidelines',
+                          testKey: TestKeys.memberProfileDeliveryGuidelines,
+                          onTap: () => _openPlaceholder('Delivery Guidelines'),
+                        ),
+                        _SettingsItem(
+                          icon: Icons.forum_outlined,
+                          label: 'Contact Support',
+                          testKey: TestKeys.memberProfileContactSupport,
+                          onTap: () => _openPlaceholder('Contact Support'),
+                        ),
+                        _SettingsItem(
+                          icon: Icons.description_outlined,
+                          label: 'Terms of Service',
+                          testKey: TestKeys.memberProfileTermsOfService,
+                          onTap: () => _openPlaceholder('Terms of Service'),
+                        ),
+                        _SettingsItem(
+                          icon: Icons.shield_outlined,
+                          label: 'Privacy Policy',
+                          testKey: TestKeys.memberProfilePrivacyPolicy,
+                          onTap: () => _openPlaceholder('Privacy Policy'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Center(
+                      child: Text(
+                        'Version 1.0.0',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    TestKeys.semantics(
+                      TestKeys.memberProfileLogout,
+                      OutlinedButton(
+                        key: TestKeys.memberProfileLogout,
+                        onPressed: _logout,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(54),
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.primary),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text('Logout'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  bool _isClosed(String status) {
+    final value = status.toLowerCase();
+    return value.contains('deliver') ||
+        value.contains('cancel') ||
+        value.contains('failed');
+  }
+
+  String _initials(String fullName) {
+    final parts = fullName
+        .split(' ')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) {
+      return 'M';
+    }
+    if (parts.length == 1) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
+  }
+
+  String _memberSinceLabel(String? raw) {
+    final parsed = DateTime.tryParse(raw ?? '');
+    if (parsed == null) {
+      return 'Active member account';
+    }
+    return 'Member since ${DateFormat('MMMM yyyy').format(parsed.toLocal())}';
+  }
+}
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      child: Column(
+        children: [
+          Icon(icon, color: iconColor, size: 18),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: iconColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VerticalDivider extends StatelessWidget {
+  const _VerticalDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(width: 1, height: 72, color: AppColors.border);
+  }
+}
+
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.items});
+
+  final List<_SettingsItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var index = 0; index < items.length; index++) ...[
+            _SettingsRow(item: items[index]),
+            if (index != items.length - 1)
+              const Divider(height: 1, color: AppColors.border),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsItem {
+  const _SettingsItem({
+    required this.icon,
+    required this.label,
+    required this.testKey,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Key testKey;
+  final VoidCallback onTap;
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({required this.item});
+
+  final _SettingsItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return TestKeys.semantics(
+      item.testKey,
+      InkWell(
+        key: item.testKey,
+        onTap: item.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          child: Row(
+            children: [
+              Icon(item.icon, size: 20, color: AppColors.textSecondary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

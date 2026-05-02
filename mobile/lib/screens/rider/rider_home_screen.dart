@@ -33,6 +33,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     _routeStopsFuture = _loadRouteStops();
     _earningsFuture = _loadEarnings();
     _notificationsFuture = _loadNotifications();
+    unawaited(_preloadRiderPages());
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {});
@@ -51,27 +52,33 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     super.dispose();
   }
 
-  Future<List<RouteStop>> _loadRouteStops() {
+  Future<List<RouteStop>> _loadRouteStops({bool forceRefresh = false}) {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.value(const []);
     }
 
-    return ref.read(backendRepositoryProvider).riderTodayRoute(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .riderTodayRoute(token, forceRefresh: forceRefresh);
   }
 
-  Future<List<NotificationItem>> _loadNotifications() {
+  Future<List<NotificationItem>> _loadNotifications({
+    bool forceRefresh = false,
+  }) {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.value(const []);
     }
 
-    return ref.read(backendRepositoryProvider).notifications(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .notifications(token, forceRefresh: forceRefresh);
   }
 
-  Future<RiderEarningsSummary> _loadEarnings() {
+  Future<RiderEarningsSummary> _loadEarnings({bool forceRefresh = false}) {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
@@ -86,13 +93,15 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       );
     }
 
-    return ref.read(backendRepositoryProvider).riderEarnings(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .riderEarnings(token, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
-    final routeFuture = _loadRouteStops();
-    final earningsFuture = _loadEarnings();
-    final notificationsFuture = _loadNotifications();
+    final routeFuture = _loadRouteStops(forceRefresh: true);
+    final earningsFuture = _loadEarnings(forceRefresh: true);
+    final notificationsFuture = _loadNotifications(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -104,8 +113,16 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     await Future.wait([routeFuture, earningsFuture, notificationsFuture]);
   }
 
+  Future<void> _preloadRiderPages() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    await ref.read(backendRepositoryProvider).preloadRiderPrimaryData(token);
+  }
+
   void _openNotifications() {
-    context.push('/rider/notifications');
+    context.go('/rider/notifications');
   }
 
   Future<void> _openRoute() async {
@@ -116,7 +133,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
   }
 
   void _openEarnings() {
-    context.push('/rider/history');
+    context.go('/rider/history');
   }
 
   void _continueDelivery(List<RouteStop> stops) {
@@ -258,38 +275,24 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     }
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showAppConfirmationDialog(
-      context: context,
-      title: 'Sign out',
-      message: 'Do you want to sign out of the rider app?',
-      confirmLabel: 'Sign Out',
-      destructive: true,
-    );
-
-    if (confirmed && mounted) {
-      ref.read(sessionProvider.notifier).logout();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
@@ -298,282 +301,261 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     final user = ref.watch(sessionProvider);
     final now = DateTime.now();
 
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: 0,
-        items: const [
-          AppNavItem(icon: Icons.grid_view_rounded, label: 'Batches'),
-          AppNavItem(icon: Icons.history_rounded, label: 'History'),
-          AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
-          AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
-        ],
-        onTap: (index) {
-          if (index == 1) {
-            _openEarnings();
-          } else if (index == 2) {
-            _openNotifications();
-          } else if (index == 3) {
-            _logout();
-          }
-        },
-      ),
-      child: FutureBuilder<List<RouteStop>>(
-        future: _routeStopsFuture,
-        builder: (context, snapshot) {
-          final stops = snapshot.data ?? const <RouteStop>[];
-          final completedStops = stops.where((stop) => stop.isCompleted).length;
-          final remainingStops = stops.length - completedStops;
-          final activeBatchId = stops.isNotEmpty
-              ? stops.first.batchId
-              : 'No batch';
-          final groupedBatches = <String, List<RouteStop>>{};
-          for (final stop in stops) {
-            groupedBatches.putIfAbsent(stop.batchId, () => []).add(stop);
-          }
+    return FutureBuilder<List<RouteStop>>(
+      future: _routeStopsFuture,
+      builder: (context, snapshot) {
+        final stops = snapshot.data ?? const <RouteStop>[];
+        final completedStops = stops.where((stop) => stop.isCompleted).length;
+        final remainingStops = stops.length - completedStops;
+        final activeBatchId = stops.isNotEmpty
+            ? stops.first.batchId
+            : 'No batch';
+        final groupedBatches = <String, List<RouteStop>>{};
+        for (final stop in stops) {
+          groupedBatches.putIfAbsent(stop.batchId, () => []).add(stop);
+        }
 
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                Container(
-                  height: 56,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  decoration: const BoxDecoration(
-                    color: AppColors.surface,
-                    border: Border(bottom: BorderSide(color: AppColors.border)),
-                  ),
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 24),
-                      Expanded(
-                        child: Text(
-                          user?.fullName ?? 'Rider User',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      NotificationBellButton(onPressed: _openNotifications),
-                    ],
-                  ),
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              Container(
+                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(now)}',
+                child: Row(
+                  children: [
+                    const SizedBox(width: 24),
+                    Expanded(
+                      child: Text(
+                        user?.fullName ?? 'Rider User',
+                        textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        DateFormat('h:mm a').format(now),
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: AppColors.textSecondary,
+                    ),
+                    NotificationBellButton(onPressed: _openNotifications),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(now)}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat('h:mm a').format(now),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (snapshot.hasError)
+                      EmptyStateCard(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Failed to load route',
+                        message: '${snapshot.error}',
+                      )
+                    else ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Active Batch',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              activeBatchId,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '$completedStops of ${stops.length} completed',
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                minHeight: 6,
+                                value: stops.isEmpty
+                                    ? 0
+                                    : completedStops / stops.length,
+                                backgroundColor: Colors.white38,
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  Color(0xFFFFD4D8),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Text(
+                                  '$remainingStops',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Text(
+                                    'stops remaining',
+                                    style: TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                                TestKeys.semantics(
+                                  TestKeys.riderContinueDelivery,
+                                  ElevatedButton(
+                                    key: TestKeys.riderContinueDelivery,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      foregroundColor: AppColors.primary,
+                                      minimumSize: const Size(140, 36),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 0,
+                                      ),
+                                    ),
+                                    onPressed: stops.isEmpty
+                                        ? null
+                                        : () => _continueDelivery(stops),
+                                    child: const Text('Continue Delivery'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 18),
-                      if (snapshot.connectionState == ConnectionState.waiting)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 32),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (snapshot.hasError)
-                        EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Failed to load route',
-                          message: '${snapshot.error}',
-                        )
-                      else ...[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Active Batch',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                activeBatchId,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '$completedStops of ${stops.length} completed',
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                              const SizedBox(height: 10),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(999),
-                                child: LinearProgressIndicator(
-                                  minHeight: 6,
-                                  value: stops.isEmpty
-                                      ? 0
-                                      : completedStops / stops.length,
-                                  backgroundColor: Colors.white38,
-                                  valueColor:
-                                      const AlwaysStoppedAnimation<Color>(
-                                        Color(0xFFFFD4D8),
-                                      ),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              Row(
-                                children: [
-                                  Text(
-                                    '$remainingStops',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  const Expanded(
-                                    child: Text(
-                                      'stops remaining',
-                                      style: TextStyle(color: Colors.white),
-                                    ),
-                                  ),
-                                  TestKeys.semantics(
-                                    TestKeys.riderContinueDelivery,
-                                    ElevatedButton(
-                                      key: TestKeys.riderContinueDelivery,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.white,
-                                        foregroundColor: AppColors.primary,
-                                        minimumSize: const Size(140, 36),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 0,
-                                        ),
-                                      ),
-                                      onPressed: stops.isEmpty
-                                          ? null
-                                          : () => _continueDelivery(stops),
-                                      child: const Text('Continue Delivery'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        FutureBuilder<List<NotificationItem>>(
-                          future: _notificationsFuture,
-                          builder: (context, notificationSnapshot) {
-                            final alert = _activeInsertionAlert(
-                              notificationSnapshot.data ?? const [],
-                            );
-                            if (alert == null || activeBatchId == 'No batch') {
-                              return const SizedBox.shrink();
-                            }
+                      const SizedBox(height: 16),
+                      FutureBuilder<List<NotificationItem>>(
+                        future: _notificationsFuture,
+                        builder: (context, notificationSnapshot) {
+                          final alert = _activeInsertionAlert(
+                            notificationSnapshot.data ?? const [],
+                          );
+                          if (alert == null || activeBatchId == 'No batch') {
+                            return const SizedBox.shrink();
+                          }
 
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 16),
-                              child: _IntradayAlertBanner(
-                                alert: alert,
-                                isBusy: _isHandlingInsertion,
-                                onAccept: () => _acceptInsertion(
-                                  batchId: activeBatchId,
-                                  orderId: alert.orderId,
-                                ),
-                                onDecline: () => _declineInsertion(
-                                  batchId: activeBatchId,
-                                  orderId: alert.orderId,
-                                ),
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: _IntradayAlertBanner(
+                              alert: alert,
+                              isBusy: _isHandlingInsertion,
+                              onAccept: () => _acceptInsertion(
+                                batchId: activeBatchId,
+                                orderId: alert.orderId,
                               ),
-                            );
-                          },
-                        ),
-                        Text(
-                          'Assigned Batches (${groupedBatches.length})',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        if (groupedBatches.isEmpty)
-                          const EmptyStateCard(
-                            icon: Icons.route_rounded,
-                            title: 'No active batches',
-                            message:
-                                'Assigned route batches will appear here once optimized.',
-                          )
-                        else
-                          ...groupedBatches.entries.toList().asMap().entries.map((
-                            entry,
-                          ) {
-                            final batchId = entry.value.key;
-                            final batchStops = entry.value.value;
-                            final completed = batchStops
-                                .where((stop) => stop.isCompleted)
-                                .length;
-                            final accent = entry.key.isEven
-                                ? AppColors.teal
-                                : AppColors.amber;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _AssignedBatchCard(
-                                batchId: batchId,
-                                deliveries: batchStops.length,
-                                routeMeta:
-                                    '$completed/${batchStops.length} completed',
-                                pickupWindow:
-                                    'Scheduled: ${batchStops.first.scheduledDate}',
-                                status: completed == batchStops.length
-                                    ? 'Completed'
-                                    : 'Ready',
-                                hub: batchStops.first.type,
-                                accent: accent,
-                                onTap: _openRoute,
+                              onDecline: () => _declineInsertion(
+                                batchId: activeBatchId,
+                                orderId: alert.orderId,
                               ),
-                            );
-                          }),
-                        const SizedBox(height: 16),
-                        FutureBuilder<RiderEarningsSummary>(
-                          future: _earningsFuture,
-                          builder: (context, earningsSnapshot) {
-                            final earnings = earningsSnapshot.data;
-                            final isLoading =
-                                earningsSnapshot.connectionState ==
-                                ConnectionState.waiting;
-                            return _EarningsCard(
-                              completedToday:
-                                  earnings?.todayCompleted ?? completedStops,
-                              earningsTodayPhp:
-                                  earnings?.todayEarningsPhp ??
-                                  completedStops * 50,
-                              isLoading: isLoading,
-                              hasError: earningsSnapshot.hasError,
-                              onTap: _openEarnings,
-                            );
-                          },
-                        ),
-                      ],
+                            ),
+                          );
+                        },
+                      ),
+                      Text(
+                        'Assigned Batches (${groupedBatches.length})',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      if (groupedBatches.isEmpty)
+                        const EmptyStateCard(
+                          icon: Icons.route_rounded,
+                          title: 'No active batches',
+                          message:
+                              'Assigned route batches will appear here once optimized.',
+                        )
+                      else
+                        ...groupedBatches.entries.toList().asMap().entries.map((
+                          entry,
+                        ) {
+                          final batchId = entry.value.key;
+                          final batchStops = entry.value.value;
+                          final completed = batchStops
+                              .where((stop) => stop.isCompleted)
+                              .length;
+                          final accent = entry.key.isEven
+                              ? AppColors.teal
+                              : AppColors.amber;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _AssignedBatchCard(
+                              batchId: batchId,
+                              deliveries: batchStops.length,
+                              routeMeta:
+                                  '$completed/${batchStops.length} completed',
+                              pickupWindow:
+                                  'Scheduled: ${batchStops.first.scheduledDate}',
+                              status: completed == batchStops.length
+                                  ? 'Completed'
+                                  : 'Ready',
+                              hub: batchStops.first.type,
+                              accent: accent,
+                              onTap: _openRoute,
+                            ),
+                          );
+                        }),
+                      const SizedBox(height: 16),
+                      FutureBuilder<RiderEarningsSummary>(
+                        future: _earningsFuture,
+                        builder: (context, earningsSnapshot) {
+                          final earnings = earningsSnapshot.data;
+                          final isLoading =
+                              earningsSnapshot.connectionState ==
+                              ConnectionState.waiting;
+                          return _EarningsCard(
+                            completedToday:
+                                earnings?.todayCompleted ?? completedStops,
+                            earningsTodayPhp:
+                                earnings?.todayEarningsPhp ??
+                                completedStops * 50,
+                            isLoading: isLoading,
+                            hasError: earningsSnapshot.hasError,
+                            onTap: _openEarnings,
+                          );
+                        },
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

@@ -37,10 +37,96 @@ class TestKeys {
   static const pendingApprovalHeader = ValueKey('pending.approval.header');
   static const pendingApprovalStatus = ValueKey('pending.approval.status');
 
+  static const memberHomeActiveSection = ValueKey('member.home.section.active');
+  static const memberHomeRecentSection = ValueKey('member.home.section.recent');
   static const memberHomeBookDelivery = ValueKey('member.home.book_delivery');
+  static const memberHomeViewAllActive = ValueKey(
+    'member.home.view_all_active',
+  );
+  static const memberHomeViewAllRecent = ValueKey(
+    'member.home.view_all_recent',
+  );
+  static const memberHomeEmptyActive = ValueKey('member.home.empty_active');
+  static const memberHomeEmptyRecent = ValueKey('member.home.empty_recent');
+
+  static const memberOrdersHeader = ValueKey('member.orders.header');
+  static const memberOrdersRefresh = ValueKey('member.orders.refresh');
+  static const memberOrdersFilterAll = ValueKey('member.orders.filter.all');
+  static const memberOrdersFilterActive = ValueKey(
+    'member.orders.filter.active',
+  );
   static const memberOrdersFilterDelivered = ValueKey(
     'member.orders.filter.delivered',
   );
+  static const memberOrdersFilterCancelled = ValueKey(
+    'member.orders.filter.cancelled',
+  );
+  static const memberOrdersEmpty = ValueKey('member.orders.empty');
+
+  static const memberNotificationsHeader = ValueKey(
+    'member.notifications.header',
+  );
+  static const memberNotificationsEmpty = ValueKey(
+    'member.notifications.empty',
+  );
+
+  static const memberProfileHeader = ValueKey('member.profile.header');
+  static const memberProfileEditProfile = ValueKey(
+    'member.profile.edit_profile',
+  );
+  static const memberProfileSavedAddresses = ValueKey(
+    'member.profile.saved_addresses',
+  );
+  static const memberProfileChangeEmail = ValueKey(
+    'member.profile.change_email',
+  );
+  static const memberProfileChangePassword = ValueKey(
+    'member.profile.change_password',
+  );
+  static const memberProfilePushNotifications = ValueKey(
+    'member.profile.push_notifications',
+  );
+  static const memberProfileHelpFaqs = ValueKey('member.profile.help_faqs');
+  static const memberProfileDeliveryGuidelines = ValueKey(
+    'member.profile.delivery_guidelines',
+  );
+  static const memberProfileContactSupport = ValueKey(
+    'member.profile.contact_support',
+  );
+  static const memberProfileTermsOfService = ValueKey(
+    'member.profile.terms_of_service',
+  );
+  static const memberProfilePrivacyPolicy = ValueKey(
+    'member.profile.privacy_policy',
+  );
+  static const memberProfileLogout = ValueKey('member.profile.logout');
+
+  static const adminProfileHeader = ValueKey('admin.profile.header');
+  static const adminProfileAnalytics = ValueKey('admin.profile.analytics');
+  static const adminProfileCutoffTime = ValueKey('admin.profile.cutoff_time');
+  static const adminProfileCapacity = ValueKey('admin.profile.capacity');
+  static const adminProfileDeliveryFee = ValueKey('admin.profile.delivery_fee');
+  static const adminProfilePushPreferences = ValueKey(
+    'admin.profile.push_preferences',
+  );
+  static const adminProfileExport = ValueKey('admin.profile.export');
+  static const adminProfileChangeEmail = ValueKey('admin.profile.change_email');
+  static const adminProfileChangePassword = ValueKey(
+    'admin.profile.change_password',
+  );
+  static const adminProfileLogout = ValueKey('admin.profile.logout');
+
+  static const riderProfileHeader = ValueKey('rider.profile.header');
+  static const riderProfileEdit = ValueKey('rider.profile.edit');
+  static const riderProfileChangeEmail = ValueKey('rider.profile.change_email');
+  static const riderProfileChangePassword = ValueKey(
+    'rider.profile.change_password',
+  );
+  static const riderProfilePushNotifications = ValueKey(
+    'rider.profile.push_notifications',
+  );
+  static const riderProfileHelp = ValueKey('rider.profile.help');
+  static const riderProfileLogout = ValueKey('rider.profile.logout');
 
   static const bookingPickupAddress = ValueKey('booking.pickup_address');
   static const bookingRecipientName = ValueKey('booking.recipient_name');
@@ -77,13 +163,21 @@ class TestKeys {
   static const adminManageBatchesTab = ValueKey('admin.manage.tab.batches');
   static const adminManageMembersTab = ValueKey('admin.manage.tab.members');
   static const adminManageSearch = ValueKey('admin.manage.search');
-  static const notificationsMarkAllRead = ValueKey('notifications.mark_all_read');
+  static const notificationsMarkAllRead = ValueKey(
+    'notifications.mark_all_read',
+  );
 
   static ValueKey<String> navItem(String label) =>
       ValueKey('nav.${label.toLowerCase().replaceAll(' ', '_')}');
 
   static ValueKey<String> memberOrderItem(String orderId) =>
       ValueKey('member.orders.item.$orderId');
+
+  static ValueKey<String> memberHomeOrderItem(String orderId) =>
+      ValueKey('member.home.order.$orderId');
+
+  static ValueKey<String> memberHomeTrackOrder(String orderId) =>
+      ValueKey('member.home.track.$orderId');
 
   static ValueKey<String> notificationItem(String notificationId) =>
       ValueKey('notifications.item.$notificationId');

@@ -62,9 +62,11 @@ class SessionUser {
     required this.role,
     required this.registrationStatus,
     required this.isActive,
+    this.contactNumber,
     this.accessToken,
     this.refreshToken,
     this.expiresAt,
+    this.createdAt,
     this.rejectionReason,
   });
 
@@ -83,9 +85,11 @@ class SessionUser {
         json['registrationStatus'] as String,
       ),
       isActive: json['isActive'] as bool? ?? true,
+      contactNumber: json['contactNumber'] as String?,
       accessToken: accessToken,
       refreshToken: refreshToken,
       expiresAt: expiresAt,
+      createdAt: json['createdAt'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
     );
   }
@@ -100,9 +104,11 @@ class SessionUser {
         json['registrationStatus'] as String,
       ),
       isActive: json['isActive'] as bool? ?? true,
+      contactNumber: json['contactNumber'] as String?,
       accessToken: json['accessToken'] as String?,
       refreshToken: json['refreshToken'] as String?,
       expiresAt: json['expiresAt'] as int?,
+      createdAt: json['createdAt'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
     );
   }
@@ -113,9 +119,11 @@ class SessionUser {
   final UserRole role;
   final RegistrationStatus registrationStatus;
   final bool isActive;
+  final String? contactNumber;
   final String? accessToken;
   final String? refreshToken;
   final int? expiresAt;
+  final String? createdAt;
   final String? rejectionReason;
 
   SessionUser copyWith({
@@ -125,9 +133,11 @@ class SessionUser {
     UserRole? role,
     RegistrationStatus? registrationStatus,
     bool? isActive,
+    String? contactNumber,
     String? accessToken,
     String? refreshToken,
     int? expiresAt,
+    String? createdAt,
     String? rejectionReason,
   }) {
     return SessionUser(
@@ -137,9 +147,11 @@ class SessionUser {
       role: role ?? this.role,
       registrationStatus: registrationStatus ?? this.registrationStatus,
       isActive: isActive ?? this.isActive,
+      contactNumber: contactNumber ?? this.contactNumber,
       accessToken: accessToken ?? this.accessToken,
       refreshToken: refreshToken ?? this.refreshToken,
       expiresAt: expiresAt ?? this.expiresAt,
+      createdAt: createdAt ?? this.createdAt,
       rejectionReason: rejectionReason ?? this.rejectionReason,
     );
   }
@@ -160,9 +172,11 @@ class SessionUser {
         RegistrationStatus.rejected => 'rejected',
       },
       'isActive': isActive,
+      'contactNumber': contactNumber,
       'accessToken': accessToken,
       'refreshToken': refreshToken,
       'expiresAt': expiresAt,
+      'createdAt': createdAt,
       'rejectionReason': rejectionReason,
     };
   }
