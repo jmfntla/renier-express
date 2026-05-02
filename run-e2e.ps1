@@ -18,6 +18,7 @@ $memberName = "E2E Member $($TestRunId.Substring(0,8))"
 $memberContact = "0917$((Get-Random -Minimum 1000000 -Maximum 9999999))"
 $memberPassword = "Member123!"
 $today = Get-Date -Format "yyyy-MM-dd"
+$memberProfile = $null
 $backendProc = $null
 $backendReady = $false
 $runToken = $TestRunId.Substring(0, 8)
@@ -351,7 +352,7 @@ try {
   & $maestroCommand test @maestroEnv (Join-Path $repoRoot "flows\auth-member-register.yaml")
   if ($LASTEXITCODE -ne 0) { throw "auth-member-register flow failed" }
 
-  Invoke-NodeHelper "..\e2e\helpers\db-assert.ts" @(
+  $memberProfile = Invoke-NodeHelperJson "..\e2e\helpers\db-assert.ts" @(
     "expect-profile-state",
     "--test-run-id", $TestRunId,
     "--email", $memberEmail,
@@ -359,7 +360,11 @@ try {
     "--is-active", "true"
   )
 
-  & $maestroCommand test @maestroEnv (Join-Path $repoRoot "flows\admin-approve-member.yaml")
+  $approvalMaestroEnv = $maestroEnv + @(
+    "--env", "E2E_MEMBER_ID=$($memberProfile.id)"
+  )
+
+  & $maestroCommand test @approvalMaestroEnv (Join-Path $repoRoot "flows\admin-approve-member.yaml")
   if ($LASTEXITCODE -ne 0) { throw "admin-approve-member flow failed" }
 
   Invoke-NodeHelper "..\e2e\helpers\db-assert.ts" @(

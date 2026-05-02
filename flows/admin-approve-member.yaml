@@ -12,13 +12,14 @@ appId: com.renierexpress.renier_express
 - tapOn:
     id: "admin.manage.search"
 - eraseText
+- eraseText
 - inputText: ${E2E_MEMBER_EMAIL}
 - hideKeyboard
 - scrollUntilVisible:
     element:
-      id: "admin.members.approve.*"
+      id: "admin.members.approve.${E2E_MEMBER_ID}"
     direction: DOWN
 - assertVisible:
-    id: "admin.members.approve.*"
+    id: "admin.members.approve.${E2E_MEMBER_ID}"
 - tapOn:
-    id: "admin.members.approve.*"
+    id: "admin.members.approve.${E2E_MEMBER_ID}"

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
+import '../../config/runtime_env.dart';
 import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
@@ -15,13 +16,17 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController(
-    text: 'member@renierexpress.local',
-  );
-  final _passwordController = TextEditingController(text: 'member123');
+  final _emailController = TextEditingController(text: _initialEmail);
+  final _passwordController = TextEditingController(text: _initialPassword);
   bool _isSubmitting = false;
   bool _obscurePassword = true;
   String? _error;
+
+  static String get _initialEmail =>
+      RuntimeEnv.env == 'test' ? '' : 'member@renierexpress.local';
+
+  static String get _initialPassword =>
+      RuntimeEnv.env == 'test' ? '' : 'member123';
 
   @override
   void dispose() {

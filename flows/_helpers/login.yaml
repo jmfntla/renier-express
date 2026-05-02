@@ -6,9 +6,11 @@ appId: com.renierexpress.renier_express
 - tapOn:
     id: "login.email"
 - eraseText
+- eraseText
 - inputText: ${EMAIL}
 - tapOn:
     id: "login.password"
+- eraseText
 - eraseText
 - inputText: ${PASSWORD}
 - hideKeyboard
