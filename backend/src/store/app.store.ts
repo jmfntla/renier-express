@@ -104,15 +104,258 @@ export class AppStore {
       this.seedProfileIds.add(profile.id);
     }
 
+    const riderProfileId = randomUUID();
     this.riderProfiles = [
       {
-        id: randomUUID(),
+        id: riderProfileId,
         profileId: riderId,
         coverageZone: ['Metro Manila South'],
         isAvailable: true,
         vehiclePlate: 'ABC-1234',
         createdAt,
         updatedAt: createdAt,
+      },
+    ];
+
+    // Demo orders seeded so memory mode has realistic data on every restart
+    const today = new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const todayTag = today.replace(/-/g, '');
+
+    const batchId = randomUUID();
+    this.batches = [
+      {
+        id: batchId,
+        batchDate: today,
+        assignedHub: 'makati',
+        assignedRiderId: riderProfileId,
+        clusterLabel: 0,
+        isManuallyCreated: false,
+        isConfirmed: true,
+        isRouteOptimized: false,
+        stopCount: 2,
+        createdAt,
+        updatedAt: createdAt,
+      },
+    ];
+
+    const o1 = randomUUID();
+    const o2 = randomUUID();
+    const o3 = randomUUID();
+    const o4 = randomUUID();
+    const o5 = randomUUID();
+    const o6 = randomUUID();
+
+    this.orders = [
+      {
+        id: o1,
+        referenceCode: `RE-SEED-${todayTag}-001`,
+        senderId: memberId,
+        recipientName: 'Carla Santos',
+        recipientContact: '09270001001',
+        pickupAddress: 'Salcedo Village, Makati',
+        pickupLatitude: 14.5571,
+        pickupLongitude: 121.0248,
+        dropoffAddress: 'The Podium, Ortigas, Mandaluyong',
+        dropoffLatitude: 14.5856,
+        dropoffLongitude: 121.0598,
+        preferredPickupDate: today,
+        preferredDeliveryDate: today,
+        timeWindowPreference: 'morning',
+        itemDescription: 'Seed: in-transit parcel (batched + assigned)',
+        assignedHub: 'makati',
+        currentStatus: 'in_transit',
+        failedAttemptCount: 0,
+        paymentStatus: 'paid',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: o2,
+        referenceCode: `RE-SEED-${todayTag}-002`,
+        senderId: memberId,
+        recipientName: 'Miguel Reyes',
+        recipientContact: '09270001002',
+        pickupAddress: 'Greenbelt 5, Makati',
+        pickupLatitude: 14.5513,
+        pickupLongitude: 121.0205,
+        dropoffAddress: 'Bonifacio High Street, Taguig',
+        dropoffLatitude: 14.5492,
+        dropoffLongitude: 121.051,
+        preferredPickupDate: today,
+        preferredDeliveryDate: today,
+        timeWindowPreference: 'afternoon',
+        itemDescription: 'Seed: out-for-delivery parcel (batched + assigned)',
+        assignedHub: 'makati',
+        currentStatus: 'out_for_delivery',
+        failedAttemptCount: 0,
+        paymentStatus: 'paid',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: o3,
+        referenceCode: `RE-SEED-${todayTag}-003`,
+        senderId: memberId,
+        recipientName: 'Lia Cruz',
+        recipientContact: '09270001003',
+        pickupAddress: 'Ayala Malls Circuit, Makati',
+        pickupLatitude: 14.5764,
+        pickupLongitude: 121.0211,
+        dropoffAddress: 'SM Aura Premier, Taguig',
+        dropoffLatitude: 14.5468,
+        dropoffLongitude: 121.0543,
+        preferredPickupDate: today,
+        preferredDeliveryDate: today,
+        timeWindowPreference: 'morning',
+        itemDescription: 'Seed: confirmed (not yet batched) — counts as pending booking',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+        paymentStatus: 'unpaid',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: o4,
+        referenceCode: `RE-SEED-${todayTag}-004`,
+        senderId: memberId,
+        recipientName: 'Paolo Mendoza',
+        recipientContact: '09270001004',
+        pickupAddress: 'Rockwell Center, Makati',
+        pickupLatitude: 14.5657,
+        pickupLongitude: 121.0368,
+        dropoffAddress: 'Glorietta 4, Makati',
+        dropoffLatitude: 14.5519,
+        dropoffLongitude: 121.0257,
+        preferredPickupDate: today,
+        preferredDeliveryDate: today,
+        timeWindowPreference: 'afternoon',
+        itemDescription: 'Seed: confirmed (not yet batched) — counts as pending booking',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+        paymentStatus: 'unpaid',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: o5,
+        referenceCode: `RE-SEED-${yesterday.replace(/-/g, '')}-DONE-001`,
+        senderId: memberId,
+        recipientName: 'Andrea Lim',
+        recipientContact: '09270001005',
+        pickupAddress: 'Glorietta, Makati',
+        pickupLatitude: 14.5519,
+        pickupLongitude: 121.0257,
+        dropoffAddress: 'Rockwell Center, Makati',
+        dropoffLatitude: 14.5657,
+        dropoffLongitude: 121.0368,
+        preferredPickupDate: yesterday,
+        preferredDeliveryDate: yesterday,
+        timeWindowPreference: 'morning',
+        itemDescription: 'Seed: completed delivery from yesterday',
+        assignedHub: 'makati',
+        currentStatus: 'delivered',
+        failedAttemptCount: 0,
+        paymentStatus: 'paid',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: o6,
+        referenceCode: `RE-SEED-${tomorrow.replace(/-/g, '')}-FUTURE-001`,
+        senderId: memberId,
+        recipientName: 'Noel Garcia',
+        recipientContact: '09270001006',
+        pickupAddress: 'BGC High Street, Taguig',
+        pickupLatitude: 14.5506,
+        pickupLongitude: 121.0484,
+        dropoffAddress: 'Century City Mall, Makati',
+        dropoffLatitude: 14.5568,
+        dropoffLongitude: 121.0137,
+        preferredPickupDate: tomorrow,
+        preferredDeliveryDate: tomorrow,
+        timeWindowPreference: 'morning',
+        itemDescription: 'Seed: tomorrow confirmed (counts as pending booking)',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+        paymentStatus: 'unpaid',
+        createdAt,
+        updatedAt: createdAt,
+      },
+    ];
+
+    // Pickup + delivery stops for the batched orders (o1, o2)
+    this.stops = [
+      {
+        id: randomUUID(), orderId: o1, type: 'pickup', scheduledDate: today,
+        address: 'Salcedo Village, Makati', latitude: 14.5571, longitude: 121.0248,
+        contactName: 'Member User', contactNumber: '09170000003',
+        batchId, assignedHub: 'makati', isCompleted: true,
+        completedAt: createdAt, isPriority: false, createdAt,
+      },
+      {
+        id: randomUUID(), orderId: o1, type: 'delivery', scheduledDate: today,
+        address: 'The Podium, Ortigas, Mandaluyong', latitude: 14.5856, longitude: 121.0598,
+        contactName: 'Carla Santos', contactNumber: '09270001001',
+        batchId, assignedHub: 'makati', isCompleted: false,
+        isPriority: false, createdAt,
+      },
+      {
+        id: randomUUID(), orderId: o2, type: 'pickup', scheduledDate: today,
+        address: 'Greenbelt 5, Makati', latitude: 14.5513, longitude: 121.0205,
+        contactName: 'Member User', contactNumber: '09170000003',
+        batchId, assignedHub: 'makati', isCompleted: true,
+        completedAt: createdAt, isPriority: false, createdAt,
+      },
+      {
+        id: randomUUID(), orderId: o2, type: 'delivery', scheduledDate: today,
+        address: 'Bonifacio High Street, Taguig', latitude: 14.5492, longitude: 121.051,
+        contactName: 'Miguel Reyes', contactNumber: '09270001002',
+        batchId, assignedHub: 'makati', isCompleted: false,
+        isPriority: false, createdAt,
+      },
+      // Stops for confirmed (unbatched) orders — no batchId, so they count as pending bookings
+      {
+        id: randomUUID(), orderId: o3, type: 'pickup', scheduledDate: today,
+        address: 'Ayala Malls Circuit, Makati', latitude: 14.5764, longitude: 121.0211,
+        contactName: 'Member User', contactNumber: '09170000003',
+        assignedHub: 'makati', isCompleted: false, isPriority: false, createdAt,
+      },
+      {
+        id: randomUUID(), orderId: o3, type: 'delivery', scheduledDate: today,
+        address: 'SM Aura Premier, Taguig', latitude: 14.5468, longitude: 121.0543,
+        contactName: 'Lia Cruz', contactNumber: '09270001003',
+        assignedHub: 'makati', isCompleted: false, isPriority: false, createdAt,
+      },
+      {
+        id: randomUUID(), orderId: o4, type: 'pickup', scheduledDate: today,
+        address: 'Rockwell Center, Makati', latitude: 14.5657, longitude: 121.0368,
+        contactName: 'Member User', contactNumber: '09170000003',
+        assignedHub: 'makati', isCompleted: false, isPriority: false, createdAt,
+      },
+      {
+        id: randomUUID(), orderId: o4, type: 'delivery', scheduledDate: today,
+        address: 'Glorietta 4, Makati', latitude: 14.5519, longitude: 121.0257,
+        contactName: 'Paolo Mendoza', contactNumber: '09270001004',
+        assignedHub: 'makati', isCompleted: false, isPriority: false, createdAt,
+      },
+    ];
+
+    // Seed a delivered notification so the member notification E2E flow works
+    this.notifications = [
+      {
+        id: randomUUID(),
+        recipientId: memberId,
+        title: 'Delivery completed',
+        body: `Your parcel RE-SEED-${todayTag}-001 has been delivered.`,
+        data: { orderId: o1, referenceCode: `RE-SEED-${todayTag}-001` },
+        isRead: false,
+        isPersistentAlert: false,
+        createdAt,
       },
     ];
   }

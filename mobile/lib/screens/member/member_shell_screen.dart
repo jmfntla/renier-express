@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../config/design_tokens.dart';
+import '../../models/app_models.dart';
+import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
-class MemberShellScreen extends StatelessWidget {
+class MemberShellScreen extends ConsumerWidget {
   const MemberShellScreen({
     required this.child,
     required this.currentLocation,
@@ -14,26 +18,60 @@ class MemberShellScreen extends StatelessWidget {
   final String currentLocation;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isPending =
+        ref.watch(sessionProvider)?.registrationStatus ==
+        RegistrationStatus.pending;
+    final navItems = isPending
+        ? const [
+            AppNavItem(icon: Icons.home_outlined, label: 'Home'),
+            AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+          ]
+        : const [
+            AppNavItem(icon: Icons.home_outlined, label: 'Home'),
+            AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
+            AppNavItem(
+              icon: Icons.notifications_none_rounded,
+              label: 'Notifications',
+            ),
+            AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+          ];
+
     return AppShell(
       bottomNavigationBar: AppNavBar(
-        currentIndex: _currentIndex,
-        items: const [
-          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-          AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
-          AppNavItem(
-            icon: Icons.notifications_none_rounded,
-            label: 'Notifications',
-          ),
-          AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
-        ],
-        onTap: (index) => _onTap(context, index),
+        currentIndex: _currentIndex(isPending),
+        items: navItems,
+        onTap: (index) => _onTap(context, index, isPending),
       ),
-      child: child,
+      child: Column(
+        children: [
+          if (isPending && currentLocation != '/member')
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              color: AppColors.amberTint,
+              child: Text(
+                'Your account is pending verification. Profile updates are still available.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.amber,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          Expanded(child: child),
+        ],
+      ),
     );
   }
 
-  int get _currentIndex {
+  int _currentIndex(bool isPending) {
+    if (isPending) {
+      if (currentLocation.startsWith('/member/profile')) {
+        return 1;
+      }
+      return 0;
+    }
+
     if (currentLocation.startsWith('/member/orders')) {
       return 1;
     }
@@ -46,14 +84,20 @@ class MemberShellScreen extends StatelessWidget {
     return 0;
   }
 
-  void _onTap(BuildContext context, int index) {
-    final target = switch (index) {
-      0 => '/member',
-      1 => '/member/orders',
-      2 => '/member/notifications',
-      3 => '/member/profile',
-      _ => '/member',
-    };
+  void _onTap(BuildContext context, int index, bool isPending) {
+    final target = isPending
+        ? switch (index) {
+            0 => '/member',
+            1 => '/member/profile',
+            _ => '/member',
+          }
+        : switch (index) {
+            0 => '/member',
+            1 => '/member/orders',
+            2 => '/member/notifications',
+            3 => '/member/profile',
+            _ => '/member',
+          };
 
     if (target == currentLocation) {
       return;

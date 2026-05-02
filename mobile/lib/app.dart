@@ -70,7 +70,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         }
 
         if (session.registrationStatus == RegistrationStatus.pending) {
-          return state.uri.path == '/pending' ? null : '/pending';
+          final isAllowedPendingPath =
+              state.uri.path == '/member' ||
+              state.uri.path == '/member/profile';
+          return isAllowedPendingPath ? null : '/member';
         }
 
         if (session.registrationStatus == RegistrationStatus.rejected) {
@@ -98,10 +101,6 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
           builder: (context, state) => const RegisterScreen(),
         ),
         GoRoute(
-          path: '/pending',
-          builder: (context, state) => const PendingApprovalScreen(),
-        ),
-        GoRoute(
           path: '/account-status/:mode',
           builder: (context, state) => AccountStatusScreen(
             mode: state.pathParameters['mode'] ?? 'rejected',
@@ -113,8 +112,16 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
           routes: [
             GoRoute(
               path: '/member',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: MemberHomeScreen()),
+              pageBuilder: (context, state) {
+                final registrationStatus = ref
+                    .read(sessionProvider)
+                    ?.registrationStatus;
+                return NoTransitionPage(
+                  child: registrationStatus == RegistrationStatus.pending
+                      ? const PendingApprovalScreen(embeddedInShell: true)
+                      : const MemberHomeScreen(),
+                );
+              },
             ),
             GoRoute(
               path: '/member/orders',

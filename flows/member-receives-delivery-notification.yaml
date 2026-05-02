@@ -7,7 +7,7 @@ appId: com.renierexpress.renier_express
       PASSWORD: ${E2E_MEMBER_PASSWORD}
 - tapOn:
     id: "nav.notifications"
-- assertVisible: "Member Notifications"
+- assertVisible: "Notifications"
 - assertVisible:
     id: "notifications.item.*"
 - assertVisible: "Delivery completed"

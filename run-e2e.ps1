@@ -18,8 +18,10 @@ $memberName = "E2E Member $($TestRunId.Substring(0,8))"
 $memberContact = "0917$((Get-Random -Minimum 1000000 -Maximum 9999999))"
 $memberPassword = "Member123!"
 $today = Get-Date -Format "yyyy-MM-dd"
+$memberProfile = $null
 $backendProc = $null
 $backendReady = $false
+$mobileAppId = "com.renierexpress.renier_express"
 $runToken = $TestRunId.Substring(0, 8)
 $backendStdOutLog = Join-Path $repoRoot ".e2e-backend.$runToken.out.log"
 $backendStdErrLog = Join-Path $repoRoot ".e2e-backend.$runToken.err.log"
@@ -225,6 +227,15 @@ function Invoke-ApiReset {
   Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/admin/test/reset?test_run_id=$RunId" | Out-Null
 }
 
+function Stop-MobileAppUnderTest {
+  try {
+    & adb shell am force-stop $mobileAppId | Out-Null
+  }
+  catch {
+    Write-Warning "Unable to force-stop $mobileAppId before cleanup: $_"
+  }
+}
+
 function Wait-ForHealth {
   param([string]$HealthUrl)
   for ($attempt = 0; $attempt -lt 60; $attempt++) {
@@ -351,7 +362,7 @@ try {
   & $maestroCommand test @maestroEnv (Join-Path $repoRoot "flows\auth-member-register.yaml")
   if ($LASTEXITCODE -ne 0) { throw "auth-member-register flow failed" }
 
-  Invoke-NodeHelper "..\e2e\helpers\db-assert.ts" @(
+  $memberProfile = Invoke-NodeHelperJson "..\e2e\helpers\db-assert.ts" @(
     "expect-profile-state",
     "--test-run-id", $TestRunId,
     "--email", $memberEmail,
@@ -359,7 +370,11 @@ try {
     "--is-active", "true"
   )
 
-  & $maestroCommand test @maestroEnv (Join-Path $repoRoot "flows\admin-approve-member.yaml")
+  $approvalMaestroEnv = $maestroEnv + @(
+    "--env", "E2E_MEMBER_ID=$($memberProfile.id)"
+  )
+
+  & $maestroCommand test @approvalMaestroEnv (Join-Path $repoRoot "flows\admin-approve-member.yaml")
   if ($LASTEXITCODE -ne 0) { throw "admin-approve-member flow failed" }
 
   Invoke-NodeHelper "..\e2e\helpers\db-assert.ts" @(
@@ -430,6 +445,8 @@ try {
 }
 finally {
   if ($backendReady) {
+    Stop-MobileAppUnderTest
+
     try {
       Invoke-ApiReset $TestRunId
     }

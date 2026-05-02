@@ -59,6 +59,8 @@ describe('AuthService', () => {
       });
 
       expect(result.nextStep).toBe('pending_approval');
+      expect(result.accessToken).toBeTruthy();
+      expect(result.tokenType).toBe('Bearer');
       expect(result.profile.email).toBe('test@example.com');
       expect(result.profile.registrationStatus).toBe('pending');
       expect(result.profile.role).toBe('member');
@@ -122,9 +124,7 @@ describe('AuthService', () => {
 
   describe('forgotPassword', () => {
     it('completes silently for a known email (memory mode, no email sent)', async () => {
-      const member = store
-        .listProfiles()
-        .find((p) => p.role === 'member');
+      const member = store.listProfiles().find((p) => p.role === 'member');
 
       await expect(
         service.forgotPassword(member!.email),
