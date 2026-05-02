@@ -22,7 +22,7 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   late Future<_AdminDashboardData> _dashboardFuture;
-  final DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
+  final DateTime _selectedDate = DateTime.now();
   Timer? _refreshTimer;
   bool _isGenerating = false;
 
@@ -239,7 +239,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       future: _dashboardFuture,
       builder: (context, snapshot) {
         final dashboard = snapshot.data ?? _AdminDashboardData.empty();
-        final unassignedCount = dashboard.pendingMembers.length;
+        final unassignedBatchCount = dashboard.batches
+            .where((batch) => batch.assignedRiderId == null)
+            .length;
+        final ridersOnRoute = dashboard.analytics.availableRiders == 0
+            ? 0
+            : dashboard.analytics.inTransitToday;
 
         return RefreshIndicator(
           onRefresh: _refresh,
@@ -294,7 +299,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             value:
                                 '${dashboard.analytics.totalDeliveriesToday}',
                             subLabel:
-                                '${dashboard.analytics.completedOrders} completed',
+                                '${dashboard.analytics.completedToday} completed',
                             subLabelColor: AppColors.teal,
                           ),
                           _DashboardStatCard(
@@ -303,7 +308,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             iconBg: AppColors.amberTint,
                             title: 'Active Batches',
                             value: '${dashboard.analytics.activeBatches}',
-                            subLabel: '$unassignedCount unassigned',
+                            subLabel: '$unassignedBatchCount unassigned',
                             subLabelColor: AppColors.primary,
                           ),
                           _DashboardStatCard(
@@ -312,8 +317,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             iconBg: AppColors.tealTint,
                             title: 'Available Riders',
                             value: '${dashboard.analytics.availableRiders}',
-                            subLabel:
-                                '${dashboard.analytics.inTransitOrders} on route',
+                            subLabel: '$ridersOnRoute in transit today',
                           ),
                           _DashboardStatCard(
                             icon: Icons.analytics_outlined,

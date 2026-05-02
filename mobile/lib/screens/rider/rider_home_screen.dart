@@ -139,43 +139,52 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
   void _continueDelivery(List<RouteStop> stops) {
     final sortedStops = [...stops]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
-    final outForDeliveryStop = sortedStops.where((stop) {
-      return !stop.isCompleted &&
-          stop.type == 'DELIVERY' &&
-          stop.orderStatus == 'out_for_delivery';
-    }).firstOrNull;
 
-    if (outForDeliveryStop != null) {
-      context
-          .push(
-            '/rider/pod/${outForDeliveryStop.orderId}/${outForDeliveryStop.stopId}',
-            extra: outForDeliveryStop,
-          )
-          .then((_) {
-            if (mounted) {
-              _refresh();
-            }
-          });
+    // Priority 1: DELIVERY stops needing regular advancement (not yet OFD)
+    final nextDelivery = sortedStops.where((stop) =>
+      !stop.isCompleted &&
+      stop.type == 'DELIVERY' &&
+      stop.orderStatus != 'delivered' &&
+      stop.orderStatus != 'failed_attempt' &&
+      stop.orderStatus != 'out_for_delivery'
+    ).firstOrNull;
+
+    if (nextDelivery != null) {
+      context.push(
+        '/rider/execute/${nextDelivery.orderId}/${nextDelivery.stopId}',
+        extra: nextDelivery,
+      ).then((_) { if (mounted) _refresh(); });
       return;
     }
 
-    final nextStop = sortedStops.where((stop) {
-      return !stop.isCompleted &&
-          stop.orderStatus != 'delivered' &&
-          stop.orderStatus != 'failed_attempt';
-    }).firstOrNull;
+    // Priority 2: PICKUP stops
+    final nextPickup = sortedStops.where((stop) =>
+      !stop.isCompleted &&
+      stop.type == 'PICKUP' &&
+      stop.orderStatus != 'delivered' &&
+      stop.orderStatus != 'failed_attempt'
+    ).firstOrNull;
 
-    if (nextStop != null) {
-      context
-          .push(
-            '/rider/execute/${nextStop.orderId}/${nextStop.stopId}',
-            extra: nextStop,
-          )
-          .then((_) {
-            if (mounted) {
-              _refresh();
-            }
-          });
+    if (nextPickup != null) {
+      context.push(
+        '/rider/execute/${nextPickup.orderId}/${nextPickup.stopId}',
+        extra: nextPickup,
+      ).then((_) { if (mounted) _refresh(); });
+      return;
+    }
+
+    // Priority 3: OFD DELIVERY stops ready for POD capture
+    final ofdStop = sortedStops.where((stop) =>
+      !stop.isCompleted &&
+      stop.type == 'DELIVERY' &&
+      stop.orderStatus == 'out_for_delivery'
+    ).firstOrNull;
+
+    if (ofdStop != null) {
+      context.push(
+        '/rider/execute/${ofdStop.orderId}/${ofdStop.stopId}',
+        extra: ofdStop,
+      ).then((_) { if (mounted) _refresh(); });
       return;
     }
 

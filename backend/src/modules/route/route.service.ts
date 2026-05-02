@@ -127,7 +127,10 @@ export class RouteService {
       throw new NotFoundException('Rider profile not found');
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const override = process.env['DEV_DATE_OVERRIDE']?.trim();
+    const today = (override && /^\d{4}-\d{2}-\d{2}$/.test(override))
+      ? override
+      : new Date().toISOString().slice(0, 10);
     const batches = await this.batches.listForRider(rider.id, today);
     const allStops = await this.stops.list();
     const allOrders = await this.orders.list();

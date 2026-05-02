@@ -21,6 +21,7 @@ $today = Get-Date -Format "yyyy-MM-dd"
 $memberProfile = $null
 $backendProc = $null
 $backendReady = $false
+$mobileAppId = "com.renierexpress.renier_express"
 $runToken = $TestRunId.Substring(0, 8)
 $backendStdOutLog = Join-Path $repoRoot ".e2e-backend.$runToken.out.log"
 $backendStdErrLog = Join-Path $repoRoot ".e2e-backend.$runToken.err.log"
@@ -224,6 +225,15 @@ function Invoke-NodeHelperJson {
 function Invoke-ApiReset {
   param([string]$RunId)
   Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/admin/test/reset?test_run_id=$RunId" | Out-Null
+}
+
+function Stop-MobileAppUnderTest {
+  try {
+    & adb shell am force-stop $mobileAppId | Out-Null
+  }
+  catch {
+    Write-Warning "Unable to force-stop $mobileAppId before cleanup: $_"
+  }
 }
 
 function Wait-ForHealth {
@@ -435,6 +445,8 @@ try {
 }
 finally {
   if ($backendReady) {
+    Stop-MobileAppUnderTest
+
     try {
       Invoke-ApiReset $TestRunId
     }

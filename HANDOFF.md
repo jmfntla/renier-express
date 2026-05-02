@@ -1,6 +1,6 @@
 # Handoff — Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-04-30 (session 3, consolidated)
+**Last updated:** 2026-05-03 (session 5)
 **Branch:** `main`
 **Working directory:** dirty; current local changes are intentional and not committed.
 
@@ -41,6 +41,139 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 | 15 | XGBoost ETA | DONE (`estimate.py` + backend integration + cold-start fallback) |
 | 16 | Manual retraining endpoint | DONE (`POST /admin/ai/retrain`) |
 | 17 | Admin AI status dashboard | DONE (progress bars, phase badges, retrain button) |
+
+---
+
+## Latest Session Changes (Session 5)
+
+### Sandbox seed script — `seed-sandbox.ts`
+**File:** `backend/scripts/seed-sandbox.ts`
+**npm script:** `npm run seed:sandbox`
+
+New idempotent seed for manual sandbox testing (separate from `seed:demo`). Run it once before testing; re-run at any time to wipe and start fresh.
+
+What it creates:
+- 3 riders: `rider@`, `rider.north@`, `rider.south@renierexpress.local` / `rider123`
+- 4 members: `member@`, `member.bulk@`, `member.west@`, `member.collector@renierexpress.local` / `member123`
+- 31 confirmed orders with no batch assigned — 11 in Makati CBD, 10 in BGC/Taguig, 10 in Bulacan corridor, 4 noise stops far outside clusters
+
+All orders have `current_status = confirmed`, `batch_id = null`, `scheduled_date = <sandbox date>`, ready for `POST /admin/batches/generate`.
+
+```bash
+npm run seed:sandbox                        # seeds for today
+npm run seed:sandbox -- --date 2026-05-04   # seeds for a specific date
+npm run seed:sandbox -- --clean-only        # wipe sandbox data without reseeding
+```
+
+Cleanup is automatic on every reseed — all `RE-SANDBOX-` prefixed orders, stops, history, and generated batches are deleted before inserting fresh data. User accounts are kept (shared with demo seed).
+
+### Date override for rider testing — `DEV_DATE_OVERRIDE`
+**File:** `backend/src/modules/route/route.service.ts` (line 130)
+
+`riderToday()` now reads `process.env.DEV_DATE_OVERRIDE` before falling back to `new Date()`. If set to a valid `YYYY-MM-DD` string, the rider's today-route endpoint returns batches for that date regardless of the real system time.
+
+Use this when seeding for a future date (e.g., testing at 00:38 on May 3 with orders seeded for May 4):
+1. Add `DEV_DATE_OVERRIDE=2026-05-04` to `backend/.env`
+2. Restart the backend
+3. Rider app sees batches for May 4 immediately
+
+The seed script writes a `.env.sandbox` hint file with the correct line pre-filled. To revert: remove or blank `DEV_DATE_OVERRIDE` from `.env` and restart.
+
+---
+
+## Latest Session Changes (Session 4)
+
+### Analytics — `pendingBookings` date filter fix
+**File:** `backend/src/modules/analytics/analytics.service.ts` (line 118–127)
+
+Previously, `pendingBookings` counted every confirmed order with no batchId on its
+delivery stop — including all-time historical orders, which inflated the admin
+dashboard count. Fixed by adding a date guard so only today-or-future confirmed
+orders are counted:
+
+```typescript
+const pendingBookings = orders.filter((order) => {
+  if (order.currentStatus !== 'confirmed') return false;
+  if (order.preferredDeliveryDate < today) return false;   // ← added
+  const deliveryStop = deliveryStopByOrderId.get(order.id);
+  return !deliveryStop?.batchId;
+}).length;
+```
+
+### Admin home screen stat card fixes
+**File:** `mobile/lib/screens/admin/admin_home_screen.dart`
+
+Four display bugs fixed:
+- "Good afternoon" greeting was showing the wrong date (off-by-one from session 3).
+- "Active Batches" sub-label now reads `$unassignedBatchCount unassigned` (was static text).
+- "Available Riders" sub-label now reads `$ridersOnRoute in transit today` (was `N on route`).
+- "Pending Bookings" sub-label now reads `Not yet batched` (was wrong copy).
+
+### E2E flow fix
+**File:** `mobile/integration_test/flows/member-receives-delivery-notification.yaml`
+
+The `assertText` step was checking for `"Notifications"` but the screen title is
+`"Member Notifications"`. Updated to match the actual widget label.
+
+### In-memory AppStore demo seed data
+**File:** `backend/src/store/app.store.ts`
+
+The AppStore constructor (memory mode) previously only seeded 3 accounts with no
+orders. Added 6 demo orders (o1–o6), 1 batch, 8 stops, and 1 notification so
+`PERSISTENCE_MODE=memory` has realistic dashboard data on every restart without
+manual booking.
+
+> **Note:** The in-memory seeds currently use a simplified same-day model
+> (pickupDate = deliveryDate, `in_transit`/`out_for_delivery` on same day). They
+> work for basic smoke testing but do not match the multi-day domain model below.
+> Correct them before using memory mode for domain-accuracy testing.
+
+### seed-demo-system.ts — complete domain model rewrite
+**File:** `backend/scripts/seed-demo-system.ts` (compiled to `backend/dist/scripts/seed-demo-system.js`)
+
+The previous seed had three fundamental domain model violations:
+1. **Status inconsistency** — `assigned` and `out_for_delivery` orders in the same batch,
+   which is impossible (a batch executes sequentially by rider status).
+2. **Route sequence violation** — stops 3 and 5 were `isCompleted=true` while stop 0 was not,
+   violating the invariant that completed stops must have lower sequence indices.
+3. **Wrong same-day model** — `out_for_delivery` with `arrived_at_hub` history for orders
+   whose `pickupDate === deliveryDate`, which contradicts the multi-day hub-staging model.
+
+The rewrite replaces all order specs, batch assignment logic, and stop seeding with
+a correctly modelled scenario based on `Context Files/Renier_Express_Operational_Workflows_v3.md`:
+
+**9 seeded orders across two days:**
+
+| Reference Code | Pickup | Delivery | Status | Notes |
+|---|---|---|---|---|
+| `DELIVERY-DONE-001` | yesterday | today | `delivered` | Completed route stop |
+| `DELIVERY-OFD-001` | yesterday | today | `out_for_delivery` | Active stop in today's batch |
+| `DELIVERY-FAILED-001` | yesterday | today | `failed_attempt` | Failed stop, after `arrived_at_hub` |
+| `PICKUP-TRANSIT-001` | today | tomorrow | `in_transit` | Pickup completed, in transit to hub |
+| `PICKUP-NEW-001` | today | tomorrow | `assigned` | Pickup stop pending in today's batch |
+| `BULACAN-001` | today | tomorrow | `assigned` | Bulacan pickup, separate batch |
+| `MAKATI-CONF-001` | tomorrow | day+2 | `confirmed` | Future booking, not yet batched |
+| `BULACAN-CONF-001` | tomorrow | day+2 | `confirmed` | Future booking, not yet batched |
+| `CANCELLED-001` | today | tomorrow | `cancelled` | Cancelled order |
+
+**Stop route sequence for today's Makati batch** (all stops in ascending seq, completed before uncompleted):
+- seq 0 → `DELIVERY-DONE-001` delivery stop — `isCompleted=true`
+- seq 1 → `PICKUP-TRANSIT-001` pickup stop — `isCompleted=true`
+- seq 2 → `DELIVERY-FAILED-001` delivery stop — `isCompleted=true` (failed attempt recorded)
+- seq 3 → `DELIVERY-OFD-001` delivery stop — `isCompleted=false` (rider is currently here)
+- seq 4 → `PICKUP-NEW-001` pickup stop — `isCompleted=false`
+
+Each stop is assigned to the batch matching **its own scheduled date** (not the order date).
+Pickup stops go into the pickup-date batch; delivery stops go into the delivery-date batch.
+
+**How to run the seed against Supabase:**
+```bash
+cd backend
+npx tsc
+node -e "require('dotenv').config(); require('./dist/scripts/seed-demo-system.js')"
+```
+The `require('dotenv').config()` wrapper is required because the compiled script does
+not auto-load `.env`.
 
 ---
 
@@ -275,6 +408,7 @@ when time permits. Verify against seeded Supabase data.
 - `backend/src/modules/analytics/` — dashboard endpoint
 - `backend/src/modules/ai/` — Prophet/XGBoost subprocess + retrain + status
 - `backend/src/repositories/proof-of-delivery.repository.supabase.ts` — dual old/new column shape
+- `backend/scripts/seed-sandbox.ts` — idempotent sandbox seed (31 orders, 3 clusters, date override)
 - `backend/python/cluster.py`, `optimize.py`, `forecast.py`, `estimate.py`, `requirements.txt`
 - `backend/supabase/patches/2026-04-30-proof-of-delivery-path-columns.sql` — apply if live schema is older
 
@@ -288,3 +422,62 @@ Complete the 15-step manual gauntlet in `50-PERCENT-PLAN.md` section 5. Critical
 path: seed active delivery → rider continue delivery → POD capture → POD submits
 → order `delivered` → route shows completed → member/admin notifications fire
 → rider earnings and admin analytics reflect the completion.
+## Item 14 Delivery Update
+
+Registration now returns a real authenticated session on the backend, including
+access token, refresh token, expiry, and `nextStep: 'pending_approval'`.
+Mobile registration consumes and stores that session immediately, then routes
+the member into the member shell instead of leaving them signed in without API
+access.
+
+Pending members are now feature-locked inside the member shell. The navbar
+shows Home and Profile only — Home displays the pending approval experience
+while Profile remains fully accessible. The Notifications tab is hidden for
+pending users; the route guard blocks `/member/notifications` and redirects
+to `/member`. The pending screen listens for notification changes through
+Supabase Realtime and also polls notifications every 15 seconds so approval
+or rejection updates can promote the stored session state without requiring
+a manual logout/login cycle.
+
+Profile state now reflects pending versus approved membership correctly.
+Updated files: `backend/src/modules/auth/auth.service.ts`,
+`backend/src/modules/auth/auth.service.spec.ts`,
+`backend/src/modules/auth/auth.service.supabase.spec.ts`,
+`mobile/lib/app.dart`, `mobile/lib/providers/session_provider.dart`,
+`mobile/lib/services/backend_repository.dart`,
+`mobile/lib/services/notification_routes.dart`,
+`mobile/lib/screens/auth/register_screen.dart`,
+`mobile/lib/screens/auth/pending_approval_screen.dart`,
+`mobile/lib/screens/member/member_shell_screen.dart`,
+`mobile/lib/screens/member/member_profile_screen.dart`.
+
+## Item 15 Bugfix Update
+
+Address picker Google Map no longer keeps or reuses a parent-owned
+`GoogleMapController` after the widget refreshes. Controller ownership now lives
+inside the private `_MapPreview` widget so search-based recentering and GPS
+recenter actions animate only through the currently mounted map instance.
+
+The pin interaction model was also changed for the member address picker:
+- The draggable marker was removed.
+- The map now renders a fixed center-pin overlay.
+- Users reposition the address by moving the map underneath the fixed pin.
+- On camera idle, the picker reverse-geocodes the map center and stores that
+  center point as the selected latitude and longitude.
+- A small equality guard skips the reverse-geocode/update cycle when the camera
+  center has not meaningfully changed, which prevents redundant refreshes after
+  programmatic camera moves.
+- The embedded `GoogleMap` now uses an eager gesture recognizer so drag
+  gestures inside the 300px map are claimed by the map instead of bubbling up
+  to the parent `ListView`. This specifically fixes emulator mouse-drag
+  behavior where the screen used to scroll instead of panning the map.
+- The map is also wrapped in a pointer-signal `Listener` so mouse-wheel
+  scrolling while the cursor is over the map zooms the map in and out in
+  0.5-step increments, clamped to a safe 2x–20x zoom range. This was added
+  for emulator mouse use and should not affect real-device pinch zoom because
+  touch gestures do not travel through the pointer-signal path.
+
+Updated file: `mobile/lib/screens/member/address_picker_screen.dart`.
+Verification:
+- `flutter analyze lib/screens/member/address_picker_screen.dart lib/screens/member/create_booking_screen.dart`
+- `flutter analyze`

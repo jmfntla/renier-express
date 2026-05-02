@@ -119,6 +119,9 @@ export class AnalyticsService {
       if (order.currentStatus !== 'confirmed') {
         return false;
       }
+      if (order.preferredDeliveryDate < today) {
+        return false;
+      }
       const deliveryStop = deliveryStopByOrderId.get(order.id);
       return !deliveryStop?.batchId;
     }).length;

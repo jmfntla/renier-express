@@ -72,6 +72,13 @@ class _DeliveryExecutionScreenState
 
   Future<void> _handleAction(BookingDetail detail, String action) async {
     if (action == 'submit_pod') {
+      final confirmed = await showAppConfirmationDialog(
+        context: context,
+        title: 'Capture Proof of Delivery?',
+        message: 'Proceed to capture the delivery photo and recipient signature.',
+        confirmLabel: 'Proceed',
+      );
+      if (!confirmed || !mounted) return;
       await context.push(
         '/rider/pod/${detail.id}/${widget.stopId}',
         extra: widget.routeStop,

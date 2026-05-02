@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -33,7 +35,6 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
   final _placesService = GooglePlacesService();
 
   Timer? _debounce;
-  GoogleMapController? _mapController;
   late AddressSelection _selection;
   List<PlacesPrediction> _predictions = const [];
   bool _isSearching = false;
@@ -54,7 +55,6 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
-    _mapController?.dispose();
     _queryController.dispose();
     super.dispose();
   }
@@ -112,7 +112,7 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
 
     try {
       final details = await _placesService.details(prediction.placeId);
-      await _setSelection(details, animate: true);
+      await _setSelection(details);
     } catch (error) {
       if (mounted) {
         setState(() => _searchError = _cleanError(error));
@@ -124,10 +124,7 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
     }
   }
 
-  Future<void> _setSelection(
-    AddressSelection selection, {
-    bool animate = false,
-  }) async {
+  Future<void> _setSelection(AddressSelection selection) async {
     if (!mounted) {
       return;
     }
@@ -138,15 +135,13 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
         _queryController.text = selection.address;
       }
     });
-
-    if (animate && _mapController != null) {
-      await _mapController!.animateCamera(
-        CameraUpdate.newLatLngZoom(selection.latLng, 16),
-      );
-    }
   }
 
-  Future<void> _selectMapPoint(LatLng position) async {
+  Future<void> _syncSelectionToMapCenter(LatLng position) async {
+    if (_isSameLatLng(position, _selection.latLng)) {
+      return;
+    }
+
     var address = _queryController.text.trim();
     try {
       address = await _placesService.reverseGeocode(position) ?? address;
@@ -165,6 +160,11 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
         longitude: position.longitude,
       ),
     );
+  }
+
+  bool _isSameLatLng(LatLng a, LatLng b) {
+    return (a.latitude - b.latitude).abs() < 0.00001 &&
+        (a.longitude - b.longitude).abs() < 0.00001;
   }
 
   Future<void> _useCurrentLocation() async {
@@ -195,7 +195,6 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
           latitude: position.latitude,
           longitude: position.longitude,
         ),
-        animate: true,
       );
     } catch (error) {
       if (mounted) {
@@ -302,12 +301,20 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
                   child: MapsConfig.isConfigured
                       ? _MapPreview(
                           selection: _selection,
-                          onMapCreated: (controller) =>
-                              _mapController = controller,
-                          onTap: _selectMapPoint,
+                          onCenterChanged: _syncSelectionToMapCenter,
                         )
                       : const _MapFallback(),
                 ),
+                if (MapsConfig.isConfigured)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      'Move the map to place the pin exactly where you want it.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 14),
                 SurfaceCard(
                   padding: const EdgeInsets.all(14),
@@ -427,38 +434,137 @@ class _PredictionList extends StatelessWidget {
   }
 }
 
-class _MapPreview extends StatelessWidget {
+class _MapPreview extends StatefulWidget {
   const _MapPreview({
     required this.selection,
-    required this.onMapCreated,
-    required this.onTap,
+    required this.onCenterChanged,
   });
 
   final AddressSelection selection;
-  final ValueChanged<GoogleMapController> onMapCreated;
-  final ValueChanged<LatLng> onTap;
+  final ValueChanged<LatLng> onCenterChanged;
+
+  @override
+  State<_MapPreview> createState() => _MapPreviewState();
+}
+
+class _MapPreviewState extends State<_MapPreview> {
+  static const _maxMapZoom = 20.0;
+  static const _minMapZoom = 2.0;
+  static const _mouseWheelZoomStep = 0.5;
+
+  final _gestureRecognizers =
+      <Factory<OneSequenceGestureRecognizer>>{
+        Factory<OneSequenceGestureRecognizer>(
+          () => EagerGestureRecognizer(),
+        ),
+      };
+  GoogleMapController? _controller;
+  late CameraPosition _cameraPosition;
+
+  @override
+  void initState() {
+    super.initState();
+    _cameraPosition = CameraPosition(target: widget.selection.latLng, zoom: 15);
+  }
+
+  @override
+  void didUpdateWidget(covariant _MapPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = widget.selection.latLng;
+    if (_isSameLatLng(target, _cameraPosition.target)) {
+      return;
+    }
+
+    _cameraPosition = CameraPosition(target: target, zoom: 16);
+    _controller?.animateCamera(
+      CameraUpdate.newCameraPosition(_cameraPosition),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  bool _isSameLatLng(LatLng a, LatLng b) {
+    return (a.latitude - b.latitude).abs() < 0.00001 &&
+        (a.longitude - b.longitude).abs() < 0.00001;
+  }
+
+  Future<void> _handlePointerSignal(PointerSignalEvent event) async {
+    if (event is! PointerScrollEvent || _controller == null) {
+      return;
+    }
+
+    final zoomDelta = event.scrollDelta.dy < 0
+        ? _mouseWheelZoomStep
+        : -_mouseWheelZoomStep;
+    final targetZoom = (_cameraPosition.zoom + zoomDelta).clamp(
+      _minMapZoom,
+      _maxMapZoom,
+    );
+
+    if ((targetZoom - _cameraPosition.zoom).abs() < 0.001) {
+      return;
+    }
+
+    _cameraPosition = CameraPosition(
+      target: _cameraPosition.target,
+      zoom: targetZoom,
+      bearing: _cameraPosition.bearing,
+      tilt: _cameraPosition.tilt,
+    );
+
+    await _controller!.animateCamera(
+      CameraUpdate.newCameraPosition(_cameraPosition),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: const BorderRadius.all(AppRadii.md),
-      child: GoogleMap(
-        initialCameraPosition: CameraPosition(
-          target: selection.latLng,
-          zoom: 15,
+      child: Listener(
+        onPointerSignal: _handlePointerSignal,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            GoogleMap(
+              initialCameraPosition: _cameraPosition,
+              gestureRecognizers: _gestureRecognizers,
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: false,
+              onMapCreated: (controller) => _controller = controller,
+              onCameraMove: (position) => _cameraPosition = position,
+              onCameraIdle: () => widget.onCenterChanged(_cameraPosition.target),
+            ),
+            IgnorePointer(
+              child: Transform.translate(
+                offset: const Offset(0, -16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.location_on_rounded,
+                      size: 42,
+                      color: AppColors.primary,
+                    ),
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.primary, width: 2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        markers: {
-          Marker(
-            markerId: const MarkerId('selected_address'),
-            position: selection.latLng,
-            draggable: true,
-            onDragEnd: onTap,
-          ),
-        },
-        myLocationButtonEnabled: false,
-        zoomControlsEnabled: false,
-        onMapCreated: onMapCreated,
-        onTap: onTap,
       ),
     );
   }

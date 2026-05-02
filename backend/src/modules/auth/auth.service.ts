@@ -21,17 +21,16 @@ import {
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
-export interface RegisterResult {
-  profile: Profile;
-  nextStep: 'pending_approval' | 'login';
-}
-
 export interface LoginResult {
   accessToken: string;
   refreshToken: string | null;
   expiresAt: number | null;
   tokenType: 'Bearer';
   profile: Profile;
+}
+
+export interface RegisterResult extends LoginResult {
+  nextStep: 'pending_approval' | 'login';
 }
 
 @Injectable()
@@ -80,7 +79,8 @@ export class AuthService {
     }
 
     await this.notifyAdminOfPendingRegistration(profile);
-    return { profile, nextStep: 'pending_approval' };
+    const session = await this.createRegistrationSession(profile, dto);
+    return { ...session, nextStep: 'pending_approval' };
   }
 
   async registerWithInvite(
@@ -105,7 +105,7 @@ export class AuthService {
     });
     await this.invites.markUsed(invite.id, approved.id);
 
-    return { profile: approved, nextStep: 'login' };
+    return { ...result, profile: approved, nextStep: 'login' };
   }
 
   async login(dto: LoginDto): Promise<LoginResult> {
@@ -166,6 +166,47 @@ export class AuthService {
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token,
       expiresAt: data.session.expires_at ?? null,
+      tokenType: 'Bearer',
+      profile,
+    };
+  }
+
+  private async createRegistrationSession(
+    profile: Profile,
+    dto: Pick<RegisterDto, 'email' | 'password'>,
+  ): Promise<LoginResult> {
+    if (this.mode === 'supabase') {
+      const client = this.supabase.authClient;
+      if (!client) {
+        throw new InternalServerErrorException(
+          'Supabase auth client not configured',
+        );
+      }
+      const { data, error } = await client.auth.signInWithPassword({
+        email: dto.email,
+        password: dto.password,
+      });
+      if (error || !data.session) {
+        throw new InternalServerErrorException(
+          `Could not sign in newly registered user: ${
+            error?.message ?? 'unknown error'
+          }`,
+        );
+      }
+      return {
+        accessToken: data.session.access_token,
+        refreshToken: data.session.refresh_token,
+        expiresAt: data.session.expires_at ?? null,
+        tokenType: 'Bearer',
+        profile,
+      };
+    }
+
+    const session = this.store.createSession(profile.id);
+    return {
+      accessToken: session.token,
+      refreshToken: null,
+      expiresAt: null,
       tokenType: 'Bearer',
       profile,
     };

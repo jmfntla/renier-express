@@ -88,15 +88,15 @@ class BackendRepository {
 
     return SessionUser.fromProfileJson(
       response['profile'] as Map<String, dynamic>,
+      accessToken: response['accessToken'] as String?,
+      refreshToken: response['refreshToken'] as String?,
+      expiresAt: response['expiresAt'] as int?,
     );
   }
 
   Future<Map<String, dynamic>> generateInviteLink(String accessToken) async {
     final response =
-        await _apiClient.post(
-              '/admin/invites',
-              accessToken: accessToken,
-            )
+        await _apiClient.post('/admin/invites', accessToken: accessToken)
             as Map<String, dynamic>;
 
     return response;
@@ -122,7 +122,9 @@ class BackendRepository {
                 as List<dynamic>;
 
         return response
-            .map((item) => BookingSummary.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => BookingSummary.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
       },
     );
@@ -141,7 +143,9 @@ class BackendRepository {
                 as List<dynamic>;
 
         return response
-            .map((item) => BookingSummary.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => BookingSummary.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
       },
     );
@@ -157,7 +161,10 @@ class BackendRepository {
       forceRefresh: forceRefresh,
       loader: () async {
         final response =
-            await _apiClient.get('/bookings/$bookingId', accessToken: accessToken)
+            await _apiClient.get(
+                  '/bookings/$bookingId',
+                  accessToken: accessToken,
+                )
                 as Map<String, dynamic>;
 
         return BookingDetail.fromJson(response);
@@ -214,7 +221,10 @@ class BackendRepository {
       forceRefresh: forceRefresh,
       loader: () async {
         final response =
-            await _apiClient.get('/admin/members/pending', accessToken: accessToken)
+            await _apiClient.get(
+                  '/admin/members/pending',
+                  accessToken: accessToken,
+                )
                 as List<dynamic>;
 
         return response
@@ -238,7 +248,8 @@ class BackendRepository {
 
         return response
             .map(
-              (item) => AdminMemberSummary.fromJson(item as Map<String, dynamic>),
+              (item) =>
+                  AdminMemberSummary.fromJson(item as Map<String, dynamic>),
             )
             .toList();
       },
@@ -344,8 +355,10 @@ class BackendRepository {
       '/admin/batches/$batchId',
       accessToken: accessToken,
       data: {
-        if (assignedRiderId case final riderId?) 'assignedRiderId': riderId,
-        if (isConfirmed case final confirmed?) 'isConfirmed': confirmed,
+        ...?assignedRiderId == null
+            ? null
+            : {'assignedRiderId': assignedRiderId},
+        ...?isConfirmed == null ? null : {'isConfirmed': isConfirmed},
       },
     );
     _invalidatePrefixes(_adminBatchPrefixes);
@@ -365,7 +378,8 @@ class BackendRepository {
 
         return response
             .map(
-              (item) => AdminRiderSummary.fromJson(item as Map<String, dynamic>),
+              (item) =>
+                  AdminRiderSummary.fromJson(item as Map<String, dynamic>),
             )
             .toList();
       },
@@ -483,10 +497,7 @@ class BackendRepository {
   }
 
   Future<void> markAllNotificationsRead(String accessToken) async {
-    await _apiClient.patch(
-      '/notifications/read/all',
-      accessToken: accessToken,
-    );
+    await _apiClient.patch('/notifications/read/all', accessToken: accessToken);
     _invalidatePrefixes(['notifications']);
   }
 

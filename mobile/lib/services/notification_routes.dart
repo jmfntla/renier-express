@@ -39,9 +39,7 @@ String? resolveNotificationRoute(
     return switch (session.role) {
       UserRole.admin => '/admin/orders?tab=members',
       UserRole.rider => '/rider/notifications',
-      UserRole.member => session.registrationStatus == RegistrationStatus.approved
-          ? '/member'
-          : '/pending',
+      UserRole.member => '/member',
     };
   }
 

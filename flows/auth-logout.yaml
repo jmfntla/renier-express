@@ -7,6 +7,12 @@ appId: com.renierexpress.renier_express
       PASSWORD: ${PASSWORD}
 - tapOn:
     id: "nav.(settings|profile)"
+- scrollUntilVisible:
+    element:
+      id: "(admin|member|rider).profile.logout"
+    direction: DOWN
+- tapOn:
+    id: "(admin|member|rider).profile.logout"
 - tapOn:
     id: "dialog.confirm"
 - assertVisible: "Login to Your Account"

@@ -1,0 +1,385 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:renier_express/config/test_keys.dart';
+import 'package:renier_express/models/app_models.dart';
+import 'package:renier_express/providers/realtime_providers.dart';
+import 'package:renier_express/providers/session_provider.dart';
+import 'package:renier_express/screens/admin/admin_orders_screen.dart';
+import 'package:renier_express/services/api_client.dart';
+import 'package:renier_express/services/backend_repository.dart';
+
+class _StubRepository extends BackendRepository {
+  _StubRepository({
+    this.stubOrders = const [],
+    this.stubMembers = const [],
+    this.stubRiders = const [],
+    this.stubBatches = const [],
+  }) : super(ApiClient());
+
+  final List<BookingSummary> stubOrders;
+  final List<AdminMemberSummary> stubMembers;
+  final List<AdminRiderSummary> stubRiders;
+  final List<BatchSummary> stubBatches;
+
+  final List<bool> adminBookingsForceRefresh = [];
+  final List<bool> adminMembersForceRefresh = [];
+  final List<bool> adminRidersForceRefresh = [];
+  final List<({String? date, bool forceRefresh})> batchRequests = [];
+
+  @override
+  Future<List<BookingSummary>> adminBookings(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async {
+    adminBookingsForceRefresh.add(forceRefresh);
+    return stubOrders;
+  }
+
+  @override
+  Future<List<AdminMemberSummary>> adminMembers(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async {
+    adminMembersForceRefresh.add(forceRefresh);
+    return stubMembers;
+  }
+
+  @override
+  Future<List<AdminRiderSummary>> adminRiders(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async {
+    adminRidersForceRefresh.add(forceRefresh);
+    return stubRiders;
+  }
+
+  @override
+  Future<List<BatchSummary>> batches(
+    String accessToken, {
+    String? date,
+    bool forceRefresh = false,
+  }) async {
+    batchRequests.add((date: date, forceRefresh: forceRefresh));
+    return stubBatches;
+  }
+}
+
+class _FakeSessionNotifier extends SessionNotifier {
+  _FakeSessionNotifier(SessionUser user, BackendRepository repo) : super(repo) {
+    state = user;
+  }
+}
+
+SessionUser _fakeAdmin() {
+  return const SessionUser(
+    id: 'admin-1',
+    email: 'admin@renierexpress.local',
+    fullName: 'Admin User',
+    role: UserRole.admin,
+    registrationStatus: RegistrationStatus.approved,
+    isActive: true,
+    accessToken: 'fake-token',
+  );
+}
+
+String _isoDate(int offsetDays) {
+  return DateTime.now().add(Duration(days: offsetDays)).toIso8601String();
+}
+
+_StubRepository _demoRepository() {
+  return _StubRepository(
+    stubOrders: [
+      BookingSummary(
+        id: 'order-1',
+        referenceCode: 'RE-2026-001',
+        recipientName: 'Jordan Cruz',
+        senderName: 'Alice Member',
+        pickupDate: _isoDate(0),
+        deliveryDate: _isoDate(0),
+        status: 'pending_pickup',
+        pickupAddress: 'Salcedo Village, Makati',
+        dropoffAddress: 'Marilao, Bulacan',
+        batchId: 'BATCH-002',
+        assignedHub: 'makati',
+      ),
+      BookingSummary(
+        id: 'order-2',
+        referenceCode: 'RE-2026-002',
+        recipientName: 'Pat Reyes',
+        senderName: 'Pending Member',
+        pickupDate: _isoDate(0),
+        deliveryDate: _isoDate(0),
+        status: 'delivered',
+        pickupAddress: 'Rockwell Center, Makati',
+        dropoffAddress: 'Bocaue, Bulacan',
+        batchId: 'BATCH-001',
+        assignedHub: 'makati',
+      ),
+    ],
+    stubMembers: [
+      AdminMemberSummary(
+        id: 'member-1',
+        fullName: 'Alice Member',
+        email: 'alice@renierexpress.local',
+        contactNumber: '09170000001',
+        registrationStatus: 'approved',
+        isActive: true,
+        bookingCount: 3,
+        createdAt: _isoDate(-14),
+        lastBookingAt: _isoDate(-1),
+      ),
+      AdminMemberSummary(
+        id: 'member-2',
+        fullName: 'Pending Member',
+        email: 'pending@renierexpress.local',
+        contactNumber: '09170000002',
+        registrationStatus: 'pending',
+        isActive: true,
+        bookingCount: 0,
+        createdAt: _isoDate(-2),
+      ),
+    ],
+    stubRiders: [
+      AdminRiderSummary(
+        id: 'rider-1',
+        profileId: 'profile-1',
+        fullName: 'Ramon Rider',
+        email: 'ramon@renierexpress.local',
+        contactNumber: '09180000001',
+        coverageZone: const ['Makati'],
+        isAvailable: true,
+        status: 'available',
+        currentBatchStopCount: 0,
+        remainingStops: 0,
+        completedToday: 2,
+      ),
+      AdminRiderSummary(
+        id: 'rider-2',
+        profileId: 'profile-2',
+        fullName: 'Olive On Route',
+        email: 'olive@renierexpress.local',
+        contactNumber: '09180000002',
+        coverageZone: const ['Bulacan'],
+        isAvailable: false,
+        status: 'on_route',
+        currentBatchStopCount: 4,
+        remainingStops: 2,
+        completedToday: 1,
+        currentBatchId: 'BATCH-002',
+      ),
+    ],
+    stubBatches: [
+      BatchSummary(
+        id: 'BATCH-001',
+        hub: 'Makati',
+        stopCount: 2,
+        status: 'Draft',
+        batchDate: _isoDate(0),
+      ),
+      BatchSummary(
+        id: 'BATCH-002',
+        hub: 'Bulacan',
+        stopCount: 4,
+        status: 'Assigned',
+        batchDate: _isoDate(0),
+        assignedRiderId: 'rider-2',
+        assignedRiderName: 'Olive On Route',
+      ),
+    ],
+  );
+}
+
+GoRouter _router({String initialLocation = '/admin/orders?tab=members'}) {
+  return GoRouter(
+    initialLocation: initialLocation,
+    routes: [
+      GoRoute(
+        path: '/admin/orders',
+        builder: (context, state) => AdminOrdersScreen(
+          initialTab: state.uri.queryParameters['tab'] ?? 'batches',
+        ),
+      ),
+      GoRoute(
+        path: '/admin/bookings/:id',
+        builder: (context, state) => const SizedBox(),
+      ),
+      GoRoute(path: '/admin', builder: (context, state) => const SizedBox()),
+    ],
+  );
+}
+
+Widget _wrap(
+  _StubRepository repo, {
+  String initialLocation = '/admin/orders?tab=members',
+}) {
+  Stream<void> emptyStream(Ref<Object?> _) => const Stream<void>.empty();
+
+  return ProviderScope(
+    overrides: [
+      backendRepositoryProvider.overrideWithValue(repo),
+      sessionProvider.overrideWith(
+        (ref) => _FakeSessionNotifier(_fakeAdmin(), repo),
+      ),
+      ordersChangesProvider.overrideWith(emptyStream),
+      orderStatusHistoryChangesProvider.overrideWith(emptyStream),
+      stopsChangesProvider.overrideWith(emptyStream),
+      batchesChangesProvider.overrideWith(emptyStream),
+      notificationsChangesProvider.overrideWith(emptyStream),
+    ],
+    child: MaterialApp.router(
+      routerConfig: _router(initialLocation: initialLocation),
+    ),
+  );
+}
+
+Future<void> _usePhoneViewport(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(412, 915);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+}
+
+void main() {
+  group('AdminOrdersScreen', () {
+    testWidgets('loads admin datasets on first open with a force refresh', (
+      tester,
+    ) async {
+      final repo = _demoRepository();
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      expect(repo.adminBookingsForceRefresh, [true]);
+      expect(repo.adminMembersForceRefresh, [true]);
+      expect(repo.adminRidersForceRefresh, [true]);
+      expect(repo.batchRequests.length, 1);
+      expect(repo.batchRequests.single.forceRefresh, isTrue);
+      expect(repo.batchRequests.single.date, isNotEmpty);
+      expect(find.text('Alice Member'), findsOneWidget);
+      expect(find.text('Pending Member'), findsOneWidget);
+    });
+
+    testWidgets('keeps search text scoped to each manage tab', (tester) async {
+      final repo = _demoRepository();
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('admin-manage-search-members')),
+        'Alice',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Alice Member'), findsOneWidget);
+      expect(find.text('Pending Member'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('admin.manage.tab.riders')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ramon Rider'), findsOneWidget);
+      expect(find.text('Olive On Route'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('admin.manage.tab.orders')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('RE-2026-001'), findsOneWidget);
+      expect(find.text('RE-2026-002'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('admin.manage.tab.members')));
+      await tester.pumpAndSettle();
+
+      final searchField = tester.widget<TextFormField>(
+        find.byKey(const ValueKey('admin-manage-search-members')),
+      );
+      expect(searchField.controller?.text, 'Alice');
+      expect(find.text('Alice Member'), findsOneWidget);
+      expect(find.text('Pending Member'), findsNothing);
+    });
+
+    testWidgets('filters batches by hub and status labels', (tester) async {
+      final repo = _demoRepository();
+
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=batches'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('BATCH-001'), findsOneWidget);
+      expect(find.text('BATCH-002'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('batch-hub-all')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bulacan').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('BATCH-001'), findsNothing);
+      expect(find.text('BATCH-002'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('batch-status-all')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Assigned').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('BATCH-001'), findsNothing);
+      expect(find.text('BATCH-002'), findsOneWidget);
+    });
+
+    testWidgets('review now switches the member filter to pending', (
+      tester,
+    ) async {
+      final repo = _demoRepository();
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Review Now'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Alice Member'), findsNothing);
+      expect(find.text('Pending Member'), findsOneWidget);
+
+      final dropdown = tester.widget<DropdownButtonFormField<String>>(
+        find.byKey(const ValueKey('member-filter-pending')),
+      );
+      expect(dropdown.initialValue, 'pending');
+    });
+
+    testWidgets('renders populated manage tabs on a phone-width viewport', (
+      tester,
+    ) async {
+      final repo = _demoRepository();
+
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=batches'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('admin-manage-search-batches')),
+        findsOneWidget,
+      );
+      expect(find.text('BATCH-001'), findsOneWidget);
+      expect(find.text('BATCH-002'), findsOneWidget);
+
+      await tester.tap(find.byKey(TestKeys.adminManageMembersTab));
+      await tester.pumpAndSettle();
+      expect(find.text('Pending Member'), findsOneWidget);
+      expect(find.text('Alice Member'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('admin.manage.tab.orders')));
+      await tester.pumpAndSettle();
+      expect(find.text('RE-2026-001'), findsOneWidget);
+      expect(find.text('Delivered'), findsOneWidget);
+      expect(find.text('BATCH-002'), findsOneWidget);
+    });
+  });
+}

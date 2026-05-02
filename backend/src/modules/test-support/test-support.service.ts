@@ -29,6 +29,14 @@ interface TestProfileRow {
   auth_id: string | null;
 }
 
+interface TestBatchRow {
+  id: string;
+}
+
+interface TestIdRow {
+  id: string;
+}
+
 interface SupabaseLikeError {
   message?: string;
   code?: string;
@@ -107,6 +115,9 @@ export class TestSupportService {
       );
     }
 
+    const taggedBatchIds = await this.listTaggedBatchIds(testRunId);
+    await this.clearBatchReferences(taggedBatchIds);
+
     const counts: ResetCounts = {
       aiTrainingData: await this.deleteTaggedRows(
         'ai_training_data',
@@ -181,21 +192,92 @@ export class TestSupportService {
       );
     }
 
-    const { count, error } = await this.scopeQuery(
-      client.from(table).delete({ count: 'exact' }).select('id'),
+    const { data, error: listError } = await this.scopeQuery(
+      client.from(table).select('id'),
       testRunId,
-    );
+    ).returns<TestIdRow[]>();
 
-    if (error) {
-      if (this.isSkippableSchemaError(error)) {
+    if (listError) {
+      if (this.isSkippableSchemaError(listError)) {
         return 0;
       }
       throw new InternalServerErrorException(
-        `delete test rows from ${table}: ${this.describeSupabaseError(error)}`,
+        `list test rows from ${table}: ${this.describeSupabaseError(listError)}`,
       );
     }
 
-    return count ?? 0;
+    const ids = (data ?? []).map((row) => row.id);
+    if (ids.length === 0) {
+      return 0;
+    }
+
+    const { count, error: deleteError } = await client
+      .from(table)
+      .delete({ count: 'exact' })
+      .in('id', ids);
+
+    if (deleteError) {
+      if (this.isSkippableSchemaError(deleteError)) {
+        return 0;
+      }
+      throw new InternalServerErrorException(
+        `delete test rows from ${table}: ${this.describeSupabaseError(deleteError)}`,
+      );
+    }
+
+    return count ?? ids.length;
+  }
+
+  private async listTaggedBatchIds(testRunId?: string): Promise<string[]> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new InternalServerErrorException(
+        'Supabase client is not configured.',
+      );
+    }
+
+    const { data, error } = await this.scopeQuery(
+      client.from('batches').select('id'),
+      testRunId,
+    ).returns<TestBatchRow[]>();
+
+    if (error) {
+      if (this.isSkippableSchemaError(error)) {
+        return [];
+      }
+      throw new InternalServerErrorException(
+        `list tagged batches: ${this.describeSupabaseError(error)}`,
+      );
+    }
+
+    return (data ?? []).map((row) => row.id);
+  }
+
+  private async clearBatchReferences(batchIds: string[]): Promise<void> {
+    if (batchIds.length === 0) {
+      return;
+    }
+
+    const client = this.supabase.client;
+    if (!client) {
+      throw new InternalServerErrorException(
+        'Supabase client is not configured.',
+      );
+    }
+
+    const { error } = await client
+      .from('stops')
+      .update({ batch_id: null })
+      .in('batch_id', batchIds);
+
+    if (error) {
+      if (this.isSkippableSchemaError(error)) {
+        return;
+      }
+      throw new InternalServerErrorException(
+        `clear stop batch references: ${this.describeSupabaseError(error)}`,
+      );
+    }
   }
 
   private describeSupabaseError(error: SupabaseLikeError | null | undefined): string {

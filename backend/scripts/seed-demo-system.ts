@@ -215,131 +215,166 @@ async function main() {
   await seedAddresses(client, profilesByEmail);
   await seedInviteLinks(client, profilesByEmail);
 
+  // Reference code tag helpers
+  const todayTag = today.replace(/-/g, '');
+  const tomorrowTag = tomorrow.replace(/-/g, '');
+
+  /**
+   * Order design rules:
+   *
+   * A batch covers one calendar day.  Its stop pool is a MIX of:
+   *   - Delivery stops for orders whose preferred_delivery_date = that day
+   *     (parcel was picked up on a prior day, staged at hub overnight).
+   *   - Pickup stops for orders whose preferred_pickup_date = that day
+   *     (new booking, rider collects today and stages at hub tonight).
+   *
+   * Consequently, pickup_date and delivery_date are almost always DIFFERENT
+   * days.  Each stop belongs to the batch that matches its scheduled_date and
+   * assigned hub.
+   *
+   * Status consistency within a mid-execution batch:
+   *   - Stops the rider has already visited: order progressed past assigned.
+   *   - Stops not yet visited: order remains at assigned.
+   * Route sequence must reflect execution order: all completed stops have
+   * lower sequence indices than uncompleted stops.
+   */
   const orderSpecs: DemoOrder[] = [
+    // ── DELIVERY-SIDE orders (picked up YESTERDAY, delivering TODAY) ─────────
+    // These orders' pickup stops live in yesterday's completed Makati batch.
+    // Their delivery stops live in today's active Makati batch.
     {
-      referenceCode: `RE-DEMO-${today.replace(/-/g, '')}-ACTIVE-001`,
+      // Rider completed this delivery first thing this morning.
+      referenceCode: `RE-DEMO-${todayTag}-DELIVERY-DONE-001`,
       senderEmail: 'member@renierexpress.local',
       recipientName: 'Carla Santos',
       recipientContact: '09270001001',
-      pickupAddress: 'Renier Express Demo Sender, Salcedo Village, Makati',
-      pickupLatitude: 14.5571,
-      pickupLongitude: 121.0248,
-      dropoffAddress: 'The Podium, Ortigas Center, Mandaluyong',
-      dropoffLatitude: 14.5856,
-      dropoffLongitude: 121.0598,
-      pickupDate: today,
-      deliveryDate: today,
-      timeWindow: 'morning',
-      itemDescription: 'Demo parcel: documents for active route',
-      assignedHub: 'makati',
-      currentStatus: 'assigned',
-      paymentStatus: 'unpaid',
-      itemPhotoPath: 'demo/items/documents-active.jpg',
-    },
-    {
-      referenceCode: `RE-DEMO-${today.replace(/-/g, '')}-POD-READY-001`,
-      senderEmail: 'member@renierexpress.local',
-      recipientName: 'Miguel Reyes',
-      recipientContact: '09270001002',
-      pickupAddress: 'Greenbelt 5, Makati',
-      pickupLatitude: 14.5513,
-      pickupLongitude: 121.0205,
-      dropoffAddress: 'Bonifacio High Street, Taguig',
-      dropoffLatitude: 14.5492,
-      dropoffLongitude: 121.051,
-      pickupDate: today,
-      deliveryDate: today,
-      timeWindow: 'afternoon',
-      itemDescription: 'Demo parcel: POD-ready package',
-      assignedHub: 'makati',
-      currentStatus: 'out_for_delivery',
-      paymentStatus: 'paid',
-      itemPhotoPath: 'demo/items/pod-ready.jpg',
-    },
-    {
-      referenceCode: `RE-DEMO-${today.replace(/-/g, '')}-TRANSIT-001`,
-      senderEmail: 'member.bulk@renierexpress.local',
-      recipientName: 'Lia Cruz',
-      recipientContact: '09270001003',
-      pickupAddress: 'Ayala Malls Circuit, Makati',
-      pickupLatitude: 14.5764,
-      pickupLongitude: 121.0211,
-      dropoffAddress: 'SM Aura Premier, Taguig',
-      dropoffLatitude: 14.5468,
-      dropoffLongitude: 121.0543,
-      pickupDate: today,
-      deliveryDate: today,
-      timeWindow: 'evening',
-      itemDescription: 'Demo parcel: active in-transit shipment',
-      assignedHub: 'makati',
-      currentStatus: 'in_transit',
-      paymentStatus: 'paid',
-      itemPhotoPath: 'demo/items/in-transit.jpg',
-    },
-    {
-      referenceCode: `RE-DEMO-${today.replace(/-/g, '')}-FAILED-001`,
-      senderEmail: 'member.bulk@renierexpress.local',
-      recipientName: 'Paolo Mendoza',
-      recipientContact: '09270001004',
-      pickupAddress: 'Warehouse 7, Malolos, Bulacan',
-      pickupLatitude: 14.8434,
-      pickupLongitude: 120.8112,
-      dropoffAddress: 'Plaridel Public Market, Bulacan',
-      dropoffLatitude: 14.8871,
-      dropoffLongitude: 120.8551,
-      pickupDate: today,
-      deliveryDate: today,
-      timeWindow: 'afternoon',
-      itemDescription: 'Demo parcel: failed attempt scenario',
-      assignedHub: 'bulacan',
-      currentStatus: 'failed_attempt',
-      paymentStatus: 'unpaid',
-      failedAttemptCount: 1,
-      itemPhotoPath: 'demo/items/failed-attempt.jpg',
-    },
-    {
-      referenceCode: `RE-DEMO-${yesterday.replace(/-/g, '')}-DELIVERED-001`,
-      senderEmail: 'member@renierexpress.local',
-      recipientName: 'Andrea Lim',
-      recipientContact: '09270001005',
-      pickupAddress: 'Glorietta, Makati',
+      pickupAddress: 'Glorietta Mall, Makati',
       pickupLatitude: 14.5519,
       pickupLongitude: 121.0257,
-      dropoffAddress: 'Rockwell Center, Makati',
-      dropoffLatitude: 14.5657,
-      dropoffLongitude: 121.0368,
+      dropoffAddress: 'Bonifacio High Street, BGC, Taguig',
+      dropoffLatitude: 14.5492,
+      dropoffLongitude: 121.051,
       pickupDate: yesterday,
-      deliveryDate: yesterday,
+      deliveryDate: today,
       timeWindow: 'morning',
-      itemDescription: 'Demo parcel: completed delivery with POD',
+      itemDescription: 'Demo parcel: delivered successfully this morning',
       assignedHub: 'makati',
       currentStatus: 'delivered',
       paymentStatus: 'paid',
       itemPhotoPath: 'demo/items/delivered.jpg',
     },
     {
-      referenceCode: `RE-DEMO-${yesterday.replace(/-/g, '')}-RETURNED-001`,
+      // Rider is currently on the way to deliver this one (next stop).
+      referenceCode: `RE-DEMO-${todayTag}-DELIVERY-OFD-001`,
+      senderEmail: 'member@renierexpress.local',
+      recipientName: 'Miguel Reyes',
+      recipientContact: '09270001002',
+      pickupAddress: 'Salcedo Village, Makati',
+      pickupLatitude: 14.5571,
+      pickupLongitude: 121.0248,
+      dropoffAddress: 'The Podium, Ortigas Center, Mandaluyong',
+      dropoffLatitude: 14.5856,
+      dropoffLongitude: 121.0598,
+      pickupDate: yesterday,
+      deliveryDate: today,
+      timeWindow: 'afternoon',
+      itemDescription: 'Demo parcel: out for delivery now',
+      assignedHub: 'makati',
+      currentStatus: 'out_for_delivery',
+      paymentStatus: 'unpaid',
+      itemPhotoPath: 'demo/items/pod-ready.jpg',
+    },
+    {
+      // Rider attempted delivery earlier but recipient was unavailable.
+      referenceCode: `RE-DEMO-${todayTag}-DELIVERY-FAILED-001`,
+      senderEmail: 'member.bulk@renierexpress.local',
+      recipientName: 'Lia Cruz',
+      recipientContact: '09270001003',
+      pickupAddress: 'Ayala Malls Circuit, Makati',
+      pickupLatitude: 14.5764,
+      pickupLongitude: 121.0211,
+      dropoffAddress: 'SM Aura Premier, BGC, Taguig',
+      dropoffLatitude: 14.5468,
+      dropoffLongitude: 121.0543,
+      pickupDate: yesterday,
+      deliveryDate: today,
+      timeWindow: 'morning',
+      itemDescription: 'Demo parcel: failed delivery attempt today',
+      assignedHub: 'makati',
+      currentStatus: 'failed_attempt',
+      paymentStatus: 'unpaid',
+      failedAttemptCount: 1,
+      itemPhotoPath: 'demo/items/failed-attempt.jpg',
+    },
+    // ── PICKUP-SIDE orders (picking up TODAY, delivering TOMORROW) ────────────
+    // These orders' pickup stops live in today's active Makati batch.
+    // Their delivery stops will be batched tomorrow (no batch_id yet).
+    {
+      // Rider already collected this parcel. It will be staged at the hub tonight.
+      referenceCode: `RE-DEMO-${todayTag}-PICKUP-TRANSIT-001`,
+      senderEmail: 'member@renierexpress.local',
+      recipientName: 'Andrea Lim',
+      recipientContact: '09270001004',
+      pickupAddress: 'Greenbelt 5, Makati',
+      pickupLatitude: 14.5513,
+      pickupLongitude: 121.0205,
+      dropoffAddress: 'Rockwell Center, Makati',
+      dropoffLatitude: 14.5657,
+      dropoffLongitude: 121.0368,
+      pickupDate: today,
+      deliveryDate: tomorrow,
+      timeWindow: 'morning',
+      itemDescription: 'Demo parcel: collected today, staging for tomorrow delivery',
+      assignedHub: 'makati',
+      currentStatus: 'in_transit',
+      paymentStatus: 'paid',
+      itemPhotoPath: 'demo/items/in-transit.jpg',
+    },
+    {
+      // Still in the batch but the rider has not reached this pickup stop yet.
+      referenceCode: `RE-DEMO-${todayTag}-PICKUP-NEW-001`,
+      senderEmail: 'member.bulk@renierexpress.local',
+      recipientName: 'Paolo Mendoza',
+      recipientContact: '09270001005',
+      pickupAddress: 'Century City Mall, Makati',
+      pickupLatitude: 14.5568,
+      pickupLongitude: 121.0137,
+      dropoffAddress: 'Shangri-La Plaza, Mandaluyong',
+      dropoffLatitude: 14.5814,
+      dropoffLongitude: 121.0564,
+      pickupDate: today,
+      deliveryDate: tomorrow,
+      timeWindow: 'afternoon',
+      itemDescription: 'Demo parcel: pickup pending, rider en route',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      paymentStatus: 'unpaid',
+      itemPhotoPath: 'demo/items/documents-active.jpg',
+    },
+    // ── BULACAN batch order (pickup today, not yet started) ───────────────────
+    {
+      referenceCode: `RE-DEMO-${todayTag}-BULACAN-001`,
       senderEmail: 'member.bulk@renierexpress.local',
       recipientName: 'Noel Garcia',
       recipientContact: '09270001006',
-      pickupAddress: 'Baliwag Town Center, Bulacan',
-      pickupLatitude: 14.9543,
-      pickupLongitude: 120.9008,
-      dropoffAddress: 'San Rafael Municipal Hall, Bulacan',
-      dropoffLatitude: 14.9501,
-      dropoffLongitude: 120.9639,
-      pickupDate: yesterday,
-      deliveryDate: yesterday,
-      timeWindow: 'afternoon',
-      itemDescription: 'Demo parcel: returned after failed attempts',
+      pickupAddress: 'Warehouse 7, Malolos, Bulacan',
+      pickupLatitude: 14.8434,
+      pickupLongitude: 120.8112,
+      dropoffAddress: 'Meycauayan City Hall, Bulacan',
+      dropoffLatitude: 14.7342,
+      dropoffLongitude: 120.9601,
+      pickupDate: today,
+      deliveryDate: tomorrow,
+      timeWindow: 'morning',
+      itemDescription: 'Demo parcel: Bulacan route, assigned, rider departing soon',
       assignedHub: 'bulacan',
-      currentStatus: 'returned_to_sender',
+      currentStatus: 'assigned',
       paymentStatus: 'unpaid',
-      failedAttemptCount: 3,
-      itemPhotoPath: 'demo/items/returned.jpg',
+      itemPhotoPath: 'demo/items/confirmed-bulacan.jpg',
     },
+    // ── CONFIRMED orders for TOMORROW (not yet batched — pending bookings) ────
     {
-      referenceCode: `RE-DEMO-${tomorrow.replace(/-/g, '')}-CONFIRMED-001`,
+      referenceCode: `RE-DEMO-${tomorrowTag}-MAKATI-CONF-001`,
       senderEmail: 'member@renierexpress.local',
       recipientName: 'Nina Bautista',
       recipientContact: '09270001007',
@@ -352,47 +387,47 @@ async function main() {
       pickupDate: tomorrow,
       deliveryDate: tomorrow,
       timeWindow: 'morning',
-      itemDescription: 'Demo parcel: pending batch generation',
+      itemDescription: 'Demo parcel: confirmed for tomorrow, awaiting batch generation',
       assignedHub: 'makati',
       currentStatus: 'confirmed',
       paymentStatus: 'paid',
       itemPhotoPath: 'demo/items/confirmed-makati.jpg',
     },
     {
-      referenceCode: `RE-DEMO-${tomorrow.replace(/-/g, '')}-CONFIRMED-002`,
+      referenceCode: `RE-DEMO-${tomorrowTag}-BULACAN-CONF-001`,
       senderEmail: 'member.bulk@renierexpress.local',
       recipientName: 'Edison Tan',
       recipientContact: '09270001008',
       pickupAddress: 'SM City Marilao, Bulacan',
       pickupLatitude: 14.7611,
       pickupLongitude: 120.9552,
-      dropoffAddress: 'Meycauayan City Hall, Bulacan',
-      dropoffLatitude: 14.7342,
-      dropoffLongitude: 120.9601,
+      dropoffAddress: 'Plaridel Public Market, Bulacan',
+      dropoffLatitude: 14.8871,
+      dropoffLongitude: 120.8551,
       pickupDate: tomorrow,
       deliveryDate: tomorrow,
       timeWindow: 'afternoon',
-      itemDescription: 'Demo parcel: Bulacan unbatched order',
+      itemDescription: 'Demo parcel: confirmed for tomorrow, Bulacan',
       assignedHub: 'bulacan',
       currentStatus: 'confirmed',
       paymentStatus: 'unpaid',
       itemPhotoPath: 'demo/items/confirmed-bulacan.jpg',
     },
     {
-      referenceCode: `RE-DEMO-${tomorrow.replace(/-/g, '')}-CANCELLED-001`,
+      referenceCode: `RE-DEMO-${tomorrowTag}-CANCELLED-001`,
       senderEmail: 'member@renierexpress.local',
       recipientName: 'Grace Ong',
       recipientContact: '09270001009',
       pickupAddress: 'Century City Mall, Makati',
       pickupLatitude: 14.5654,
       pickupLongitude: 121.0276,
-      dropoffAddress: 'Shangri-La Plaza, Mandaluyong',
-      dropoffLatitude: 14.5814,
-      dropoffLongitude: 121.0564,
+      dropoffAddress: 'Glorietta 4, Makati',
+      dropoffLatitude: 14.5519,
+      dropoffLongitude: 121.0257,
       pickupDate: tomorrow,
       deliveryDate: tomorrow,
       timeWindow: 'evening',
-      itemDescription: 'Demo parcel: cancelled booking',
+      itemDescription: 'Demo parcel: cancelled before batch generation',
       assignedHub: 'makati',
       currentStatus: 'cancelled',
       paymentStatus: 'unpaid',
@@ -414,14 +449,16 @@ async function main() {
     ordersByReference,
     profilesByEmail,
     batches,
+    today,
+    yesterday,
   );
 
   await seedProofOfDelivery(
     client,
-    ordersByReference.get(`RE-DEMO-${yesterday.replace(/-/g, '')}-DELIVERED-001`)!,
-    stopsByOrderReference.get(`RE-DEMO-${yesterday.replace(/-/g, '')}-DELIVERED-001`)!,
+    ordersByReference.get(`RE-DEMO-${todayTag}-DELIVERY-DONE-001`)!,
+    stopsByOrderReference.get(`RE-DEMO-${todayTag}-DELIVERY-DONE-001`)!,
     riderProfilesByEmail.get('rider@renierexpress.local')!,
-    yesterday,
+    today,
   );
   await seedHistory(client, orderSpecs, ordersByReference, profilesByEmail);
   await seedTrainingData(client, orderSpecs, ordersByReference);
@@ -841,6 +878,8 @@ async function seedBatches(
 ) {
   const rows = [
     {
+      // Today's Makati batch (mid-execution):
+      // 3 delivery stops (DONE, OFD, FAILED) + 2 pickup stops (TRANSIT, NEW) = 5 stops
       batch_date: today,
       assigned_hub: 'makati' as HubId,
       assigned_rider_id: riderProfilesByEmail.get('rider@renierexpress.local')!.id,
@@ -848,9 +887,11 @@ async function seedBatches(
       is_manually_created: true,
       is_confirmed: true,
       is_route_optimized: true,
-      stop_count: 6,
+      stop_count: 5,
     },
     {
+      // Today's Bulacan batch (assigned, not yet started):
+      // 1 pickup stop (BULACAN-001)
       batch_date: today,
       assigned_hub: 'bulacan' as HubId,
       assigned_rider_id: riderProfilesByEmail.get('rider.north@renierexpress.local')!.id,
@@ -858,9 +899,11 @@ async function seedBatches(
       is_manually_created: true,
       is_confirmed: true,
       is_route_optimized: false,
-      stop_count: 2,
+      stop_count: 1,
     },
     {
+      // Yesterday's Makati batch (completed):
+      // 3 pickup stops for the 3 delivery-side orders now being delivered today
       batch_date: yesterday,
       assigned_hub: 'makati' as HubId,
       assigned_rider_id: riderProfilesByEmail.get('rider@renierexpress.local')!.id,
@@ -868,7 +911,7 @@ async function seedBatches(
       is_manually_created: false,
       is_confirmed: true,
       is_route_optimized: true,
-      stop_count: 2,
+      stop_count: 3,
     },
   ];
 
@@ -900,16 +943,123 @@ async function seedStops(
     bulacanActive: BatchRow;
     makatiCompleted: BatchRow;
   },
+  today: string,
+  yesterday: string,
 ) {
+  /**
+   * Stop batch assignment:
+   *   Each stop is assigned to the batch whose batch_date matches the stop's
+   *   scheduled_date AND whose assigned_hub matches the order's hub.
+   *
+   *   Pickup stops use order.pickupDate.
+   *   Delivery stops use order.deliveryDate.
+   *
+   *   This is why delivery-side orders (pickupDate=yesterday, deliveryDate=today)
+   *   have their pickup stop in yesterday's completed batch and their delivery
+   *   stop in today's active batch — they are separate stops on separate dates.
+   *
+   * Route sequence indices for today's Makati batch (5 stops, in execution order):
+   *   0  DELIVERY-DONE-001   delivery stop  ← completed (delivered this morning)
+   *   1  PICKUP-TRANSIT-001  pickup stop    ← completed (rider has the parcel)
+   *   2  DELIVERY-FAILED-001 delivery stop  ← attempted, recipient absent (not is_completed)
+   *   3  DELIVERY-OFD-001    delivery stop  ← pending (rider heading there now)
+   *   4  PICKUP-NEW-001      pickup stop    ← pending (rider has not reached this yet)
+   *
+   * Route sequence indices for yesterday's Makati batch (3 stops):
+   *   0  DELIVERY-DONE-001   pickup stop    ← completed
+   *   1  DELIVERY-OFD-001    pickup stop    ← completed
+   *   2  DELIVERY-FAILED-001 pickup stop    ← completed
+   *
+   * Route sequence index for today's Bulacan batch (1 stop):
+   *   0  BULACAN-001         pickup stop    ← pending (batch assigned, rider departing)
+   */
+  const batchForStop = (
+    stopType: 'pickup' | 'delivery',
+    order: DemoOrder,
+  ): string | null => {
+    if (order.currentStatus === 'confirmed' || order.currentStatus === 'cancelled') {
+      return null;
+    }
+    const stopDate = stopType === 'pickup' ? order.pickupDate : order.deliveryDate;
+    if (stopDate === today) {
+      return order.assignedHub === 'bulacan'
+        ? batches.bulacanActive.id
+        : batches.makatiActive.id;
+    }
+    if (stopDate === yesterday) {
+      // Only a Makati completed batch is seeded for yesterday.
+      return order.assignedHub === 'makati' ? batches.makatiCompleted.id : null;
+    }
+    return null; // tomorrow or beyond: not yet batched
+  };
+
+  // Explicit route_sequence_index per (referenceCode, stopType).
+  // Indices must reflect the actual execution order within the batch.
+  // Sequence indices for stops in today's active batches.
+  // Yesterday's completed batch pickup sequences are handled by yesterdayPickupSequence below.
+  const sequenceMap: Record<string, Partial<Record<StopType, number>>> = {
+    'DELIVERY-DONE-001':   { delivery: 0 },  // today's Makati batch, seq 0 — completed first
+    'PICKUP-TRANSIT-001':  { pickup: 1 },     // today's Makati batch, seq 1 — completed second
+    'DELIVERY-FAILED-001': { delivery: 2 },   // today's Makati batch, seq 2 — attempted, failed
+    'DELIVERY-OFD-001':    { delivery: 3 },   // today's Makati batch, seq 3 — pending, rider heading here
+    'PICKUP-NEW-001':      { pickup: 4 },     // today's Makati batch, seq 4 — pending, last stop
+    'BULACAN-001':         { pickup: 0 },     // today's Bulacan batch, only stop
+  };
+
+  // Helper: look up sequence for a stop by scanning the referenceCode fragment.
+  const sequenceFor = (refCode: string, stopType: StopType): number | null => {
+    for (const [fragment, entry] of Object.entries(sequenceMap)) {
+      if (fragment.includes('__')) continue; // skip the alternate-key entries
+      if (refCode.includes(fragment)) {
+        if (typeof entry === 'object' && entry[stopType] !== undefined) {
+          return entry[stopType]!;
+        }
+      }
+    }
+    // Yesterday's pickup stops use the alternate key approach above but we
+    // handle them via the same fragment match since each order has a unique frag.
+    return null;
+  };
+
+  const yesterdayPickupSequence: Record<string, number> = {
+    'DELIVERY-DONE-001':   0,
+    'DELIVERY-OFD-001':    1,
+    'DELIVERY-FAILED-001': 2,
+  };
+
+  const getSequence = (refCode: string, stopType: StopType, batchId: string | null): number | null => {
+    if (!batchId) return null;
+
+    // Pickup stops in yesterday's completed Makati batch
+    if (batchId === batches.makatiCompleted.id && stopType === 'pickup') {
+      for (const [fragment, seq] of Object.entries(yesterdayPickupSequence)) {
+        if (refCode.includes(fragment)) return seq;
+      }
+    }
+
+    // All other batched stops (today's active Makati / Bulacan batches)
+    return sequenceFor(refCode, stopType);
+  };
+
   const rows = orderSpecs.flatMap((order) => {
     const sender = profilesByEmail.get(order.senderEmail)!;
     const orderRow = ordersByReference.get(order.referenceCode)!;
-    const batchId = chooseBatchId(order, batches);
-    const pickupCompleted = shouldCompletePickup(order.currentStatus);
+
+    const pickupBatchId  = batchForStop('pickup',   order);
+    const deliveryBatchId = batchForStop('delivery', order);
+
+    // A pickup stop is completed once the rider has physically collected the parcel.
+    const pickupCompleted: boolean = [
+      'picked_up', 'in_transit', 'arrived_at_hub',
+      'out_for_delivery', 'delivered', 'failed_attempt', 'returned_to_sender',
+    ].includes(order.currentStatus);
+
     const deliveryCompleted = order.currentStatus === 'delivered';
-    const failedDelivery = order.currentStatus === 'failed_attempt';
-    const returnedDelivery = order.currentStatus === 'returned_to_sender';
-    const baseSequence = sequenceBase(order.referenceCode);
+    const isFailed = order.currentStatus === 'failed_attempt';
+    const isReturned = order.currentStatus === 'returned_to_sender';
+
+    const pickupSeq  = getSequence(order.referenceCode, 'pickup',   pickupBatchId);
+    const deliverySeq = getSequence(order.referenceCode, 'delivery', deliveryBatchId);
 
     return [
       {
@@ -921,14 +1071,16 @@ async function seedStops(
         longitude: order.pickupLongitude,
         contact_name: sender.full_name,
         contact_number: sender.contact_number,
-        batch_id: batchId,
-        route_sequence_index: batchId ? baseSequence : null,
+        batch_id: pickupBatchId,
+        route_sequence_index: pickupSeq,
         assigned_hub: order.assignedHub,
         is_completed: pickupCompleted,
-        completed_at: pickupCompleted ? isoAt(order.pickupDate, 9, baseSequence * 5) : null,
+        completed_at: pickupCompleted
+          ? isoAt(order.pickupDate, 8, (pickupSeq ?? 0) * 10)
+          : null,
         rider_remarks: null,
         time_window_preference: order.timeWindow,
-        is_priority: order.referenceCode.includes('ACTIVE'),
+        is_priority: false,
       },
       {
         order_id: orderRow.id,
@@ -939,18 +1091,20 @@ async function seedStops(
         longitude: order.dropoffLongitude,
         contact_name: order.recipientName,
         contact_number: order.recipientContact,
-        batch_id: batchId,
-        route_sequence_index: batchId ? baseSequence + 1 : null,
+        batch_id: deliveryBatchId,
+        route_sequence_index: deliverySeq,
         assigned_hub: order.assignedHub,
         is_completed: deliveryCompleted,
-        completed_at: deliveryCompleted ? isoAt(order.deliveryDate, 13, 15) : null,
-        rider_remarks: failedDelivery
-          ? 'Demo failed attempt: recipient unavailable.'
-          : returnedDelivery
-            ? 'Demo return: max delivery attempts reached.'
+        completed_at: deliveryCompleted
+          ? isoAt(order.deliveryDate, 10, (deliverySeq ?? 0) * 10)
+          : null,
+        rider_remarks: isFailed
+          ? 'Recipient unavailable. Will reattempt.'
+          : isReturned
+            ? 'Max attempts reached. Returning to sender.'
             : null,
         time_window_preference: order.timeWindow,
-        is_priority: order.referenceCode.includes('ACTIVE'),
+        is_priority: false,
       },
     ];
   });
@@ -978,43 +1132,6 @@ async function seedStops(
   return map;
 }
 
-function chooseBatchId(
-  order: DemoOrder,
-  batches: {
-    makatiActive: BatchRow;
-    bulacanActive: BatchRow;
-    makatiCompleted: BatchRow;
-  },
-) {
-  if (order.currentStatus === 'confirmed' || order.currentStatus === 'cancelled') {
-    return null;
-  }
-  if (order.currentStatus === 'delivered') return batches.makatiCompleted.id;
-  if (order.assignedHub === 'bulacan') return batches.bulacanActive.id;
-  return batches.makatiActive.id;
-}
-
-function shouldCompletePickup(status: OrderStatus) {
-  return [
-    'picked_up',
-    'in_transit',
-    'arrived_at_hub',
-    'out_for_delivery',
-    'delivered',
-    'failed_attempt',
-    'returned_to_sender',
-  ].includes(status);
-}
-
-function sequenceBase(referenceCode: string) {
-  if (referenceCode.includes('POD-READY')) return 2;
-  if (referenceCode.includes('TRANSIT')) return 4;
-  if (referenceCode.includes('FAILED')) return 0;
-  if (referenceCode.includes('DELIVERED')) return 0;
-  if (referenceCode.includes('RETURNED')) return 2;
-  return 0;
-}
-
 async function seedProofOfDelivery(
   client: SupabaseClient,
   order: OrderRow,
@@ -1027,12 +1144,12 @@ async function seedProofOfDelivery(
     stop_id: stops.delivery.id,
     rider_id: rider.id,
     photo_path: 'demo/pod/delivered-package.jpg',
-    signature_path: 'demo/signatures/andrea-lim.png',
+    signature_path: 'demo/signatures/carla-santos.png',
     remarks: 'Demo POD: received by customer.',
     payment_status: 'paid',
-    captured_at: isoAt(date, 13, 18),
-    latitude: 14.5657,
-    longitude: 121.0368,
+    captured_at: isoAt(date, 10, 5),
+    latitude: 14.5492,
+    longitude: 121.051,
   });
   if (error) throw error;
   console.log('[proof_of_delivery] inserted delivered POD');
@@ -1244,18 +1361,26 @@ async function seedNotifications(
     },
     {
       recipient_id: profilesByEmail.get('member@renierexpress.local')!.id,
-      title: 'Demo order out for delivery',
-      body: 'Your POD-ready demo package is out for delivery.',
-      data: { demo_seed: true, status: 'out_for_delivery' },
+      title: 'Delivery completed',
+      body: 'Your parcel has been delivered to Carla Santos at BGC.',
+      data: { demo_seed: true, status: 'delivered' },
       is_read: false,
       is_persistent_alert: false,
     },
     {
-      recipient_id: profilesByEmail.get('member.bulk@renierexpress.local')!.id,
-      title: 'Demo failed attempt',
-      body: 'One demo package has a failed delivery attempt.',
-      data: { demo_seed: true, status: 'failed_attempt' },
+      recipient_id: profilesByEmail.get('member@renierexpress.local')!.id,
+      title: 'Parcel out for delivery',
+      body: 'Your parcel is on its way to Miguel Reyes.',
+      data: { demo_seed: true, status: 'out_for_delivery' },
       is_read: true,
+      is_persistent_alert: false,
+    },
+    {
+      recipient_id: profilesByEmail.get('member.bulk@renierexpress.local')!.id,
+      title: 'Failed delivery attempt',
+      body: 'Delivery to Lia Cruz was unsuccessful. Recipient was unavailable.',
+      data: { demo_seed: true, status: 'failed_attempt' },
+      is_read: false,
       is_persistent_alert: false,
     },
   ];

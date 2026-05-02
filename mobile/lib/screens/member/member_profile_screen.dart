@@ -71,6 +71,9 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
     final session = ref.watch(sessionProvider);
     final fullName = session?.fullName ?? 'Member';
     final email = session?.email ?? '';
+    final registrationStatus =
+        session?.registrationStatus ?? RegistrationStatus.pending;
+    final isApproved = registrationStatus == RegistrationStatus.approved;
     final initials = _initials(fullName);
     final memberSince = _memberSinceLabel(session?.createdAt);
 
@@ -135,12 +138,14 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(color: AppColors.textSecondary),
                               ),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.verified_rounded,
-                                size: 16,
-                                color: AppColors.teal,
-                              ),
+                              if (isApproved) ...[
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 16,
+                                  color: AppColors.teal,
+                                ),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 4),
@@ -154,8 +159,12 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                     ),
                     const SizedBox(height: 20),
                     SurfaceCard(
-                      tint: AppColors.tealTint,
-                      borderColor: AppColors.tealTint,
+                      tint: isApproved
+                          ? AppColors.tealTint
+                          : AppColors.amberTint,
+                      borderColor: isApproved
+                          ? AppColors.tealTint
+                          : AppColors.amberTint,
                       child: Row(
                         children: [
                           Container(
@@ -165,9 +174,13 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               color: AppColors.surface,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.check_circle_outline_rounded,
-                              color: AppColors.teal,
+                            child: Icon(
+                              isApproved
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.schedule_rounded,
+                              color: isApproved
+                                  ? AppColors.teal
+                                  : AppColors.amber,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -176,18 +189,28 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Verified DCPH Member',
+                                  isApproved
+                                      ? 'Verified DCPH Member'
+                                      : 'Account Pending Verification',
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
-                                        color: AppColors.teal,
+                                        color: isApproved
+                                            ? AppColors.teal
+                                            : AppColors.amber,
                                         fontWeight: FontWeight.w700,
                                       ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Your account is active',
+                                  isApproved
+                                      ? 'Your account is active'
+                                      : 'Booking access unlocks after admin approval.',
                                   style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: AppColors.teal),
+                                      ?.copyWith(
+                                        color: isApproved
+                                            ? AppColors.teal
+                                            : AppColors.amber,
+                                      ),
                                 ),
                               ],
                             ),

@@ -22,4 +22,4 @@ appId: com.renierexpress.renier_express
     id: "admin.members.suspend.*"
 - tapOn:
     id: "dialog.confirm"
-- assertVisible: "suspended"
+- assertVisible: "Suspended"

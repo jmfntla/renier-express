@@ -22,9 +22,7 @@ final uploadServiceProvider = Provider(
 );
 
 class SessionNotifier extends StateNotifier<SessionUser?> {
-  SessionNotifier(this._repository)
-    : _storage = SessionStorage(),
-      super(null) {
+  SessionNotifier(this._repository) : _storage = SessionStorage(), super(null) {
     _bindSupabaseAuth();
     unawaited(_restoreSession());
   }
@@ -62,6 +60,28 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     final session = await _attachSupabaseSession(registered) ?? registered;
     await _setSession(session, announceRouteChange: true);
     await _registerDeviceToken();
+  }
+
+  Future<void> updateRegistrationStatus(
+    RegistrationStatus registrationStatus, {
+    String? rejectionReason,
+  }) async {
+    final current = state;
+    if (current == null) {
+      return;
+    }
+    if (current.registrationStatus == registrationStatus &&
+        current.rejectionReason == rejectionReason) {
+      return;
+    }
+
+    await _setSession(
+      current.copyWith(
+        registrationStatus: registrationStatus,
+        rejectionReason: rejectionReason,
+      ),
+      announceRouteChange: true,
+    );
   }
 
   void logout() {
@@ -116,7 +136,11 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
 
   void _bindSupabaseAuth() {
     try {
-      _supabaseAuthSubscription = Supabase.instance.client.auth.onAuthStateChange
+      _supabaseAuthSubscription = Supabase
+          .instance
+          .client
+          .auth
+          .onAuthStateChange
           .listen((authState) {
             final current = state;
             if (current == null) {
@@ -126,7 +150,10 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
             final nextSession = authState.session;
             if (nextSession == null) {
               unawaited(
-                _clearSession(signOutSupabase: false, announceRouteChange: true),
+                _clearSession(
+                  signOutSupabase: false,
+                  announceRouteChange: true,
+                ),
               );
               return;
             }

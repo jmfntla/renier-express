@@ -7,6 +7,7 @@ import { execFileSync } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import { getCurrentTestRunId } from '../../common/request-context';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
@@ -239,9 +240,15 @@ export class BatchService {
 
   async generate(dto: GenerateBatchesDto) {
     const date = dto.date.slice(0, 10);
+    const currentTestRunId = getCurrentTestRunId();
     const allStops = await this.stops.list();
     const eligibleStops = allStops.filter(
-      (stop) => stop.scheduledDate === date && !stop.batchId,
+      (stop) =>
+        stop.scheduledDate === date &&
+        !stop.batchId &&
+        (currentTestRunId
+          ? stop.testRunId === currentTestRunId
+          : !stop.testRunId),
     );
 
     const createdBatches: Batch[] = [];
