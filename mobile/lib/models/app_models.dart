@@ -65,6 +65,7 @@ class SessionUser {
     this.accessToken,
     this.refreshToken,
     this.expiresAt,
+    this.createdAt,
     this.rejectionReason,
   });
 
@@ -86,6 +87,7 @@ class SessionUser {
       accessToken: accessToken,
       refreshToken: refreshToken,
       expiresAt: expiresAt,
+      createdAt: json['createdAt'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
     );
   }
@@ -103,6 +105,7 @@ class SessionUser {
       accessToken: json['accessToken'] as String?,
       refreshToken: json['refreshToken'] as String?,
       expiresAt: json['expiresAt'] as int?,
+      createdAt: json['createdAt'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
     );
   }
@@ -116,6 +119,7 @@ class SessionUser {
   final String? accessToken;
   final String? refreshToken;
   final int? expiresAt;
+  final String? createdAt;
   final String? rejectionReason;
 
   SessionUser copyWith({
@@ -128,6 +132,7 @@ class SessionUser {
     String? accessToken,
     String? refreshToken,
     int? expiresAt,
+    String? createdAt,
     String? rejectionReason,
   }) {
     return SessionUser(
@@ -140,6 +145,7 @@ class SessionUser {
       accessToken: accessToken ?? this.accessToken,
       refreshToken: refreshToken ?? this.refreshToken,
       expiresAt: expiresAt ?? this.expiresAt,
+      createdAt: createdAt ?? this.createdAt,
       rejectionReason: rejectionReason ?? this.rejectionReason,
     );
   }
@@ -163,6 +169,7 @@ class SessionUser {
       'accessToken': accessToken,
       'refreshToken': refreshToken,
       'expiresAt': expiresAt,
+      'createdAt': createdAt,
       'rejectionReason': rejectionReason,
     };
   }

@@ -33,6 +33,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     _routeStopsFuture = _loadRouteStops();
     _earningsFuture = _loadEarnings();
     _notificationsFuture = _loadNotifications();
+    unawaited(_preloadRiderPages());
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {});
@@ -51,27 +52,33 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     super.dispose();
   }
 
-  Future<List<RouteStop>> _loadRouteStops() {
+  Future<List<RouteStop>> _loadRouteStops({bool forceRefresh = false}) {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.value(const []);
     }
 
-    return ref.read(backendRepositoryProvider).riderTodayRoute(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .riderTodayRoute(token, forceRefresh: forceRefresh);
   }
 
-  Future<List<NotificationItem>> _loadNotifications() {
+  Future<List<NotificationItem>> _loadNotifications({
+    bool forceRefresh = false,
+  }) {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.value(const []);
     }
 
-    return ref.read(backendRepositoryProvider).notifications(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .notifications(token, forceRefresh: forceRefresh);
   }
 
-  Future<RiderEarningsSummary> _loadEarnings() {
+  Future<RiderEarningsSummary> _loadEarnings({bool forceRefresh = false}) {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
@@ -86,13 +93,15 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       );
     }
 
-    return ref.read(backendRepositoryProvider).riderEarnings(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .riderEarnings(token, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
-    final routeFuture = _loadRouteStops();
-    final earningsFuture = _loadEarnings();
-    final notificationsFuture = _loadNotifications();
+    final routeFuture = _loadRouteStops(forceRefresh: true);
+    final earningsFuture = _loadEarnings(forceRefresh: true);
+    final notificationsFuture = _loadNotifications(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -102,6 +111,14 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       _notificationsFuture = notificationsFuture;
     });
     await Future.wait([routeFuture, earningsFuture, notificationsFuture]);
+  }
+
+  Future<void> _preloadRiderPages() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    await ref.read(backendRepositoryProvider).preloadRiderPrimaryData(token);
   }
 
   void _openNotifications() {
@@ -274,22 +291,22 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }

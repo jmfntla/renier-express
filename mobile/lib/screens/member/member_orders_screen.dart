@@ -29,16 +29,18 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
     _ordersFuture = _load();
   }
 
-  Future<List<BookingSummary>> _load() {
+  Future<List<BookingSummary>> _load({bool forceRefresh = false}) {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.error('You need to sign in again.');
     }
-    return ref.read(backendRepositoryProvider).memberBookings(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .memberBookings(token, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
-    final future = _load();
+    final future = _load(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -48,76 +50,40 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
     await future;
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showAppConfirmationDialog(
-      context: context,
-      title: 'Sign out',
-      message: 'Do you want to sign out of the member app?',
-      confirmLabel: 'Sign Out',
-      destructive: true,
-    );
-
-    if (confirmed && mounted) {
-      ref.read(sessionProvider.notifier).logout();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
 
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: 1,
-        items: const [
-          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-          AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
-          AppNavItem(
-            icon: Icons.notifications_none_rounded,
-            label: 'Notifications',
-          ),
-          AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
-        ],
-        onTap: (index) {
-          if (index == 0) {
-            context.go('/member');
-          } else if (index == 2) {
-            context.push('/member/notifications');
-          } else if (index == 3) {
-            _logout();
-          }
-        },
-      ),
-      child: FutureBuilder<List<BookingSummary>>(
-        future: _ordersFuture,
-        builder: (context, snapshot) {
-          final orders = _filtered(snapshot.data ?? const []);
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: 'Order History',
-                  trailing: IconButton(
-                    onPressed: _refresh,
-                    icon: const Icon(Icons.search_rounded, size: 20),
-                  ),
+    return FutureBuilder<List<BookingSummary>>(
+      future: _ordersFuture,
+      builder: (context, snapshot) {
+        final orders = _filtered(snapshot.data ?? const []);
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              CenteredTitleBar(
+                title: 'Order History',
+                trailing: IconButton(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.search_rounded, size: 20),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                       _FilterRow(
                         selected: _filter,
                         onSelected: (value) => setState(() => _filter = value),
@@ -152,14 +118,13 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -188,31 +153,51 @@ class _FilterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    const items = [
+      ('all', 'All', 2),
+      ('active', 'Active', 3),
+      ('delivered', 'Delivered', 4),
+      ('cancelled', 'Cancelled', 4),
+    ];
+
+    return Row(
       children: [
-        for (final item in const [
-          ('all', 'All'),
-          ('active', 'Active'),
-          ('delivered', 'Delivered'),
-          ('cancelled', 'Cancelled'),
-        ])
-          TestKeys.semantics(
-            switch (item.$1) {
-              'delivered' => TestKeys.memberOrdersFilterDelivered,
-              _ => ValueKey('member.orders.filter.${item.$1}'),
-            },
-            ChoiceChip(
-              key: switch (item.$1) {
+        for (var index = 0; index < items.length; index++) ...[
+          Expanded(
+            flex: items[index].$3,
+            child: TestKeys.semantics(
+              switch (items[index].$1) {
                 'delivered' => TestKeys.memberOrdersFilterDelivered,
-                _ => ValueKey('member.orders.filter.${item.$1}'),
+                _ => ValueKey('member.orders.filter.${items[index].$1}'),
               },
-              label: Text(item.$2),
-              selected: selected == item.$1,
-              onSelected: (_) => onSelected(item.$1),
+              ChoiceChip(
+                key: switch (items[index].$1) {
+                  'delivered' => TestKeys.memberOrdersFilterDelivered,
+                  _ => ValueKey('member.orders.filter.${items[index].$1}'),
+                },
+                label: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    items[index].$2,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+                labelPadding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                selected: selected == items[index].$1,
+                onSelected: (_) => onSelected(items[index].$1),
+              ),
             ),
           ),
+          if (index != items.length - 1) const SizedBox(width: 10),
+        ],
       ],
     );
   }

@@ -27,16 +27,18 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
     _routeFuture = _load();
   }
 
-  Future<List<RouteStop>> _load() {
+  Future<List<RouteStop>> _load({bool forceRefresh = false}) {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.value(const []);
     }
-    return ref.read(backendRepositoryProvider).riderTodayRoute(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .riderTodayRoute(token, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
-    final future = _load();
+    final future = _load(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -58,17 +60,17 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }

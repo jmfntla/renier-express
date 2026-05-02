@@ -30,6 +30,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   void initState() {
     super.initState();
     _dashboardFuture = _loadDashboard();
+    unawaited(_preloadAdminPages());
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 60),
       (_) => _refresh(),
@@ -42,7 +43,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     super.dispose();
   }
 
-  Future<_AdminDashboardData> _loadDashboard() async {
+  Future<_AdminDashboardData> _loadDashboard({
+    bool forceRefresh = false,
+  }) async {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
@@ -53,9 +56,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
     final results = await Future.wait([
-      repository.pendingMembers(token),
-      repository.batches(token, date: date),
-      repository.adminDashboard(token),
+      repository.pendingMembers(token, forceRefresh: forceRefresh),
+      repository.batches(token, date: date, forceRefresh: forceRefresh),
+      repository.adminDashboard(token, forceRefresh: forceRefresh),
     ]);
 
     return _AdminDashboardData(
@@ -66,7 +69,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   }
 
   Future<void> _refresh() async {
-    final future = _loadDashboard();
+    final future = _loadDashboard(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -74,6 +77,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       _dashboardFuture = future;
     });
     await future;
+  }
+
+  Future<void> _preloadAdminPages() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    await ref.read(backendRepositoryProvider).preloadAdminPrimaryData(token);
   }
 
   Future<void> _generateBatches() async {
@@ -214,22 +225,22 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }

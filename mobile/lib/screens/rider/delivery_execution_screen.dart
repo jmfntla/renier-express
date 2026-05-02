@@ -45,18 +45,22 @@ class _DeliveryExecutionScreenState
     super.dispose();
   }
 
-  Future<BookingDetail> _load() {
+  Future<BookingDetail> _load({bool forceRefresh = false}) {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.error('You need to sign in again.');
     }
     return ref
         .read(backendRepositoryProvider)
-        .bookingDetail(token, widget.orderId);
+        .bookingDetail(
+          token,
+          widget.orderId,
+          forceRefresh: forceRefresh,
+        );
   }
 
   Future<void> _refresh() async {
-    final future = _load();
+    final future = _load(forceRefresh: true);
     if (!mounted) {
       return;
     }

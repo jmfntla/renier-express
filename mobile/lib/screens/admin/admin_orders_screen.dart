@@ -44,7 +44,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     _manageFuture = _load();
   }
 
-  Future<_AdminManageData> _load() async {
+  Future<_AdminManageData> _load({bool forceRefresh = false}) async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.error('You need to sign in again.');
@@ -54,10 +54,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final batchDate = _batchDateQueryValue();
 
     final results = await Future.wait([
-      repository.adminBookings(token),
-      repository.adminMembers(token),
-      repository.adminRiders(token),
-      repository.batches(token, date: batchDate),
+      repository.adminBookings(token, forceRefresh: forceRefresh),
+      repository.adminMembers(token, forceRefresh: forceRefresh),
+      repository.adminRiders(token, forceRefresh: forceRefresh),
+      repository.batches(
+        token,
+        date: batchDate,
+        forceRefresh: forceRefresh,
+      ),
     ]);
 
     return _AdminManageData(
@@ -69,7 +73,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   }
 
   Future<void> _refresh() async {
-    final future = _load();
+    final future = _load(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -305,22 +309,22 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }
     });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refresh());
       }

@@ -27,9 +27,10 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
   void initState() {
     super.initState();
     _bookingsFuture = _loadBookings();
+    unawaited(_preloadMemberPages());
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 60),
-      (_) => _refresh(silent: true),
+      (_) => _refresh(silent: true, forceRefresh: true),
     );
   }
 
@@ -39,24 +40,37 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
     super.dispose();
   }
 
-  Future<List<BookingSummary>> _loadBookings() {
+  Future<List<BookingSummary>> _loadBookings({bool forceRefresh = false}) {
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.value(const []);
     }
 
-    return ref.read(backendRepositoryProvider).memberBookings(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .memberBookings(token, forceRefresh: forceRefresh);
   }
 
-  Future<void> _refresh({bool silent = false}) async {
-    final future = _loadBookings();
+  Future<void> _refresh({
+    bool silent = false,
+    bool forceRefresh = true,
+  }) async {
+    final future = _loadBookings(forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
         _bookingsFuture = future;
       });
     }
     await future;
+  }
+
+  Future<void> _preloadMemberPages() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    await ref.read(backendRepositoryProvider).preloadMemberPrimaryData(token);
   }
 
   Future<void> _openNewBooking() async {
@@ -67,93 +81,57 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
   }
 
   void _openNotifications() {
-    context.push('/member/notifications');
+    context.go('/member/notifications');
   }
 
   void _openBookingDetail(String bookingId) {
     context.push('/member/bookings/$bookingId');
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showAppConfirmationDialog(
-      context: context,
-      title: 'Sign out',
-      message: 'Do you want to sign out of the member app?',
-      confirmLabel: 'Sign Out',
-      destructive: true,
-    );
-
-    if (confirmed && mounted) {
-      ref.read(sessionProvider.notifier).logout();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted) {
-        unawaited(_refresh(silent: true));
+        unawaited(_refresh(silent: true, forceRefresh: true));
       }
     });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
       if (mounted) {
-        unawaited(_refresh(silent: true));
+        unawaited(_refresh(silent: true, forceRefresh: true));
       }
     });
 
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Juan').split(' ').first;
 
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: 0,
-        items: const [
-          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-          AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
-          AppNavItem(
-            icon: Icons.notifications_none_rounded,
-            label: 'Notifications',
-          ),
-          AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
-        ],
-        onTap: (index) {
-          if (index == 2) {
-            _openNotifications();
-          } else if (index == 1) {
-            context.push('/member/orders');
-          } else if (index == 3) {
-            _logout();
-          }
-        },
-      ),
-      child: FutureBuilder<List<BookingSummary>>(
-        future: _bookingsFuture,
-        builder: (context, snapshot) {
-          final bookings = snapshot.data ?? const <BookingSummary>[];
-          final activeBookings = bookings
-              .where((booking) => !_isDoneState(booking.status))
-              .take(3)
-              .toList();
-          final recentBookings = bookings
-              .where((booking) => _isDoneState(booking.status))
-              .take(3)
-              .toList();
+    return FutureBuilder<List<BookingSummary>>(
+      future: _bookingsFuture,
+      builder: (context, snapshot) {
+        final bookings = snapshot.data ?? const <BookingSummary>[];
+        final activeBookings = bookings
+            .where((booking) => !_isDoneState(booking.status))
+            .take(3)
+            .toList();
+        final recentBookings = bookings
+            .where((booking) => _isDoneState(booking.status))
+            .take(3)
+            .toList();
 
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                DashboardBrandBar(
-                  trailing: NotificationBellButton(
-                    onPressed: _openNotifications,
-                  ),
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              DashboardBrandBar(
+                trailing: NotificationBellButton(
+                  onPressed: _openNotifications,
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                       Text(
                         'Good afternoon, $firstName',
                         style: Theme.of(context).textTheme.headlineSmall,
@@ -226,6 +204,8 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                       const SizedBox(height: 22),
                       _SectionTitle(
                         title: 'Active Orders (${activeBookings.length})',
+                        actionLabel: 'View All',
+                        onActionTap: () => context.go('/member/orders'),
                       ),
                       const SizedBox(height: 12),
                       if (snapshot.connectionState == ConnectionState.waiting)
@@ -259,13 +239,22 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                           ),
                         ),
                       const SizedBox(height: 18),
-                      _SectionTitle(title: 'Recent Orders'),
+                      _SectionTitle(
+                        title: 'Recent Orders',
+                        actionLabel: 'View All',
+                        onActionTap: () => context.go('/member/orders'),
+                      ),
                       const SizedBox(height: 12),
                       if (recentBookings.isEmpty)
-                        const EmptyStateCard(
-                          icon: Icons.history_rounded,
-                          title: 'No recent orders',
-                          message: 'Delivered bookings will show up here.',
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 340),
+                            child: const EmptyStateCard(
+                              icon: Icons.history_rounded,
+                              title: 'No recent orders',
+                              message: 'Delivered bookings will show up here.',
+                            ),
+                          ),
                         )
                       else
                         ...recentBookings.map(
@@ -277,14 +266,13 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -297,13 +285,32 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title});
+  const _SectionTitle({
+    required this.title,
+    this.actionLabel,
+    this.onActionTap,
+  });
 
   final String title;
+  final String? actionLabel;
+  final VoidCallback? onActionTap;
 
   @override
   Widget build(BuildContext context) {
-    return Text(title, style: Theme.of(context).textTheme.titleLarge);
+    return Row(
+      children: [
+        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+        if (actionLabel != null && onActionTap != null)
+          TextButton(
+            onPressed: onActionTap,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              padding: EdgeInsets.zero,
+            ),
+            child: Text(actionLabel!),
+          ),
+      ],
+    );
   }
 }
 

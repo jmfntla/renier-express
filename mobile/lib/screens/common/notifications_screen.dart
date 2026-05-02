@@ -28,16 +28,20 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     _notificationsFuture = _loadNotifications();
   }
 
-  Future<List<NotificationItem>> _loadNotifications() {
+  Future<List<NotificationItem>> _loadNotifications({
+    bool forceRefresh = false,
+  }) {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.value(const []);
     }
-    return ref.read(backendRepositoryProvider).notifications(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .notifications(token, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
-    final future = _loadNotifications();
+    final future = _loadNotifications(forceRefresh: true);
     setState(() {
       _notificationsFuture = future;
     });

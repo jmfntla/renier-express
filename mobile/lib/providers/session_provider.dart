@@ -37,6 +37,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   Stream<void> get routeRefreshStream => _streamController.stream;
 
   Future<void> login(String email, String password) async {
+    _repository.clearCache();
     var session = await _repository.login(email, password);
     session = await _attachSupabaseSession(session) ?? session;
     await _setSession(session, announceRouteChange: true);
@@ -50,6 +51,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     required String password,
     String? dcphIdPhotoPath,
   }) async {
+    _repository.clearCache();
     final registered = await _repository.register(
       fullName: fullName,
       email: email,
@@ -159,6 +161,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     bool signOutSupabase = true,
     bool announceRouteChange = false,
   }) async {
+    _repository.clearCache();
     if (signOutSupabase) {
       await _signOutSupabaseSession();
     }

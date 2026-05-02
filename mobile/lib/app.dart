@@ -18,7 +18,10 @@ import 'screens/common/notifications_screen.dart';
 import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
+import 'screens/member/member_notifications_screen.dart';
 import 'screens/member/member_orders_screen.dart';
+import 'screens/member/member_profile_screen.dart';
+import 'screens/member/member_shell_screen.dart';
 import 'screens/rider/delivery_execution_screen.dart';
 import 'screens/rider/delivery_pod_screen.dart';
 import 'screens/rider/rider_delivery_history_screen.dart';
@@ -100,29 +103,46 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
             mode: state.pathParameters['mode'] ?? 'rejected',
           ),
         ),
-        GoRoute(
-          path: '/member',
-          builder: (context, state) => const MemberHomeScreen(),
+        ShellRoute(
+          builder: (context, state, child) => MemberShellScreen(
+            currentLocation: state.uri.path,
+            child: child,
+          ),
           routes: [
             GoRoute(
-              path: 'bookings/new',
-              builder: (context, state) => const CreateBookingScreen(),
+              path: '/member',
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: MemberHomeScreen(),
+              ),
             ),
             GoRoute(
-              path: 'bookings/:id',
-              builder: (context, state) =>
-                  BookingDetailScreen(bookingId: state.pathParameters['id']!),
+              path: '/member/orders',
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: MemberOrdersScreen(),
+              ),
             ),
             GoRoute(
-              path: 'orders',
-              builder: (context, state) => const MemberOrdersScreen(),
+              path: '/member/notifications',
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: MemberNotificationsScreen(),
+              ),
             ),
             GoRoute(
-              path: 'notifications',
-              builder: (context, state) =>
-                  const NotificationsScreen(title: 'Member Notifications'),
+              path: '/member/profile',
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: MemberProfileScreen(),
+              ),
             ),
           ],
+        ),
+        GoRoute(
+          path: '/member/bookings/new',
+          builder: (context, state) => const CreateBookingScreen(),
+        ),
+        GoRoute(
+          path: '/member/bookings/:id',
+          builder: (context, state) =>
+              BookingDetailScreen(bookingId: state.pathParameters['id']!),
         ),
         GoRoute(
           path: '/admin',

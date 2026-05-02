@@ -28,16 +28,18 @@ class _RiderDeliveryHistoryScreenState
     _historyFuture = _load();
   }
 
-  Future<RiderDeliveryHistory> _load() {
+  Future<RiderDeliveryHistory> _load({bool forceRefresh = false}) {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return Future.error('You need to sign in again.');
     }
-    return ref.read(backendRepositoryProvider).riderDeliveries(token);
+    return ref
+        .read(backendRepositoryProvider)
+        .riderDeliveries(token, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
-    final future = _load();
+    final future = _load(forceRefresh: true);
     setState(() {
       _historyFuture = future;
     });

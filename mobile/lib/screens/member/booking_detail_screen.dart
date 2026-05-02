@@ -39,7 +39,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     _detailFuture = _load();
   }
 
-  Future<BookingDetail> _load() async {
+  Future<BookingDetail> _load({bool forceRefresh = false}) async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       throw Exception('Missing access token');
@@ -47,7 +47,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 
     final detail = await ref
         .read(backendRepositoryProvider)
-        .bookingDetail(token, widget.bookingId);
+        .bookingDetail(
+          token,
+          widget.bookingId,
+          forceRefresh: forceRefresh,
+        );
 
     if (!mounted) {
       return detail;
@@ -62,7 +66,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   }
 
   Future<void> _refresh() async {
-    final future = _load();
+    final future = _load(forceRefresh: true);
     setState(() {
       _detailFuture = future;
     });
@@ -83,7 +87,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     try {
       final detail = await ref
           .read(backendRepositoryProvider)
-          .bookingDetail(token, widget.bookingId);
+          .bookingDetail(
+            token,
+            widget.bookingId,
+            forceRefresh: true,
+          );
       if (!mounted) {
         return;
       }
@@ -211,27 +219,27 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
       if (mounted && !_isTerminalForCurrentDetail()) {
         unawaited(_refreshDetailSilently());
       }
     });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
       if (mounted && !_isTerminalForCurrentDetail()) {
         unawaited(_refreshDetailSilently());
       }
     });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
       if (mounted && !_isTerminalForCurrentDetail()) {
         unawaited(_refreshDetailSilently());
       }
     });
-    ref.listen<AsyncValue<void>>(proofOfDeliveryChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(proofOfDeliveryChangesProvider, (_, next) {
       if (mounted) {
         unawaited(_refreshDetailSilently());
       }
     });
-    ref.listen<AsyncValue<void>>(riderLocationsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(riderLocationsChangesProvider, (_, next) {
       final detail = _latestDetail;
       if (mounted && detail != null && _shouldPollTracking(detail)) {
         unawaited(_refreshTracking());
