@@ -16,7 +16,7 @@ import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
-import { Batch, Order, OrderStatus, Profile, RiderProfile, Stop } from '../../store/types';
+import { Batch, HubId, Order, OrderStatus, Profile, RiderProfile, Stop } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { RouteService } from '../route/route.service';
 import { GenerateBatchesDto } from './dto/generate-batches.dto';
@@ -33,6 +33,13 @@ interface ClusterOutput {
 @Injectable()
 export class BatchService {
   private readonly logger = new Logger(BatchService.name);
+
+  private static batchCodeFor(batch: Batch): string {
+    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
+    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
+    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
+    return `RE-${datePart}-${hubPart}-${seqPart}`;
+  }
 
   constructor(
     private readonly store: AppStore,
@@ -73,7 +80,7 @@ export class BatchService {
     this.notificationService.notify(
       riderProfile.profileId,
       'Batch assigned',
-      `You have been assigned batch ${batch.id} for ${batch.batchDate}.`,
+      `You have been assigned batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate}.`,
       { batchId: batch.id, batchDate: batch.batchDate },
       true,
     );
@@ -93,7 +100,7 @@ export class BatchService {
         this.notificationService.notify(
           riderProfile.profileId,
           'Batch confirmed',
-          `Batch ${batch.id} is confirmed and ready for route optimization.`,
+          `Batch ${BatchService.batchCodeFor(batch)} is confirmed and ready for route optimization.`,
           { batchId: batch.id, batchDate: batch.batchDate },
           true,
         );
@@ -109,7 +116,7 @@ export class BatchService {
       this.notificationService.notify(
         order.senderId,
         'Order assigned to batch',
-        `Order ${order.referenceCode} is now scheduled in batch ${batch.id}.`,
+        `Order ${order.referenceCode} is now scheduled in batch ${BatchService.batchCodeFor(batch)}.`,
         { orderId: order.id, batchId: batch.id },
       );
     }
@@ -128,7 +135,7 @@ export class BatchService {
     this.notificationService.notify(
       riderProfile.profileId,
       'Batch removed',
-      `Batch ${batch.id} for ${batch.batchDate} has been removed.`,
+      `Batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate} has been removed.`,
       { batchId: batch.id, batchDate: batch.batchDate },
       true,
     );
@@ -185,23 +192,25 @@ export class BatchService {
     }
 
     const allStops = await this.stops.list();
-    for (const orderId of ids) {
-      const order = await this.orders.getById(orderId);
-      if (!order) {
-        continue;
-      }
+    await Promise.all(
+      ids.map(async (orderId) => {
+        const order = await this.orders.getById(orderId);
+        if (!order) {
+          return;
+        }
 
-      const scheduledStops = allStops.filter(
-        (stop) => stop.orderId === orderId && stop.scheduledDate === date,
-      );
-      const hasBatchedStop = scheduledStops.some((stop) => stop.batchId);
+        const scheduledStops = allStops.filter(
+          (stop) => stop.orderId === orderId && stop.scheduledDate === date,
+        );
+        const hasBatchedStop = scheduledStops.some((stop) => stop.batchId);
 
-      if (hasBatchedStop && order.currentStatus === 'confirmed') {
-        await this.transitionOrder(order.id, 'batched');
-      } else if (!hasBatchedStop && order.currentStatus === 'batched') {
-        await this.transitionOrder(order.id, 'confirmed');
-      }
-    }
+        if (hasBatchedStop && order.currentStatus === 'confirmed') {
+          await this.transitionOrder(order.id, 'batched');
+        } else if (!hasBatchedStop && order.currentStatus === 'batched') {
+          await this.transitionOrder(order.id, 'confirmed');
+        }
+      }),
+    );
   }
 
   private async clearDraftBatchesForDate(date: string): Promise<void> {
@@ -215,16 +224,20 @@ export class BatchService {
     const allStops = await this.stops.list();
     const touchedOrderIds = new Set<string>();
 
-    for (const batch of batches) {
-      for (const stop of allStops.filter((item) => item.batchId === batch.id)) {
-        touchedOrderIds.add(stop.orderId);
-        await this.stops.update(stop.id, {
-          batchId: null,
-          routeSequenceIndex: null,
-        });
-      }
-      await this.batches.delete(batch.id);
-    }
+    await Promise.all(
+      batches.map(async (batch) => {
+        const batchStops = allStops.filter((item) => item.batchId === batch.id);
+        for (const stop of batchStops) {
+          touchedOrderIds.add(stop.orderId);
+        }
+        await Promise.all(
+          batchStops.map((stop) =>
+            this.stops.update(stop.id, { batchId: null, routeSequenceIndex: null }),
+          ),
+        );
+        await this.batches.delete(batch.id);
+      }),
+    );
 
     await this.syncDraftOrderStatuses(date, touchedOrderIds);
   }
@@ -278,6 +291,7 @@ export class BatchService {
 
     return {
       ...batch,
+      batchCode: BatchService.batchCodeFor(batch),
       assignedRiderName: riderProfile?.fullName,
       assignedRiderCoverageZone: rider?.coverageZone ?? [],
       canEdit: !batch.isConfirmed,
@@ -370,6 +384,176 @@ export class BatchService {
     return { clusters, noise: noiseIds };
   }
 
+  private riderHubScore(rider: RiderProfile, hub: HubId): number {
+    const zones = rider.coverageZone.map((z) => z.toLowerCase()).join(' ');
+    if (hub === 'makati') {
+      if (
+        zones.includes('makati') ||
+        zones.includes('bgc') ||
+        zones.includes('taguig') ||
+        zones.includes('bonifacio')
+      ) {
+        return 3;
+      }
+      if (
+        zones.includes('south') ||
+        zones.includes('manila') ||
+        zones.includes('pasay') ||
+        zones.includes('paranaque') ||
+        zones.includes('muntinlupa') ||
+        zones.includes('las pinas') ||
+        zones.includes('mandaluyong') ||
+        zones.includes('pasig') ||
+        zones.includes('san juan') ||
+        zones.includes('pateros') ||
+        zones.includes('marikina')
+      ) {
+        return 2;
+      }
+      if (zones.includes('quezon') || zones.includes('caloocan')) {
+        return 1;
+      }
+      return 0;
+    } else {
+      if (zones.includes('bulacan')) return 3;
+      if (
+        zones.includes('north') ||
+        zones.includes('pampanga') ||
+        zones.includes('nueva ecija') ||
+        zones.includes('caloocan') ||
+        zones.includes('valenzuela') ||
+        zones.includes('malabon') ||
+        zones.includes('navotas')
+      ) {
+        return 2;
+      }
+      return 0;
+    }
+  }
+
+  private mergeNoiseIntoNearestCluster(
+    clusterOutput: ClusterOutput,
+    hubStops: Stop[],
+  ): Array<{ label: number; stop_ids: string[] }> {
+    const validClusters = clusterOutput.clusters
+      .filter((c) => (c.label ?? c.cluster_id ?? -1) !== -1 && c.stop_ids.length > 0)
+      .map((c, idx) => ({
+        label: c.label ?? c.cluster_id ?? idx,
+        stop_ids: [...c.stop_ids],
+      }));
+
+    const noiseIds = clusterOutput.noise ?? [];
+
+    if (noiseIds.length === 0) {
+      return validClusters;
+    }
+    if (validClusters.length === 0) {
+      return [{ label: 0, stop_ids: noiseIds }];
+    }
+
+    const stopById = new Map(hubStops.map((s) => [s.id, s]));
+    const centroids = validClusters.map((c) => {
+      const stops = c.stop_ids.map((id) => stopById.get(id)).filter((s): s is Stop => s != null);
+      const lat = stops.reduce((sum, s) => sum + s.latitude, 0) / stops.length;
+      const lng = stops.reduce((sum, s) => sum + s.longitude, 0) / stops.length;
+      return { label: c.label, lat, lng, stop_ids: c.stop_ids };
+    });
+
+    for (const noiseId of noiseIds) {
+      const noiseStop = stopById.get(noiseId);
+      if (!noiseStop) continue;
+      let nearestIdx = 0;
+      let nearestDist = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < centroids.length; i++) {
+        const dist = this.haversineKm(
+          noiseStop.latitude, noiseStop.longitude,
+          centroids[i].lat, centroids[i].lng,
+        );
+        if (dist < nearestDist) {
+          nearestDist = dist;
+          nearestIdx = i;
+        }
+      }
+      centroids[nearestIdx].stop_ids.push(noiseId);
+    }
+
+    return centroids.map((c) => ({ label: c.label, stop_ids: c.stop_ids }));
+  }
+
+  private riderClusterScore(rider: RiderProfile, centroidLat: number, centroidLng: number): number {
+    const zones = rider.coverageZone.map((z) => z.toLowerCase()).join(' ');
+
+    // Very north / Bulacan (lat > 14.78): Bulacan, Pampanga, Nueva Ecija
+    if (centroidLat > 14.78) {
+      if (zones.includes('bulacan') || zones.includes('pampanga') || zones.includes('nueva ecija')) return 5;
+      if (zones.includes('north') || zones.includes('caloocan') || zones.includes('valenzuela') || zones.includes('malabon') || zones.includes('navotas')) return 3;
+      return 0;
+    }
+
+    // Northern Metro Manila (14.68 < lat ≤ 14.78): Caloocan, Malabon, Navotas, Valenzuela, QC north
+    if (centroidLat > 14.68) {
+      if (zones.includes('north') || zones.includes('caloocan') || zones.includes('valenzuela') || zones.includes('malabon') || zones.includes('navotas') || zones.includes('quezon')) return 5;
+      if (zones.includes('manila')) return 2;
+      return 0;
+    }
+
+    // Central Metro Manila (14.57 < lat ≤ 14.68): QC south, Marikina, Pasig, Mandaluyong, San Juan, Manila City
+    if (centroidLat > 14.57) {
+      if (zones.includes('pasig') || zones.includes('mandaluyong') || zones.includes('san juan') || zones.includes('marikina') || zones.includes('quezon')) return 5;
+      if (zones.includes('north') || zones.includes('manila')) return 2;
+      if (zones.includes('makati') || zones.includes('south')) return 1;
+      return 0;
+    }
+
+    // Southern Metro Manila (lat ≤ 14.57): Makati, BGC/Taguig, Pasay, Paranaque, Muntinlupa, Las Pinas
+    if (zones.includes('paranaque') || zones.includes('muntinlupa') || zones.includes('las pinas') || zones.includes('pasay') || zones.includes('pateros')) return 5;
+    if (zones.includes('makati') || zones.includes('bgc') || zones.includes('taguig') || zones.includes('bonifacio')) return 4;
+    if (zones.includes('south') || zones.includes('manila')) return 2;
+    return 0;
+  }
+
+  private assignClustersToRiders(
+    clusters: Array<{ label: number; stop_ids: string[]; centroidLat: number; centroidLng: number }>,
+    riders: RiderProfile[],
+  ): Map<number, string | null> {
+    const result = new Map<number, string | null>();
+    if (riders.length === 0) {
+      for (const c of clusters) result.set(c.label, null);
+      return result;
+    }
+
+    const riderBatchCount = new Map<string, number>();
+    for (const rider of riders) riderBatchCount.set(rider.id, 0);
+
+    for (const cluster of clusters) {
+      const scored = riders.map((rider) => ({
+        riderId: rider.id,
+        score: this.riderClusterScore(rider, cluster.centroidLat, cluster.centroidLng) * 10 - (riderBatchCount.get(rider.id) ?? 0),
+      }));
+      scored.sort((a, b) => b.score - a.score);
+
+      const bestRiderId = scored[0].riderId;
+      result.set(cluster.label, bestRiderId);
+      riderBatchCount.set(bestRiderId, (riderBatchCount.get(bestRiderId) ?? 0) + 1);
+    }
+
+    return result;
+  }
+
+  private groupClustersByRider(
+    clusters: Array<{ label: number; stop_ids: string[] }>,
+    riderAssignments: Map<number, string | null>,
+  ): Map<string | null, string[]> {
+    const groups = new Map<string | null, string[]>();
+    for (const cluster of clusters) {
+      const riderId = riderAssignments.get(cluster.label) ?? null;
+      const existing = groups.get(riderId) ?? [];
+      existing.push(...cluster.stop_ids);
+      groups.set(riderId, existing);
+    }
+    return groups;
+  }
+
   private runCluster(stops: Stop[]): ClusterOutput {
     const inputPath = join(tmpdir(), `renier-batch-${Date.now()}.json`);
     writeFileSync(
@@ -404,6 +588,7 @@ export class BatchService {
       const raw = execFileSync(pythonCommand, [scriptPath, '--input', inputPath], {
         encoding: 'utf8',
         timeout: 30_000,
+        shell: process.platform === 'win32',
       });
       return JSON.parse(raw) as ClusterOutput;
     } catch (error) {
@@ -419,7 +604,15 @@ export class BatchService {
     await this.clearDraftBatchesForDate(date);
 
     const currentTestRunId = getCurrentTestRunId();
-    const allStops = await this.stops.list();
+    const [allStops, allOrders, allRiderProfiles] = await Promise.all([
+      this.stops.list(),
+      this.orders.list(),
+      this.riderProfiles.list(),
+    ]);
+
+    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const availableRiders = allRiderProfiles.filter((r) => r.isAvailable);
+
     const eligibleStops = allStops.filter(
       (stop) =>
         stop.scheduledDate === date &&
@@ -431,6 +624,7 @@ export class BatchService {
 
     const createdBatches: Batch[] = [];
     const touchedOrderIds = new Set<string>();
+    const maxStopsPerBatch = this.store.getSystemConfig<number>('max_stops_per_batch', 25);
 
     for (const hub of ['bulacan', 'makati'] as const) {
       const hubStops = eligibleStops.filter((stop) => stop.assignedHub === hub);
@@ -438,61 +632,110 @@ export class BatchService {
         continue;
       }
 
+      // Riders covering this hub; fall back to any available rider so stops don't pile up unassigned
+      const hubRiders = availableRiders.filter((r) => this.riderHubScore(r, hub) > 0);
+      const effectiveRiders = hubRiders.length > 0 ? hubRiders : availableRiders;
+
       const clusterOutput = this.runCluster(hubStops);
-      for (const cluster of clusterOutput.clusters) {
-        const label = cluster.label ?? cluster.cluster_id ?? -1;
-        if (label === -1 || cluster.stop_ids.length === 0) {
-          continue;
-        }
 
-        const batch = await this.batches.create({
-          batchDate: date,
-          assignedHub: hub,
-          clusterLabel: label,
-          isManuallyCreated: false,
-          isConfirmed: false,
-          isRouteOptimized: false,
-          stopCount: cluster.stop_ids.length,
-        });
-        createdBatches.push(batch);
+      // Merge DBSCAN noise into nearest geographic cluster so outliers are included
+      const enrichedClusters = this.mergeNoiseIntoNearestCluster(clusterOutput, hubStops);
+      if (enrichedClusters.length === 0) {
+        continue;
+      }
 
-        for (const stopId of cluster.stop_ids) {
-          const stop = await this.stops.getById(stopId);
-          if (!stop) {
-            continue;
-          }
-          touchedOrderIds.add(stop.orderId);
-          await this.stops.update(stop.id, {
-            batchId: batch.id,
-            routeSequenceIndex: null,
+      // Compute cluster centroids for coordinate-based rider scoring
+      const stopById = new Map(hubStops.map((s) => [s.id, s]));
+      const clustersWithCentroid = enrichedClusters.map((cluster) => {
+        const clusterStops = cluster.stop_ids
+          .map((id) => stopById.get(id))
+          .filter((s): s is Stop => s != null);
+        const centroidLat = clusterStops.length > 0
+          ? clusterStops.reduce((sum, s) => sum + s.latitude, 0) / clusterStops.length
+          : hubStops.reduce((sum, s) => sum + s.latitude, 0) / hubStops.length;
+        const centroidLng = clusterStops.length > 0
+          ? clusterStops.reduce((sum, s) => sum + s.longitude, 0) / clusterStops.length
+          : hubStops.reduce((sum, s) => sum + s.longitude, 0) / hubStops.length;
+        return { ...cluster, centroidLat, centroidLng };
+      });
+
+      // Assign each cluster to the best-fit available rider (coordinate score + load balance)
+      const riderAssignments = this.assignClustersToRiders(clustersWithCentroid, effectiveRiders);
+
+      // Merge all clusters assigned to the same rider into one batch so we get ≤ N batches per hub
+      const batchGroups = this.groupClustersByRider(clustersWithCentroid, riderAssignments);
+
+      let labelOffset = createdBatches.length;
+      for (const [riderId, stopIds] of batchGroups) {
+        // Respect max-stops-per-batch by chunking large rider groups
+        for (let i = 0; i < stopIds.length; i += maxStopsPerBatch) {
+          const chunk = stopIds.slice(i, i + maxStopsPerBatch);
+
+          const batch = await this.batches.create({
+            batchDate: date,
+            assignedHub: hub,
+            clusterLabel: labelOffset++,
+            isManuallyCreated: false,
+            isConfirmed: false,
+            isRouteOptimized: false,
+            stopCount: chunk.length,
+            ...(riderId ? { assignedRiderId: riderId } : {}),
           });
+          createdBatches.push(batch);
+
+          // Parallelize per-stop DB writes — avoids N serial round-trips to Supabase
+          await Promise.all(
+            chunk.map(async (stopId) => {
+              const stop = allStops.find((s) => s.id === stopId);
+              if (!stop) return;
+              touchedOrderIds.add(stop.orderId);
+              await this.stops.update(stop.id, { batchId: batch.id, routeSequenceIndex: null });
+            }),
+          );
         }
       }
     }
 
     await this.syncDraftOrderStatuses(date, touchedOrderIds);
 
-    for (const batch of createdBatches) {
-      try {
-        await this.routeService.seedDraftRoute(batch.id);
-      } catch (error) {
-        this.logger.warn(
-          `Unable to seed draft route preview for batch ${batch.id}: ${String(error)}`,
-        );
-      }
-    }
+    // Seed draft route previews in parallel (each may spawn a Python subprocess)
+    await Promise.all(
+      createdBatches.map(async (batch) => {
+        try {
+          await this.routeService.seedDraftRoute(batch);
+        } catch (error) {
+          this.logger.warn(
+            `Unable to seed draft route preview for batch ${batch.id}: ${String(error)}`,
+          );
+        }
+      }),
+    );
 
     const refreshedStops = await this.stops.list();
-    const refreshedBatches = (
-      await Promise.all(createdBatches.map((batch) => this.batches.getById(batch.id)))
-    ).filter((batch): batch is Batch => batch != null);
+    const unassignedStops = refreshedStops.filter(
+      (stop) =>
+        stop.scheduledDate === date &&
+        !stop.batchId &&
+        (currentTestRunId ? stop.testRunId === currentTestRunId : !stop.testRunId),
+    );
+
+    // Enrich unassigned stops with order data so the admin can identify and manually assign them
+    const enrichedUnassigned = unassignedStops.map((stop) => {
+      const order = orderById.get(stop.orderId);
+      return {
+        ...stop,
+        referenceCode: order?.referenceCode,
+        recipientName: order?.recipientName,
+        pickupAddress: order?.pickupAddress,
+        dropoffAddress: order?.dropoffAddress,
+        itemDescription: order?.itemDescription,
+      };
+    });
 
     return {
       date,
-      batches: refreshedBatches,
-      unassignedStops: refreshedStops.filter(
-        (stop) => stop.scheduledDate === date && !stop.batchId,
-      ),
+      batches: createdBatches.map((b) => ({ ...b, batchCode: BatchService.batchCodeFor(b) })),
+      unassignedStops: enrichedUnassigned,
     };
   }
 
@@ -866,14 +1109,24 @@ export class BatchService {
       statusLabel = 'Assigned';
     }
 
+    const centroidLat = stops.length > 0
+      ? stops.reduce((sum, s) => sum + s.latitude, 0) / stops.length
+      : undefined;
+    const centroidLng = stops.length > 0
+      ? stops.reduce((sum, s) => sum + s.longitude, 0) / stops.length
+      : undefined;
+
     return {
       ...batch,
+      batchCode: BatchService.batchCodeFor(batch),
       stops,
       statusLabel,
       pickupCount,
       deliveryCount,
       orderCount: new Set(stops.map((stop) => stop.orderId)).size,
       assignedRiderName: riderProfile?.fullName,
+      centroidLat,
+      centroidLng,
     };
   }
 }

@@ -239,7 +239,7 @@ export class RouteService {
     };
   }
 
-  private async buildRoutePlan(batchId: string): Promise<{
+  private async buildRoutePlan(batchIdOrBatch: string | { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string }): Promise<{
     batchDate: string;
     assignedRiderId?: string;
     orderedStopIds: string[];
@@ -247,9 +247,15 @@ export class RouteService {
     estimatedDurationHours: number;
     orderIds: string[];
   }> {
-    const batch = await this.batches.getById(batchId);
-    if (!batch) {
-      throw new NotFoundException('Batch not found');
+    let batch: { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string };
+    if (typeof batchIdOrBatch === 'string') {
+      const found = await this.batches.getById(batchIdOrBatch);
+      if (!found) {
+        throw new NotFoundException('Batch not found');
+      }
+      batch = found;
+    } else {
+      batch = batchIdOrBatch;
     }
 
     const stops = (await this.stops.list()).filter(
@@ -293,6 +299,7 @@ export class RouteService {
         [scriptPath, '--input', inputPath],
         {
           encoding: 'utf8',
+          shell: process.platform === 'win32',
         },
       );
       rawOutput = JSON.parse(raw) as {
@@ -338,8 +345,8 @@ export class RouteService {
     };
   }
 
-  async seedDraftRoute(batchId: string): Promise<RoutePlan> {
-    const plan = await this.buildRoutePlan(batchId);
+  async seedDraftRoute(batchIdOrBatch: string | { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string }): Promise<RoutePlan> {
+    const plan = await this.buildRoutePlan(batchIdOrBatch);
 
     for (let index = 0; index < plan.orderedStopIds.length; index += 1) {
       await this.stops.update(plan.orderedStopIds[index], {
