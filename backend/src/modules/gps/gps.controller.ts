@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -6,6 +7,7 @@ import { Profile } from '../../store/types';
 import { GpsService } from './gps.service';
 import { RecordLocationDto } from './dto/record-location.dto';
 
+@ApiTags('GPS / Location')
 @Controller('gps')
 @UseGuards(AuthGuard, RolesGuard)
 export class GpsController {
@@ -13,6 +15,7 @@ export class GpsController {
 
   @Post('location')
   @Roles('rider')
+  @ApiOperation({ summary: 'Record rider GPS location' })
   recordLocation(
     @Body() dto: RecordLocationDto,
     @Req() request: { user: Profile },
@@ -22,6 +25,8 @@ export class GpsController {
 
   @Get('rider/:riderId/latest')
   @Roles('admin', 'member')
+  @ApiOperation({ summary: "Get a rider's latest GPS location" })
+  @ApiParam({ name: 'riderId', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   getLatest(@Param('riderId') riderId: string) {
     return this.gpsService.getLatest(riderId);
   }
