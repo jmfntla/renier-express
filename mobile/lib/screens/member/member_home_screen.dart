@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class MemberHomeScreen extends ConsumerStatefulWidget {
@@ -360,7 +360,7 @@ class _MemberOrderCard extends StatelessWidget {
     final date = DateTime.tryParse(booking.deliveryDate);
     final dateLabel = date == null
         ? booking.deliveryDate
-        : DateFormat('MMM d').format(date);
+        : formatPhilippineRaw(booking.deliveryDate, 'MMM d');
 
     return TestKeys.semantics(
       TestKeys.memberHomeOrderItem(booking.id),

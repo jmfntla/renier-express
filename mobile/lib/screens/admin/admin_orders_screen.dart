@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 enum _AdminManageTab { batches, members, riders, orders }
@@ -269,7 +269,10 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
           unawaited(_refresh());
         }
       });
-      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
+      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (
+        _,
+        next,
+      ) {
         if (mounted) {
           unawaited(_refresh());
         }
@@ -739,7 +742,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       };
 
       final orderDate = DateTime.tryParse(order.deliveryDate);
-      final now = DateUtils.dateOnly(DateTime.now());
+      final now = philippineToday();
       final tomorrow = now.add(const Duration(days: 1));
       final weekEnd = now.add(Duration(days: 7 - now.weekday));
       final matchesDate = switch (_orderDateFilter) {
@@ -761,11 +764,11 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     if (_batchDateFilter == 'all') {
       return null;
     }
-    return DateFormat('yyyy-MM-dd').format(_selectedBatchDate());
+    return philippineDateKey(_selectedBatchDate());
   }
 
   DateTime _selectedBatchDate() {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = philippineToday();
     if (_batchDateFilter == 'tomorrow') {
       return today.add(const Duration(days: 1));
     }
@@ -1116,11 +1119,7 @@ class _ManagementCardFrame extends StatelessWidget {
 }
 
 class _BatchManagementCard extends StatelessWidget {
-  const _BatchManagementCard({
-    required this.batch,
-    this.onView,
-    this.onAssign,
-  });
+  const _BatchManagementCard({required this.batch, this.onView, this.onAssign});
 
   final BatchSummary batch;
   final VoidCallback? onView;
@@ -1779,7 +1778,7 @@ String _formatDate(String value, {required String fallback}) {
   if (date == null) {
     return fallback;
   }
-  return DateFormat('MMM d, yyyy').format(date.toLocal());
+  return formatPhilippineRaw(value, 'MMM d, yyyy', fallback: fallback);
 }
 
 String _cityLabel(String? address) {

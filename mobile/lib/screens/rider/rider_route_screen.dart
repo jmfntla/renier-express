@@ -10,6 +10,7 @@ import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/route_preview_map.dart';
 
 class RiderRouteScreen extends ConsumerStatefulWidget {
   const RiderRouteScreen({super.key});
@@ -81,13 +82,20 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
         future: _routeFuture,
         builder: (context, snapshot) {
           final stops = snapshot.data ?? const <RouteStop>[];
+          final batchLabels = stops
+              .map((stop) => stop.batchCode ?? stop.batchId)
+              .where((value) => value.trim().isNotEmpty)
+              .toSet();
+          final screenTitle = batchLabels.length == 1
+              ? batchLabels.first
+              : 'Today\'s Route';
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
                 CenteredTitleBar(
-                  title: 'Today\'s Route',
+                  title: screenTitle,
                   leading: IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(
@@ -143,25 +151,25 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
           activeStopType: activeStop?.type,
         ),
         const SizedBox(height: 16),
+        _RoutePreviewCard(stops: stops),
+        const SizedBox(height: 16),
         Text(
           'Stops in sequence',
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
-        ...stops.map(
-          (stop) {
-            final isActive = activeStop != null &&
-                stop.stopId == activeStop.stopId;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _RouteStopCard(
-                stop: stop,
-                isActive: isActive,
-                onTap: () => _openActions(stop),
-              ),
-            );
-          },
-        ),
+        ...stops.map((stop) {
+          final isActive =
+              activeStop != null && stop.stopId == activeStop.stopId;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _RouteStopCard(
+              stop: stop,
+              isActive: isActive,
+              onTap: () => _openActions(stop),
+            ),
+          );
+        }),
       ],
     );
   }
@@ -193,9 +201,7 @@ class _RouteSummaryCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                allDone
-                    ? Icons.check_circle_rounded
-                    : Icons.route_rounded,
+                allDone ? Icons.check_circle_rounded : Icons.route_rounded,
                 color: allDone ? AppColors.teal : AppColors.primary,
                 size: 22,
               ),
@@ -205,8 +211,8 @@ class _RouteSummaryCard extends StatelessWidget {
                   allDone
                       ? 'All stops completed'
                       : activeStopType == 'PICKUP'
-                          ? 'Next: Pickup stop'
-                          : 'Next: Delivery stop',
+                      ? 'Next: Pickup stop'
+                      : 'Next: Delivery stop',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: allDone ? AppColors.teal : AppColors.primary,
                   ),
@@ -238,6 +244,85 @@ class _RouteSummaryCard extends StatelessWidget {
   }
 }
 
+class _RoutePreviewCard extends StatelessWidget {
+  const _RoutePreviewCard({required this.stops});
+
+  final List<RouteStop> stops;
+
+  @override
+  Widget build(BuildContext context) {
+    final validStops = stops
+        .where(
+          (stop) =>
+              stop.latitude.abs() > 0.0001 || stop.longitude.abs() > 0.0001,
+        )
+        .toList(growable: false);
+    if (validStops.isEmpty) {
+      return const EmptyStateCard(
+        icon: Icons.map_outlined,
+        title: 'Route preview unavailable',
+        message: 'The assigned stops do not have map coordinates yet.',
+      );
+    }
+
+    final hubs = validStops.map((stop) => stop.hub).whereType<String>().toSet();
+    final hubId = hubs.length == 1 ? hubs.first : null;
+
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Route Preview',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Pan and zoom the map, then tap a stop pin to inspect its reference code.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: RoutePreviewMap(
+              mapId: 'rider-route-preview',
+              hubId: hubId,
+              stops: validStops
+                  .map(
+                    (stop) => RoutePreviewStop(
+                      id: stop.stopId,
+                      sequence: stop.sequence,
+                      latitude: stop.latitude,
+                      longitude: stop.longitude,
+                      isPickup: stop.type == 'PICKUP',
+                      title:
+                          '${stop.sequence}. ${stop.type == 'PICKUP' ? 'Pickup' : 'Delivery'}',
+                      snippet: stop.referenceCode.isEmpty
+                          ? stop.address
+                          : stop.referenceCode,
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RouteStopCard extends StatelessWidget {
   const _RouteStopCard({
     required this.stop,
@@ -254,8 +339,8 @@ class _RouteStopCard extends StatelessWidget {
     final tint = stop.isCompleted
         ? AppColors.tealTint
         : isActive
-            ? const Color(0xFFFFF4E8)
-            : Colors.white;
+        ? const Color(0xFFFFF4E8)
+        : Colors.white;
 
     return SurfaceCard(
       tint: tint,
@@ -268,73 +353,72 @@ class _RouteStopCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            Row(
-              children: [
-                _SequenceBadge(
-                  sequence: stop.sequence,
-                  isCompleted: stop.isCompleted,
-                  isActive: isActive,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${stop.type == 'PICKUP' ? 'Pickup' : 'Delivery'} - ${stop.contactName}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        stop.address,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+              Row(
+                children: [
+                  _SequenceBadge(
+                    sequence: stop.sequence,
+                    isCompleted: stop.isCompleted,
+                    isActive: isActive,
                   ),
-                ),
-                InfoPill(
-                  label: stop.status,
-                  backgroundColor: stop.isCompleted
-                      ? AppColors.tealTint
-                      : isActive
-                          ? AppColors.amberTint
-                          : AppColors.surfaceAlt,
-                  foregroundColor: stop.isCompleted
-                      ? AppColors.teal
-                      : isActive
-                          ? AppColors.amber
-                          : AppColors.textTertiary,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${stop.type == 'PICKUP' ? 'Pickup' : 'Delivery'} - ${stop.contactName}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          stop.address,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  InfoPill(
+                    label: stop.status,
+                    backgroundColor: stop.isCompleted
+                        ? AppColors.tealTint
+                        : isActive
+                        ? AppColors.amberTint
+                        : AppColors.surfaceAlt,
+                    foregroundColor: stop.isCompleted
+                        ? AppColors.teal
+                        : isActive
+                        ? AppColors.amber
+                        : AppColors.textTertiary,
+                  ),
+                ],
+              ),
+              if (stop.referenceCode.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  stop.referenceCode,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
                 ),
               ],
-            ),
-            if (stop.referenceCode.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                stop.referenceCode,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textTertiary,
-                ),
-              ),
-            ],
-            if (isActive && !stop.isCompleted) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: onTap,
-                  child: Text(
-                    stop.orderStatus == 'out_for_delivery'
-                        ? 'Capture POD & Complete'
-                        : 'Open Stop',
+              if (isActive && !stop.isCompleted) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: onTap,
+                    child: Text(
+                      stop.orderStatus == 'out_for_delivery'
+                          ? 'Capture POD & Complete'
+                          : 'Open Stop',
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
           ),
         ),
       ),

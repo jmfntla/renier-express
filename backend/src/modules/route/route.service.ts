@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { execFileSync } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
@@ -13,6 +9,7 @@ import { RiderProfileRepository } from '../../repositories/rider-profile.reposit
 import { StopRepository } from '../../repositories/stop.repository';
 import { Profile, Stop } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
+import { philippineDateKey } from '../../common/utils/philippine-time';
 
 interface RouteCandidateStop {
   id: string;
@@ -36,6 +33,17 @@ interface RoutePrecedencePair {
 @Injectable()
 export class RouteService {
   private readonly logger = new Logger(RouteService.name);
+
+  private static batchCodeFor(batch: {
+    batchDate: string;
+    assignedHub: string;
+    clusterLabel: number;
+  }): string {
+    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
+    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
+    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
+    return `RE-${datePart}-${hubPart}-${seqPart}`;
+  }
 
   constructor(
     private readonly batches: BatchRepository,
@@ -231,7 +239,8 @@ export class RouteService {
       currentLng = stop.longitude;
     }
 
-    const estimatedDurationHours = totalDistanceKm / 20 + orderedStopIds.length * 0.08;
+    const estimatedDurationHours =
+      totalDistanceKm / 20 + orderedStopIds.length * 0.08;
 
     return {
       totalDistanceKm: Number(totalDistanceKm.toFixed(2)),
@@ -239,7 +248,16 @@ export class RouteService {
     };
   }
 
-  private async buildRoutePlan(batchIdOrBatch: string | { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string }): Promise<{
+  private async buildRoutePlan(
+    batchIdOrBatch:
+      | string
+      | {
+          id: string;
+          assignedHub: string;
+          assignedRiderId?: string;
+          batchDate: string;
+        },
+  ): Promise<{
     batchDate: string;
     assignedRiderId?: string;
     orderedStopIds: string[];
@@ -247,7 +265,12 @@ export class RouteService {
     estimatedDurationHours: number;
     orderIds: string[];
   }> {
-    let batch: { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string };
+    let batch: {
+      id: string;
+      assignedHub: string;
+      assignedRiderId?: string;
+      batchDate: string;
+    };
     if (typeof batchIdOrBatch === 'string') {
       const found = await this.batches.getById(batchIdOrBatch);
       if (!found) {
@@ -320,7 +343,9 @@ export class RouteService {
       }
     }
 
-    const stopById = new Map(routeStops.map((stop) => [stop.id, stop] as const));
+    const stopById = new Map(
+      routeStops.map((stop) => [stop.id, stop] as const),
+    );
     const normalizedOrder = this.normalizeOrderedStopIds(
       rawOutput.ordered_stop_ids,
       routeStops.map((stop) => stop.id),
@@ -345,7 +370,16 @@ export class RouteService {
     };
   }
 
-  async seedDraftRoute(batchIdOrBatch: string | { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string }): Promise<RoutePlan> {
+  async seedDraftRoute(
+    batchIdOrBatch:
+      | string
+      | {
+          id: string;
+          assignedHub: string;
+          assignedRiderId?: string;
+          batchDate: string;
+        },
+  ): Promise<RoutePlan> {
     const plan = await this.buildRoutePlan(batchIdOrBatch);
 
     for (let index = 0; index < plan.orderedStopIds.length; index += 1) {
@@ -419,9 +453,10 @@ export class RouteService {
     }
 
     const override = process.env['DEV_DATE_OVERRIDE']?.trim();
-    const today = (override && /^\d{4}-\d{2}-\d{2}$/.test(override))
-      ? override
-      : new Date().toISOString().slice(0, 10);
+    const today =
+      override && /^\d{4}-\d{2}-\d{2}$/.test(override)
+        ? override
+        : philippineDateKey();
     const batches = await this.batches.listForRider(rider.id, today);
     const allStops = await this.stops.list();
     const allOrders = await this.orders.list();
@@ -429,6 +464,7 @@ export class RouteService {
 
     return batches.map((batch) => ({
       ...batch,
+      batchCode: RouteService.batchCodeFor(batch),
       stops: allStops
         .filter((stop) => stop.batchId === batch.id)
         .sort(

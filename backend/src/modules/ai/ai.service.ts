@@ -6,6 +6,10 @@ import { writeFileSync, unlinkSync } from 'fs';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { AppStore } from '../../store/app.store';
+import {
+  philippineDayOfWeek,
+  philippineHourOfDay,
+} from '../../common/utils/philippine-time';
 
 @Injectable()
 export class AiService {
@@ -76,8 +80,8 @@ export class AiService {
 
       const features = {
         distanceKm: 0,
-        dayOfWeek: new Date().getDay(),
-        hourOfDay: new Date().getHours(),
+        dayOfWeek: philippineDayOfWeek(),
+        hourOfDay: philippineHourOfDay(),
         areaCluster: 0,
         batchSize: 1,
         stopSequencePosition: 0,
@@ -103,7 +107,11 @@ export class AiService {
           };
         }
       } finally {
-        try { unlinkSync(inputPath); } catch { /* ignore */ }
+        try {
+          unlinkSync(inputPath);
+        } catch {
+          /* ignore */
+        }
       }
     } catch (error) {
       this.logger.warn(`XGBoost ETA failed, falling back: ${error}`);
@@ -183,12 +191,11 @@ export class AiService {
       remainingForProphet: Math.max(prophetThreshold - daysCollected, 0),
       remainingForXgboost: Math.max(xgboostThreshold - trainingDataCount, 0),
       progressPercentage,
-      forecastStatus:
-        prophetEnabled
-          ? 'active'
-          : daysCollected >= prophetThreshold
-            ? 'ready_for_prophet'
-            : 'collecting_data',
+      forecastStatus: prophetEnabled
+        ? 'active'
+        : daysCollected >= prophetThreshold
+          ? 'ready_for_prophet'
+          : 'collecting_data',
     };
   }
 
@@ -290,7 +297,11 @@ export class AiService {
         }
       }
     } finally {
-      try { unlinkSync(inputPath); } catch { /* ignore */ }
+      try {
+        unlinkSync(inputPath);
+      } catch {
+        /* ignore */
+      }
     }
 
     return result;

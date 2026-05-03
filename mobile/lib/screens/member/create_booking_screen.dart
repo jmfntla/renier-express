@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
@@ -9,6 +8,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/places_service.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import 'address_picker_screen.dart';
 
@@ -48,13 +48,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   @override
   void initState() {
     super.initState();
-    final today = DateTime.now();
-    _pickupDate = _isTestMode
-        ? today
-        : today.add(const Duration(days: 1));
-    _deliveryDate = _isTestMode
-        ? today
-        : today.add(const Duration(days: 2));
+    final today = philippineToday();
+    _pickupDate = _isTestMode ? today : addPhilippineDays(today, 1);
+    _deliveryDate = _isTestMode ? today : addPhilippineDays(today, 2);
     _loadCapacity();
   }
 
@@ -117,9 +113,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       context: context,
       initialDate: _pickupDate,
       firstDate: _isTestMode
-          ? DateTime.now()
-          : DateTime.now().add(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 90)),
+          ? philippineToday()
+          : addPhilippineDays(philippineToday(), 1),
+      lastDate: addPhilippineDays(philippineToday(), 90),
     );
     if (picked == null) {
       return;
@@ -143,7 +139,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       context: context,
       initialDate: _deliveryDate,
       firstDate: _pickupDate,
-      lastDate: DateTime.now().add(const Duration(days: 90)),
+      lastDate: addPhilippineDays(philippineToday(), 90),
     );
     if (picked == null) {
       return;
@@ -295,7 +291,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             : 'Standard bookings start tomorrow.',
                       ),
                       onChanged: (value) async {
-                        final now = DateTime.now();
+                        final now = philippineToday();
                         setState(() {
                           _isIntraday = value;
                           if (value) {
@@ -304,10 +300,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           } else {
                             _pickupDate = _isTestMode
                                 ? now
-                                : now.add(const Duration(days: 1));
+                                : addPhilippineDays(now, 1);
                             _deliveryDate = _isTestMode
                                 ? now
-                                : now.add(const Duration(days: 2));
+                                : addPhilippineDays(now, 2);
                           }
                         });
                         await _loadCapacity();
@@ -455,7 +451,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        'Capacity on ${DateFormat('MMM d').format(_deliveryDate)}: ${_capacity!.remainingCapacity}/${_capacity!.totalCapacity} remaining',
+                        'Capacity on ${formatPhilippineCalendarDate(_deliveryDate, 'MMM d')}: ${_capacity!.remainingCapacity}/${_capacity!.totalCapacity} remaining',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     )
@@ -505,7 +501,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           label: 'Pickup',
                           value: _isIntraday
                               ? 'Today'
-                              : DateFormat('MMM d, yyyy').format(_pickupDate),
+                              : formatPhilippineCalendarDate(
+                                  _pickupDate,
+                                  'MMM d, yyyy',
+                                ),
                           onTap: _pickPickupDate,
                         ),
                       ),
@@ -516,7 +515,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           label: 'Delivery',
                           value: _isIntraday
                               ? 'Today'
-                              : DateFormat('MMM d, yyyy').format(_deliveryDate),
+                              : formatPhilippineCalendarDate(
+                                  _deliveryDate,
+                                  'MMM d, yyyy',
+                                ),
                           onTap: _pickDeliveryDate,
                         ),
                       ),

@@ -18,6 +18,10 @@ import { Profile, HubId } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { RouteService } from '../route/route.service';
 import { CreateIntradayDto } from './dto/create-intraday.dto';
+import {
+  addDaysToDateKey,
+  philippineDateKey,
+} from '../../common/utils/philippine-time';
 
 const PROXIMITY_RADIUS_KM = 15;
 
@@ -49,7 +53,9 @@ export class IntradayService {
     }
 
     const riders = await this.riderProfiles.list();
-    let eligibleRider: { riderId: string; profileId: string; distanceKm: number } | undefined;
+    let eligibleRider:
+      | { riderId: string; profileId: string; distanceKm: number }
+      | undefined;
 
     for (const rider of riders) {
       if (!rider.isAvailable) continue;
@@ -80,9 +86,8 @@ export class IntradayService {
       );
     }
 
-    const today = new Date().toISOString().slice(0, 10);
-    const assignedHub: HubId =
-      dto.pickupLatitude > 14.7 ? 'bulacan' : 'makati';
+    const today = philippineDateKey();
+    const assignedHub: HubId = dto.pickupLatitude > 14.7 ? 'bulacan' : 'makati';
 
     const order = await this.orders.create({
       referenceCode: this.store.generateReferenceCode(new Date()),
@@ -149,10 +154,12 @@ export class IntradayService {
 
     const existingStops = await this.stops.listForOrder(order.id);
     if (existingStops.some((stop) => stop.batchId === batch.id)) {
-      throw new ConflictException('Insertion is already attached to this batch');
+      throw new ConflictException(
+        'Insertion is already attached to this batch',
+      );
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = philippineDateKey();
 
     const pickupStop = await this.stops.create({
       orderId: order.id,
@@ -232,7 +239,7 @@ export class IntradayService {
       throw new ConflictException('Insertion request is no longer pending');
     }
 
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
     await this.orders.update(order.id, {
       currentStatus: 'confirmed',
       preferredPickupDate: tomorrow,

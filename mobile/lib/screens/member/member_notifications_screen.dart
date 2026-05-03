@@ -8,6 +8,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/notification_routes.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class MemberNotificationsScreen extends ConsumerStatefulWidget {
@@ -170,11 +171,11 @@ class _MemberNotificationsScreenState
   }
 
   List<_NotificationSection> _groupNotifications(List<NotificationItem> items) {
-    final now = DateTime.now();
+    final now = philippineNow();
     final sections = <String, List<NotificationItem>>{};
 
     for (final item in items) {
-      final parsed = DateTime.tryParse(item.createdAt)?.toLocal();
+      final parsed = parsePhilippineDisplayDateTime(item.createdAt);
       final label = _sectionLabel(parsed, now);
       sections.putIfAbsent(label, () => <NotificationItem>[]).add(item);
     }
@@ -388,11 +389,11 @@ class _NotificationCard extends StatelessWidget {
   }
 
   String _formatTimestamp(String raw) {
-    final parsed = DateTime.tryParse(raw)?.toLocal();
+    final parsed = parsePhilippineDisplayDateTime(raw);
     if (parsed == null) {
       return raw;
     }
-    final now = DateTime.now();
+    final now = philippineNow();
     final today = DateTime(now.year, now.month, now.day);
     final current = DateTime(parsed.year, parsed.month, parsed.day);
     if (today.difference(current).inDays == 0) {

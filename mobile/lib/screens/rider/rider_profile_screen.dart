@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class RiderProfileScreen extends ConsumerStatefulWidget {
@@ -328,17 +328,16 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
   }
 
   String _memberSinceLabel(String? raw) {
-    final parsed = DateTime.tryParse(raw ?? '');
-    if (parsed == null) {
+    if (parsePhilippineDisplayDateTime(raw) == null) {
       return 'Rider since active';
     }
-    return 'Rider since ${DateFormat('MMM d, yyyy').format(parsed.toLocal())}';
+    return 'Rider since ${formatPhilippineRaw(raw, 'MMM d, yyyy')}';
   }
 
   int _deliveriesThisMonth(List<RiderDeliveryItem> items) {
-    final now = DateTime.now();
+    final now = philippineNow();
     return items.where((item) {
-      final completed = DateTime.tryParse(item.completedAt ?? '');
+      final completed = parsePhilippineDisplayDateTime(item.completedAt);
       return completed != null &&
           completed.year == now.year &&
           completed.month == now.month;

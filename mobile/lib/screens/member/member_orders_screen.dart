@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class MemberOrdersScreen extends ConsumerStatefulWidget {
@@ -223,7 +223,7 @@ class _OrderHistoryCard extends StatelessWidget {
     final date = DateTime.tryParse(order.deliveryDate);
     final dateLabel = date == null
         ? order.deliveryDate
-        : DateFormat('MMM d').format(date.toLocal());
+        : formatPhilippineRaw(order.deliveryDate, 'MMM d');
     final delivered = order.status == 'delivered';
     final cancelled = order.status == 'cancelled';
     final pillColor = delivered

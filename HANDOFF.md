@@ -1,7 +1,7 @@
 # Handoff — Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-05-04 (session 12)
-**Branch:** `justinn`
+**Last updated:** 2026-05-04 (session 9)
+**Branch:** `neil`
 **Working directory:** dirty; current local changes are intentional and not committed.
 
 This is the single operational handoff for the 50% defense demo. The full
@@ -20,207 +20,35 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 
 ---
 
-## Latest Session Changes (Session 12)
-
-### Batch ID formatting + coordinate-based rider assignment accuracy
-
-**Backend files:**
-- `backend/src/modules/batch/batch.service.ts`
-
-**Mobile files:**
-- `mobile/lib/models/app_models.dart`
-- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
-- `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
-
-#### Fix 1 — Human-readable batch codes
-
-Batch IDs were raw UUIDs (e.g. `550e8400-e29b-41d4-a716-446655440000`), which are
-unreadable in notifications, batch cards, and rider assignment UI.
-
-- Added private static `batchCodeFor(batch)` helper in `BatchService` that computes
-  a human-readable code from existing stored fields: `RE-{YYYYMMDD}-{HUB3}-{NN}`
-  - `HUB3` = `MKT` for makati, `BUL` for bulacan
-  - `NN` = `clusterLabel + 1` padded to 2 digits (globally unique per date since
-    `clusterLabel` is a monotonically increasing counter within a generation run)
-  - Example: `RE-20260504-MKT-01`, `RE-20260504-BUL-02`
-- **No DB schema change.** The UUID `id` is preserved as the primary key and all
-  foreign key references stay intact. `batchCode` is computed at response-build time.
-- `batchCode` is now included in all batch list/detail/generate API responses.
-- All four notification strings (`notifyAssignedRider`, `notifyBatchConfirmed`,
-  member order notification, `notifyBatchDeleted`) now display `batchCode` instead of UUID.
-- `toBatchListItem` also computes `centroidLat`/`centroidLng` from stop coordinates
-  so the mobile can use them for geographic rider scoring (see Fix 2).
-- `BatchSummary` and `BatchDetail` Flutter models now carry `batchCode`, `centroidLat`,
-  and `centroidLng` fields. Both have a `displayCode` getter (`batchCode ?? id`) for
-  safe fallback during the transition.
-- All visible batch ID display sites in `admin_generate_batches_flow_screen.dart` and
-  `admin_batch_detail_screen.dart` now use `displayCode`.
-- `_AssignmentPreview` and `_SuccessAssignment` data classes gained a `displayCode`
-  field so the confirm/success sheets show readable codes without needing the full batch.
-
-#### Fix 2 — Coordinate-based rider assignment
-
-The previous `riderHubScore(rider, hub)` function only received the hub ID
-(`makati` or `bulacan`). All Metro Manila clusters — regardless of whether they are
-in northern QC, central Manila, or southern Paranaque — scored identically against
-the `makati` hub. This caused the load-balance tiebreaker to always assign every
-batch to the single highest-scoring rider (the one with 'Makati' in their zone),
-which was incorrect for riders with specific sub-area coverage like 'Paranaque' or
-'North Metro Manila'.
-
-**Root cause:** `riderHubScore` used the hub name as a proxy for the cluster's real
-location. It couldn't differentiate a northern-MM cluster from a southern-MM cluster.
-
-**Fix — backend:**
-- Added `riderClusterScore(rider, centroidLat, centroidLng)` that uses the actual
-  geographic centroid of a cluster to score riders. Lat-based bands:
-  - `> 14.78`: Bulacan / very north → prefers riders with `bulacan`, `pampanga`, `north`
-  - `14.68–14.78`: Northern Metro Manila → prefers `north`, `caloocan`, `valenzuela`, `quezon`
-  - `14.57–14.68`: Central Metro Manila → prefers `pasig`, `mandaluyong`, `san juan`, `marikina`
-  - `≤ 14.57`: Southern MM → prefers `paranaque`, `muntinlupa`, `las pinas`, then `makati`/`bgc`
-- `assignClustersToRiders` now accepts cluster centroids (computed in `generate()` via
-  haversine-adjacent averaging of stop coordinates) and calls `riderClusterScore`
-  instead of `riderHubScore`. `riderHubScore` is still used for the hub-level pool
-  filter (`effectiveRiders`), which continues to work correctly.
-- `generate()` computes `clustersWithCentroid` (the enriched cluster list) before
-  calling `assignClustersToRiders` and passes that to `groupClustersByRider`.
-
-**Fix — mobile:**
-- `_riderScore` in the review flow now delegates to `_geoZoneBonus(zones, lat, lng)`
-  when `batch.centroidLat` / `centroidLng` are available (populated from the list
-  endpoint). Same lat-band logic as backend. Falls back to hub-only scoring if the
-  centroid fields are missing (backward compat with older API responses).
-- The "Suggested" rider badge in the review picker now correctly highlights the
-  geographically closest rider instead of always defaulting to the highest hub-scorer.
-
-#### Verification
-- `cd backend && npx tsc --noEmit` — passes
-- `cd backend && npx jest --runInBand src/modules/batch/batch.service.spec.ts src/modules/route/route.service.spec.ts` — 6 tests pass
-- `cd mobile && flutter analyze` — clean
-- `cd mobile && flutter test test/admin_batch_flow_test.dart` — 3 tests pass
-
----
-
-## Latest Session Changes (Session 11)
-
-### Batch generation performance + rider-aware clustering + manual attention UX
-**Backend files:**
-- `backend/src/modules/batch/batch.service.ts`
-
-**Mobile files:**
-- `mobile/lib/models/app_models.dart`
-- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
-- `mobile/test/admin_batch_flow_test.dart`
-
-#### Fix 1 — Performance (serial → parallel DB writes)
-`generate()` was issuing all stop-update DB writes serially (one `await` per stop), causing 70-stop batches to take 40+ seconds. Three bottlenecks resolved:
-
-- Stop updates inside each cluster now use `Promise.all` — 70 serial round-trips become concurrent writes.
-- Route seeding (`seedDraftRoute`) for all created batches now runs in parallel with `Promise.all` instead of a serial `for` loop. Each call can spawn a Python subprocess; running them concurrently cuts total seeding time from N × seed_time to ~1 × seed_time.
-- Per-order status sync (`syncDraftOrderStatuses`) now processes all order IDs with `Promise.all` instead of a serial loop.
-- `clearDraftBatchesForDate` also parallelizes stop clearing and batch deletion.
-- Stop lookups inside `generate()` now use `allStops.find()` (in-memory) instead of `this.stops.getById()` (DB round-trip per stop).
-
-#### Fix 2 — Manual attention stops: criteria documented + UX action added
-
-**Criteria for "manual attention" stops:**
-DBSCAN marks a stop as noise when it has fewer than `minSamples - 1` neighbors within `eps_km` radius (defaults: `eps_km = 3`, `minSamples = 2`). A stop with no other stop within 3 km of it cannot form a cluster — it becomes a noise/outlier. Previously these stops had no UX path for the admin to remedy them.
-
-**Changes:**
-- Backend: `generate()` now merges noise stops into the nearest geographic cluster using centroid-haversine distance before creating batches. Only stops that remain after rider-aware grouping (i.e., stops in a hub with no available rider at all) end up as truly unassigned.
-- Backend: `unassignedStops` in the generate response is now enriched with `referenceCode`, `recipientName`, `pickupAddress`, `dropoffAddress`, `itemDescription` from the linked order — previously returned raw stop objects without order context.
-- Mobile model: `BatchGenerationResult.unassignedStopCount: int` replaced with `unassignedStops: List<BatchStopDetail>` plus a `int get unassignedStopCount` getter for backward compat.
-- Mobile UI (review step): The amber warning banner now has a **"Manage" button**. Tapping it opens `_ManageUnassignedStopsSheet`, which lists each unassigned stop (address, type, reference code) with a batch dropdown and an "Assign" button. Assigning calls `PATCH /admin/stops/:id/move` (`moveStop()`) and removes the stop from the unassigned list. After the sheet closes, the review batch cards are refreshed.
-
-#### Fix 3 — Rider-aware batch generation
-
-**Algorithm:**
-1. All available riders (`isAvailable = true`) are loaded at the start of `generate()`.
-2. For each hub, riders are scored against the hub using zone-keyword matching (`riderHubScore`): direct hub keywords (e.g. `makati`, `bulacan`) score 3; broader area keywords score 2; loose area keywords score 1. Falls back to any available rider if none have a positive score for the hub.
-3. DBSCAN clusters are post-processed:
-   - Noise stops are merged into the nearest cluster by centroid distance (`mergeNoiseIntoNearestCluster`) so no stop is left out before rider assignment.
-   - Each cluster is assigned to the best-scoring rider using `assignClustersToRiders`, which also load-balances across riders (each cluster assigned increments that rider's count, penalizing overload).
-   - All clusters assigned to the same rider are merged into one batch (`groupClustersByRider`), so the final batch count ≤ number of available riders for that hub.
-4. If a merged rider batch exceeds `max_stops_per_batch`, it is chunked into multiple batches for the same rider (unlikely with typical volumes but respects the config).
-5. `assignedRiderId` is set on the draft batch at creation time. The admin review step pre-selects this rider in the dropdown (Flutter's `selectedRiders[batch.id] ?? batch.assignedRiderId` logic already handles this). The admin can still override before confirming.
-
-**Key behavioral guarantee:** With 3 available riders, generation produces at most 3 batches (per hub), each pre-assigned to a rider based on territory. Multiple riders in the same area get separate batches, stops balanced by `assignClustersToRiders`.
-
-#### New private helpers in `BatchService`
-- `riderHubScore(rider, hub)` — keyword-based zone-to-hub affinity score
-- `mergeNoiseIntoNearestCluster(clusterOutput, hubStops)` — folds DBSCAN noise into nearest cluster
-- `assignClustersToRiders(clusters, riders, hub)` — assigns each cluster to best rider (hub score + load balance)
-- `groupClustersByRider(clusters, riderAssignments)` — merges per-rider clusters into single stop-id lists
-
-#### Verification
-- `cd backend && npx tsc --noEmit` — passes
-- `cd backend && npx jest --runInBand src/modules/batch/batch.service.spec.ts src/modules/route/route.service.spec.ts` — 6 tests pass
-- `cd mobile && flutter analyze` — clean
-- `cd mobile && flutter test test/admin_batch_flow_test.dart` — 3 tests pass
-
----
-
-## Latest Session Changes (Session 10)
-
-### Batch generation 20-second timeout fix
-**Mobile files:**
-- `mobile/lib/services/api_client.dart`
-- `mobile/lib/services/backend_repository.dart`
-
-Batch generation with 70 stops was failing with "Unable to reach the backend server" because the Flutter Dio client has a global 20-second `receiveTimeout`. When processing that many stops takes longer, the timeout fires. Importantly, `receiveTimeout` is included in `_isConnectivityIssue()`, so the client treats it as a network error, retries all base URLs, and ultimately shows the backend-unreachable dialog — even though the backend is reachable and actively processing.
-
-Fix: added an optional `receiveTimeout` parameter to `ApiClient.post()`, threaded it through `_send()` and `_options()` so it sets `Options(receiveTimeout: ...)` on the individual Dio request. The `generateBatches` call in `BackendRepository` passes `const Duration(seconds: 120)`, giving the heavy processing operation 2 minutes while all other endpoints keep the default 20-second timeout.
-
-Note for future sessions: if batch sizes grow further (100+ stops), the backend processing time may exceed 120 seconds. The JS DBSCAN fallback is O(n²) — if Python is available and sklearn DBSCAN is being used, it is much faster. Ensure Python deps are installed (`pip install -r backend/python/requirements.txt`) for large datasets.
-
----
-
 ## Latest Session Changes (Session 9)
 
-### Batch generation "Batch not found" fix
-**Backend files:**
-- `backend/src/modules/batch/batch.service.ts`
-- `backend/src/modules/route/route.service.ts`
+### Review Batches map now wins touch gestures inside the preview
+**Mobile files:**
+- `mobile/lib/widgets/route_preview_map.dart`
 
-Admin batch generation was failing with `NotFoundException: Batch not found` on
-every generated batch during the route-preview seeding step. Root cause: after
-creating batches via Supabase `INSERT`, subsequent `SELECT` by ID through a
-different PostgREST connection could return empty due to read-after-write
-inconsistency in Supabase's PgBouncer connection pooling.
+The shared interactive route preview map now explicitly owns gestures while the
+user's finger is on the map surface. This fixes the Review Batches issue where
+vertical drags on the embedded map were being captured by the parent scroll
+view instead of panning the map itself.
 
-Two code paths re-fetched batches unnecessarily:
-1. `RouteService.seedDraftRoute(batchId)` called `getById(batchId)` to load the
-   batch it was about to process — even though the caller already had the batch
-   object from `create()`.
-2. The final response assembly in `generate()` re-fetched all created batches
-   via `getById` to build the response — if any returned `undefined`, the
-   response showed 0 batches despite successful creation.
+Behavior after this change:
 
-Fixes applied:
-- `RouteService.buildRoutePlan` and `seedDraftRoute` now accept either a batch
-  ID (string) or a batch object directly. When a batch object is passed, no
-  database re-fetch is needed.
-- `BatchService.generate` now passes the batch object (from `create()`) directly
-  to `seedDraftRoute` instead of the batch ID.
-- The final response in `generate()` returns the `createdBatches` array directly
-  instead of re-fetching each batch by ID.
+- dragging on the map pans the map, including vertical movement
+- pinching on the map zooms the map
+- the surrounding screen still scrolls normally when the gesture starts
+  outside the map
+- this applies to Review Batches and other screens that use the shared route
+  preview widget
 
-### Python subprocess ENOENT fix on Windows
-**Backend files (same as above):**
-- `backend/src/modules/batch/batch.service.ts`
-- `backend/src/modules/route/route.service.ts`
+Implementation note:
 
-`execFileSync('python', [...])` was failing with `ENOENT` on Windows because
-Node.js `execFileSync` without `shell: true` does not resolve the `python`
-command through the system PATH the same way a shell does. Added
-`shell: process.platform === 'win32'` to both `execFileSync` calls (DBSCAN
-clustering and OR-Tools route optimization) so the Windows shell resolves the
-Python executable correctly. Python 3.14 with scikit-learn and ortools is
-confirmed installed and working on this machine.
+- `GoogleMap.gestureRecognizers` now uses an eager gesture recognizer so map
+  interaction is prioritized over ancestor scroll gestures whenever touch input
+  begins on the map
 
 ### Verification completed this session
-- `npx tsc --noEmit` — passes
-- `npx jest --runInBand route.service.spec.ts batch.service.spec.ts` — 6 tests pass
+
+- `cd mobile && flutter analyze`
 
 ---
 

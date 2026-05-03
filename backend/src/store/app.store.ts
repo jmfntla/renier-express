@@ -17,6 +17,11 @@ import {
   Session,
   Stop,
 } from './types';
+import {
+  addDaysToDateKey,
+  matchesPhilippineDate,
+  philippineDateKey,
+} from '../common/utils/philippine-time';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -118,9 +123,9 @@ export class AppStore {
     ];
 
     // Demo orders seeded so memory mode has realistic data on every restart
-    const today = new Date().toISOString().slice(0, 10);
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const today = philippineDateKey();
+    const tomorrow = addDaysToDateKey(today, 1);
+    const yesterday = addDaysToDateKey(today, -1);
     const todayTag = today.replace(/-/g, '');
 
     const batchId = randomUUID();
@@ -209,7 +214,8 @@ export class AppStore {
         preferredPickupDate: today,
         preferredDeliveryDate: today,
         timeWindowPreference: 'morning',
-        itemDescription: 'Seed: confirmed (not yet batched) — counts as pending booking',
+        itemDescription:
+          'Seed: confirmed (not yet batched) — counts as pending booking',
         assignedHub: 'makati',
         currentStatus: 'confirmed',
         failedAttemptCount: 0,
@@ -232,7 +238,8 @@ export class AppStore {
         preferredPickupDate: today,
         preferredDeliveryDate: today,
         timeWindowPreference: 'afternoon',
-        itemDescription: 'Seed: confirmed (not yet batched) — counts as pending booking',
+        itemDescription:
+          'Seed: confirmed (not yet batched) — counts as pending booking',
         assignedHub: 'makati',
         currentStatus: 'confirmed',
         failedAttemptCount: 0,
@@ -291,57 +298,131 @@ export class AppStore {
     // Pickup + delivery stops for the batched orders (o1, o2)
     this.stops = [
       {
-        id: randomUUID(), orderId: o1, type: 'pickup', scheduledDate: today,
-        address: 'Salcedo Village, Makati', latitude: 14.5571, longitude: 121.0248,
-        contactName: 'Member User', contactNumber: '09170000003',
-        batchId, assignedHub: 'makati', isCompleted: true,
-        completedAt: createdAt, isPriority: false, createdAt,
+        id: randomUUID(),
+        orderId: o1,
+        type: 'pickup',
+        scheduledDate: today,
+        address: 'Salcedo Village, Makati',
+        latitude: 14.5571,
+        longitude: 121.0248,
+        contactName: 'Member User',
+        contactNumber: '09170000003',
+        batchId,
+        assignedHub: 'makati',
+        isCompleted: true,
+        completedAt: createdAt,
+        isPriority: false,
+        createdAt,
       },
       {
-        id: randomUUID(), orderId: o1, type: 'delivery', scheduledDate: today,
-        address: 'The Podium, Ortigas, Mandaluyong', latitude: 14.5856, longitude: 121.0598,
-        contactName: 'Carla Santos', contactNumber: '09270001001',
-        batchId, assignedHub: 'makati', isCompleted: false,
-        isPriority: false, createdAt,
+        id: randomUUID(),
+        orderId: o1,
+        type: 'delivery',
+        scheduledDate: today,
+        address: 'The Podium, Ortigas, Mandaluyong',
+        latitude: 14.5856,
+        longitude: 121.0598,
+        contactName: 'Carla Santos',
+        contactNumber: '09270001001',
+        batchId,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        createdAt,
       },
       {
-        id: randomUUID(), orderId: o2, type: 'pickup', scheduledDate: today,
-        address: 'Greenbelt 5, Makati', latitude: 14.5513, longitude: 121.0205,
-        contactName: 'Member User', contactNumber: '09170000003',
-        batchId, assignedHub: 'makati', isCompleted: true,
-        completedAt: createdAt, isPriority: false, createdAt,
+        id: randomUUID(),
+        orderId: o2,
+        type: 'pickup',
+        scheduledDate: today,
+        address: 'Greenbelt 5, Makati',
+        latitude: 14.5513,
+        longitude: 121.0205,
+        contactName: 'Member User',
+        contactNumber: '09170000003',
+        batchId,
+        assignedHub: 'makati',
+        isCompleted: true,
+        completedAt: createdAt,
+        isPriority: false,
+        createdAt,
       },
       {
-        id: randomUUID(), orderId: o2, type: 'delivery', scheduledDate: today,
-        address: 'Bonifacio High Street, Taguig', latitude: 14.5492, longitude: 121.051,
-        contactName: 'Miguel Reyes', contactNumber: '09270001002',
-        batchId, assignedHub: 'makati', isCompleted: false,
-        isPriority: false, createdAt,
+        id: randomUUID(),
+        orderId: o2,
+        type: 'delivery',
+        scheduledDate: today,
+        address: 'Bonifacio High Street, Taguig',
+        latitude: 14.5492,
+        longitude: 121.051,
+        contactName: 'Miguel Reyes',
+        contactNumber: '09270001002',
+        batchId,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        createdAt,
       },
       // Stops for confirmed (unbatched) orders — no batchId, so they count as pending bookings
       {
-        id: randomUUID(), orderId: o3, type: 'pickup', scheduledDate: today,
-        address: 'Ayala Malls Circuit, Makati', latitude: 14.5764, longitude: 121.0211,
-        contactName: 'Member User', contactNumber: '09170000003',
-        assignedHub: 'makati', isCompleted: false, isPriority: false, createdAt,
+        id: randomUUID(),
+        orderId: o3,
+        type: 'pickup',
+        scheduledDate: today,
+        address: 'Ayala Malls Circuit, Makati',
+        latitude: 14.5764,
+        longitude: 121.0211,
+        contactName: 'Member User',
+        contactNumber: '09170000003',
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        createdAt,
       },
       {
-        id: randomUUID(), orderId: o3, type: 'delivery', scheduledDate: today,
-        address: 'SM Aura Premier, Taguig', latitude: 14.5468, longitude: 121.0543,
-        contactName: 'Lia Cruz', contactNumber: '09270001003',
-        assignedHub: 'makati', isCompleted: false, isPriority: false, createdAt,
+        id: randomUUID(),
+        orderId: o3,
+        type: 'delivery',
+        scheduledDate: today,
+        address: 'SM Aura Premier, Taguig',
+        latitude: 14.5468,
+        longitude: 121.0543,
+        contactName: 'Lia Cruz',
+        contactNumber: '09270001003',
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        createdAt,
       },
       {
-        id: randomUUID(), orderId: o4, type: 'pickup', scheduledDate: today,
-        address: 'Rockwell Center, Makati', latitude: 14.5657, longitude: 121.0368,
-        contactName: 'Member User', contactNumber: '09170000003',
-        assignedHub: 'makati', isCompleted: false, isPriority: false, createdAt,
+        id: randomUUID(),
+        orderId: o4,
+        type: 'pickup',
+        scheduledDate: today,
+        address: 'Rockwell Center, Makati',
+        latitude: 14.5657,
+        longitude: 121.0368,
+        contactName: 'Member User',
+        contactNumber: '09170000003',
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        createdAt,
       },
       {
-        id: randomUUID(), orderId: o4, type: 'delivery', scheduledDate: today,
-        address: 'Glorietta 4, Makati', latitude: 14.5519, longitude: 121.0257,
-        contactName: 'Paolo Mendoza', contactNumber: '09270001004',
-        assignedHub: 'makati', isCompleted: false, isPriority: false, createdAt,
+        id: randomUUID(),
+        orderId: o4,
+        type: 'delivery',
+        scheduledDate: today,
+        address: 'Glorietta 4, Makati',
+        latitude: 14.5519,
+        longitude: 121.0257,
+        contactName: 'Paolo Mendoza',
+        contactNumber: '09270001004',
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        createdAt,
       },
     ];
 
@@ -651,9 +732,10 @@ export class AppStore {
   }
 
   generateReferenceCode(date: Date): string {
-    const dateToken = date.toISOString().slice(0, 10).replace(/-/g, '');
+    const dateKey = philippineDateKey(date);
+    const dateToken = dateKey.replace(/-/g, '');
     const count = this.orders.filter((order) =>
-      order.createdAt.startsWith(date.toISOString().slice(0, 10)),
+      matchesPhilippineDate(order.createdAt, dateKey),
     ).length;
     return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
   }

@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../config/maps_config.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/route_preview_map.dart';
 
 class AdminBatchDetailScreen extends ConsumerStatefulWidget {
   const AdminBatchDetailScreen({
@@ -230,9 +232,9 @@ class _AdminBatchDetailScreenState
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Route order updated.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Route order updated.')));
       _invalidateEditorCaches();
       _exitEditMode();
       await _load(forceRefresh: true);
@@ -308,10 +310,8 @@ class _AdminBatchDetailScreenState
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => _BatchRiderPickerSheet(
-        batch: detail,
-        riders: riders,
-      ),
+      builder: (context) =>
+          _BatchRiderPickerSheet(batch: detail, riders: riders),
     );
     if (selected == null || !mounted) {
       return;
@@ -321,7 +321,7 @@ class _AdminBatchDetailScreenState
       context: context,
       title: 'Change rider?',
       message:
-          '${selected.fullName} will be assigned to ${detail.id} (${detail.stopCount} stops).',
+          '${selected.fullName} will be assigned to ${detail.displayCode} (${detail.stopCount} stops).',
       confirmLabel: 'Confirm',
     );
     if (!confirmed || !mounted) {
@@ -332,11 +332,7 @@ class _AdminBatchDetailScreenState
     try {
       await ref
           .read(backendRepositoryProvider)
-          .updateBatch(
-            token,
-            detail.id,
-            assignedRiderId: selected.id,
-          );
+          .updateBatch(token, detail.id, assignedRiderId: selected.id);
       if (!mounted) {
         return;
       }
@@ -346,7 +342,11 @@ class _AdminBatchDetailScreenState
         assignedRiderCoverageZone: selected.coverageZone,
       );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Assigned ${selected.fullName} to ${detail.id}.')),
+        SnackBar(
+          content: Text(
+            'Assigned ${selected.fullName} to ${detail.displayCode}.',
+          ),
+        ),
       );
       unawaited(_load(forceRefresh: true));
     } catch (error) {
@@ -377,19 +377,17 @@ class _AdminBatchDetailScreenState
       final eligibleFuture = _eligibleStopsCache != null
           ? Future<List<BatchStopDetail>>.value(_eligibleStopsCache)
           : repository
-              .eligibleStopsForBatch(token, detail.id, forceRefresh: true)
-              .then((stops) {
-                _eligibleStopsCache = stops;
-                return stops;
-              });
+                .eligibleStopsForBatch(token, detail.id, forceRefresh: true)
+                .then((stops) {
+                  _eligibleStopsCache = stops;
+                  return stops;
+                });
       final selectedIds = await showModalBottomSheet<List<String>>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (context) => _AddOrdersSheetLoader(
-          batch: detail,
-          stopsFuture: eligibleFuture,
-        ),
+        builder: (context) =>
+            _AddOrdersSheetLoader(batch: detail, stopsFuture: eligibleFuture),
       );
       if (selectedIds == null || selectedIds.isEmpty || !mounted) {
         return;
@@ -397,7 +395,8 @@ class _AdminBatchDetailScreenState
 
       await Future.wait(
         selectedIds.map(
-          (stopId) => repository.moveStop(token, stopId, targetBatchId: detail.id),
+          (stopId) =>
+              repository.moveStop(token, stopId, targetBatchId: detail.id),
         ),
       );
 
@@ -408,7 +407,7 @@ class _AdminBatchDetailScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${selectedIds.length} order${selectedIds.length == 1 ? '' : 's'} added to ${detail.id}.',
+            '${selectedIds.length} order${selectedIds.length == 1 ? '' : 's'} added to ${detail.displayCode}.',
           ),
         ),
       );
@@ -451,9 +450,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Stop removed from batch.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Stop removed from batch.')));
       _invalidateEditorCaches();
       await _load(forceRefresh: true);
     } catch (error) {
@@ -532,23 +531,19 @@ class _AdminBatchDetailScreenState
       final candidatesFuture = _mergeCandidatesCache != null
           ? Future<List<BatchSummary>>.value(_mergeCandidatesCache)
           : repository
-              .batches(
-                token,
-                date: detail.batchDate,
-                forceRefresh: true,
-              )
-              .then((batches) {
-                final candidates = batches
-                    .where(
-                      (batch) =>
-                          batch.id != detail.id &&
-                          batch.hub == detail.hub &&
-                          !batch.isConfirmed,
-                    )
-                    .toList();
-                _mergeCandidatesCache = candidates;
-                return candidates;
-              });
+                .batches(token, date: detail.batchDate, forceRefresh: true)
+                .then((batches) {
+                  final candidates = batches
+                      .where(
+                        (batch) =>
+                            batch.id != detail.id &&
+                            batch.hub == detail.hub &&
+                            !batch.isConfirmed,
+                      )
+                      .toList();
+                  _mergeCandidatesCache = candidates;
+                  return candidates;
+                });
       final selected = await showModalBottomSheet<BatchSummary>(
         context: context,
         isScrollControlled: true,
@@ -566,7 +561,7 @@ class _AdminBatchDetailScreenState
         context: context,
         title: 'Merge batches?',
         message:
-            '${detail.id} will merge into ${selected.id}. The merged batch will need route optimization again.',
+            '${detail.displayCode} will merge into ${selected.displayCode}. The merged batch will need route optimization again.',
         confirmLabel: 'Merge',
       );
       if (!confirmed || !mounted) {
@@ -623,9 +618,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Batch deleted.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Batch deleted.')));
       _invalidateEditorCaches();
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -772,9 +767,9 @@ class _AdminBatchDetailScreenState
                 _isReorderMode
                     ? 'Drag stops to adjust the route order.'
                     : 'Turn on to re-order stops before saving.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
               ),
             ),
             const SizedBox(height: 8),
@@ -799,13 +794,17 @@ class _AdminBatchDetailScreenState
                       .map(
                         (entry) => Padding(
                           padding: EdgeInsets.only(
-                            bottom: entry.key == detail.stops.length - 1 ? 0 : 10,
+                            bottom: entry.key == detail.stops.length - 1
+                                ? 0
+                                : 10,
                           ),
                           child: _StopCard(
                             stop: entry.value,
                             index: entry.key + 1,
                             editable: _isEditMode,
-                            onRemove: _isEditMode ? () => _removeStop(entry.value) : null,
+                            onRemove: _isEditMode
+                                ? () => _removeStop(entry.value)
+                                : null,
                           ),
                         ),
                       )
@@ -815,9 +814,9 @@ class _AdminBatchDetailScreenState
             const SizedBox(height: 24),
             Text(
               'Batch Actions',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
@@ -852,84 +851,124 @@ class _BatchHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final previewStops = _routePreviewStops(detail.stops);
     return SurfaceCard(
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 190,
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(top: AppRadii.md),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF13243B), Color(0xFF21496F)],
-              ),
-            ),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Opacity(
-                    opacity: 0.14,
-                    child: CustomPaint(painter: _RoutePreviewPainter()),
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: AppRadii.md),
+            child: SizedBox(
+              height: 220,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: previewStops.isNotEmpty && MapsConfig.isConfigured
+                        ? RoutePreviewMap(
+                            mapId: 'admin-batch-${detail.id}',
+                            hubId: detail.hub,
+                            stops: previewStops,
+                            height: 220,
+                          )
+                        : DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: const BorderRadius.vertical(
+                                top: AppRadii.md,
+                              ),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFF13243B), Color(0xFF21496F)],
+                              ),
+                            ),
+                            child: Opacity(
+                              opacity: 0.14,
+                              child: CustomPaint(
+                                painter: _RoutePreviewPainter(),
+                              ),
+                            ),
+                          ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          InfoPill(
-                            label: formatStatusLabel(detail.hub),
-                            backgroundColor: AppColors.primaryTint,
-                            foregroundColor: AppColors.primary,
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: const BorderRadius.vertical(
+                            top: AppRadii.md,
                           ),
-                          const Spacer(),
-                          InfoPill(
-                            label: detail.status,
-                            backgroundColor: detail.isRouteOptimized
-                                ? AppColors.tealTint
-                                : AppColors.surfaceAlt,
-                            foregroundColor: detail.isRouteOptimized
-                                ? AppColors.teal
-                                : AppColors.textPrimary,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.10),
+                              Colors.black.withValues(alpha: 0.42),
+                            ],
+                            stops: const [0.28, 1],
                           ),
-                        ],
-                      ),
-                      const Spacer(),
-                      Text(
-                        detail.id,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
+                    ),
+                  ),
+                  IgnorePointer(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _HeroStat(
-                            label: 'Date',
-                            value: _formatBatchDate(detail.batchDate),
+                          Row(
+                            children: [
+                              InfoPill(
+                                label: formatStatusLabel(detail.hub),
+                                backgroundColor: AppColors.primaryTint,
+                                foregroundColor: AppColors.primary,
+                              ),
+                              const Spacer(),
+                              InfoPill(
+                                label: detail.status,
+                                backgroundColor: detail.isRouteOptimized
+                                    ? AppColors.tealTint
+                                    : AppColors.surfaceAlt,
+                                foregroundColor: detail.isRouteOptimized
+                                    ? AppColors.teal
+                                    : AppColors.textPrimary,
+                              ),
+                            ],
                           ),
-                          _HeroStat(
-                            label: 'Stops',
-                            value: '${detail.stopCount}',
+                          const Spacer(),
+                          Text(
+                            detail.displayCode,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
                           ),
-                          _HeroStat(
-                            label: 'Rider',
-                            value: detail.assignedRiderName ?? 'Unassigned',
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              _HeroStat(
+                                label: 'Date',
+                                value: _formatBatchDate(detail.batchDate),
+                              ),
+                              _HeroStat(
+                                label: 'Stops',
+                                value: '${detail.stopCount}',
+                              ),
+                              _HeroStat(
+                                label: 'Rider',
+                                value: detail.assignedRiderName ?? 'Unassigned',
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -951,9 +990,9 @@ class _BatchMetaCard extends StatelessWidget {
         children: [
           Text(
             _formatBatchDate(detail.batchDate),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -1038,9 +1077,7 @@ class _BatchRiderCard extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 48),
-              ),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: isChangingRider ? null : onChangeRider,
               child: isChangingRider
                   ? const SizedBox(
@@ -1116,10 +1153,7 @@ class _BatchRouteCard extends StatelessWidget {
                     ? '--'
                     : '~${detail.estimatedDurationHours!.toStringAsFixed(1)} hrs',
               ),
-              _MetricChip(
-                label: 'Stops',
-                value: '${detail.stopCount}',
-              ),
+              _MetricChip(label: 'Stops', value: '${detail.stopCount}'),
             ],
           ),
           if (!detail.isRouteOptimized) ...[
@@ -1154,16 +1188,16 @@ class _MetricChip extends StatelessWidget {
       children: [
         Text(
           value,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
         ),
       ],
     );
@@ -1236,7 +1270,9 @@ class _StopCard extends StatelessWidget {
         : _hasMorningConflict(stop)
         ? AppColors.amber
         : AppColors.primary;
-    final background = stop.isCompleted ? AppColors.tealTint : AppColors.surface;
+    final background = stop.isCompleted
+        ? AppColors.tealTint
+        : AppColors.surface;
     final destination = stop.dropoffAddress ?? stop.address;
     final source = stop.pickupAddress ?? stop.address;
 
@@ -1287,20 +1323,22 @@ class _StopCard extends StatelessWidget {
                         alignment: Alignment.center,
                         child: Text(
                           '$index',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           stop.referenceCode ?? stop.id,
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ),
                       if (showDragHandle)
@@ -1311,10 +1349,7 @@ class _StopCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  _StopLine(
-                    icon: Icons.place_outlined,
-                    label: 'From: $source',
-                  ),
+                  _StopLine(icon: Icons.place_outlined, label: 'From: $source'),
                   const SizedBox(height: 8),
                   _StopLine(
                     icon: Icons.adjust_rounded,
@@ -1390,10 +1425,7 @@ class _StopLine extends StatelessWidget {
         Icon(icon, size: 16, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
         ),
       ],
     );
@@ -1428,16 +1460,13 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Change Rider',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('Change Rider', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
               'Assigning rider for ${widget.batch.displayCode} • ${widget.batch.stopCount} stops • ${formatStatusLabel(widget.batch.hub)}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             Flexible(
@@ -1458,10 +1487,14 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: selected ? AppColors.primaryTint : AppColors.surface,
+                        color: selected
+                            ? AppColors.primaryTint
+                            : AppColors.surface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: selected ? AppColors.primary : AppColors.border,
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.border,
                         ),
                       ),
                       child: Row(
@@ -1482,27 +1515,23 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
                               children: [
                                 Text(
                                   rider.fullName,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
+                                  style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   subtitle,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: AppColors.textSecondary),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   rider.currentBatchId == null
                                       ? 'No active batch'
                                       : rider.currentBatchId!,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
+                                  style: Theme.of(context).textTheme.labelSmall
                                       ?.copyWith(color: AppColors.textTertiary),
                                 ),
                               ],
@@ -1564,9 +1593,9 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
             const SizedBox(height: 6),
             Text(
               '${widget.batch.displayCode} • Select unassigned orders',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             if (widget.stops.isEmpty)
@@ -1598,10 +1627,14 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: selected ? AppColors.primaryTint : AppColors.surface,
+                          color: selected
+                              ? AppColors.primaryTint
+                              : AppColors.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: selected ? AppColors.primary : AppColors.border,
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.border,
                           ),
                         ),
                         child: Row(
@@ -1637,20 +1670,24 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
                                   const SizedBox(height: 6),
                                   Text(
                                     'From: ${stop.pickupAddress ?? stop.address}',
-                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'To: ${stop.dropoffAddress ?? stop.address}',
-                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     stop.recipientName ?? stop.contactName,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(color: AppColors.textSecondary),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -1696,10 +1733,7 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
 }
 
 class _AddOrdersSheetLoader extends StatelessWidget {
-  const _AddOrdersSheetLoader({
-    required this.batch,
-    required this.stopsFuture,
-  });
+  const _AddOrdersSheetLoader({required this.batch, required this.stopsFuture});
 
   final BatchDetail batch;
   final Future<List<BatchStopDetail>> stopsFuture;
@@ -1732,10 +1766,7 @@ class _AddOrdersSheetLoader extends StatelessWidget {
           );
         }
 
-        return _AddOrdersSheet(
-          batch: batch,
-          stops: snapshot.data ?? const [],
-        );
+        return _AddOrdersSheet(batch: batch, stops: snapshot.data ?? const []);
       },
     );
   }
@@ -1762,16 +1793,13 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Split Batch',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('Split Batch', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
               'Select stops to move into a new batch.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
             Container(
@@ -1783,9 +1811,9 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
               ),
               child: Text(
                 'Remaining stops stay in ${widget.batch.displayCode}. Selected stops become a new batch.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textPrimary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textPrimary),
               ),
             ),
             const SizedBox(height: 16),
@@ -1811,10 +1839,14 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: selected ? AppColors.primaryTint : AppColors.surface,
+                        color: selected
+                            ? AppColors.primaryTint
+                            : AppColors.surface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: selected ? AppColors.primary : AppColors.border,
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.border,
                         ),
                       ),
                       child: Row(
@@ -1838,9 +1870,7 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                               children: [
                                 Text(
                                   stop.referenceCode ?? stop.id,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium
+                                  style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(
                                         color: AppColors.textSecondary,
                                         fontWeight: FontWeight.w700,
@@ -1854,10 +1884,10 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                                 const SizedBox(height: 4),
                                 Text(
                                   stop.recipientName ?? stop.contactName,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: AppColors.textSecondary),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
                                 ),
                               ],
                             ),
@@ -1889,7 +1919,8 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
             const SizedBox(height: 14),
             ElevatedButton(
               onPressed:
-                  _selectedIds.isEmpty || _selectedIds.length == widget.batch.stops.length
+                  _selectedIds.isEmpty ||
+                      _selectedIds.length == widget.batch.stops.length
                   ? null
                   : () => Navigator.of(context).pop(_selectedIds.toList()),
               child: const Text('Create New Batch'),
@@ -1933,16 +1964,17 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
             const SizedBox(height: 6),
             Text(
               '${widget.currentBatch.id} (${widget.currentBatch.stopCount} stops) • ${formatStatusLabel(widget.currentBatch.hub)}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             if (widget.candidates.isEmpty)
               const EmptyStateCard(
                 icon: Icons.merge_type_rounded,
                 title: 'No merge targets',
-                message: 'There are no other editable batches for this date and hub.',
+                message:
+                    'There are no other editable batches for this date and hub.',
               )
             else
               Flexible(
@@ -1953,17 +1985,22 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                   itemBuilder: (context, index) {
                     final batch = widget.candidates[index];
                     final selected = batch.id == _selectedBatchId;
-                    final mergedStopCount = batch.stopCount + widget.currentBatch.stopCount;
+                    final mergedStopCount =
+                        batch.stopCount + widget.currentBatch.stopCount;
                     return InkWell(
                       onTap: () => setState(() => _selectedBatchId = batch.id),
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: selected ? AppColors.primaryTint : AppColors.surface,
+                          color: selected
+                              ? AppColors.primaryTint
+                              : AppColors.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: selected ? AppColors.primary : AppColors.border,
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.border,
                           ),
                         ),
                         child: Row(
@@ -1987,15 +2024,17 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyMedium
-                                        ?.copyWith(color: AppColors.textSecondary),
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     '$mergedStopCount stops total after merge',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(color: AppColors.textTertiary),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: AppColors.textTertiary,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -2018,9 +2057,9 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                 ),
                 child: Text(
                   'The merged batch will be re-optimized.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppColors.textPrimary),
                 ),
               ),
               const SizedBox(height: 14),
@@ -2111,16 +2150,13 @@ class _AsyncBottomSheetState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             child,
@@ -2150,9 +2186,9 @@ class _HeroStat extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Colors.white70,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: Colors.white70),
           ),
           const SizedBox(height: 4),
           Text(
@@ -2233,10 +2269,42 @@ bool _hasMorningConflict(BatchStopDetail stop) {
       (stop.routeSequenceIndex ?? 0) >= 2;
 }
 
+List<RoutePreviewStop> _routePreviewStops(List<BatchStopDetail> stops) {
+  final ordered = [...stops]
+    ..sort((left, right) {
+      final leftIndex = left.routeSequenceIndex ?? 999;
+      final rightIndex = right.routeSequenceIndex ?? 999;
+      if (leftIndex != rightIndex) {
+        return leftIndex.compareTo(rightIndex);
+      }
+      if (left.createdAt != right.createdAt) {
+        return left.createdAt.compareTo(right.createdAt);
+      }
+      return left.id.compareTo(right.id);
+    });
+
+  return ordered
+      .where(
+        (stop) => stop.latitude.abs() > 0.0001 || stop.longitude.abs() > 0.0001,
+      )
+      .toList(growable: false)
+      .asMap()
+      .entries
+      .map(
+        (entry) => RoutePreviewStop(
+          id: entry.value.id,
+          sequence: entry.key + 1,
+          latitude: entry.value.latitude,
+          longitude: entry.value.longitude,
+          isPickup: entry.value.type == 'pickup',
+          title:
+              '${entry.key + 1}. ${entry.value.type == 'pickup' ? 'Pickup' : 'Delivery'}',
+          snippet: entry.value.referenceCode ?? entry.value.address,
+        ),
+      )
+      .toList(growable: false);
+}
+
 String _formatBatchDate(String value) {
-  final date = DateTime.tryParse(value);
-  if (date == null) {
-    return value;
-  }
-  return DateFormat('MMM d, yyyy').format(date.toLocal());
+  return formatPhilippineRaw(value, 'MMM d, yyyy');
 }

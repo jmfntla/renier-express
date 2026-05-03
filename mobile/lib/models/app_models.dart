@@ -684,11 +684,10 @@ class BatchDetail {
   final double? totalDistanceKm;
   final double? estimatedDurationHours;
 
-  String get status =>
-      _batchStatusFromFlags(
-        isConfirmed: isConfirmed,
-        isRouteOptimized: isRouteOptimized,
-      );
+  String get status => _batchStatusFromFlags(
+    isConfirmed: isConfirmed,
+    isRouteOptimized: isRouteOptimized,
+  );
 
   String get displayCode => batchCode ?? id;
 }
@@ -807,11 +806,17 @@ class RouteStop {
     required this.batchId,
     required this.scheduledDate,
     required this.isCompleted,
+    required this.latitude,
+    required this.longitude,
+    this.hub,
+    this.batchCode,
   });
 
   factory RouteStop.fromJson(
     Map<String, dynamic> json, {
     required String batchId,
+    String? hub,
+    String? batchCode,
   }) {
     final isCompleted = json['isCompleted'] as bool? ?? false;
     final orderStatus = json['orderStatus'] as String? ?? '';
@@ -832,6 +837,10 @@ class RouteStop {
       batchId: batchId,
       scheduledDate: json['scheduledDate'] as String? ?? '',
       isCompleted: isCompleted,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      hub: hub,
+      batchCode: batchCode,
     );
   }
 
@@ -847,6 +856,10 @@ class RouteStop {
   final String batchId;
   final String scheduledDate;
   final bool isCompleted;
+  final double latitude;
+  final double longitude;
+  final String? hub;
+  final String? batchCode;
 }
 
 class NotificationItem {

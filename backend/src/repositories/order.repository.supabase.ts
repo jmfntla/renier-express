@@ -5,6 +5,10 @@ import {
 } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { getCurrentTestRunId } from '../common/request-context';
+import {
+  philippineDateKey,
+  philippineDayRangeUtc,
+} from '../common/utils/philippine-time';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   HubId,
@@ -298,10 +302,7 @@ export class SupabaseOrderRepository extends OrderRepository {
   }
 
   async countCreatedOnDate(date: Date): Promise<number> {
-    const start = new Date(date);
-    start.setUTCHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setUTCDate(end.getUTCDate() + 1);
+    const { start, end } = philippineDayRangeUtc(philippineDateKey(date));
 
     const { count, error } = await this.client
       .from('orders')

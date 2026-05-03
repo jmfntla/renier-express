@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
@@ -22,7 +22,7 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   late Future<_AdminDashboardData> _dashboardFuture;
-  final DateTime _selectedDate = DateTime.now();
+  final DateTime _selectedDate = philippineToday();
   Timer? _refreshTimer;
   bool _didRegisterRealtimeListeners = false;
 
@@ -52,7 +52,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     }
 
     final repository = ref.read(backendRepositoryProvider);
-    final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    final date = philippineDateKey(_selectedDate);
 
     final results = await Future.wait([
       repository.pendingMembers(token, forceRefresh: forceRefresh),
@@ -179,7 +179,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           unawaited(_refresh());
         }
       });
-      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
+      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (
+        _,
+        next,
+      ) {
         if (mounted) {
           unawaited(_refresh());
         }
@@ -229,7 +232,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(_selectedDate)}',
+                      'Today: ${formatPhilippineCalendarDate(_selectedDate, 'EEEE, MMMM d, yyyy')}',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: AppColors.textSecondary,
                       ),
