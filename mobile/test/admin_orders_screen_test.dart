@@ -180,6 +180,8 @@ _StubRepository _demoRepository() {
         stopCount: 2,
         status: 'Draft',
         batchDate: _isoDate(0),
+        isConfirmed: false,
+        isRouteOptimized: false,
       ),
       BatchSummary(
         id: 'BATCH-002',
@@ -187,6 +189,8 @@ _StubRepository _demoRepository() {
         stopCount: 4,
         status: 'Assigned',
         batchDate: _isoDate(0),
+        isConfirmed: true,
+        isRouteOptimized: false,
         assignedRiderId: 'rider-2',
         assignedRiderName: 'Olive On Route',
       ),
@@ -248,7 +252,7 @@ Future<void> _usePhoneViewport(WidgetTester tester) async {
 
 void main() {
   group('AdminOrdersScreen', () {
-    testWidgets('loads admin datasets on first open with a force refresh', (
+    testWidgets('loads admin datasets on first open from the cached path', (
       tester,
     ) async {
       final repo = _demoRepository();
@@ -256,11 +260,11 @@ void main() {
       await tester.pumpWidget(_wrap(repo));
       await tester.pumpAndSettle();
 
-      expect(repo.adminBookingsForceRefresh, [true]);
-      expect(repo.adminMembersForceRefresh, [true]);
-      expect(repo.adminRidersForceRefresh, [true]);
+      expect(repo.adminBookingsForceRefresh, [false]);
+      expect(repo.adminMembersForceRefresh, [false]);
+      expect(repo.adminRidersForceRefresh, [false]);
       expect(repo.batchRequests.length, 1);
-      expect(repo.batchRequests.single.forceRefresh, isTrue);
+      expect(repo.batchRequests.single.forceRefresh, isFalse);
       expect(repo.batchRequests.single.date, isNotEmpty);
       expect(find.text('Alice Member'), findsOneWidget);
       expect(find.text('Pending Member'), findsOneWidget);

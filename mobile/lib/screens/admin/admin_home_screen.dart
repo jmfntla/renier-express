@@ -24,13 +24,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   late Future<_AdminDashboardData> _dashboardFuture;
   final DateTime _selectedDate = DateTime.now();
   Timer? _refreshTimer;
-  bool _isGenerating = false;
+  bool _didRegisterRealtimeListeners = false;
 
   @override
   void initState() {
     super.initState();
     _dashboardFuture = _loadDashboard();
-    unawaited(_preloadAdminPages());
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 60),
       (_) => _refresh(),
@@ -77,44 +76,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       _dashboardFuture = future;
     });
     await future;
-  }
-
-  Future<void> _preloadAdminPages() async {
-    final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-    await ref.read(backendRepositoryProvider).preloadAdminPrimaryData(token);
-  }
-
-  Future<void> _generateBatches() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final session = ref.read(sessionProvider);
-    final token = session?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-
-    setState(() => _isGenerating = true);
-    try {
-      await ref
-          .read(backendRepositoryProvider)
-          .generateBatches(token, date: _selectedDate);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Batch generation finished.')),
-      );
-      await _refresh();
-    } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isGenerating = false);
-      }
-    }
   }
 
   Future<void> _approveMember(PendingMember member) async {
@@ -211,26 +172,29 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
+    if (!_didRegisterRealtimeListeners) {
+      _didRegisterRealtimeListeners = true;
+      ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+    }
 
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Renier').split(' ').first;
@@ -341,13 +305,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                           TestKeys.adminGenerateBatches,
                           ElevatedButton.icon(
                             key: TestKeys.adminGenerateBatches,
-                            onPressed: _isGenerating ? null : _generateBatches,
+                            onPressed: () async {
+                              await context.push('/admin/batches/generate');
+                              if (mounted) {
+                                await _refresh();
+                              }
+                            },
                             icon: const Icon(Icons.grid_view_rounded),
-                            label: Text(
-                              _isGenerating
-                                  ? 'Generating...'
-                                  : 'Generate Batches Now',
-                            ),
+                            label: const Text('Generate Batches Now'),
                           ),
                         ),
                       ),

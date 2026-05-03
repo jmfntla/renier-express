@@ -177,4 +177,11 @@ export class SupabaseBatchRepository extends BatchRepository {
     }
     return rowToBatch(data);
   }
+
+  async delete(id: string): Promise<void> {
+    const { error } = await this.client.from('batches').delete().eq('id', id);
+    if (error) {
+      throw new InternalServerErrorException(`delete batch: ${error.message}`);
+    }
+  }
 }

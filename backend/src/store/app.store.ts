@@ -572,6 +572,12 @@ export class AppStore {
     return [...this.batches];
   }
 
+  deleteBatch(id: string): boolean {
+    const currentLength = this.batches.length;
+    this.batches = this.batches.filter((batch) => batch.id !== id);
+    return this.batches.length !== currentLength;
+  }
+
   addNotification(
     input: Omit<NotificationRecord, 'id' | 'createdAt' | 'isRead'> &
       Pick<NotificationRecord, 'isPersistentAlert'>,
