@@ -46,7 +46,7 @@ class _AdminGenerateBatchesFlowScreenState
   List<AdminRiderSummary> _riders = const [];
   Map<String, String?> _selectedRiderIds = <String, String?>{};
   Map<String, _SuggestedRider> _suggestedRiders = <String, _SuggestedRider>{};
-  int _unassignedStopCount = 0;
+  List<BatchStopDetail> _unassignedStops = const [];
   bool _showMapView = true;
   List<_SuccessAssignment> _successAssignments = const [];
 
@@ -205,7 +205,7 @@ class _AdminGenerateBatchesFlowScreenState
         }
       }
       setState(() {
-        _unassignedStopCount = result.unassignedStopCount;
+        _unassignedStops = result.unassignedStops;
         _processingProgress = 1;
         _step = _GenerateFlowStep.review;
       });
@@ -512,23 +512,62 @@ class _AdminGenerateBatchesFlowScreenState
     }
 
     final zones = rider.coverageZone.map((zone) => zone.toLowerCase()).join(' ');
-    if (batch.hub == 'makati') {
-      if (zones.contains('makati')) {
-        score += 0.18;
-      } else if (zones.contains('south')) {
-        score += 0.1;
-      }
+    final lat = batch.centroidLat;
+    final lng = batch.centroidLng;
+
+    if (lat != null && lng != null) {
+      // Coordinate-based scoring matches rider zones to actual cluster geography
+      score += _geoZoneBonus(zones, lat, lng);
     } else {
-      if (zones.contains('bulacan')) {
-        score += 0.18;
-      } else if (zones.contains('north') || zones.contains('quezon')) {
-        score += 0.1;
+      // Fallback: hub-only scoring when centroid is unavailable
+      if (batch.hub == 'makati') {
+        if (zones.contains('makati')) {
+          score += 0.18;
+        } else if (zones.contains('south')) {
+          score += 0.1;
+        }
+      } else {
+        if (zones.contains('bulacan')) {
+          score += 0.18;
+        } else if (zones.contains('north') || zones.contains('quezon')) {
+          score += 0.1;
+        }
       }
     }
 
     score -= rider.currentBatchStopCount * 0.01;
     score -= rider.remainingStops * 0.006;
     return score;
+  }
+
+  double _geoZoneBonus(String zones, double lat, double lng) {
+    // Very north / Bulacan (lat > 14.78)
+    if (lat > 14.78) {
+      if (zones.contains('bulacan') || zones.contains('pampanga')) { return 0.30; }
+      if (zones.contains('north') || zones.contains('caloocan') || zones.contains('valenzuela')) { return 0.18; }
+      return 0;
+    }
+    // Northern Metro Manila (14.68 < lat ≤ 14.78)
+    if (lat > 14.68) {
+      if (zones.contains('north') || zones.contains('caloocan') || zones.contains('valenzuela') ||
+          zones.contains('malabon') || zones.contains('navotas') || zones.contains('quezon')) { return 0.28; }
+      if (zones.contains('manila')) { return 0.10; }
+      return 0;
+    }
+    // Central Metro Manila (14.57 < lat ≤ 14.68)
+    if (lat > 14.57) {
+      if (zones.contains('pasig') || zones.contains('mandaluyong') || zones.contains('san juan') ||
+          zones.contains('marikina') || zones.contains('quezon')) { return 0.28; }
+      if (zones.contains('north') || zones.contains('manila') || zones.contains('makati')) { return 0.12; }
+      return 0;
+    }
+    // Southern Metro Manila (lat ≤ 14.57): Makati, BGC, Paranaque, Muntinlupa, Las Pinas
+    if (zones.contains('paranaque') || zones.contains('muntinlupa') || zones.contains('las pinas') ||
+        zones.contains('pasay') || zones.contains('pateros')) { return 0.30; }
+    if (zones.contains('makati') || zones.contains('bgc') || zones.contains('taguig') ||
+        zones.contains('bonifacio')) { return 0.24; }
+    if (zones.contains('south') || zones.contains('manila')) { return 0.12; }
+    return 0;
   }
 
   Future<void> _pickRiderForBatch(BatchSummary batch) async {
@@ -563,6 +602,33 @@ class _AdminGenerateBatchesFlowScreenState
     await _loadReviewData(forceRefresh: true);
   }
 
+  Future<void> _openManageUnassignedSheet() async {
+    if (_unassignedStops.isEmpty || _reviewBatches.isEmpty) return;
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) return;
+
+    final assignedIds = await showModalBottomSheet<Set<String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _ManageUnassignedStopsSheet(
+        unassignedStops: _unassignedStops,
+        reviewBatches: _reviewBatches,
+        accessToken: token,
+      ),
+    );
+
+    if (!mounted) return;
+    if (assignedIds != null && assignedIds.isNotEmpty) {
+      setState(() {
+        _unassignedStops = _unassignedStops
+            .where((s) => !assignedIds.contains(s.id))
+            .toList();
+      });
+      await _loadReviewData(forceRefresh: true);
+    }
+  }
+
   Future<void> _confirmAssignments() async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty || !_allBatchesAssigned) {
@@ -578,6 +644,7 @@ class _AdminGenerateBatchesFlowScreenState
           final rider = _selectedRider(batch.id);
           return _AssignmentPreview(
             batchId: batch.id,
+            displayCode: batch.displayCode,
             riderName: rider?.fullName ?? 'Unassigned',
             stopCount: batch.stopCount,
           );
@@ -609,6 +676,7 @@ class _AdminGenerateBatchesFlowScreenState
         successAssignments.add(
           _SuccessAssignment(
             batchId: batch.id,
+            displayCode: batch.displayCode,
             riderName: rider?.fullName ?? 'Assigned',
             stopCount: batch.stopCount,
           ),
@@ -1127,10 +1195,10 @@ class _AdminGenerateBatchesFlowScreenState
                   detail: _selectedReviewBatchDetail,
                   isLoading: _isSelectedReviewBatchLoading,
                 ),
-              if (_unassignedStopCount > 0) ...[
+              if (_unassignedStops.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
                   decoration: BoxDecoration(
                     color: AppColors.amberTint,
                     borderRadius: BorderRadius.circular(14),
@@ -1144,11 +1212,22 @@ class _AdminGenerateBatchesFlowScreenState
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '$_unassignedStopCount stop${_unassignedStopCount == 1 ? '' : 's'} still need manual attention.',
+                          '${_unassignedStops.length} stop${_unassignedStops.length == 1 ? '' : 's'} still need manual attention.',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: AppColors.textPrimary,
                           ),
                         ),
+                      ),
+                      TextButton(
+                        onPressed: _reviewBatches.isNotEmpty
+                            ? () => unawaited(_openManageUnassignedSheet())
+                            : null,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Manage'),
                       ),
                     ],
                   ),
@@ -1247,7 +1326,7 @@ class _AdminGenerateBatchesFlowScreenState
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        assignment.batchId,
+                        assignment.displayCode,
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -1621,7 +1700,7 @@ class _ReviewMapPreview extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            batch.id,
+                            batch.displayCode,
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -1769,7 +1848,7 @@ class _ReviewBatchCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          batch.id,
+                          batch.displayCode,
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -1884,7 +1963,7 @@ class _ReviewBatchCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            batch.id,
+                            batch.displayCode,
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -2523,7 +2602,7 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Choose a rider for ${widget.batch.id}.',
+              'Choose a rider for ${widget.batch.displayCode}.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -2671,7 +2750,7 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                assignment.batchId,
+                                assignment.displayCode,
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleMedium
@@ -2739,11 +2818,13 @@ class _SuggestedRider {
 class _AssignmentPreview {
   const _AssignmentPreview({
     required this.batchId,
+    required this.displayCode,
     required this.riderName,
     required this.stopCount,
   });
 
   final String batchId;
+  final String displayCode;
   final String riderName;
   final int stopCount;
 }
@@ -2751,11 +2832,13 @@ class _AssignmentPreview {
 class _SuccessAssignment {
   const _SuccessAssignment({
     required this.batchId,
+    required this.displayCode,
     required this.riderName,
     required this.stopCount,
   });
 
   final String batchId;
+  final String displayCode;
   final String riderName;
   final int stopCount;
 }
@@ -2937,3 +3020,246 @@ Color _batchAccent(int index) {
 }
 
 String _dateKey(DateTime date) => date.toIso8601String().split('T').first;
+
+// ---------------------------------------------------------------------------
+// Manage Unassigned Stops sheet
+// ---------------------------------------------------------------------------
+
+class _ManageUnassignedStopsSheet extends ConsumerStatefulWidget {
+  const _ManageUnassignedStopsSheet({
+    required this.unassignedStops,
+    required this.reviewBatches,
+    required this.accessToken,
+  });
+
+  final List<BatchStopDetail> unassignedStops;
+  final List<BatchSummary> reviewBatches;
+  final String accessToken;
+
+  @override
+  ConsumerState<_ManageUnassignedStopsSheet> createState() =>
+      _ManageUnassignedStopsSheetState();
+}
+
+class _ManageUnassignedStopsSheetState
+    extends ConsumerState<_ManageUnassignedStopsSheet> {
+  final Set<String> _assignedIds = {};
+  final Map<String, String?> _pickedBatchId = {};
+  final Set<String> _assigningIds = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = widget.unassignedStops
+        .where((s) => !_assignedIds.contains(s.id))
+        .toList();
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      maxChildSize: 0.92,
+      minChildSize: 0.4,
+      expand: false,
+      builder: (context, scrollController) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: Text(
+                'Unassigned Stops',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+              child: Text(
+                'These stops were not clustered automatically. Assign each one to a batch.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: pending.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            color: AppColors.teal,
+                            size: 40,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'All stops assigned',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      controller: scrollController,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      itemCount: pending.length,
+                      separatorBuilder: (context2, i) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final stop = pending[index];
+                        return _UnassignedStopRow(
+                          stop: stop,
+                          reviewBatches: widget.reviewBatches,
+                          selectedBatchId: _pickedBatchId[stop.id],
+                          isAssigning: _assigningIds.contains(stop.id),
+                          onBatchSelected: (batchId) => setState(
+                            () => _pickedBatchId[stop.id] = batchId,
+                          ),
+                          onAssign: () => _assign(stop),
+                        );
+                      },
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(_assignedIds),
+                child: const Text('Done'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _assign(BatchStopDetail stop) async {
+    final batchId = _pickedBatchId[stop.id];
+    if (batchId == null) return;
+    setState(() => _assigningIds.add(stop.id));
+    try {
+      await ref.read(backendRepositoryProvider).moveStop(
+        widget.accessToken,
+        stop.id,
+        targetBatchId: batchId,
+      );
+      setState(() => _assignedIds.add(stop.id));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not assign stop: ${error.toString().replaceFirst('Exception: ', '')}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _assigningIds.remove(stop.id));
+    }
+  }
+}
+
+class _UnassignedStopRow extends StatelessWidget {
+  const _UnassignedStopRow({
+    required this.stop,
+    required this.reviewBatches,
+    required this.selectedBatchId,
+    required this.isAssigning,
+    required this.onBatchSelected,
+    required this.onAssign,
+  });
+
+  final BatchStopDetail stop;
+  final List<BatchSummary> reviewBatches;
+  final String? selectedBatchId;
+  final bool isAssigning;
+  final ValueChanged<String?> onBatchSelected;
+  final VoidCallback onAssign;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPickup = stop.type == 'pickup';
+    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeLabel = isPickup ? 'Pickup' : 'Delivery';
+    final address = isPickup
+        ? (stop.pickupAddress ?? stop.address)
+        : (stop.dropoffAddress ?? stop.address);
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              InfoPill(
+                label: typeLabel,
+                backgroundColor: typeColor.withValues(alpha: 0.12),
+                foregroundColor: typeColor,
+              ),
+              const SizedBox(width: 8),
+              if (stop.referenceCode != null)
+                Expanded(
+                  child: Text(
+                    stop.referenceCode!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            address,
+            style: Theme.of(context).textTheme.bodyMedium,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: selectedBatchId,
+                    hint: const Text('Select batch'),
+                    isExpanded: true,
+                    items: reviewBatches.map((batch) {
+                      return DropdownMenuItem<String>(
+                        value: batch.id,
+                        child: Text(
+                          '${batch.displayCode} · ${batch.stopCount} stops',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: onBatchSelected,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                height: 36,
+                child: ElevatedButton(
+                  onPressed: selectedBatchId != null && !isAssigning ? onAssign : null,
+                  child: isAssigning
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Assign'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -457,6 +457,7 @@ class BatchSummary {
     required this.batchDate,
     required this.isConfirmed,
     required this.isRouteOptimized,
+    this.batchCode,
     this.assignedRiderId,
     this.assignedRiderName,
     this.totalDistanceKm,
@@ -464,6 +465,8 @@ class BatchSummary {
     this.pickupCount = 0,
     this.deliveryCount = 0,
     this.orderCount = 0,
+    this.centroidLat,
+    this.centroidLng,
   });
 
   factory BatchSummary.fromJson(Map<String, dynamic> json) {
@@ -480,6 +483,7 @@ class BatchSummary {
       batchDate: json['batchDate'] as String,
       isConfirmed: json['isConfirmed'] as bool? ?? false,
       isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
+      batchCode: json['batchCode'] as String?,
       assignedRiderId: json['assignedRiderId'] as String?,
       assignedRiderName: json['assignedRiderName'] as String?,
       totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
@@ -488,6 +492,8 @@ class BatchSummary {
       pickupCount: json['pickupCount'] as int? ?? 0,
       deliveryCount: json['deliveryCount'] as int? ?? 0,
       orderCount: json['orderCount'] as int? ?? 0,
+      centroidLat: (json['centroidLat'] as num?)?.toDouble(),
+      centroidLng: (json['centroidLng'] as num?)?.toDouble(),
     );
   }
 
@@ -498,6 +504,7 @@ class BatchSummary {
   final String batchDate;
   final bool isConfirmed;
   final bool isRouteOptimized;
+  final String? batchCode;
   final String? assignedRiderId;
   final String? assignedRiderName;
   final double? totalDistanceKm;
@@ -505,13 +512,17 @@ class BatchSummary {
   final int pickupCount;
   final int deliveryCount;
   final int orderCount;
+  final double? centroidLat;
+  final double? centroidLng;
+
+  String get displayCode => batchCode ?? id;
 }
 
 class BatchGenerationResult {
   const BatchGenerationResult({
     required this.date,
     required this.batches,
-    required this.unassignedStopCount,
+    required this.unassignedStops,
   });
 
   factory BatchGenerationResult.fromJson(Map<String, dynamic> json) {
@@ -520,14 +531,16 @@ class BatchGenerationResult {
       batches: ((json['batches'] as List<dynamic>?) ?? const [])
           .map((item) => BatchSummary.fromJson(item as Map<String, dynamic>))
           .toList(),
-      unassignedStopCount:
-          (json['unassignedStops'] as List<dynamic>?)?.length ?? 0,
+      unassignedStops: ((json['unassignedStops'] as List<dynamic>?) ?? const [])
+          .map((item) => BatchStopDetail.fromJson(item as Map<String, dynamic>))
+          .toList(),
     );
   }
 
   final String date;
   final List<BatchSummary> batches;
-  final int unassignedStopCount;
+  final List<BatchStopDetail> unassignedStops;
+  int get unassignedStopCount => unassignedStops.length;
 }
 
 class BatchStopDetail {
@@ -623,6 +636,7 @@ class BatchDetail {
     required this.isRouteOptimized,
     required this.canEdit,
     required this.stops,
+    this.batchCode,
     this.assignedRiderId,
     this.assignedRiderName,
     this.assignedRiderCoverageZone = const [],
@@ -639,6 +653,7 @@ class BatchDetail {
       isConfirmed: json['isConfirmed'] as bool? ?? false,
       isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
       canEdit: json['canEdit'] as bool? ?? false,
+      batchCode: json['batchCode'] as String?,
       assignedRiderId: json['assignedRiderId'] as String?,
       assignedRiderName: json['assignedRiderName'] as String?,
       assignedRiderCoverageZone:
@@ -662,6 +677,7 @@ class BatchDetail {
   final bool isRouteOptimized;
   final bool canEdit;
   final List<BatchStopDetail> stops;
+  final String? batchCode;
   final String? assignedRiderId;
   final String? assignedRiderName;
   final List<String> assignedRiderCoverageZone;
@@ -673,6 +689,8 @@ class BatchDetail {
         isConfirmed: isConfirmed,
         isRouteOptimized: isRouteOptimized,
       );
+
+  String get displayCode => batchCode ?? id;
 }
 
 String _batchStatusFromFlags({

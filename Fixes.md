@@ -30,7 +30,13 @@ You are being given a set of fixes to apply to this codebase. Read every fix com
 
 ## Fixes to Apply
 
-<INSERT FIXES OR NEW FEATURE IMPLEMENTATION PLAN HERE>
+1. Batch ID formatting
+
+make the batch ID follow a format that is readable but at the same time maintains uniqueness (dont use a random string like what is currently being used)
+
+2.  Rider Area Assignment
+
+Rider’s are assigned to a specific area (hardcoded). that area dictates their coverage and what batch clustered locations can be given to them. after implementing this fix the accurace of the Suggested rider suggestion in the review batches for the batches generated, because it is not accurate (for example: from 3 batches that are mainly a batch in northern metro manilla a batch in central metro manila and a batch in southern metro manila, the current system suggests only the South Rider for all 3 of those batches. and that is incorrect)
 
 ## Execution Checklist (for you to follow)
 
@@ -41,5 +47,6 @@ You are being given a set of fixes to apply to this codebase. Read every fix com
 - [ ] Apply Fix 2 → verify build → report
 - [ ] Apply Fix 3 → verify build → report
 - [ ] Final full build/lint/type-check pass
+- [ ] If one the fix/fixes listed is a correction to the context files your were basing off of, update the relevant lines of the relevant files that needs to reflect those corrections. this is to avoid using outdate context for future sessions
 - [ ] Summary of all changes
 - [ ] Make sure to udpate the handoff.md with the changes you made or the features you implemented. avoid over summarization. you are enrouraged to document the important details than any new session should take not of. do not include plans (only include if explicitly stated to document continuation procedures)
