@@ -104,6 +104,15 @@ class ApiClient {
     );
   }
 
+  Future<dynamic> delete(String path, {Object? data, String? accessToken}) {
+    return _send(
+      path,
+      accessToken: accessToken,
+      request: (url, options) =>
+          _dio.delete<dynamic>(url, data: data, options: options),
+    );
+  }
+
   Future<dynamic> _send(
     String path, {
     required Future<Response<dynamic>> Function(String url, Options options)

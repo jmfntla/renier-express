@@ -1,0 +1,232 @@
+jest.mock('child_process', () => ({
+  execFileSync: jest.fn(),
+}));
+
+import { Test } from '@nestjs/testing';
+import { execFileSync } from 'child_process';
+import { AppStore } from '../../store/app.store';
+import { NotificationService } from '../notification/notification.service';
+import {
+  inMemoryBatchRepositoryProvider,
+  inMemoryNotificationRepositoryProvider,
+  inMemoryOrderRepositoryProvider,
+  inMemoryRiderProfileRepositoryProvider,
+  inMemoryStopRepositoryProvider,
+} from '../../repositories/testing';
+import { RouteService } from './route.service';
+
+describe('RouteService', () => {
+  let store: AppStore;
+  let service: RouteService;
+
+  beforeEach(async () => {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AppStore,
+        inMemoryBatchRepositoryProvider,
+        inMemoryNotificationRepositoryProvider,
+        inMemoryOrderRepositoryProvider,
+        inMemoryRiderProfileRepositoryProvider,
+        inMemoryStopRepositoryProvider,
+        NotificationService,
+        RouteService,
+      ],
+    }).compile();
+
+    store = moduleRef.get(AppStore);
+    service = moduleRef.get(RouteService);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('falls back to JS route ordering when Python optimization is unavailable', async () => {
+    const mockedExecFileSync = execFileSync as jest.MockedFunction<
+      typeof execFileSync
+    >;
+    mockedExecFileSync.mockImplementation(() => {
+      throw new Error('ModuleNotFoundError: No module named ortools');
+    });
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const riderUser = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const riderProfile = store.getRiderByProfileId(riderUser.id)!;
+
+    const firstOrder = store.createOrder({
+      referenceCode: 'RE-20260503-1001',
+      senderId: member.id,
+      recipientName: 'Ana',
+      recipientContact: '09170000009',
+      pickupAddress: 'A',
+      pickupLatitude: 14.55,
+      pickupLongitude: 121.02,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.556,
+      dropoffLongitude: 121.028,
+      preferredPickupDate: '2026-05-03',
+      preferredDeliveryDate: '2026-05-03',
+      itemDescription: 'Documents',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+
+    const secondOrder = store.createOrder({
+      referenceCode: 'RE-20260503-1002',
+      senderId: member.id,
+      recipientName: 'Ben',
+      recipientContact: '09170000010',
+      pickupAddress: 'C',
+      pickupLatitude: 14.6,
+      pickupLongitude: 121.05,
+      dropoffAddress: 'D',
+      dropoffLatitude: 14.68,
+      dropoffLongitude: 121.09,
+      preferredPickupDate: '2026-05-03',
+      preferredDeliveryDate: '2026-05-03',
+      itemDescription: 'Parcel',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+
+    const batch = store.createBatch({
+      batchDate: '2026-05-03',
+      assignedHub: 'makati',
+      assignedRiderId: riderProfile.id,
+      clusterLabel: 1,
+      isManuallyCreated: false,
+      isConfirmed: true,
+      isRouteOptimized: false,
+      stopCount: 2,
+    });
+
+    const nearStop = store.createStop({
+      orderId: firstOrder.id,
+      type: 'delivery',
+      scheduledDate: '2026-05-03',
+      address: firstOrder.dropoffAddress,
+      latitude: firstOrder.dropoffLatitude,
+      longitude: firstOrder.dropoffLongitude,
+      contactName: firstOrder.recipientName,
+      contactNumber: firstOrder.recipientContact,
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    const farStop = store.createStop({
+      orderId: secondOrder.id,
+      type: 'delivery',
+      scheduledDate: '2026-05-03',
+      address: secondOrder.dropoffAddress,
+      latitude: secondOrder.dropoffLatitude,
+      longitude: secondOrder.dropoffLongitude,
+      contactName: secondOrder.recipientName,
+      contactNumber: secondOrder.recipientContact,
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    const result = await service.optimize(batch.id);
+
+    expect(result.batchId).toBe(batch.id);
+    expect(result.orderedStopIds).toEqual([nearStop.id, farStop.id]);
+    expect(result.totalDistanceKm).toBeGreaterThan(0);
+    expect(result.estimatedDurationHours).toBeGreaterThan(0);
+    expect(store.getBatch(batch.id)?.isRouteOptimized).toBe(true);
+    expect(store.getStop(nearStop.id)?.routeSequenceIndex).toBe(0);
+    expect(store.getStop(farStop.id)?.routeSequenceIndex).toBe(1);
+  });
+
+  it('keeps pickup before delivery when optimization output reverses a same-day pair', async () => {
+    const mockedExecFileSync = execFileSync as jest.MockedFunction<
+      typeof execFileSync
+    >;
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = store.createOrder({
+      referenceCode: 'RE-20260503-2001',
+      senderId: member.id,
+      recipientName: 'Cara',
+      recipientContact: '09170000011',
+      pickupAddress: 'Pickup Point',
+      pickupLatitude: 14.552,
+      pickupLongitude: 121.018,
+      dropoffAddress: 'Dropoff Point',
+      dropoffLatitude: 14.612,
+      dropoffLongitude: 121.072,
+      preferredPickupDate: '2026-05-03',
+      preferredDeliveryDate: '2026-05-03',
+      itemDescription: 'Envelope',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+
+    const batch = store.createBatch({
+      batchDate: '2026-05-03',
+      assignedHub: 'makati',
+      clusterLabel: 2,
+      isManuallyCreated: false,
+      isConfirmed: true,
+      isRouteOptimized: false,
+      stopCount: 2,
+    });
+
+    const pickupStop = store.createStop({
+      orderId: order.id,
+      type: 'pickup',
+      scheduledDate: '2026-05-03',
+      address: order.pickupAddress,
+      latitude: order.pickupLatitude,
+      longitude: order.pickupLongitude,
+      contactName: 'Sender',
+      contactNumber: '09170000012',
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    const deliveryStop = store.createStop({
+      orderId: order.id,
+      type: 'delivery',
+      scheduledDate: '2026-05-03',
+      address: order.dropoffAddress,
+      latitude: order.dropoffLatitude,
+      longitude: order.dropoffLongitude,
+      contactName: order.recipientName,
+      contactNumber: order.recipientContact,
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    mockedExecFileSync.mockReturnValue(
+      JSON.stringify({
+        ordered_stop_ids: [deliveryStop.id, pickupStop.id],
+        total_distance_km: 7.4,
+        estimated_duration_hours: 0.8,
+      }),
+    );
+
+    const result = await service.optimize(batch.id);
+
+    expect(result.orderedStopIds).toEqual([pickupStop.id, deliveryStop.id]);
+    expect(store.getStop(pickupStop.id)?.routeSequenceIndex).toBe(0);
+    expect(store.getStop(deliveryStop.id)?.routeSequenceIndex).toBe(1);
+  });
+});

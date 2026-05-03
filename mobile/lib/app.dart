@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'config/app_theme.dart';
 import 'models/app_models.dart';
 import 'providers/session_provider.dart';
+import 'screens/admin/admin_batch_detail_screen.dart';
+import 'screens/admin/admin_generate_batches_flow_screen.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/admin/admin_orders_screen.dart';
 import 'screens/admin/admin_profile_screen.dart';
@@ -149,6 +151,21 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
           builder: (context, state) =>
               BookingDetailScreen(bookingId: state.pathParameters['id']!),
         ),
+        GoRoute(
+          path: '/admin/batches/generate',
+          pageBuilder: (context, state) => const NoTransitionPage(
+            child: AdminGenerateBatchesFlowScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '/admin/batches/:id/edit',
+          pageBuilder: (context, state) => NoTransitionPage(
+            child: AdminBatchDetailScreen(
+              batchId: state.pathParameters['id']!,
+              startInEditMode: true,
+            ),
+          ),
+        ),
         ShellRoute(
           builder: (context, state, child) =>
               AdminShellScreen(currentLocation: state.uri.path, child: child),
@@ -163,6 +180,15 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
               pageBuilder: (context, state) => NoTransitionPage(
                 child: AdminOrdersScreen(
                   initialTab: state.uri.queryParameters['tab'] ?? 'batches',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/admin/batches/:id',
+              pageBuilder: (context, state) => NoTransitionPage(
+                child: AdminBatchDetailScreen(
+                  batchId: state.pathParameters['id']!,
+                  embeddedInShell: true,
                 ),
               ),
             ),

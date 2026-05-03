@@ -21,6 +21,8 @@ class DemoRepository {
       stopCount: 6,
       status: 'Generated',
       batchDate: '2026-04-24',
+      isConfirmed: false,
+      isRouteOptimized: false,
     ),
     BatchSummary(
       id: 'BATCH-002',
@@ -28,6 +30,8 @@ class DemoRepository {
       stopCount: 4,
       status: 'Confirmed',
       batchDate: '2026-04-24',
+      isConfirmed: true,
+      isRouteOptimized: true,
     ),
   ];
 

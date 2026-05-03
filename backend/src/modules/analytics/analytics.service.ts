@@ -116,14 +116,20 @@ export class AnalyticsService {
       return batchStops.length > 0 && batchStops.some((stop) => !stop.isCompleted);
     }).length;
     const pendingBookings = orders.filter((order) => {
-      if (order.currentStatus !== 'confirmed') {
-        return false;
-      }
       if (order.preferredDeliveryDate < today) {
         return false;
       }
       const deliveryStop = deliveryStopByOrderId.get(order.id);
-      return !deliveryStop?.batchId;
+      if (!deliveryStop?.batchId) {
+        return order.currentStatus === 'confirmed';
+      }
+
+      const batch = batchById.get(deliveryStop.batchId);
+      return (
+        batch != null &&
+        !batch.isConfirmed &&
+        ['confirmed', 'batched'].includes(order.currentStatus)
+      );
     }).length;
     const recentActivity = historyByOrder
       .flatMap(({ order, history }) =>

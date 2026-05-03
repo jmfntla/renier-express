@@ -63,4 +63,12 @@ export class InMemoryBatchRepository extends BatchRepository {
     };
     return Promise.resolve(this.store.saveBatch(updated));
   }
+
+  delete(id: string): Promise<void> {
+    const deleted = this.store.deleteBatch(id);
+    if (!deleted) {
+      throw new NotFoundException('Batch not found');
+    }
+    return Promise.resolve();
+  }
 }

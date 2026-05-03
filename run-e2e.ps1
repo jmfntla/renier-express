@@ -227,6 +227,74 @@ function Invoke-ApiReset {
   Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/admin/test/reset?test_run_id=$RunId" | Out-Null
 }
 
+function Get-ConnectedAndroidDeviceIds {
+  [string[]]$deviceIds = @()
+  $lines = & adb devices 2>$null
+  if ($LASTEXITCODE -ne 0 -or -not $lines) {
+    return ,$deviceIds
+  }
+
+  $deviceIds = @(
+    $lines |
+      Select-Object -Skip 1 |
+      ForEach-Object { $_.Trim() } |
+      Where-Object { $_ -and ($_ -notmatch '^List of devices attached') } |
+      ForEach-Object {
+        $parts = $_ -split '\s+'
+        if ($parts.Length -ge 2 -and $parts[1] -eq 'device') {
+          $parts[0]
+        }
+      } |
+      Where-Object { $_ }
+  )
+
+  return ,$deviceIds
+}
+
+function Wait-ForAndroidDeviceReady {
+  param(
+    [int]$BootTimeoutSeconds = 180
+  )
+
+  [string[]]$deviceIds = @(Get-ConnectedAndroidDeviceIds)
+  if ($deviceIds.Count -eq 0) {
+    $availableAvds = @(& emulator -list-avds 2>$null | Where-Object { $_ })
+
+    if ($availableAvds.Count -eq 1) {
+      Write-Host "No Android device detected. Starting emulator '$($availableAvds[0])'..."
+      Start-Process -FilePath "emulator" -ArgumentList @("-avd", $availableAvds[0])
+    }
+    elseif ($availableAvds.Count -gt 1) {
+      throw "No Android device/emulator detected. Start an emulator before running E2E. Available AVDs: $($availableAvds -join ', ')"
+    }
+    else {
+      throw "No Android device/emulator detected and no AVDs were found. Start an emulator or connect a device, then re-run the script."
+    }
+  }
+
+  & adb wait-for-device | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    throw "adb could not connect to a device/emulator."
+  }
+
+  $deadline = (Get-Date).AddSeconds($BootTimeoutSeconds)
+  do {
+    $deviceIds = @(Get-ConnectedAndroidDeviceIds)
+    if ($deviceIds.Count -gt 0) {
+      $deviceId = $deviceIds | Select-Object -First 1
+      $bootStatus = (& adb -s $deviceId shell getprop sys.boot_completed 2>$null | Out-String).Trim()
+      if ($bootStatus -eq '1') {
+        Write-Host "Android device ready: $deviceId"
+        return $deviceId
+      }
+    }
+
+    Start-Sleep -Seconds 2
+  } while ((Get-Date) -lt $deadline)
+
+  throw "Android device/emulator was detected but did not finish booting within $BootTimeoutSeconds seconds."
+}
+
 function Stop-MobileAppUnderTest {
   try {
     & adb shell am force-stop $mobileAppId | Out-Null
@@ -277,6 +345,8 @@ function Wait-ForHealth {
 
   throw "Backend health check did not pass at $HealthUrl"
 }
+
+$androidDeviceId = Wait-ForAndroidDeviceReady
 
 try {
   Write-Host "E2E test run id: $TestRunId"
@@ -339,9 +409,11 @@ try {
         throw "mobile build failed"
       }
 
-      adb install -r "build\app\outputs\flutter-apk\app-debug.apk"
+      $apkPath = (Resolve-Path "build\app\outputs\flutter-apk\app-debug.apk").Path
+      $adbInstallOutput = & adb -s $androidDeviceId install -r $apkPath 2>&1
       if ($LASTEXITCODE -ne 0) {
-        throw "adb install failed"
+        $adbErrorText = ($adbInstallOutput | Out-String).Trim()
+        throw "adb install failed for device $androidDeviceId`n$adbErrorText"
       }
     }
     finally {

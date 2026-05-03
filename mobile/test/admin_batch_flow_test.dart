@@ -1,0 +1,400 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:renier_express/models/app_models.dart';
+import 'package:renier_express/providers/session_provider.dart';
+import 'package:renier_express/screens/admin/admin_batch_detail_screen.dart';
+import 'package:renier_express/screens/admin/admin_generate_batches_flow_screen.dart';
+import 'package:renier_express/services/api_client.dart';
+import 'package:renier_express/services/backend_repository.dart';
+
+class _AdminFlowStubRepository extends BackendRepository {
+  _AdminFlowStubRepository({
+    required this.bookings,
+    required this.previewSummary,
+    required this.capacitySummary,
+    required this.generationResult,
+    required this.batchesForReview,
+    required this.riders,
+    required this.batchDetailsById,
+  }) : super(ApiClient());
+
+  final List<BookingSummary> bookings;
+  final BatchPreviewSummary previewSummary;
+  final CapacitySummary capacitySummary;
+  final BatchGenerationResult generationResult;
+  final List<BatchSummary> batchesForReview;
+  final List<AdminRiderSummary> riders;
+  final Map<String, BatchDetail> batchDetailsById;
+
+  @override
+  Future<BatchPreviewSummary> batchPreviewSummary(
+    String accessToken,
+    DateTime date, {
+    bool forceRefresh = false,
+  }) async {
+    return previewSummary;
+  }
+
+  @override
+  Future<List<BookingSummary>> adminBookings(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async {
+    return bookings;
+  }
+
+  @override
+  Future<CapacitySummary> capacity(
+    String accessToken,
+    DateTime date, {
+    bool forceRefresh = false,
+  }) async {
+    return capacitySummary;
+  }
+
+  @override
+  Future<BatchGenerationResult> generateBatches(
+    String accessToken, {
+    required DateTime date,
+  }) async {
+    return generationResult;
+  }
+
+  @override
+  Future<List<BatchSummary>> batches(
+    String accessToken, {
+    String? date,
+    bool forceRefresh = false,
+  }) async {
+    return batchesForReview;
+  }
+
+  @override
+  Future<List<AdminRiderSummary>> adminRiders(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async {
+    return riders;
+  }
+
+  @override
+  Future<BatchDetail> batchDetail(
+    String accessToken,
+    String batchId, {
+    bool forceRefresh = false,
+  }) async {
+    return batchDetailsById[batchId]!;
+  }
+}
+
+class _FakeSessionNotifier extends SessionNotifier {
+  _FakeSessionNotifier(SessionUser user, BackendRepository repo) : super(repo) {
+    state = user;
+  }
+}
+
+SessionUser _fakeAdmin() {
+  return const SessionUser(
+    id: 'admin-1',
+    email: 'admin@renierexpress.local',
+    fullName: 'Admin User',
+    role: UserRole.admin,
+    registrationStatus: RegistrationStatus.approved,
+    isActive: true,
+    accessToken: 'fake-token',
+  );
+}
+
+String _isoDate([int offsetDays = 0]) {
+  return DateTime.now().add(Duration(days: offsetDays)).toIso8601String();
+}
+
+Widget _wrap(BackendRepository repo, Widget child) {
+  return ProviderScope(
+    overrides: [
+      backendRepositoryProvider.overrideWithValue(repo),
+      sessionProvider.overrideWith(
+        (ref) => _FakeSessionNotifier(_fakeAdmin(), repo),
+      ),
+    ],
+    child: MaterialApp(home: child),
+  );
+}
+
+BatchStopDetail _stop({
+  required String id,
+  required String code,
+  required int routeIndex,
+}) {
+  return BatchStopDetail(
+    id: id,
+    orderId: 'order-$id',
+    type: 'delivery',
+    scheduledDate: _isoDate(),
+    address: 'Marikina',
+    latitude: 14.63 + routeIndex,
+    longitude: 121.1 + routeIndex,
+    contactName: 'Recipient $routeIndex',
+    contactNumber: '0917000000$routeIndex',
+    assignedHub: 'bulacan',
+    isCompleted: false,
+    createdAt: _isoDate(-1),
+    routeSequenceIndex: routeIndex,
+    referenceCode: code,
+    recipientName: 'Recipient $routeIndex',
+    pickupAddress: 'Makati City',
+    dropoffAddress: 'Quezon City',
+  );
+}
+
+void main() {
+  final batchDate = _isoDate();
+  final draftBatch = BatchSummary(
+    id: 'B-2026-0407-001',
+    hub: 'bulacan',
+    stopCount: 4,
+    status: 'Draft',
+    batchDate: batchDate,
+    isConfirmed: false,
+    isRouteOptimized: false,
+    pickupCount: 1,
+    deliveryCount: 3,
+    orderCount: 4,
+  );
+  final secondDraftBatch = BatchSummary(
+    id: 'B-2026-0407-002',
+    hub: 'makati',
+    stopCount: 3,
+    status: 'Draft',
+    batchDate: batchDate,
+    isConfirmed: false,
+    isRouteOptimized: false,
+    pickupCount: 2,
+    deliveryCount: 1,
+    orderCount: 3,
+  );
+  final rider = AdminRiderSummary(
+    id: 'rider-1',
+    profileId: 'profile-1',
+    fullName: 'Carlos M.',
+    email: 'carlos@renierexpress.local',
+    contactNumber: '09180000001',
+    coverageZone: const ['Bulacan'],
+    isAvailable: true,
+    status: 'available',
+    currentBatchStopCount: 0,
+    remainingStops: 0,
+    completedToday: 0,
+  );
+
+  _AdminFlowStubRepository makeRepo() {
+    return _AdminFlowStubRepository(
+      bookings: [
+        BookingSummary(
+          id: 'order-1',
+          referenceCode: 'RE-2026-001',
+          recipientName: 'Ana',
+          senderName: 'Member 1',
+          pickupDate: batchDate,
+          deliveryDate: batchDate,
+          status: 'confirmed',
+          pickupAddress: 'Makati City',
+          dropoffAddress: 'Quezon City',
+          assignedHub: 'bulacan',
+        ),
+      ],
+      previewSummary: BatchPreviewSummary(
+        date: batchDate,
+        stopCount: 7,
+        pickupCount: 3,
+        deliveryCount: 4,
+        orderCount: 7,
+      ),
+      capacitySummary: CapacitySummary(
+        date: batchDate,
+        remainingCapacity: 20,
+        totalCapacity: 24,
+        usedCapacity: 4,
+      ),
+      generationResult: BatchGenerationResult(
+        date: batchDate,
+        batches: [draftBatch, secondDraftBatch],
+        unassignedStopCount: 0,
+      ),
+      batchesForReview: [draftBatch, secondDraftBatch],
+      riders: [rider],
+      batchDetailsById: {
+        draftBatch.id: BatchDetail(
+          id: draftBatch.id,
+          hub: 'bulacan',
+          stopCount: 4,
+          batchDate: batchDate,
+          isConfirmed: false,
+          isRouteOptimized: false,
+          canEdit: true,
+          assignedRiderId: rider.id,
+          assignedRiderName: rider.fullName,
+          assignedRiderCoverageZone: rider.coverageZone,
+          stops: [
+            _stop(id: 'stop-1', code: 'RE-2026-001', routeIndex: 0),
+            _stop(id: 'stop-2', code: 'RE-2026-002', routeIndex: 1),
+          ],
+        ),
+        secondDraftBatch.id: BatchDetail(
+          id: secondDraftBatch.id,
+          hub: 'makati',
+          stopCount: 3,
+          batchDate: batchDate,
+          isConfirmed: false,
+          isRouteOptimized: false,
+          canEdit: true,
+          assignedRiderId: rider.id,
+          assignedRiderName: rider.fullName,
+          assignedRiderCoverageZone: rider.coverageZone,
+          stops: [
+            const BatchStopDetail(
+              id: 'stop-3',
+              orderId: 'order-stop-3',
+              type: 'pickup',
+              scheduledDate: '',
+              address: 'Makati Avenue',
+              latitude: 14.5542,
+              longitude: 121.0246,
+              contactName: 'Sender 1',
+              contactNumber: '09170000003',
+              assignedHub: 'makati',
+              isCompleted: false,
+              createdAt: '',
+              routeSequenceIndex: 0,
+              referenceCode: 'RE-2026-003',
+            ),
+            const BatchStopDetail(
+              id: 'stop-4',
+              orderId: 'order-stop-4',
+              type: 'pickup',
+              scheduledDate: '',
+              address: 'Ayala Avenue',
+              latitude: 14.5562,
+              longitude: 121.0214,
+              contactName: 'Sender 2',
+              contactNumber: '09170000004',
+              assignedHub: 'makati',
+              isCompleted: false,
+              createdAt: '',
+              routeSequenceIndex: 1,
+              referenceCode: 'RE-2026-004',
+            ),
+            const BatchStopDetail(
+              id: 'stop-5',
+              orderId: 'order-stop-5',
+              type: 'delivery',
+              scheduledDate: '',
+              address: 'Legazpi Street',
+              latitude: 14.5573,
+              longitude: 121.0197,
+              contactName: 'Recipient 5',
+              contactNumber: '09170000005',
+              assignedHub: 'makati',
+              isCompleted: false,
+              createdAt: '',
+              routeSequenceIndex: 2,
+              referenceCode: 'RE-2026-005',
+            ),
+          ],
+        ),
+      },
+    );
+  }
+
+  testWidgets('generate batches review screen renders batch cards', (
+    tester,
+  ) async {
+    final repo = makeRepo();
+
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Review Batches'), findsOneWidget);
+    expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('B-2026-0407-002'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('B-2026-0407-001'), findsOneWidget);
+    expect(find.text('B-2026-0407-002'), findsOneWidget);
+    expect(find.text('View and Edit'), findsNWidgets(2));
+    expect(find.text('Carlos M.'), findsWidgets);
+    expect(find.textContaining('pickup'), findsWidgets);
+    expect(find.textContaining('delivery'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('selecting another review batch updates the selected preview', (
+    tester,
+  ) async {
+    final repo = makeRepo();
+
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('B-2026-0407-002'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('B-2026-0407-001'), findsWidgets);
+
+    await tester.tap(find.text('B-2026-0407-002').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Batch stop preview'), findsOneWidget);
+    expect(find.text('B-2026-0407-002'), findsWidgets);
+    expect(find.text('2 pickups'), findsWidgets);
+    expect(find.text('1 delivery'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('batch detail screen renders content without layout exceptions', (
+    tester,
+  ) async {
+    final repo = makeRepo();
+
+    await tester.pumpWidget(
+      _wrap(
+        repo,
+        const Scaffold(
+          body: AdminBatchDetailScreen(
+            batchId: 'B-2026-0407-001',
+            embeddedInShell: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Change Rider'), findsOneWidget);
+    expect(find.text('Run VRP Optimization'), findsOneWidget);
+    expect(find.text('Carlos M.'), findsWidgets);
+    expect(find.text('B-2026-0407-001'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -455,18 +455,22 @@ class BatchSummary {
     required this.stopCount,
     required this.status,
     required this.batchDate,
+    required this.isConfirmed,
+    required this.isRouteOptimized,
     this.assignedRiderId,
     this.assignedRiderName,
     this.totalDistanceKm,
     this.estimatedDurationHours,
+    this.pickupCount = 0,
+    this.deliveryCount = 0,
+    this.orderCount = 0,
   });
 
   factory BatchSummary.fromJson(Map<String, dynamic> json) {
     return BatchSummary(
       id: json['id'] as String,
       hub: json['assignedHub'] as String,
-      stopCount:
-          json['deliveryCount'] as int? ?? json['stopCount'] as int? ?? 0,
+      stopCount: json['stopCount'] as int? ?? 0,
       status:
           json['statusLabel'] as String? ??
           _batchStatusFromFlags(
@@ -474,11 +478,16 @@ class BatchSummary {
             isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
           ),
       batchDate: json['batchDate'] as String,
+      isConfirmed: json['isConfirmed'] as bool? ?? false,
+      isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
       assignedRiderId: json['assignedRiderId'] as String?,
       assignedRiderName: json['assignedRiderName'] as String?,
       totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
       estimatedDurationHours: (json['estimatedDurationHours'] as num?)
           ?.toDouble(),
+      pickupCount: json['pickupCount'] as int? ?? 0,
+      deliveryCount: json['deliveryCount'] as int? ?? 0,
+      orderCount: json['orderCount'] as int? ?? 0,
     );
   }
 
@@ -487,10 +496,15 @@ class BatchSummary {
   final int stopCount;
   final String status;
   final String batchDate;
+  final bool isConfirmed;
+  final bool isRouteOptimized;
   final String? assignedRiderId;
   final String? assignedRiderName;
   final double? totalDistanceKm;
   final double? estimatedDurationHours;
+  final int pickupCount;
+  final int deliveryCount;
+  final int orderCount;
 }
 
 class BatchGenerationResult {
@@ -514,6 +528,151 @@ class BatchGenerationResult {
   final String date;
   final List<BatchSummary> batches;
   final int unassignedStopCount;
+}
+
+class BatchStopDetail {
+  const BatchStopDetail({
+    required this.id,
+    required this.orderId,
+    required this.type,
+    required this.scheduledDate,
+    required this.address,
+    required this.latitude,
+    required this.longitude,
+    required this.contactName,
+    required this.contactNumber,
+    required this.assignedHub,
+    required this.isCompleted,
+    required this.createdAt,
+    this.batchId,
+    this.routeSequenceIndex,
+    this.riderRemarks,
+    this.timeWindowPreference,
+    this.referenceCode,
+    this.recipientName,
+    this.currentStatus,
+    this.pickupAddress,
+    this.dropoffAddress,
+    this.itemDescription,
+    this.preferredPickupDate,
+    this.preferredDeliveryDate,
+  });
+
+  factory BatchStopDetail.fromJson(Map<String, dynamic> json) {
+    return BatchStopDetail(
+      id: json['id'] as String,
+      orderId: json['orderId'] as String? ?? '',
+      type: json['type'] as String? ?? 'delivery',
+      scheduledDate: json['scheduledDate'] as String? ?? '',
+      address: json['address'] as String? ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      contactName: json['contactName'] as String? ?? '',
+      contactNumber: json['contactNumber'] as String? ?? '',
+      assignedHub: json['assignedHub'] as String? ?? '',
+      isCompleted: json['isCompleted'] as bool? ?? false,
+      createdAt: json['createdAt'] as String? ?? '',
+      batchId: json['batchId'] as String?,
+      routeSequenceIndex: json['routeSequenceIndex'] as int?,
+      riderRemarks: json['riderRemarks'] as String?,
+      timeWindowPreference: json['timeWindowPreference'] as String?,
+      referenceCode: json['referenceCode'] as String?,
+      recipientName: json['recipientName'] as String?,
+      currentStatus: json['currentStatus'] as String?,
+      pickupAddress: json['pickupAddress'] as String?,
+      dropoffAddress: json['dropoffAddress'] as String?,
+      itemDescription: json['itemDescription'] as String?,
+      preferredPickupDate: json['preferredPickupDate'] as String?,
+      preferredDeliveryDate: json['preferredDeliveryDate'] as String?,
+    );
+  }
+
+  final String id;
+  final String orderId;
+  final String type;
+  final String scheduledDate;
+  final String address;
+  final double latitude;
+  final double longitude;
+  final String contactName;
+  final String contactNumber;
+  final String assignedHub;
+  final bool isCompleted;
+  final String createdAt;
+  final String? batchId;
+  final int? routeSequenceIndex;
+  final String? riderRemarks;
+  final String? timeWindowPreference;
+  final String? referenceCode;
+  final String? recipientName;
+  final String? currentStatus;
+  final String? pickupAddress;
+  final String? dropoffAddress;
+  final String? itemDescription;
+  final String? preferredPickupDate;
+  final String? preferredDeliveryDate;
+}
+
+class BatchDetail {
+  const BatchDetail({
+    required this.id,
+    required this.hub,
+    required this.stopCount,
+    required this.batchDate,
+    required this.isConfirmed,
+    required this.isRouteOptimized,
+    required this.canEdit,
+    required this.stops,
+    this.assignedRiderId,
+    this.assignedRiderName,
+    this.assignedRiderCoverageZone = const [],
+    this.totalDistanceKm,
+    this.estimatedDurationHours,
+  });
+
+  factory BatchDetail.fromJson(Map<String, dynamic> json) {
+    return BatchDetail(
+      id: json['id'] as String,
+      hub: json['assignedHub'] as String? ?? '',
+      stopCount: json['stopCount'] as int? ?? 0,
+      batchDate: json['batchDate'] as String? ?? '',
+      isConfirmed: json['isConfirmed'] as bool? ?? false,
+      isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
+      canEdit: json['canEdit'] as bool? ?? false,
+      assignedRiderId: json['assignedRiderId'] as String?,
+      assignedRiderName: json['assignedRiderName'] as String?,
+      assignedRiderCoverageZone:
+          ((json['assignedRiderCoverageZone'] as List<dynamic>?) ?? const [])
+              .map((zone) => zone.toString())
+              .toList(),
+      totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
+      estimatedDurationHours: (json['estimatedDurationHours'] as num?)
+          ?.toDouble(),
+      stops: ((json['stops'] as List<dynamic>?) ?? const [])
+          .map((item) => BatchStopDetail.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final String id;
+  final String hub;
+  final int stopCount;
+  final String batchDate;
+  final bool isConfirmed;
+  final bool isRouteOptimized;
+  final bool canEdit;
+  final List<BatchStopDetail> stops;
+  final String? assignedRiderId;
+  final String? assignedRiderName;
+  final List<String> assignedRiderCoverageZone;
+  final double? totalDistanceKm;
+  final double? estimatedDurationHours;
+
+  String get status =>
+      _batchStatusFromFlags(
+        isConfirmed: isConfirmed,
+        isRouteOptimized: isRouteOptimized,
+      );
 }
 
 String _batchStatusFromFlags({
@@ -976,6 +1135,32 @@ class CapacitySummary {
   final int remainingCapacity;
   final int totalCapacity;
   final int usedCapacity;
+}
+
+class BatchPreviewSummary {
+  const BatchPreviewSummary({
+    required this.date,
+    required this.stopCount,
+    required this.pickupCount,
+    required this.deliveryCount,
+    required this.orderCount,
+  });
+
+  factory BatchPreviewSummary.fromJson(Map<String, dynamic> json) {
+    return BatchPreviewSummary(
+      date: json['date'] as String? ?? '',
+      stopCount: json['stopCount'] as int? ?? 0,
+      pickupCount: json['pickupCount'] as int? ?? 0,
+      deliveryCount: json['deliveryCount'] as int? ?? 0,
+      orderCount: json['orderCount'] as int? ?? 0,
+    );
+  }
+
+  final String date;
+  final int stopCount;
+  final int pickupCount;
+  final int deliveryCount;
+  final int orderCount;
 }
 
 String formatStatusLabel(String value) {
