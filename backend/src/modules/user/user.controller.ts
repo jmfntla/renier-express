@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserService } from './user.service';
 import { VerifyUserDto } from './dto/verify-user.dto';
 
+@ApiTags('Admin — Members')
 @Controller('admin/members')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('admin')
@@ -12,31 +14,41 @@ export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Get()
+  @ApiOperation({ summary: 'List all members' })
   members() {
     return this.userService.members();
   }
 
   @Get('pending')
+  @ApiOperation({ summary: 'List pending member registrations' })
   pendingMembers() {
     return this.userService.pendingMembers();
   }
 
   @Post(':id/verify')
+  @ApiOperation({ summary: 'Verify (approve) a member' })
+  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   verify(@Param('id') id: string) {
     return this.userService.verifyMember(id);
   }
 
   @Post(':id/reject')
+  @ApiOperation({ summary: 'Reject a member registration' })
+  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   reject(@Param('id') id: string, @Body() dto: VerifyUserDto) {
     return this.userService.rejectMember(id, dto.rejectionReason);
   }
 
   @Post(':id/suspend')
+  @ApiOperation({ summary: 'Suspend an active member' })
+  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   suspend(@Param('id') id: string, @Body() dto: VerifyUserDto) {
     return this.userService.suspendMember(id, dto.rejectionReason);
   }
 
   @Post(':id/reactivate')
+  @ApiOperation({ summary: 'Reactivate a suspended member' })
+  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   reactivate(@Param('id') id: string) {
     return this.userService.reactivateMember(id);
   }

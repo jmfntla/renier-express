@@ -7,7 +7,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -15,12 +15,14 @@ import { UploadImageDto } from './dto/upload-image.dto';
 import { UploadSignatureDto } from './dto/upload-signature.dto';
 import { UploadService } from './upload.service';
 
+@ApiTags('Uploads')
 @Controller('upload')
 @UseGuards(AuthGuard, RolesGuard)
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
   @Post('image')
+  @ApiOperation({ summary: 'Upload an image (ID photo, item photo, POD photo)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -30,9 +32,10 @@ export class UploadController {
         bucket: {
           type: 'string',
           enum: ['dcph-ids', 'item-photos', 'pod-photos'],
+          example: 'item-photos',
         },
-        orderId: { type: 'string' },
-        stopId: { type: 'string' },
+        orderId: { type: 'string', example: 'ord-001-abc' },
+        stopId: { type: 'string', example: 'stop-001-abc' },
         file: {
           type: 'string',
           format: 'binary',
@@ -55,14 +58,15 @@ export class UploadController {
 
   @Post('signature')
   @Roles('rider')
+  @ApiOperation({ summary: 'Upload a signature capture' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
       type: 'object',
       required: ['file'],
       properties: {
-        orderId: { type: 'string' },
-        stopId: { type: 'string' },
+        orderId: { type: 'string', example: 'ord-001-abc' },
+        stopId: { type: 'string', example: 'stop-001-abc' },
         file: {
           type: 'string',
           format: 'binary',
