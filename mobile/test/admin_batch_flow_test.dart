@@ -221,7 +221,7 @@ void main() {
       generationResult: BatchGenerationResult(
         date: batchDate,
         batches: [draftBatch, secondDraftBatch],
-        unassignedStopCount: 0,
+        unassignedStops: const [],
       ),
       batchesForReview: [draftBatch, secondDraftBatch],
       riders: [rider],

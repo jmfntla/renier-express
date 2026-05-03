@@ -338,6 +338,7 @@ class BackendRepository {
               '/admin/batches/generate',
               accessToken: accessToken,
               data: {'date': date.toIso8601String()},
+              receiveTimeout: const Duration(seconds: 120),
             )
             as Map<String, dynamic>;
 

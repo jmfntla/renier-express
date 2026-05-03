@@ -1434,7 +1434,7 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Assigning rider for ${widget.batch.id} • ${widget.batch.stopCount} stops • ${formatStatusLabel(widget.batch.hub)}',
+              'Assigning rider for ${widget.batch.displayCode} • ${widget.batch.stopCount} stops • ${formatStatusLabel(widget.batch.hub)}',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -1563,7 +1563,7 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              '${widget.batch.id} • Select unassigned orders',
+              '${widget.batch.displayCode} • Select unassigned orders',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -1712,7 +1712,7 @@ class _AddOrdersSheetLoader extends StatelessWidget {
         if (snapshot.connectionState != ConnectionState.done) {
           return _AsyncBottomSheetState(
             title: 'Add Orders to Batch',
-            subtitle: '${batch.id} • Select unassigned orders',
+            subtitle: '${batch.displayCode} • Select unassigned orders',
             child: const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(child: CircularProgressIndicator()),
@@ -1723,7 +1723,7 @@ class _AddOrdersSheetLoader extends StatelessWidget {
         if (snapshot.hasError) {
           return _AsyncBottomSheetState(
             title: 'Add Orders to Batch',
-            subtitle: '${batch.id} • Select unassigned orders',
+            subtitle: '${batch.displayCode} • Select unassigned orders',
             child: EmptyStateCard(
               icon: Icons.error_outline_rounded,
               title: 'Unable to load orders',
@@ -1782,7 +1782,7 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                'Remaining stops stay in ${widget.batch.id}. Selected stops become a new batch.',
+                'Remaining stops stay in ${widget.batch.displayCode}. Selected stops become a new batch.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: AppColors.textPrimary,
                 ),
@@ -1975,7 +1975,7 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    batch.id,
+                                    batch.displayCode,
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleMedium
