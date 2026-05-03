@@ -1,9 +1,11 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { AiService } from './ai.service';
 
+@ApiTags('AI / Forecasting')
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
 export class AiController {
@@ -11,30 +13,49 @@ export class AiController {
 
   @Get('ai/capacity/:date')
   @Roles('member', 'admin')
+  @ApiOperation({ summary: 'Get delivery capacity for a specific date' })
+  @ApiParam({ name: 'date', example: '2026-05-05' })
   getCapacity(@Param('date') date: string) {
     return this.aiService.getCapacity(date);
   }
 
   @Get('ai/eta/:orderId')
   @Roles('member')
+  @ApiOperation({ summary: 'Get estimated time of arrival for an order' })
+  @ApiParam({ name: 'orderId', example: 'ord-001-abc' })
   getEta(@Param('orderId') orderId: string) {
     return this.aiService.getEta(orderId);
   }
 
   @Get('ai/forecast')
   @Roles('admin')
+  @ApiOperation({ summary: 'Get delivery volume forecast' })
   getForecast() {
     return this.aiService.getForecast();
   }
 
   @Get('admin/ai/status')
   @Roles('admin')
+  @ApiOperation({ summary: 'Get AI model training status' })
   getStatus() {
     return this.aiService.getStatus();
   }
 
   @Post('admin/ai/retrain')
   @Roles('admin')
+  @ApiOperation({ summary: 'Retrain AI models' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        target: {
+          type: 'string',
+          enum: ['all', 'prophet', 'xgboost'],
+          example: 'all',
+        },
+      },
+    },
+  })
   retrain(@Body() body: { target?: 'all' | 'prophet' | 'xgboost' }) {
     return this.aiService.retrain(body.target ?? 'all');
   }
