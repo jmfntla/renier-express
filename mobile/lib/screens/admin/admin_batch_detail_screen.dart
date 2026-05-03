@@ -220,13 +220,14 @@ class _AdminBatchDetailScreenState
     setState(() => _isSavingRoute = true);
     try {
       final repository = ref.read(backendRepositoryProvider);
-      for (var index = 0; index < _draftStops.length; index += 1) {
-        await repository.moveStop(
-          token,
-          _draftStops[index].id,
-          routeSequenceIndex: index,
-        );
-      }
+      await Future.wait([
+        for (var index = 0; index < _draftStops.length; index += 1)
+          repository.moveStop(
+            token,
+            _draftStops[index].id,
+            routeSequenceIndex: index,
+          ),
+      ]);
 
       if (!mounted) {
         return;
@@ -651,8 +652,8 @@ class _AdminBatchDetailScreenState
 
   Widget _buildContent() {
     final title = _isEditMode && _detail != null
-        ? 'Edit ${_detail!.id}'
-        : (_detail?.id ?? 'Batch Detail');
+        ? 'Edit ${_detail!.displayCode}'
+        : (_detail?.displayCode ?? 'Batch Detail');
 
     return Column(
       children: [
@@ -728,7 +729,12 @@ class _AdminBatchDetailScreenState
               padding: EdgeInsets.only(bottom: 12),
               child: LinearProgressIndicator(minHeight: 2),
             ),
-          _BatchHeroCard(detail: detail),
+          _BatchHeroCard(
+            detail: detail,
+            overrideStops: _isReorderMode && _hasRouteChanges
+                ? _draftStops
+                : null,
+          ),
           const SizedBox(height: 14),
           _BatchMetaCard(detail: detail),
           const SizedBox(height: 14),
@@ -845,13 +851,17 @@ class _AdminBatchDetailScreenState
 }
 
 class _BatchHeroCard extends StatelessWidget {
-  const _BatchHeroCard({required this.detail});
+  const _BatchHeroCard({required this.detail, this.overrideStops});
 
   final BatchDetail detail;
+  final List<BatchStopDetail>? overrideStops;
 
   @override
   Widget build(BuildContext context) {
-    final previewStops = _routePreviewStops(detail.stops);
+    final stopsSource = overrideStops ?? detail.stops;
+    final previewStops = overrideStops != null
+        ? _routePreviewStopsFromList(stopsSource)
+        : _routePreviewStops(stopsSource);
     return SurfaceCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -916,25 +926,6 @@ class _BatchHeroCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              InfoPill(
-                                label: formatStatusLabel(detail.hub),
-                                backgroundColor: AppColors.primaryTint,
-                                foregroundColor: AppColors.primary,
-                              ),
-                              const Spacer(),
-                              InfoPill(
-                                label: detail.status,
-                                backgroundColor: detail.isRouteOptimized
-                                    ? AppColors.tealTint
-                                    : AppColors.surfaceAlt,
-                                foregroundColor: detail.isRouteOptimized
-                                    ? AppColors.teal
-                                    : AppColors.textPrimary,
-                              ),
-                            ],
-                          ),
                           const Spacer(),
                           Text(
                             detail.displayCode,
@@ -1230,16 +1221,24 @@ class _EditableStopList extends StatelessWidget {
         updated.insert(newIndex, item);
         onReorder(updated);
       },
+      proxyDecorator: (child, index, animation) => Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(16),
+        child: child,
+      ),
+      buildDefaultDragHandles: false,
       itemBuilder: (context, index) {
         final stop = stops[index];
         return Padding(
           key: ValueKey(stop.id),
-          padding: EdgeInsets.only(bottom: index == stops.length - 1 ? 0 : 10),
+          padding:
+              EdgeInsets.only(bottom: index == stops.length - 1 ? 0 : 10),
           child: _StopCard(
             stop: stop,
             index: index + 1,
             editable: true,
             showDragHandle: true,
+            dragIndex: index,
             onRemove: () => onRemove(stop),
           ),
         );
@@ -1254,6 +1253,7 @@ class _StopCard extends StatelessWidget {
     required this.index,
     this.editable = false,
     this.showDragHandle = false,
+    this.dragIndex,
     this.onRemove,
   });
 
@@ -1261,15 +1261,18 @@ class _StopCard extends StatelessWidget {
   final int index;
   final bool editable;
   final bool showDragHandle;
+  final int? dragIndex;
   final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
+    final isPickup = stop.type == 'pickup';
+    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
     final accent = stop.isCompleted
         ? AppColors.teal
         : _hasMorningConflict(stop)
         ? AppColors.amber
-        : AppColors.primary;
+        : typeColor;
     final background = stop.isCompleted
         ? AppColors.tealTint
         : AppColors.surface;
@@ -1317,7 +1320,7 @@ class _StopCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: stop.isCompleted
                               ? AppColors.teal
-                              : AppColors.primary,
+                              : typeColor,
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
@@ -1341,10 +1344,13 @@ class _StopCard extends StatelessWidget {
                               ),
                         ),
                       ),
-                      if (showDragHandle)
-                        const Icon(
-                          Icons.drag_indicator_rounded,
-                          color: AppColors.textTertiary,
+                      if (showDragHandle && dragIndex != null)
+                        ReorderableDragStartListener(
+                          index: dragIndex!,
+                          child: const Icon(
+                            Icons.drag_indicator_rounded,
+                            color: AppColors.textTertiary,
+                          ),
                         ),
                     ],
                   ),
@@ -2267,6 +2273,29 @@ class _RoutePreviewPainter extends CustomPainter {
 bool _hasMorningConflict(BatchStopDetail stop) {
   return (stop.timeWindowPreference ?? '').toLowerCase() == 'morning' &&
       (stop.routeSequenceIndex ?? 0) >= 2;
+}
+
+List<RoutePreviewStop> _routePreviewStopsFromList(List<BatchStopDetail> stops) {
+  return stops
+      .where(
+        (stop) => stop.latitude.abs() > 0.0001 || stop.longitude.abs() > 0.0001,
+      )
+      .toList(growable: false)
+      .asMap()
+      .entries
+      .map(
+        (entry) => RoutePreviewStop(
+          id: entry.value.id,
+          sequence: entry.key + 1,
+          latitude: entry.value.latitude,
+          longitude: entry.value.longitude,
+          isPickup: entry.value.type == 'pickup',
+          title:
+              '${entry.key + 1}. ${entry.value.type == 'pickup' ? 'Pickup' : 'Delivery'}',
+          snippet: entry.value.referenceCode ?? entry.value.address,
+        ),
+      )
+      .toList(growable: false);
 }
 
 List<RoutePreviewStop> _routePreviewStops(List<BatchStopDetail> stops) {

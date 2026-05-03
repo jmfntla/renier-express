@@ -1,6 +1,6 @@
 # Handoff — Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-05-04 (session 9)
+**Last updated:** 2026-05-04 (session 10)
 **Branch:** `neil`
 **Working directory:** dirty; current local changes are intentional and not committed.
 
@@ -17,6 +17,143 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 - Keep API contracts stable unless a plan item explicitly requires a change.
 - Preserve the in-memory default behavior while extending Supabase-backed paths coherently.
 - Run the verification commands at the bottom of this document after any meaningful change.
+
+---
+
+## Latest Session Changes (Session 10)
+
+### Optimized stop sequencing with OR-Tools pickup-delivery constraints
+**Backend files:**
+- `backend/python/optimize.py`
+- `backend/src/modules/route/route.service.ts`
+
+The OR-Tools VRP solver was producing suboptimal stop sequences because it
+completely ignored the `precedence_pairs` passed in the input payload. This
+caused geographically close stops to be separated in the route — forcing the
+rider to travel back and forth across the map instead of visiting nearby stops
+sequentially.
+
+Changes to `optimize.py`:
+- Added a `Distance` dimension to the routing model
+- Now reads `precedence_pairs` from the payload and registers them via
+  `AddPickupAndDelivery` with cumulative distance constraints so OR-Tools
+  natively enforces pickup-before-delivery ordering for same-order stops
+- The solver now produces geographically optimal sequences that already satisfy
+  precedence, rather than relying on the TypeScript post-hoc `enforcePrecedence`
+  pass to fix violations (which disrupted the optimized order)
+
+Changes to `route.service.ts` JS fallback:
+- Replaced the simple nearest-neighbor greedy algorithm with nearest-neighbor
+  plus 2-opt local search improvement
+- The 2-opt pass iterates over all segment reversals, accepting swaps that
+  reduce total route distance while still respecting pickup-before-delivery
+  precedence for same-order stops
+- This eliminates the back-and-forth routing pattern when Python/OR-Tools is
+  unavailable
+
+### Road-following polylines via OSRM fallback
+**Mobile file:**
+- `mobile/lib/services/maps_route_service.dart`
+
+The route preview map was drawing straight lines through buildings and bodies
+of water when the Google Maps Directions API key was not configured. The
+`GoogleMapsRouteService` now falls back to the free OSRM (Open Source Routing
+Machine) public API when no Google API key is available.
+
+Behavior after this change:
+- If a Google Maps API key is configured: uses Google Directions API for
+  road-following polylines (unchanged)
+- If no API key is configured: uses OSRM (`router.project-osrm.org`) to get
+  realistic driving-route polylines that follow actual roads
+- Both paths use the same polyline decoding, caching, and segment-splitting
+  logic
+- If both services fail (network error), falls back to straight lines between
+  stop points
+
+### Time-window-aware stop sequencing
+**Backend files:**
+- `backend/python/optimize.py`
+- `backend/src/modules/route/route.service.ts`
+
+Stop sequencing now respects the time window preference (morning/afternoon/
+evening) as a secondary constraint after geographic proximity.
+
+OR-Tools changes (`optimize.py`):
+- Each stop node is assigned a time rank (morning=0, afternoon=1, evening=2)
+- The cost callback adds a penalty when routing from a later time window to an
+  earlier one, so OR-Tools strongly prefers morning→afternoon→evening ordering
+- This is a soft constraint — it won't prevent an optimal route from crossing
+  time windows if the geographic savings are significant
+
+JS fallback changes (`route.service.ts`):
+- The nearest-neighbor now groups stops by time window (morning first, then
+  afternoon, then evening) before applying geographic optimization within each
+  group
+- The 2-opt local search also rejects swaps that violate time-window ordering
+
+The `time_window` field is now passed from `Stop.timeWindowPreference` through
+to the Python payload and the JS fallback `RouteCandidateStop`.
+
+### Batch detail screen UI fixes
+**Mobile file:**
+- `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
+
+Stop card number circles and left bars now reflect stop type:
+- Pickup stops: green circle and left bar
+- Delivery stops: red circle and left bar (unchanged)
+- Completed stops: teal (unchanged)
+
+Save route order button was loading infinitely because it called `moveStop` for
+every stop sequentially (22 serial API calls). Changed to `Future.wait` for
+parallel execution — all calls fire at once, saving completes in a single
+round-trip time.
+
+Reorder mode now auto-updates the map preview as stops are dragged to new
+positions. The hero card receives `overrideStops` from the draft list when in
+reorder mode with unsaved changes, and uses list position instead of stale
+`routeSequenceIndex` values for numbering.
+
+Drag-to-reorder now uses an immediate drag start from the drag handle icon
+instead of requiring a long press. The default drag handles are disabled and
+replaced with `ReorderableDragStartListener` on the handle icon, making the
+reorder feel more responsive.
+
+### Road-following polylines — root cause confirmed via backend test
+**Backend file:**
+- `backend/test/directions-api.e2e-spec.ts` (new — run with `npx jest --config ./test/jest-e2e.json directions-api --verbose`)
+
+The verification test confirmed that the Google API key returns `REQUEST_DENIED`
+for Directions API calls. The key has "API restrictions" in Google Cloud Console
+that only allow "Maps SDK for Android / iOS". HTTP requests made by the Flutter
+Dio client are treated as server-side and are denied.
+
+**Fix required (one-time, in Google Cloud Console):**
+> Credentials → [your key] → API restrictions → Add "Directions API" to the list
+
+Until that is done, the app now automatically falls back to **OSRM**
+(`router.project-osrm.org`). The backend test confirmed OSRM returns 883 road-
+following points for a Makati→Bulacan leg (47.1 km, 50 min) — real road geometry,
+no API key required.
+
+Two additional bugs in the Flutter service were fixed:
+- `maxPointsPerRequest` was 25, which causes `MAX_WAYPOINTS_EXCEEDED` for any
+  route with more than 9 stops. Reduced to **10** (origin + 8 waypoints +
+  destination = Google's per-request limit).
+- The static cache was persisting straight-line fallback results. After fixing
+  the key restrictions, old cached failures would be served. Cache now only stores
+  successful road-following results.
+
+**Fallback chain after this session:**
+1. Try Google Directions API (if key is configured)
+2. If Google returns any failure → try OSRM (no key needed, real road geometry)
+3. If OSRM also fails → straight lines between stop points
+
+### Verification completed this session
+
+- `cd backend && npm run build`
+- `cd backend && npm test -- --runInBand src/modules/route/route.service.spec.ts`
+- `cd backend && npx jest --config ./test/jest-e2e.json directions-api --verbose`
+- `cd mobile && flutter analyze lib/services/maps_route_service.dart lib/widgets/route_preview_map.dart`
 
 ---
 

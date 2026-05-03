@@ -2528,7 +2528,10 @@ List<BatchStopDetail> _orderedStops(List<BatchStopDetail> stops) {
 }
 
 String _pluralize(int count, String singular) {
-  return count == 1 ? singular : '${singular}s';
+  final word = count == 1
+      ? singular
+      : (singular == 'delivery' ? 'deliveries' : '${singular}s');
+  return word[0].toUpperCase() + word.substring(1);
 }
 
 Color _batchAccent(int index) {

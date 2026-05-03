@@ -15,38 +15,74 @@ class GoogleMapsRouteService {
           ),
       _apiKey = apiKey;
 
-  static final Map<String, Future<List<LatLng>>> _cache =
-      <String, Future<List<LatLng>>>{};
+  // Only cache successful road-following polylines — never cache straight-line
+  // fallbacks, so a subsequent call after the API key is configured can succeed.
+  static final Map<String, List<LatLng>> _cache = <String, List<LatLng>>{};
 
   final Dio _dio;
   final String? _apiKey;
 
   String? get _key => _apiKey ?? MapsConfig.googleMapsApiKey;
 
-  Future<List<LatLng>> routePolyline(List<LatLng> points) {
-    final key = _key;
-    if (key == null || points.length < 2) {
-      return Future.value(points);
+  static bool _isStraightLine(List<LatLng> result, List<LatLng> input) {
+    if (result.length != input.length) return false;
+    for (var i = 0; i < result.length; i++) {
+      if ((result[i].latitude - input[i].latitude).abs() > 1e-6 ||
+          (result[i].longitude - input[i].longitude).abs() > 1e-6) {
+        return false;
+      }
     }
+    return true;
+  }
 
-    final cacheKey = points
+  static String _cacheKey(List<LatLng> points, {bool osrm = false}) {
+    final coords = points
         .map(
-          (point) =>
-              '${point.latitude.toStringAsFixed(5)},${point.longitude.toStringAsFixed(5)}',
+          (p) =>
+              '${p.latitude.toStringAsFixed(5)},${p.longitude.toStringAsFixed(5)}',
         )
         .join('|');
+    return osrm ? 'osrm:$coords' : coords;
+  }
 
-    return _cache.putIfAbsent(
-      cacheKey,
-      () => _fetchPolylineSegments(points, apiKey: key),
-    );
+  Future<List<LatLng>> routePolyline(List<LatLng> points) async {
+    if (points.length < 2) return points;
+
+    final key = _key;
+
+    // Try Google Directions API when a key is available.
+    if (key != null) {
+      final googleCk = _cacheKey(points);
+      final googleCached = _cache[googleCk];
+      if (googleCached != null) return googleCached;
+
+      final googleResult = await _fetchPolylineSegments(points, apiKey: key);
+      if (!_isStraightLine(googleResult, points)) {
+        _cache[googleCk] = googleResult;
+        return googleResult;
+      }
+      // Google API failed (key restricted, quota, or network) — fall through to OSRM.
+    }
+
+    // OSRM free routing fallback — works without an API key and follows real roads.
+    final osrmCk = _cacheKey(points, osrm: true);
+    final osrmCached = _cache[osrmCk];
+    if (osrmCached != null) return osrmCached;
+
+    final osrmResult = await _fetchOsrmPolyline(points);
+    if (!_isStraightLine(osrmResult, points)) {
+      _cache[osrmCk] = osrmResult;
+    }
+    return osrmResult;
   }
 
   Future<List<LatLng>> _fetchPolylineSegments(
     List<LatLng> points, {
     required String apiKey,
   }) async {
-    const maxPointsPerRequest = 25;
+    // Google Directions API allows at most 8 intermediate waypoints per request
+    // (origin + 8 waypoints + destination = 10 points max per call).
+    const maxPointsPerRequest = 10;
     final fullPath = <LatLng>[];
     var segmentStart = 0;
 
@@ -117,6 +153,69 @@ class GoogleMapsRouteService {
       }
 
       final decoded = _decodePolyline(encoded);
+      return decoded.isEmpty ? points : decoded;
+    } on DioException {
+      return points;
+    }
+  }
+
+  Future<List<LatLng>> _fetchOsrmPolyline(List<LatLng> points) async {
+    const maxPointsPerRequest = 100;
+    final fullPath = <LatLng>[];
+    var segmentStart = 0;
+
+    while (segmentStart < points.length - 1) {
+      final segmentEnd = (segmentStart + maxPointsPerRequest - 1)
+          .clamp(segmentStart + 1, points.length - 1)
+          .toInt();
+      final segmentPoints = points.sublist(segmentStart, segmentEnd + 1);
+      final segmentPath = await _fetchOsrmSegment(segmentPoints);
+      if (fullPath.isEmpty) {
+        fullPath.addAll(segmentPath);
+      } else if (segmentPath.isNotEmpty) {
+        fullPath.addAll(segmentPath.skip(1));
+      }
+      segmentStart = segmentEnd;
+    }
+
+    return fullPath.isEmpty ? points : fullPath;
+  }
+
+  Future<List<LatLng>> _fetchOsrmSegment(List<LatLng> points) async {
+    final coordinates = points
+        .map((p) => '${p.longitude},${p.latitude}')
+        .join(';');
+    try {
+      final response = await _dio.get<dynamic>(
+        'https://router.project-osrm.org/route/v1/driving/$coordinates',
+        queryParameters: {
+          'overview': 'full',
+          'geometries': 'polyline',
+        },
+      );
+
+      final payload = response.data;
+      if (payload is! Map<String, dynamic>) {
+        return points;
+      }
+
+      final code = payload['code'] as String? ?? '';
+      if (code != 'Ok') {
+        return points;
+      }
+
+      final routes = payload['routes'] as List<dynamic>? ?? const [];
+      if (routes.isEmpty) {
+        return points;
+      }
+
+      final route = routes.first as Map<String, dynamic>;
+      final geometry = route['geometry'] as String? ?? '';
+      if (geometry.isEmpty) {
+        return points;
+      }
+
+      final decoded = _decodePolyline(geometry);
       return decoded.isEmpty ? points : decoded;
     } on DioException {
       return points;
