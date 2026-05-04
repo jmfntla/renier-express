@@ -1956,8 +1956,8 @@ class _ReviewBatchCard extends StatelessWidget {
 
     return SurfaceCard(
       padding: EdgeInsets.zero,
-      tint: isSelected ? accent.withValues(alpha: 0.08) : null,
-      borderColor: isSelected ? accent.withValues(alpha: 0.45) : null,
+      tint: isSelected ? accent.withValues(alpha: 0.04) : null,
+      borderColor: isSelected ? accent.withValues(alpha: 0.30) : null,
       child: InkWell(
         onTap: previewChild == null ? onSelect : null,
         borderRadius: BorderRadius.circular(16),
@@ -2065,28 +2065,44 @@ class _ReviewBatchCard extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton(
+                            child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 48),
+                                minimumSize: const Size(0, 44),
+                                side: BorderSide(
+                                  color: selectedRider != null
+                                      ? AppColors.teal
+                                      : AppColors.border,
+                                ),
+                                foregroundColor: selectedRider != null
+                                    ? AppColors.teal
+                                    : null,
                               ),
                               onPressed: onPickRider,
-                              child: Text(
+                              icon: Icon(
+                                selectedRider != null
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.person_add_alt_1_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
                                 selectedRider == null
                                     ? 'Assign Rider'
                                     : selectedRider!.fullName,
                                 overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
-                          SizedBox(
-                            width: 132,
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 48),
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                backgroundColor: AppColors.primary,
                               ),
                               onPressed: onEdit,
-                              child: const Text('View and Edit'),
+                              icon: const Icon(Icons.visibility_rounded, size: 18),
+                              label: const Text('View & Edit'),
                             ),
                           ),
                         ],

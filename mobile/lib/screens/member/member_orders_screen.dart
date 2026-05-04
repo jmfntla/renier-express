@@ -76,7 +76,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
                 TestKeys.memberOrdersHeader,
                 CenteredTitleBar(
                   key: TestKeys.memberOrdersHeader,
-                  title: 'Order History',
+                  title: 'Orders',
                   trailing: TestKeys.semantics(
                     TestKeys.memberOrdersRefresh,
                     IconButton(
@@ -166,26 +166,27 @@ class _FilterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = [
-      ('all', 'All', 2, TestKeys.memberOrdersFilterAll),
-      ('active', 'Active', 3, TestKeys.memberOrdersFilterActive),
-      ('delivered', 'Delivered', 4, TestKeys.memberOrdersFilterDelivered),
-      ('cancelled', 'Cancelled', 4, TestKeys.memberOrdersFilterCancelled),
+      ('all', 'All', TestKeys.memberOrdersFilterAll),
+      ('active', 'Ongoing', TestKeys.memberOrdersFilterActive),
+      ('delivered', 'Delivered', TestKeys.memberOrdersFilterDelivered),
+      ('cancelled', 'Cancelled', TestKeys.memberOrdersFilterCancelled),
     ];
 
     return Row(
       children: [
         for (var index = 0; index < items.length; index++) ...[
           Expanded(
-            flex: items[index].$3,
             child: TestKeys.semantics(
-              items[index].$4,
+              items[index].$3,
               ChoiceChip(
-                key: items[index].$4,
+                key: items[index].$3,
+                showCheckmark: false,
                 label: SizedBox(
                   width: double.infinity,
                   child: Text(
                     items[index].$2,
                     maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontSize: 13,
@@ -194,10 +195,7 @@ class _FilterRow extends StatelessWidget {
                   ),
                 ),
                 labelPadding: EdgeInsets.zero,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
                 selected: selected == items[index].$1,
@@ -205,7 +203,7 @@ class _FilterRow extends StatelessWidget {
               ),
             ),
           ),
-          if (index != items.length - 1) const SizedBox(width: 10),
+          if (index != items.length - 1) const SizedBox(width: 8),
         ],
       ],
     );

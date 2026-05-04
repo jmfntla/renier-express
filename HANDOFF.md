@@ -1,6 +1,6 @@
 # Handoff — Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-05-04 (session 10)
+**Last updated:** 2026-05-05 (session 11)
 **Branch:** `neil`
 **Working directory:** dirty; current local changes are intentional and not committed.
 
@@ -17,6 +17,60 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 - Keep API contracts stable unless a plan item explicitly requires a change.
 - Preserve the in-memory default behavior while extending Supabase-backed paths coherently.
 - Run the verification commands at the bottom of this document after any meaningful change.
+
+---
+
+## Latest Session Changes (Session 11)
+
+### UI Fixes: map card width, card list widths, Review Batches buttons, label renames
+**Mobile files:**
+- `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
+- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
+- `mobile/lib/screens/member/member_home_screen.dart`
+- `mobile/lib/screens/member/member_orders_screen.dart`
+
+**Batch detail map hero card** — wrapped `SurfaceCard` in `SizedBox(width: double.infinity)` and changed `Column` crossAxisAlignment to `stretch` so the map always fills edge-to-edge after save (was shrink-wrapping and leaving a right gap).
+
+**Batch detail title** — `_buildContent()` now uses `_detail!.displayCode` (RE-2026…) instead of `_detail!.id` (UUID).
+
+**Map hero overlay badges removed** — `InfoPill` row showing hub name + status was removed from the `IgnorePointer` overlay inside `_BatchHeroCard`; these are already shown in `_BatchMetaCard` below the date.
+
+**Admin Manage tab card widths** — all four tab builders (`_buildBatchTab`, `_buildOrderTab`, `_buildMemberTab`, `_buildRiderTab`) changed from `CrossAxisAlignment.start` to `CrossAxisAlignment.stretch` so cards fill available width.
+
+**Review Batches buttons** — replaced two `OutlinedButton` with `SizedBox(width:132)` with:
+- "Assign Rider": `OutlinedButton.icon` + person icon, turns teal when rider selected; uses `Expanded`
+- "View & Edit": `FilledButton.icon` + visibility icon; uses `Expanded`
+- Both equal-width, no text wrapping
+
+**Selected batch background** — alpha lightened: tint `0.08→0.04`, border `0.45→0.30`.
+
+**Pluralize fix** — `_pluralize()` in generate_batches_flow_screen now capitalizes and handles "delivery→deliveries" correctly. Pills now show "12 Pickups" / "13 Deliveries".
+
+**Ongoing Orders rename** — member home shows "Ongoing Orders (N)" with N = total active count (not just the 3 displayed). Previously showed `.length` after `.take(3)` which always capped at 3.
+
+**Orders screen** — title changed from "Order History" → "Orders"; filter chip "Active" → "Ongoing".
+
+### Saved Addresses feature (member booking)
+**New file:**
+- `mobile/lib/services/saved_address_storage.dart`
+
+**Modified files:**
+- `mobile/lib/models/app_models.dart` — added `SavedAddress` model with JSON serialization
+- `mobile/lib/screens/member/create_booking_screen.dart` — full rewrite to add saved address UX
+
+Feature summary:
+- **Sender section** (pickup): always-visible teal chip at top; pre-fills name + phone from session; separate saved-sender address book per user
+- **Recipient section** (delivery): same teal chip at top; separate saved-recipient address book
+- **`_SavedAddressChip`** has three states: empty (teal outline + "Save… addresses"), has saved (teal outline + count), selected (solid teal + label + preview)
+- **After booking**: screen pops first (no setState on disposed widget), then save-address dialogs appear on parent navigator context — this was the fix for the `_dependents.isEmpty` assertion crash
+- **`_PendingSaveData`** struct captures form values before any navigation to avoid accessing disposed controllers
+- **`SavedAddressStorage`** — SharedPreferences-backed, keyed `saved_addresses.{sender|recipient}.{userId}`, stores label/name/contact/address/lat/lng/remarks
+- Each address book is independent (sender vs recipient)
+
+### Verification completed this session
+
+- `cd mobile && dart analyze lib/`
 
 ---
 

@@ -862,10 +862,12 @@ class _BatchHeroCard extends StatelessWidget {
     final previewStops = overrideStops != null
         ? _routePreviewStopsFromList(stopsSource)
         : _routePreviewStops(stopsSource);
-    return SurfaceCard(
+    return SizedBox(
+      width: double.infinity,
+      child: SurfaceCard(
       padding: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: AppRadii.md),
@@ -964,6 +966,7 @@ class _BatchHeroCard extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

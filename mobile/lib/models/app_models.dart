@@ -1269,3 +1269,71 @@ class CreateBookingInput {
     };
   }
 }
+
+/// A locally-stored address with contact info for quick booking fill-in.
+class SavedAddress {
+  SavedAddress({
+    required this.id,
+    required this.label,
+    required this.personName,
+    required this.contactNumber,
+    required this.address,
+    required this.lat,
+    required this.lng,
+    this.remarks,
+  });
+
+  factory SavedAddress.fromJson(Map<String, dynamic> json) {
+    return SavedAddress(
+      id: json['id'] as String,
+      label: json['label'] as String,
+      personName: json['personName'] as String,
+      contactNumber: json['contactNumber'] as String,
+      address: json['address'] as String,
+      lat: (json['lat'] as num).toDouble(),
+      lng: (json['lng'] as num).toDouble(),
+      remarks: json['remarks'] as String?,
+    );
+  }
+
+  final String id;
+  final String label;
+  final String personName;
+  final String contactNumber;
+  final String address;
+  final double lat;
+  final double lng;
+  final String? remarks;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'label': label,
+    'personName': personName,
+    'contactNumber': contactNumber,
+    'address': address,
+    'lat': lat,
+    'lng': lng,
+    if (remarks != null) 'remarks': remarks,
+  };
+
+  SavedAddress copyWith({
+    String? label,
+    String? personName,
+    String? contactNumber,
+    String? address,
+    double? lat,
+    double? lng,
+    String? remarks,
+  }) {
+    return SavedAddress(
+      id: id,
+      label: label ?? this.label,
+      personName: personName ?? this.personName,
+      contactNumber: contactNumber ?? this.contactNumber,
+      address: address ?? this.address,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      remarks: remarks ?? this.remarks,
+    );
+  }
+}

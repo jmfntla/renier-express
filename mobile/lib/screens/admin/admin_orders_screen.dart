@@ -372,7 +372,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   ) {
     final filtered = _filteredBatches(batches);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
@@ -475,7 +475,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final pendingCount = members.where(_isPendingMember).length;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
@@ -544,7 +544,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final filtered = _filteredRiders(riders);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
@@ -591,7 +591,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final filtered = _filteredOrders(orders);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),

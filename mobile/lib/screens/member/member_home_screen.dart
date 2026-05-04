@@ -105,10 +105,10 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
       future: _bookingsFuture,
       builder: (context, snapshot) {
         final bookings = snapshot.data ?? const <BookingSummary>[];
-        final activeBookings = bookings
+        final allActiveBookings = bookings
             .where((booking) => !_isDoneState(booking.status))
-            .take(3)
             .toList();
+        final activeBookings = allActiveBookings.take(3).toList();
         final recentBookings = bookings
             .where((booking) => _isDoneState(booking.status))
             .take(3)
@@ -197,7 +197,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                     ),
                     const SizedBox(height: 22),
                     _SectionTitle(
-                      title: 'Active Orders (${activeBookings.length})',
+                      title: 'Ongoing Orders (${allActiveBookings.length})',
                       titleKey: TestKeys.memberHomeActiveSection,
                       actionLabel: 'View All',
                       actionKey: TestKeys.memberHomeViewAllActive,
