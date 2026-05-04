@@ -1,6 +1,6 @@
 # Handoff — Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-05-04 (session 12)
+**Last updated:** 2026-05-04 (session 13)
 **Branch:** `neil`
 **Working directory:** dirty; current local changes are intentional and not committed.
 
@@ -17,6 +17,99 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 - Keep API contracts stable unless a plan item explicitly requires a change.
 - Preserve the in-memory default behavior while extending Supabase-backed paths coherently.
 - Run the verification commands at the bottom of this document after any meaningful change.
+
+---
+
+## Latest Session Changes (Session 13)
+
+### Auth/UI change: invite codes replace invite links for the fast-track registration path
+**Backend files:**
+- `backend/src/modules/auth/auth.service.ts`
+- `backend/src/modules/auth/auth.controller.ts`
+- `backend/src/modules/auth/dto/register.dto.ts`
+- `backend/src/modules/auth/auth.service.spec.ts`
+- `backend/test/app.e2e-spec.ts`
+
+**Mobile files:**
+- `mobile/lib/services/backend_repository.dart`
+- `mobile/lib/providers/session_provider.dart`
+- `mobile/lib/screens/auth/register_screen.dart`
+- `mobile/lib/screens/admin/admin_home_screen.dart`
+- `mobile/lib/app.dart`
+- `mobile/lib/config/test_keys.dart`
+
+This session replaced the old invite-link UX with invite codes while preserving
+the primary registration path.
+
+Behavior after this change:
+
+- admin now generates a one-time invite code instead of a shareable invite link
+- generated invite codes are exactly 10 characters and always include:
+  uppercase letters, lowercase letters, and numbers
+- invite codes expire after 20 minutes
+- invite codes are one-time use; after a successful registration they cannot be
+  used again
+- normal registration without an invite code still works and still results in
+  `pending` approval
+- registration with a valid invite code is auto-approved immediately
+
+Implementation notes:
+
+- `POST /admin/invite-codes` is now the primary endpoint used by mobile
+- legacy aliases remain in place for compatibility:
+  - `POST /admin/invites`
+  - `GET /invites/:token`
+  - `POST /auth/register/invite/:token`
+- the internal storage/table naming is still `invite_links` /
+  `invite_link_id` for compatibility; this session changed the behavior and UX,
+  not the underlying table name
+- register screen now has an optional invite code field; when present it is
+  submitted to `/auth/register` as `inviteCode`
+- admin home now shows/copies the code itself, not a deep link
+
+What was deliberately preserved:
+
+- DCPH/manual registration path remains intact for pending-member approval flow
+- fast-track invite-code registrations do **not** trigger the "new pending
+  registration" admin notification
+- older backend invite routes were kept as aliases so downstream callers do not
+  break immediately
+
+### Regression/verification coverage added
+
+- auth service unit tests now cover:
+  - mixed-case 10-character invite code generation
+  - 20-minute expiry window
+  - auto-approval via valid invite code
+  - used-code rejection
+  - expired-code rejection
+  - invite validation state reporting
+- app E2E now covers:
+  - admin invite-code generation
+  - invite-code validation
+  - approved registration via invite code
+  - one-time-use enforcement
+
+### Ongoing considerations
+
+- user-facing copy now says "Invite Code", but internal DB/repository names
+  still say `invite_links`; this is intentional for compatibility
+- if future cleanup work wants to rename the DB artifacts too, that should be a
+  separate schema migration task, not bundled with feature work
+
+### Verification completed this session
+
+- `cd backend && npm run build`
+- `cd backend && npm test -- --runInBand src/modules/auth/auth.service.spec.ts src/modules/auth/auth.service.supabase.spec.ts src/modules/batch/batch.service.spec.ts src/modules/route/route.service.spec.ts`
+- `cd backend && npx jest --config ./test/jest-e2e.json app.e2e-spec.ts --runInBand`
+- `cd mobile && flutter analyze`
+
+### Verification note
+
+- `npm run test:e2e -- --runInBand` is currently blocked by an unrelated stale
+  assertion in `test/directions-api.e2e-spec.ts`: the test still expects the
+  historical 25-point Google Directions request to fail, but Google now returns
+  `OK` in this environment. The app E2E suite for auth/registration passed.
 
 ---
 
@@ -538,7 +631,7 @@ not in Android boot/install.
 
 | # | Requirement | Status |
 |---|-------------|--------|
-| 1 | Auth: DCPH ID upload + invite link | DONE (backend + mobile) |
+| 1 | Auth: DCPH ID upload + invite code | DONE (backend + mobile) |
 | 2 | Admin approval queue | DONE |
 | 3 | Member booking flow | DONE |
 | 4 | DBSCAN clustering | DONE (sklearn DBSCAN in `cluster.py` + JS haversine fallback in `batch.service.ts`) |
@@ -852,11 +945,12 @@ and AI endpoints return cold-start responses.
    - Confirm `profiles.dcph_id_photo_path` is populated in Supabase.
    - Confirm registration still works without picking a photo (optional).
 
-2. **Invite Link:**
-   - Log in as admin → tap "Generate Invite Link" on the admin home screen.
-   - Copy the link and verify the format.
-   - Register using the invite token URL.
+2. **Invite Code:**
+   - Log in as admin → tap "Generate Invite Code" on the admin home screen.
+   - Copy the code and verify it is 10 characters with uppercase, lowercase, and numbers.
+   - Register using that code in the optional invite-code field.
    - Confirm the user is immediately `approved`.
+   - Confirm the same code cannot be used a second time.
 
 3. **Rider Route:**
    - Log in as rider, open route screen, verify the route summary card shows progress.
@@ -893,7 +987,7 @@ and AI endpoints return cold-start responses.
 
 For full build specs/contracts/test criteria, see `50-PERCENT-PLAN.md`.
 
-### Item 1 — Auth: DCPH Upload + Invite Link
+### Item 1 — Auth: DCPH Upload + Invite Code
 Done end-to-end. Re-test admin member detail signed URL display after Item 2 changes.
 Facebook profile field is captured in the registration form but not sent to backend.
 

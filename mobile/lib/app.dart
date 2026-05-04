@@ -100,7 +100,11 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         ),
         GoRoute(
           path: '/register',
-          builder: (context, state) => const RegisterScreen(),
+          builder: (context, state) => RegisterScreen(
+            initialInviteCode:
+                state.uri.queryParameters['code'] ??
+                state.uri.queryParameters['token'],
+          ),
         ),
         GoRoute(
           path: '/account-status/:mode',

@@ -93,7 +93,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await _refresh();
   }
 
-  Future<void> _generateInviteLink() async {
+  Future<void> _generateInviteCode() async {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
@@ -104,22 +104,24 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     try {
       final result = await ref
           .read(backendRepositoryProvider)
-          .generateInviteLink(token);
-      final inviteToken = result['token'] as String? ?? '';
-      final link = 'renierexpress://register?token=$inviteToken';
+          .generateInviteCode(token);
+      final inviteCode =
+          result['code'] as String? ?? result['token'] as String? ?? '';
+      final expiresInMinutes =
+          result['expiresInMinutes'] as int? ?? 20;
 
       if (!mounted) return;
 
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Invite Link Generated'),
+          title: const Text('Invite Code Generated'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Share this link with the member. It expires in 72 hours.',
+                'Share this one-time code with the member. It expires in $expiresInMinutes minutes and becomes invalid immediately after one successful registration.',
                 style: Theme.of(ctx).textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),
@@ -130,10 +132,18 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: SelectableText(
-                  link,
-                  style: Theme.of(
-                    ctx,
-                  ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                  inviteCode,
+                  style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
+                    fontFamily: 'monospace',
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Codes are case-sensitive.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
@@ -145,9 +155,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             ),
             ElevatedButton.icon(
               onPressed: () {
-                Clipboard.setData(ClipboardData(text: link));
+                Clipboard.setData(ClipboardData(text: inviteCode));
                 messenger.showSnackBar(
-                  const SnackBar(content: Text('Link copied to clipboard')),
+                  const SnackBar(content: Text('Invite code copied to clipboard')),
                 );
                 Navigator.of(ctx).pop();
               },
@@ -332,9 +342,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
-                          onPressed: _generateInviteLink,
+                          onPressed: _generateInviteCode,
                           icon: const Icon(Icons.person_add_alt_1_rounded),
-                          label: const Text('Generate Invite Link'),
+                          label: const Text('Generate Invite Code'),
                         ),
                       ),
                       if (dashboard.pendingMembers.isNotEmpty) ...[

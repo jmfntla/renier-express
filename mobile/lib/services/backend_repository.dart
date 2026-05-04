@@ -72,6 +72,7 @@ class BackendRepository {
     required String contactNumber,
     required String password,
     String? dcphIdPhotoPath,
+    String? inviteCode,
   }) async {
     final response =
         await _apiClient.post(
@@ -83,6 +84,8 @@ class BackendRepository {
                 'password': password,
                 if (dcphIdPhotoPath != null && dcphIdPhotoPath.isNotEmpty)
                   'dcphIdPhotoPath': dcphIdPhotoPath,
+                if (inviteCode != null && inviteCode.trim().isNotEmpty)
+                  'inviteCode': inviteCode.trim(),
               },
             )
             as Map<String, dynamic>;
@@ -95,12 +98,16 @@ class BackendRepository {
     );
   }
 
-  Future<Map<String, dynamic>> generateInviteLink(String accessToken) async {
+  Future<Map<String, dynamic>> generateInviteCode(String accessToken) async {
     final response =
-        await _apiClient.post('/admin/invites', accessToken: accessToken)
+        await _apiClient.post('/admin/invite-codes', accessToken: accessToken)
             as Map<String, dynamic>;
 
     return response;
+  }
+
+  Future<Map<String, dynamic>> generateInviteLink(String accessToken) async {
+    return generateInviteCode(accessToken);
   }
 
   Future<void> requestPasswordReset(String email) async {

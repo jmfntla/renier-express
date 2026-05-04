@@ -28,6 +28,7 @@ class TestKeys {
   static const accountStatusLogout = ValueKey('account_status.logout');
 
   static const registerFullName = ValueKey('register.full_name');
+  static const registerInviteCode = ValueKey('register.invite_code');
   static const registerEmail = ValueKey('register.email');
   static const registerContact = ValueKey('register.contact');
   static const registerPassword = ValueKey('register.password');
