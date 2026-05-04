@@ -30,9 +30,44 @@ interface ClusterOutput {
   noise?: string[];
 }
 
+type RiderAreaBucket =
+  | 'bulacan'
+  | 'north_metro'
+  | 'central_metro'
+  | 'makati_bgc'
+  | 'south_metro';
+
+interface ClusterAssignmentCandidate {
+  label: number;
+  stop_ids: string[];
+  centroidLat: number;
+  centroidLng: number;
+  assignedHub: HubId;
+}
+
 @Injectable()
 export class BatchService {
   private readonly logger = new Logger(BatchService.name);
+  private static readonly areaAnchors: Record<
+    RiderAreaBucket,
+    { latitude: number; longitude: number }
+  > = {
+    bulacan: { latitude: 14.812, longitude: 120.967 },
+    north_metro: { latitude: 14.695, longitude: 120.99 },
+    central_metro: { latitude: 14.604, longitude: 121.032 },
+    makati_bgc: { latitude: 14.554, longitude: 121.045 },
+    south_metro: { latitude: 14.49, longitude: 121.02 },
+  };
+  private static readonly adjacentAreas: Record<
+    RiderAreaBucket,
+    RiderAreaBucket[]
+  > = {
+    bulacan: ['north_metro'],
+    north_metro: ['bulacan', 'central_metro'],
+    central_metro: ['north_metro', 'makati_bgc', 'south_metro'],
+    makati_bgc: ['central_metro', 'south_metro'],
+    south_metro: ['makati_bgc', 'central_metro'],
+  };
 
   private static batchCodeFor(batch: Batch): string {
     const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
@@ -370,7 +405,7 @@ export class BatchService {
     }
 
     if (clusterMap.size === 0 && noiseIds.length > 0) {
-      return { clusters: [{ label: 0, stop_ids: noiseIds }] };
+      return { clusters: [], noise: noiseIds };
     }
 
     const clusters: Array<{ label: number; stop_ids: string[] }> = [];
@@ -385,53 +420,103 @@ export class BatchService {
   }
 
   private riderHubScore(rider: RiderProfile, hub: HubId): number {
-    const zones = rider.coverageZone.map((z) => z.toLowerCase()).join(' ');
+    const areas = this.inferRiderAreas(rider);
     if (hub === 'makati') {
-      if (
-        zones.includes('makati') ||
-        zones.includes('bgc') ||
-        zones.includes('taguig') ||
-        zones.includes('bonifacio')
-      ) {
+      if (areas.has('makati_bgc') || areas.has('south_metro')) {
         return 3;
       }
-      if (
-        zones.includes('south') ||
-        zones.includes('manila') ||
-        zones.includes('pasay') ||
-        zones.includes('paranaque') ||
-        zones.includes('muntinlupa') ||
-        zones.includes('las pinas') ||
-        zones.includes('mandaluyong') ||
-        zones.includes('pasig') ||
-        zones.includes('san juan') ||
-        zones.includes('pateros') ||
-        zones.includes('marikina')
-      ) {
+      if (areas.has('central_metro')) {
         return 2;
       }
-      if (zones.includes('quezon') || zones.includes('caloocan')) {
+      if (areas.has('north_metro')) {
         return 1;
       }
       return 0;
-    } else {
-      if (zones.includes('bulacan')) return 3;
-      if (
-        zones.includes('north') ||
-        zones.includes('pampanga') ||
-        zones.includes('nueva ecija') ||
-        zones.includes('caloocan') ||
-        zones.includes('valenzuela') ||
-        zones.includes('malabon') ||
-        zones.includes('navotas')
-      ) {
-        return 2;
-      }
-      return 0;
     }
+
+    if (areas.has('bulacan')) {
+      return 3;
+    }
+    if (areas.has('north_metro')) {
+      return 2;
+    }
+    if (areas.has('central_metro')) {
+      return 1;
+    }
+    return 0;
   }
 
-  private mergeNoiseIntoNearestCluster(
+  private inferRiderAreas(rider: RiderProfile): Set<RiderAreaBucket> {
+    const areas = new Set<RiderAreaBucket>();
+
+    for (const rawZone of rider.coverageZone) {
+      const zone = rawZone.toLowerCase();
+
+      if (
+        zone.includes('bulacan') ||
+        zone.includes('pampanga') ||
+        zone.includes('nueva ecija')
+      ) {
+        areas.add('bulacan');
+      }
+
+      if (
+        zone.includes('north metro') ||
+        zone.includes('north') ||
+        zone.includes('caloocan') ||
+        zone.includes('valenzuela') ||
+        zone.includes('malabon') ||
+        zone.includes('navotas')
+      ) {
+        areas.add('north_metro');
+      }
+
+      if (
+        zone.includes('central') ||
+        zone.includes('manila') ||
+        zone.includes('quezon') ||
+        zone.includes('pasig') ||
+        zone.includes('mandaluyong') ||
+        zone.includes('san juan') ||
+        zone.includes('marikina')
+      ) {
+        areas.add('central_metro');
+      }
+
+      if (
+        zone.includes('makati') ||
+        zone.includes('bgc') ||
+        zone.includes('taguig') ||
+        zone.includes('bonifacio')
+      ) {
+        areas.add('makati_bgc');
+      }
+
+      if (
+        zone.includes('south metro') ||
+        zone.includes('south') ||
+        zone.includes('pasay') ||
+        zone.includes('paranaque') ||
+        zone.includes('muntinlupa') ||
+        zone.includes('las pinas') ||
+        zone.includes('pateros') ||
+        zone.includes('cavite') ||
+        zone.includes('imus') ||
+        zone.includes('bacoor') ||
+        zone.includes('dasmar')
+      ) {
+        areas.add('south_metro');
+      }
+    }
+
+    if (areas.size === 0) {
+      areas.add('central_metro');
+    }
+
+    return areas;
+  }
+
+  private normalizeClusters(
     clusterOutput: ClusterOutput,
     hubStops: Stop[],
   ): Array<{ label: number; stop_ids: string[] }> {
@@ -443,78 +528,148 @@ export class BatchService {
       }));
 
     const noiseIds = clusterOutput.noise ?? [];
+    const stopById = new Map(hubStops.map((s) => [s.id, s]));
+    const maxNoiseMergeDistanceKm = Math.max(
+      this.store.getSystemConfig<number>('dbscan_eps_km', 3) * 1.75,
+      4.5,
+    );
+    const normalizedClusters = validClusters.map((cluster) => ({
+      label: cluster.label,
+      stop_ids: [...cluster.stop_ids],
+      stops: cluster.stop_ids
+        .map((id) => stopById.get(id))
+        .filter((stop): stop is Stop => stop != null),
+    }));
 
     if (noiseIds.length === 0) {
-      return validClusters;
-    }
-    if (validClusters.length === 0) {
-      return [{ label: 0, stop_ids: noiseIds }];
+      return normalizedClusters
+        .map(({ label, stop_ids }) => ({ label, stop_ids }))
+        .sort((left, right) => left.label - right.label);
     }
 
-    const stopById = new Map(hubStops.map((s) => [s.id, s]));
-    const centroids = validClusters.map((c) => {
-      const stops = c.stop_ids.map((id) => stopById.get(id)).filter((s): s is Stop => s != null);
-      const lat = stops.reduce((sum, s) => sum + s.latitude, 0) / stops.length;
-      const lng = stops.reduce((sum, s) => sum + s.longitude, 0) / stops.length;
-      return { label: c.label, lat, lng, stop_ids: c.stop_ids };
-    });
+    let nextSyntheticLabel =
+      validClusters.length === 0
+        ? 0
+        : Math.max(...validClusters.map((cluster) => cluster.label)) + 1;
 
     for (const noiseId of noiseIds) {
       const noiseStop = stopById.get(noiseId);
-      if (!noiseStop) continue;
-      let nearestIdx = 0;
+      if (!noiseStop) {
+        continue;
+      }
+
+      let nearestIdx = -1;
       let nearestDist = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < centroids.length; i++) {
-        const dist = this.haversineKm(
-          noiseStop.latitude, noiseStop.longitude,
-          centroids[i].lat, centroids[i].lng,
-        );
-        if (dist < nearestDist) {
-          nearestDist = dist;
-          nearestIdx = i;
+
+      for (let i = 0; i < normalizedClusters.length; i += 1) {
+        for (const clusterStop of normalizedClusters[i].stops) {
+          const dist = this.haversineKm(
+            noiseStop.latitude,
+            noiseStop.longitude,
+            clusterStop.latitude,
+            clusterStop.longitude,
+          );
+          if (dist < nearestDist) {
+            nearestDist = dist;
+            nearestIdx = i;
+          }
         }
       }
-      centroids[nearestIdx].stop_ids.push(noiseId);
+
+      if (nearestIdx >= 0 && nearestDist <= maxNoiseMergeDistanceKm) {
+        normalizedClusters[nearestIdx].stop_ids.push(noiseId);
+        normalizedClusters[nearestIdx].stops.push(noiseStop);
+        continue;
+      }
+
+      normalizedClusters.push({
+        label: nextSyntheticLabel++,
+        stop_ids: [noiseId],
+        stops: [noiseStop],
+      });
     }
 
-    return centroids.map((c) => ({ label: c.label, stop_ids: c.stop_ids }));
+    return normalizedClusters
+      .map(({ label, stop_ids }) => ({ label, stop_ids }))
+      .sort((left, right) => left.label - right.label);
   }
 
-  private riderClusterScore(rider: RiderProfile, centroidLat: number, centroidLng: number): number {
-    const zones = rider.coverageZone.map((z) => z.toLowerCase()).join(' ');
+  private rankedAreasForCluster(
+    centroidLat: number,
+    centroidLng: number,
+    hub: HubId,
+  ): RiderAreaBucket[] {
+    const compatibleAreas =
+      hub === 'makati'
+        ? (['north_metro', 'central_metro', 'makati_bgc', 'south_metro'] as const)
+        : (['bulacan', 'north_metro', 'central_metro'] as const);
 
-    // Very north / Bulacan (lat > 14.78): Bulacan, Pampanga, Nueva Ecija
-    if (centroidLat > 14.78) {
-      if (zones.includes('bulacan') || zones.includes('pampanga') || zones.includes('nueva ecija')) return 5;
-      if (zones.includes('north') || zones.includes('caloocan') || zones.includes('valenzuela') || zones.includes('malabon') || zones.includes('navotas')) return 3;
-      return 0;
+    return compatibleAreas
+      .map((area) => {
+        const anchor = BatchService.areaAnchors[area];
+        let distance = this.haversineKm(
+          centroidLat,
+          centroidLng,
+          anchor.latitude,
+          anchor.longitude,
+        );
+
+        if (hub === 'bulacan' && area === 'bulacan') {
+          distance -= 3;
+        }
+        if (hub === 'makati' && area === 'makati_bgc') {
+          distance -= 1.2;
+        }
+
+        return { area, distance };
+      })
+      .sort((left, right) => left.distance - right.distance)
+      .map((entry) => entry.area);
+  }
+
+  private riderClusterScore(
+    rider: RiderProfile,
+    cluster: ClusterAssignmentCandidate,
+  ): number {
+    const riderAreas = this.inferRiderAreas(rider);
+    const rankedAreas = this.rankedAreasForCluster(
+      cluster.centroidLat,
+      cluster.centroidLng,
+      cluster.assignedHub,
+    );
+    const primaryArea = rankedAreas[0];
+    const secondaryArea = rankedAreas[1];
+    const hasHubCoverage = this.riderHubScore(rider, cluster.assignedHub) > 0;
+
+    if (primaryArea && riderAreas.has(primaryArea)) {
+      return 100;
     }
-
-    // Northern Metro Manila (14.68 < lat ≤ 14.78): Caloocan, Malabon, Navotas, Valenzuela, QC north
-    if (centroidLat > 14.68) {
-      if (zones.includes('north') || zones.includes('caloocan') || zones.includes('valenzuela') || zones.includes('malabon') || zones.includes('navotas') || zones.includes('quezon')) return 5;
-      if (zones.includes('manila')) return 2;
-      return 0;
+    if (secondaryArea && riderAreas.has(secondaryArea)) {
+      return 84;
     }
-
-    // Central Metro Manila (14.57 < lat ≤ 14.68): QC south, Marikina, Pasig, Mandaluyong, San Juan, Manila City
-    if (centroidLat > 14.57) {
-      if (zones.includes('pasig') || zones.includes('mandaluyong') || zones.includes('san juan') || zones.includes('marikina') || zones.includes('quezon')) return 5;
-      if (zones.includes('north') || zones.includes('manila')) return 2;
-      if (zones.includes('makati') || zones.includes('south')) return 1;
-      return 0;
+    if (
+      primaryArea &&
+      BatchService.adjacentAreas[primaryArea].some((area) => riderAreas.has(area))
+    ) {
+      return 64;
     }
-
-    // Southern Metro Manila (lat ≤ 14.57): Makati, BGC/Taguig, Pasay, Paranaque, Muntinlupa, Las Pinas
-    if (zones.includes('paranaque') || zones.includes('muntinlupa') || zones.includes('las pinas') || zones.includes('pasay') || zones.includes('pateros')) return 5;
-    if (zones.includes('makati') || zones.includes('bgc') || zones.includes('taguig') || zones.includes('bonifacio')) return 4;
-    if (zones.includes('south') || zones.includes('manila')) return 2;
-    return 0;
+    if (
+      secondaryArea &&
+      BatchService.adjacentAreas[secondaryArea].some((area) => riderAreas.has(area))
+    ) {
+      return 48;
+    }
+    if (hasHubCoverage) {
+      return 28;
+    }
+    return 8;
   }
 
   private assignClustersToRiders(
-    clusters: Array<{ label: number; stop_ids: string[]; centroidLat: number; centroidLng: number }>,
+    clusters: ClusterAssignmentCandidate[],
     riders: RiderProfile[],
+    existingStopLoad: Map<string, number>,
+    existingBatchCount: Map<string, number>,
   ): Map<number, string | null> {
     const result = new Map<number, string | null>();
     if (riders.length === 0) {
@@ -522,36 +677,43 @@ export class BatchService {
       return result;
     }
 
-    const riderBatchCount = new Map<string, number>();
-    for (const rider of riders) riderBatchCount.set(rider.id, 0);
+    const projectedBatchCount = new Map(existingBatchCount);
+    const projectedStopLoad = new Map(existingStopLoad);
+    for (const rider of riders) {
+      projectedBatchCount.set(rider.id, projectedBatchCount.get(rider.id) ?? 0);
+      projectedStopLoad.set(rider.id, projectedStopLoad.get(rider.id) ?? 0);
+    }
 
-    for (const cluster of clusters) {
+    const sortedClusters = [...clusters].sort((left, right) => {
+      if (right.stop_ids.length !== left.stop_ids.length) {
+        return right.stop_ids.length - left.stop_ids.length;
+      }
+      return left.label - right.label;
+    });
+
+    for (const cluster of sortedClusters) {
       const scored = riders.map((rider) => ({
         riderId: rider.id,
-        score: this.riderClusterScore(rider, cluster.centroidLat, cluster.centroidLng) * 10 - (riderBatchCount.get(rider.id) ?? 0),
+        score:
+          this.riderClusterScore(rider, cluster) -
+          (projectedStopLoad.get(rider.id) ?? 0) * 3 -
+          (projectedBatchCount.get(rider.id) ?? 0) * 6,
       }));
       scored.sort((a, b) => b.score - a.score);
 
       const bestRiderId = scored[0].riderId;
       result.set(cluster.label, bestRiderId);
-      riderBatchCount.set(bestRiderId, (riderBatchCount.get(bestRiderId) ?? 0) + 1);
+      projectedBatchCount.set(
+        bestRiderId,
+        (projectedBatchCount.get(bestRiderId) ?? 0) + 1,
+      );
+      projectedStopLoad.set(
+        bestRiderId,
+        (projectedStopLoad.get(bestRiderId) ?? 0) + cluster.stop_ids.length,
+      );
     }
 
     return result;
-  }
-
-  private groupClustersByRider(
-    clusters: Array<{ label: number; stop_ids: string[] }>,
-    riderAssignments: Map<number, string | null>,
-  ): Map<string | null, string[]> {
-    const groups = new Map<string | null, string[]>();
-    for (const cluster of clusters) {
-      const riderId = riderAssignments.get(cluster.label) ?? null;
-      const existing = groups.get(riderId) ?? [];
-      existing.push(...cluster.stop_ids);
-      groups.set(riderId, existing);
-    }
-    return groups;
   }
 
   private runCluster(stops: Stop[]): ClusterOutput {
@@ -604,10 +766,11 @@ export class BatchService {
     await this.clearDraftBatchesForDate(date);
 
     const currentTestRunId = getCurrentTestRunId();
-    const [allStops, allOrders, allRiderProfiles] = await Promise.all([
+    const [allStops, allOrders, allRiderProfiles, allBatches] = await Promise.all([
       this.stops.list(),
       this.orders.list(),
       this.riderProfiles.list(),
+      this.batches.list(),
     ]);
 
     const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
@@ -625,6 +788,25 @@ export class BatchService {
     const createdBatches: Batch[] = [];
     const touchedOrderIds = new Set<string>();
     const maxStopsPerBatch = this.store.getSystemConfig<number>('max_stops_per_batch', 25);
+    const existingStopLoad = new Map<string, number>();
+    const existingBatchCount = new Map<string, number>();
+
+    for (const batch of allBatches) {
+      if (batch.batchDate !== date || !batch.assignedRiderId || !batch.isConfirmed) {
+        continue;
+      }
+      const stopCount =
+        allStops.filter((stop) => stop.batchId === batch.id).length ||
+        batch.stopCount;
+      existingStopLoad.set(
+        batch.assignedRiderId,
+        (existingStopLoad.get(batch.assignedRiderId) ?? 0) + stopCount,
+      );
+      existingBatchCount.set(
+        batch.assignedRiderId,
+        (existingBatchCount.get(batch.assignedRiderId) ?? 0) + 1,
+      );
+    }
 
     for (const hub of ['bulacan', 'makati'] as const) {
       const hubStops = eligibleStops.filter((stop) => stop.assignedHub === hub);
@@ -638,15 +820,16 @@ export class BatchService {
 
       const clusterOutput = this.runCluster(hubStops);
 
-      // Merge DBSCAN noise into nearest geographic cluster so outliers are included
-      const enrichedClusters = this.mergeNoiseIntoNearestCluster(clusterOutput, hubStops);
-      if (enrichedClusters.length === 0) {
+      // Normalize DBSCAN output into compact, actionable clusters.
+      // Isolated noise stays isolated unless it is genuinely close to a real cluster.
+      const normalizedClusters = this.normalizeClusters(clusterOutput, hubStops);
+      if (normalizedClusters.length === 0) {
         continue;
       }
 
       // Compute cluster centroids for coordinate-based rider scoring
       const stopById = new Map(hubStops.map((s) => [s.id, s]));
-      const clustersWithCentroid = enrichedClusters.map((cluster) => {
+      const clustersWithCentroid = normalizedClusters.map((cluster) => {
         const clusterStops = cluster.stop_ids
           .map((id) => stopById.get(id))
           .filter((s): s is Stop => s != null);
@@ -656,20 +839,25 @@ export class BatchService {
         const centroidLng = clusterStops.length > 0
           ? clusterStops.reduce((sum, s) => sum + s.longitude, 0) / clusterStops.length
           : hubStops.reduce((sum, s) => sum + s.longitude, 0) / hubStops.length;
-        return { ...cluster, centroidLat, centroidLng };
+        return { ...cluster, centroidLat, centroidLng, assignedHub: hub };
       });
 
       // Assign each cluster to the best-fit available rider (coordinate score + load balance)
-      const riderAssignments = this.assignClustersToRiders(clustersWithCentroid, effectiveRiders);
+      const riderAssignments = this.assignClustersToRiders(
+        clustersWithCentroid,
+        effectiveRiders,
+        existingStopLoad,
+        existingBatchCount,
+      );
 
       // Merge all clusters assigned to the same rider into one batch so we get ≤ N batches per hub
-      const batchGroups = this.groupClustersByRider(clustersWithCentroid, riderAssignments);
-
       let labelOffset = createdBatches.length;
-      for (const [riderId, stopIds] of batchGroups) {
-        // Respect max-stops-per-batch by chunking large rider groups
-        for (let i = 0; i < stopIds.length; i += maxStopsPerBatch) {
-          const chunk = stopIds.slice(i, i + maxStopsPerBatch);
+      for (const cluster of clustersWithCentroid) {
+        const riderId = riderAssignments.get(cluster.label) ?? null;
+
+        // Respect max-stops-per-batch by chunking large clusters
+        for (let i = 0; i < cluster.stop_ids.length; i += maxStopsPerBatch) {
+          const chunk = cluster.stop_ids.slice(i, i + maxStopsPerBatch);
 
           const batch = await this.batches.create({
             batchDate: date,
@@ -682,6 +870,16 @@ export class BatchService {
             ...(riderId ? { assignedRiderId: riderId } : {}),
           });
           createdBatches.push(batch);
+          if (riderId) {
+            existingStopLoad.set(
+              riderId,
+              (existingStopLoad.get(riderId) ?? 0) + chunk.length,
+            );
+            existingBatchCount.set(
+              riderId,
+              (existingBatchCount.get(riderId) ?? 0) + 1,
+            );
+          }
 
           // Parallelize per-stop DB writes — avoids N serial round-trips to Supabase
           await Promise.all(

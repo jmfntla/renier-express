@@ -297,7 +297,9 @@ class _AdminGenerateBatchesFlowScreenState
     final draftBatchIds = draftBatches.map((batch) => batch.id).toSet();
 
     for (final batch in draftBatches) {
-      final suggested = _suggestRider(batch, riders);
+      final suggested =
+          _suggestedFromAssignedRider(batch, riders) ??
+          _suggestRider(batch, riders);
       if (suggested != null) {
         suggestions[batch.id] = suggested;
       }
@@ -460,6 +462,31 @@ class _AdminGenerateBatchesFlowScreenState
 
     final matchPercentage = (best.value * 100).round().clamp(58, 98);
     return _SuggestedRider(rider: best.key, matchPercentage: matchPercentage);
+  }
+
+  _SuggestedRider? _suggestedFromAssignedRider(
+    BatchSummary batch,
+    List<AdminRiderSummary> riders,
+  ) {
+    final assignedRiderId = batch.assignedRiderId;
+    if (assignedRiderId == null || assignedRiderId.isEmpty) {
+      return null;
+    }
+
+    for (final rider in riders) {
+      if (rider.id == assignedRiderId) {
+        final matchPercentage = rider.status == 'available'
+            ? 98
+            : rider.status == 'on_route'
+            ? 92
+            : 88;
+        return _SuggestedRider(
+          rider: rider,
+          matchPercentage: matchPercentage,
+        );
+      }
+    }
+    return null;
   }
 
   double _riderScore(BatchSummary batch, AdminRiderSummary rider) {

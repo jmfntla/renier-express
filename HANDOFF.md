@@ -1,6 +1,6 @@
 # Handoff — Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-05-05 (session 11)
+**Last updated:** 2026-05-04 (session 12)
 **Branch:** `neil`
 **Working directory:** dirty; current local changes are intentional and not committed.
 
@@ -17,6 +17,71 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 - Keep API contracts stable unless a plan item explicitly requires a change.
 - Preserve the in-memory default behavior while extending Supabase-backed paths coherently.
 - Run the verification commands at the bottom of this document after any meaningful change.
+
+---
+
+## Latest Session Changes (Session 12)
+
+### Backend fix: compact rider batches and better south coverage
+**Backend files:**
+- `backend/src/modules/batch/batch.service.ts`
+- `backend/src/modules/batch/batch.service.spec.ts`
+- `backend/src/store/app.store.ts`
+- `backend/scripts/seed-supabase.ts`
+- `backend/scripts/seed-sandbox.ts`
+- `backend/scripts/seed-demo-system.ts`
+
+This session fixed the real root cause behind the bad rider suggestion in
+Review Batches. The problem was not just the displayed rider label. Batch
+generation itself could still create oversized cross-city draft batches in
+two ways:
+
+- if DBSCAN returned only noise, the service collapsed all noise stops into
+  one synthetic cluster
+- after rider scoring, separate geographic clusters assigned to the same rider
+  were merged into one rider batch
+
+Behavior after this change:
+
+- isolated noise stops are no longer combined into one giant batch
+- a noise stop is only merged into an existing cluster when it is genuinely
+  nearby; otherwise it becomes its own single-stop cluster
+- separate clusters stay separate batches even when the same rider is assigned
+  to both
+- south-area inference now explicitly recognizes Cavite / Imus / Bacoor /
+  Dasmarinas as south coverage
+
+Why this matters:
+
+- a Makati-hub review batch should no longer stretch from Quezon City or north
+  Metro all the way to Imus just because the stops were all "noise" or because
+  the same rider was suggested for multiple clusters
+- rider suggestion is now based on compact cluster batches rather than
+  artificially merged city-spanning work
+
+### Regression coverage added
+
+New batch-service tests now verify:
+
+- isolated north / central / south singleton stops generate separate batches
+  instead of one cross-city noise batch
+- two distinct clusters assigned to the same rider still remain two separate
+  batches
+- existing north / central / south rider matching still works
+- overload spillover to a nearby lower-load rider still works
+
+### Ongoing considerations
+
+- The mobile Review Batches screen already uses the backend-assigned rider as
+  the canonical suggestion. No new mobile code was required for this session.
+- If using Supabase mode, rerun `cd backend && npm run seed:supabase` so the
+  seeded South Rider coverage includes Cavite/Imus-area strings as well.
+
+### Verification completed this session
+
+- `cd backend && npm run build`
+- `cd backend && npm test -- --runInBand src/modules/batch/batch.service.spec.ts src/modules/route/route.service.spec.ts`
+- `cd mobile && flutter analyze`
 
 ---
 

@@ -62,6 +62,8 @@ export class AppStore {
     const createdAt = nowIso();
     const adminId = randomUUID();
     const riderId = randomUUID();
+    const riderNorthId = randomUUID();
+    const riderSouthId = randomUUID();
     const memberId = randomUUID();
 
     this.profiles = [
@@ -92,6 +94,32 @@ export class AppStore {
         updatedAt: createdAt,
       },
       {
+        id: riderNorthId,
+        authId: randomUUID(),
+        role: 'rider',
+        fullName: 'North Rider',
+        contactNumber: '09170000004',
+        email: 'rider.north@renierexpress.local',
+        password: 'rider123',
+        registrationStatus: 'approved',
+        isActive: true,
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: riderSouthId,
+        authId: randomUUID(),
+        role: 'rider',
+        fullName: 'South Rider',
+        contactNumber: '09170000009',
+        email: 'rider.south@renierexpress.local',
+        password: 'rider123',
+        registrationStatus: 'approved',
+        isActive: true,
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
         id: memberId,
         authId: randomUUID(),
         role: 'member',
@@ -110,13 +138,62 @@ export class AppStore {
     }
 
     const riderProfileId = randomUUID();
+    const riderNorthProfileId = randomUUID();
+    const riderSouthProfileId = randomUUID();
     this.riderProfiles = [
       {
         id: riderProfileId,
         profileId: riderId,
-        coverageZone: ['Metro Manila South'],
+        coverageZone: [
+          'Metro Manila Central',
+          'Manila',
+          'Quezon City',
+          'Pasig',
+          'Mandaluyong',
+          'San Juan',
+          'Marikina',
+        ],
         isAvailable: true,
         vehiclePlate: 'ABC-1234',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: riderNorthProfileId,
+        profileId: riderNorthId,
+        coverageZone: [
+          'Bulacan',
+          'North Metro Manila',
+          'Caloocan',
+          'Valenzuela',
+          'Malabon',
+          'Navotas',
+        ],
+        isAvailable: true,
+        vehiclePlate: 'NTH-2208',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: riderSouthProfileId,
+        profileId: riderSouthId,
+        coverageZone: [
+          'Metro Manila South',
+          'Makati',
+          'BGC',
+          'Taguig',
+          'Pasay',
+          'Paranaque',
+          'Muntinlupa',
+          'Las Pinas',
+          'Pateros',
+          'Cavite',
+          'Imus',
+          'Bacoor',
+          'Dasmarinas',
+        ],
+        isAvailable: true,
+        vehiclePlate: 'STH-4499',
         createdAt,
         updatedAt: createdAt,
       },

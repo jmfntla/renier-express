@@ -1,4 +1,9 @@
+jest.mock('child_process', () => ({
+  execFileSync: jest.fn(),
+}));
+
 import { Test } from '@nestjs/testing';
+import { execFileSync } from 'child_process';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
@@ -36,6 +41,10 @@ describe('BatchService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(BatchService);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('notifies the rider and sender when a batch is assigned and confirmed', async () => {
@@ -307,5 +316,433 @@ describe('BatchService', () => {
     expect(store.getBatch(batch.id)).toBeUndefined();
     expect(store.getStop(stop.id)?.batchId).toBeUndefined();
     expect(store.getOrder(order.id)?.currentStatus).toBe('confirmed');
+  });
+
+  it('assigns generated north, central, and south clusters to their matching riders', async () => {
+    const mockedExecFileSync = execFileSync as jest.MockedFunction<
+      typeof execFileSync
+    >;
+    mockedExecFileSync.mockImplementation(() => {
+      throw new Error('ModuleNotFoundError: No module named sklearn');
+    });
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    const createOrderAndStop = (
+      referenceCode: string,
+      lat: number,
+      lng: number,
+      assignedHub: 'bulacan' | 'makati',
+    ) => {
+      const order = store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'Zone Test',
+        recipientContact: '09170000100',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-08',
+        preferredDeliveryDate: '2026-05-08',
+        itemDescription: 'Cluster item',
+        assignedHub,
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+      });
+
+      return store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-08',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub,
+        isCompleted: false,
+        isPriority: false,
+      });
+    };
+
+    const northStopA = createOrderAndStop(
+      'RE-20260508-1001',
+      14.72,
+      120.98,
+      'bulacan',
+    );
+    const northStopB = createOrderAndStop(
+      'RE-20260508-1002',
+      14.721,
+      120.982,
+      'bulacan',
+    );
+    const centralStopA = createOrderAndStop(
+      'RE-20260508-1003',
+      14.605,
+      121.03,
+      'makati',
+    );
+    const centralStopB = createOrderAndStop(
+      'RE-20260508-1004',
+      14.607,
+      121.028,
+      'makati',
+    );
+    const southStopA = createOrderAndStop(
+      'RE-20260508-1005',
+      14.535,
+      121.04,
+      'makati',
+    );
+    const southStopB = createOrderAndStop(
+      'RE-20260508-1006',
+      14.533,
+      121.042,
+      'makati',
+    );
+
+    await service.generate({ date: '2026-05-08' });
+
+    const northBatch = store.getBatch(store.getStop(northStopA.id)!.batchId!)!;
+    const centralBatch = store.getBatch(
+      store.getStop(centralStopA.id)!.batchId!,
+    )!;
+    const southBatch = store.getBatch(store.getStop(southStopA.id)!.batchId!)!;
+
+    expect(store.getStop(northStopB.id)!.batchId).toBe(northBatch.id);
+    expect(store.getStop(centralStopB.id)!.batchId).toBe(centralBatch.id);
+    expect(store.getStop(southStopB.id)!.batchId).toBe(southBatch.id);
+    expect(northBatch.assignedRiderId).toBe(northRider.id);
+    expect(centralBatch.assignedRiderId).toBe(centralRider.id);
+    expect(southBatch.assignedRiderId).toBe(southRider.id);
+  });
+
+  it('creates separate batches for isolated stops instead of collapsing all noise into one cross-city batch', async () => {
+    const mockedExecFileSync = execFileSync as jest.MockedFunction<
+      typeof execFileSync
+    >;
+    mockedExecFileSync.mockImplementation(() => {
+      throw new Error('ModuleNotFoundError: No module named sklearn');
+    });
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    const createOrderAndStop = (
+      referenceCode: string,
+      lat: number,
+      lng: number,
+    ) => {
+      const order = store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'Noise Test',
+        recipientContact: '09170000110',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-10',
+        preferredDeliveryDate: '2026-05-10',
+        itemDescription: 'Isolated stop',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+      });
+
+      return store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-10',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+      });
+    };
+
+    const northStop = createOrderAndStop('RE-20260510-3001', 14.72, 121.03);
+    const centralStop = createOrderAndStop('RE-20260510-3002', 14.603, 121.02);
+    const southStop = createOrderAndStop('RE-20260510-3003', 14.406, 120.94);
+
+    await service.generate({ date: '2026-05-10' });
+
+    const northBatch = store.getBatch(store.getStop(northStop.id)!.batchId!)!;
+    const centralBatch = store.getBatch(
+      store.getStop(centralStop.id)!.batchId!,
+    )!;
+    const southBatch = store.getBatch(store.getStop(southStop.id)!.batchId!)!;
+
+    expect(new Set([northBatch.id, centralBatch.id, southBatch.id]).size).toBe(3);
+    expect(northBatch.stopCount).toBe(1);
+    expect(centralBatch.stopCount).toBe(1);
+    expect(southBatch.stopCount).toBe(1);
+    expect(northBatch.assignedRiderId).toBe(northRider.id);
+    expect(centralBatch.assignedRiderId).toBe(centralRider.id);
+    expect(southBatch.assignedRiderId).toBe(southRider.id);
+  });
+
+  it('keeps separate clusters as separate batches even when the same rider is assigned to both', async () => {
+    const mockedExecFileSync = execFileSync as jest.MockedFunction<
+      typeof execFileSync
+    >;
+    mockedExecFileSync.mockImplementation(() => {
+      throw new Error('ModuleNotFoundError: No module named sklearn');
+    });
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    store.getRiderProfile(centralRider.id)!.isAvailable = false;
+    store.getRiderProfile(northRider.id)!.isAvailable = false;
+
+    const createOrderAndStop = (
+      referenceCode: string,
+      lat: number,
+      lng: number,
+    ) => {
+      const order = store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'South Cluster',
+        recipientContact: '09170000111',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-11',
+        preferredDeliveryDate: '2026-05-11',
+        itemDescription: 'South work',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+      });
+
+      return store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-11',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+      });
+    };
+
+    const makatiStopA = createOrderAndStop('RE-20260511-4001', 14.548, 121.041);
+    const makatiStopB = createOrderAndStop('RE-20260511-4002', 14.549, 121.042);
+    const imusStopA = createOrderAndStop('RE-20260511-4003', 14.406, 120.94);
+    const imusStopB = createOrderAndStop('RE-20260511-4004', 14.407, 120.941);
+
+    await service.generate({ date: '2026-05-11' });
+
+    const makatiBatch = store.getBatch(store.getStop(makatiStopA.id)!.batchId!)!;
+    const imusBatch = store.getBatch(store.getStop(imusStopA.id)!.batchId!)!;
+
+    expect(store.getStop(makatiStopB.id)!.batchId).toBe(makatiBatch.id);
+    expect(store.getStop(imusStopB.id)!.batchId).toBe(imusBatch.id);
+    expect(makatiBatch.id).not.toBe(imusBatch.id);
+    expect(makatiBatch.assignedRiderId).toBe(southRider.id);
+    expect(imusBatch.assignedRiderId).toBe(southRider.id);
+    expect(
+      store.listBatches().filter((batch) => batch.batchDate === '2026-05-11'),
+    ).toHaveLength(2);
+  });
+
+  it('spills a new south-adjacent cluster to a lower-load nearby rider when the exact rider is overloaded', async () => {
+    const mockedExecFileSync = execFileSync as jest.MockedFunction<
+      typeof execFileSync
+    >;
+    mockedExecFileSync.mockImplementation(() => {
+      throw new Error('ModuleNotFoundError: No module named sklearn');
+    });
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    const heavyBatch = store.createBatch({
+      batchDate: '2026-05-09',
+      assignedHub: 'makati',
+      assignedRiderId: southRider.id,
+      clusterLabel: 91,
+      isManuallyCreated: false,
+      isConfirmed: true,
+      isRouteOptimized: false,
+      stopCount: 18,
+    });
+
+    for (let index = 0; index < 18; index += 1) {
+      const lat = 14.53 + index * 0.0002;
+      const lng = 121.04 + index * 0.0002;
+      const order = store.createOrder({
+        referenceCode: `RE-20260509-H${String(index).padStart(2, '0')}`,
+        senderId: member.id,
+        recipientName: 'Heavy South',
+        recipientContact: '09170000101',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-09',
+        preferredDeliveryDate: '2026-05-09',
+        itemDescription: 'Heavy load',
+        assignedHub: 'makati',
+        currentStatus: 'assigned',
+        failedAttemptCount: 0,
+      });
+
+      store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-09',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        batchId: heavyBatch.id,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+      });
+    }
+
+    const lightOrderA = store.createOrder({
+      referenceCode: 'RE-20260509-2001',
+      senderId: member.id,
+      recipientName: 'Nearby Relief',
+      recipientContact: '09170000102',
+      pickupAddress: 'Pickup',
+      pickupLatitude: 14.548,
+      pickupLongitude: 121.041,
+      dropoffAddress: 'Dropoff',
+      dropoffLatitude: 14.548,
+      dropoffLongitude: 121.041,
+      preferredPickupDate: '2026-05-09',
+      preferredDeliveryDate: '2026-05-09',
+      itemDescription: 'Needs relief rider',
+      assignedHub: 'makati',
+      currentStatus: 'confirmed',
+      failedAttemptCount: 0,
+    });
+    const lightStopA = store.createStop({
+      orderId: lightOrderA.id,
+      type: 'delivery',
+      scheduledDate: '2026-05-09',
+      address: lightOrderA.dropoffAddress,
+      latitude: lightOrderA.dropoffLatitude,
+      longitude: lightOrderA.dropoffLongitude,
+      contactName: lightOrderA.recipientName,
+      contactNumber: lightOrderA.recipientContact,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    const lightOrderB = store.createOrder({
+      referenceCode: 'RE-20260509-2002',
+      senderId: member.id,
+      recipientName: 'Nearby Relief 2',
+      recipientContact: '09170000103',
+      pickupAddress: 'Pickup',
+      pickupLatitude: 14.549,
+      pickupLongitude: 121.043,
+      dropoffAddress: 'Dropoff',
+      dropoffLatitude: 14.549,
+      dropoffLongitude: 121.043,
+      preferredPickupDate: '2026-05-09',
+      preferredDeliveryDate: '2026-05-09',
+      itemDescription: 'Needs relief rider',
+      assignedHub: 'makati',
+      currentStatus: 'confirmed',
+      failedAttemptCount: 0,
+    });
+    const lightStopB = store.createStop({
+      orderId: lightOrderB.id,
+      type: 'delivery',
+      scheduledDate: '2026-05-09',
+      address: lightOrderB.dropoffAddress,
+      latitude: lightOrderB.dropoffLatitude,
+      longitude: lightOrderB.dropoffLongitude,
+      contactName: lightOrderB.recipientName,
+      contactNumber: lightOrderB.recipientContact,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    await service.generate({ date: '2026-05-09' });
+
+    const reliefBatch = store.getBatch(store.getStop(lightStopA.id)!.batchId!)!;
+    expect(store.getStop(lightStopB.id)!.batchId).toBe(reliefBatch.id);
+    expect(reliefBatch.assignedRiderId).toBe(centralRider.id);
   });
 });
