@@ -25,6 +25,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   final DateTime _selectedDate = philippineToday();
   Timer? _refreshTimer;
   bool _didRegisterRealtimeListeners = false;
+  bool _isGeneratingInviteCode = false;
 
   @override
   void initState() {
@@ -97,9 +98,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
-    if (token == null || token.isEmpty) {
+    if (_isGeneratingInviteCode || token == null || token.isEmpty) {
       return;
     }
+
+    setState(() => _isGeneratingInviteCode = true);
 
     try {
       final result = await ref
@@ -173,6 +176,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           content: Text(error.toString().replaceFirst('Exception: ', '')),
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _isGeneratingInviteCode = false);
+      }
     }
   }
 
@@ -341,10 +348,31 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       const SizedBox(height: 10),
                       SizedBox(
                         width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _generateInviteCode,
-                          icon: const Icon(Icons.person_add_alt_1_rounded),
-                          label: const Text('Generate Invite Code'),
+                        child: OutlinedButton(
+                          onPressed: _isGeneratingInviteCode
+                              ? null
+                              : _generateInviteCode,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_isGeneratingInviteCode) ...[
+                                const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const Text('Generating Invite Code...'),
+                              ] else ...[
+                                const Icon(Icons.person_add_alt_1_rounded),
+                                const SizedBox(width: 8),
+                                const Text('Generate Invite Code'),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                       if (dashboard.pendingMembers.isNotEmpty) ...[
