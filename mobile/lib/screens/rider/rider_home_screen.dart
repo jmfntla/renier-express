@@ -10,6 +10,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class RiderHomeScreen extends ConsumerStatefulWidget {
@@ -141,50 +142,71 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
 
     // Priority 1: DELIVERY stops needing regular advancement (not yet OFD)
-    final nextDelivery = sortedStops.where((stop) =>
-      !stop.isCompleted &&
-      stop.type == 'DELIVERY' &&
-      stop.orderStatus != 'delivered' &&
-      stop.orderStatus != 'failed_attempt' &&
-      stop.orderStatus != 'out_for_delivery'
-    ).firstOrNull;
+    final nextDelivery = sortedStops
+        .where(
+          (stop) =>
+              !stop.isCompleted &&
+              stop.type == 'DELIVERY' &&
+              stop.orderStatus != 'delivered' &&
+              stop.orderStatus != 'failed_attempt' &&
+              stop.orderStatus != 'out_for_delivery',
+        )
+        .firstOrNull;
 
     if (nextDelivery != null) {
-      context.push(
-        '/rider/execute/${nextDelivery.orderId}/${nextDelivery.stopId}',
-        extra: nextDelivery,
-      ).then((_) { if (mounted) _refresh(); });
+      context
+          .push(
+            '/rider/execute/${nextDelivery.orderId}/${nextDelivery.stopId}',
+            extra: nextDelivery,
+          )
+          .then((_) {
+            if (mounted) _refresh();
+          });
       return;
     }
 
     // Priority 2: PICKUP stops
-    final nextPickup = sortedStops.where((stop) =>
-      !stop.isCompleted &&
-      stop.type == 'PICKUP' &&
-      stop.orderStatus != 'delivered' &&
-      stop.orderStatus != 'failed_attempt'
-    ).firstOrNull;
+    final nextPickup = sortedStops
+        .where(
+          (stop) =>
+              !stop.isCompleted &&
+              stop.type == 'PICKUP' &&
+              stop.orderStatus != 'delivered' &&
+              stop.orderStatus != 'failed_attempt',
+        )
+        .firstOrNull;
 
     if (nextPickup != null) {
-      context.push(
-        '/rider/execute/${nextPickup.orderId}/${nextPickup.stopId}',
-        extra: nextPickup,
-      ).then((_) { if (mounted) _refresh(); });
+      context
+          .push(
+            '/rider/execute/${nextPickup.orderId}/${nextPickup.stopId}',
+            extra: nextPickup,
+          )
+          .then((_) {
+            if (mounted) _refresh();
+          });
       return;
     }
 
     // Priority 3: OFD DELIVERY stops ready for POD capture
-    final ofdStop = sortedStops.where((stop) =>
-      !stop.isCompleted &&
-      stop.type == 'DELIVERY' &&
-      stop.orderStatus == 'out_for_delivery'
-    ).firstOrNull;
+    final ofdStop = sortedStops
+        .where(
+          (stop) =>
+              !stop.isCompleted &&
+              stop.type == 'DELIVERY' &&
+              stop.orderStatus == 'out_for_delivery',
+        )
+        .firstOrNull;
 
     if (ofdStop != null) {
-      context.push(
-        '/rider/execute/${ofdStop.orderId}/${ofdStop.stopId}',
-        extra: ofdStop,
-      ).then((_) { if (mounted) _refresh(); });
+      context
+          .push(
+            '/rider/execute/${ofdStop.orderId}/${ofdStop.stopId}',
+            extra: ofdStop,
+          )
+          .then((_) {
+            if (mounted) _refresh();
+          });
       return;
     }
 
@@ -308,7 +330,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     });
 
     final user = ref.watch(sessionProvider);
-    final now = DateTime.now();
+    final now = philippineNow();
 
     return FutureBuilder<List<RouteStop>>(
       future: _routeStopsFuture,
@@ -356,12 +378,12 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(now)}',
+                      'Today: ${formatPhilippineCalendarDate(now, 'EEEE, MMMM d, yyyy')}',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      DateFormat('h:mm a').format(now),
+                      '${formatPhilippineCalendarDate(now, 'h:mm a')} PHT',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: AppColors.textSecondary,
                       ),

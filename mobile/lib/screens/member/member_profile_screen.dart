@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class MemberProfileScreen extends ConsumerStatefulWidget {
@@ -398,11 +398,10 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
   }
 
   String _memberSinceLabel(String? raw) {
-    final parsed = DateTime.tryParse(raw ?? '');
-    if (parsed == null) {
+    if (parsePhilippineDisplayDateTime(raw) == null) {
       return 'Active member account';
     }
-    return 'Member since ${DateFormat('MMMM yyyy').format(parsed.toLocal())}';
+    return 'Member since ${formatPhilippineRaw(raw, 'MMMM yyyy')}';
   }
 }
 

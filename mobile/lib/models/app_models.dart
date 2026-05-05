@@ -684,11 +684,10 @@ class BatchDetail {
   final double? totalDistanceKm;
   final double? estimatedDurationHours;
 
-  String get status =>
-      _batchStatusFromFlags(
-        isConfirmed: isConfirmed,
-        isRouteOptimized: isRouteOptimized,
-      );
+  String get status => _batchStatusFromFlags(
+    isConfirmed: isConfirmed,
+    isRouteOptimized: isRouteOptimized,
+  );
 
   String get displayCode => batchCode ?? id;
 }
@@ -807,11 +806,17 @@ class RouteStop {
     required this.batchId,
     required this.scheduledDate,
     required this.isCompleted,
+    required this.latitude,
+    required this.longitude,
+    this.hub,
+    this.batchCode,
   });
 
   factory RouteStop.fromJson(
     Map<String, dynamic> json, {
     required String batchId,
+    String? hub,
+    String? batchCode,
   }) {
     final isCompleted = json['isCompleted'] as bool? ?? false;
     final orderStatus = json['orderStatus'] as String? ?? '';
@@ -832,6 +837,10 @@ class RouteStop {
       batchId: batchId,
       scheduledDate: json['scheduledDate'] as String? ?? '',
       isCompleted: isCompleted,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      hub: hub,
+      batchCode: batchCode,
     );
   }
 
@@ -847,6 +856,10 @@ class RouteStop {
   final String batchId;
   final String scheduledDate;
   final bool isCompleted;
+  final double latitude;
+  final double longitude;
+  final String? hub;
+  final String? batchCode;
 }
 
 class NotificationItem {
@@ -1254,5 +1267,73 @@ class CreateBookingInput {
           timeWindowPreference,
         ),
     };
+  }
+}
+
+/// A locally-stored address with contact info for quick booking fill-in.
+class SavedAddress {
+  SavedAddress({
+    required this.id,
+    required this.label,
+    required this.personName,
+    required this.contactNumber,
+    required this.address,
+    required this.lat,
+    required this.lng,
+    this.remarks,
+  });
+
+  factory SavedAddress.fromJson(Map<String, dynamic> json) {
+    return SavedAddress(
+      id: json['id'] as String,
+      label: json['label'] as String,
+      personName: json['personName'] as String,
+      contactNumber: json['contactNumber'] as String,
+      address: json['address'] as String,
+      lat: (json['lat'] as num).toDouble(),
+      lng: (json['lng'] as num).toDouble(),
+      remarks: json['remarks'] as String?,
+    );
+  }
+
+  final String id;
+  final String label;
+  final String personName;
+  final String contactNumber;
+  final String address;
+  final double lat;
+  final double lng;
+  final String? remarks;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'label': label,
+    'personName': personName,
+    'contactNumber': contactNumber,
+    'address': address,
+    'lat': lat,
+    'lng': lng,
+    if (remarks != null) 'remarks': remarks,
+  };
+
+  SavedAddress copyWith({
+    String? label,
+    String? personName,
+    String? contactNumber,
+    String? address,
+    double? lat,
+    double? lng,
+    String? remarks,
+  }) {
+    return SavedAddress(
+      id: id,
+      label: label ?? this.label,
+      personName: personName ?? this.personName,
+      contactNumber: contactNumber ?? this.contactNumber,
+      address: address ?? this.address,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      remarks: remarks ?? this.remarks,
+    );
   }
 }

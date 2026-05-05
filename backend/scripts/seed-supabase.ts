@@ -1,5 +1,5 @@
 /**
- * Seed the shared Supabase project with the same admin/rider/member demo users
+ * Seed the shared Supabase project with the same baseline demo users
  * that the in-memory store starts with, so USE_IN_MEMORY_STORE=false is usable
  * out of the box.
  *
@@ -27,6 +27,8 @@ interface SeedUser {
   fullName: string;
   contactNumber: string;
   role: 'admin' | 'rider' | 'member';
+  coverageZone?: string[];
+  vehiclePlate?: string;
 }
 
 const seedUsers: SeedUser[] = [
@@ -43,6 +45,55 @@ const seedUsers: SeedUser[] = [
     fullName: 'Rider User',
     contactNumber: '09170000002',
     role: 'rider',
+    coverageZone: [
+      'Metro Manila Central',
+      'Manila',
+      'Quezon City',
+      'Pasig',
+      'Mandaluyong',
+      'San Juan',
+      'Marikina',
+    ],
+    vehiclePlate: 'ABC-1234',
+  },
+  {
+    email: 'rider.north@renierexpress.local',
+    password: 'rider123',
+    fullName: 'North Rider',
+    contactNumber: '09170000004',
+    role: 'rider',
+    coverageZone: [
+      'Bulacan',
+      'North Metro Manila',
+      'Caloocan',
+      'Valenzuela',
+      'Malabon',
+      'Navotas',
+    ],
+    vehiclePlate: 'NTH-2208',
+  },
+  {
+    email: 'rider.south@renierexpress.local',
+    password: 'rider123',
+    fullName: 'South Rider',
+    contactNumber: '09170000009',
+    role: 'rider',
+    coverageZone: [
+      'Metro Manila South',
+      'Makati',
+      'BGC',
+      'Taguig',
+      'Pasay',
+      'Paranaque',
+      'Muntinlupa',
+      'Las Pinas',
+      'Pateros',
+      'Cavite',
+      'Imus',
+      'Bacoor',
+      'Dasmarinas',
+    ],
+    vehiclePlate: 'STH-4499',
   },
   {
     email: 'member@renierexpress.local',
@@ -106,7 +157,7 @@ async function main() {
       console.log(`[profile] updated ${seed.email}`);
 
       if (seed.role === 'rider') {
-        await ensureRiderProfile(client, existing.id);
+        await ensureRiderProfile(client, existing.id, seed);
       }
     } else {
       const { data: inserted, error: insertErr } = await client
@@ -118,7 +169,7 @@ async function main() {
       console.log(`[profile] inserted ${seed.email}`);
 
       if (seed.role === 'rider') {
-        await ensureRiderProfile(client, inserted.id);
+        await ensureRiderProfile(client, inserted.id, seed);
       }
     }
   }
@@ -126,19 +177,34 @@ async function main() {
   console.log('Done.');
 }
 
-async function ensureRiderProfile(client: SupabaseClient, profileId: string) {
+async function ensureRiderProfile(
+  client: SupabaseClient,
+  profileId: string,
+  seed: SeedUser,
+) {
   const { data: existing } = await client
     .from('rider_profiles')
     .select('id')
     .eq('profile_id', profileId)
     .maybeSingle();
-  if (existing) return;
+  if (existing) {
+    const { error } = await client
+      .from('rider_profiles')
+      .update({
+        coverage_zone: seed.coverageZone ?? [],
+        is_available: true,
+        vehicle_plate: seed.vehiclePlate ?? 'ABC-1234',
+      })
+      .eq('id', existing.id);
+    if (error) throw error;
+    return;
+  }
 
   const { error } = await client.from('rider_profiles').insert({
     profile_id: profileId,
-    coverage_zone: ['Metro Manila South'],
+    coverage_zone: seed.coverageZone ?? [],
     is_available: true,
-    vehicle_plate: 'ABC-1234',
+    vehicle_plate: seed.vehiclePlate ?? 'ABC-1234',
   });
   if (error) throw error;
   console.log('[rider_profile] inserted');

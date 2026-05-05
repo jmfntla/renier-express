@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class RiderEarningsScreen extends ConsumerStatefulWidget {
@@ -226,10 +227,6 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
   }
 
   String _formatDate(String value) {
-    final date = DateTime.tryParse(value);
-    if (date == null) {
-      return value;
-    }
-    return DateFormat('EEE, MMM d').format(date);
+    return formatPhilippineRaw(value, 'EEE, MMM d');
   }
 }

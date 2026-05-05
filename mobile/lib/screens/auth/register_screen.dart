@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,7 +12,9 @@ import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.initialInviteCode});
+
+  final String? initialInviteCode;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -19,6 +22,7 @@ class RegisterScreen extends ConsumerStatefulWidget {
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _inviteCodeController = TextEditingController();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _contactController = TextEditingController();
@@ -33,7 +37,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   XFile? _dcphIdPhoto;
 
   @override
+  void initState() {
+    super.initState();
+    _inviteCodeController.text = widget.initialInviteCode?.trim() ?? '';
+  }
+
+  @override
   void dispose() {
+    _inviteCodeController.dispose();
     _nameController.dispose();
     _emailController.dispose();
     _contactController.dispose();
@@ -85,6 +96,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       await ref
           .read(sessionProvider.notifier)
           .register(
+            inviteCode: _inviteCodeController.text.trim(),
             fullName: _nameController.text.trim(),
             email: _emailController.text.trim(),
             contactNumber: _contactController.text.trim(),
@@ -120,12 +132,49 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              'Join the trusted delivery service for DCPH collectors.',
+              'Join the trusted delivery service for DCPH collectors. Use an admin invite code for instant approval, or register normally for manual review.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
+            _LabeledField(
+              label: 'Invite Code (Optional)',
+              child: TestKeys.semantics(
+                TestKeys.registerInviteCode,
+                TextFormField(
+                  key: TestKeys.registerInviteCode,
+                  controller: _inviteCodeController,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textCapitalization: TextCapitalization.none,
+                  onChanged: (_) => setState(() {}),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  validator: (value) {
+                    final trimmed = value?.trim() ?? '';
+                    if (trimmed.isEmpty) {
+                      return null;
+                    }
+                    if (trimmed.length != 10) {
+                      return 'Enter the full 10-character invite code';
+                    }
+                    if (!RegExp(r'[A-Z]').hasMatch(trimmed) ||
+                        !RegExp(r'[a-z]').hasMatch(trimmed) ||
+                        !RegExp(r'\d').hasMatch(trimmed)) {
+                      return 'Invite code must include uppercase, lowercase, and a number';
+                    }
+                    return null;
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'Ab3dE6fGh1',
+                    helperText: 'Case-sensitive. Leave blank for normal pending approval.',
+                  ),
+                ),
+              ),
+            ),
             _LabeledField(
               label: 'Full Name',
               child: TestKeys.semantics(
@@ -248,7 +297,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                'DCPH membership verification is required before booking goes live.',
+                _inviteCodeController.text.trim().isEmpty
+                    ? 'DCPH membership verification is required before booking goes live.'
+                    : 'Invite code registrations are auto-approved after successful verification. Codes expire after 20 minutes and can only be used once.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),

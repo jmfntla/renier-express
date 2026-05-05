@@ -7,9 +7,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { randomBytes, randomUUID } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 import { AppStore } from '../../store/app.store';
-import { Profile } from '../../store/types';
+import { InviteLink, Profile } from '../../store/types';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { InviteLinkRepository } from '../../repositories/invite-link.repository';
 import { SupabaseService } from '../../supabase/supabase.service';
@@ -33,10 +33,28 @@ export interface RegisterResult extends LoginResult {
   nextStep: 'pending_approval' | 'login';
 }
 
+export interface InviteValidationResult {
+  code: string;
+  valid: boolean;
+  expiresAt?: string;
+  usedAt?: string;
+  reason?: 'invalid' | 'used' | 'expired' | 'valid';
+  message: string;
+}
+
+export interface InviteCodeResult extends InviteLink {
+  code: string;
+  expiresInMinutes: number;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly mode: PersistenceMode;
+  private static readonly inviteCodeLength = 10;
+  private static readonly inviteCodeTtlMinutes = 20;
+  private static readonly inviteAlphabet =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
   constructor(
     private readonly store: AppStore,
@@ -50,6 +68,28 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto): Promise<RegisterResult> {
+    const inviteCode = dto.inviteCode?.trim();
+    if (inviteCode) {
+      return this.registerWithInvite(inviteCode, dto);
+    }
+    return this.registerPending(dto);
+  }
+
+  private async registerPending(dto: RegisterDto): Promise<RegisterResult> {
+    const { profile, session } = await this.createProfileAndSession(dto, {
+      registrationStatus: 'pending',
+    });
+    await this.notifyAdminOfPendingRegistration(profile);
+    return { ...session, profile, nextStep: 'pending_approval' };
+  }
+
+  private async createProfileAndSession(
+    dto: RegisterDto,
+    options: {
+      registrationStatus: 'pending' | 'approved';
+      inviteLinkId?: string;
+    },
+  ): Promise<{ profile: Profile; session: LoginResult }> {
     const existing = await this.profiles.getByEmail(dto.email);
     if (existing) {
       throw new BadRequestException('Email is already registered');
@@ -69,8 +109,9 @@ export class AuthService {
         contactNumber: dto.contactNumber,
         email: dto.email,
         password: this.mode === 'memory' ? dto.password : undefined,
-        registrationStatus: 'pending',
+        registrationStatus: options.registrationStatus,
         dcphIdPhotoPath: dto.dcphIdPhotoPath ?? dto.dcphIdPhotoUrl,
+        inviteLinkId: options.inviteLinkId,
         isActive: true,
       });
     } catch (error) {
@@ -78,34 +119,28 @@ export class AuthService {
       throw error;
     }
 
-    await this.notifyAdminOfPendingRegistration(profile);
     const session = await this.createRegistrationSession(profile, dto);
-    return { ...session, nextStep: 'pending_approval' };
+    return { profile, session };
   }
 
   async registerWithInvite(
     token: string,
     dto: RegisterDto,
   ): Promise<RegisterResult> {
-    const invite = await this.invites.findByToken(token);
-    if (!invite) {
-      throw new BadRequestException('Invite token is invalid');
-    }
-    if (invite.usedAt) {
-      throw new BadRequestException('Invite token has already been used');
-    }
-    if (new Date(invite.expiresAt) < new Date()) {
-      throw new BadRequestException('Invite token has expired');
-    }
+    const invite = await this.requireUsableInvite(token);
+    const { profile, session } = await this.createProfileAndSession(
+      {
+        ...dto,
+        inviteCode: undefined,
+      },
+      {
+        registrationStatus: 'approved',
+        inviteLinkId: invite.id,
+      },
+    );
+    await this.invites.markUsed(invite.id, profile.id);
 
-    const result = await this.register(dto);
-    const approved = await this.profiles.update(result.profile.id, {
-      registrationStatus: 'approved',
-      inviteLinkId: invite.id,
-    });
-    await this.invites.markUsed(invite.id, approved.id);
-
-    return { ...result, profile: approved, nextStep: 'login' };
+    return { ...session, profile, nextStep: 'login' };
   }
 
   async login(dto: LoginDto): Promise<LoginResult> {
@@ -115,10 +150,64 @@ export class AuthService {
     return this.loginMemory(dto);
   }
 
-  createInvite(createdBy: string) {
-    const token = randomBytes(12).toString('hex');
-    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
-    return this.invites.create({ createdBy, token, expiresAt });
+  async createInvite(createdBy: string): Promise<InviteCodeResult> {
+    const token = await this.generateUniqueInviteCode();
+    const expiresAt = new Date(
+      Date.now() + AuthService.inviteCodeTtlMinutes * 60 * 1000,
+    ).toISOString();
+    const invite = await this.invites.create({ createdBy, token, expiresAt });
+    return this.enrichInvite(invite);
+  }
+
+  async validateInvite(token: string): Promise<InviteValidationResult> {
+    const normalized = token.trim();
+    if (!normalized) {
+      return {
+        code: normalized,
+        valid: false,
+        reason: 'invalid',
+        message: 'Invite code is invalid',
+      };
+    }
+
+    const invite = await this.invites.findByToken(normalized);
+    if (!invite) {
+      return {
+        code: normalized,
+        valid: false,
+        reason: 'invalid',
+        message: 'Invite code is invalid',
+      };
+    }
+
+    if (invite.usedAt) {
+      return {
+        code: normalized,
+        valid: false,
+        expiresAt: invite.expiresAt,
+        usedAt: invite.usedAt,
+        reason: 'used',
+        message: 'Invite code has already been used',
+      };
+    }
+
+    if (new Date(invite.expiresAt) < new Date()) {
+      return {
+        code: normalized,
+        valid: false,
+        expiresAt: invite.expiresAt,
+        reason: 'expired',
+        message: 'Invite code has expired',
+      };
+    }
+
+    return {
+      code: normalized,
+      valid: true,
+      expiresAt: invite.expiresAt,
+      reason: 'valid',
+      message: 'Invite code is valid',
+    };
   }
 
   private loginMemory(dto: LoginDto): Promise<LoginResult> {
@@ -288,6 +377,65 @@ export class AuthService {
           error instanceof Error ? error.message : String(error)
         }`,
       );
+    }
+  }
+
+  private async requireUsableInvite(token: string): Promise<InviteLink> {
+    const normalized = token.trim();
+    const invite = await this.invites.findByToken(normalized);
+    if (!invite) {
+      throw new BadRequestException('Invite code is invalid');
+    }
+    if (invite.usedAt) {
+      throw new BadRequestException('Invite code has already been used');
+    }
+    if (new Date(invite.expiresAt) < new Date()) {
+      throw new BadRequestException('Invite code has expired');
+    }
+    return invite;
+  }
+
+  private enrichInvite(invite: InviteLink): InviteCodeResult {
+    return {
+      ...invite,
+      code: invite.token,
+      expiresInMinutes: AuthService.inviteCodeTtlMinutes,
+    };
+  }
+
+  private async generateUniqueInviteCode(): Promise<string> {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const code = this.randomInviteCode();
+      const existing = await this.invites.findByToken(code);
+      if (!existing) {
+        return code;
+      }
+    }
+
+    throw new InternalServerErrorException(
+      'Could not generate a unique invite code',
+    );
+  }
+
+  private randomInviteCode(): string {
+    while (true) {
+      let code = '';
+      for (
+        let index = 0;
+        index < AuthService.inviteCodeLength;
+        index += 1
+      ) {
+        const charIndex = randomInt(AuthService.inviteAlphabet.length);
+        code += AuthService.inviteAlphabet[charIndex];
+      }
+
+      if (
+        /[A-Z]/.test(code) &&
+        /[a-z]/.test(code) &&
+        /\d/.test(code)
+      ) {
+        return code;
+      }
     }
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../models/app_models.dart';
+import '../utils/philippine_time.dart';
 import 'api_client.dart';
 
 class BackendRepository {
@@ -25,8 +26,8 @@ class BackendRepository {
   }
 
   Future<void> preloadAdminPrimaryData(String accessToken) async {
-    final today = _dateKey(DateTime.now());
-    final tomorrow = _dateKey(DateTime.now().add(const Duration(days: 1)));
+    final today = _dateKey(philippineToday());
+    final tomorrow = _dateKey(addPhilippineDays(philippineToday(), 1));
 
     await Future.wait([
       _swallowErrors(pendingMembers(accessToken)),
@@ -71,6 +72,7 @@ class BackendRepository {
     required String contactNumber,
     required String password,
     String? dcphIdPhotoPath,
+    String? inviteCode,
   }) async {
     final response =
         await _apiClient.post(
@@ -82,6 +84,8 @@ class BackendRepository {
                 'password': password,
                 if (dcphIdPhotoPath != null && dcphIdPhotoPath.isNotEmpty)
                   'dcphIdPhotoPath': dcphIdPhotoPath,
+                if (inviteCode != null && inviteCode.trim().isNotEmpty)
+                  'inviteCode': inviteCode.trim(),
               },
             )
             as Map<String, dynamic>;
@@ -94,12 +98,16 @@ class BackendRepository {
     );
   }
 
-  Future<Map<String, dynamic>> generateInviteLink(String accessToken) async {
+  Future<Map<String, dynamic>> generateInviteCode(String accessToken) async {
     final response =
-        await _apiClient.post('/admin/invites', accessToken: accessToken)
+        await _apiClient.post('/admin/invite-codes', accessToken: accessToken)
             as Map<String, dynamic>;
 
     return response;
+  }
+
+  Future<Map<String, dynamic>> generateInviteLink(String accessToken) async {
+    return generateInviteCode(accessToken);
   }
 
   Future<void> requestPasswordReset(String email) async {
@@ -475,10 +483,7 @@ class BackendRepository {
     await _apiClient.post(
       '/admin/batches/merge',
       accessToken: accessToken,
-      data: {
-        'sourceBatchId': sourceBatchId,
-        'targetBatchId': targetBatchId,
-      },
+      data: {'sourceBatchId': sourceBatchId, 'targetBatchId': targetBatchId},
     );
     _invalidatePrefixes(_adminBatchPrefixes);
   }
@@ -553,12 +558,16 @@ class BackendRepository {
         final routeStops = <RouteStop>[];
         for (final batch in response.cast<Map<String, dynamic>>()) {
           final batchId = batch['id'] as String? ?? '';
+          final hub = batch['assignedHub'] as String?;
+          final batchCode = batch['batchCode'] as String?;
           final stops = batch['stops'] as List<dynamic>? ?? const [];
           routeStops.addAll(
             stops.map(
               (item) => RouteStop.fromJson(
                 item as Map<String, dynamic>,
                 batchId: batchId,
+                hub: hub,
+                batchCode: batchCode,
               ),
             ),
           );
@@ -906,7 +915,7 @@ class BackendRepository {
     }
   }
 
-  String _dateKey(DateTime date) => date.toIso8601String().split('T').first;
+  String _dateKey(DateTime date) => philippineDateKey(date);
 
   static const List<String> _bookingDataPrefixes = [
     'member.bookings',

@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+const Duration _philippineOffset = Duration(hours: 8);
+
+DateTime _toPhilippineWallClock(DateTime instant) {
+  final utc = instant.isUtc ? instant : instant.toUtc();
+  final shifted = utc.add(_philippineOffset);
+  return DateTime(
+    shifted.year,
+    shifted.month,
+    shifted.day,
+    shifted.hour,
+    shifted.minute,
+    shifted.second,
+    shifted.millisecond,
+    shifted.microsecond,
+  );
+}
+
+DateTime philippineNow() => _toPhilippineWallClock(DateTime.now());
+
+DateTime philippineToday() {
+  final now = philippineNow();
+  return DateTime(now.year, now.month, now.day);
+}
+
+DateTime addPhilippineDays(DateTime date, int days) {
+  return DateTime(date.year, date.month, date.day + days);
+}
+
+String philippineDateKey(DateTime date) {
+  return DateFormat('yyyy-MM-dd').format(date);
+}
+
+DateTime? parsePhilippineDisplayDateTime(String? raw) {
+  if (raw == null) {
+    return null;
+  }
+  final normalized = raw.trim();
+  if (normalized.isEmpty) {
+    return null;
+  }
+
+  final parsed = DateTime.tryParse(normalized);
+  if (parsed == null) {
+    return null;
+  }
+
+  if (!normalized.contains('T')) {
+    return DateTime(parsed.year, parsed.month, parsed.day);
+  }
+  return _toPhilippineWallClock(parsed);
+}
+
+String formatPhilippineRaw(String? raw, String pattern, {String? fallback}) {
+  final parsed = parsePhilippineDisplayDateTime(raw);
+  if (parsed == null) {
+    return fallback ?? (raw ?? '');
+  }
+  return DateFormat(pattern).format(parsed);
+}
+
+String formatPhilippineDateTime(DateTime instant, String pattern) {
+  return DateFormat(pattern).format(_toPhilippineWallClock(instant));
+}
+
+String formatPhilippineCalendarDate(DateTime date, String pattern) {
+  return DateFormat(pattern).format(date);
+}
+
+bool isSamePhilippineDay(DateTime instant, DateTime otherInstant) {
+  final left = _toPhilippineWallClock(instant);
+  final right = _toPhilippineWallClock(otherInstant);
+  return left.year == right.year &&
+      left.month == right.month &&
+      left.day == right.day;
+}
+
+DateTime philippineDateOnly(DateTime instant) {
+  final value = _toPhilippineWallClock(instant);
+  return DateUtils.dateOnly(value);
+}

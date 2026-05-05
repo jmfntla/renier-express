@@ -8,13 +8,13 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hand_signature/signature.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/runtime_env.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class DeliveryPodScreen extends ConsumerStatefulWidget {
@@ -847,7 +847,10 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           _MetadataRow(
             icon: Icons.schedule_rounded,
             label: 'Timestamp',
-            value: DateFormat('MMM d, yyyy \'at\' h:mm a').format(_capturedAt),
+            value: formatPhilippineDateTime(
+              _capturedAt,
+              'MMM d, yyyy \'at\' h:mm a',
+            ),
           ),
           const SizedBox(height: 10),
           _MetadataRow(

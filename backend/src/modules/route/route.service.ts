@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { execFileSync } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
@@ -13,6 +9,7 @@ import { RiderProfileRepository } from '../../repositories/rider-profile.reposit
 import { StopRepository } from '../../repositories/stop.repository';
 import { Profile, Stop } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
+import { philippineDateKey } from '../../common/utils/philippine-time';
 
 interface RouteCandidateStop {
   id: string;
@@ -20,6 +17,7 @@ interface RouteCandidateStop {
   type: Stop['type'];
   latitude: number;
   longitude: number;
+  timeWindow?: 'morning' | 'afternoon' | 'evening';
 }
 
 interface RoutePlan {
@@ -36,6 +34,17 @@ interface RoutePrecedencePair {
 @Injectable()
 export class RouteService {
   private readonly logger = new Logger(RouteService.name);
+
+  private static batchCodeFor(batch: {
+    batchDate: string;
+    assignedHub: string;
+    clusterLabel: number;
+  }): string {
+    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
+    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
+    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
+    return `RE-${datePart}-${hubPart}-${seqPart}`;
+  }
 
   constructor(
     private readonly batches: BatchRepository,
@@ -62,55 +71,161 @@ export class RouteService {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  private static timeWindowRank(tw?: string): number {
+    switch (tw) {
+      case 'morning':
+        return 0;
+      case 'afternoon':
+        return 1;
+      case 'evening':
+        return 2;
+      default:
+        return 1;
+    }
+  }
+
   private buildFallbackOptimization(
     stops: RouteCandidateStop[],
     depot: { latitude: number; longitude: number },
   ) {
-    const remaining = [...stops];
-    const orderedStopIds: string[] = [];
+    if (stops.length === 0) {
+      return {
+        ordered_stop_ids: [] as string[],
+        total_distance_km: 0,
+        estimated_duration_hours: 0,
+      };
+    }
+
+    const precedenceMap = new Map<string, string>();
+    for (const stop of stops) {
+      if (stop.type === 'delivery') {
+        const pickup = stops.find(
+          (s) => s.orderId === stop.orderId && s.type === 'pickup',
+        );
+        if (pickup) {
+          precedenceMap.set(stop.id, pickup.id);
+        }
+      }
+    }
+
+    const windowGroups: RouteCandidateStop[][] = [[], [], []];
+    for (const stop of stops) {
+      windowGroups[RouteService.timeWindowRank(stop.timeWindow)].push(stop);
+    }
+
+    const route: RouteCandidateStop[] = [];
     let currentLat = depot.latitude;
     let currentLng = depot.longitude;
 
-    while (remaining.length > 0) {
-      let closestIndex = -1;
-      let closestDistance = Number.POSITIVE_INFINITY;
+    for (const group of windowGroups) {
+      const remaining = [...group];
+      while (remaining.length > 0) {
+        let closestIndex = -1;
+        let closestDistance = Number.POSITIVE_INFINITY;
 
-      for (let index = 0; index < remaining.length; index += 1) {
-        const stop = remaining[index];
-        const pickupStillPending =
-          stop.type === 'delivery' &&
-          remaining.some(
-            (candidate) =>
-              candidate.orderId === stop.orderId && candidate.type === 'pickup',
+        for (let index = 0; index < remaining.length; index += 1) {
+          const stop = remaining[index];
+          const requiredPickupId = precedenceMap.get(stop.id);
+          if (
+            requiredPickupId &&
+            !route.some((r) => r.id === requiredPickupId) &&
+            remaining.some((c) => c.id === requiredPickupId)
+          ) {
+            continue;
+          }
+
+          const distance = this.haversineKm(
+            currentLat,
+            currentLng,
+            stop.latitude,
+            stop.longitude,
           );
-        if (pickupStillPending) {
-          continue;
+          if (distance < closestDistance) {
+            closestDistance = distance;
+            closestIndex = index;
+          }
         }
 
-        const distance = this.haversineKm(
-          currentLat,
-          currentLng,
-          stop.latitude,
-          stop.longitude,
+        if (closestIndex === -1) {
+          closestIndex = 0;
+        }
+
+        const nextStop = remaining.splice(closestIndex, 1)[0];
+        route.push(nextStop);
+        currentLat = nextStop.latitude;
+        currentLng = nextStop.longitude;
+      }
+    }
+
+    const respectsPrecedence = (order: RouteCandidateStop[]): boolean => {
+      const visited = new Set<string>();
+      for (const stop of order) {
+        const requiredPickupId = precedenceMap.get(stop.id);
+        if (requiredPickupId && !visited.has(requiredPickupId)) {
+          return false;
+        }
+        visited.add(stop.id);
+      }
+      return true;
+    };
+
+    const respectsTimeOrder = (order: RouteCandidateStop[]): boolean => {
+      let maxRank = -1;
+      for (const stop of order) {
+        const rank = RouteService.timeWindowRank(stop.timeWindow);
+        if (rank < maxRank) {
+          return false;
+        }
+        maxRank = rank;
+      }
+      return true;
+    };
+
+    const routeDistance = (order: RouteCandidateStop[]): number => {
+      let total = this.haversineKm(
+        depot.latitude,
+        depot.longitude,
+        order[0].latitude,
+        order[0].longitude,
+      );
+      for (let i = 1; i < order.length; i += 1) {
+        total += this.haversineKm(
+          order[i - 1].latitude,
+          order[i - 1].longitude,
+          order[i].latitude,
+          order[i].longitude,
         );
-        if (distance < closestDistance) {
-          closestDistance = distance;
-          closestIndex = index;
+      }
+      return total;
+    };
+
+    let improved = true;
+    let iterations = 0;
+    const maxIterations = stops.length * stops.length;
+    while (improved && iterations < maxIterations) {
+      improved = false;
+      iterations += 1;
+      for (let i = 0; i < route.length - 1; i += 1) {
+        for (let j = i + 1; j < route.length; j += 1) {
+          const candidate = [...route];
+          const segment = candidate.splice(i, j - i + 1);
+          segment.reverse();
+          candidate.splice(i, 0, ...segment);
+
+          if (!respectsPrecedence(candidate) || !respectsTimeOrder(candidate)) {
+            continue;
+          }
+
+          if (routeDistance(candidate) < routeDistance(route)) {
+            route.splice(0, route.length, ...candidate);
+            improved = true;
+          }
         }
       }
-
-      if (closestIndex == -1) {
-        closestIndex = 0;
-      }
-
-      const nextStop = remaining.splice(closestIndex, 1)[0];
-      orderedStopIds.push(nextStop.id);
-      currentLat = nextStop.latitude;
-      currentLng = nextStop.longitude;
     }
 
     return {
-      ordered_stop_ids: orderedStopIds,
+      ordered_stop_ids: route.map((s) => s.id),
       total_distance_km: 0,
       estimated_duration_hours: 0,
     };
@@ -231,7 +346,8 @@ export class RouteService {
       currentLng = stop.longitude;
     }
 
-    const estimatedDurationHours = totalDistanceKm / 20 + orderedStopIds.length * 0.08;
+    const estimatedDurationHours =
+      totalDistanceKm / 20 + orderedStopIds.length * 0.08;
 
     return {
       totalDistanceKm: Number(totalDistanceKm.toFixed(2)),
@@ -239,7 +355,16 @@ export class RouteService {
     };
   }
 
-  private async buildRoutePlan(batchIdOrBatch: string | { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string }): Promise<{
+  private async buildRoutePlan(
+    batchIdOrBatch:
+      | string
+      | {
+          id: string;
+          assignedHub: string;
+          assignedRiderId?: string;
+          batchDate: string;
+        },
+  ): Promise<{
     batchDate: string;
     assignedRiderId?: string;
     orderedStopIds: string[];
@@ -247,7 +372,12 @@ export class RouteService {
     estimatedDurationHours: number;
     orderIds: string[];
   }> {
-    let batch: { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string };
+    let batch: {
+      id: string;
+      assignedHub: string;
+      assignedRiderId?: string;
+      batchDate: string;
+    };
     if (typeof batchIdOrBatch === 'string') {
       const found = await this.batches.getById(batchIdOrBatch);
       if (!found) {
@@ -268,6 +398,7 @@ export class RouteService {
       type: stop.type,
       latitude: stop.latitude,
       longitude: stop.longitude,
+      timeWindow: stop.timeWindowPreference as RouteCandidateStop['timeWindow'],
     }));
     const precedencePairs = this.buildPrecedencePairs(routeStops);
     const inputPath = join(tmpdir(), `renier-route-${Date.now()}.json`);
@@ -280,6 +411,7 @@ export class RouteService {
           id: stop.id,
           lat: stop.latitude,
           lng: stop.longitude,
+          time_window: stop.timeWindow ?? null,
         })),
         precedence_pairs: precedencePairs,
       }),
@@ -320,7 +452,9 @@ export class RouteService {
       }
     }
 
-    const stopById = new Map(routeStops.map((stop) => [stop.id, stop] as const));
+    const stopById = new Map(
+      routeStops.map((stop) => [stop.id, stop] as const),
+    );
     const normalizedOrder = this.normalizeOrderedStopIds(
       rawOutput.ordered_stop_ids,
       routeStops.map((stop) => stop.id),
@@ -345,7 +479,16 @@ export class RouteService {
     };
   }
 
-  async seedDraftRoute(batchIdOrBatch: string | { id: string; assignedHub: string; assignedRiderId?: string; batchDate: string }): Promise<RoutePlan> {
+  async seedDraftRoute(
+    batchIdOrBatch:
+      | string
+      | {
+          id: string;
+          assignedHub: string;
+          assignedRiderId?: string;
+          batchDate: string;
+        },
+  ): Promise<RoutePlan> {
     const plan = await this.buildRoutePlan(batchIdOrBatch);
 
     for (let index = 0; index < plan.orderedStopIds.length; index += 1) {
@@ -419,9 +562,10 @@ export class RouteService {
     }
 
     const override = process.env['DEV_DATE_OVERRIDE']?.trim();
-    const today = (override && /^\d{4}-\d{2}-\d{2}$/.test(override))
-      ? override
-      : new Date().toISOString().slice(0, 10);
+    const today =
+      override && /^\d{4}-\d{2}-\d{2}$/.test(override)
+        ? override
+        : philippineDateKey();
     const batches = await this.batches.listForRider(rider.id, today);
     const allStops = await this.stops.list();
     const allOrders = await this.orders.list();
@@ -429,6 +573,7 @@ export class RouteService {
 
     return batches.map((batch) => ({
       ...batch,
+      batchCode: RouteService.batchCodeFor(batch),
       stops: allStops
         .filter((stop) => stop.batchId === batch.id)
         .sort(

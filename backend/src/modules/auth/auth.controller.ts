@@ -22,14 +22,20 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('auth/register')
-  @ApiOperation({ summary: 'Register a new member account' })
+  @ApiOperation({
+    summary:
+      'Register a new member account. Optional inviteCode enables immediate approval.',
+  })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Post('auth/register/invite/:token')
-  @ApiOperation({ summary: 'Register using an invite token' })
-  @ApiParam({ name: 'token', example: 'inv_abc123def456' })
+  @ApiOperation({
+    summary:
+      'Legacy alias: register using an invite code/token passed in the URL',
+  })
+  @ApiParam({ name: 'token', example: 'Ab3dE6fGh1' })
   registerWithInvite(@Param('token') token: string, @Body() dto: RegisterDto) {
     return this.authService.registerWithInvite(token, dto);
   }
@@ -50,16 +56,31 @@ export class AuthController {
 
   @UseGuards(AuthGuard, RolesGuard)
   @Roles('admin')
+  @Post('admin/invite-codes')
+  @ApiOperation({ summary: 'Create a one-time invite code (admin only)' })
+  createInviteCode(@Req() request: { user: Profile }) {
+    return this.authService.createInvite(request.user.id);
+  }
+
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('admin')
   @Post('admin/invites')
-  @ApiOperation({ summary: 'Create an invite token (admin only)' })
+  @ApiOperation({ summary: 'Legacy alias: create a one-time invite code' })
   createInvite(@Req() request: { user: Profile }) {
     return this.authService.createInvite(request.user.id);
   }
 
+  @Get('invite-codes/:token')
+  @ApiOperation({ summary: 'Validate an invite code' })
+  @ApiParam({ name: 'token', example: 'Ab3dE6fGh1' })
+  validateInviteCode(@Param('token') token: string) {
+    return this.authService.validateInvite(token);
+  }
+
   @Get('invites/:token')
-  @ApiOperation({ summary: 'Validate an invite token' })
-  @ApiParam({ name: 'token', example: 'inv_abc123def456' })
+  @ApiOperation({ summary: 'Legacy alias: validate an invite code/token' })
+  @ApiParam({ name: 'token', example: 'Ab3dE6fGh1' })
   validateInvite(@Param('token') token: string) {
-    return { token, valid: true };
+    return this.authService.validateInvite(token);
   }
 }

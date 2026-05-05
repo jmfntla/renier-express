@@ -6,6 +6,10 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
+import {
+  addDaysToDateKey,
+  philippineDateKey,
+} from '../../common/utils/philippine-time';
 
 @Injectable()
 export class AnalyticsService {
@@ -29,38 +33,38 @@ export class AnalyticsService {
       trainingDataCount,
       historyByOrder,
     ] = await Promise.all([
-        this.orders.list(),
-        this.stops.list(),
-        this.batches.list(),
-        this.riderProfiles.list(),
-        this.profiles.list(),
-        this.trainingData.count(),
-        this.orders.list().then(async (items) =>
-          Promise.all(
-            items.map(async (order) => ({
-              order,
-              history: await this.history.listForOrder(order.id),
-            })),
-          ),
+      this.orders.list(),
+      this.stops.list(),
+      this.batches.list(),
+      this.riderProfiles.list(),
+      this.profiles.list(),
+      this.trainingData.count(),
+      this.orders.list().then(async (items) =>
+        Promise.all(
+          items.map(async (order) => ({
+            order,
+            history: await this.history.listForOrder(order.id),
+          })),
         ),
-      ]);
-    const today = new Date().toISOString().slice(0, 10);
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-    const sevenDaysAgoKey = sevenDaysAgo.toISOString().slice(0, 10);
-    const weeklyDates = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date();
-      date.setDate(date.getDate() - (6 - index));
-      return date.toISOString().slice(0, 10);
-    });
+      ),
+    ]);
+    const today = philippineDateKey();
+    const sevenDaysAgoKey = addDaysToDateKey(today, -6);
+    const weeklyDates = Array.from({ length: 7 }, (_, index) =>
+      addDaysToDateKey(today, index - 6),
+    );
 
     const deliveryStopByOrderId = new Map(
       stops
         .filter((stop) => stop.type === 'delivery')
         .map((stop) => [stop.orderId, stop] as const),
     );
-    const batchById = new Map(batches.map((batch) => [batch.id, batch] as const));
-    const riderById = new Map(allRiders.map((rider) => [rider.id, rider] as const));
+    const batchById = new Map(
+      batches.map((batch) => [batch.id, batch] as const),
+    );
+    const riderById = new Map(
+      allRiders.map((rider) => [rider.id, rider] as const),
+    );
     const profileById = new Map(
       allProfiles.map((profile) => [profile.id, profile] as const),
     );
@@ -79,7 +83,9 @@ export class AnalyticsService {
       { riderProfileId: string; riderName: string; completedDeliveries: number }
     >();
 
-    for (const order of orders.filter((item) => item.currentStatus === 'delivered')) {
+    for (const order of orders.filter(
+      (item) => item.currentStatus === 'delivered',
+    )) {
       const deliveryStop = deliveryStopByOrderId.get(order.id);
       if (!deliveryStop?.batchId) {
         continue;
@@ -113,7 +119,9 @@ export class AnalyticsService {
     const todaysBatches = batches.filter((batch) => batch.batchDate === today);
     const activeBatches = todaysBatches.filter((batch) => {
       const batchStops = stops.filter((stop) => stop.batchId === batch.id);
-      return batchStops.length > 0 && batchStops.some((stop) => !stop.isCompleted);
+      return (
+        batchStops.length > 0 && batchStops.some((stop) => !stop.isCompleted)
+      );
     }).length;
     const pendingBookings = orders.filter((order) => {
       if (order.preferredDeliveryDate < today) {
@@ -153,7 +161,8 @@ export class AnalyticsService {
         ? 0
         : Math.round(
             (recentBatches.reduce(
-              (sum, batch) => sum + (stopCountByBatchId.get(batch.id) ?? batch.stopCount),
+              (sum, batch) =>
+                sum + (stopCountByBatchId.get(batch.id) ?? batch.stopCount),
               0,
             ) /
               recentBatches.length) *
@@ -172,11 +181,15 @@ export class AnalyticsService {
         ) {
           return false;
         }
-        return batchById.get(stop.batchId)?.assignedRiderId === item.riderProfileId;
+        return (
+          batchById.get(stop.batchId)?.assignedRiderId === item.riderProfileId
+        );
       }).length,
     }));
 
-    const completedOrders = orders.filter((order) => order.currentStatus === 'delivered').length;
+    const completedOrders = orders.filter(
+      (order) => order.currentStatus === 'delivered',
+    ).length;
     const inTransitOrders = orders.filter((order) =>
       ['in_transit', 'out_for_delivery'].includes(order.currentStatus),
     ).length;
@@ -202,10 +215,13 @@ export class AnalyticsService {
       trainingDataCount,
       todaysSummary: {
         date: today,
-        ordersToday: orders.filter((order) => order.preferredDeliveryDate === today).length,
+        ordersToday: orders.filter(
+          (order) => order.preferredDeliveryDate === today,
+        ).length,
         completedToday: orders.filter(
           (order) =>
-            order.preferredDeliveryDate === today && order.currentStatus === 'delivered',
+            order.preferredDeliveryDate === today &&
+            order.currentStatus === 'delivered',
         ).length,
         inTransitToday: orders.filter(
           (order) =>
@@ -219,10 +235,14 @@ export class AnalyticsService {
         ).length,
       },
       completionRatePercent:
-        orders.length === 0 ? 0 : Math.round((completedOrders / orders.length) * 100),
+        orders.length === 0
+          ? 0
+          : Math.round((completedOrders / orders.length) * 100),
       weeklyVolume: weeklyDates.map((date) => ({
         date,
-        orderCount: orders.filter((order) => order.preferredDeliveryDate === date).length,
+        orderCount: orders.filter(
+          (order) => order.preferredDeliveryDate === date,
+        ).length,
       })),
       riderLeaderboard: [...leaderboard.values()].sort(
         (left, right) => right.completedDeliveries - left.completedDeliveries,

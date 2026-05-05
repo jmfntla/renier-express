@@ -112,7 +112,15 @@ const seedUsers: SeedUser[] = [
     contactNumber: '09170000002',
     role: 'rider',
     registrationStatus: 'approved',
-    coverageZone: ['Metro Manila South', 'Makati'],
+    coverageZone: [
+      'Metro Manila Central',
+      'Manila',
+      'Quezon City',
+      'Pasig',
+      'Mandaluyong',
+      'San Juan',
+      'Marikina',
+    ],
     vehiclePlate: 'ABC-1234',
   },
   {
@@ -132,7 +140,15 @@ const seedUsers: SeedUser[] = [
     contactNumber: '09170000009',
     role: 'rider',
     registrationStatus: 'approved',
-    coverageZone: ['Muntinlupa', 'Paranaque', 'Las Pinas'],
+    coverageZone: [
+      'Muntinlupa',
+      'Paranaque',
+      'Las Pinas',
+      'Cavite',
+      'Imus',
+      'Bacoor',
+      'Dasmarinas',
+    ],
     vehiclePlate: 'STH-4499',
   },
   {

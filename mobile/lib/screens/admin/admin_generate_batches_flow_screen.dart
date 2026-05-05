@@ -1,17 +1,15 @@
 import 'dart:async';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/route_preview_map.dart';
 
 enum _GenerateFlowStep { selectDate, processing, review, success }
 
@@ -26,7 +24,7 @@ class AdminGenerateBatchesFlowScreen extends ConsumerStatefulWidget {
 class _AdminGenerateBatchesFlowScreenState
     extends ConsumerState<AdminGenerateBatchesFlowScreen> {
   final ScrollController _reviewScrollController = ScrollController();
-  DateTime _selectedDate = DateTime.now();
+  DateTime _selectedDate = philippineToday();
   _GenerateFlowStep _step = _GenerateFlowStep.selectDate;
   bool _isPreviewLoading = true;
   bool _isConfirming = false;
@@ -126,13 +124,13 @@ class _AdminGenerateBatchesFlowScreenState
     final selected = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
-      firstDate: DateTime.now().subtract(const Duration(days: 7)),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
+      firstDate: addPhilippineDays(philippineToday(), -7),
+      lastDate: addPhilippineDays(philippineToday(), 30),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(context).colorScheme.copyWith(
-                primary: AppColors.primary,
-              ),
+          colorScheme: Theme.of(
+            context,
+          ).colorScheme.copyWith(primary: AppColors.primary),
         ),
         child: child ?? const SizedBox.shrink(),
       ),
@@ -160,8 +158,9 @@ class _AdminGenerateBatchesFlowScreenState
         if (_processingIndex < _processingMessages.length - 1) {
           _processingIndex += 1;
         }
-        _processingProgress =
-            (_processingProgress + 0.22).clamp(0.18, 0.92).toDouble();
+        _processingProgress = (_processingProgress + 0.22)
+            .clamp(0.18, 0.92)
+            .toDouble();
       });
     });
   }
@@ -186,7 +185,10 @@ class _AdminGenerateBatchesFlowScreenState
 
     try {
       final repository = ref.read(backendRepositoryProvider);
-      final result = await repository.generateBatches(token, date: _selectedDate);
+      final result = await repository.generateBatches(
+        token,
+        date: _selectedDate,
+      );
       await _loadReviewData(forceRefresh: true);
 
       if (!mounted) {
@@ -282,21 +284,22 @@ class _AdminGenerateBatchesFlowScreenState
       repository.adminRiders(token, forceRefresh: forceRefresh),
     ]);
 
-    final draftBatches = (results[0] as List<BatchSummary>)
-        .where((batch) => !batch.isConfirmed)
-        .toList()
-      ..sort((left, right) => left.id.compareTo(right.id));
+    final draftBatches =
+        (results[0] as List<BatchSummary>)
+            .where((batch) => !batch.isConfirmed)
+            .toList()
+          ..sort((left, right) => left.id.compareTo(right.id));
     final riders = (results[1] as List<AdminRiderSummary>)
       ..sort((left, right) => left.fullName.compareTo(right.fullName));
 
     final suggestions = <String, _SuggestedRider>{};
-    final selectedRiders = <String, String?>{
-      ..._selectedRiderIds,
-    };
+    final selectedRiders = <String, String?>{..._selectedRiderIds};
     final draftBatchIds = draftBatches.map((batch) => batch.id).toSet();
 
     for (final batch in draftBatches) {
-      final suggested = _suggestRider(batch, riders);
+      final suggested =
+          _suggestedFromAssignedRider(batch, riders) ??
+          _suggestRider(batch, riders);
       if (suggested != null) {
         suggestions[batch.id] = suggested;
       }
@@ -344,32 +347,6 @@ class _AdminGenerateBatchesFlowScreenState
     }
   }
 
-  BatchSummary? get _selectedReviewBatch {
-    final selectedBatchId = _selectedReviewBatchId;
-    if (selectedBatchId == null) {
-      return null;
-    }
-    for (final batch in _reviewBatches) {
-      if (batch.id == selectedBatchId) {
-        return batch;
-      }
-    }
-    return null;
-  }
-
-  BatchDetail? get _selectedReviewBatchDetail {
-    final selectedBatchId = _selectedReviewBatchId;
-    if (selectedBatchId == null) {
-      return null;
-    }
-    return _reviewBatchDetails[selectedBatchId];
-  }
-
-  bool get _isSelectedReviewBatchLoading {
-    final selectedBatchId = _selectedReviewBatchId;
-    return selectedBatchId != null && _loadingReviewBatchIds.contains(selectedBatchId);
-  }
-
   Future<void> _primeReviewBatchDetails(
     List<String> batchIds, {
     bool forceRefresh = false,
@@ -386,17 +363,17 @@ class _AdminGenerateBatchesFlowScreenState
       );
     }
 
-    final remainingBatchIds = batchIds.where((id) => id != selectedBatchId).toList();
+    final remainingBatchIds = batchIds
+        .where((id) => id != selectedBatchId)
+        .toList();
     if (remainingBatchIds.isEmpty) {
       return;
     }
 
     await Future.wait(
       remainingBatchIds.map(
-        (batchId) => _ensureReviewBatchDetail(
-          batchId,
-          forceRefresh: forceRefresh,
-        ),
+        (batchId) =>
+            _ensureReviewBatchDetail(batchId, forceRefresh: forceRefresh),
       ),
     );
   }
@@ -424,19 +401,14 @@ class _AdminGenerateBatchesFlowScreenState
     }
 
     try {
-      final detail = await ref.read(backendRepositoryProvider).batchDetail(
-        token,
-        batchId,
-        forceRefresh: forceRefresh,
-      );
+      final detail = await ref
+          .read(backendRepositoryProvider)
+          .batchDetail(token, batchId, forceRefresh: forceRefresh);
       if (!mounted) {
         return;
       }
       setState(() {
-        _reviewBatchDetails = {
-          ..._reviewBatchDetails,
-          batchId: detail,
-        };
+        _reviewBatchDetails = {..._reviewBatchDetails, batchId: detail};
       });
     } catch (error) {
       if (!mounted) {
@@ -466,15 +438,6 @@ class _AdminGenerateBatchesFlowScreenState
     setState(() {
       _selectedReviewBatchId = batch.id;
     });
-    if (_showMapView && _reviewScrollController.hasClients) {
-      unawaited(
-        _reviewScrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-        ),
-      );
-    }
     unawaited(_ensureReviewBatchDetail(batch.id));
   }
 
@@ -486,10 +449,11 @@ class _AdminGenerateBatchesFlowScreenState
       return null;
     }
 
-    final scored = riders
-        .map((rider) => MapEntry(rider, _riderScore(batch, rider)))
-        .toList()
-      ..sort((left, right) => right.value.compareTo(left.value));
+    final scored =
+        riders
+            .map((rider) => MapEntry(rider, _riderScore(batch, rider)))
+            .toList()
+          ..sort((left, right) => right.value.compareTo(left.value));
 
     final best = scored.first;
     if (best.value <= 0) {
@@ -498,6 +462,31 @@ class _AdminGenerateBatchesFlowScreenState
 
     final matchPercentage = (best.value * 100).round().clamp(58, 98);
     return _SuggestedRider(rider: best.key, matchPercentage: matchPercentage);
+  }
+
+  _SuggestedRider? _suggestedFromAssignedRider(
+    BatchSummary batch,
+    List<AdminRiderSummary> riders,
+  ) {
+    final assignedRiderId = batch.assignedRiderId;
+    if (assignedRiderId == null || assignedRiderId.isEmpty) {
+      return null;
+    }
+
+    for (final rider in riders) {
+      if (rider.id == assignedRiderId) {
+        final matchPercentage = rider.status == 'available'
+            ? 98
+            : rider.status == 'on_route'
+            ? 92
+            : 88;
+        return _SuggestedRider(
+          rider: rider,
+          matchPercentage: matchPercentage,
+        );
+      }
+    }
+    return null;
   }
 
   double _riderScore(BatchSummary batch, AdminRiderSummary rider) {
@@ -511,7 +500,9 @@ class _AdminGenerateBatchesFlowScreenState
       score += 0.06;
     }
 
-    final zones = rider.coverageZone.map((zone) => zone.toLowerCase()).join(' ');
+    final zones = rider.coverageZone
+        .map((zone) => zone.toLowerCase())
+        .join(' ');
     final lat = batch.centroidLat;
     final lng = batch.centroidLng;
 
@@ -543,30 +534,64 @@ class _AdminGenerateBatchesFlowScreenState
   double _geoZoneBonus(String zones, double lat, double lng) {
     // Very north / Bulacan (lat > 14.78)
     if (lat > 14.78) {
-      if (zones.contains('bulacan') || zones.contains('pampanga')) { return 0.30; }
-      if (zones.contains('north') || zones.contains('caloocan') || zones.contains('valenzuela')) { return 0.18; }
+      if (zones.contains('bulacan') || zones.contains('pampanga')) {
+        return 0.30;
+      }
+      if (zones.contains('north') ||
+          zones.contains('caloocan') ||
+          zones.contains('valenzuela')) {
+        return 0.18;
+      }
       return 0;
     }
     // Northern Metro Manila (14.68 < lat ≤ 14.78)
     if (lat > 14.68) {
-      if (zones.contains('north') || zones.contains('caloocan') || zones.contains('valenzuela') ||
-          zones.contains('malabon') || zones.contains('navotas') || zones.contains('quezon')) { return 0.28; }
-      if (zones.contains('manila')) { return 0.10; }
+      if (zones.contains('north') ||
+          zones.contains('caloocan') ||
+          zones.contains('valenzuela') ||
+          zones.contains('malabon') ||
+          zones.contains('navotas') ||
+          zones.contains('quezon')) {
+        return 0.28;
+      }
+      if (zones.contains('manila')) {
+        return 0.10;
+      }
       return 0;
     }
     // Central Metro Manila (14.57 < lat ≤ 14.68)
     if (lat > 14.57) {
-      if (zones.contains('pasig') || zones.contains('mandaluyong') || zones.contains('san juan') ||
-          zones.contains('marikina') || zones.contains('quezon')) { return 0.28; }
-      if (zones.contains('north') || zones.contains('manila') || zones.contains('makati')) { return 0.12; }
+      if (zones.contains('pasig') ||
+          zones.contains('mandaluyong') ||
+          zones.contains('san juan') ||
+          zones.contains('marikina') ||
+          zones.contains('quezon')) {
+        return 0.28;
+      }
+      if (zones.contains('north') ||
+          zones.contains('manila') ||
+          zones.contains('makati')) {
+        return 0.12;
+      }
       return 0;
     }
     // Southern Metro Manila (lat ≤ 14.57): Makati, BGC, Paranaque, Muntinlupa, Las Pinas
-    if (zones.contains('paranaque') || zones.contains('muntinlupa') || zones.contains('las pinas') ||
-        zones.contains('pasay') || zones.contains('pateros')) { return 0.30; }
-    if (zones.contains('makati') || zones.contains('bgc') || zones.contains('taguig') ||
-        zones.contains('bonifacio')) { return 0.24; }
-    if (zones.contains('south') || zones.contains('manila')) { return 0.12; }
+    if (zones.contains('paranaque') ||
+        zones.contains('muntinlupa') ||
+        zones.contains('las pinas') ||
+        zones.contains('pasay') ||
+        zones.contains('pateros')) {
+      return 0.30;
+    }
+    if (zones.contains('makati') ||
+        zones.contains('bgc') ||
+        zones.contains('taguig') ||
+        zones.contains('bonifacio')) {
+      return 0.24;
+    }
+    if (zones.contains('south') || zones.contains('manila')) {
+      return 0.12;
+    }
     return 0;
   }
 
@@ -745,10 +770,9 @@ class _AdminGenerateBatchesFlowScreenState
       setState(() => _isDiscardingDrafts = true);
     }
     try {
-      await ref.read(backendRepositoryProvider).discardDraftBatches(
-        token,
-        date: _selectedDate,
-      );
+      await ref
+          .read(backendRepositoryProvider)
+          .discardDraftBatches(token, date: _selectedDate);
       return true;
     } catch (error) {
       if (showErrors && mounted) {
@@ -857,7 +881,7 @@ class _AdminGenerateBatchesFlowScreenState
 
   Widget _buildSelectDateStep() {
     final capacity = _capacity;
-    final isToday = _dateKey(_selectedDate) == _dateKey(DateTime.now());
+    final isToday = _dateKey(_selectedDate) == _dateKey(philippineToday());
     final status = capacity == null
         ? _CapacityStatus.unknown
         : capacity.remainingCapacity <= 0
@@ -901,7 +925,10 @@ class _AdminGenerateBatchesFlowScreenState
                     const Icon(Icons.calendar_today_rounded),
                     const SizedBox(width: 12),
                     Text(
-                      DateFormat('MMMM d, yyyy').format(_selectedDate),
+                      formatPhilippineCalendarDate(
+                        _selectedDate,
+                        'MMMM d, yyyy',
+                      ),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -946,9 +973,8 @@ class _AdminGenerateBatchesFlowScreenState
                       Expanded(
                         child: Text(
                           'This will batch all unassigned pickup and delivery stops scheduled for this date.',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.textPrimary),
                         ),
                       ),
                     ],
@@ -963,8 +989,9 @@ class _AdminGenerateBatchesFlowScreenState
           child: Column(
             children: [
               ElevatedButton(
-                onPressed:
-                    _pendingStopCount > 0 && !_isPreviewLoading ? _startGeneration : null,
+                onPressed: _pendingStopCount > 0 && !_isPreviewLoading
+                    ? _startGeneration
+                    : null,
                 child: const Text('Continue'),
               ),
               const SizedBox(height: 12),
@@ -988,16 +1015,16 @@ class _AdminGenerateBatchesFlowScreenState
         const SizedBox(height: 84),
         Text(
           'Generating Batches...',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         Text(
           'Clustering pickup and delivery stops...',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: AppColors.textSecondary,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 28),
         SizedBox(
@@ -1037,9 +1064,9 @@ class _AdminGenerateBatchesFlowScreenState
         const SizedBox(height: 22),
         Text(
           'This may take a moment',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: AppColors.textTertiary,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(color: AppColors.textTertiary),
         ),
         const SizedBox(height: 28),
         Padding(
@@ -1156,7 +1183,8 @@ class _AdminGenerateBatchesFlowScreenState
   Widget _buildReviewStep() {
     final groupedCount = _reviewBatches.fold<int>(
       0,
-      (sum, batch) => sum + (batch.orderCount > 0 ? batch.orderCount : batch.stopCount),
+      (sum, batch) =>
+          sum + (batch.orderCount > 0 ? batch.orderCount : batch.stopCount),
     );
 
     return Column(
@@ -1188,13 +1216,6 @@ class _AdminGenerateBatchesFlowScreenState
                   setState(() => _showMapView = value);
                 },
               ),
-              const SizedBox(height: 12),
-              if (_showMapView)
-                _ReviewMapPreview(
-                  batch: _selectedReviewBatch,
-                  detail: _selectedReviewBatchDetail,
-                  isLoading: _isSelectedReviewBatchLoading,
-                ),
               if (_unassignedStops.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Container(
@@ -1213,9 +1234,8 @@ class _AdminGenerateBatchesFlowScreenState
                       Expanded(
                         child: Text(
                           '${_unassignedStops.length} stop${_unassignedStops.length == 1 ? '' : 's'} still need manual attention.',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.textPrimary),
                         ),
                       ),
                       TextButton(
@@ -1251,6 +1271,16 @@ class _AdminGenerateBatchesFlowScreenState
                       isSelected: batch.id == _selectedReviewBatchId,
                       selectedRider: _selectedRider(batch.id),
                       suggestedRider: _suggestedRiders[batch.id],
+                      previewChild:
+                          _showMapView && batch.id == _selectedReviewBatchId
+                          ? _ReviewMapPreview(
+                              batch: batch,
+                              detail: _reviewBatchDetails[batch.id],
+                              isLoading: _loadingReviewBatchIds.contains(
+                                batch.id,
+                              ),
+                            )
+                          : null,
                       onSelect: () => _selectReviewBatch(batch),
                       onPickRider: () => _pickRiderForBatch(batch),
                       onEdit: () => _openBatchEditor(batch),
@@ -1263,7 +1293,8 @@ class _AdminGenerateBatchesFlowScreenState
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: ElevatedButton(
-            onPressed: _allBatchesAssigned && !_isConfirming && !_isDiscardingDrafts
+            onPressed:
+                _allBatchesAssigned && !_isConfirming && !_isDiscardingDrafts
                 ? _confirmAssignments
                 : null,
             child: _isConfirming || _isDiscardingDrafts
@@ -1300,16 +1331,16 @@ class _AdminGenerateBatchesFlowScreenState
         Text(
           '${_successAssignments.length} batches created successfully!',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
           'Riders have been notified',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: AppColors.textSecondary,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 28),
         Expanded(
@@ -1327,9 +1358,8 @@ class _AdminGenerateBatchesFlowScreenState
                     Expanded(
                       child: Text(
                         assignment.displayCode,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                     Text(
@@ -1387,8 +1417,14 @@ class _GeneratePreviewCard extends StatelessWidget {
     final colors = switch (status) {
       _CapacityStatus.available => (AppColors.tealTint, AppColors.teal),
       _CapacityStatus.atCapacity => (AppColors.amberTint, AppColors.amber),
-      _CapacityStatus.overCapacity => (AppColors.primaryTint, AppColors.primary),
-      _CapacityStatus.unknown => (AppColors.surfaceAlt, AppColors.textSecondary),
+      _CapacityStatus.overCapacity => (
+        AppColors.primaryTint,
+        AppColors.primary,
+      ),
+      _CapacityStatus.unknown => (
+        AppColors.surfaceAlt,
+        AppColors.textSecondary,
+      ),
     };
     final statusLabel = switch (status) {
       _CapacityStatus.available => 'Available',
@@ -1442,9 +1478,9 @@ class _GeneratePreviewCard extends StatelessWidget {
               const Spacer(),
               Text(
                 '$totalCapacity orders / day',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -1453,10 +1489,7 @@ class _GeneratePreviewCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              Text(
-                'Status',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('Status', style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
               InfoPill(
                 label: statusLabel,
@@ -1472,10 +1505,7 @@ class _GeneratePreviewCard extends StatelessWidget {
 }
 
 class _MapListToggle extends StatelessWidget {
-  const _MapListToggle({
-    required this.showMapView,
-    required this.onChanged,
-  });
+  const _MapListToggle({required this.showMapView, required this.onChanged});
 
   final bool showMapView;
   final ValueChanged<bool> onChanged;
@@ -1694,16 +1724,14 @@ class _ReviewMapPreview extends StatelessWidget {
                         children: [
                           Text(
                             'Batch stop preview',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             batch.displayCode,
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AppColors.textSecondary),
                           ),
                         ],
                       ),
@@ -1743,7 +1771,7 @@ class _ReviewMapPreview extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Tap a batch card below to update this route preview. Pickup stops are green and delivery stops are red.',
+                  'Pan and zoom the map, then tap a stop pin to inspect its reference code. Pickup stops are green and delivery stops are red.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -1783,7 +1811,27 @@ class _ReviewMapPreview extends StatelessWidget {
                     stops: detail.stops,
                   );
                 }
-                return _ReviewBatchGoogleMap(detail: detail);
+                return RoutePreviewMap(
+                  mapId: 'review-${detail.id}',
+                  hubId: detail.hub,
+                  stops: _orderedStops(detail.stops)
+                      .asMap()
+                      .entries
+                      .map(
+                        (entry) => RoutePreviewStop(
+                          id: entry.value.id,
+                          sequence: entry.key + 1,
+                          latitude: entry.value.latitude,
+                          longitude: entry.value.longitude,
+                          isPickup: entry.value.type == 'pickup',
+                          title:
+                              '${entry.key + 1}. ${entry.value.type == 'pickup' ? 'Pickup' : 'Delivery'}',
+                          snippet:
+                              entry.value.referenceCode ?? entry.value.address,
+                        ),
+                      )
+                      .toList(growable: false),
+                );
               },
             ),
           ),
@@ -1800,6 +1848,7 @@ class _ReviewBatchCard extends StatelessWidget {
     required this.isSelected,
     required this.selectedRider,
     required this.suggestedRider,
+    required this.previewChild,
     required this.onSelect,
     required this.onPickRider,
     required this.onEdit,
@@ -1810,6 +1859,7 @@ class _ReviewBatchCard extends StatelessWidget {
   final bool isSelected;
   final AdminRiderSummary? selectedRider;
   final _SuggestedRider? suggestedRider;
+  final Widget? previewChild;
   final VoidCallback onSelect;
   final VoidCallback onPickRider;
   final VoidCallback onEdit;
@@ -1933,143 +1983,163 @@ class _ReviewBatchCard extends StatelessWidget {
 
     return SurfaceCard(
       padding: EdgeInsets.zero,
-      tint: isSelected ? accent.withValues(alpha: 0.08) : null,
-      borderColor: isSelected ? accent.withValues(alpha: 0.45) : null,
+      tint: isSelected ? accent.withValues(alpha: 0.04) : null,
+      borderColor: isSelected ? accent.withValues(alpha: 0.30) : null,
       child: InkWell(
-        onTap: onSelect,
+        onTap: previewChild == null ? onSelect : null,
         borderRadius: BorderRadius.circular(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 4,
-              height: 186,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: 4,
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(16),
+                    bottomLeft: Radius.circular(16),
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            batch.displayCode,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (isSelected)
-                          Icon(
-                            Icons.check_circle_rounded,
-                            color: accent,
-                            size: 20,
-                          ),
-                        const SizedBox(width: 8),
-                        InfoPill(
-                          label: formatStatusLabel(batch.hub),
-                          backgroundColor: AppColors.primaryTint,
-                          foregroundColor: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    RichText(
-                      text: TextSpan(
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextSpan(
-                            text: '${batch.stopCount}',
-                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              color: accent,
-                              fontWeight: FontWeight.w800,
+                          Expanded(
+                            child: Text(
+                              batch.displayCode,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
-                          TextSpan(
-                            text: ' ${_pluralize(batch.stopCount, 'stop')}',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: AppColors.textSecondary,
+                          const SizedBox(width: 8),
+                          if (isSelected)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              color: accent,
+                              size: 20,
+                            ),
+                          const SizedBox(width: 8),
+                          InfoPill(
+                            label: formatStatusLabel(batch.hub),
+                            backgroundColor: AppColors.primaryTint,
+                            foregroundColor: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      RichText(
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '${batch.stopCount}',
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(
+                                    color: accent,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                            TextSpan(
+                              text: ' ${_pluralize(batch.stopCount, 'stop')}',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (batch.pickupCount > 0)
+                            _StopTypeCountPill(
+                              label:
+                                  '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
+                              backgroundColor: AppColors.tealTint,
+                              foregroundColor: AppColors.teal,
+                            ),
+                          if (batch.deliveryCount > 0)
+                            _StopTypeCountPill(
+                              label:
+                                  '${batch.deliveryCount} ${_pluralize(batch.deliveryCount, 'delivery')}',
+                              backgroundColor: AppColors.primaryTint,
+                              foregroundColor: AppColors.primary,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        suggestedRider == null
+                            ? 'Suggested rider unavailable'
+                            : 'Suggested: ${suggestedRider!.rider.fullName} (${suggestedRider!.matchPercentage}%)',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.teal,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (previewChild != null) ...[
+                        const SizedBox(height: 14),
+                        previewChild!,
+                      ],
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                side: BorderSide(
+                                  color: selectedRider != null
+                                      ? AppColors.teal
+                                      : AppColors.border,
+                                ),
+                                foregroundColor: selectedRider != null
+                                    ? AppColors.teal
+                                    : null,
+                              ),
+                              onPressed: onPickRider,
+                              icon: Icon(
+                                selectedRider != null
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.person_add_alt_1_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                selectedRider == null
+                                    ? 'Assign Rider'
+                                    : selectedRider!.fullName,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                backgroundColor: AppColors.primary,
+                              ),
+                              onPressed: onEdit,
+                              icon: const Icon(Icons.visibility_rounded, size: 18),
+                              label: const Text('View & Edit'),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (batch.pickupCount > 0)
-                          _StopTypeCountPill(
-                            label:
-                                '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
-                            backgroundColor: AppColors.tealTint,
-                            foregroundColor: AppColors.teal,
-                          ),
-                        if (batch.deliveryCount > 0)
-                          _StopTypeCountPill(
-                            label:
-                                '${batch.deliveryCount} ${_pluralize(batch.deliveryCount, 'delivery')}',
-                            backgroundColor: AppColors.primaryTint,
-                            foregroundColor: AppColors.primary,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      suggestedRider == null
-                          ? 'Suggested rider unavailable'
-                          : 'Suggested: ${suggestedRider!.rider.fullName} (${suggestedRider!.matchPercentage}%)',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.teal,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                            ),
-                            onPressed: onPickRider,
-                            child: Text(
-                              selectedRider == null
-                                  ? 'Assign Rider'
-                                  : selectedRider!.fullName,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        SizedBox(
-                          width: 132,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                            ),
-                            onPressed: onEdit,
-                            child: const Text('View and Edit'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2100,271 +2170,6 @@ class _StopTypeCountPill extends StatelessWidget {
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: foregroundColor,
           fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _ReviewBatchGoogleMap extends StatefulWidget {
-  const _ReviewBatchGoogleMap({required this.detail});
-
-  final BatchDetail detail;
-
-  @override
-  State<_ReviewBatchGoogleMap> createState() => _ReviewBatchGoogleMapState();
-}
-
-class _ReviewBatchGoogleMapState extends State<_ReviewBatchGoogleMap> {
-  GoogleMapController? _controller;
-  Set<Marker> _markers = const {};
-  Set<Polyline> _polylines = const {};
-  bool _isPreparingMarkers = true;
-  String? _loadedSignature;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_refreshMapArtifacts());
-  }
-
-  @override
-  void didUpdateWidget(covariant _ReviewBatchGoogleMap oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (_detailSignature(widget.detail) != _loadedSignature) {
-      unawaited(_refreshMapArtifacts());
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _fitCamera());
-    }
-  }
-
-  Future<void> _refreshMapArtifacts() async {
-    final signature = _detailSignature(widget.detail);
-    if (mounted) {
-      setState(() => _isPreparingMarkers = true);
-    }
-
-    final orderedStops = _orderedStops(widget.detail.stops);
-    final markers = await Future.wait(
-      orderedStops.asMap().entries.map((entry) async {
-        final stop = entry.value;
-        final sequence = entry.key + 1;
-        final markerIcon = await _NumberedMarkerFactory.descriptorFor(
-          sequence: sequence,
-          isPickup: stop.type == 'pickup',
-        );
-        return Marker(
-          markerId: MarkerId(stop.id),
-          position: LatLng(stop.latitude, stop.longitude),
-          icon: markerIcon,
-          anchor: const Offset(0.5, 0.92),
-          infoWindow: InfoWindow(
-            title:
-                '$sequence. ${stop.type == 'pickup' ? 'Pickup' : 'Delivery'}',
-            snippet: stop.referenceCode ?? stop.address,
-          ),
-        );
-      }),
-    );
-
-    final polylinePoints = orderedStops
-        .map((stop) => LatLng(stop.latitude, stop.longitude))
-        .toList(growable: false);
-    final polylines = polylinePoints.length < 2
-        ? const <Polyline>{}
-        : {
-            Polyline(
-              polylineId: PolylineId('review-route-${widget.detail.id}'),
-              points: polylinePoints,
-              color: AppColors.primary,
-              width: 4,
-              startCap: Cap.roundCap,
-              endCap: Cap.roundCap,
-            ),
-          };
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      _loadedSignature = signature;
-      _markers = markers.toSet();
-      _polylines = polylines;
-      _isPreparingMarkers = false;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fitCamera());
-  }
-
-  Future<void> _fitCamera() async {
-    final controller = _controller;
-    final orderedStops = _orderedStops(widget.detail.stops);
-    if (controller == null || orderedStops.isEmpty) {
-      return;
-    }
-
-    final latitudes = orderedStops.map((stop) => stop.latitude).toList();
-    final longitudes = orderedStops.map((stop) => stop.longitude).toList();
-    final minLat = latitudes.reduce((left, right) => left < right ? left : right);
-    final maxLat = latitudes.reduce((left, right) => left > right ? left : right);
-    final minLng =
-        longitudes.reduce((left, right) => left < right ? left : right);
-    final maxLng =
-        longitudes.reduce((left, right) => left > right ? left : right);
-
-    try {
-      if (orderedStops.length == 1 ||
-          ((maxLat - minLat).abs() < 0.0008 &&
-              (maxLng - minLng).abs() < 0.0008)) {
-        final stop = orderedStops.first;
-        await controller.animateCamera(
-          CameraUpdate.newLatLngZoom(
-            LatLng(stop.latitude, stop.longitude),
-            13.4,
-          ),
-        );
-        return;
-      }
-
-      await controller.animateCamera(
-        CameraUpdate.newLatLngBounds(
-          LatLngBounds(
-            southwest: LatLng(minLat, minLng),
-            northeast: LatLng(maxLat, maxLng),
-          ),
-          46,
-        ),
-      );
-    } catch (_) {
-      // Ignore camera-fit races while the preview map is still attaching.
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final orderedStops = _orderedStops(widget.detail.stops);
-    final initialTarget = orderedStops.isEmpty
-        ? MapsConfig.metroManilaCenter
-        : LatLng(orderedStops.first.latitude, orderedStops.first.longitude);
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        height: 230,
-        child: Stack(
-          children: [
-            GoogleMap(
-              initialCameraPosition: CameraPosition(target: initialTarget, zoom: 11.8),
-              style: _reviewMapStyle,
-              markers: _markers,
-              polylines: _polylines,
-              myLocationButtonEnabled: false,
-              mapToolbarEnabled: false,
-              zoomControlsEnabled: false,
-              compassEnabled: false,
-              liteModeEnabled: true,
-              scrollGesturesEnabled: false,
-              rotateGesturesEnabled: false,
-              tiltGesturesEnabled: false,
-              zoomGesturesEnabled: false,
-              onMapCreated: (controller) {
-                _controller = controller;
-                unawaited(_fitCamera());
-              },
-            ),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 12,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: const [
-                  _MapLegendPill(
-                    color: AppColors.teal,
-                    label: 'Pickup',
-                  ),
-                  _MapLegendPill(
-                    color: AppColors.primary,
-                    label: 'Delivery',
-                  ),
-                ],
-              ),
-            ),
-            if (_isPreparingMarkers)
-              const Positioned.fill(
-                child: ColoredBox(
-                  color: Color(0x33000000),
-                  child: Center(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.all(10),
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.4),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MapLegendPill extends StatelessWidget {
-  const _MapLegendPill({
-    required this.color,
-    required this.label,
-  });
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -2420,20 +2225,26 @@ class _ReviewMapFallback extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               message,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: Colors.white70, height: 1.35),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Colors.white70,
+                height: 1.35,
+              ),
             ),
             const Spacer(),
             if (orderedStops.isNotEmpty)
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: orderedStops.take(5).toList().asMap().entries.map((entry) {
+                children: orderedStops.take(5).toList().asMap().entries.map((
+                  entry,
+                ) {
                   final stop = entry.value;
                   final isPickup = stop.type == 'pickup';
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
@@ -2456,99 +2267,6 @@ class _ReviewMapFallback extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _NumberedMarkerFactory {
-  const _NumberedMarkerFactory._();
-
-  static final Map<String, Future<BitmapDescriptor>> _cache =
-      <String, Future<BitmapDescriptor>>{};
-
-  static Future<BitmapDescriptor> descriptorFor({
-    required int sequence,
-    required bool isPickup,
-  }) {
-    final cacheKey = '${isPickup ? 'pickup' : 'delivery'}:$sequence';
-    return _cache.putIfAbsent(
-      cacheKey,
-      () => _createDescriptor(sequence: sequence, isPickup: isPickup),
-    );
-  }
-
-  static Future<BitmapDescriptor> _createDescriptor({
-    required int sequence,
-    required bool isPickup,
-  }) async {
-    try {
-      const width = 88.0;
-      const height = 112.0;
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder);
-      final fillColor = isPickup ? AppColors.teal : AppColors.primary;
-      final shadowPaint = Paint()
-        ..color = Colors.black.withValues(alpha: 0.22)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-      final circleCenter = const Offset(width / 2, 32);
-      const circleRadius = 24.0;
-
-      canvas.drawCircle(circleCenter.translate(0, 3), circleRadius, shadowPaint);
-
-      final fillPaint = Paint()..color = fillColor;
-      canvas.drawCircle(circleCenter, circleRadius, fillPaint);
-
-      final tailPath = Path()
-        ..moveTo(width / 2 - 12, 48)
-        ..quadraticBezierTo(width / 2, 92, width / 2 + 12, 48)
-        ..close();
-      canvas.drawPath(tailPath, fillPaint);
-
-      final borderPaint = Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3;
-      canvas.drawCircle(circleCenter, circleRadius, borderPaint);
-      canvas.drawPath(tailPath, borderPaint);
-
-      final textPainter = TextPainter(
-        text: TextSpan(
-          text: '$sequence',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        textDirection: ui.TextDirection.ltr,
-      )..layout();
-
-      textPainter.paint(
-        canvas,
-        Offset(
-          circleCenter.dx - textPainter.width / 2,
-          circleCenter.dy - textPainter.height / 2,
-        ),
-      );
-
-      final picture = recorder.endRecording();
-      final image = await picture.toImage(width.toInt(), height.toInt());
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (bytes == null) {
-        return BitmapDescriptor.defaultMarkerWithHue(
-          isPickup ? BitmapDescriptor.hueGreen : BitmapDescriptor.hueRed,
-        );
-      }
-
-      return BitmapDescriptor.bytes(
-        bytes.buffer.asUint8List(),
-        width: 44,
-        height: 56,
-      );
-    } catch (_) {
-      return BitmapDescriptor.defaultMarkerWithHue(
-        isPickup ? BitmapDescriptor.hueGreen : BitmapDescriptor.hueRed,
-      );
-    }
   }
 }
 
@@ -2596,16 +2314,13 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Assign Rider',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('Assign Rider', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
               'Choose a rider for ${widget.batch.displayCode}.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             Flexible(
@@ -2625,10 +2340,14 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: selected ? AppColors.primaryTint : AppColors.surface,
+                        color: selected
+                            ? AppColors.primaryTint
+                            : AppColors.surface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: selected ? AppColors.primary : AppColors.border,
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.border,
                         ),
                       ),
                       child: Row(
@@ -2649,27 +2368,23 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                               children: [
                                 Text(
                                   rider.fullName,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
+                                  style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   subtitle,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: AppColors.textSecondary),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   rider.currentBatchId == null
                                       ? 'No active batch'
                                       : rider.currentBatchId!,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
+                                  style: Theme.of(context).textTheme.labelSmall
                                       ?.copyWith(color: AppColors.textTertiary),
                                 ),
                               ],
@@ -2730,9 +2445,9 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Riders will be notified immediately after confirmation.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             Flexible(
@@ -2751,17 +2466,13 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
                             children: [
                               Text(
                                 assignment.displayCode,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
+                                style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 assignment.riderName,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(color: AppColors.textSecondary),
                               ),
                             ],
@@ -2769,10 +2480,11 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
                         ),
                         Text(
                           '${assignment.stopCount} stops',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ],
                     ),
@@ -2806,10 +2518,7 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
 }
 
 class _SuggestedRider {
-  const _SuggestedRider({
-    required this.rider,
-    required this.matchPercentage,
-  });
+  const _SuggestedRider({required this.rider, required this.matchPercentage});
 
   final AdminRiderSummary rider;
   final int matchPercentage;
@@ -2861,150 +2570,12 @@ List<BatchStopDetail> _orderedStops(List<BatchStopDetail> stops) {
   return ordered;
 }
 
-String _detailSignature(BatchDetail detail) {
-  return _orderedStops(detail.stops)
-      .map(
-        (stop) =>
-            '${stop.id}:${stop.type}:${stop.routeSequenceIndex ?? -1}:${stop.latitude.toStringAsFixed(5)}:${stop.longitude.toStringAsFixed(5)}',
-      )
-      .join('|');
-}
-
 String _pluralize(int count, String singular) {
-  return count == 1 ? singular : '${singular}s';
+  final word = count == 1
+      ? singular
+      : (singular == 'delivery' ? 'deliveries' : '${singular}s');
+  return word[0].toUpperCase() + word.substring(1);
 }
-
-const String _reviewMapStyle = '''
-[
-  {
-    "elementType": "geometry",
-    "stylers": [{"color": "#1d2c4d"}]
-  },
-  {
-    "elementType": "labels.text.fill",
-    "stylers": [{"color": "#8ec3b9"}]
-  },
-  {
-    "elementType": "labels.text.stroke",
-    "stylers": [{"color": "#1a3646"}]
-  },
-  {
-    "featureType": "administrative.country",
-    "elementType": "geometry.stroke",
-    "stylers": [{"color": "#4b6878"}]
-  },
-  {
-    "featureType": "administrative.land_parcel",
-    "elementType": "labels.text.fill",
-    "stylers": [{"color": "#64779e"}]
-  },
-  {
-    "featureType": "administrative.province",
-    "elementType": "geometry.stroke",
-    "stylers": [{"color": "#4b6878"}]
-  },
-  {
-    "featureType": "landscape.man_made",
-    "elementType": "geometry.stroke",
-    "stylers": [{"color": "#334e87"}]
-  },
-  {
-    "featureType": "landscape.natural",
-    "elementType": "geometry",
-    "stylers": [{"color": "#023e58"}]
-  },
-  {
-    "featureType": "poi",
-    "elementType": "geometry",
-    "stylers": [{"color": "#283d6a"}]
-  },
-  {
-    "featureType": "poi",
-    "elementType": "labels.text.fill",
-    "stylers": [{"color": "#6f9ba5"}]
-  },
-  {
-    "featureType": "poi",
-    "elementType": "labels.text.stroke",
-    "stylers": [{"color": "#1d2c4d"}]
-  },
-  {
-    "featureType": "poi.park",
-    "elementType": "geometry.fill",
-    "stylers": [{"color": "#023e58"}]
-  },
-  {
-    "featureType": "poi.park",
-    "elementType": "labels.text.fill",
-    "stylers": [{"color": "#3C7680"}]
-  },
-  {
-    "featureType": "road",
-    "elementType": "geometry",
-    "stylers": [{"color": "#304a7d"}]
-  },
-  {
-    "featureType": "road",
-    "elementType": "labels.text.fill",
-    "stylers": [{"color": "#98a5be"}]
-  },
-  {
-    "featureType": "road",
-    "elementType": "labels.text.stroke",
-    "stylers": [{"color": "#1d2c4d"}]
-  },
-  {
-    "featureType": "road.highway",
-    "elementType": "geometry",
-    "stylers": [{"color": "#2c6675"}]
-  },
-  {
-    "featureType": "road.highway",
-    "elementType": "geometry.stroke",
-    "stylers": [{"color": "#255763"}]
-  },
-  {
-    "featureType": "road.highway",
-    "elementType": "labels.text.fill",
-    "stylers": [{"color": "#b0d5ce"}]
-  },
-  {
-    "featureType": "road.highway",
-    "elementType": "labels.text.stroke",
-    "stylers": [{"color": "#023e58"}]
-  },
-  {
-    "featureType": "transit",
-    "elementType": "labels.text.fill",
-    "stylers": [{"color": "#98a5be"}]
-  },
-  {
-    "featureType": "transit",
-    "elementType": "labels.text.stroke",
-    "stylers": [{"color": "#1d2c4d"}]
-  },
-  {
-    "featureType": "transit.line",
-    "elementType": "geometry.fill",
-    "stylers": [{"color": "#283d6a"}]
-  },
-  {
-    "featureType": "transit.station",
-    "elementType": "geometry",
-    "stylers": [{"color": "#3a4762"}]
-  },
-  {
-    "featureType": "water",
-    "elementType": "geometry",
-    "stylers": [{"color": "#0e1626"}]
-  },
-  {
-    "featureType": "water",
-    "elementType": "labels.text.fill",
-    "stylers": [{"color": "#4e6d70"}]
-  }
-]
-''';
 
 Color _batchAccent(int index) {
   switch (index % 4) {
@@ -3019,7 +2590,7 @@ Color _batchAccent(int index) {
   }
 }
 
-String _dateKey(DateTime date) => date.toIso8601String().split('T').first;
+String _dateKey(DateTime date) => philippineDateKey(date);
 
 // ---------------------------------------------------------------------------
 // Manage Unassigned Stops sheet
@@ -3066,9 +2637,9 @@ class _ManageUnassignedStopsSheetState
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
               child: Text(
                 'Unassigned Stops',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             Padding(
@@ -3107,7 +2678,8 @@ class _ManageUnassignedStopsSheetState
                         vertical: 12,
                       ),
                       itemCount: pending.length,
-                      separatorBuilder: (context2, i) => const SizedBox(height: 10),
+                      separatorBuilder: (context2, i) =>
+                          const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final stop = pending[index];
                         return _UnassignedStopRow(
@@ -3115,9 +2687,8 @@ class _ManageUnassignedStopsSheetState
                           reviewBatches: widget.reviewBatches,
                           selectedBatchId: _pickedBatchId[stop.id],
                           isAssigning: _assigningIds.contains(stop.id),
-                          onBatchSelected: (batchId) => setState(
-                            () => _pickedBatchId[stop.id] = batchId,
-                          ),
+                          onBatchSelected: (batchId) =>
+                              setState(() => _pickedBatchId[stop.id] = batchId),
                           onAssign: () => _assign(stop),
                         );
                       },
@@ -3141,11 +2712,9 @@ class _ManageUnassignedStopsSheetState
     if (batchId == null) return;
     setState(() => _assigningIds.add(stop.id));
     try {
-      await ref.read(backendRepositoryProvider).moveStop(
-        widget.accessToken,
-        stop.id,
-        targetBatchId: batchId,
-      );
+      await ref
+          .read(backendRepositoryProvider)
+          .moveStop(widget.accessToken, stop.id, targetBatchId: batchId);
       setState(() => _assignedIds.add(stop.id));
     } catch (error) {
       if (mounted) {
@@ -3246,7 +2815,9 @@ class _UnassignedStopRow extends StatelessWidget {
               SizedBox(
                 height: 36,
                 child: ElevatedButton(
-                  onPressed: selectedBatchId != null && !isAssigning ? onAssign : null,
+                  onPressed: selectedBatchId != null && !isAssigning
+                      ? onAssign
+                      : null,
                   child: isAssigning
                       ? const SizedBox(
                           width: 16,

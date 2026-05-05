@@ -127,6 +127,72 @@ describe('Renier Express E2E', () => {
     });
   });
 
+  describe('Auth invite code registration', () => {
+    let inviteCode = '';
+
+    it('generates a one-time invite code for admin', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/admin/invite-codes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(201);
+
+      expect(res.body.code).toMatch(
+        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{10}$/,
+      );
+      expect(res.body.expiresInMinutes).toBe(20);
+      inviteCode = res.body.code;
+    });
+
+    it('validates a fresh invite code', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/invite-codes/${inviteCode}`)
+        .expect(200);
+
+      expect(res.body.code).toBe(inviteCode);
+      expect(res.body.valid).toBe(true);
+      expect(res.body.reason).toBe('valid');
+    });
+
+    it('registers an invited member as approved immediately', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Invite Code Member',
+          email: 'invite.code.member@example.com',
+          contactNumber: '09170001236',
+          password: 'testpass123',
+          inviteCode,
+        })
+        .expect(201);
+
+      expect(res.body.nextStep).toBe('login');
+      expect(res.body.profile.registrationStatus).toBe('approved');
+      expect(res.body.profile.inviteLinkId).toBeDefined();
+    });
+
+    it('rejects reuse of an invite code', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Invite Code Reuse',
+          email: 'invite.code.reuse@example.com',
+          contactNumber: '09170001237',
+          password: 'testpass123',
+          inviteCode,
+        })
+        .expect(400);
+    });
+
+    it('reports used codes as invalid for future claims', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/invite-codes/${inviteCode}`)
+        .expect(200);
+
+      expect(res.body.valid).toBe(false);
+      expect(res.body.reason).toBe('used');
+    });
+  });
+
   describe('Auth — forgot password', () => {
     it('responds with 201 for a known email (silent — no email sent in memory mode)', async () => {
       const res = await request(app.getHttpServer())

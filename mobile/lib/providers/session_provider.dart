@@ -48,6 +48,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     required String contactNumber,
     required String password,
     String? dcphIdPhotoPath,
+    String? inviteCode,
   }) async {
     _repository.clearCache();
     final registered = await _repository.register(
@@ -56,6 +57,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
       contactNumber: contactNumber,
       password: password,
       dcphIdPhotoPath: dcphIdPhotoPath,
+      inviteCode: inviteCode,
     );
     final session = await _attachSupabaseSession(registered) ?? registered;
     await _setSession(session, announceRouteChange: true);

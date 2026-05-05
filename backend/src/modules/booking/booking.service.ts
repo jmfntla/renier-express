@@ -18,6 +18,10 @@ import { HubId, Order, OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { UploadService } from '../upload/upload.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
+import {
+  addDaysToDateKey,
+  philippineDateKey,
+} from '../../common/utils/philippine-time';
 
 @Injectable()
 export class BookingService {
@@ -54,18 +58,18 @@ export class BookingService {
   }
 
   private validateBookingDates(pickupDate: string, deliveryDate: string): void {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const minimumPickupDate = new Date(today);
-    if (!getCurrentTestRunId()) {
-      minimumPickupDate.setDate(today.getDate() + 1);
-    }
+    const pickupDateKey = pickupDate.slice(0, 10);
+    const deliveryDateKey = deliveryDate.slice(0, 10);
+    const today = philippineDateKey();
+    const minimumPickupDate = getCurrentTestRunId()
+      ? today
+      : addDaysToDateKey(today, 1);
 
-    if (new Date(pickupDate) < minimumPickupDate) {
+    if (pickupDateKey < minimumPickupDate) {
       throw new BadRequestException('Pickup date must be at least tomorrow');
     }
 
-    if (new Date(deliveryDate) < new Date(pickupDate)) {
+    if (deliveryDateKey < pickupDateKey) {
       throw new BadRequestException(
         'Delivery date must be on or after pickup date',
       );
@@ -85,7 +89,7 @@ export class BookingService {
   }
 
   private async generateReferenceCode(date: Date): Promise<string> {
-    const dateToken = date.toISOString().slice(0, 10).replace(/-/g, '');
+    const dateToken = philippineDateKey(date).replace(/-/g, '');
     const count = await this.orders.countCreatedOnDate(date);
     return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
   }
