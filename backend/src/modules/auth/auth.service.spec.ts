@@ -83,6 +83,112 @@ describe('AuthService', () => {
         }),
       ).rejects.toThrow('Email is already registered');
     });
+
+    it('auto-approves registration when a valid invite code is provided', async () => {
+      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const invite = await service.createInvite(admin.id);
+
+      const result = await service.register({
+        fullName: 'Invited User',
+        email: 'invited@example.com',
+        contactNumber: '09170000004',
+        password: 'password123',
+        inviteCode: invite.code,
+      });
+
+      expect(result.nextStep).toBe('login');
+      expect(result.profile.registrationStatus).toBe('approved');
+      expect(result.profile.inviteLinkId).toBe(invite.id);
+      expect(store.findInviteByToken(invite.code)?.usedBy).toBe(result.profile.id);
+      expect(store.findInviteByToken(invite.code)?.usedAt).toBeTruthy();
+    });
+
+    it('rejects a used invite code', async () => {
+      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const invite = await service.createInvite(admin.id);
+
+      await service.register({
+        fullName: 'First Invite User',
+        email: 'first.invite@example.com',
+        contactNumber: '09170000005',
+        password: 'password123',
+        inviteCode: invite.code,
+      });
+
+      await expect(
+        service.register({
+          fullName: 'Second Invite User',
+          email: 'second.invite@example.com',
+          contactNumber: '09170000006',
+          password: 'password123',
+          inviteCode: invite.code,
+        }),
+      ).rejects.toThrow('Invite code has already been used');
+    });
+
+    it('rejects an expired invite code', async () => {
+      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const expiredInvite = store.createInviteLink({
+        createdBy: admin.id,
+        token: 'Ab3dE6fGh1',
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+      });
+
+      await expect(
+        service.register({
+          fullName: 'Expired Invite User',
+          email: 'expired.invite@example.com',
+          contactNumber: '09170000007',
+          password: 'password123',
+          inviteCode: expiredInvite.token,
+        }),
+      ).rejects.toThrow('Invite code has expired');
+    });
+  });
+
+  describe('invite codes', () => {
+    it('generates a 10-character mixed-case alphanumeric invite code with a 20-minute expiry', async () => {
+      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+
+      const start = Date.now();
+      const invite = await service.createInvite(admin.id);
+      const expiresInMs = new Date(invite.expiresAt).getTime() - start;
+
+      expect(invite.code).toHaveLength(10);
+      expect(invite.code).toMatch(/^[A-Za-z0-9]{10}$/);
+      expect(invite.code).toMatch(/[A-Z]/);
+      expect(invite.code).toMatch(/[a-z]/);
+      expect(invite.code).toMatch(/\d/);
+      expect(invite.token).toBe(invite.code);
+      expect(invite.expiresInMinutes).toBe(20);
+      expect(expiresInMs).toBeGreaterThanOrEqual(19 * 60 * 1000);
+      expect(expiresInMs).toBeLessThanOrEqual(20 * 60 * 1000 + 5_000);
+    });
+
+    it('reports invite code validation state accurately', async () => {
+      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const invite = await service.createInvite(admin.id);
+      const validResult = await service.validateInvite(invite.code);
+
+      expect(validResult.valid).toBe(true);
+      expect(validResult.reason).toBe('valid');
+
+      await service.register({
+        fullName: 'Validated Invite User',
+        email: 'validated.invite@example.com',
+        contactNumber: '09170000008',
+        password: 'password123',
+        inviteCode: invite.code,
+      });
+
+      const usedResult = await service.validateInvite(invite.code);
+      const invalidResult = await service.validateInvite('badCODE123');
+
+      expect(usedResult.valid).toBe(false);
+      expect(usedResult.reason).toBe('used');
+      expect(invalidResult.valid).toBe(false);
+      expect(invalidResult.reason).toBe('invalid');
+    });
   });
 
   describe('login', () => {

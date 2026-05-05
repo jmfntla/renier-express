@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
@@ -15,9 +16,13 @@ import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
-import { Batch, Order, OrderStatus, Profile, RiderProfile, Stop } from '../../store/types';
+import { Batch, HubId, Order, OrderStatus, Profile, RiderProfile, Stop } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
+import { RouteService } from '../route/route.service';
 import { GenerateBatchesDto } from './dto/generate-batches.dto';
+import { MergeBatchesDto } from './dto/merge-batches.dto';
+import { MoveStopDto } from './dto/move-stop.dto';
+import { SplitBatchDto } from './dto/split-batch.dto';
 import { UpdateBatchDto } from './dto/update-batch.dto';
 
 interface ClusterOutput {
@@ -25,9 +30,51 @@ interface ClusterOutput {
   noise?: string[];
 }
 
+type RiderAreaBucket =
+  | 'bulacan'
+  | 'north_metro'
+  | 'central_metro'
+  | 'makati_bgc'
+  | 'south_metro';
+
+interface ClusterAssignmentCandidate {
+  label: number;
+  stop_ids: string[];
+  centroidLat: number;
+  centroidLng: number;
+  assignedHub: HubId;
+}
+
 @Injectable()
 export class BatchService {
   private readonly logger = new Logger(BatchService.name);
+  private static readonly areaAnchors: Record<
+    RiderAreaBucket,
+    { latitude: number; longitude: number }
+  > = {
+    bulacan: { latitude: 14.812, longitude: 120.967 },
+    north_metro: { latitude: 14.695, longitude: 120.99 },
+    central_metro: { latitude: 14.604, longitude: 121.032 },
+    makati_bgc: { latitude: 14.554, longitude: 121.045 },
+    south_metro: { latitude: 14.49, longitude: 121.02 },
+  };
+  private static readonly adjacentAreas: Record<
+    RiderAreaBucket,
+    RiderAreaBucket[]
+  > = {
+    bulacan: ['north_metro'],
+    north_metro: ['bulacan', 'central_metro'],
+    central_metro: ['north_metro', 'makati_bgc', 'south_metro'],
+    makati_bgc: ['central_metro', 'south_metro'],
+    south_metro: ['makati_bgc', 'central_metro'],
+  };
+
+  private static batchCodeFor(batch: Batch): string {
+    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
+    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
+    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
+    return `RE-${datePart}-${hubPart}-${seqPart}`;
+  }
 
   constructor(
     private readonly store: AppStore,
@@ -38,6 +85,7 @@ export class BatchService {
     private readonly riderProfiles: RiderProfileRepository,
     private readonly profiles: ProfileRepository,
     private readonly notificationService: NotificationService,
+    private readonly routeService: RouteService,
   ) {}
 
   private async transitionOrder(
@@ -45,9 +93,10 @@ export class BatchService {
     toStatus: OrderStatus,
   ): Promise<void> {
     const order = await this.orders.getById(orderId);
-    if (!order) {
+    if (!order || order.currentStatus === toStatus) {
       return;
     }
+
     const fromStatus = order.currentStatus;
     await this.orders.update(orderId, { currentStatus: toStatus });
     await this.history.create({ orderId, fromStatus, toStatus });
@@ -66,7 +115,7 @@ export class BatchService {
     this.notificationService.notify(
       riderProfile.profileId,
       'Batch assigned',
-      `You have been assigned batch ${batch.id} for ${batch.batchDate}.`,
+      `You have been assigned batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate}.`,
       { batchId: batch.id, batchDate: batch.batchDate },
       true,
     );
@@ -86,7 +135,7 @@ export class BatchService {
         this.notificationService.notify(
           riderProfile.profileId,
           'Batch confirmed',
-          `Batch ${batch.id} is confirmed and ready for route optimization.`,
+          `Batch ${BatchService.batchCodeFor(batch)} is confirmed and ready for route optimization.`,
           { batchId: batch.id, batchDate: batch.batchDate },
           true,
         );
@@ -102,10 +151,187 @@ export class BatchService {
       this.notificationService.notify(
         order.senderId,
         'Order assigned to batch',
-        `Order ${order.referenceCode} is now scheduled in batch ${batch.id}.`,
+        `Order ${order.referenceCode} is now scheduled in batch ${BatchService.batchCodeFor(batch)}.`,
         { orderId: order.id, batchId: batch.id },
       );
     }
+  }
+
+  private async notifyBatchDeleted(batch: Batch): Promise<void> {
+    if (!batch.assignedRiderId) {
+      return;
+    }
+
+    const riderProfile = await this.riderProfiles.getById(batch.assignedRiderId);
+    if (!riderProfile) {
+      return;
+    }
+
+    this.notificationService.notify(
+      riderProfile.profileId,
+      'Batch removed',
+      `Batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate} has been removed.`,
+      { batchId: batch.id, batchDate: batch.batchDate },
+      true,
+    );
+  }
+
+  private async requireBatch(batchId: string): Promise<Batch> {
+    const batch = await this.batches.getById(batchId);
+    if (!batch) {
+      throw new NotFoundException('Batch not found');
+    }
+    return batch;
+  }
+
+  private async requireEditableBatch(batchId: string): Promise<Batch> {
+    const batch = await this.requireBatch(batchId);
+    if (batch.isConfirmed) {
+      throw new BadRequestException(
+        'Only unconfirmed batches can be edited in this workflow.',
+      );
+    }
+    return batch;
+  }
+
+  private async refreshBatchStopCount(batchId: string): Promise<Batch> {
+    const batch = await this.requireBatch(batchId);
+    const stopCount = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batch.id,
+    ).length;
+
+    return this.batches.update(batch.id, {
+      stopCount,
+      isConfirmed: false,
+      isRouteOptimized: false,
+    });
+  }
+
+  private async nextClusterLabel(batch: Batch): Promise<number> {
+    const siblings = await this.batches.listForDate(batch.batchDate);
+    const labels = siblings
+      .filter((item) => item.assignedHub === batch.assignedHub)
+      .map((item) => item.clusterLabel)
+      .filter((value) => Number.isFinite(value));
+
+    return labels.length == 0 ? 0 : Math.max(...labels) + 1;
+  }
+
+  private async syncDraftOrderStatuses(
+    date: string,
+    orderIds: Iterable<string>,
+  ): Promise<void> {
+    const ids = [...new Set(orderIds)];
+    if (ids.length == 0) {
+      return;
+    }
+
+    const allStops = await this.stops.list();
+    await Promise.all(
+      ids.map(async (orderId) => {
+        const order = await this.orders.getById(orderId);
+        if (!order) {
+          return;
+        }
+
+        const scheduledStops = allStops.filter(
+          (stop) => stop.orderId === orderId && stop.scheduledDate === date,
+        );
+        const hasBatchedStop = scheduledStops.some((stop) => stop.batchId);
+
+        if (hasBatchedStop && order.currentStatus === 'confirmed') {
+          await this.transitionOrder(order.id, 'batched');
+        } else if (!hasBatchedStop && order.currentStatus === 'batched') {
+          await this.transitionOrder(order.id, 'confirmed');
+        }
+      }),
+    );
+  }
+
+  private async clearDraftBatchesForDate(date: string): Promise<void> {
+    const batches = (await this.batches.listForDate(date)).filter(
+      (batch) => !batch.isConfirmed,
+    );
+    if (batches.length === 0) {
+      return;
+    }
+
+    const allStops = await this.stops.list();
+    const touchedOrderIds = new Set<string>();
+
+    await Promise.all(
+      batches.map(async (batch) => {
+        const batchStops = allStops.filter((item) => item.batchId === batch.id);
+        for (const stop of batchStops) {
+          touchedOrderIds.add(stop.orderId);
+        }
+        await Promise.all(
+          batchStops.map((stop) =>
+            this.stops.update(stop.id, { batchId: null, routeSequenceIndex: null }),
+          ),
+        );
+        await this.batches.delete(batch.id);
+      }),
+    );
+
+    await this.syncDraftOrderStatuses(date, touchedOrderIds);
+  }
+
+  private async buildBatchDetail(batch: Batch) {
+    const [allStops, allOrders, riderProfiles, profiles] = await Promise.all([
+      this.stops.list(),
+      this.orders.list(),
+      this.riderProfiles.list(),
+      this.profiles.list(),
+    ]);
+
+    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const riderById = new Map(
+      riderProfiles.map((rider) => [rider.id, rider] as const),
+    );
+    const profileById = new Map(
+      profiles.map((profile) => [profile.id, profile] as const),
+    );
+    const rider = batch.assignedRiderId
+      ? riderById.get(batch.assignedRiderId)
+      : undefined;
+    const riderProfile = rider ? profileById.get(rider.profileId) : undefined;
+
+    const stops = allStops
+      .filter((stop) => stop.batchId === batch.id)
+      .sort((left, right) => {
+        const finalLeft = left.routeSequenceIndex ?? 999;
+        const finalRight = right.routeSequenceIndex ?? 999;
+        if (finalLeft != finalRight) {
+          return finalLeft - finalRight;
+        }
+        return left.createdAt.localeCompare(right.createdAt);
+      })
+      .map((stop) => {
+        const order = orderById.get(stop.orderId);
+        return {
+          ...stop,
+          referenceCode: order?.referenceCode,
+          recipientName: order?.recipientName,
+          currentStatus: order?.currentStatus,
+          pickupAddress: order?.pickupAddress,
+          dropoffAddress: order?.dropoffAddress,
+          itemDescription: order?.itemDescription,
+          preferredPickupDate: order?.preferredPickupDate,
+          preferredDeliveryDate: order?.preferredDeliveryDate,
+          timeWindowPreference:
+            stop.timeWindowPreference ?? order?.timeWindowPreference,
+        };
+      });
+
+    return {
+      ...batch,
+      batchCode: BatchService.batchCodeFor(batch),
+      assignedRiderName: riderProfile?.fullName,
+      assignedRiderCoverageZone: rider?.coverageZone ?? [],
+      canEdit: !batch.isConfirmed,
+      stops,
+    };
   }
 
   private haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -178,9 +404,8 @@ export class BatchService {
       }
     }
 
-    // Force noise stops into their own cluster if nothing else was formed
     if (clusterMap.size === 0 && noiseIds.length > 0) {
-      return { clusters: [{ label: 0, stop_ids: noiseIds }] };
+      return { clusters: [], noise: noiseIds };
     }
 
     const clusters: Array<{ label: number; stop_ids: string[] }> = [];
@@ -192,6 +417,303 @@ export class BatchService {
     }
 
     return { clusters, noise: noiseIds };
+  }
+
+  private riderHubScore(rider: RiderProfile, hub: HubId): number {
+    const areas = this.inferRiderAreas(rider);
+    if (hub === 'makati') {
+      if (areas.has('makati_bgc') || areas.has('south_metro')) {
+        return 3;
+      }
+      if (areas.has('central_metro')) {
+        return 2;
+      }
+      if (areas.has('north_metro')) {
+        return 1;
+      }
+      return 0;
+    }
+
+    if (areas.has('bulacan')) {
+      return 3;
+    }
+    if (areas.has('north_metro')) {
+      return 2;
+    }
+    if (areas.has('central_metro')) {
+      return 1;
+    }
+    return 0;
+  }
+
+  private inferRiderAreas(rider: RiderProfile): Set<RiderAreaBucket> {
+    const areas = new Set<RiderAreaBucket>();
+
+    for (const rawZone of rider.coverageZone) {
+      const zone = rawZone.toLowerCase();
+
+      if (
+        zone.includes('bulacan') ||
+        zone.includes('pampanga') ||
+        zone.includes('nueva ecija')
+      ) {
+        areas.add('bulacan');
+      }
+
+      if (
+        zone.includes('north metro') ||
+        zone.includes('north') ||
+        zone.includes('caloocan') ||
+        zone.includes('valenzuela') ||
+        zone.includes('malabon') ||
+        zone.includes('navotas')
+      ) {
+        areas.add('north_metro');
+      }
+
+      if (
+        zone.includes('central') ||
+        zone.includes('manila') ||
+        zone.includes('quezon') ||
+        zone.includes('pasig') ||
+        zone.includes('mandaluyong') ||
+        zone.includes('san juan') ||
+        zone.includes('marikina')
+      ) {
+        areas.add('central_metro');
+      }
+
+      if (
+        zone.includes('makati') ||
+        zone.includes('bgc') ||
+        zone.includes('taguig') ||
+        zone.includes('bonifacio')
+      ) {
+        areas.add('makati_bgc');
+      }
+
+      if (
+        zone.includes('south metro') ||
+        zone.includes('south') ||
+        zone.includes('pasay') ||
+        zone.includes('paranaque') ||
+        zone.includes('muntinlupa') ||
+        zone.includes('las pinas') ||
+        zone.includes('pateros') ||
+        zone.includes('cavite') ||
+        zone.includes('imus') ||
+        zone.includes('bacoor') ||
+        zone.includes('dasmar')
+      ) {
+        areas.add('south_metro');
+      }
+    }
+
+    if (areas.size === 0) {
+      areas.add('central_metro');
+    }
+
+    return areas;
+  }
+
+  private normalizeClusters(
+    clusterOutput: ClusterOutput,
+    hubStops: Stop[],
+  ): Array<{ label: number; stop_ids: string[] }> {
+    const validClusters = clusterOutput.clusters
+      .filter((c) => (c.label ?? c.cluster_id ?? -1) !== -1 && c.stop_ids.length > 0)
+      .map((c, idx) => ({
+        label: c.label ?? c.cluster_id ?? idx,
+        stop_ids: [...c.stop_ids],
+      }));
+
+    const noiseIds = clusterOutput.noise ?? [];
+    const stopById = new Map(hubStops.map((s) => [s.id, s]));
+    const maxNoiseMergeDistanceKm = Math.max(
+      this.store.getSystemConfig<number>('dbscan_eps_km', 3) * 1.75,
+      4.5,
+    );
+    const normalizedClusters = validClusters.map((cluster) => ({
+      label: cluster.label,
+      stop_ids: [...cluster.stop_ids],
+      stops: cluster.stop_ids
+        .map((id) => stopById.get(id))
+        .filter((stop): stop is Stop => stop != null),
+    }));
+
+    if (noiseIds.length === 0) {
+      return normalizedClusters
+        .map(({ label, stop_ids }) => ({ label, stop_ids }))
+        .sort((left, right) => left.label - right.label);
+    }
+
+    let nextSyntheticLabel =
+      validClusters.length === 0
+        ? 0
+        : Math.max(...validClusters.map((cluster) => cluster.label)) + 1;
+
+    for (const noiseId of noiseIds) {
+      const noiseStop = stopById.get(noiseId);
+      if (!noiseStop) {
+        continue;
+      }
+
+      let nearestIdx = -1;
+      let nearestDist = Number.POSITIVE_INFINITY;
+
+      for (let i = 0; i < normalizedClusters.length; i += 1) {
+        for (const clusterStop of normalizedClusters[i].stops) {
+          const dist = this.haversineKm(
+            noiseStop.latitude,
+            noiseStop.longitude,
+            clusterStop.latitude,
+            clusterStop.longitude,
+          );
+          if (dist < nearestDist) {
+            nearestDist = dist;
+            nearestIdx = i;
+          }
+        }
+      }
+
+      if (nearestIdx >= 0 && nearestDist <= maxNoiseMergeDistanceKm) {
+        normalizedClusters[nearestIdx].stop_ids.push(noiseId);
+        normalizedClusters[nearestIdx].stops.push(noiseStop);
+        continue;
+      }
+
+      normalizedClusters.push({
+        label: nextSyntheticLabel++,
+        stop_ids: [noiseId],
+        stops: [noiseStop],
+      });
+    }
+
+    return normalizedClusters
+      .map(({ label, stop_ids }) => ({ label, stop_ids }))
+      .sort((left, right) => left.label - right.label);
+  }
+
+  private rankedAreasForCluster(
+    centroidLat: number,
+    centroidLng: number,
+    hub: HubId,
+  ): RiderAreaBucket[] {
+    const compatibleAreas =
+      hub === 'makati'
+        ? (['north_metro', 'central_metro', 'makati_bgc', 'south_metro'] as const)
+        : (['bulacan', 'north_metro', 'central_metro'] as const);
+
+    return compatibleAreas
+      .map((area) => {
+        const anchor = BatchService.areaAnchors[area];
+        let distance = this.haversineKm(
+          centroidLat,
+          centroidLng,
+          anchor.latitude,
+          anchor.longitude,
+        );
+
+        if (hub === 'bulacan' && area === 'bulacan') {
+          distance -= 3;
+        }
+        if (hub === 'makati' && area === 'makati_bgc') {
+          distance -= 1.2;
+        }
+
+        return { area, distance };
+      })
+      .sort((left, right) => left.distance - right.distance)
+      .map((entry) => entry.area);
+  }
+
+  private riderClusterScore(
+    rider: RiderProfile,
+    cluster: ClusterAssignmentCandidate,
+  ): number {
+    const riderAreas = this.inferRiderAreas(rider);
+    const rankedAreas = this.rankedAreasForCluster(
+      cluster.centroidLat,
+      cluster.centroidLng,
+      cluster.assignedHub,
+    );
+    const primaryArea = rankedAreas[0];
+    const secondaryArea = rankedAreas[1];
+    const hasHubCoverage = this.riderHubScore(rider, cluster.assignedHub) > 0;
+
+    if (primaryArea && riderAreas.has(primaryArea)) {
+      return 100;
+    }
+    if (secondaryArea && riderAreas.has(secondaryArea)) {
+      return 84;
+    }
+    if (
+      primaryArea &&
+      BatchService.adjacentAreas[primaryArea].some((area) => riderAreas.has(area))
+    ) {
+      return 64;
+    }
+    if (
+      secondaryArea &&
+      BatchService.adjacentAreas[secondaryArea].some((area) => riderAreas.has(area))
+    ) {
+      return 48;
+    }
+    if (hasHubCoverage) {
+      return 28;
+    }
+    return 8;
+  }
+
+  private assignClustersToRiders(
+    clusters: ClusterAssignmentCandidate[],
+    riders: RiderProfile[],
+    existingStopLoad: Map<string, number>,
+    existingBatchCount: Map<string, number>,
+  ): Map<number, string | null> {
+    const result = new Map<number, string | null>();
+    if (riders.length === 0) {
+      for (const c of clusters) result.set(c.label, null);
+      return result;
+    }
+
+    const projectedBatchCount = new Map(existingBatchCount);
+    const projectedStopLoad = new Map(existingStopLoad);
+    for (const rider of riders) {
+      projectedBatchCount.set(rider.id, projectedBatchCount.get(rider.id) ?? 0);
+      projectedStopLoad.set(rider.id, projectedStopLoad.get(rider.id) ?? 0);
+    }
+
+    const sortedClusters = [...clusters].sort((left, right) => {
+      if (right.stop_ids.length !== left.stop_ids.length) {
+        return right.stop_ids.length - left.stop_ids.length;
+      }
+      return left.label - right.label;
+    });
+
+    for (const cluster of sortedClusters) {
+      const scored = riders.map((rider) => ({
+        riderId: rider.id,
+        score:
+          this.riderClusterScore(rider, cluster) -
+          (projectedStopLoad.get(rider.id) ?? 0) * 3 -
+          (projectedBatchCount.get(rider.id) ?? 0) * 6,
+      }));
+      scored.sort((a, b) => b.score - a.score);
+
+      const bestRiderId = scored[0].riderId;
+      result.set(cluster.label, bestRiderId);
+      projectedBatchCount.set(
+        bestRiderId,
+        (projectedBatchCount.get(bestRiderId) ?? 0) + 1,
+      );
+      projectedStopLoad.set(
+        bestRiderId,
+        (projectedStopLoad.get(bestRiderId) ?? 0) + cluster.stop_ids.length,
+      );
+    }
+
+    return result;
   }
 
   private runCluster(stops: Stop[]): ClusterOutput {
@@ -228,6 +750,7 @@ export class BatchService {
       const raw = execFileSync(pythonCommand, [scriptPath, '--input', inputPath], {
         encoding: 'utf8',
         timeout: 30_000,
+        shell: process.platform === 'win32',
       });
       return JSON.parse(raw) as ClusterOutput;
     } catch (error) {
@@ -240,8 +763,19 @@ export class BatchService {
 
   async generate(dto: GenerateBatchesDto) {
     const date = dto.date.slice(0, 10);
+    await this.clearDraftBatchesForDate(date);
+
     const currentTestRunId = getCurrentTestRunId();
-    const allStops = await this.stops.list();
+    const [allStops, allOrders, allRiderProfiles, allBatches] = await Promise.all([
+      this.stops.list(),
+      this.orders.list(),
+      this.riderProfiles.list(),
+      this.batches.list(),
+    ]);
+
+    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const availableRiders = allRiderProfiles.filter((r) => r.isAvailable);
+
     const eligibleStops = allStops.filter(
       (stop) =>
         stop.scheduledDate === date &&
@@ -252,6 +786,27 @@ export class BatchService {
     );
 
     const createdBatches: Batch[] = [];
+    const touchedOrderIds = new Set<string>();
+    const maxStopsPerBatch = this.store.getSystemConfig<number>('max_stops_per_batch', 25);
+    const existingStopLoad = new Map<string, number>();
+    const existingBatchCount = new Map<string, number>();
+
+    for (const batch of allBatches) {
+      if (batch.batchDate !== date || !batch.assignedRiderId || !batch.isConfirmed) {
+        continue;
+      }
+      const stopCount =
+        allStops.filter((stop) => stop.batchId === batch.id).length ||
+        batch.stopCount;
+      existingStopLoad.set(
+        batch.assignedRiderId,
+        (existingStopLoad.get(batch.assignedRiderId) ?? 0) + stopCount,
+      );
+      existingBatchCount.set(
+        batch.assignedRiderId,
+        (existingBatchCount.get(batch.assignedRiderId) ?? 0) + 1,
+      );
+    }
 
     for (const hub of ['bulacan', 'makati'] as const) {
       const hubStops = eligibleStops.filter((stop) => stop.assignedHub === hub);
@@ -259,57 +814,163 @@ export class BatchService {
         continue;
       }
 
-      const clusterOutput = this.runCluster(hubStops);
-      for (const cluster of clusterOutput.clusters) {
-        const label = cluster.label ?? cluster.cluster_id ?? -1;
-        if (label === -1) {
-          for (const stopId of cluster.stop_ids) {
-            const stop = await this.stops.getById(stopId);
-            if (stop) {
-              await this.stops.update(stop.id, { batchId: null });
-            }
-          }
-          continue;
-        }
+      // Riders covering this hub; fall back to any available rider so stops don't pile up unassigned
+      const hubRiders = availableRiders.filter((r) => this.riderHubScore(r, hub) > 0);
+      const effectiveRiders = hubRiders.length > 0 ? hubRiders : availableRiders;
 
-        const batch = await this.batches.create({
-          batchDate: date,
-          assignedHub: hub,
-          clusterLabel: label,
-          isManuallyCreated: false,
-          isConfirmed: false,
-          isRouteOptimized: false,
-          stopCount: cluster.stop_ids.length,
-        });
-        createdBatches.push(batch);
-        for (const stopId of cluster.stop_ids) {
-          const stop = await this.stops.getById(stopId);
-          if (!stop) {
-            continue;
-          }
-          await this.stops.update(stop.id, { batchId: batch.id });
-          const order = await this.orders.getById(stop.orderId);
-          if (order && order.currentStatus === 'confirmed') {
-            await this.transitionOrder(order.id, 'batched');
-          }
-        }
+      const clusterOutput = this.runCluster(hubStops);
+
+      // Normalize DBSCAN output into compact, actionable clusters.
+      // Isolated noise stays isolated unless it is genuinely close to a real cluster.
+      const normalizedClusters = this.normalizeClusters(clusterOutput, hubStops);
+      if (normalizedClusters.length === 0) {
+        continue;
       }
 
-      for (const stopId of clusterOutput.noise ?? []) {
-        const stop = await this.stops.getById(stopId);
-        if (stop) {
-          await this.stops.update(stop.id, { batchId: null });
+      // Compute cluster centroids for coordinate-based rider scoring
+      const stopById = new Map(hubStops.map((s) => [s.id, s]));
+      const clustersWithCentroid = normalizedClusters.map((cluster) => {
+        const clusterStops = cluster.stop_ids
+          .map((id) => stopById.get(id))
+          .filter((s): s is Stop => s != null);
+        const centroidLat = clusterStops.length > 0
+          ? clusterStops.reduce((sum, s) => sum + s.latitude, 0) / clusterStops.length
+          : hubStops.reduce((sum, s) => sum + s.latitude, 0) / hubStops.length;
+        const centroidLng = clusterStops.length > 0
+          ? clusterStops.reduce((sum, s) => sum + s.longitude, 0) / clusterStops.length
+          : hubStops.reduce((sum, s) => sum + s.longitude, 0) / hubStops.length;
+        return { ...cluster, centroidLat, centroidLng, assignedHub: hub };
+      });
+
+      // Assign each cluster to the best-fit available rider (coordinate score + load balance)
+      const riderAssignments = this.assignClustersToRiders(
+        clustersWithCentroid,
+        effectiveRiders,
+        existingStopLoad,
+        existingBatchCount,
+      );
+
+      // Merge all clusters assigned to the same rider into one batch so we get ≤ N batches per hub
+      let labelOffset = createdBatches.length;
+      for (const cluster of clustersWithCentroid) {
+        const riderId = riderAssignments.get(cluster.label) ?? null;
+
+        // Respect max-stops-per-batch by chunking large clusters
+        for (let i = 0; i < cluster.stop_ids.length; i += maxStopsPerBatch) {
+          const chunk = cluster.stop_ids.slice(i, i + maxStopsPerBatch);
+
+          const batch = await this.batches.create({
+            batchDate: date,
+            assignedHub: hub,
+            clusterLabel: labelOffset++,
+            isManuallyCreated: false,
+            isConfirmed: false,
+            isRouteOptimized: false,
+            stopCount: chunk.length,
+            ...(riderId ? { assignedRiderId: riderId } : {}),
+          });
+          createdBatches.push(batch);
+          if (riderId) {
+            existingStopLoad.set(
+              riderId,
+              (existingStopLoad.get(riderId) ?? 0) + chunk.length,
+            );
+            existingBatchCount.set(
+              riderId,
+              (existingBatchCount.get(riderId) ?? 0) + 1,
+            );
+          }
+
+          // Parallelize per-stop DB writes — avoids N serial round-trips to Supabase
+          await Promise.all(
+            chunk.map(async (stopId) => {
+              const stop = allStops.find((s) => s.id === stopId);
+              if (!stop) return;
+              touchedOrderIds.add(stop.orderId);
+              await this.stops.update(stop.id, { batchId: batch.id, routeSequenceIndex: null });
+            }),
+          );
         }
       }
     }
 
-    const refreshed = await this.stops.list();
+    await this.syncDraftOrderStatuses(date, touchedOrderIds);
+
+    // Seed draft route previews in parallel (each may spawn a Python subprocess)
+    await Promise.all(
+      createdBatches.map(async (batch) => {
+        try {
+          await this.routeService.seedDraftRoute(batch);
+        } catch (error) {
+          this.logger.warn(
+            `Unable to seed draft route preview for batch ${batch.id}: ${String(error)}`,
+          );
+        }
+      }),
+    );
+
+    const refreshedStops = await this.stops.list();
+    const unassignedStops = refreshedStops.filter(
+      (stop) =>
+        stop.scheduledDate === date &&
+        !stop.batchId &&
+        (currentTestRunId ? stop.testRunId === currentTestRunId : !stop.testRunId),
+    );
+
+    // Enrich unassigned stops with order data so the admin can identify and manually assign them
+    const enrichedUnassigned = unassignedStops.map((stop) => {
+      const order = orderById.get(stop.orderId);
+      return {
+        ...stop,
+        referenceCode: order?.referenceCode,
+        recipientName: order?.recipientName,
+        pickupAddress: order?.pickupAddress,
+        dropoffAddress: order?.dropoffAddress,
+        itemDescription: order?.itemDescription,
+      };
+    });
+
     return {
       date,
-      batches: createdBatches,
-      unassignedStops: refreshed.filter(
-        (stop) => stop.scheduledDate === date && !stop.batchId,
-      ),
+      batches: createdBatches.map((b) => ({ ...b, batchCode: BatchService.batchCodeFor(b) })),
+      unassignedStops: enrichedUnassigned,
+    };
+  }
+
+  async discardDrafts(dto: GenerateBatchesDto) {
+    const date = dto.date.slice(0, 10);
+    const draftBatches = (await this.batches.listForDate(date)).filter(
+      (batch) => !batch.isConfirmed,
+    );
+    const deletedBatchIds = draftBatches.map((batch) => batch.id);
+
+    await this.clearDraftBatchesForDate(date);
+
+    return {
+      date,
+      deletedBatchIds,
+      deletedBatchCount: deletedBatchIds.length,
+    };
+  }
+
+  async previewSummary(dateValue: string) {
+    const date = dateValue.slice(0, 10);
+    const currentTestRunId = getCurrentTestRunId();
+    const stops = (await this.stops.list()).filter(
+      (stop) =>
+        stop.scheduledDate === date &&
+        !stop.batchId &&
+        (currentTestRunId
+          ? stop.testRunId === currentTestRunId
+          : !stop.testRunId),
+    );
+
+    return {
+      date,
+      stopCount: stops.length,
+      pickupCount: stops.filter((stop) => stop.type === 'pickup').length,
+      deliveryCount: stops.filter((stop) => stop.type === 'delivery').length,
+      orderCount: new Set(stops.map((stop) => stop.orderId)).size,
     };
   }
 
@@ -342,26 +1003,56 @@ export class BatchService {
   }
 
   async get(batchId: string) {
-    const batch = await this.batches.getById(batchId);
-    if (!batch) {
-      throw new NotFoundException('Batch not found');
-    }
+    const batch = await this.requireBatch(batchId);
+    return this.buildBatchDetail(batch);
+  }
 
-    const allStops = await this.stops.list();
-    return {
-      ...batch,
-      stops: allStops.filter((stop) => stop.batchId === batch.id),
-    };
+  async eligibleStops(batchId: string) {
+    const batch = await this.requireEditableBatch(batchId);
+    const [allStops, allOrders] = await Promise.all([
+      this.stops.list(),
+      this.orders.list(),
+    ]);
+    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+
+    return allStops
+      .filter(
+        (stop) =>
+          stop.scheduledDate === batch.batchDate &&
+          stop.assignedHub === batch.assignedHub &&
+          !stop.batchId,
+      )
+      .map((stop) => {
+        const order = orderById.get(stop.orderId);
+        return {
+          ...stop,
+          referenceCode: order?.referenceCode,
+          recipientName: order?.recipientName,
+          currentStatus: order?.currentStatus,
+          pickupAddress: order?.pickupAddress,
+          dropoffAddress: order?.dropoffAddress,
+          itemDescription: order?.itemDescription,
+          timeWindowPreference:
+            stop.timeWindowPreference ?? order?.timeWindowPreference,
+        };
+      })
+      .sort((left, right) =>
+        (left.referenceCode ?? left.id).localeCompare(
+          right.referenceCode ?? right.id,
+        ),
+      );
   }
 
   async update(batchId: string, dto: UpdateBatchDto) {
-    const batch = await this.batches.getById(batchId);
-    if (!batch) {
-      throw new NotFoundException('Batch not found');
-    }
-
+    const batch = await this.requireBatch(batchId);
     const hadAssignedRiderId = batch.assignedRiderId;
     const wasConfirmed = batch.isConfirmed;
+
+    if (dto.isConfirmed && !dto.assignedRiderId && !batch.assignedRiderId) {
+      throw new BadRequestException(
+        'A rider must be assigned before confirming a batch.',
+      );
+    }
 
     const patch: {
       assignedRiderId?: string;
@@ -401,6 +1092,189 @@ export class BatchService {
     return savedBatch;
   }
 
+  async split(batchId: string, dto: SplitBatchDto) {
+    const batch = await this.requireEditableBatch(batchId);
+    const batchStops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batch.id,
+    );
+    const stopIds = new Set(dto.stopIds);
+    const selectedStops = batchStops.filter((stop) => stopIds.has(stop.id));
+
+    if (selectedStops.length === 0) {
+      throw new BadRequestException('Select at least one stop to split.');
+    }
+    if (selectedStops.length === batchStops.length) {
+      throw new BadRequestException(
+        'At least one stop must remain in the original batch.',
+      );
+    }
+
+    const newBatch = await this.batches.create({
+      batchDate: batch.batchDate,
+      assignedHub: batch.assignedHub,
+      assignedRiderId: batch.assignedRiderId,
+      clusterLabel: await this.nextClusterLabel(batch),
+      isManuallyCreated: true,
+      isConfirmed: false,
+      isRouteOptimized: false,
+      stopCount: selectedStops.length,
+    });
+
+    for (const stop of selectedStops) {
+      await this.stops.update(stop.id, {
+        batchId: newBatch.id,
+        routeSequenceIndex: null,
+      });
+    }
+
+    await this.refreshBatchStopCount(batch.id);
+    await this.refreshBatchStopCount(newBatch.id);
+    await this.syncDraftOrderStatuses(
+      batch.batchDate,
+      batchStops.map((stop) => stop.orderId),
+    );
+
+    return {
+      sourceBatch: await this.get(batch.id),
+      newBatch: await this.get(newBatch.id),
+    };
+  }
+
+  async merge(dto: MergeBatchesDto) {
+    if (dto.sourceBatchId === dto.targetBatchId) {
+      throw new BadRequestException('Choose a different batch to merge into.');
+    }
+
+    const sourceBatch = await this.requireEditableBatch(dto.sourceBatchId);
+    const targetBatch = await this.requireEditableBatch(dto.targetBatchId);
+
+    if (
+      sourceBatch.batchDate !== targetBatch.batchDate ||
+      sourceBatch.assignedHub !== targetBatch.assignedHub
+    ) {
+      throw new BadRequestException(
+        'Only batches from the same date and hub can be merged.',
+      );
+    }
+
+    const sourceStops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === sourceBatch.id,
+    );
+    if (sourceStops.length === 0) {
+      throw new BadRequestException('The source batch has no stops to merge.');
+    }
+
+    for (const stop of sourceStops) {
+      await this.stops.update(stop.id, {
+        batchId: targetBatch.id,
+        routeSequenceIndex: null,
+      });
+    }
+
+    await this.batches.update(targetBatch.id, {
+      assignedRiderId: targetBatch.assignedRiderId ?? sourceBatch.assignedRiderId,
+      isConfirmed: false,
+      isRouteOptimized: false,
+    });
+    await this.batches.delete(sourceBatch.id);
+    await this.refreshBatchStopCount(targetBatch.id);
+    await this.syncDraftOrderStatuses(
+      targetBatch.batchDate,
+      sourceStops.map((stop) => stop.orderId),
+    );
+
+    return {
+      deletedBatchId: sourceBatch.id,
+      mergedBatch: await this.get(targetBatch.id),
+    };
+  }
+
+  async moveStop(stopId: string, dto: MoveStopDto) {
+    const stop = await this.stops.getById(stopId);
+    if (!stop) {
+      throw new NotFoundException('Stop not found');
+    }
+
+    const sourceBatch = stop.batchId
+      ? await this.batches.getById(stop.batchId)
+      : undefined;
+    const targetBatch =
+      dto.targetBatchId === undefined || dto.targetBatchId === null
+        ? undefined
+        : await this.batches.getById(dto.targetBatchId);
+
+    if (dto.targetBatchId && !targetBatch) {
+      throw new NotFoundException('Target batch not found');
+    }
+
+    if (sourceBatch?.isConfirmed) {
+      throw new BadRequestException(
+        'Only unconfirmed batches can be edited in this workflow.',
+      );
+    }
+    if (targetBatch?.isConfirmed) {
+      throw new BadRequestException(
+        'Only unconfirmed batches can receive moved stops in this workflow.',
+      );
+    }
+    if (
+      targetBatch &&
+      (targetBatch.batchDate !== stop.scheduledDate ||
+        targetBatch.assignedHub !== stop.assignedHub)
+    ) {
+      throw new BadRequestException(
+        'Stops can only be moved into batches for the same date and hub.',
+      );
+    }
+
+    if (dto.targetBatchId === undefined && dto.routeSequenceIndex === undefined) {
+      throw new BadRequestException('No batch move or sequence update was provided.');
+    }
+
+    const updatedStop = await this.stops.update(stop.id, {
+      batchId: dto.targetBatchId === undefined ? stop.batchId : dto.targetBatchId,
+      routeSequenceIndex:
+        dto.routeSequenceIndex ??
+        (dto.targetBatchId === undefined ? stop.routeSequenceIndex : null),
+    });
+
+    if (sourceBatch) {
+      await this.refreshBatchStopCount(sourceBatch.id);
+    }
+    if (targetBatch && targetBatch.id !== sourceBatch?.id) {
+      await this.refreshBatchStopCount(targetBatch.id);
+    }
+    await this.syncDraftOrderStatuses(stop.scheduledDate, [stop.orderId]);
+
+    return updatedStop;
+  }
+
+  async delete(batchId: string) {
+    const batch = await this.requireEditableBatch(batchId);
+    const batchStops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batch.id,
+    );
+
+    for (const stop of batchStops) {
+      await this.stops.update(stop.id, {
+        batchId: null,
+        routeSequenceIndex: null,
+      });
+    }
+
+    await this.batches.delete(batch.id);
+    await this.syncDraftOrderStatuses(
+      batch.batchDate,
+      batchStops.map((stop) => stop.orderId),
+    );
+    await this.notifyBatchDeleted(batch);
+
+    return {
+      deletedBatchId: batch.id,
+      returnedStopCount: batchStops.length,
+    };
+  }
+
   private toBatchListItem(
     batch: Batch,
     stops: Stop[],
@@ -408,8 +1282,9 @@ export class BatchService {
     riderById: Map<string, RiderProfile>,
     profileById: Map<string, Profile>,
   ) {
-    const deliveryStops = stops.filter((stop) => stop.type === 'delivery');
-    const relatedOrders = deliveryStops
+    const pickupCount = stops.filter((stop) => stop.type === 'pickup').length;
+    const deliveryCount = stops.filter((stop) => stop.type === 'delivery').length;
+    const relatedOrders = stops
       .map((stop) => orderById.get(stop.orderId))
       .filter((order): order is Order => order != null);
     const rider = batch.assignedRiderId
@@ -418,10 +1293,7 @@ export class BatchService {
     const riderProfile = rider ? profileById.get(rider.profileId) : undefined;
 
     let statusLabel = 'Draft';
-    if (
-      deliveryStops.length > 0 &&
-      deliveryStops.every((stop) => stop.isCompleted)
-    ) {
+    if (stops.length > 0 && stops.every((stop) => stop.isCompleted)) {
       statusLabel = 'Completed';
     } else if (
       relatedOrders.some((order) =>
@@ -435,12 +1307,24 @@ export class BatchService {
       statusLabel = 'Assigned';
     }
 
+    const centroidLat = stops.length > 0
+      ? stops.reduce((sum, s) => sum + s.latitude, 0) / stops.length
+      : undefined;
+    const centroidLng = stops.length > 0
+      ? stops.reduce((sum, s) => sum + s.longitude, 0) / stops.length
+      : undefined;
+
     return {
       ...batch,
+      batchCode: BatchService.batchCodeFor(batch),
       stops,
       statusLabel,
-      deliveryCount: deliveryStops.length,
+      pickupCount,
+      deliveryCount,
+      orderCount: new Set(stops.map((stop) => stop.orderId)).size,
       assignedRiderName: riderProfile?.fullName,
+      centroidLat,
+      centroidLng,
     };
   }
 }

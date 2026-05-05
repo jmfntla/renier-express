@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class RiderDeliveryHistoryScreen extends ConsumerStatefulWidget {
@@ -61,11 +61,11 @@ class _RiderDeliveryHistoryScreenState
         return false;
       }
       if (_dateFilter != 'all') {
-        final completedDate = DateTime.tryParse(d.completedAt ?? '');
+        final completedDate = parsePhilippineDisplayDateTime(d.completedAt);
         if (completedDate == null) {
           return false;
         }
-        final today = DateUtils.dateOnly(DateTime.now());
+        final today = philippineToday();
         if (_dateFilter == 'today' &&
             !DateUtils.isSameDay(completedDate, today)) {
           return false;
@@ -402,11 +402,10 @@ class _RiderDeliveryCard extends StatelessWidget {
   }
 
   String _formatTimestamp(String? raw) {
-    final parsed = DateTime.tryParse(raw ?? '');
-    if (parsed == null) {
+    if (parsePhilippineDisplayDateTime(raw) == null) {
       return 'Delivered';
     }
-    return 'Delivered at ${DateFormat('h:mm a').format(parsed.toLocal())}';
+    return 'Delivered at ${formatPhilippineRaw(raw, 'h:mm a')}';
   }
 
   bool _isFailed(String status) {

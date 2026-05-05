@@ -11,13 +11,25 @@ from utils.distance import build_distance_matrix, haversine_km
 
 AVERAGE_SPEED_KMH = 30
 
+TIME_WINDOW_RANK = {"morning": 0, "afternoon": 1, "evening": 2}
+
 
 def solve_vrp(payload):
     hub = payload["hub"]
     stops = payload["stops"]
+    precedence_pairs = payload.get("precedence_pairs", [])
 
     if not stops:
         return {"ordered_stop_ids": [], "total_distance_km": 0, "estimated_duration_hours": 0}
+
+    stop_id_to_node = {}
+    for i, s in enumerate(stops):
+        stop_id_to_node[s["id"]] = i + 1
+
+    node_time_rank = {0: 0}
+    for i, s in enumerate(stops):
+        tw = s.get("time_window")
+        node_time_rank[i + 1] = TIME_WINDOW_RANK.get(tw, 1) if tw else 1
 
     points = [{"lat": hub["lat"], "lng": hub["lng"]}]
     for s in stops:
@@ -36,13 +48,44 @@ def solve_vrp(payload):
     manager = pywrapcp.RoutingIndexManager(len(distance_matrix), 1, 0)
     routing = pywrapcp.RoutingModel(manager)
 
-    def distance_callback(from_index, to_index):
+    time_penalty_weight = 3000
+
+    def cost_callback(from_index, to_index):
         from_node = manager.IndexToNode(from_index)
         to_node = manager.IndexToNode(to_index)
-        return distance_matrix[from_node][to_node]
+        base = distance_matrix[from_node][to_node]
+        from_rank = node_time_rank.get(from_node, 1)
+        to_rank = node_time_rank.get(to_node, 1)
+        if to_rank < from_rank:
+            base += time_penalty_weight * (from_rank - to_rank)
+        return base
 
-    transit_callback_index = routing.RegisterTransitCallback(distance_callback)
+    transit_callback_index = routing.RegisterTransitCallback(cost_callback)
     routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)
+
+    routing.AddDimension(
+        transit_callback_index,
+        0,
+        999999999,
+        True,
+        "Distance",
+    )
+    distance_dimension = routing.GetDimensionOrDie("Distance")
+
+    for pair in precedence_pairs:
+        pickup_id = pair.get("pickupStopId")
+        delivery_id = pair.get("deliveryStopId")
+        if pickup_id not in stop_id_to_node or delivery_id not in stop_id_to_node:
+            continue
+        pickup_node = stop_id_to_node[pickup_id]
+        delivery_node = stop_id_to_node[delivery_id]
+        pickup_index = manager.NodeToIndex(pickup_node)
+        delivery_index = manager.NodeToIndex(delivery_node)
+        routing.AddPickupAndDelivery(pickup_index, delivery_index)
+        routing.solver().Add(
+            distance_dimension.CumulVar(pickup_index)
+            <= distance_dimension.CumulVar(delivery_index)
+        )
 
     search_parameters = pywrapcp.DefaultRoutingSearchParameters()
     search_parameters.first_solution_strategy = (

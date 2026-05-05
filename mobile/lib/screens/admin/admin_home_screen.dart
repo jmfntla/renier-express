@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
@@ -22,15 +22,15 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   late Future<_AdminDashboardData> _dashboardFuture;
-  final DateTime _selectedDate = DateTime.now();
+  final DateTime _selectedDate = philippineToday();
   Timer? _refreshTimer;
-  bool _isGenerating = false;
+  bool _didRegisterRealtimeListeners = false;
+  bool _isGeneratingInviteCode = false;
 
   @override
   void initState() {
     super.initState();
     _dashboardFuture = _loadDashboard();
-    unawaited(_preloadAdminPages());
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 60),
       (_) => _refresh(),
@@ -53,7 +53,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     }
 
     final repository = ref.read(backendRepositoryProvider);
-    final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    final date = philippineDateKey(_selectedDate);
 
     final results = await Future.wait([
       repository.pendingMembers(token, forceRefresh: forceRefresh),
@@ -79,44 +79,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await future;
   }
 
-  Future<void> _preloadAdminPages() async {
-    final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-    await ref.read(backendRepositoryProvider).preloadAdminPrimaryData(token);
-  }
-
-  Future<void> _generateBatches() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final session = ref.read(sessionProvider);
-    final token = session?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-
-    setState(() => _isGenerating = true);
-    try {
-      await ref
-          .read(backendRepositoryProvider)
-          .generateBatches(token, date: _selectedDate);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Batch generation finished.')),
-      );
-      await _refresh();
-    } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isGenerating = false);
-      }
-    }
-  }
-
   Future<void> _approveMember(PendingMember member) async {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider);
@@ -132,33 +94,37 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await _refresh();
   }
 
-  Future<void> _generateInviteLink() async {
+  Future<void> _generateInviteCode() async {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
-    if (token == null || token.isEmpty) {
+    if (_isGeneratingInviteCode || token == null || token.isEmpty) {
       return;
     }
+
+    setState(() => _isGeneratingInviteCode = true);
 
     try {
       final result = await ref
           .read(backendRepositoryProvider)
-          .generateInviteLink(token);
-      final inviteToken = result['token'] as String? ?? '';
-      final link = 'renierexpress://register?token=$inviteToken';
+          .generateInviteCode(token);
+      final inviteCode =
+          result['code'] as String? ?? result['token'] as String? ?? '';
+      final expiresInMinutes =
+          result['expiresInMinutes'] as int? ?? 20;
 
       if (!mounted) return;
 
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Invite Link Generated'),
+          title: const Text('Invite Code Generated'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Share this link with the member. It expires in 72 hours.',
+                'Share this one-time code with the member. It expires in $expiresInMinutes minutes and becomes invalid immediately after one successful registration.',
                 style: Theme.of(ctx).textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),
@@ -169,10 +135,18 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: SelectableText(
-                  link,
-                  style: Theme.of(
-                    ctx,
-                  ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                  inviteCode,
+                  style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
+                    fontFamily: 'monospace',
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Codes are case-sensitive.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
@@ -184,9 +158,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             ),
             ElevatedButton.icon(
               onPressed: () {
-                Clipboard.setData(ClipboardData(text: link));
+                Clipboard.setData(ClipboardData(text: inviteCode));
                 messenger.showSnackBar(
-                  const SnackBar(content: Text('Link copied to clipboard')),
+                  const SnackBar(content: Text('Invite code copied to clipboard')),
                 );
                 Navigator.of(ctx).pop();
               },
@@ -202,6 +176,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           content: Text(error.toString().replaceFirst('Exception: ', '')),
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _isGeneratingInviteCode = false);
+      }
     }
   }
 
@@ -211,26 +189,32 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
+    if (!_didRegisterRealtimeListeners) {
+      _didRegisterRealtimeListeners = true;
+      ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (
+        _,
+        next,
+      ) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+    }
 
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Renier').split(' ').first;
@@ -265,7 +249,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Today: ${DateFormat('EEEE, MMMM d, yyyy').format(_selectedDate)}',
+                      'Today: ${formatPhilippineCalendarDate(_selectedDate, 'EEEE, MMMM d, yyyy')}',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -341,13 +325,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                           TestKeys.adminGenerateBatches,
                           ElevatedButton.icon(
                             key: TestKeys.adminGenerateBatches,
-                            onPressed: _isGenerating ? null : _generateBatches,
+                            onPressed: () async {
+                              await context.push('/admin/batches/generate');
+                              if (mounted) {
+                                await _refresh();
+                              }
+                            },
                             icon: const Icon(Icons.grid_view_rounded),
-                            label: Text(
-                              _isGenerating
-                                  ? 'Generating...'
-                                  : 'Generate Batches Now',
-                            ),
+                            label: const Text('Generate Batches Now'),
                           ),
                         ),
                       ),
@@ -363,10 +348,31 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       const SizedBox(height: 10),
                       SizedBox(
                         width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _generateInviteLink,
-                          icon: const Icon(Icons.person_add_alt_1_rounded),
-                          label: const Text('Generate Invite Link'),
+                        child: OutlinedButton(
+                          onPressed: _isGeneratingInviteCode
+                              ? null
+                              : _generateInviteCode,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_isGeneratingInviteCode) ...[
+                                const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const Text('Generating Invite Code...'),
+                              ] else ...[
+                                const Icon(Icons.person_add_alt_1_rounded),
+                                const SizedBox(width: 8),
+                                const Text('Generate Invite Code'),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                       if (dashboard.pendingMembers.isNotEmpty) ...[

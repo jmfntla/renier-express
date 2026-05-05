@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Matches,
+  MinLength,
+} from 'class-validator';
 
 export class RegisterDto {
   @ApiProperty({ example: 'juan.delacruz@email.com' })
@@ -28,4 +34,17 @@ export class RegisterDto {
   @IsOptional()
   @IsString()
   dcphIdPhotoUrl?: string;
+
+  @ApiPropertyOptional({
+    example: 'Ab3dE6fGh1',
+    description:
+      'Optional fast-track invite code from admin. Must be 10 characters and include uppercase, lowercase, and numbers.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{10}$/, {
+    message:
+      'Invite code must be 10 characters and include uppercase, lowercase, and numbers',
+  })
+  inviteCode?: string;
 }

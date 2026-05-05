@@ -1,7 +1,7 @@
 # Handoff — Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-05-03 (session 5)
-**Branch:** `main`
+**Last updated:** 2026-05-04 (session 13)
+**Branch:** `neil`
 **Working directory:** dirty; current local changes are intentional and not committed.
 
 This is the single operational handoff for the 50% defense demo. The full
@@ -20,15 +20,622 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 
 ---
 
+## Latest Session Changes (Session 13)
+
+### Auth/UI change: invite codes replace invite links for the fast-track registration path
+**Backend files:**
+- `backend/src/modules/auth/auth.service.ts`
+- `backend/src/modules/auth/auth.controller.ts`
+- `backend/src/modules/auth/dto/register.dto.ts`
+- `backend/src/modules/auth/auth.service.spec.ts`
+- `backend/test/app.e2e-spec.ts`
+
+**Mobile files:**
+- `mobile/lib/services/backend_repository.dart`
+- `mobile/lib/providers/session_provider.dart`
+- `mobile/lib/screens/auth/register_screen.dart`
+- `mobile/lib/screens/admin/admin_home_screen.dart`
+- `mobile/lib/app.dart`
+- `mobile/lib/config/test_keys.dart`
+
+This session replaced the old invite-link UX with invite codes while preserving
+the primary registration path.
+
+Behavior after this change:
+
+- admin now generates a one-time invite code instead of a shareable invite link
+- generated invite codes are exactly 10 characters and always include:
+  uppercase letters, lowercase letters, and numbers
+- invite codes expire after 20 minutes
+- invite codes are one-time use; after a successful registration they cannot be
+  used again
+- normal registration without an invite code still works and still results in
+  `pending` approval
+- registration with a valid invite code is auto-approved immediately
+
+Implementation notes:
+
+- `POST /admin/invite-codes` is now the primary endpoint used by mobile
+- legacy aliases remain in place for compatibility:
+  - `POST /admin/invites`
+  - `GET /invites/:token`
+  - `POST /auth/register/invite/:token`
+- the internal storage/table naming is still `invite_links` /
+  `invite_link_id` for compatibility; this session changed the behavior and UX,
+  not the underlying table name
+- register screen now has an optional invite code field; when present it is
+  submitted to `/auth/register` as `inviteCode`
+- admin home now shows/copies the code itself, not a deep link
+
+What was deliberately preserved:
+
+- DCPH/manual registration path remains intact for pending-member approval flow
+- fast-track invite-code registrations do **not** trigger the "new pending
+  registration" admin notification
+- older backend invite routes were kept as aliases so downstream callers do not
+  break immediately
+
+### Regression/verification coverage added
+
+- auth service unit tests now cover:
+  - mixed-case 10-character invite code generation
+  - 20-minute expiry window
+  - auto-approval via valid invite code
+  - used-code rejection
+  - expired-code rejection
+  - invite validation state reporting
+- app E2E now covers:
+  - admin invite-code generation
+  - invite-code validation
+  - approved registration via invite code
+  - one-time-use enforcement
+
+### Ongoing considerations
+
+- user-facing copy now says "Invite Code", but internal DB/repository names
+  still say `invite_links`; this is intentional for compatibility
+- if future cleanup work wants to rename the DB artifacts too, that should be a
+  separate schema migration task, not bundled with feature work
+
+### Verification completed this session
+
+- `cd backend && npm run build`
+- `cd backend && npm test -- --runInBand src/modules/auth/auth.service.spec.ts src/modules/auth/auth.service.supabase.spec.ts src/modules/batch/batch.service.spec.ts src/modules/route/route.service.spec.ts`
+- `cd backend && npx jest --config ./test/jest-e2e.json app.e2e-spec.ts --runInBand`
+- `cd mobile && flutter analyze`
+
+### Verification note
+
+- `npm run test:e2e -- --runInBand` is currently blocked by an unrelated stale
+  assertion in `test/directions-api.e2e-spec.ts`: the test still expects the
+  historical 25-point Google Directions request to fail, but Google now returns
+  `OK` in this environment. The app E2E suite for auth/registration passed.
+
+---
+
+## Latest Session Changes (Session 12)
+
+### Backend fix: compact rider batches and better south coverage
+**Backend files:**
+- `backend/src/modules/batch/batch.service.ts`
+- `backend/src/modules/batch/batch.service.spec.ts`
+- `backend/src/store/app.store.ts`
+- `backend/scripts/seed-supabase.ts`
+- `backend/scripts/seed-sandbox.ts`
+- `backend/scripts/seed-demo-system.ts`
+
+This session fixed the real root cause behind the bad rider suggestion in
+Review Batches. The problem was not just the displayed rider label. Batch
+generation itself could still create oversized cross-city draft batches in
+two ways:
+
+- if DBSCAN returned only noise, the service collapsed all noise stops into
+  one synthetic cluster
+- after rider scoring, separate geographic clusters assigned to the same rider
+  were merged into one rider batch
+
+Behavior after this change:
+
+- isolated noise stops are no longer combined into one giant batch
+- a noise stop is only merged into an existing cluster when it is genuinely
+  nearby; otherwise it becomes its own single-stop cluster
+- separate clusters stay separate batches even when the same rider is assigned
+  to both
+- south-area inference now explicitly recognizes Cavite / Imus / Bacoor /
+  Dasmarinas as south coverage
+
+Why this matters:
+
+- a Makati-hub review batch should no longer stretch from Quezon City or north
+  Metro all the way to Imus just because the stops were all "noise" or because
+  the same rider was suggested for multiple clusters
+- rider suggestion is now based on compact cluster batches rather than
+  artificially merged city-spanning work
+
+### Regression coverage added
+
+New batch-service tests now verify:
+
+- isolated north / central / south singleton stops generate separate batches
+  instead of one cross-city noise batch
+- two distinct clusters assigned to the same rider still remain two separate
+  batches
+- existing north / central / south rider matching still works
+- overload spillover to a nearby lower-load rider still works
+
+### Ongoing considerations
+
+- The mobile Review Batches screen already uses the backend-assigned rider as
+  the canonical suggestion. No new mobile code was required for this session.
+- If using Supabase mode, rerun `cd backend && npm run seed:supabase` so the
+  seeded South Rider coverage includes Cavite/Imus-area strings as well.
+
+### Verification completed this session
+
+- `cd backend && npm run build`
+- `cd backend && npm test -- --runInBand src/modules/batch/batch.service.spec.ts src/modules/route/route.service.spec.ts`
+- `cd mobile && flutter analyze`
+
+---
+
+## Latest Session Changes (Session 11)
+
+### UI Fixes: map card width, card list widths, Review Batches buttons, label renames
+**Mobile files:**
+- `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
+- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
+- `mobile/lib/screens/member/member_home_screen.dart`
+- `mobile/lib/screens/member/member_orders_screen.dart`
+
+**Batch detail map hero card** — wrapped `SurfaceCard` in `SizedBox(width: double.infinity)` and changed `Column` crossAxisAlignment to `stretch` so the map always fills edge-to-edge after save (was shrink-wrapping and leaving a right gap).
+
+**Batch detail title** — `_buildContent()` now uses `_detail!.displayCode` (RE-2026…) instead of `_detail!.id` (UUID).
+
+**Map hero overlay badges removed** — `InfoPill` row showing hub name + status was removed from the `IgnorePointer` overlay inside `_BatchHeroCard`; these are already shown in `_BatchMetaCard` below the date.
+
+**Admin Manage tab card widths** — all four tab builders (`_buildBatchTab`, `_buildOrderTab`, `_buildMemberTab`, `_buildRiderTab`) changed from `CrossAxisAlignment.start` to `CrossAxisAlignment.stretch` so cards fill available width.
+
+**Review Batches buttons** — replaced two `OutlinedButton` with `SizedBox(width:132)` with:
+- "Assign Rider": `OutlinedButton.icon` + person icon, turns teal when rider selected; uses `Expanded`
+- "View & Edit": `FilledButton.icon` + visibility icon; uses `Expanded`
+- Both equal-width, no text wrapping
+
+**Selected batch background** — alpha lightened: tint `0.08→0.04`, border `0.45→0.30`.
+
+**Pluralize fix** — `_pluralize()` in generate_batches_flow_screen now capitalizes and handles "delivery→deliveries" correctly. Pills now show "12 Pickups" / "13 Deliveries".
+
+**Ongoing Orders rename** — member home shows "Ongoing Orders (N)" with N = total active count (not just the 3 displayed). Previously showed `.length` after `.take(3)` which always capped at 3.
+
+**Orders screen** — title changed from "Order History" → "Orders"; filter chip "Active" → "Ongoing".
+
+### Saved Addresses feature (member booking)
+**New file:**
+- `mobile/lib/services/saved_address_storage.dart`
+
+**Modified files:**
+- `mobile/lib/models/app_models.dart` — added `SavedAddress` model with JSON serialization
+- `mobile/lib/screens/member/create_booking_screen.dart` — full rewrite to add saved address UX
+
+Feature summary:
+- **Sender section** (pickup): always-visible teal chip at top; pre-fills name + phone from session; separate saved-sender address book per user
+- **Recipient section** (delivery): same teal chip at top; separate saved-recipient address book
+- **`_SavedAddressChip`** has three states: empty (teal outline + "Save… addresses"), has saved (teal outline + count), selected (solid teal + label + preview)
+- **After booking**: screen pops first (no setState on disposed widget), then save-address dialogs appear on parent navigator context — this was the fix for the `_dependents.isEmpty` assertion crash
+- **`_PendingSaveData`** struct captures form values before any navigation to avoid accessing disposed controllers
+- **`SavedAddressStorage`** — SharedPreferences-backed, keyed `saved_addresses.{sender|recipient}.{userId}`, stores label/name/contact/address/lat/lng/remarks
+- Each address book is independent (sender vs recipient)
+
+### Verification completed this session
+
+- `cd mobile && dart analyze lib/`
+
+---
+
+## Latest Session Changes (Session 10)
+
+### Optimized stop sequencing with OR-Tools pickup-delivery constraints
+**Backend files:**
+- `backend/python/optimize.py`
+- `backend/src/modules/route/route.service.ts`
+
+The OR-Tools VRP solver was producing suboptimal stop sequences because it
+completely ignored the `precedence_pairs` passed in the input payload. This
+caused geographically close stops to be separated in the route — forcing the
+rider to travel back and forth across the map instead of visiting nearby stops
+sequentially.
+
+Changes to `optimize.py`:
+- Added a `Distance` dimension to the routing model
+- Now reads `precedence_pairs` from the payload and registers them via
+  `AddPickupAndDelivery` with cumulative distance constraints so OR-Tools
+  natively enforces pickup-before-delivery ordering for same-order stops
+- The solver now produces geographically optimal sequences that already satisfy
+  precedence, rather than relying on the TypeScript post-hoc `enforcePrecedence`
+  pass to fix violations (which disrupted the optimized order)
+
+Changes to `route.service.ts` JS fallback:
+- Replaced the simple nearest-neighbor greedy algorithm with nearest-neighbor
+  plus 2-opt local search improvement
+- The 2-opt pass iterates over all segment reversals, accepting swaps that
+  reduce total route distance while still respecting pickup-before-delivery
+  precedence for same-order stops
+- This eliminates the back-and-forth routing pattern when Python/OR-Tools is
+  unavailable
+
+### Road-following polylines via OSRM fallback
+**Mobile file:**
+- `mobile/lib/services/maps_route_service.dart`
+
+The route preview map was drawing straight lines through buildings and bodies
+of water when the Google Maps Directions API key was not configured. The
+`GoogleMapsRouteService` now falls back to the free OSRM (Open Source Routing
+Machine) public API when no Google API key is available.
+
+Behavior after this change:
+- If a Google Maps API key is configured: uses Google Directions API for
+  road-following polylines (unchanged)
+- If no API key is configured: uses OSRM (`router.project-osrm.org`) to get
+  realistic driving-route polylines that follow actual roads
+- Both paths use the same polyline decoding, caching, and segment-splitting
+  logic
+- If both services fail (network error), falls back to straight lines between
+  stop points
+
+### Time-window-aware stop sequencing
+**Backend files:**
+- `backend/python/optimize.py`
+- `backend/src/modules/route/route.service.ts`
+
+Stop sequencing now respects the time window preference (morning/afternoon/
+evening) as a secondary constraint after geographic proximity.
+
+OR-Tools changes (`optimize.py`):
+- Each stop node is assigned a time rank (morning=0, afternoon=1, evening=2)
+- The cost callback adds a penalty when routing from a later time window to an
+  earlier one, so OR-Tools strongly prefers morning→afternoon→evening ordering
+- This is a soft constraint — it won't prevent an optimal route from crossing
+  time windows if the geographic savings are significant
+
+JS fallback changes (`route.service.ts`):
+- The nearest-neighbor now groups stops by time window (morning first, then
+  afternoon, then evening) before applying geographic optimization within each
+  group
+- The 2-opt local search also rejects swaps that violate time-window ordering
+
+The `time_window` field is now passed from `Stop.timeWindowPreference` through
+to the Python payload and the JS fallback `RouteCandidateStop`.
+
+### Batch detail screen UI fixes
+**Mobile file:**
+- `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
+
+Stop card number circles and left bars now reflect stop type:
+- Pickup stops: green circle and left bar
+- Delivery stops: red circle and left bar (unchanged)
+- Completed stops: teal (unchanged)
+
+Save route order button was loading infinitely because it called `moveStop` for
+every stop sequentially (22 serial API calls). Changed to `Future.wait` for
+parallel execution — all calls fire at once, saving completes in a single
+round-trip time.
+
+Reorder mode now auto-updates the map preview as stops are dragged to new
+positions. The hero card receives `overrideStops` from the draft list when in
+reorder mode with unsaved changes, and uses list position instead of stale
+`routeSequenceIndex` values for numbering.
+
+Drag-to-reorder now uses an immediate drag start from the drag handle icon
+instead of requiring a long press. The default drag handles are disabled and
+replaced with `ReorderableDragStartListener` on the handle icon, making the
+reorder feel more responsive.
+
+### Road-following polylines — root cause confirmed via backend test
+**Backend file:**
+- `backend/test/directions-api.e2e-spec.ts` (new — run with `npx jest --config ./test/jest-e2e.json directions-api --verbose`)
+
+The verification test confirmed that the Google API key returns `REQUEST_DENIED`
+for Directions API calls. The key has "API restrictions" in Google Cloud Console
+that only allow "Maps SDK for Android / iOS". HTTP requests made by the Flutter
+Dio client are treated as server-side and are denied.
+
+**Fix required (one-time, in Google Cloud Console):**
+> Credentials → [your key] → API restrictions → Add "Directions API" to the list
+
+Until that is done, the app now automatically falls back to **OSRM**
+(`router.project-osrm.org`). The backend test confirmed OSRM returns 883 road-
+following points for a Makati→Bulacan leg (47.1 km, 50 min) — real road geometry,
+no API key required.
+
+Two additional bugs in the Flutter service were fixed:
+- `maxPointsPerRequest` was 25, which causes `MAX_WAYPOINTS_EXCEEDED` for any
+  route with more than 9 stops. Reduced to **10** (origin + 8 waypoints +
+  destination = Google's per-request limit).
+- The static cache was persisting straight-line fallback results. After fixing
+  the key restrictions, old cached failures would be served. Cache now only stores
+  successful road-following results.
+
+**Fallback chain after this session:**
+1. Try Google Directions API (if key is configured)
+2. If Google returns any failure → try OSRM (no key needed, real road geometry)
+3. If OSRM also fails → straight lines between stop points
+
+### Verification completed this session
+
+- `cd backend && npm run build`
+- `cd backend && npm test -- --runInBand src/modules/route/route.service.spec.ts`
+- `cd backend && npx jest --config ./test/jest-e2e.json directions-api --verbose`
+- `cd mobile && flutter analyze lib/services/maps_route_service.dart lib/widgets/route_preview_map.dart`
+
+---
+
+## Latest Session Changes (Session 9)
+
+### Review Batches map now wins touch gestures inside the preview
+**Mobile files:**
+- `mobile/lib/widgets/route_preview_map.dart`
+
+The shared interactive route preview map now explicitly owns gestures while the
+user's finger is on the map surface. This fixes the Review Batches issue where
+vertical drags on the embedded map were being captured by the parent scroll
+view instead of panning the map itself.
+
+Behavior after this change:
+
+- dragging on the map pans the map, including vertical movement
+- pinching on the map zooms the map
+- the surrounding screen still scrolls normally when the gesture starts
+  outside the map
+- this applies to Review Batches and other screens that use the shared route
+  preview widget
+
+Implementation note:
+
+- `GoogleMap.gestureRecognizers` now uses an eager gesture recognizer so map
+  interaction is prioritized over ancestor scroll gestures whenever touch input
+  begins on the map
+
+### Verification completed this session
+
+- `cd mobile && flutter analyze`
+
+---
+
+## Latest Session Changes (Session 8)
+
+### Admin Review Batches map preview now uses real stop data
+**Mobile files:**
+- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
+- `mobile/lib/models/app_models.dart`
+- `mobile/lib/services/backend_repository.dart`
+- `mobile/test/admin_batch_flow_test.dart`
+
+**Backend files already supporting this flow:**
+- `backend/src/modules/batch/batch.controller.ts`
+- `backend/src/modules/batch/batch.module.ts`
+- `backend/src/modules/batch/batch.service.ts`
+- `backend/src/modules/route/route.service.ts`
+- `backend/src/modules/route/route.service.spec.ts`
+- `backend/src/modules/batch/batch.service.spec.ts`
+
+The Review Batches step is no longer a placeholder summary. It now behaves as
+the prototype intended, using actual batch-stop data:
+
+- the top preview is now driven by the currently selected draft batch instead of
+  a fake painted map
+- tapping a batch card updates the selected batch and refreshes the preview from
+  that batch's stop list
+- when map view is enabled, selecting a lower batch also scrolls the review
+  screen back toward the top preview so the admin can immediately see the map
+  change
+- batch cards now separate `pickup` and `delivery` counts instead of only
+  showing deliveries
+- the preview map uses Google Maps when `MapsConfig` is configured, with:
+  - numbered markers generated from route order
+  - green markers for pickups
+  - red markers for deliveries
+  - a route polyline connecting the stop sequence
+- if a maps key is not configured in the environment, the screen falls back to
+  a styled preview card that still exposes the stop order and stop types instead
+  of going blank
+
+This is intentionally wired to the same stop-order model that rider routes will
+consume later. The preview is not a separate fake route model.
+
+### Stop-based batch preview plumbing and route seeding
+Earlier batch-generation work is now important to understand because the review
+screen relies on it directly:
+
+- added `GET /admin/batches/preview-summary?date=YYYY-MM-DD`
+  - returns stop-based counts for the selected date:
+    `stopCount`, `pickupCount`, `deliveryCount`, `orderCount`
+  - the generate flow now uses this instead of only counting delivery-date
+    bookings
+- `BatchSummary` / `BatchPreviewSummary` in Flutter now carry stop-based fields
+  so the review step can separate pickups from deliveries without extra ad hoc
+  queries
+- draft generation now seeds route order immediately through
+  `RouteService.seedDraftRoute(batchId)` so step-3 review already has
+  `routeSequenceIndex` values available for preview markers and future editing
+
+### Pickup-before-delivery precedence protection
+The batch preview is now more tightly aligned with the domain rule that pickup
+and delivery are independent dated stops:
+
+- batches are still generated from stops scheduled for the selected date, which
+  keeps different-day pickup and delivery phases out of the same daily batch
+- if an edge case produces same-day pickup and delivery stops for the same
+  order, `route.service.ts` now enforces pickup-before-delivery ordering even if
+  the optimizer returns them reversed
+- added a route-service regression test proving that a reversed optimizer output
+  is corrected before `routeSequenceIndex` is persisted
+
+### Verification completed this session
+
+- `cd mobile && flutter analyze`
+- `cd mobile && flutter test test/admin_batch_flow_test.dart test/admin_orders_screen_test.dart`
+- `cd backend && npm test -- --runInBand src/modules/route/route.service.spec.ts src/modules/batch/batch.service.spec.ts`
+- `cd backend && npm run build`
+
+### Current review-flow caveats after Session 8
+
+- Review Batches now has a real Google Maps preview, but it is still a preview
+  surface, not an interactive full route editor. Stop editing remains in the
+  batch editor/detail flow.
+- If Google Maps is not configured in the local environment, the admin still
+  sees a functional fallback preview card rather than a blank map.
+- Rider route screens are not yet consuming this exact preview widget, but they
+  already share the same persisted `routeSequenceIndex` source of truth.
+
+---
+
+## Latest Session Changes (Session 7)
+
+### Admin review and batch-detail stability fixes
+**Mobile files:**
+- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
+- `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
+- `mobile/lib/screens/admin/admin_home_screen.dart`
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
+- `mobile/test/admin_batch_flow_test.dart`
+- `mobile/test/admin_orders_screen_test.dart`
+
+This session fixed the admin-side regressions introduced while aligning the
+batch flow with the prototype:
+
+- Generate Batches step 2 now uses an unmistakably animated spinner instead of
+  a determinate circular fill so the processing state does not look frozen.
+- Review Batches and Batch Detail no longer blank out due to infinite-width
+  `OutlinedButton` layout failures inside `Row`s. The shared button theme was
+  forcing full-width sizing; local admin actions now use finite button sizing
+  and safe layouts.
+- Admin Home and Manage no longer feel like cold screens every time they open:
+  - Manage now loads through the cached path on first open.
+  - Admin Home no longer preloads the entire admin dataset bundle on entry.
+  - realtime listeners on Admin Home and Manage are registered once per screen
+    instance instead of being re-created on every rebuild.
+
+### Admin batch-detail responsiveness and edit-mode fixes
+**Primary file:** `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
+
+Batch Detail was further refined for interaction speed and testability:
+
+- `Add Orders` and `Merge with Another Batch` now open their bottom sheets
+  immediately and load data inside the sheet with a loading spinner instead of
+  blocking for several seconds before the sheet appears.
+- Eligible-stop and merge-target results are cached in-memory for the current
+  batch-detail session and invalidated after mutations.
+- Rider reassignment now shows immediate loading state on the button and updates
+  the local rider card as soon as the assignment succeeds, while the detail
+  refresh happens in the background instead of blocking the visible update.
+- Batch detail reloads are lighter:
+  - initial entry uses the cached path
+  - subsequent refreshes can reuse already loaded riders unless a rider refresh
+    is actually needed
+- The edit-mode checkmark is no longer greyed out just because no route reorder
+  happened. It now saves when route order changes exist and exits edit mode
+  immediately when there are no unsaved reorder changes.
+
+### Draft-batch rollback and pending-booking integrity
+**Backend files:**
+- `backend/src/modules/batch/batch.controller.ts`
+- `backend/src/modules/batch/batch.service.ts`
+- `backend/src/modules/analytics/analytics.service.ts`
+
+**Mobile files:**
+- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
+- `mobile/lib/services/backend_repository.dart`
+
+The admin batch-generation workflow was mutating stops and order statuses during
+draft generation, before final confirmation. That meant cancelled or failed
+generate flows could make bookings appear to vanish from Pending Bookings even
+though no usable batch had been confirmed.
+
+This session closed that gap:
+- added `POST /admin/batches/discard-drafts` to explicitly delete unconfirmed
+  draft batches for a selected date and restore affected orders to the pending
+  pool
+- batch-generation exit paths now all route through cleanup:
+  - leaving from Review Batches prompts to discard drafts
+  - Android/system back is intercepted and goes through the same cleanup path
+  - cancelling while Processing now queues an automatic discard as soon as the
+    in-flight generation request finishes
+  - generation failures attempt an immediate rollback before the retry dialog is
+    shown
+- dashboard analytics now continue counting orders inside unconfirmed draft
+  batches as pending bookings, so the card does not misleadingly drop to zero
+  while drafts still exist
+
+### Route optimization fallback for missing Python OR-Tools
+**Backend files:**
+- `backend/src/modules/route/route.service.ts`
+- `backend/src/modules/route/route.service.spec.ts`
+
+Admin confirm-and-assign was previously failing after batches were already
+confirmed whenever the local Python runtime did not have `ortools` installed.
+That created a bad state where orders disappeared from pending but the UI showed
+an optimization error.
+
+Route optimization now behaves like batch clustering:
+- try Python OR-Tools first
+- if Python optimization is unavailable, log a warning and fall back to a JS
+  nearest-neighbor route ordering pass
+- still persist `routeSequenceIndex`, `isRouteOptimized`,
+  `totalDistanceKm`, and `estimatedDurationHours`
+
+This keeps the admin flow operational even on machines that have not yet
+installed Python optimization dependencies.
+
+### E2E harness hardening in `run-e2e.ps1`
+**File:** `run-e2e.ps1`
+
+The local E2E runner was updated to better support running from VS Code and to
+surface real Android issues instead of vague adb errors:
+
+- Android tooling environment initialization now makes sure SDK and emulator
+  paths are added before the run proceeds.
+- Added `Wait-ForAndroidDeviceReady`:
+  - detects connected devices
+  - auto-starts the single available AVD when no device is connected
+  - waits for `sys.boot_completed=1`
+- APK install now targets the detected device explicitly and includes the real
+  adb output in failures.
+- Fixed two PowerShell bugs introduced during the hardening pass:
+  - function invocation order (calling readiness helper before definition)
+  - single-device parsing where `emulator-5554` was being treated as the string
+    `"emulator-5554"` and indexed as `"e"`
+
+### Current E2E blocker after runner fixes
+
+The current known blocker is no longer adb boot/install; it is the admin member
+approval verification step:
+
+- `run-e2e.ps1` reaches the post-registration DB assertion successfully
+- the `admin-approve-member.yaml` flow runs
+- the next DB assertion fails because the tagged member profile still does not
+  show `registration_status=approved`
+
+So the next E2E fix is in the admin approval flow or approval persistence path,
+not in Android boot/install.
+
+### Verification completed this session
+
+- `cd mobile && flutter analyze`
+- `cd mobile && flutter test test/admin_batch_flow_test.dart test/admin_orders_screen_test.dart`
+- `cd backend && npm test -- --runInBand src/modules/route/route.service.spec.ts src/modules/batch/batch.service.spec.ts`
+- `cd backend && npm run build`
+
+---
+
 ## Current Status (Actual, Verified Against Code)
 
 | # | Requirement | Status |
 |---|-------------|--------|
-| 1 | Auth: DCPH ID upload + invite link | DONE (backend + mobile) |
+| 1 | Auth: DCPH ID upload + invite code | DONE (backend + mobile) |
 | 2 | Admin approval queue | DONE |
 | 3 | Member booking flow | DONE |
 | 4 | DBSCAN clustering | DONE (sklearn DBSCAN in `cluster.py` + JS haversine fallback in `batch.service.ts`) |
-| 5 | OR-Tools VRP route optimization | DONE (`optimize.py` with OR-Tools) — needs Python deps installed in NestJS subprocess runtime |
+| 5 | OR-Tools VRP route optimization | DONE (`optimize.py` with OR-Tools) + JS fallback in `route.service.ts` when Python deps are unavailable |
 | 6 | Rider assignment + route display | DONE (execution screen, route screen, continue delivery) |
 | 7 | 13-status delivery state machine | DONE |
 | 8 | POD: photo + timestamp + e-signature | DONE (confirmed working by user after schema/retry fixes) |
@@ -41,6 +648,59 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 | 15 | XGBoost ETA | DONE (`estimate.py` + backend integration + cold-start fallback) |
 | 16 | Manual retraining endpoint | DONE (`POST /admin/ai/retrain`) |
 | 17 | Admin AI status dashboard | DONE (progress bars, phase badges, retrain button) |
+
+---
+
+## Latest Session Changes (Session 6)
+
+### Admin batch generation flow + batch editor
+**Backend files:**
+- `backend/src/modules/batch/batch.controller.ts`
+- `backend/src/modules/batch/batch-stop.controller.ts`
+- `backend/src/modules/batch/batch.service.ts`
+- `backend/src/modules/batch/dto/{merge-batches,move-stop,split-batch}.dto.ts`
+- `backend/src/repositories/batch.repository*.ts`
+- `backend/src/store/app.store.ts`
+
+**Mobile files:**
+- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
+- `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
+- `mobile/lib/screens/admin/admin_home_screen.dart`
+- `mobile/lib/app.dart`
+- `mobile/lib/services/backend_repository.dart`
+- `mobile/lib/models/app_models.dart`
+
+Implemented the prototype-aligned admin flow for batch generation:
+- Dashboard quick action and Batch Management FAB now open a 4-step flow:
+  Select Date -> Processing -> Review Batches -> Success
+- Step 3 review supports rider picking per batch plus a real "View and Edit"
+  path into the batch editor
+- Added admin batch detail/editor behavior for:
+  - add orders to batch
+  - reorder draft stops and save route order
+  - change rider
+  - split batch
+  - merge batches
+  - delete batch
+  - manual re-run of VRP optimization
+
+Backend behavior now matches the workflow more closely:
+- `generate` clears existing unconfirmed batches for the date before regenerating
+- added editable draft-batch operations:
+  `GET /admin/batches/:id/eligible-stops`,
+  `POST /admin/batches/:id/split`,
+  `POST /admin/batches/merge`,
+  `PATCH /admin/stops/:id/move`,
+  `DELETE /admin/batches/:id`
+- draft batch edits keep stop counts synchronized and return removed orders to
+  `confirmed` when they fall back to the pending pool
+
+Verification completed this session:
+- `cd backend && npm run build`
+- `cd backend && npm test -- --runInBand batch.service.spec.ts`
+- `cd mobile && flutter analyze`
+- `cd mobile && flutter test test/admin_orders_screen_test.dart`
 
 ---
 
@@ -201,7 +861,7 @@ not auto-load `.env`.
   - Updated stat card sub-labels: "2 unassigned", "N on route", "Not yet batched"
 
 - **Verification baseline:** `npm build` passes; `flutter analyze` clean;
-  22 unit tests pass, 2 pre-existing DI wiring failures remain.
+  the batch-service DI failure is fixed, `booking.service.spec.ts` still needs follow-up.
 
 ---
 
@@ -210,17 +870,19 @@ not auto-load `.env`.
 ### Must-Do
 1. **Install Python deps** in the runtime used by NestJS subprocesses:
    `pip install -r backend/python/requirements.txt`. This is required for OR-Tools
-   route optimization (Item 5) and for Prophet/XGBoost (Items 14–16) to run live
+   route optimization (Item 5) and for Prophet/XGBoost (Items 14-16) to run live
    instead of via the cold-start fallback.
 2. **Run the full verification gauntlet** from `50-PERCENT-PLAN.md` section 5 on
    the Android emulator against the shared Supabase project.
-3. **Fix 2 pre-existing test failures** in `batch.service.spec.ts` and
-   `booking.service.spec.ts` (NestJS DI wiring in test module setup).
+3. **Fix the current admin-approval E2E blocker** in the flow or persistence path.
+   The runner now boots/install correctly, but the tagged member still does not
+   become `approved` after `admin-approve-member.yaml`.
+4. **Fix remaining pre-existing test failure** in `booking.service.spec.ts`
+   (NestJS DI wiring in test module setup).
 
 ### Nice-to-Have
 - Item 10: Live-test real Firebase push notification with device token.
 - Item 12: Add 10-minute auto-decline timeout for intraday insertions.
-- Admin batch detail screen with rider assignment dropdown (currently summary-only).
 - Facebook profile field submission during registration (field exists in form
   but the value is not sent to backend).
 
@@ -262,11 +924,11 @@ re-verified end-to-end before defense:
 ```powershell
 cd backend
 npm run build              # passes
-npm test -- --runInBand    # 22 pass, 2 fail (pre-existing DI wiring)
+npm test -- --runInBand    # route.service.spec.ts + batch.service.spec.ts pass; booking.service.spec.ts still needs follow-up
 
 cd ../mobile
 flutter analyze            # clean
-flutter test
+flutter test               # targeted admin batch-flow tests pass
 ```
 
 Known environment gap: `backend/python/optimize.py` and `forecast.py`/`estimate.py`
@@ -283,11 +945,12 @@ and AI endpoints return cold-start responses.
    - Confirm `profiles.dcph_id_photo_path` is populated in Supabase.
    - Confirm registration still works without picking a photo (optional).
 
-2. **Invite Link:**
-   - Log in as admin → tap "Generate Invite Link" on the admin home screen.
-   - Copy the link and verify the format.
-   - Register using the invite token URL.
+2. **Invite Code:**
+   - Log in as admin → tap "Generate Invite Code" on the admin home screen.
+   - Copy the code and verify it is 10 characters with uppercase, lowercase, and numbers.
+   - Register using that code in the optional invite-code field.
    - Confirm the user is immediately `approved`.
+   - Confirm the same code cannot be used a second time.
 
 3. **Rider Route:**
    - Log in as rider, open route screen, verify the route summary card shows progress.
@@ -302,6 +965,21 @@ and AI endpoints return cold-start responses.
    - Kill/recover emulator networking and confirm home screens recover within the 60-second safety-net poll.
 
 5. **Full Demo Path:** Follow the 15-step gauntlet in `50-PERCENT-PLAN.md` section 5.
+6. **Admin Batch Detail Responsiveness:**
+   - Open a draft batch from Manage > Batches.
+   - Enter edit mode and verify the top-right checkmark exits edit mode even
+     before a reorder change is made.
+   - Tap `Add Orders` and `Merge with Another Batch`; the sheet should appear
+     immediately with a loading state if data is still being fetched.
+   - Reassign a rider and confirm the rider card updates immediately while the
+     refresh finishes in the background.
+7. **Admin Generate Cancel Rollback:**
+   - Start Generate Batches for a date with confirmed bookings.
+   - Back out from Review Batches and confirm discard; the orders should return
+     to Pending Bookings and no stray draft batch should remain.
+   - Trigger back while Processing is still running; once generation finishes,
+     the flow should discard drafts automatically instead of leaving hidden
+     batched orders behind.
 
 ---
 
@@ -309,7 +987,7 @@ and AI endpoints return cold-start responses.
 
 For full build specs/contracts/test criteria, see `50-PERCENT-PLAN.md`.
 
-### Item 1 — Auth: DCPH Upload + Invite Link
+### Item 1 — Auth: DCPH Upload + Invite Code
 Done end-to-end. Re-test admin member detail signed URL display after Item 2 changes.
 Facebook profile field is captured in the registration form but not sent to backend.
 
@@ -326,11 +1004,11 @@ and ends at hub. Verify `total_distance_km` and `estimated_duration_hours`
 persist via the Supabase repository.
 
 ### Item 6 — Rider Assignment + Route Display
-Admin Manage workspace has Batches/Members/Riders/Orders list surfaces but batch
-cards are summary-only. Still needed: rider assignment dropdown, full batch
-detail/editor flow, closer prototype fidelity on rider route (map hero with
-numbered markers, optimized route summary, stronger active treatment for current
-stop). Manually test `PATCH /admin/batches/:id` assignment path.
+Admin Manage now has the full generate/review flow plus a real batch
+detail/editor path. Remaining work is mostly polish and wider live validation:
+- closer prototype fidelity for the map-heavy batch detail hero
+- stronger active treatment for the rider route's current stop
+- Supabase-mode smoke testing for split/merge/delete and confirm/optimize flows
 
 ### Item 8 — POD
 Confirmed working after the schema/retry fixes. Remaining live checks: thumbnail
@@ -370,16 +1048,18 @@ when time permits. Verify against seeded Supabase data.
    (member current orders, admin lists, rider route/home).
 3. Add 10-minute server-side auto-decline for Item 12 intraday insertions.
 4. Live-test Item 10 real Firebase device-token registration + push send.
-5. Build admin batch detail/editor + rider assignment dropdown for Item 6.
+5. Polish the new Item 6 batch detail/editor experience and live-test it against Supabase.
 6. Add member/admin GPS tracking display polish for Item 9.
 7. Add richer Item 13 analytics detail UI.
-8. Fix 2 pre-existing DI wiring test failures.
+8. Fix the remaining booking-service DI wiring test failure.
 
 ---
 
 ## Important Files
 
 **Mobile:**
+- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart` â€” 4-step batch generation workflow
+- `mobile/lib/screens/admin/admin_batch_detail_screen.dart` - batch detail + editor + async action-sheet loaders
 - `mobile/lib/screens/auth/register_screen.dart` — DCPH ID photo picker
 - `mobile/lib/screens/admin/admin_home_screen.dart` — invite link generation, dashboard cards
 - `mobile/lib/screens/admin/admin_orders_screen.dart` — Manage workspace (Batches/Members/Riders/Orders tabs)
@@ -398,8 +1078,9 @@ when time permits. Verify against seeded Supabase data.
 - `mobile/lib/widgets/app_ui.dart` — `AppConfirmationDialog` / `showAppConfirmationDialog`
 
 **Backend:**
+- `backend/src/modules/batch/batch-stop.controller.ts` - admin stop move endpoint
 - `backend/src/modules/batch/batch.service.ts` — Python+JS DBSCAN
-- `backend/src/modules/route/route.service.ts` — OR-Tools subprocess
+- `backend/src/modules/route/route.service.ts` - OR-Tools subprocess + JS fallback route ordering
 - `backend/src/modules/pod/pod.service.ts` — retry-safe POD completion
 - `backend/src/modules/gps/` — REST GPS tracking
 - `backend/src/modules/notification/` — in-app + optional FCM
@@ -411,6 +1092,8 @@ when time permits. Verify against seeded Supabase data.
 - `backend/scripts/seed-sandbox.ts` — idempotent sandbox seed (31 orders, 3 clusters, date override)
 - `backend/python/cluster.py`, `optimize.py`, `forecast.py`, `estimate.py`, `requirements.txt`
 - `backend/supabase/patches/2026-04-30-proof-of-delivery-path-columns.sql` — apply if live schema is older
+
+- `run-e2e.ps1` - local Android emulator/device bootstrap + adb install diagnostics
 
 **Prototype references:** `Context Files/screenshots/{Rider,Member,Admin}/`
 

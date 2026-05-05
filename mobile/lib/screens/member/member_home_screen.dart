@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class MemberHomeScreen extends ConsumerStatefulWidget {
@@ -105,10 +105,10 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
       future: _bookingsFuture,
       builder: (context, snapshot) {
         final bookings = snapshot.data ?? const <BookingSummary>[];
-        final activeBookings = bookings
+        final allActiveBookings = bookings
             .where((booking) => !_isDoneState(booking.status))
-            .take(3)
             .toList();
+        final activeBookings = allActiveBookings.take(3).toList();
         final recentBookings = bookings
             .where((booking) => _isDoneState(booking.status))
             .take(3)
@@ -197,7 +197,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                     ),
                     const SizedBox(height: 22),
                     _SectionTitle(
-                      title: 'Active Orders (${activeBookings.length})',
+                      title: 'Ongoing Orders (${allActiveBookings.length})',
                       titleKey: TestKeys.memberHomeActiveSection,
                       actionLabel: 'View All',
                       actionKey: TestKeys.memberHomeViewAllActive,
@@ -360,7 +360,7 @@ class _MemberOrderCard extends StatelessWidget {
     final date = DateTime.tryParse(booking.deliveryDate);
     final dateLabel = date == null
         ? booking.deliveryDate
-        : DateFormat('MMM d').format(date);
+        : formatPhilippineRaw(booking.deliveryDate, 'MMM d');
 
     return TestKeys.semantics(
       TestKeys.memberHomeOrderItem(booking.id),

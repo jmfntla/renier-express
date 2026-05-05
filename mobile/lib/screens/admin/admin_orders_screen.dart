@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 enum _AdminManageTab { batches, members, riders, orders }
@@ -27,6 +27,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   late Future<_AdminManageData> _manageFuture;
   late _AdminManageTab _selectedTab;
   late final TextEditingController _searchController;
+  bool _didRegisterRealtimeListeners = false;
 
   String _batchDateFilter = 'today';
   String _batchHubFilter = 'all';
@@ -35,7 +36,6 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   String _riderFilter = 'all';
   String _orderFilter = 'all';
   String _orderDateFilter = 'today';
-  bool _isGenerating = false;
   final Map<_AdminManageTab, String> _searchQueries = {
     _AdminManageTab.batches: '',
     _AdminManageTab.members: '',
@@ -50,7 +50,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     _searchController = TextEditingController(
       text: _searchQueryFor(_selectedTab),
     );
-    _manageFuture = _load(forceRefresh: true);
+    _manageFuture = _load();
   }
 
   @override
@@ -103,53 +103,11 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   }
 
   Future<void> _generateBatches() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final session = ref.read(sessionProvider);
-    final token = session?.accessToken;
-    if (token == null || token.isEmpty) {
+    await context.push('/admin/batches/generate');
+    if (!mounted) {
       return;
     }
-
-    final selectedDate = _selectedBatchDate();
-    final confirmed = await showAppConfirmationDialog(
-      context: context,
-      title: 'Generate batches',
-      message:
-          'Generate delivery batches for ${DateFormat('MMM d, yyyy').format(selectedDate)}?',
-      confirmLabel: 'Generate',
-    );
-    if (!confirmed) {
-      return;
-    }
-
-    setState(() => _isGenerating = true);
-    try {
-      final result = await ref
-          .read(backendRepositoryProvider)
-          .generateBatches(token, date: selectedDate);
-      final createdCount = result.batches.length;
-      final unassignedCount = result.unassignedStopCount;
-      final dateLabel = DateFormat('MMM d, yyyy').format(selectedDate);
-
-      final message = createdCount > 0
-          ? 'Created $createdCount batch${createdCount == 1 ? '' : 'es'} for $dateLabel.${unassignedCount > 0 ? ' $unassignedCount stop${unassignedCount == 1 ? '' : 's'} left unassigned.' : ''}'
-          : unassignedCount > 0
-          ? 'No valid batches were created for $dateLabel. $unassignedCount stop${unassignedCount == 1 ? '' : 's'} still need manual attention.'
-          : 'No eligible unbatched stops were found for $dateLabel.';
-
-      messenger.showSnackBar(SnackBar(content: Text(message)));
-      await _refresh();
-    } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isGenerating = false);
-      }
-    }
+    await _refresh();
   }
 
   Future<void> _assignBatch(
@@ -304,26 +262,32 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
+    if (!_didRegisterRealtimeListeners) {
+      _didRegisterRealtimeListeners = true;
+      ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (
+        _,
+        next,
+      ) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+      ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
+        if (mounted) {
+          unawaited(_refresh());
+        }
+      });
+    }
 
     return FutureBuilder<_AdminManageData>(
       future: _manageFuture,
@@ -336,21 +300,10 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
                   TestKeys.adminGenerateBatches,
                   FloatingActionButton(
                     key: TestKeys.adminGenerateBatches,
-                    onPressed: _isGenerating ? null : _generateBatches,
+                    onPressed: _generateBatches,
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    child: _isGenerating
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                            ),
-                          )
-                        : const Icon(Icons.add_rounded),
+                    child: const Icon(Icons.add_rounded),
                   ),
                 )
               : null,
@@ -419,7 +372,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   ) {
     final filtered = _filteredBatches(batches);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
@@ -508,6 +461,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: _BatchManagementCard(
                 batch: batch,
+                onView: () => context.push('/admin/batches/${batch.id}'),
                 onAssign: () => _assignBatch(batch, riders),
               ),
             ),
@@ -521,7 +475,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final pendingCount = members.where(_isPendingMember).length;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
@@ -590,7 +544,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final filtered = _filteredRiders(riders);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
@@ -637,7 +591,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final filtered = _filteredOrders(orders);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
@@ -788,7 +742,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       };
 
       final orderDate = DateTime.tryParse(order.deliveryDate);
-      final now = DateUtils.dateOnly(DateTime.now());
+      final now = philippineToday();
       final tomorrow = now.add(const Duration(days: 1));
       final weekEnd = now.add(Duration(days: 7 - now.weekday));
       final matchesDate = switch (_orderDateFilter) {
@@ -810,11 +764,11 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     if (_batchDateFilter == 'all') {
       return null;
     }
-    return DateFormat('yyyy-MM-dd').format(_selectedBatchDate());
+    return philippineDateKey(_selectedBatchDate());
   }
 
   DateTime _selectedBatchDate() {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = philippineToday();
     if (_batchDateFilter == 'tomorrow') {
       return today.add(const Duration(days: 1));
     }
@@ -1165,9 +1119,10 @@ class _ManagementCardFrame extends StatelessWidget {
 }
 
 class _BatchManagementCard extends StatelessWidget {
-  const _BatchManagementCard({required this.batch, this.onAssign});
+  const _BatchManagementCard({required this.batch, this.onView, this.onAssign});
 
   final BatchSummary batch;
+  final VoidCallback? onView;
   final VoidCallback? onAssign;
 
   @override
@@ -1185,8 +1140,10 @@ class _BatchManagementCard extends StatelessWidget {
       accentColor: accent,
       child: TestKeys.semantics(
         TestKeys.adminBatchCard(batch.id),
-        Container(
+        InkWell(
           key: TestKeys.adminBatchCard(batch.id),
+          onTap: onView,
+          borderRadius: BorderRadius.circular(16),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 360;
@@ -1821,7 +1778,7 @@ String _formatDate(String value, {required String fallback}) {
   if (date == null) {
     return fallback;
   }
-  return DateFormat('MMM d, yyyy').format(date.toLocal());
+  return formatPhilippineRaw(value, 'MMM d, yyyy', fallback: fallback);
 }
 
 String _cityLabel(String? address) {

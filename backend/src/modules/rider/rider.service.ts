@@ -5,6 +5,11 @@ import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { Profile } from '../../store/types';
+import {
+  addDaysToDateKey,
+  matchesPhilippineDate,
+  philippineDateKey,
+} from '../../common/utils/philippine-time';
 
 const RATE_PER_DELIVERY_PHP = 50;
 
@@ -26,7 +31,7 @@ export class RiderService {
       this.stops.list(),
     ]);
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = philippineDateKey();
     const profileById = new Map(
       profiles.map((profile) => [profile.id, profile] as const),
     );
@@ -56,17 +61,20 @@ export class RiderService {
           (stop) => !stop.isCompleted,
         ).length;
         const completedToday = stops.filter((stop) => {
-          return stop.type === 'delivery' &&
+          return (
+            stop.type === 'delivery' &&
             stop.isCompleted &&
-            stop.completedAt?.startsWith(today) === true &&
-            assignedBatches.some((batch) => batch.id === stop.batchId);
+            matchesPhilippineDate(stop.completedAt, today) &&
+            assignedBatches.some((batch) => batch.id === stop.batchId)
+          );
         }).length;
 
-        const status = currentBatch != null
-          ? 'on_route'
-          : rider.isAvailable
-            ? 'available'
-            : 'offline';
+        const status =
+          currentBatch != null
+            ? 'on_route'
+            : rider.isAvailable
+              ? 'available'
+              : 'offline';
 
         return {
           id: rider.id,
@@ -122,20 +130,18 @@ export class RiderService {
         batchIds.has(s.batchId),
     );
 
-    const today = new Date().toISOString().slice(0, 10);
-    const todayStops = completedDeliveryStops.filter(
-      (s) => s.completedAt?.startsWith(today),
+    const today = philippineDateKey();
+    const todayStops = completedDeliveryStops.filter((s) =>
+      matchesPhilippineDate(s.completedAt, today),
     );
 
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      return d.toISOString().slice(0, 10);
-    });
+    const last7Days = Array.from({ length: 7 }, (_, i) =>
+      addDaysToDateKey(today, i - 6),
+    );
 
     const history = last7Days.map((date) => {
-      const count = completedDeliveryStops.filter(
-        (s) => s.completedAt?.startsWith(date),
+      const count = completedDeliveryStops.filter((s) =>
+        matchesPhilippineDate(s.completedAt, date),
       ).length;
       return {
         date,

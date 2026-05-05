@@ -31,7 +31,9 @@ class AdminShellScreen extends StatelessWidget {
   }
 
   int get _currentIndex {
-    if (currentLocation.startsWith('/admin/orders')) {
+    if (
+        currentLocation.startsWith('/admin/orders') ||
+        currentLocation.startsWith('/admin/batches')) {
       return 1;
     }
     if (currentLocation.startsWith('/admin/notifications')) {

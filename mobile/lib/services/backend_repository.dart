@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../models/app_models.dart';
+import '../utils/philippine_time.dart';
 import 'api_client.dart';
 
 class BackendRepository {
@@ -25,8 +26,8 @@ class BackendRepository {
   }
 
   Future<void> preloadAdminPrimaryData(String accessToken) async {
-    final today = _dateKey(DateTime.now());
-    final tomorrow = _dateKey(DateTime.now().add(const Duration(days: 1)));
+    final today = _dateKey(philippineToday());
+    final tomorrow = _dateKey(addPhilippineDays(philippineToday(), 1));
 
     await Future.wait([
       _swallowErrors(pendingMembers(accessToken)),
@@ -71,6 +72,7 @@ class BackendRepository {
     required String contactNumber,
     required String password,
     String? dcphIdPhotoPath,
+    String? inviteCode,
   }) async {
     final response =
         await _apiClient.post(
@@ -82,6 +84,8 @@ class BackendRepository {
                 'password': password,
                 if (dcphIdPhotoPath != null && dcphIdPhotoPath.isNotEmpty)
                   'dcphIdPhotoPath': dcphIdPhotoPath,
+                if (inviteCode != null && inviteCode.trim().isNotEmpty)
+                  'inviteCode': inviteCode.trim(),
               },
             )
             as Map<String, dynamic>;
@@ -94,12 +98,16 @@ class BackendRepository {
     );
   }
 
-  Future<Map<String, dynamic>> generateInviteLink(String accessToken) async {
+  Future<Map<String, dynamic>> generateInviteCode(String accessToken) async {
     final response =
-        await _apiClient.post('/admin/invites', accessToken: accessToken)
+        await _apiClient.post('/admin/invite-codes', accessToken: accessToken)
             as Map<String, dynamic>;
 
     return response;
+  }
+
+  Future<Map<String, dynamic>> generateInviteLink(String accessToken) async {
+    return generateInviteCode(accessToken);
   }
 
   Future<void> requestPasswordReset(String email) async {
@@ -338,11 +346,93 @@ class BackendRepository {
               '/admin/batches/generate',
               accessToken: accessToken,
               data: {'date': date.toIso8601String()},
+              receiveTimeout: const Duration(seconds: 120),
             )
             as Map<String, dynamic>;
 
     _invalidatePrefixes(_adminBatchPrefixes);
     return BatchGenerationResult.fromJson(response);
+  }
+
+  Future<BatchPreviewSummary> batchPreviewSummary(
+    String accessToken,
+    DateTime date, {
+    bool forceRefresh = false,
+  }) {
+    final dateKey = _dateKey(date);
+    return _readThroughCache(
+      'admin.batch.preview:$dateKey',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/batches/preview-summary',
+                  accessToken: accessToken,
+                  queryParameters: {'date': dateKey},
+                )
+                as Map<String, dynamic>;
+
+        return BatchPreviewSummary.fromJson(response);
+      },
+    );
+  }
+
+  Future<void> discardDraftBatches(
+    String accessToken, {
+    required DateTime date,
+  }) async {
+    await _apiClient.post(
+      '/admin/batches/discard-drafts',
+      accessToken: accessToken,
+      data: {'date': date.toIso8601String()},
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
+  Future<BatchDetail> batchDetail(
+    String accessToken,
+    String batchId, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.batch.detail:$batchId',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/batches/$batchId',
+                  accessToken: accessToken,
+                )
+                as Map<String, dynamic>;
+
+        return BatchDetail.fromJson(response);
+      },
+    );
+  }
+
+  Future<List<BatchStopDetail>> eligibleStopsForBatch(
+    String accessToken,
+    String batchId, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.batch.eligible:$batchId',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/batches/$batchId/eligible-stops',
+                  accessToken: accessToken,
+                )
+                as List<dynamic>;
+
+        return response
+            .map(
+              (item) => BatchStopDetail.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
+      },
+    );
   }
 
   Future<void> updateBatch(
@@ -360,6 +450,73 @@ class BackendRepository {
             : {'assignedRiderId': assignedRiderId},
         ...?isConfirmed == null ? null : {'isConfirmed': isConfirmed},
       },
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
+  Future<void> optimizeBatchRoute(String accessToken, String batchId) async {
+    await _apiClient.post(
+      '/admin/routes/optimize/$batchId',
+      accessToken: accessToken,
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
+  Future<void> splitBatch(
+    String accessToken,
+    String batchId, {
+    required List<String> stopIds,
+  }) async {
+    await _apiClient.post(
+      '/admin/batches/$batchId/split',
+      accessToken: accessToken,
+      data: {'stopIds': stopIds},
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
+  Future<void> mergeBatches(
+    String accessToken, {
+    required String sourceBatchId,
+    required String targetBatchId,
+  }) async {
+    await _apiClient.post(
+      '/admin/batches/merge',
+      accessToken: accessToken,
+      data: {'sourceBatchId': sourceBatchId, 'targetBatchId': targetBatchId},
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
+  Future<void> moveStop(
+    String accessToken,
+    String stopId, {
+    String? targetBatchId,
+    int? routeSequenceIndex,
+    bool clearBatch = false,
+  }) async {
+    final data = <String, dynamic>{};
+    if (targetBatchId != null) {
+      data['targetBatchId'] = targetBatchId;
+    }
+    if (clearBatch) {
+      data['targetBatchId'] = null;
+    }
+    if (routeSequenceIndex != null) {
+      data['routeSequenceIndex'] = routeSequenceIndex;
+    }
+    await _apiClient.patch(
+      '/admin/stops/$stopId/move',
+      accessToken: accessToken,
+      data: data,
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
+  Future<void> deleteBatch(String accessToken, String batchId) async {
+    await _apiClient.delete(
+      '/admin/batches/$batchId',
+      accessToken: accessToken,
     );
     _invalidatePrefixes(_adminBatchPrefixes);
   }
@@ -401,12 +558,16 @@ class BackendRepository {
         final routeStops = <RouteStop>[];
         for (final batch in response.cast<Map<String, dynamic>>()) {
           final batchId = batch['id'] as String? ?? '';
+          final hub = batch['assignedHub'] as String?;
+          final batchCode = batch['batchCode'] as String?;
           final stops = batch['stops'] as List<dynamic>? ?? const [];
           routeStops.addAll(
             stops.map(
               (item) => RouteStop.fromJson(
                 item as Map<String, dynamic>,
                 batchId: batchId,
+                hub: hub,
+                batchCode: batchCode,
               ),
             ),
           );
@@ -754,7 +915,7 @@ class BackendRepository {
     }
   }
 
-  String _dateKey(DateTime date) => date.toIso8601String().split('T').first;
+  String _dateKey(DateTime date) => philippineDateKey(date);
 
   static const List<String> _bookingDataPrefixes = [
     'member.bookings',
@@ -776,6 +937,9 @@ class BackendRepository {
 
   static const List<String> _adminBatchPrefixes = [
     'admin.batches:',
+    'admin.batch.preview:',
+    'admin.batch.detail:',
+    'admin.batch.eligible:',
     'admin.bookings',
     'admin.dashboard',
     'rider.route.today',

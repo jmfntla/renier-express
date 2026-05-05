@@ -3,6 +3,10 @@ import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { Order } from '../store/types';
 import {
+  matchesPhilippineDate,
+  philippineDateKey,
+} from '../common/utils/philippine-time';
+import {
   CreateOrderInput,
   OrderRepository,
   UpdateOrderInput,
@@ -78,10 +82,12 @@ export class InMemoryOrderRepository extends OrderRepository {
   }
 
   countCreatedOnDate(date: Date): Promise<number> {
-    const dateToken = date.toISOString().slice(0, 10);
+    const dateToken = philippineDateKey(date);
     const count = this.store
       .listOrders()
-      .filter((order) => order.createdAt.startsWith(dateToken)).length;
+      .filter((order) =>
+        matchesPhilippineDate(order.createdAt, dateToken),
+      ).length;
     return Promise.resolve(count);
   }
 }

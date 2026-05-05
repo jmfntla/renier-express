@@ -22,4 +22,5 @@ export abstract class BatchRepository {
   abstract getById(id: string): Promise<Batch | undefined>;
   abstract create(input: CreateBatchInput): Promise<Batch>;
   abstract update(id: string, patch: UpdateBatchInput): Promise<Batch>;
+  abstract delete(id: string): Promise<void>;
 }

@@ -60,10 +60,16 @@ class ApiClient {
     );
   }
 
-  Future<dynamic> post(String path, {Object? data, String? accessToken}) {
+  Future<dynamic> post(
+    String path, {
+    Object? data,
+    String? accessToken,
+    Duration? receiveTimeout,
+  }) {
     return _send(
       path,
       accessToken: accessToken,
+      receiveTimeout: receiveTimeout,
       request: (url, options) =>
           _dio.post<dynamic>(url, data: data, options: options),
     );
@@ -104,12 +110,22 @@ class ApiClient {
     );
   }
 
+  Future<dynamic> delete(String path, {Object? data, String? accessToken}) {
+    return _send(
+      path,
+      accessToken: accessToken,
+      request: (url, options) =>
+          _dio.delete<dynamic>(url, data: data, options: options),
+    );
+  }
+
   Future<dynamic> _send(
     String path, {
     required Future<Response<dynamic>> Function(String url, Options options)
     request,
     String? accessToken,
     String? contentType,
+    Duration? receiveTimeout,
   }) async {
     DioException? lastConnectivityError;
 
@@ -118,7 +134,7 @@ class ApiClient {
       try {
         final response = await request(
           url,
-          _options(accessToken, contentType: contentType),
+          _options(accessToken, contentType: contentType, receiveTimeout: receiveTimeout),
         );
         return _unwrap(response.data);
       } on DioException catch (error) {
@@ -138,7 +154,7 @@ class ApiClient {
     );
   }
 
-  Options _options(String? accessToken, {String? contentType}) {
+  Options _options(String? accessToken, {String? contentType, Duration? receiveTimeout}) {
     final headers = <String, dynamic>{};
     if (accessToken != null && accessToken.isNotEmpty) {
       headers['Authorization'] = 'Bearer $accessToken';
@@ -148,7 +164,11 @@ class ApiClient {
       headers['X-Test-Run-Id'] = testRunId;
     }
 
-    return Options(headers: headers, contentType: contentType);
+    return Options(
+      headers: headers,
+      contentType: contentType,
+      receiveTimeout: receiveTimeout,
+    );
   }
 
   String _composeUrl(String baseUrl, String path) {

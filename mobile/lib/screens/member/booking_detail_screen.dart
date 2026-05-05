@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
@@ -11,6 +10,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class BookingDetailScreen extends ConsumerStatefulWidget {
@@ -47,11 +47,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 
     final detail = await ref
         .read(backendRepositoryProvider)
-        .bookingDetail(
-          token,
-          widget.bookingId,
-          forceRefresh: forceRefresh,
-        );
+        .bookingDetail(token, widget.bookingId, forceRefresh: forceRefresh);
 
     if (!mounted) {
       return detail;
@@ -87,11 +83,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     try {
       final detail = await ref
           .read(backendRepositoryProvider)
-          .bookingDetail(
-            token,
-            widget.bookingId,
-            forceRefresh: true,
-          );
+          .bookingDetail(token, widget.bookingId, forceRefresh: true);
       if (!mounted) {
         return;
       }
@@ -413,11 +405,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   }
 
   String _formatTimestamp(String raw) {
-    final parsed = DateTime.tryParse(raw);
-    if (parsed == null) {
-      return raw;
-    }
-    return DateFormat('MMM d, yyyy h:mm a').format(parsed.toLocal());
+    return formatPhilippineRaw(raw, 'MMM d, yyyy h:mm a');
   }
 }
 
@@ -509,11 +497,7 @@ class _SummaryCard extends StatelessWidget {
   }
 
   String _date(String raw) {
-    final parsed = DateTime.tryParse(raw);
-    if (parsed == null) {
-      return raw;
-    }
-    return DateFormat('MMM d, yyyy').format(parsed.toLocal());
+    return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
 }
 
@@ -782,11 +766,7 @@ class _TrackingNotice extends StatelessWidget {
 }
 
 class _PodSection extends StatelessWidget {
-  const _PodSection({
-    required this.pod,
-    required this.capturedAt,
-    super.key,
-  });
+  const _PodSection({required this.pod, required this.capturedAt, super.key});
 
   final PodSummary pod;
   final String capturedAt;
@@ -891,7 +871,7 @@ class _HistoryRow extends StatelessWidget {
     final parsed = DateTime.tryParse(entry.createdAt);
     final createdAt = parsed == null
         ? entry.createdAt
-        : DateFormat('MMM d, h:mm a').format(parsed.toLocal());
+        : formatPhilippineRaw(entry.createdAt, 'MMM d, h:mm a');
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

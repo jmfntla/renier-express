@@ -112,7 +112,15 @@ const seedUsers: SeedUser[] = [
     contactNumber: '09170000002',
     role: 'rider',
     registrationStatus: 'approved',
-    coverageZone: ['Metro Manila South', 'Makati'],
+    coverageZone: [
+      'Metro Manila Central',
+      'Manila',
+      'Quezon City',
+      'Pasig',
+      'Mandaluyong',
+      'San Juan',
+      'Marikina',
+    ],
     vehiclePlate: 'ABC-1234',
   },
   {
@@ -132,7 +140,15 @@ const seedUsers: SeedUser[] = [
     contactNumber: '09170000009',
     role: 'rider',
     registrationStatus: 'approved',
-    coverageZone: ['Muntinlupa', 'Paranaque', 'Las Pinas'],
+    coverageZone: [
+      'Muntinlupa',
+      'Paranaque',
+      'Las Pinas',
+      'Cavite',
+      'Imus',
+      'Bacoor',
+      'Dasmarinas',
+    ],
     vehiclePlate: 'STH-4499',
   },
   {
@@ -416,6 +432,8 @@ async function ensureRiderProfile(
 
 async function deletePreviousSandboxData(client: SupabaseClient) {
   // ── Operational data (orders, stops, batches) ──────────────────────────────
+
+  // 1. Find all sandbox orders.
   const { data: sandboxOrders } = await client
     .from('orders').select('id').like('reference_code', 'RE-SANDBOX-%')
     .returns<Array<{ id: string }>>();
@@ -423,6 +441,7 @@ async function deletePreviousSandboxData(client: SupabaseClient) {
   const orderIds = (sandboxOrders ?? []).map((o) => o.id);
   const batchIds = new Set<string>();
 
+  // 2. Collect batch IDs referenced by sandbox stops.
   if (orderIds.length > 0) {
     const { data: sandboxStops } = await client
       .from('stops').select('batch_id').in('order_id', orderIds)
@@ -430,7 +449,30 @@ async function deletePreviousSandboxData(client: SupabaseClient) {
     for (const stop of sandboxStops ?? []) {
       if (stop.batch_id) batchIds.add(stop.batch_id);
     }
+  }
 
+  // 3. Also pick up any DBSCAN-generated batches from sandbox orders that
+  //    may have been assigned cluster_label values outside the 800–899 range
+  //    (DBSCAN assigns 0, 1, 2 … automatically). We identify them by
+  //    checking which batches have ALL their stops belonging to sandbox orders.
+  //    In practice the batch_ids collected from stops above already covers this,
+  //    but the cluster_label guard is kept as a secondary safety net.
+  const { data: labelBatches } = await client
+    .from('batches').select('id')
+    .gte('cluster_label', 800).lte('cluster_label', 899)
+    .returns<Array<{ id: string }>>();
+  for (const batch of labelBatches ?? []) batchIds.add(batch.id);
+
+  // 4. Before deleting batches, null-out batch_id on ALL stops that still
+  //    reference those batches. This prevents the FK violation on stops_batch_id_fkey.
+  if (batchIds.size > 0) {
+    await must(
+      client.from('stops').update({ batch_id: null }).in('batch_id', [...batchIds]),
+    );
+  }
+
+  // 5. Now it is safe to delete sandbox stops, orders, and related records.
+  if (orderIds.length > 0) {
     await must(client.from('proof_of_delivery').delete().in('order_id', orderIds));
     await must(client.from('ai_training_data').delete().in('order_id', orderIds));
     await must(client.from('order_status_history').delete().in('order_id', orderIds));
@@ -438,13 +480,7 @@ async function deletePreviousSandboxData(client: SupabaseClient) {
     await must(client.from('orders').delete().in('id', orderIds));
   }
 
-  // Also clean up any batches generated from sandbox stops (cluster_label 800–899)
-  const { data: sandboxBatches } = await client
-    .from('batches').select('id')
-    .gte('cluster_label', 800).lte('cluster_label', 899)
-    .returns<Array<{ id: string }>>();
-  for (const batch of sandboxBatches ?? []) batchIds.add(batch.id);
-
+  // 6. Batches are now unreferenced — safe to delete.
   if (batchIds.size > 0) {
     await must(client.from('batches').delete().in('id', [...batchIds]));
   }

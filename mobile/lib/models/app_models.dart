@@ -455,18 +455,25 @@ class BatchSummary {
     required this.stopCount,
     required this.status,
     required this.batchDate,
+    required this.isConfirmed,
+    required this.isRouteOptimized,
+    this.batchCode,
     this.assignedRiderId,
     this.assignedRiderName,
     this.totalDistanceKm,
     this.estimatedDurationHours,
+    this.pickupCount = 0,
+    this.deliveryCount = 0,
+    this.orderCount = 0,
+    this.centroidLat,
+    this.centroidLng,
   });
 
   factory BatchSummary.fromJson(Map<String, dynamic> json) {
     return BatchSummary(
       id: json['id'] as String,
       hub: json['assignedHub'] as String,
-      stopCount:
-          json['deliveryCount'] as int? ?? json['stopCount'] as int? ?? 0,
+      stopCount: json['stopCount'] as int? ?? 0,
       status:
           json['statusLabel'] as String? ??
           _batchStatusFromFlags(
@@ -474,11 +481,19 @@ class BatchSummary {
             isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
           ),
       batchDate: json['batchDate'] as String,
+      isConfirmed: json['isConfirmed'] as bool? ?? false,
+      isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
+      batchCode: json['batchCode'] as String?,
       assignedRiderId: json['assignedRiderId'] as String?,
       assignedRiderName: json['assignedRiderName'] as String?,
       totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
       estimatedDurationHours: (json['estimatedDurationHours'] as num?)
           ?.toDouble(),
+      pickupCount: json['pickupCount'] as int? ?? 0,
+      deliveryCount: json['deliveryCount'] as int? ?? 0,
+      orderCount: json['orderCount'] as int? ?? 0,
+      centroidLat: (json['centroidLat'] as num?)?.toDouble(),
+      centroidLng: (json['centroidLng'] as num?)?.toDouble(),
     );
   }
 
@@ -487,17 +502,27 @@ class BatchSummary {
   final int stopCount;
   final String status;
   final String batchDate;
+  final bool isConfirmed;
+  final bool isRouteOptimized;
+  final String? batchCode;
   final String? assignedRiderId;
   final String? assignedRiderName;
   final double? totalDistanceKm;
   final double? estimatedDurationHours;
+  final int pickupCount;
+  final int deliveryCount;
+  final int orderCount;
+  final double? centroidLat;
+  final double? centroidLng;
+
+  String get displayCode => batchCode ?? id;
 }
 
 class BatchGenerationResult {
   const BatchGenerationResult({
     required this.date,
     required this.batches,
-    required this.unassignedStopCount,
+    required this.unassignedStops,
   });
 
   factory BatchGenerationResult.fromJson(Map<String, dynamic> json) {
@@ -506,14 +531,165 @@ class BatchGenerationResult {
       batches: ((json['batches'] as List<dynamic>?) ?? const [])
           .map((item) => BatchSummary.fromJson(item as Map<String, dynamic>))
           .toList(),
-      unassignedStopCount:
-          (json['unassignedStops'] as List<dynamic>?)?.length ?? 0,
+      unassignedStops: ((json['unassignedStops'] as List<dynamic>?) ?? const [])
+          .map((item) => BatchStopDetail.fromJson(item as Map<String, dynamic>))
+          .toList(),
     );
   }
 
   final String date;
   final List<BatchSummary> batches;
-  final int unassignedStopCount;
+  final List<BatchStopDetail> unassignedStops;
+  int get unassignedStopCount => unassignedStops.length;
+}
+
+class BatchStopDetail {
+  const BatchStopDetail({
+    required this.id,
+    required this.orderId,
+    required this.type,
+    required this.scheduledDate,
+    required this.address,
+    required this.latitude,
+    required this.longitude,
+    required this.contactName,
+    required this.contactNumber,
+    required this.assignedHub,
+    required this.isCompleted,
+    required this.createdAt,
+    this.batchId,
+    this.routeSequenceIndex,
+    this.riderRemarks,
+    this.timeWindowPreference,
+    this.referenceCode,
+    this.recipientName,
+    this.currentStatus,
+    this.pickupAddress,
+    this.dropoffAddress,
+    this.itemDescription,
+    this.preferredPickupDate,
+    this.preferredDeliveryDate,
+  });
+
+  factory BatchStopDetail.fromJson(Map<String, dynamic> json) {
+    return BatchStopDetail(
+      id: json['id'] as String,
+      orderId: json['orderId'] as String? ?? '',
+      type: json['type'] as String? ?? 'delivery',
+      scheduledDate: json['scheduledDate'] as String? ?? '',
+      address: json['address'] as String? ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      contactName: json['contactName'] as String? ?? '',
+      contactNumber: json['contactNumber'] as String? ?? '',
+      assignedHub: json['assignedHub'] as String? ?? '',
+      isCompleted: json['isCompleted'] as bool? ?? false,
+      createdAt: json['createdAt'] as String? ?? '',
+      batchId: json['batchId'] as String?,
+      routeSequenceIndex: json['routeSequenceIndex'] as int?,
+      riderRemarks: json['riderRemarks'] as String?,
+      timeWindowPreference: json['timeWindowPreference'] as String?,
+      referenceCode: json['referenceCode'] as String?,
+      recipientName: json['recipientName'] as String?,
+      currentStatus: json['currentStatus'] as String?,
+      pickupAddress: json['pickupAddress'] as String?,
+      dropoffAddress: json['dropoffAddress'] as String?,
+      itemDescription: json['itemDescription'] as String?,
+      preferredPickupDate: json['preferredPickupDate'] as String?,
+      preferredDeliveryDate: json['preferredDeliveryDate'] as String?,
+    );
+  }
+
+  final String id;
+  final String orderId;
+  final String type;
+  final String scheduledDate;
+  final String address;
+  final double latitude;
+  final double longitude;
+  final String contactName;
+  final String contactNumber;
+  final String assignedHub;
+  final bool isCompleted;
+  final String createdAt;
+  final String? batchId;
+  final int? routeSequenceIndex;
+  final String? riderRemarks;
+  final String? timeWindowPreference;
+  final String? referenceCode;
+  final String? recipientName;
+  final String? currentStatus;
+  final String? pickupAddress;
+  final String? dropoffAddress;
+  final String? itemDescription;
+  final String? preferredPickupDate;
+  final String? preferredDeliveryDate;
+}
+
+class BatchDetail {
+  const BatchDetail({
+    required this.id,
+    required this.hub,
+    required this.stopCount,
+    required this.batchDate,
+    required this.isConfirmed,
+    required this.isRouteOptimized,
+    required this.canEdit,
+    required this.stops,
+    this.batchCode,
+    this.assignedRiderId,
+    this.assignedRiderName,
+    this.assignedRiderCoverageZone = const [],
+    this.totalDistanceKm,
+    this.estimatedDurationHours,
+  });
+
+  factory BatchDetail.fromJson(Map<String, dynamic> json) {
+    return BatchDetail(
+      id: json['id'] as String,
+      hub: json['assignedHub'] as String? ?? '',
+      stopCount: json['stopCount'] as int? ?? 0,
+      batchDate: json['batchDate'] as String? ?? '',
+      isConfirmed: json['isConfirmed'] as bool? ?? false,
+      isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
+      canEdit: json['canEdit'] as bool? ?? false,
+      batchCode: json['batchCode'] as String?,
+      assignedRiderId: json['assignedRiderId'] as String?,
+      assignedRiderName: json['assignedRiderName'] as String?,
+      assignedRiderCoverageZone:
+          ((json['assignedRiderCoverageZone'] as List<dynamic>?) ?? const [])
+              .map((zone) => zone.toString())
+              .toList(),
+      totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
+      estimatedDurationHours: (json['estimatedDurationHours'] as num?)
+          ?.toDouble(),
+      stops: ((json['stops'] as List<dynamic>?) ?? const [])
+          .map((item) => BatchStopDetail.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final String id;
+  final String hub;
+  final int stopCount;
+  final String batchDate;
+  final bool isConfirmed;
+  final bool isRouteOptimized;
+  final bool canEdit;
+  final List<BatchStopDetail> stops;
+  final String? batchCode;
+  final String? assignedRiderId;
+  final String? assignedRiderName;
+  final List<String> assignedRiderCoverageZone;
+  final double? totalDistanceKm;
+  final double? estimatedDurationHours;
+
+  String get status => _batchStatusFromFlags(
+    isConfirmed: isConfirmed,
+    isRouteOptimized: isRouteOptimized,
+  );
+
+  String get displayCode => batchCode ?? id;
 }
 
 String _batchStatusFromFlags({
@@ -630,11 +806,17 @@ class RouteStop {
     required this.batchId,
     required this.scheduledDate,
     required this.isCompleted,
+    required this.latitude,
+    required this.longitude,
+    this.hub,
+    this.batchCode,
   });
 
   factory RouteStop.fromJson(
     Map<String, dynamic> json, {
     required String batchId,
+    String? hub,
+    String? batchCode,
   }) {
     final isCompleted = json['isCompleted'] as bool? ?? false;
     final orderStatus = json['orderStatus'] as String? ?? '';
@@ -655,6 +837,10 @@ class RouteStop {
       batchId: batchId,
       scheduledDate: json['scheduledDate'] as String? ?? '',
       isCompleted: isCompleted,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      hub: hub,
+      batchCode: batchCode,
     );
   }
 
@@ -670,6 +856,10 @@ class RouteStop {
   final String batchId;
   final String scheduledDate;
   final bool isCompleted;
+  final double latitude;
+  final double longitude;
+  final String? hub;
+  final String? batchCode;
 }
 
 class NotificationItem {
@@ -978,6 +1168,32 @@ class CapacitySummary {
   final int usedCapacity;
 }
 
+class BatchPreviewSummary {
+  const BatchPreviewSummary({
+    required this.date,
+    required this.stopCount,
+    required this.pickupCount,
+    required this.deliveryCount,
+    required this.orderCount,
+  });
+
+  factory BatchPreviewSummary.fromJson(Map<String, dynamic> json) {
+    return BatchPreviewSummary(
+      date: json['date'] as String? ?? '',
+      stopCount: json['stopCount'] as int? ?? 0,
+      pickupCount: json['pickupCount'] as int? ?? 0,
+      deliveryCount: json['deliveryCount'] as int? ?? 0,
+      orderCount: json['orderCount'] as int? ?? 0,
+    );
+  }
+
+  final String date;
+  final int stopCount;
+  final int pickupCount;
+  final int deliveryCount;
+  final int orderCount;
+}
+
 String formatStatusLabel(String value) {
   return value
       .split('_')
@@ -1051,5 +1267,73 @@ class CreateBookingInput {
           timeWindowPreference,
         ),
     };
+  }
+}
+
+/// A locally-stored address with contact info for quick booking fill-in.
+class SavedAddress {
+  SavedAddress({
+    required this.id,
+    required this.label,
+    required this.personName,
+    required this.contactNumber,
+    required this.address,
+    required this.lat,
+    required this.lng,
+    this.remarks,
+  });
+
+  factory SavedAddress.fromJson(Map<String, dynamic> json) {
+    return SavedAddress(
+      id: json['id'] as String,
+      label: json['label'] as String,
+      personName: json['personName'] as String,
+      contactNumber: json['contactNumber'] as String,
+      address: json['address'] as String,
+      lat: (json['lat'] as num).toDouble(),
+      lng: (json['lng'] as num).toDouble(),
+      remarks: json['remarks'] as String?,
+    );
+  }
+
+  final String id;
+  final String label;
+  final String personName;
+  final String contactNumber;
+  final String address;
+  final double lat;
+  final double lng;
+  final String? remarks;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'label': label,
+    'personName': personName,
+    'contactNumber': contactNumber,
+    'address': address,
+    'lat': lat,
+    'lng': lng,
+    if (remarks != null) 'remarks': remarks,
+  };
+
+  SavedAddress copyWith({
+    String? label,
+    String? personName,
+    String? contactNumber,
+    String? address,
+    double? lat,
+    double? lng,
+    String? remarks,
+  }) {
+    return SavedAddress(
+      id: id,
+      label: label ?? this.label,
+      personName: personName ?? this.personName,
+      contactNumber: contactNumber ?? this.contactNumber,
+      address: address ?? this.address,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      remarks: remarks ?? this.remarks,
+    );
   }
 }

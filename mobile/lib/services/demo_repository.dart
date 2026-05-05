@@ -21,6 +21,8 @@ class DemoRepository {
       stopCount: 6,
       status: 'Generated',
       batchDate: '2026-04-24',
+      isConfirmed: false,
+      isRouteOptimized: false,
     ),
     BatchSummary(
       id: 'BATCH-002',
@@ -28,6 +30,8 @@ class DemoRepository {
       stopCount: 4,
       status: 'Confirmed',
       batchDate: '2026-04-24',
+      isConfirmed: true,
+      isRouteOptimized: true,
     ),
   ];
 
@@ -45,6 +49,10 @@ class DemoRepository {
       batchId: 'BATCH-001',
       scheduledDate: '2026-04-24',
       isCompleted: false,
+      latitude: 14.4081,
+      longitude: 121.0415,
+      hub: 'makati',
+      batchCode: 'RE-20260424-MKT-01',
     ),
     RouteStop(
       stopId: 'stop-2',
@@ -59,6 +67,10 @@ class DemoRepository {
       batchId: 'BATCH-001',
       scheduledDate: '2026-04-24',
       isCompleted: false,
+      latitude: 14.4793,
+      longitude: 121.0198,
+      hub: 'makati',
+      batchCode: 'RE-20260424-MKT-01',
     ),
   ];
 
