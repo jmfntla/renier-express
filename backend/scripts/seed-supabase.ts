@@ -1,6 +1,6 @@
 /**
- * Seed the shared Supabase project with the same baseline demo users
- * that the in-memory store starts with, so USE_IN_MEMORY_STORE=false is usable
+ * Synchronize the shared Supabase project with the permanent baseline users
+ * required for live/demo operation, so USE_IN_MEMORY_STORE=false is usable
  * out of the box.
  *
  * Idempotent: re-running upserts profiles and skips auth users that already
@@ -31,6 +31,15 @@ interface SeedUser {
   vehiclePlate?: string;
 }
 
+const canonicalRiderEmails = new Set([
+  'rider.north-luzon@renierexpress.local',
+  'rider.north@renierexpress.local',
+  'rider@renierexpress.local',
+  'rider.makati@renierexpress.local',
+  'rider.south@renierexpress.local',
+  'rider.cavite@renierexpress.local',
+]);
+
 const seedUsers: SeedUser[] = [
   {
     email: 'admin@renierexpress.local',
@@ -40,60 +49,123 @@ const seedUsers: SeedUser[] = [
     role: 'admin',
   },
   {
-    email: 'rider@renierexpress.local',
+    email: 'rider.north-luzon@renierexpress.local',
     password: 'rider123',
-    fullName: 'Rider User',
-    contactNumber: '09170000002',
+    fullName: 'North Luzon Rider',
+    contactNumber: '09170000005',
     role: 'rider',
     coverageZone: [
-      'Metro Manila Central',
-      'Manila',
-      'Quezon City',
-      'Pasig',
-      'Mandaluyong',
-      'San Juan',
-      'Marikina',
+      'North Luzon',
+      'Bulacan',
+      'Pampanga',
+      'Malolos',
+      'Meycauayan',
+      'San Jose del Monte',
+      'Baliwag',
+      'San Fernando',
+      'Angeles',
     ],
-    vehiclePlate: 'ABC-1234',
+    vehiclePlate: 'NLZ-1101',
   },
   {
     email: 'rider.north@renierexpress.local',
     password: 'rider123',
-    fullName: 'North Rider',
+    fullName: 'North Metro Rider',
     contactNumber: '09170000004',
     role: 'rider',
     coverageZone: [
-      'Bulacan',
       'North Metro Manila',
       'Caloocan',
       'Valenzuela',
       'Malabon',
       'Navotas',
+      'Novaliches',
+      'North Quezon City',
+      'Fairview',
     ],
     vehiclePlate: 'NTH-2208',
   },
   {
+    email: 'rider@renierexpress.local',
+    password: 'rider123',
+    fullName: 'Central East Rider',
+    contactNumber: '09170000002',
+    role: 'rider',
+    coverageZone: [
+      'Central Metro Manila',
+      'East Metro Manila',
+      'Rizal',
+      'Manila',
+      'Quezon City',
+      'San Juan',
+      'Mandaluyong',
+      'Pasig',
+      'Marikina',
+      'Cainta',
+      'Taytay',
+      'Antipolo',
+    ],
+    vehiclePlate: 'CEN-3302',
+  },
+  {
+    email: 'rider.makati@renierexpress.local',
+    password: 'rider123',
+    fullName: 'Makati BGC Rider',
+    contactNumber: '09170000008',
+    role: 'rider',
+    coverageZone: [
+      'Makati BGC Corridor',
+      'Makati',
+      'BGC',
+      'Bonifacio Global City',
+      'Taguig',
+      'Pasay',
+      'Pateros',
+    ],
+    vehiclePlate: 'MKT-4404',
+  },
+  {
     email: 'rider.south@renierexpress.local',
     password: 'rider123',
-    fullName: 'South Rider',
+    fullName: 'South Metro Laguna Rider',
     contactNumber: '09170000009',
     role: 'rider',
     coverageZone: [
       'Metro Manila South',
-      'Makati',
-      'BGC',
-      'Taguig',
-      'Pasay',
+      'Laguna',
       'Paranaque',
-      'Muntinlupa',
       'Las Pinas',
-      'Pateros',
-      'Cavite',
-      'Imus',
-      'Bacoor',
-      'Dasmarinas',
+      'Muntinlupa',
+      'San Pedro',
+      'Binan',
+      'Santa Rosa',
+      'Cabuyao',
+      'Calamba',
     ],
-    vehiclePlate: 'STH-4499',
+    vehiclePlate: 'STH-5505',
+  },
+  {
+    email: 'rider.cavite@renierexpress.local',
+    password: 'rider123',
+    fullName: 'Cavite Rider',
+    contactNumber: '09170000010',
+    role: 'rider',
+    coverageZone: [
+      'Cavite',
+      'Bacoor',
+      'Imus',
+      'Dasmarinas',
+      'General Trias',
+      'Kawit',
+      'Noveleta',
+      'Rosario',
+      'Tanza',
+      'Trece Martires',
+      'Silang',
+      'Carmona',
+      'Makati',
+    ],
+    vehiclePlate: 'CVT-6606',
   },
   {
     email: 'member@renierexpress.local',
@@ -174,6 +246,8 @@ async function main() {
     }
   }
 
+  await reportRiderProfileCount(client);
+
   console.log('Done.');
 }
 
@@ -210,6 +284,35 @@ async function ensureRiderProfile(
   console.log('[rider_profile] inserted');
 }
 
+async function reportRiderProfileCount(client: SupabaseClient) {
+  const { data, error } = await client
+    .from('profiles')
+    .select('id,email,full_name')
+    .eq('role', 'rider')
+    .eq('is_active', true);
+  if (error) throw error;
+
+  const riderProfiles = data ?? [];
+  const extras = riderProfiles.filter(
+    (profile) => !canonicalRiderEmails.has(profile.email),
+  );
+
+  console.log(
+    `[riders] canonical active riders ensured: ${canonicalRiderEmails.size}`,
+  );
+  console.log(
+    `[riders] active rider profiles currently in DB: ${riderProfiles.length}`,
+  );
+
+  if (extras.length > 0) {
+    console.warn(
+      '[riders] extra active rider profiles found. No accounts were deleted:',
+    );
+    for (const extra of extras) {
+      console.warn(`  - ${extra.full_name} <${extra.email}> (${extra.id})`);
+    }
+  }
+}
 main().catch((err) => {
   console.error(err);
   process.exit(1);

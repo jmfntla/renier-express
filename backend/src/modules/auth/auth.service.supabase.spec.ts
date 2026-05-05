@@ -77,7 +77,8 @@ describe('AuthService (Supabase mode)', () => {
       fullName: 'New Member',
       email: 'new.member@example.com',
       contactNumber: '09170000001',
-      password: 'password123',
+      password: 'Password123!',
+      dcphIdPhotoPath: 'dcph-ids/new-member.jpg',
     });
 
     expect(result.nextStep).toBe('pending_approval');
@@ -87,7 +88,7 @@ describe('AuthService (Supabase mode)', () => {
     expect(result.profile).toBe(createdProfile);
     expect(signInWithPassword).toHaveBeenCalledWith({
       email: 'new.member@example.com',
-      password: 'password123',
+      password: 'Password123!',
     });
   });
 
@@ -137,13 +138,14 @@ describe('AuthService (Supabase mode)', () => {
         fullName: 'New Member',
         email: 'new.member@example.com',
         contactNumber: '09170000001',
-        password: 'password123',
+        password: 'Password123!',
+        dcphIdPhotoPath: 'dcph-ids/new-member.jpg',
       }),
     ).rejects.toThrow('create profile failed');
 
     expect(createUser).toHaveBeenCalledWith({
       email: 'new.member@example.com',
-      password: 'password123',
+      password: 'Password123!',
       email_confirm: true,
     });
     expect(deleteUser).toHaveBeenCalledWith('auth-1');

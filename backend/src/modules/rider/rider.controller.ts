@@ -26,6 +26,13 @@ export class RiderController {
     return this.riderService.getEarnings(request.user);
   }
 
+  @Get('rider/profile')
+  @Roles('rider')
+  @ApiOperation({ summary: "Get current rider's profile summary" })
+  getProfile(@Req() request: { user: Profile }) {
+    return this.riderService.getProfile(request.user);
+  }
+
   @Get('rider/deliveries')
   @Roles('rider')
   @ApiOperation({ summary: "Get current rider's delivery history" })

@@ -6,10 +6,10 @@
  *   npm run seed:sandbox -- --date 2026-05-04   # seeds for a specific date
  *
  * What this creates:
- *   - 3 riders  (rider@, rider.north@, rider.south@renierexpress.local / rider123)
+ *   - 6 canonical riders (*@renierexpress.local / rider123)
  *   - 4 members (member@, member.bulk@, member.west@, member.collector@renierexpress.local / member123)
- *   - ~32 confirmed orders across 3 geographic clusters + noise, all scheduled
- *     for the sandbox date — ready for batch generation via the admin UI
+ *   - 72 confirmed orders across 6 rider territories with a realistic date mix
+ *   - 96 current-day stops total, which yields at least 15 generated stops per rider
  *   - Writes DEV_DATE_OVERRIDE=<date> to .env.sandbox (see instructions below)
  *
  * To reseed cleanly: just re-run the script. All RE-SANDBOX- prefixed data is
@@ -78,20 +78,33 @@ interface SandboxOrder {
   dropoffAddress: string;
   dropoffLat: number;
   dropoffLng: number;
-  sandboxDate: string;
+  pickupDate: string;
+  deliveryDate: string;
   timeWindow: TimeWindow;
   itemDescription: string;
   assignedHub: HubId;
+}
+
+interface SeedPoint {
+  address: string;
+  lat: number;
+  lng: number;
+}
+
+interface SeedArea {
+  code: string;
+  label: string;
+  hub: HubId;
+  pickups: SeedPoint[];
+  dropoffs: SeedPoint[];
 }
 
 // ─── Users ──────────────────────────────────────────────────────────────────
 
 // Accounts that exist ONLY in the sandbox seed (not in seed-demo-system.ts).
 // These are deleted on every cleanup so stale accounts don't accumulate.
-// Shared accounts (admin@, rider@, rider.north@, member@, member.bulk@) are
-// intentionally excluded — they belong to the demo seed too.
+// Shared baseline accounts and canonical riders are intentionally excluded.
 const SANDBOX_EXCLUSIVE_EMAILS = [
-  'rider.south@renierexpress.local',
   'member.west@renierexpress.local',
   'member.collector@renierexpress.local',
 ];
@@ -106,50 +119,129 @@ const seedUsers: SeedUser[] = [
     registrationStatus: 'approved',
   },
   {
-    email: 'rider@renierexpress.local',
+    email: 'rider.north-luzon@renierexpress.local',
     password: 'rider123',
-    fullName: 'Rider User',
-    contactNumber: '09170000002',
+    fullName: 'North Luzon Rider',
+    contactNumber: '09170000005',
     role: 'rider',
     registrationStatus: 'approved',
     coverageZone: [
-      'Metro Manila Central',
-      'Manila',
-      'Quezon City',
-      'Pasig',
-      'Mandaluyong',
-      'San Juan',
-      'Marikina',
+      'North Luzon',
+      'Bulacan',
+      'Pampanga',
+      'Malolos',
+      'Meycauayan',
+      'San Jose del Monte',
+      'Baliwag',
+      'San Fernando',
+      'Angeles',
     ],
-    vehiclePlate: 'ABC-1234',
+    vehiclePlate: 'NLZ-1101',
   },
   {
     email: 'rider.north@renierexpress.local',
     password: 'rider123',
-    fullName: 'North Rider',
+    fullName: 'North Metro Rider',
     contactNumber: '09170000004',
     role: 'rider',
     registrationStatus: 'approved',
-    coverageZone: ['Bulacan', 'North Metro Manila'],
+    coverageZone: [
+      'North Metro Manila',
+      'Caloocan',
+      'Valenzuela',
+      'Malabon',
+      'Navotas',
+      'Novaliches',
+      'North Quezon City',
+      'Fairview',
+    ],
     vehiclePlate: 'NTH-2208',
+  },
+  {
+    email: 'rider@renierexpress.local',
+    password: 'rider123',
+    fullName: 'Central East Rider',
+    contactNumber: '09170000002',
+    role: 'rider',
+    registrationStatus: 'approved',
+    coverageZone: [
+      'Central Metro Manila',
+      'East Metro Manila',
+      'Rizal',
+      'Manila',
+      'Quezon City',
+      'San Juan',
+      'Mandaluyong',
+      'Pasig',
+      'Marikina',
+      'Cainta',
+      'Taytay',
+      'Antipolo',
+    ],
+    vehiclePlate: 'CEN-3302',
+  },
+  {
+    email: 'rider.makati@renierexpress.local',
+    password: 'rider123',
+    fullName: 'Makati BGC Rider',
+    contactNumber: '09170000008',
+    role: 'rider',
+    registrationStatus: 'approved',
+    coverageZone: [
+      'Makati BGC Corridor',
+      'Makati',
+      'BGC',
+      'Bonifacio Global City',
+      'Taguig',
+      'Pasay',
+      'Pateros',
+    ],
+    vehiclePlate: 'MKT-4404',
   },
   {
     email: 'rider.south@renierexpress.local',
     password: 'rider123',
-    fullName: 'South Rider',
+    fullName: 'South Metro Laguna Rider',
     contactNumber: '09170000009',
     role: 'rider',
     registrationStatus: 'approved',
     coverageZone: [
-      'Muntinlupa',
+      'Metro Manila South',
+      'Laguna',
       'Paranaque',
       'Las Pinas',
-      'Cavite',
-      'Imus',
-      'Bacoor',
-      'Dasmarinas',
+      'Muntinlupa',
+      'San Pedro',
+      'Binan',
+      'Santa Rosa',
+      'Cabuyao',
+      'Calamba',
     ],
-    vehiclePlate: 'STH-4499',
+    vehiclePlate: 'STH-5505',
+  },
+  {
+    email: 'rider.cavite@renierexpress.local',
+    password: 'rider123',
+    fullName: 'Cavite Rider',
+    contactNumber: '09170000010',
+    role: 'rider',
+    registrationStatus: 'approved',
+    coverageZone: [
+      'Cavite',
+      'Bacoor',
+      'Imus',
+      'Dasmarinas',
+      'General Trias',
+      'Kawit',
+      'Noveleta',
+      'Rosario',
+      'Tanza',
+      'Trece Martires',
+      'Silang',
+      'Carmona',
+      'Makati',
+    ],
+    vehiclePlate: 'CVT-6606',
   },
   {
     email: 'member@renierexpress.local',
@@ -187,25 +279,20 @@ const seedUsers: SeedUser[] = [
 
 // ─── Coordinate helpers ──────────────────────────────────────────────────────
 
-// Returns a deterministic offset so the seed is reproducible across runs.
-// `slot` is just a 0-based index within a cluster to spread the stops out.
-function jitter(base: number, slot: number, spread: number): number {
-  const offsets = [-0.004, -0.003, -0.002, -0.001, 0, 0.001, 0.002, 0.003, 0.004, 0.005,
-                   -0.005, -0.0035, 0.0025, -0.0015, 0.0045];
-  return Math.round((base + offsets[slot % offsets.length] * (spread / 0.005)) * 100000) / 100000;
+function jitter(base: number, seed: number, spread: number) {
+  const wave = Math.sin(seed * 1.73) + Math.cos(seed * 0.91);
+  return Number((base + wave * spread).toFixed(6));
 }
 
-// ─── Order definitions ───────────────────────────────────────────────────────
-//
-// Three tight clusters (all stops within ~2–3 km of each other — well within
-// DBSCAN eps_km=3) plus a handful of noise stops scattered too far apart to
-// form a cluster on their own.
-//
-// All orders use sandboxDate for both pickup and delivery (same-day, test mode).
-// This keeps the seed simple: one batch generate call for one date covers
-// everything.
+function addDays(dateKey: string, offsetDays: number): string {
+  const date = new Date(`${dateKey}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
 
 function buildOrders(sandboxDate: string): SandboxOrder[] {
+  const yesterday = addDays(sandboxDate, -1);
+  const tomorrow = addDays(sandboxDate, 1);
   const senders = [
     'member@renierexpress.local',
     'member.bulk@renierexpress.local',
@@ -218,121 +305,207 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
   const orders: SandboxOrder[] = [];
   let seq = 1;
 
+  const serviceMix = [
+    {
+      pickupDate: yesterday,
+      deliveryDate: sandboxDate,
+      itemLabel: 'carry-over delivery',
+    },
+    {
+      pickupDate: sandboxDate,
+      deliveryDate: tomorrow,
+      itemLabel: 'today pickup for tomorrow delivery',
+    },
+    {
+      pickupDate: sandboxDate,
+      deliveryDate: sandboxDate,
+      itemLabel: 'same-day test route',
+    },
+  ] as const;
+
+  const areas: SeedArea[] = [
+    {
+      code: 'BUL',
+      label: 'Bulacan North Corridor',
+      hub: 'bulacan',
+      pickups: [
+        { address: 'SM City Marilao, Bulacan', lat: 14.7611, lng: 120.9552 },
+        { address: 'Bocaue Public Market, Bulacan', lat: 14.7975, lng: 120.9289 },
+        { address: 'Guiguinto Junction, Bulacan', lat: 14.832, lng: 120.8877 },
+        { address: 'Malolos Crossing, Bulacan', lat: 14.8434, lng: 120.8112 },
+        { address: 'Baliwag Town Center, Bulacan', lat: 14.9547, lng: 120.8985 },
+        { address: 'Meycauayan Market, Bulacan', lat: 14.7361, lng: 120.9606 },
+      ],
+      dropoffs: [
+        { address: 'Plaridel Public Market, Bulacan', lat: 14.8871, lng: 120.8551 },
+        { address: 'Balagtas Town Center, Bulacan', lat: 14.8196, lng: 120.9117 },
+        { address: 'Calumpit Junction, Bulacan', lat: 14.9153, lng: 120.7654 },
+        { address: 'Pulilan Municipal Hall, Bulacan', lat: 14.9022, lng: 120.8498 },
+        { address: 'Santa Maria Town Proper, Bulacan', lat: 14.8177, lng: 121.0014 },
+        { address: 'Malolos Capitol Complex, Bulacan', lat: 14.8467, lng: 120.8108 },
+      ],
+    },
+    {
+      code: 'NMET',
+      label: 'North Metro Belt',
+      hub: 'bulacan',
+      pickups: [
+        { address: 'Monumento Circle, Caloocan', lat: 14.657, lng: 120.9837 },
+        { address: "Valenzuela People's Park, Valenzuela", lat: 14.7004, lng: 120.983 },
+        { address: 'SM City Fairview, Quezon City', lat: 14.7349, lng: 121.0563 },
+        { address: 'Novaliches Bayan, Quezon City', lat: 14.7206, lng: 121.0402 },
+        { address: 'Navotas Fish Port, Navotas', lat: 14.6589, lng: 120.9414 },
+        { address: 'Malabon City Hall, Malabon', lat: 14.6685, lng: 120.9562 },
+      ],
+      dropoffs: [
+        { address: 'Bagumbong, Caloocan', lat: 14.7562, lng: 121.0395 },
+        { address: 'Tandang Sora, Quezon City', lat: 14.6778, lng: 121.0425 },
+        { address: 'Sangandaan, Caloocan', lat: 14.6507, lng: 120.9714 },
+        { address: 'North Caloocan City Hall, Caloocan', lat: 14.7565, lng: 121.0446 },
+        { address: 'Valenzuela Gateway Complex, Valenzuela', lat: 14.706, lng: 120.9838 },
+        { address: 'Tinajeros, Malabon', lat: 14.6693, lng: 120.9544 },
+      ],
+    },
+    {
+      code: 'CEN',
+      label: 'Central East Metro',
+      hub: 'makati',
+      pickups: [
+        { address: 'The Podium, Mandaluyong', lat: 14.5856, lng: 121.0598 },
+        { address: 'Greenhills Shopping Center, San Juan', lat: 14.6045, lng: 121.0483 },
+        { address: 'Arcovia City, Pasig', lat: 14.5752, lng: 121.0866 },
+        { address: 'Riverbanks Center, Marikina', lat: 14.6346, lng: 121.1028 },
+        { address: 'Robinsons Cainta, Rizal', lat: 14.5866, lng: 121.1222 },
+        { address: 'SM City East Ortigas, Pasig', lat: 14.6043, lng: 121.1001 },
+      ],
+      dropoffs: [
+        { address: 'Tiendesitas, Pasig', lat: 14.5808, lng: 121.0786 },
+        { address: 'Kapitolyo, Pasig', lat: 14.5709, lng: 121.0588 },
+        { address: 'Lourdes, Mandaluyong', lat: 14.5825, lng: 121.0426 },
+        { address: 'Sta. Lucia East Grand Mall, Cainta', lat: 14.6181, lng: 121.1032 },
+        { address: 'SM City Marikina, Marikina', lat: 14.6352, lng: 121.1006 },
+        { address: 'Antipolo Cathedral, Antipolo', lat: 14.6258, lng: 121.1764 },
+      ],
+    },
+    {
+      code: 'MKT',
+      label: 'Makati BGC Corridor',
+      hub: 'makati',
+      pickups: [
+        { address: 'Salcedo Village, Makati', lat: 14.5571, lng: 121.0248 },
+        { address: 'Legazpi Village, Makati', lat: 14.5532, lng: 121.0142 },
+        { address: 'Bonifacio High Street, BGC', lat: 14.5492, lng: 121.051 },
+        { address: 'SM Aura Premier, Taguig', lat: 14.5468, lng: 121.0543 },
+        { address: 'Uptown Mall, BGC', lat: 14.5537, lng: 121.0528 },
+        { address: 'McKinley Hill, Taguig', lat: 14.5335, lng: 121.0506 },
+      ],
+      dropoffs: [
+        { address: 'Circuit Makati, Makati', lat: 14.5564, lng: 121.0211 },
+        { address: 'Power Plant Mall, Makati', lat: 14.5668, lng: 121.0382 },
+        { address: 'Market! Market!, Taguig', lat: 14.5501, lng: 121.046 },
+        { address: 'Burgos Circle, BGC', lat: 14.5527, lng: 121.0497 },
+        { address: 'One Ayala, Makati', lat: 14.5498, lng: 121.0246 },
+        { address: 'World Trade Center, Pasay', lat: 14.5416, lng: 120.9822 },
+      ],
+    },
+    {
+      code: 'SLAG',
+      label: 'South Metro Laguna',
+      hub: 'makati',
+      pickups: [
+        { address: 'Festival Mall, Alabang', lat: 14.4199, lng: 121.0401 },
+        { address: 'Alabang Town Center, Muntinlupa', lat: 14.4177, lng: 121.0297 },
+        { address: 'SM City BF Paranaque', lat: 14.4558, lng: 121.0399 },
+        { address: 'SM Southmall, Las Pinas', lat: 14.4347, lng: 121.0107 },
+        { address: 'San Pedro Town Proper, Laguna', lat: 14.358, lng: 121.0578 },
+        { address: 'Paseo de Santa Rosa, Laguna', lat: 14.3119, lng: 121.0793 },
+      ],
+      dropoffs: [
+        { address: 'Binan Central Mall, Laguna', lat: 14.3287, lng: 121.0828 },
+        { address: 'Cabuyao Town Plaza, Laguna', lat: 14.2763, lng: 121.1248 },
+        { address: 'SM City Calamba, Laguna', lat: 14.2116, lng: 121.164 },
+        { address: 'SM Center Muntinlupa', lat: 14.3796, lng: 121.0467 },
+        { address: 'Baclaran Heritage Corridor, Paranaque', lat: 14.5292, lng: 120.9931 },
+        { address: 'Sucat Interchange, Paranaque', lat: 14.4588, lng: 121.0461 },
+      ],
+    },
+    {
+      code: 'CVT',
+      label: 'Cavite Growth Corridor',
+      hub: 'makati',
+      pickups: [
+        { address: 'SM City Bacoor, Cavite', lat: 14.4587, lng: 120.9572 },
+        { address: 'Robinsons Place Imus, Cavite', lat: 14.4297, lng: 120.9369 },
+        { address: 'SM City Dasmarinas, Cavite', lat: 14.3292, lng: 120.9381 },
+        { address: 'General Trias Public Market, Cavite', lat: 14.3869, lng: 120.8816 },
+        { address: 'Kawit Town Proper, Cavite', lat: 14.4444, lng: 120.9047 },
+        { address: 'Carmona Exit, Cavite', lat: 14.3131, lng: 121.0574 },
+      ],
+      dropoffs: [
+        { address: 'Imus City Plaza, Cavite', lat: 14.4292, lng: 120.9361 },
+        { address: 'Bacoor Talaba District, Cavite', lat: 14.4581, lng: 120.9458 },
+        { address: 'Trece Martires City Hall, Cavite', lat: 14.281, lng: 120.8685 },
+        { address: 'Silang Junction, Cavite', lat: 14.2304, lng: 120.9758 },
+        { address: 'Noveleta Town Center, Cavite', lat: 14.4264, lng: 120.8795 },
+        { address: 'Rosario EPZA Junction, Cavite', lat: 14.4113, lng: 120.8583 },
+      ],
+    },
+  ];
+
   const push = (
-    hub: HubId,
-    cluster: string,
-    pickupLat: number,
-    pickupLng: number,
-    dropoffLat: number,
-    dropoffLng: number,
-    pickupAddress: string,
-    dropoffAddress: string,
+    area: SeedArea,
+    pickup: SeedPoint,
+    dropoff: SeedPoint,
     slot: number,
+    pickupDate: string,
+    deliveryDate: string,
+    itemLabel: string,
   ) => {
-    const spread = 0.005;
+    const spread = 0.0024 + (slot % 3) * 0.00035;
     orders.push({
       referenceCode: `RE-SANDBOX-${tag}-${String(seq).padStart(3, '0')}`,
       senderEmail: senders[slot % senders.length],
       recipientName: `Sandbox Recipient ${seq}`,
-      recipientContact: `0917${String(10000000 + seq).slice(1)}`,
-      pickupAddress,
-      pickupLat: jitter(pickupLat, slot, spread),
-      pickupLng: jitter(pickupLng, slot + 3, spread),
-      dropoffAddress,
-      dropoffLat: jitter(dropoffLat, slot + 1, spread),
-      dropoffLng: jitter(dropoffLng, slot + 5, spread),
-      sandboxDate,
-      timeWindow: timeWindows[slot % 3],
-      itemDescription: `Sandbox parcel ${seq} — ${cluster} cluster`,
-      assignedHub: hub,
+      recipientContact: `0917${String(4300000 + seq).padStart(7, '0')}`,
+      pickupAddress: pickup.address,
+      pickupLat: jitter(pickup.lat, slot + 1, spread),
+      pickupLng: jitter(pickup.lng, slot + 11, spread),
+      dropoffAddress: dropoff.address,
+      dropoffLat: jitter(dropoff.lat, slot + 21, spread),
+      dropoffLng: jitter(dropoff.lng, slot + 31, spread),
+      pickupDate,
+      deliveryDate,
+      timeWindow: timeWindows[slot % timeWindows.length],
+      itemDescription: `${area.label} ${itemLabel} parcel ${String((slot % 12) + 1).padStart(2, '0')}`,
+      assignedHub: area.hub,
     });
     seq++;
   };
 
-  // ── Cluster A: Makati / Salcedo–Legazpi Village (~11 stops) ────────────────
-  // Center: 14.5547, 121.0244  |  hub: makati
-  // Stops are spread within ~500m–800m of each other → well within eps=3km
-  const makatiPickups = [
-    ['Salcedo Village, Makati', 14.5571, 121.0248],
-    ['Legazpi Village, Makati', 14.5532, 121.0142],
-    ['Greenbelt 5, Ayala Center, Makati', 14.5513, 121.0205],
-    ['Century City Mall, Makati', 14.5568, 121.0137],
-    ['Glorietta Mall, Makati', 14.5519, 121.0257],
-    ['Ayala Avenue, Makati CBD', 14.5547, 121.0244],
-  ] as const;
-  const makatiDropoffs = [
-    ['Rockwell Center, Makati', 14.5657, 121.0368],
-    ['Circuit Makati, Poblacion', 14.5564, 121.0211],
-    ['Power Plant Mall, Rockwell', 14.5668, 121.0382],
-    ['Karrivin Plaza, Makati', 14.5580, 121.0210],
-    ['SM Makati, Makati CBD', 14.5558, 121.0190],
-    ['Landmark Makati', 14.5520, 121.0198],
-  ] as const;
-  for (let i = 0; i < 11; i++) {
-    const pu = makatiPickups[i % makatiPickups.length];
-    const do_ = makatiDropoffs[i % makatiDropoffs.length];
-    push('makati', 'Makati', pu[1], pu[2], do_[1], do_[2], pu[0], do_[0], i);
-  }
-
-  // ── Cluster B: BGC / Fort Bonifacio (~10 stops) ────────────────────────────
-  // Center: 14.5492, 121.0510  |  hub: makati
-  const bgcPickups = [
-    ['Bonifacio High Street, BGC', 14.5492, 121.0510],
-    ['SM Aura Premier, BGC', 14.5468, 121.0543],
-    ['One Bonifacio High Street, BGC', 14.5502, 121.0486],
-    ['Burgos Circle, BGC', 14.5527, 121.0497],
-    ['The Verve Residences, BGC', 14.5445, 121.0504],
-  ] as const;
-  const bgcDropoffs = [
-    ['McKinley Hill, Taguig', 14.5335, 121.0506],
-    ['Venice Grand Canal, McKinley', 14.5363, 121.0519],
-    ['Market! Market!, BGC', 14.5501, 121.0460],
-    ['Uptown Mall, BGC', 14.5537, 121.0528],
-    ['Net Lima, BGC', 14.5472, 121.0521],
-  ] as const;
-  for (let i = 0; i < 10; i++) {
-    const pu = bgcPickups[i % bgcPickups.length];
-    const do_ = bgcDropoffs[i % bgcDropoffs.length];
-    push('makati', 'BGC', pu[1], pu[2], do_[1], do_[2], pu[0], do_[0], i);
-  }
-
-  // ── Cluster C: Bulacan / Marilao–Bocaue corridor (~10 stops) ──────────────
-  // Center: 14.7611, 120.9552  |  hub: bulacan
-  const bulacanPickups = [
-    ['SM City Marilao, Bulacan', 14.7611, 120.9552],
-    ['Robinsons Starmills, Pampanga-Bulacan border', 14.7880, 120.9600],
-    ['Bocaue Public Market, Bulacan', 14.7975, 120.9289],
-    ['Balagtas Town Center, Bulacan', 14.8196, 120.9117],
-    ['Guiguinto Junction, Bulacan', 14.8320, 120.8877],
-  ] as const;
-  const bulacanDropoffs = [
-    ['Meycauayan City Hall, Bulacan', 14.7342, 120.9601],
-    ['Valenzuela City Market', 14.7001, 120.9830],
-    ['Polo, Valenzuela', 14.6893, 120.9710],
-    ['Obando Fish Port, Bulacan', 14.7043, 120.9391],
-    ['Plaridel Public Market, Bulacan', 14.8871, 120.8551],
-  ] as const;
-  for (let i = 0; i < 10; i++) {
-    const pu = bulacanPickups[i % bulacanPickups.length];
-    const do_ = bulacanDropoffs[i % bulacanDropoffs.length];
-    push('bulacan', 'Bulacan', pu[1], pu[2], do_[1], do_[2], pu[0], do_[0], i);
-  }
-
-  // ── Noise: scattered stops that won't form a cluster ──────────────────────
-  // Each is >10km from the nearest cluster center → noise in DBSCAN output
-  const noiseStops: Array<[string, number, number, string, number, number, HubId]> = [
-    ['Antipolo Cathedral, Antipolo', 14.6258, 121.1764, 'Robinsons Antipolo', 14.6238, 121.1814, 'makati'],
-    ['Festival Mall, Alabang, Muntinlupa', 14.4199, 121.0401, 'Alabang Town Center', 14.4182, 121.0340, 'makati'],
-    ['SM City Dasmarinas, Cavite', 14.3292, 120.9381, 'Imus City Hall, Cavite', 14.3499, 120.9358, 'makati'],
-    ['Malolos City Hall, Bulacan', 14.8434, 120.8112, 'Calumpit Public Market, Bulacan', 14.9148, 120.7627, 'bulacan'],
-  ];
-  for (let i = 0; i < noiseStops.length; i++) {
-    const [pu, puLat, puLng, do_, doLat, doLng, hub] = noiseStops[i];
-    push(hub as HubId, 'noise', puLat, puLng, doLat, doLng, pu, do_, i);
+  let slot = 0;
+  for (const area of areas) {
+    for (let i = 0; i < 12; i++) {
+      const mix = serviceMix[i % serviceMix.length];
+      const pickup = area.pickups[i % area.pickups.length];
+      const dropoff = area.dropoffs[(i + 3) % area.dropoffs.length];
+      push(
+        area,
+        pickup,
+        dropoff,
+        slot,
+        mix.pickupDate,
+        mix.deliveryDate,
+        mix.itemLabel,
+      );
+      slot++;
+    }
   }
 
   return orders;
 }
+
+  // ── Noise: scattered stops that won't form a cluster ──────────────────────
+  // Each is >10km from the nearest cluster center → noise in DBSCAN output
 
 // ─── DB helpers ──────────────────────────────────────────────────────────────
 
@@ -491,7 +664,7 @@ async function deletePreviousSandboxData(client: SupabaseClient) {
 
   // ── Sandbox-exclusive user accounts ────────────────────────────────────────
   // Only removes accounts that don't exist in seed-demo-system.ts.
-  // Shared accounts (admin@, rider@, rider.north@, member@, member.bulk@) are left alone.
+  // Shared baseline accounts and canonical riders are left alone.
   let profilesDeleted = 0;
   let authUsersDeleted = 0;
 
@@ -541,8 +714,8 @@ async function seedOrders(
     dropoff_address: order.dropoffAddress,
     dropoff_latitude: order.dropoffLat,
     dropoff_longitude: order.dropoffLng,
-    preferred_pickup_date: order.sandboxDate,
-    preferred_delivery_date: order.sandboxDate,
+    preferred_pickup_date: order.pickupDate,
+    preferred_delivery_date: order.deliveryDate,
     time_window_preference: order.timeWindow,
     item_description: order.itemDescription,
     assigned_hub: order.assignedHub,
@@ -574,7 +747,7 @@ async function seedStops(
       {
         order_id: orderRow.id,
         type: 'pickup',
-        scheduled_date: order.sandboxDate,
+        scheduled_date: order.pickupDate,
         address: order.pickupAddress,
         latitude: order.pickupLat,
         longitude: order.pickupLng,
@@ -592,7 +765,7 @@ async function seedStops(
       {
         order_id: orderRow.id,
         type: 'delivery',
-        scheduled_date: order.sandboxDate,
+        scheduled_date: order.deliveryDate,
         address: order.dropoffAddress,
         latitude: order.dropoffLat,
         longitude: order.dropoffLng,
@@ -627,7 +800,7 @@ async function seedOrderHistory(
     to_status: 'confirmed',
     changed_by: profilesByEmail.get(order.senderEmail)!.id,
     remarks: 'Sandbox booking confirmed',
-    created_at: new Date(`${order.sandboxDate}T07:00:00.000Z`).toISOString(),
+    created_at: new Date(`${order.pickupDate}T07:00:00.000Z`).toISOString(),
   }));
 
   const { error } = await client.from('order_status_history').insert(rows);
@@ -701,17 +874,34 @@ async function main() {
 
   const makatiCount = orders.filter((o) => o.assignedHub === 'makati').length;
   const bulacanCount = orders.filter((o) => o.assignedHub === 'bulacan').length;
+  const sameDayOrders = orders.filter(
+    (order) => order.pickupDate === sandboxDate && order.deliveryDate === sandboxDate,
+  ).length;
+  const mixedDateOrders = orders.filter(
+    (order) => order.pickupDate !== order.deliveryDate,
+  ).length;
+  const currentDayStops = orders.reduce(
+    (total, order) =>
+      total +
+      (order.pickupDate === sandboxDate ? 1 : 0) +
+      (order.deliveryDate === sandboxDate ? 1 : 0),
+    0,
+  );
 
   console.log('\n─────────────────────────────────────────────────────────────');
-  console.log('Sandbox seeded successfully.');
   console.log(`  Orders: ${orders.length} confirmed  (Makati hub: ${makatiCount}, Bulacan hub: ${bulacanCount})`);
-  console.log(`  Expected DBSCAN clusters: 3 (Makati CBD, BGC, Bulacan) + noise`);
+  console.log('Sandbox seeded successfully.');
+  console.log(`  Date mix: ${sameDayOrders} same-day + ${mixedDateOrders} multi-day orders`);
+  console.log(`  Current-day stop pool: ${currentDayStops} stops across 6 rider territories`);
   console.log('');
   console.log('Logins:');
   console.log('  admin@renierexpress.local        / admin123');
-  console.log('  rider@renierexpress.local        / rider123  (Makati)');
-  console.log('  rider.north@renierexpress.local  / rider123  (Bulacan)');
-  console.log('  rider.south@renierexpress.local  / rider123  (South MM)');
+  console.log('  rider.north-luzon@renierexpress.local / rider123  (Bulacan/Pampanga)');
+  console.log('  rider.north@renierexpress.local       / rider123  (North Metro)');
+  console.log('  rider@renierexpress.local             / rider123  (Central/East + Rizal)');
+  console.log('  rider.makati@renierexpress.local      / rider123  (Makati/BGC)');
+  console.log('  rider.south@renierexpress.local       / rider123  (South Metro/Laguna)');
+  console.log('  rider.cavite@renierexpress.local      / rider123  (Cavite)');
   console.log('  member@renierexpress.local       / member123');
   console.log('  member.bulk@renierexpress.local  / member123');
   console.log('  member.west@renierexpress.local  / member123');

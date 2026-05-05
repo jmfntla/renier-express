@@ -1,9 +1,9 @@
 jest.mock('child_process', () => ({
-  execFileSync: jest.fn(),
+  execFile: jest.fn(),
 }));
 
 import { Test } from '@nestjs/testing';
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
@@ -319,11 +319,11 @@ describe('BatchService', () => {
   });
 
   it('assigns generated north, central, and south clusters to their matching riders', async () => {
-    const mockedExecFileSync = execFileSync as jest.MockedFunction<
-      typeof execFileSync
-    >;
-    mockedExecFileSync.mockImplementation(() => {
-      throw new Error('ModuleNotFoundError: No module named sklearn');
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
+      return {} as any;
     });
 
     const member = store
@@ -436,11 +436,11 @@ describe('BatchService', () => {
   });
 
   it('creates separate batches for isolated stops instead of collapsing all noise into one cross-city batch', async () => {
-    const mockedExecFileSync = execFileSync as jest.MockedFunction<
-      typeof execFileSync
-    >;
-    mockedExecFileSync.mockImplementation(() => {
-      throw new Error('ModuleNotFoundError: No module named sklearn');
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
+      return {} as any;
     });
 
     const member = store
@@ -519,12 +519,12 @@ describe('BatchService', () => {
     expect(southBatch.assignedRiderId).toBe(southRider.id);
   });
 
-  it('keeps separate clusters as separate batches even when the same rider is assigned to both', async () => {
-    const mockedExecFileSync = execFileSync as jest.MockedFunction<
-      typeof execFileSync
-    >;
-    mockedExecFileSync.mockImplementation(() => {
-      throw new Error('ModuleNotFoundError: No module named sklearn');
+  it('packs separate clusters into one rider batch when the same rider can absorb both clusters', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
+      return {} as any;
     });
 
     const member = store
@@ -597,20 +597,132 @@ describe('BatchService', () => {
 
     expect(store.getStop(makatiStopB.id)!.batchId).toBe(makatiBatch.id);
     expect(store.getStop(imusStopB.id)!.batchId).toBe(imusBatch.id);
-    expect(makatiBatch.id).not.toBe(imusBatch.id);
+    expect(makatiBatch.id).toBe(imusBatch.id);
     expect(makatiBatch.assignedRiderId).toBe(southRider.id);
     expect(imusBatch.assignedRiderId).toBe(southRider.id);
+    expect(makatiBatch.stopCount).toBe(4);
     expect(
       store.listBatches().filter((batch) => batch.batchDate === '2026-05-11'),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+  });
+
+  it('packs multiple assigned clusters into the minimum rider batch count allowed by max stops', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    store.getRiderProfile(centralRider.id)!.isAvailable = false;
+    store.getRiderProfile(northRider.id)!.isAvailable = false;
+    store.setSystemConfig('max_stops_per_batch', 5);
+
+    const createOrderAndStop = (
+      referenceCode: string,
+      lat: number,
+      lng: number,
+    ) => {
+      const order = store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'Packed Cluster',
+        recipientContact: '09170000112',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-12',
+        preferredDeliveryDate: '2026-05-12',
+        itemDescription: 'Packed work',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+      });
+
+      return store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-12',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+      });
+    };
+
+    const clusterA = [
+      createOrderAndStop('RE-20260512-5001', 14.548, 121.041),
+      createOrderAndStop('RE-20260512-5002', 14.5485, 121.0415),
+    ];
+    const clusterB = [
+      createOrderAndStop('RE-20260512-5003', 14.406, 120.94),
+      createOrderAndStop('RE-20260512-5004', 14.4065, 120.9405),
+    ];
+    const clusterC = [
+      createOrderAndStop('RE-20260512-5005', 14.53, 121.05),
+      createOrderAndStop('RE-20260512-5006', 14.5305, 121.0505),
+    ];
+
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      const scriptPath = String((args[1] as string[])?.[0] ?? '');
+      if (scriptPath.endsWith('cluster.py')) {
+        callback(null, JSON.stringify({
+          clusters: [
+            { label: 0, cluster_id: 0, stop_ids: clusterA.map((stop) => stop.id) },
+            { label: 1, cluster_id: 1, stop_ids: clusterB.map((stop) => stop.id) },
+            { label: 2, cluster_id: 2, stop_ids: clusterC.map((stop) => stop.id) },
+          ],
+          noise: [],
+        }), '');
+      } else {
+        callback(new Error(`Unexpected script ${String(args[0])} ${scriptPath}`), '', '');
+      }
+      return {} as any;
+    });
+
+    await service.generate({ date: '2026-05-12' });
+
+    const generatedBatches = store
+      .listBatches()
+      .filter((batch) => batch.batchDate === '2026-05-12');
+
+    expect(generatedBatches).toHaveLength(2);
+    expect(generatedBatches.map((batch) => batch.assignedRiderId)).toEqual([
+      southRider.id,
+      southRider.id,
+    ]);
+    expect(
+      generatedBatches
+        .map((batch) => batch.stopCount)
+        .sort((left, right) => left - right),
+    ).toEqual([2, 4]);
   });
 
   it('spills a new south-adjacent cluster to a lower-load nearby rider when the exact rider is overloaded', async () => {
-    const mockedExecFileSync = execFileSync as jest.MockedFunction<
-      typeof execFileSync
-    >;
-    mockedExecFileSync.mockImplementation(() => {
-      throw new Error('ModuleNotFoundError: No module named sklearn');
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
+      return {} as any;
     });
 
     const member = store

@@ -81,19 +81,24 @@ export class StatusService {
     return labels[status];
   }
 
-  async update(orderId: string, actor: Profile, dto: UpdateStatusDto): Promise<import('../../store/types').Order> {
-    const order = await this.orders.getById(orderId);
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    const allowed = STATUS_TRANSITIONS[order.currentStatus] ?? [];
-    if (!allowed.includes(dto.toStatus)) {
+  private ensureTransitionAllowed(
+    currentStatus: OrderStatus,
+    toStatus: OrderStatus,
+  ): void {
+    const allowed = STATUS_TRANSITIONS[currentStatus] ?? [];
+    if (!allowed.includes(toStatus)) {
       throw new BadRequestException(
-        `Transition ${order.currentStatus} -> ${dto.toStatus} is not allowed`,
+        `Transition ${currentStatus} -> ${toStatus} is not allowed`,
       );
     }
+  }
 
+  private async applyUpdate(
+    order: import('../../store/types').Order,
+    actor: Profile,
+    dto: UpdateStatusDto,
+  ): Promise<import('../../store/types').Order> {
+    this.ensureTransitionAllowed(order.currentStatus, dto.toStatus);
     if (dto.toStatus === 'failed_attempt') {
       order.failedAttemptCount += 1;
     }
@@ -158,12 +163,67 @@ export class StatusService {
 
     // Auto-chain: picked_up automatically advances to in_transit
     if (updatedOrder.currentStatus === 'picked_up') {
-      return this.update(orderId, actor, {
+      return this.applyUpdate(updatedOrder, actor, {
         toStatus: 'in_transit' as OrderStatus,
         remarks: 'Auto-advanced from picked up',
       });
     }
 
     return updatedOrder;
+  }
+
+  private async updateBatchOutForDelivery(
+    order: import('../../store/types').Order,
+    actor: Profile,
+    dto: UpdateStatusDto,
+  ): Promise<import('../../store/types').Order> {
+    const deliveryStop = (await this.stops.listForOrder(order.id)).find(
+      (stop) => stop.type === 'delivery',
+    );
+    const batchId = deliveryStop?.batchId;
+
+    if (!batchId) {
+      return this.applyUpdate(order, actor, dto);
+    }
+
+    const deliveryStops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batchId && stop.type === 'delivery',
+    );
+    const touchedOrderIds = [...new Set(deliveryStops.map((stop) => stop.orderId))];
+    const updates = new Map<string, import('../../store/types').Order>();
+
+    for (const touchedOrderId of touchedOrderIds) {
+      const candidateOrder = await this.orders.getById(touchedOrderId);
+      if (!candidateOrder) {
+        continue;
+      }
+
+      const candidateAllowed = STATUS_TRANSITIONS[candidateOrder.currentStatus] ?? [];
+      if (!candidateAllowed.includes(dto.toStatus)) {
+        continue;
+      }
+
+      const updated = await this.applyUpdate(candidateOrder, actor, dto);
+      updates.set(updated.id, updated);
+    }
+
+    return updates.get(order.id) ?? order;
+  }
+
+  async update(
+    orderId: string,
+    actor: Profile,
+    dto: UpdateStatusDto,
+  ): Promise<import('../../store/types').Order> {
+    const order = await this.orders.getById(orderId);
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    if (dto.toStatus === 'out_for_delivery') {
+      return this.updateBatchOutForDelivery(order, actor, dto);
+    }
+
+    return this.applyUpdate(order, actor, dto);
   }
 }

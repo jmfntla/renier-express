@@ -69,6 +69,14 @@ export class AuthService {
 
   async register(dto: RegisterDto): Promise<RegisterResult> {
     const inviteCode = dto.inviteCode?.trim();
+    const hasDcphIdPhoto = Boolean(
+      dto.dcphIdPhotoPath?.trim() || dto.dcphIdPhotoUrl?.trim(),
+    );
+    if (!hasDcphIdPhoto && !inviteCode) {
+      throw new BadRequestException(
+        'Upload your DCPH ID photo or enter a valid invite code to continue',
+      );
+    }
     if (inviteCode) {
       return this.registerWithInvite(inviteCode, dto);
     }
