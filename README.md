@@ -72,6 +72,7 @@ Optional device selection:
 - PRs should include: summary, screenshots if UI changed, test notes, known gaps
 - Backend works API-first. Controllers and DTOs are the contract of record.
 - Supabase SQL is committed alongside application code so the runtime and schema stay aligned.
+- Git workflow tutorial: see `TUTORIAL-GITHUB.md` for project-specific commands and recovery scenarios.
 
 ## Current Defaults
 

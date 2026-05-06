@@ -275,6 +275,79 @@ export class BookingService {
     return this.getBooking(user, confirmed.id);
   }
 
+  async createAdminBooking(admin: Profile, dto: CreateBookingDto) {
+    // Admins can book for any date including today; capacity cap still applies
+    const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
+    const dailyCapacityLimit = this.store.getSystemConfig<number>('daily_capacity_limit', 150);
+    if ((await this.orders.countForDeliveryDate(deliveryDate)) >= dailyCapacityLimit) {
+      throw new BadRequestException('Selected delivery date is at capacity');
+    }
+
+    const assignedHub = assignNearestHub(dto.dropoffLat, dto.dropoffLng, this.getHubCoordinates());
+    const referenceCode = await this.generateReferenceCode(new Date());
+
+    const order = await this.orders.create({
+      referenceCode,
+      senderId: admin.id,
+      recipientId: dto.recipientId,
+      recipientName: dto.recipientName,
+      recipientContact: dto.recipientContact,
+      pickupAddress: dto.pickupAddress,
+      pickupLatitude: dto.pickupLat,
+      pickupLongitude: dto.pickupLng,
+      dropoffAddress: dto.dropoffAddress,
+      dropoffLatitude: dto.dropoffLat,
+      dropoffLongitude: dto.dropoffLng,
+      preferredPickupDate: dto.preferredPickupDate.slice(0, 10),
+      preferredDeliveryDate: deliveryDate,
+      timeWindowPreference: dto.timeWindowPreference,
+      itemDescription: dto.itemDescription ?? 'Admin-created delivery',
+      itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
+      assignedHub,
+      currentStatus: 'order_placed',
+      failedAttemptCount: 0,
+    });
+
+    await this.stops.create({
+      orderId: order.id,
+      type: 'pickup',
+      scheduledDate: order.preferredPickupDate,
+      address: order.pickupAddress,
+      latitude: order.pickupLatitude,
+      longitude: order.pickupLongitude,
+      contactName: dto.senderName ?? admin.fullName,
+      contactNumber: dto.senderContact ?? admin.contactNumber,
+      assignedHub,
+      isCompleted: false,
+      timeWindowPreference: order.timeWindowPreference,
+      isPriority: false,
+    });
+
+    await this.stops.create({
+      orderId: order.id,
+      type: 'delivery',
+      scheduledDate: order.preferredDeliveryDate,
+      address: order.dropoffAddress,
+      latitude: order.dropoffLatitude,
+      longitude: order.dropoffLongitude,
+      contactName: order.recipientName,
+      contactNumber: order.recipientContact,
+      assignedHub,
+      isCompleted: false,
+      timeWindowPreference: order.timeWindowPreference,
+      isPriority: false,
+    });
+
+    const confirmed = await this.transitionOrder(order, 'confirmed', admin.id, 'Admin-created booking');
+    await this.trainingData.create({
+      orderId: order.id,
+      bookingDate: order.preferredDeliveryDate,
+      bookingCountForDate: await this.orders.countForDeliveryDate(order.preferredDeliveryDate),
+    });
+
+    return this.getBooking(admin, confirmed.id);
+  }
+
   async cancelBooking(user: Profile, bookingId: string) {
     const order = await this.orders.getById(bookingId);
     if (!order) {

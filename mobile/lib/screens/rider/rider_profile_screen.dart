@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
@@ -17,12 +18,16 @@ class RiderProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
+  static const int _commissionPerDeliveryPhp = 50;
   late Future<RiderDeliveryHistory> _historyFuture;
+  late Future<RiderProfileSummary> _profileFuture;
+  bool _zonesExpanded = false;
 
   @override
   void initState() {
     super.initState();
     _historyFuture = _loadHistory();
+    _profileFuture = _loadProfile();
   }
 
   Future<RiderDeliveryHistory> _loadHistory({bool forceRefresh = false}) {
@@ -42,15 +47,34 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
         .riderDeliveries(token, forceRefresh: forceRefresh);
   }
 
+  Future<RiderProfileSummary> _loadProfile({bool forceRefresh = false}) {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return Future.value(
+        const RiderProfileSummary(
+          id: '',
+          profileId: '',
+          coverageZone: [],
+          isAvailable: true,
+        ),
+      );
+    }
+    return ref
+        .read(backendRepositoryProvider)
+        .riderProfile(token, forceRefresh: forceRefresh);
+  }
+
   Future<void> _refresh() async {
-    final future = _loadHistory(forceRefresh: true);
+    final historyFuture = _loadHistory(forceRefresh: true);
+    final profileFuture = _loadProfile(forceRefresh: true);
     if (!mounted) {
       return;
     }
     setState(() {
-      _historyFuture = future;
+      _historyFuture = historyFuture;
+      _profileFuture = profileFuture;
     });
-    await future;
+    await Future.wait([historyFuture, profileFuture]);
   }
 
   Future<void> _logout() async {
@@ -80,37 +104,71 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
     final contactNumber = session?.contactNumber ?? '+63 912 111 2222';
     final riderSince = _memberSinceLabel(session?.createdAt);
 
-    return FutureBuilder<RiderDeliveryHistory>(
-      future: _historyFuture,
-      builder: (context, snapshot) {
-        final history =
-            snapshot.data ??
-            const RiderDeliveryHistory(
-              total: 0,
-              completed: 0,
-              failed: 0,
-              deliveries: [],
+    return FutureBuilder<RiderProfileSummary>(
+      future: _profileFuture,
+      builder: (context, profileSnapshot) {
+        final riderProfile =
+            profileSnapshot.data ??
+            const RiderProfileSummary(
+              id: '',
+              profileId: '',
+              coverageZone: [],
+              isAvailable: true,
             );
-        final coverageZones = _coverageZones(history.deliveries);
-        final deliveriesThisMonth = _deliveriesThisMonth(history.deliveries);
+        return FutureBuilder<RiderDeliveryHistory>(
+          future: _historyFuture,
+          builder: (context, historySnapshot) {
+            final history =
+                historySnapshot.data ??
+                const RiderDeliveryHistory(
+                  total: 0,
+                  completed: 0,
+                  failed: 0,
+                  deliveries: [],
+                );
+            final coverageZones = riderProfile.coverageZone.isEmpty
+                ? const ['No coverage assigned']
+                : riderProfile.coverageZone;
 
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              TestKeys.semantics(
-                TestKeys.riderProfileHeader,
-                const CenteredTitleBar(
-                  key: TestKeys.riderProfileHeader,
-                  title: 'My Profile',
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            final isLoading =
+                profileSnapshot.connectionState == ConnectionState.waiting ||
+                historySnapshot.connectionState == ConnectionState.waiting;
+            final errorMessage =
+                profileSnapshot.hasError
+                    ? '${profileSnapshot.error}'
+                    : historySnapshot.hasError
+                    ? '${historySnapshot.error}'
+                    : null;
+
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  TestKeys.semantics(
+                    TestKeys.riderProfileHeader,
+                    const CenteredTitleBar(
+                      key: TestKeys.riderProfileHeader,
+                      title: 'My Profile',
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                    child: isLoading
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 48),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : errorMessage != null
+                        ? EmptyStateCard(
+                            icon: Icons.error_outline_rounded,
+                            title: 'Unable to load rider profile',
+                            message: errorMessage,
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                    // ── Profile header card ──────────────────────────────
                     SurfaceCard(
                       child: Stack(
                         children: [
@@ -181,6 +239,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
+                    // ── Coverage zones card (collapsible) ────────────────
                     SurfaceCard(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,7 +250,9 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                               children: [
                                 Text(
                                   'Coverage Zones',
-                                  style: Theme.of(context).textTheme.titleSmall
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
                                       ?.copyWith(
                                         color: AppColors.textSecondary,
                                       ),
@@ -200,21 +261,54 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
-                                  children: coverageZones
-                                      .map(
-                                        (zone) => Container(
+                                  children: [
+                                    ...(_zonesExpanded
+                                            ? coverageZones
+                                            : coverageZones.take(3))
+                                        .map(
+                                          (zone) => Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primaryTint,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              zone,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    color: AppColors.primary,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                          ),
+                                        ),
+                                    if (!_zonesExpanded &&
+                                        coverageZones.length > 3)
+                                      GestureDetector(
+                                        onTap: () => setState(
+                                          () => _zonesExpanded = true,
+                                        ),
+                                        child: Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 12,
                                             vertical: 6,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: AppColors.primaryTint,
-                                            borderRadius: BorderRadius.circular(
-                                              999,
+                                            color: AppColors.surfaceAlt,
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                            border: Border.all(
+                                              color: AppColors.borderStrong,
                                             ),
                                           ),
                                           child: Text(
-                                            zone,
+                                            '+${coverageZones.length - 3} more',
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .bodyMedium
@@ -224,8 +318,39 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                 ),
                                           ),
                                         ),
-                                      )
-                                      .toList(),
+                                      ),
+                                    if (_zonesExpanded &&
+                                        coverageZones.length > 3)
+                                      GestureDetector(
+                                        onTap: () => setState(
+                                          () => _zonesExpanded = false,
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.surfaceAlt,
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                            border: Border.all(
+                                              color: AppColors.borderStrong,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'Show less',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  color: AppColors.primary,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -241,32 +366,13 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    SurfaceCard(
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _StatBlock(
-                              value: '${history.total}',
-                              label: 'Total Deliveries',
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 42,
-                            color: AppColors.border,
-                          ),
-                          Expanded(
-                            child: _StatBlock(
-                              value: '$deliveriesThisMonth',
-                              label: 'This Month',
-                              color: AppColors.teal,
-                            ),
-                          ),
-                        ],
-                      ),
+                    // ── Earnings overview (calendar redesign) ────────────
+                    _EarningsOverview(
+                      deliveries: history.deliveries,
+                      commissionPerDelivery: _commissionPerDeliveryPhp,
                     ),
                     const SizedBox(height: 18),
+                    // ── Settings ─────────────────────────────────────────
                     _SettingsGroup(
                       items: [
                         _SettingsItem(
@@ -317,11 +423,13 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                         child: const Text('Logout'),
                       ),
                     ),
-                  ],
-                ),
+                            ],
+                          ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -332,47 +440,6 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
       return 'Rider since active';
     }
     return 'Rider since ${formatPhilippineRaw(raw, 'MMM d, yyyy')}';
-  }
-
-  int _deliveriesThisMonth(List<RiderDeliveryItem> items) {
-    final now = philippineNow();
-    return items.where((item) {
-      final completed = parsePhilippineDisplayDateTime(item.completedAt);
-      return completed != null &&
-          completed.year == now.year &&
-          completed.month == now.month;
-    }).length;
-  }
-
-  List<String> _coverageZones(List<RiderDeliveryItem> items) {
-    final zones = <String>[];
-    for (final item in items) {
-      final candidates = [
-        _cityFromAddress(item.pickupAddress),
-        _cityFromAddress(item.dropoffAddress),
-      ];
-      for (final candidate in candidates) {
-        if (candidate.isNotEmpty && !zones.contains(candidate)) {
-          zones.add(candidate);
-        }
-        if (zones.length == 3) {
-          return zones;
-        }
-      }
-    }
-    return zones.isEmpty ? const ['Metro Manila'] : zones;
-  }
-
-  String _cityFromAddress(String value) {
-    final parts = value
-        .split(',')
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.length >= 2) {
-      return parts[parts.length - 2];
-    }
-    return parts.isEmpty ? '' : parts.first;
   }
 
   String _initials(String fullName) {
@@ -391,6 +458,575 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
         .toUpperCase();
   }
 }
+
+// ── Earnings Overview widget ─────────────────────────────────────────────────
+
+class _EarningsOverview extends StatefulWidget {
+  const _EarningsOverview({
+    required this.deliveries,
+    required this.commissionPerDelivery,
+  });
+
+  final List<RiderDeliveryItem> deliveries;
+  final int commissionPerDelivery;
+
+  @override
+  State<_EarningsOverview> createState() => _EarningsOverviewState();
+}
+
+class _EarningsOverviewState extends State<_EarningsOverview> {
+  String _range = 'monthly';
+  late DateTime _viewDate;
+
+  static const _tabs = [
+    ('daily', 'Day'),
+    ('weekly', 'Week'),
+    ('monthly', 'Month'),
+    ('yearly', 'Year'),
+    ('all', 'All'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _viewDate = philippineNow();
+  }
+
+  List<RiderDeliveryItem> get _filtered {
+    return widget.deliveries.where((item) {
+      if (item.stopType != 'delivery' || item.status != 'delivered') {
+        return false;
+      }
+      final dt = parsePhilippineDisplayDateTime(item.completedAt);
+      if (dt == null) return false;
+      return _isInRange(dt);
+    }).toList();
+  }
+
+  bool _isInRange(DateTime dt) {
+    switch (_range) {
+      case 'daily':
+        return DateUtils.isSameDay(dt, _viewDate);
+      case 'weekly':
+        final mon = _viewDate.subtract(Duration(days: _viewDate.weekday - 1));
+        final monDate = DateTime(mon.year, mon.month, mon.day);
+        return !dt.isBefore(monDate) &&
+            dt.isBefore(monDate.add(const Duration(days: 7)));
+      case 'monthly':
+        return dt.year == _viewDate.year && dt.month == _viewDate.month;
+      case 'yearly':
+        return dt.year == _viewDate.year;
+      default:
+        return true;
+    }
+  }
+
+  String get _rangeLabel {
+    switch (_range) {
+      case 'daily':
+        return DateFormat('MMM d, yyyy').format(_viewDate);
+      case 'weekly':
+        final mon = _viewDate.subtract(Duration(days: _viewDate.weekday - 1));
+        final sun = mon.add(const Duration(days: 6));
+        return '${DateFormat('MMM d').format(mon)} – ${DateFormat('MMM d').format(sun)}';
+      case 'monthly':
+        return DateFormat('MMMM yyyy').format(_viewDate);
+      case 'yearly':
+        return '${_viewDate.year}';
+      default:
+        return '';
+    }
+  }
+
+  bool get _canGoNext {
+    if (_range == 'all') return false;
+    final now = philippineNow();
+    switch (_range) {
+      case 'daily':
+        return !DateUtils.isSameDay(_viewDate, now);
+      case 'weekly':
+        final mon = _viewDate.subtract(Duration(days: _viewDate.weekday - 1));
+        final nowMon = now.subtract(Duration(days: now.weekday - 1));
+        return DateTime(mon.year, mon.month, mon.day)
+            .isBefore(DateTime(nowMon.year, nowMon.month, nowMon.day));
+      case 'monthly':
+        return !(_viewDate.year == now.year && _viewDate.month == now.month);
+      case 'yearly':
+        return _viewDate.year < now.year;
+      default:
+        return false;
+    }
+  }
+
+  void _prev() {
+    setState(() {
+      switch (_range) {
+        case 'daily':
+          _viewDate = _viewDate.subtract(const Duration(days: 1));
+        case 'weekly':
+          _viewDate = _viewDate.subtract(const Duration(days: 7));
+        case 'monthly':
+          _viewDate = DateTime(_viewDate.year, _viewDate.month - 1);
+        case 'yearly':
+          _viewDate = DateTime(_viewDate.year - 1);
+        default:
+          break;
+      }
+    });
+  }
+
+  void _next() {
+    if (!_canGoNext) return;
+    setState(() {
+      switch (_range) {
+        case 'daily':
+          _viewDate = _viewDate.add(const Duration(days: 1));
+        case 'weekly':
+          _viewDate = _viewDate.add(const Duration(days: 7));
+        case 'monthly':
+          _viewDate = DateTime(_viewDate.year, _viewDate.month + 1);
+        case 'yearly':
+          _viewDate = DateTime(_viewDate.year + 1);
+        default:
+          break;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filtered;
+    final count = filtered.length;
+    final earnings = count * widget.commissionPerDelivery;
+    final currency = NumberFormat.currency(
+      locale: 'en_PH',
+      symbol: 'PHP ',
+      decimalDigits: 0,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Earnings Overview',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 10),
+        // Range tab selector
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final tab in _tabs)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: () => setState(() {
+                      _range = tab.$1;
+                      _viewDate = philippineNow();
+                    }),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _range == tab.$1
+                            ? AppColors.primary
+                            : AppColors.surfaceAlt,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _range == tab.$1
+                              ? AppColors.primary
+                              : AppColors.border,
+                        ),
+                      ),
+                      child: Text(
+                        tab.$2,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: _range == tab.$1
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: _range == tab.$1
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SurfaceCard(
+          child: Column(
+            children: [
+              // Navigator header (not shown for "all")
+              if (_range != 'all') ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      onPressed: _prev,
+                      icon: const Icon(Icons.chevron_left_rounded),
+                      iconSize: 22,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      color: AppColors.textSecondary,
+                    ),
+                    Text(
+                      _rangeLabel,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _canGoNext ? _next : null,
+                      icon: const Icon(Icons.chevron_right_rounded),
+                      iconSize: 22,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      color: _canGoNext
+                          ? AppColors.textSecondary
+                          : AppColors.border,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+              ],
+              // Visual display by range
+              if (_range == 'monthly') ...[
+                _buildMonthCalendar(),
+                const SizedBox(height: 16),
+              ] else if (_range == 'weekly') ...[
+                _buildWeekBars(),
+                const SizedBox(height: 16),
+              ] else if (_range == 'yearly') ...[
+                _buildYearBars(),
+                const SizedBox(height: 16),
+              ],
+              // Stats row
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          '$count',
+                          style: Theme.of(
+                            context,
+                          ).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _deliveriesLabel,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.textSecondary),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(width: 1, height: 42, color: AppColors.border),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          currency.format(earnings),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.teal,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _earningsLabel,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.textSecondary),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String get _deliveriesLabel => switch (_range) {
+    'daily' => 'Delivered',
+    'weekly' => 'This week',
+    'monthly' => 'This month',
+    'yearly' => 'This year',
+    _ => 'Delivered all time',
+  };
+
+  String get _earningsLabel => switch (_range) {
+    'daily' => 'Earned',
+    'weekly' => 'This week',
+    'monthly' => 'This month',
+    'yearly' => 'This year',
+    _ => 'Earned all time',
+  };
+
+  // ── Month calendar grid ────────────────────────────────────────────────────
+
+  Widget _buildMonthCalendar() {
+    final firstDay = DateTime(_viewDate.year, _viewDate.month, 1);
+    final daysInMonth = DateTime(_viewDate.year, _viewDate.month + 1, 0).day;
+    // firstDay.weekday: 1=Mon … 7=Sun → startOffset: 0=Mon … 6=Sun
+    final startOffset = (firstDay.weekday - 1) % 7;
+    final today = philippineNow();
+
+    final deliveryDays = <int>{};
+    for (final item in widget.deliveries) {
+      if (item.stopType != 'delivery' || item.status != 'delivered') continue;
+      final dt = parsePhilippineDisplayDateTime(item.completedAt);
+      if (dt != null &&
+          dt.year == _viewDate.year &&
+          dt.month == _viewDate.month) {
+        deliveryDays.add(dt.day);
+      }
+    }
+
+    final totalCells = ((startOffset + daysInMonth) / 7).ceil() * 7;
+
+    return Column(
+      children: [
+        Row(
+          children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+              .map(
+                (label) => Expanded(
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textTertiary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 4),
+        for (int row = 0; row < totalCells ~/ 7; row++)
+          Row(
+            children: List.generate(7, (col) {
+              final day = row * 7 + col - startOffset + 1;
+              if (day < 1 || day > daysInMonth) {
+                return const Expanded(child: SizedBox(height: 34));
+              }
+              final hasDeliveries = deliveryDays.contains(day);
+              final isToday = today.year == _viewDate.year &&
+                  today.month == _viewDate.month &&
+                  today.day == day;
+              return Expanded(
+                child: Center(
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    margin: const EdgeInsets.symmetric(vertical: 2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: hasDeliveries
+                          ? AppColors.teal
+                          : isToday
+                          ? AppColors.primaryTint
+                          : null,
+                    ),
+                    child: Center(
+                      child: Text(
+                        '$day',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: hasDeliveries
+                              ? Colors.white
+                              : isToday
+                              ? AppColors.primary
+                              : AppColors.textPrimary,
+                          fontWeight: hasDeliveries || isToday
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+      ],
+    );
+  }
+
+  // ── Week bar chart ─────────────────────────────────────────────────────────
+
+  Widget _buildWeekBars() {
+    final monday = _viewDate.subtract(Duration(days: _viewDate.weekday - 1));
+    final days = List.generate(7, (i) => monday.add(Duration(days: i)));
+    final today = philippineNow();
+
+    final counts = days.map((day) {
+      return widget.deliveries.where((item) {
+        if (item.stopType != 'delivery' || item.status != 'delivered') {
+          return false;
+        }
+        final dt = parsePhilippineDisplayDateTime(item.completedAt);
+        return dt != null && DateUtils.isSameDay(dt, day);
+      }).length;
+    }).toList();
+
+    final maxCount = counts.fold(0, (a, b) => a > b ? a : b);
+    const barMaxHeight = 44.0;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: List.generate(7, (i) {
+        final day = days[i];
+        final count = counts[i];
+        final isToday = DateUtils.isSameDay(day, today);
+        final barHeight = maxCount > 0
+            ? (count / maxCount * barMaxHeight).clamp(2.0, barMaxHeight)
+            : 2.0;
+
+        return Expanded(
+          child: Column(
+            children: [
+              Text(
+                count > 0 ? '$count' : '',
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: AppColors.teal,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                height: barMaxHeight,
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  width: 22,
+                  height: count > 0 ? barHeight : 2,
+                  decoration: BoxDecoration(
+                    color: count > 0 ? AppColors.teal : AppColors.border,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isToday ? AppColors.primary : AppColors.textSecondary,
+                  fontWeight:
+                      isToday ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+              Text(
+                DateFormat('d').format(day),
+                style: const TextStyle(
+                  fontSize: 9,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  // ── Year bar chart ─────────────────────────────────────────────────────────
+
+  Widget _buildYearBars() {
+    final today = philippineNow();
+    final monthCounts = List.generate(12, (m) {
+      return widget.deliveries.where((item) {
+        if (item.stopType != 'delivery' || item.status != 'delivered') {
+          return false;
+        }
+        final dt = parsePhilippineDisplayDateTime(item.completedAt);
+        return dt != null && dt.year == _viewDate.year && dt.month == m + 1;
+      }).length;
+    });
+
+    final maxCount = monthCounts.fold(0, (a, b) => a > b ? a : b);
+    const barMaxHeight = 44.0;
+    const monthLabels = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: List.generate(12, (i) {
+        final count = monthCounts[i];
+        final isCurrentMonth =
+            today.year == _viewDate.year && today.month == i + 1;
+        final barHeight = maxCount > 0
+            ? (count / maxCount * barMaxHeight).clamp(2.0, barMaxHeight)
+            : 2.0;
+
+        return Expanded(
+          child: Column(
+            children: [
+              Text(
+                count > 0 ? '$count' : '',
+                style: const TextStyle(
+                  fontSize: 8,
+                  color: AppColors.teal,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                height: barMaxHeight,
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  width: 16,
+                  height: count > 0 ? barHeight : 2,
+                  decoration: BoxDecoration(
+                    color: count > 0
+                        ? (isCurrentMonth
+                            ? AppColors.teal
+                            : AppColors.teal.withValues(alpha: 0.45))
+                        : AppColors.border,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                monthLabels[i],
+                style: TextStyle(
+                  fontSize: 9,
+                  color: isCurrentMonth
+                      ? AppColors.primary
+                      : AppColors.textTertiary,
+                  fontWeight: isCurrentMonth ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
+
+// ── Shared sub-widgets ────────────────────────────────────────────────────────
 
 class _InfoLine extends StatelessWidget {
   const _InfoLine({required this.icon, required this.text});
@@ -411,40 +1047,6 @@ class _InfoLine extends StatelessWidget {
               context,
             ).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatBlock extends StatelessWidget {
-  const _StatBlock({
-    required this.value,
-    required this.label,
-    this.color = AppColors.textPrimary,
-  });
-
-  final String value;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: color,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
         ),
       ],
     );

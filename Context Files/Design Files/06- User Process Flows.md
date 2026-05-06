@@ -238,23 +238,20 @@ Any older references in exploratory flow examples to `Pickup Scheduled`, `Sorted
    - **Verification Card (Amber):**
      - "⏳ Awaiting Verification"
      - "Registered: 2 hours ago"
-     - Facebook Profile: fb.com/pedrorey123 with "View Profile" button
+     - DCPH ID photo preview with "View ID" button
      - **DCPH Membership Check (Unchecked):**
-       - ☐ "Member found in group"
-       - ☐ "Profile matches details"
+        - ☐ "Member found in group"
+        - ☐ "Verification matches registration details"
      - **Verification Notes:** Empty textarea
 
-6. Admin taps "View Profile" button:
-   - Opens Facebook in browser/new tab
-   - Admin reviews profile:
-     - Checks if member of DCPH group
-     - Verifies profile photo matches name
-     - Checks recent posts (collectibles-related)
+6. Admin taps "View ID" button:
+   - Opens the uploaded DCPH ID photo in a larger preview
+   - Admin reviews the ID and registration details
 
 7. Admin returns to app:
    - Checks first checkbox: ☑ "Member found in group"
-   - Checks second checkbox: ☑ "Profile matches details"
-   - Adds verification note (optional): "Verified via FB profile. Active DCPH member."
+   - Checks second checkbox: ☑ "Verification matches registration details"
+   - Adds verification note (optional): "Verified via DCPH ID photo."
 
 8. Admin taps "Approve Member" button
 

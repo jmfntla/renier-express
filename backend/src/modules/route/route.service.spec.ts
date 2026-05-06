@@ -1,9 +1,9 @@
 jest.mock('child_process', () => ({
-  execFileSync: jest.fn(),
+  execFile: jest.fn(),
 }));
 
 import { Test } from '@nestjs/testing';
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
@@ -42,11 +42,11 @@ describe('RouteService', () => {
   });
 
   it('falls back to JS route ordering when Python optimization is unavailable', async () => {
-    const mockedExecFileSync = execFileSync as jest.MockedFunction<
-      typeof execFileSync
-    >;
-    mockedExecFileSync.mockImplementation(() => {
-      throw new Error('ModuleNotFoundError: No module named ortools');
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      callback(new Error('ModuleNotFoundError: No module named ortools'), '', '');
+      return {} as any;
     });
 
     const member = store
@@ -148,9 +148,7 @@ describe('RouteService', () => {
   });
 
   it('keeps pickup before delivery when optimization output reverses a same-day pair', async () => {
-    const mockedExecFileSync = execFileSync as jest.MockedFunction<
-      typeof execFileSync
-    >;
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
 
     const member = store
       .listProfiles()
@@ -215,13 +213,15 @@ describe('RouteService', () => {
       isPriority: false,
     });
 
-    mockedExecFileSync.mockReturnValue(
-      JSON.stringify({
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      callback(null, JSON.stringify({
         ordered_stop_ids: [deliveryStop.id, pickupStop.id],
         total_distance_km: 7.4,
         estimated_duration_hours: 0.8,
-      }),
-    );
+      }), '');
+      return {} as any;
+    });
 
     const result = await service.optimize(batch.id);
 

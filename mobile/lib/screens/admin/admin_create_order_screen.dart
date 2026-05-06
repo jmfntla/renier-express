@@ -1,0 +1,503 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../config/design_tokens.dart';
+import '../../config/maps_config.dart';
+import '../../models/app_models.dart';
+import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
+import '../../widgets/app_ui.dart';
+
+class AdminCreateOrderScreen extends ConsumerStatefulWidget {
+  const AdminCreateOrderScreen({super.key});
+
+  @override
+  ConsumerState<AdminCreateOrderScreen> createState() =>
+      _AdminCreateOrderScreenState();
+}
+
+class _AdminCreateOrderScreenState
+    extends ConsumerState<AdminCreateOrderScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _senderNameCtrl = TextEditingController();
+  final _senderContactCtrl = TextEditingController();
+  final _pickupAddrCtrl = TextEditingController();
+  final _dropoffAddrCtrl = TextEditingController();
+  final _recipientNameCtrl = TextEditingController();
+  final _recipientContactCtrl = TextEditingController();
+  final _itemDescCtrl = TextEditingController();
+
+  late DateTime _pickupDate;
+  late DateTime _deliveryDate;
+  TimeWindowPreference? _timeWindow = TimeWindowPreference.morning;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final today = philippineToday();
+    _pickupDate = today;
+    _deliveryDate = today;
+    // Pre-fill sender name from admin session
+    final session = ref.read(sessionProvider);
+    if (session != null) {
+      _senderNameCtrl.text = session.fullName;
+      _senderContactCtrl.text = session.contactNumber ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _senderNameCtrl.dispose();
+    _senderContactCtrl.dispose();
+    _pickupAddrCtrl.dispose();
+    _dropoffAddrCtrl.dispose();
+    _recipientNameCtrl.dispose();
+    _recipientContactCtrl.dispose();
+    _itemDescCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate({required bool isPickup}) async {
+    final today = philippineToday();
+    final initial = isPickup ? _pickupDate : _deliveryDate;
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: addPhilippineDays(today, -7),
+      lastDate: addPhilippineDays(today, 60),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context)
+              .colorScheme
+              .copyWith(primary: AppColors.primary),
+        ),
+        child: child ?? const SizedBox.shrink(),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      if (isPickup) {
+        _pickupDate = selected;
+        if (_deliveryDate.isBefore(_pickupDate)) {
+          _deliveryDate = _pickupDate;
+        }
+      } else {
+        _deliveryDate = selected;
+      }
+    });
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      final repository = ref.read(backendRepositoryProvider);
+      // Use fallback hub coordinates when free-text addresses have no geocoding.
+      // The backend will assign the nearest hub based on dropoff coords.
+      final input = AdminCreateOrderInput(
+        senderName: _senderNameCtrl.text.trim(),
+        senderContact: _senderContactCtrl.text.trim(),
+        pickupAddress: _pickupAddrCtrl.text.trim(),
+        pickupLat: MapsConfig.fallbackPickup.latitude,
+        pickupLng: MapsConfig.fallbackPickup.longitude,
+        dropoffAddress: _dropoffAddrCtrl.text.trim(),
+        dropoffLat: MapsConfig.fallbackDropoff.latitude,
+        dropoffLng: MapsConfig.fallbackDropoff.longitude,
+        recipientName: _recipientNameCtrl.text.trim(),
+        recipientContact: _recipientContactCtrl.text.trim(),
+        preferredPickupDate: _pickupDate,
+        preferredDeliveryDate: _deliveryDate,
+        itemDescription: _itemDescCtrl.text.trim().isEmpty
+            ? 'Admin-created delivery'
+            : _itemDescCtrl.text.trim(),
+        timeWindowPreference: _timeWindow,
+      );
+      await repository.adminCreateBooking(token, input);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Order created and added to pending pool.')),
+      );
+      context.pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            CenteredTitleBar(
+              title: 'New Manual Delivery',
+              leading: IconButton(
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back_rounded, size: 20),
+              ),
+            ),
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  children: [
+                    // Info banner
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryTint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'This order bypasses the member booking flow. '
+                              'It will enter the confirmed pool immediately and '
+                              'be eligible for batch assignment.',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AppColors.textPrimary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    _SectionLabel(label: 'Sender'),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _senderNameCtrl,
+                      label: 'Sender Name',
+                      icon: Icons.person_outline_rounded,
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _senderContactCtrl,
+                      label: 'Sender Contact',
+                      icon: Icons.phone_outlined,
+                      keyboardType: TextInputType.phone,
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 20),
+
+                    _SectionLabel(label: 'Pickup'),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _pickupAddrCtrl,
+                      label: 'Pickup Address',
+                      icon: Icons.place_outlined,
+                      maxLines: 2,
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 10),
+                    _DateTile(
+                      label: 'Pickup Date',
+                      date: _pickupDate,
+                      onTap: () => _pickDate(isPickup: true),
+                    ),
+                    const SizedBox(height: 20),
+
+                    _SectionLabel(label: 'Delivery'),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _dropoffAddrCtrl,
+                      label: 'Dropoff Address',
+                      icon: Icons.adjust_rounded,
+                      maxLines: 2,
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 10),
+                    _DateTile(
+                      label: 'Delivery Date',
+                      date: _deliveryDate,
+                      onTap: () => _pickDate(isPickup: false),
+                    ),
+                    const SizedBox(height: 20),
+
+                    _SectionLabel(label: 'Recipient'),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _recipientNameCtrl,
+                      label: 'Recipient Name',
+                      icon: Icons.person_outline_rounded,
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _recipientContactCtrl,
+                      label: 'Recipient Contact',
+                      icon: Icons.phone_outlined,
+                      keyboardType: TextInputType.phone,
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 20),
+
+                    _SectionLabel(label: 'Preferences'),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _itemDescCtrl,
+                      label: 'Item Description (optional)',
+                      icon: Icons.inventory_2_outlined,
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 10),
+                    _TimeWindowPicker(
+                      value: _timeWindow,
+                      onChanged: (v) => setState(() => _timeWindow = v),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: ElevatedButton(
+                onPressed: _isSubmitting ? null : _submit,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Create Order'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String? _required(String? v) =>
+      (v == null || v.trim().isEmpty) ? 'This field is required' : null;
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+}
+
+class _Field extends StatelessWidget {
+  const _Field({
+    required this.controller,
+    required this.label,
+    required this.icon,
+    this.keyboardType,
+    this.maxLines = 1,
+    this.validator,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final IconData icon;
+  final TextInputType? keyboardType;
+  final int maxLines;
+  final FormFieldValidator<String>? validator;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 20),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+        ),
+        filled: true,
+        fillColor: AppColors.surface,
+      ),
+    );
+  }
+}
+
+class _DateTile extends StatelessWidget {
+  const _DateTile({
+    required this.label,
+    required this.date,
+    required this.onTap,
+  });
+
+  final String label;
+  final DateTime date;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.calendar_today_rounded,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    formatPhilippineCalendarDate(date, 'MMMM d, yyyy'),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textTertiary,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeWindowPicker extends StatelessWidget {
+  const _TimeWindowPicker({required this.value, required this.onChanged});
+
+  final TimeWindowPreference? value;
+  final ValueChanged<TimeWindowPreference?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const options = [
+      (TimeWindowPreference.morning, 'Morning', Icons.wb_sunny_outlined),
+      (TimeWindowPreference.afternoon, 'Afternoon', Icons.wb_cloudy_outlined),
+      (TimeWindowPreference.evening, 'Evening', Icons.nights_stay_outlined),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Preferred Time Window',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: options.map((opt) {
+            final (pref, label, icon) = opt;
+            final selected = value == pref;
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: opt == options.last ? 0 : 8,
+                ),
+                child: InkWell(
+                  onTap: () => onChanged(selected ? null : pref),
+                  borderRadius: BorderRadius.circular(10),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.primaryTint : AppColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected ? AppColors.primary : AppColors.border,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          icon,
+                          size: 18,
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: selected
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.normal,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+}

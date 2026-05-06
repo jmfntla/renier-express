@@ -47,6 +47,15 @@ class _AdminGenerateBatchesFlowScreenState
   List<BatchStopDetail> _unassignedStops = const [];
   bool _showMapView = true;
   List<_SuccessAssignment> _successAssignments = const [];
+  int _maxBatches = 0;
+  int _minStopsPerBatch = 0;
+  int _targetBatchesPerHub = 0;
+  bool _isConsolidating = false;
+  // Rider IDs explicitly confirmed as available by the admin before generation.
+  List<String> _confirmedAvailableRiderIds = const [];
+  // stopId → centroid (lat, lng) of the batch the stop was removed from.
+  // Passed to the backend so DBSCAN penalises re-joining the same cluster.
+  final Map<String, ({double lat, double lng})> _removedStopExclusions = {};
 
   static const List<String> _processingMessages = [
     'Filtering scheduled stops by hub...',
@@ -97,9 +106,11 @@ class _AdminGenerateBatchesFlowScreenState
           forceRefresh: forceRefresh,
         ),
         repository.capacity(token, _selectedDate, forceRefresh: forceRefresh),
+        repository.adminRiders(token),
       ]);
       final previewSummary = results[0] as BatchPreviewSummary;
       final capacity = results[1] as CapacitySummary;
+      final riders = results[2] as List<AdminRiderSummary>;
 
       if (!mounted) {
         return;
@@ -107,6 +118,8 @@ class _AdminGenerateBatchesFlowScreenState
       setState(() {
         _previewSummary = previewSummary;
         _capacity = capacity;
+        // Only seed _riders if we haven't already done so from _loadReviewData.
+        if (_riders.isEmpty) _riders = riders;
         _isPreviewLoading = false;
       });
     } catch (error) {
@@ -147,7 +160,7 @@ class _AdminGenerateBatchesFlowScreenState
     _processingTimer?.cancel();
     _processingIndex = 0;
     _processingProgress = 0.18;
-    _processingTimer = Timer.periodic(const Duration(milliseconds: 900), (
+    _processingTimer = Timer.periodic(const Duration(milliseconds: 700), (
       timer,
     ) {
       if (!mounted) {
@@ -175,11 +188,23 @@ class _AdminGenerateBatchesFlowScreenState
       return;
     }
 
+    // Ask the admin to confirm which riders are available today before running
+    // the clustering algorithm, so batches can be auto-assigned correctly.
+    final confirmedIds = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _RiderAvailabilitySheet(riders: _riders),
+    );
+    if (confirmedIds == null || !mounted) return;
+
     setState(() {
+      _confirmedAvailableRiderIds = confirmedIds;
       _step = _GenerateFlowStep.processing;
       _processingIndex = 0;
       _processingProgress = 0.18;
       _cancelAfterProcessing = false;
+      _removedStopExclusions.clear();
     });
     _startProcessingTicker();
 
@@ -188,6 +213,12 @@ class _AdminGenerateBatchesFlowScreenState
       final result = await repository.generateBatches(
         token,
         date: _selectedDate,
+        maxBatches: _maxBatches > 0 ? _maxBatches : null,
+        minStopsPerBatch: _minStopsPerBatch > 0 ? _minStopsPerBatch : null,
+        targetBatchesPerHub: _targetBatchesPerHub > 0 ? _targetBatchesPerHub : null,
+        availableRiderIds: _confirmedAvailableRiderIds.isNotEmpty
+            ? _confirmedAvailableRiderIds
+            : null,
       );
       await _loadReviewData(forceRefresh: true);
 
@@ -355,23 +386,8 @@ class _AdminGenerateBatchesFlowScreenState
       return;
     }
 
-    final selectedBatchId = _selectedReviewBatchId;
-    if (selectedBatchId != null) {
-      await _ensureReviewBatchDetail(
-        selectedBatchId,
-        forceRefresh: forceRefresh,
-      );
-    }
-
-    final remainingBatchIds = batchIds
-        .where((id) => id != selectedBatchId)
-        .toList();
-    if (remainingBatchIds.isEmpty) {
-      return;
-    }
-
     await Future.wait(
-      remainingBatchIds.map(
+      batchIds.map(
         (batchId) =>
             _ensureReviewBatchDetail(batchId, forceRefresh: forceRefresh),
       ),
@@ -445,12 +461,19 @@ class _AdminGenerateBatchesFlowScreenState
     BatchSummary batch,
     List<AdminRiderSummary> riders,
   ) {
-    if (riders.isEmpty) {
+    // Restrict auto-suggestions to riders the admin confirmed as available.
+    final pool = _confirmedAvailableRiderIds.isNotEmpty
+        ? riders
+            .where((r) => _confirmedAvailableRiderIds.contains(r.id))
+            .toList()
+        : riders;
+
+    if (pool.isEmpty) {
       return null;
     }
 
     final scored =
-        riders
+        pool
             .map((rider) => MapEntry(rider, _riderScore(batch, rider)))
             .toList()
           ..sort((left, right) => right.value.compareTo(left.value));
@@ -620,11 +643,47 @@ class _AdminGenerateBatchesFlowScreenState
   }
 
   Future<void> _openBatchEditor(BatchSummary batch) async {
+    // Snapshot the current stop list so we can diff after the admin returns.
+    final preEditStops =
+        (_reviewBatchDetails[batch.id]?.stops ?? <BatchStopDetail>[]).toList();
+    final centroidLat = batch.centroidLat;
+    final centroidLng = batch.centroidLng;
+
     await context.push('/admin/batches/${batch.id}/edit');
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
     await _loadReviewData(forceRefresh: true);
+    if (!mounted) return;
+
+    // Detect any stops that were removed during editing and register them as
+    // orphans with the batch centroid as the regeneration exclusion hint.
+    if (preEditStops.isNotEmpty && centroidLat != null && centroidLng != null) {
+      try {
+        final token = ref.read(sessionProvider)?.accessToken;
+        if (token != null && token.isNotEmpty) {
+          final postDetail = await ref
+              .read(backendRepositoryProvider)
+              .batchDetail(token, batch.id, forceRefresh: true);
+          if (!mounted) return;
+          final postIds = postDetail.stops.map((s) => s.id).toSet();
+          final removed =
+              preEditStops.where((s) => !postIds.contains(s.id)).toList();
+          if (removed.isNotEmpty) {
+            setState(() {
+              for (final stop in removed) {
+                _removedStopExclusions[stop.id] =
+                    (lat: centroidLat, lng: centroidLng);
+                if (!_unassignedStops.any((s) => s.id == stop.id)) {
+                  _unassignedStops = [..._unassignedStops, stop];
+                }
+              }
+            });
+          }
+        }
+      } catch (_) {
+        // Batch may have been fully deleted from the editor; the review data
+        // reload above already handled that case.
+      }
+    }
   }
 
   Future<void> _openManageUnassignedSheet() async {
@@ -651,6 +710,133 @@ class _AdminGenerateBatchesFlowScreenState
             .toList();
       });
       await _loadReviewData(forceRefresh: true);
+    }
+  }
+
+  Future<void> _deleteDraftBatch(BatchSummary batch) async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Remove batch?',
+      message:
+          '${batch.stopCount} stop${batch.stopCount == 1 ? '' : 's'} will become orphaned and must be handled before confirming.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) return;
+
+    // Fetch the batch detail now (may already be cached) to capture orphaned stops.
+    BatchDetail? detail = _reviewBatchDetails[batch.id];
+    if (detail == null && token.isNotEmpty) {
+      try {
+        detail = await ref
+            .read(backendRepositoryProvider)
+            .batchDetail(token, batch.id);
+      } catch (_) {
+        // Proceed without stop-level detail; orphan tracking will be incomplete.
+      }
+    }
+    if (!mounted) return;
+
+    try {
+      await ref.read(backendRepositoryProvider).deleteBatch(token, batch.id);
+      if (!mounted) return;
+
+      // Track every stop in the deleted batch as an orphan and register the
+      // batch centroid as the exclusion hint so they avoid the same cluster area.
+      if (detail != null) {
+        final centroidLat = batch.centroidLat;
+        final centroidLng = batch.centroidLng;
+        setState(() {
+          for (final stop in detail!.stops) {
+            if (centroidLat != null && centroidLng != null) {
+              _removedStopExclusions[stop.id] =
+                  (lat: centroidLat, lng: centroidLng);
+            }
+            if (!_unassignedStops.any((s) => s.id == stop.id)) {
+              _unassignedStops = [..._unassignedStops, stop];
+            }
+          }
+        });
+      }
+
+      await _loadReviewData(forceRefresh: true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
+  Future<void> _regenerateBatches() async {
+    if (_reviewBatches.isEmpty) return;
+
+    final constraints = await showModalBottomSheet<_BatchConstraints>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _RegenerateBatchesSheet(
+        initialMaxBatches: _maxBatches,
+        initialMinStops: _minStopsPerBatch,
+        initialTargetBatchesPerHub: _targetBatchesPerHub,
+      ),
+    );
+    if (constraints == null || !mounted) return;
+
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) return;
+
+    // Snapshot exclusions now — cleared from state after successful regeneration.
+    final exclusionSnapshot = Map<String, ({double lat, double lng})>.from(
+      _removedStopExclusions,
+    );
+
+    setState(() {
+      _maxBatches = constraints.maxBatches;
+      _minStopsPerBatch = constraints.minStopsPerBatch;
+      _targetBatchesPerHub = constraints.targetBatchesPerHub;
+      _isConsolidating = true;
+    });
+    try {
+      final repository = ref.read(backendRepositoryProvider);
+      await repository.discardDraftBatches(token, date: _selectedDate);
+      final result = await repository.generateBatches(
+        token,
+        date: _selectedDate,
+        maxBatches: constraints.maxBatches > 0 ? constraints.maxBatches : null,
+        minStopsPerBatch:
+            constraints.minStopsPerBatch > 0 ? constraints.minStopsPerBatch : null,
+        targetBatchesPerHub:
+            constraints.targetBatchesPerHub > 0 ? constraints.targetBatchesPerHub : null,
+        excludedAssignments: exclusionSnapshot.isEmpty
+            ? null
+            : exclusionSnapshot.entries
+                .map((e) => (stopId: e.key, lat: e.value.lat, lng: e.value.lng))
+                .toList(),
+        availableRiderIds: _confirmedAvailableRiderIds.isNotEmpty
+            ? _confirmedAvailableRiderIds
+            : null,
+      );
+      await _loadReviewData(forceRefresh: true);
+      if (!mounted) return;
+      setState(() {
+        _unassignedStops = result.unassignedStops;
+        _removedStopExclusions.clear();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isConsolidating = false);
     }
   }
 
@@ -683,30 +869,37 @@ class _AdminGenerateBatchesFlowScreenState
     setState(() => _isConfirming = true);
     try {
       final repository = ref.read(backendRepositoryProvider);
-      final successAssignments = <_SuccessAssignment>[];
 
-      for (final batch in _reviewBatches) {
-        final riderId = _selectedRiderIds[batch.id];
-        if (riderId == null) {
-          continue;
-        }
-        final rider = _selectedRider(batch.id);
-        await repository.updateBatch(
-          token,
-          batch.id,
-          assignedRiderId: riderId,
-          isConfirmed: true,
-        );
-        await repository.optimizeBatchRoute(token, batch.id);
-        successAssignments.add(
-          _SuccessAssignment(
-            batchId: batch.id,
-            displayCode: batch.displayCode,
-            riderName: rider?.fullName ?? 'Assigned',
-            stopCount: batch.stopCount,
+      final batchesToProcess = _reviewBatches
+          .where((batch) => (_selectedRiderIds[batch.id] ?? '').isNotEmpty)
+          .toList();
+
+      await Future.wait(
+        batchesToProcess.map(
+          (batch) => repository.updateBatch(
+            token,
+            batch.id,
+            assignedRiderId: _selectedRiderIds[batch.id]!,
+            isConfirmed: true,
           ),
+        ),
+      );
+
+      await Future.wait(
+        batchesToProcess.map(
+          (batch) => repository.optimizeBatchRoute(token, batch.id),
+        ),
+      );
+
+      final successAssignments = batchesToProcess.map((batch) {
+        final rider = _selectedRider(batch.id);
+        return _SuccessAssignment(
+          batchId: batch.id,
+          displayCode: batch.displayCode,
+          riderName: rider?.fullName ?? 'Assigned',
+          stopCount: batch.stopCount,
         );
-      }
+      }).toList();
 
       if (!mounted) {
         return;
@@ -981,6 +1174,86 @@ class _AdminGenerateBatchesFlowScreenState
                   ),
                 ),
               ],
+              if (!_isPreviewLoading && _previewError == null) ...[
+                const SizedBox(height: 16),
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.tune_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Batch Constraints',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const Spacer(),
+                          if (_maxBatches > 0 || _minStopsPerBatch > 0 || _targetBatchesPerHub > 0)
+                            TextButton(
+                              onPressed: () => setState(() {
+                                _maxBatches = 0;
+                                _minStopsPerBatch = 0;
+                                _targetBatchesPerHub = 0;
+                              }),
+                              style: TextButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('Reset'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Override the automatic clustering result before generating.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _ConstraintStepper(
+                        label: 'Max Batches',
+                        subtitle: 'Merge smallest batches until this limit',
+                        value: _maxBatches,
+                        onChanged: (v) => setState(() => _maxBatches = v),
+                        min: 0,
+                        max: 20,
+                        zeroLabel: 'Auto',
+                      ),
+                      const Divider(height: 22),
+                      _ConstraintStepper(
+                        label: 'Min Stops per Batch',
+                        subtitle: 'Absorb batches below this threshold',
+                        value: _minStopsPerBatch,
+                        onChanged: (v) =>
+                            setState(() => _minStopsPerBatch = v),
+                        min: 0,
+                        max: 30,
+                        zeroLabel: 'Auto',
+                      ),
+                      const Divider(height: 22),
+                      _ConstraintStepper(
+                        label: 'Target Batches per Hub',
+                        subtitle: 'DBSCAN merges toward this count during clustering',
+                        value: _targetBatchesPerHub,
+                        onChanged: (v) =>
+                            setState(() => _targetBatchesPerHub = v),
+                        min: 0,
+                        max: 15,
+                        zeroLabel: 'Auto',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1210,6 +1483,8 @@ class _AdminGenerateBatchesFlowScreenState
                 ),
               ),
               const SizedBox(height: 14),
+              _EconomicsSummaryCard(batches: _reviewBatches),
+              const SizedBox(height: 14),
               _MapListToggle(
                 showMapView: _showMapView,
                 onChanged: (value) {
@@ -1219,35 +1494,65 @@ class _AdminGenerateBatchesFlowScreenState
               if (_unassignedStops.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
                   decoration: BoxDecoration(
-                    color: AppColors.amberTint,
+                    color: AppColors.primaryTint,
                     borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.25),
+                    ),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        color: AppColors.amber,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${_unassignedStops.length} stop${_unassignedStops.length == 1 ? '' : 's'} still need a batch',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 30),
                         child: Text(
-                          '${_unassignedStops.length} stop${_unassignedStops.length == 1 ? '' : 's'} still need manual attention.',
-                          style: Theme.of(context).textTheme.bodyMedium
+                          'You cannot confirm until all stops are placed. Assign them manually to an existing batch, or tap "Regenerate Batches..." to re-run the clustering.',
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppColors.textPrimary),
                         ),
                       ),
-                      TextButton(
-                        onPressed: _reviewBatches.isNotEmpty
-                            ? () => unawaited(_openManageUnassignedSheet())
-                            : null,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: _reviewBatches.isNotEmpty
+                              ? () => unawaited(_openManageUnassignedSheet())
+                              : null,
+                          icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                          label: const Text('Assign Manually'),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                         ),
-                        child: const Text('Manage'),
                       ),
                     ],
                   ),
@@ -1284,6 +1589,7 @@ class _AdminGenerateBatchesFlowScreenState
                       onSelect: () => _selectReviewBatch(batch),
                       onPickRider: () => _pickRiderForBatch(batch),
                       onEdit: () => _openBatchEditor(batch),
+                      onDelete: () => _deleteDraftBatch(batch),
                     ),
                   ),
                 ),
@@ -1292,18 +1598,42 @@ class _AdminGenerateBatchesFlowScreenState
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: ElevatedButton(
-            onPressed:
-                _allBatchesAssigned && !_isConfirming && !_isDiscardingDrafts
-                ? _confirmAssignments
-                : null,
-            child: _isConfirming || _isDiscardingDrafts
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Confirm & Assign'),
+          child: Column(
+            children: [
+              if (_reviewBatches.isNotEmpty) ...[
+                OutlinedButton.icon(
+                  onPressed: _isConsolidating || _isConfirming
+                      ? null
+                      : _regenerateBatches,
+                  icon: _isConsolidating
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Regenerate Batches...'),
+                ),
+                const SizedBox(height: 10),
+              ],
+              ElevatedButton(
+                onPressed:
+                    _allBatchesAssigned &&
+                        _unassignedStops.isEmpty &&
+                        !_isConfirming &&
+                        !_isDiscardingDrafts &&
+                        !_isConsolidating
+                    ? _confirmAssignments
+                    : null,
+                child: _isConfirming || _isDiscardingDrafts
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Confirm & Assign'),
+              ),
+            ],
           ),
         ),
       ],
@@ -1852,6 +2182,7 @@ class _ReviewBatchCard extends StatelessWidget {
     required this.onSelect,
     required this.onPickRider,
     required this.onEdit,
+    required this.onDelete,
   });
 
   final BatchSummary batch;
@@ -1863,6 +2194,7 @@ class _ReviewBatchCard extends StatelessWidget {
   final VoidCallback onSelect;
   final VoidCallback onPickRider;
   final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -2120,17 +2452,28 @@ class _ReviewBatchCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 44),
-                                backgroundColor: AppColors.primary,
-                              ),
-                              onPressed: onEdit,
-                              icon: const Icon(Icons.visibility_rounded, size: 18),
-                              label: const Text('View & Edit'),
+                          const SizedBox(width: 8),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                              backgroundColor: AppColors.primary,
                             ),
+                            onPressed: onEdit,
+                            icon: const Icon(Icons.visibility_rounded, size: 18),
+                            label: const Text('Edit'),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            onPressed: onDelete,
+                            style: IconButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              minimumSize: const Size(44, 44),
+                            ),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                            ),
+                            tooltip: 'Remove batch',
                           ),
                         ],
                       ),
@@ -2141,6 +2484,476 @@ class _ReviewBatchCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ConstraintStepper extends StatelessWidget {
+  const _ConstraintStepper({
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    required this.min,
+    required this.max,
+    required this.zeroLabel,
+  });
+
+  final String label;
+  final String subtitle;
+  final int value;
+  final ValueChanged<int> onChanged;
+  final int min;
+  final int max;
+  final String zeroLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final displayValue = value == 0 ? zeroLabel : '$value';
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _StepperButton(
+              icon: Icons.remove_rounded,
+              onPressed: value > min ? () => onChanged(value - 1) : null,
+            ),
+            const SizedBox(width: 4),
+            Container(
+              width: 52,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(
+                color: value == 0 ? AppColors.surfaceAlt : AppColors.primaryTint,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                displayValue,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: value == 0 ? AppColors.textSecondary : AppColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            _StepperButton(
+              icon: Icons.add_rounded,
+              onPressed: value < max ? () => onChanged(value + 1) : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _StepperButton extends StatelessWidget {
+  const _StepperButton({required this.icon, this.onPressed});
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: onPressed != null ? AppColors.surfaceAlt : AppColors.background,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: onPressed != null
+              ? AppColors.textPrimary
+              : AppColors.textTertiary,
+        ),
+      ),
+    );
+  }
+}
+
+class _EconomicsSummaryCard extends StatelessWidget {
+  const _EconomicsSummaryCard({required this.batches});
+
+  final List<BatchSummary> batches;
+
+  @override
+  Widget build(BuildContext context) {
+    if (batches.isEmpty) return const SizedBox.shrink();
+    final totalStops = batches.fold<int>(0, (s, b) => s + b.stopCount);
+    final avgStops = (totalStops / batches.length).toStringAsFixed(1);
+    final minStops = batches
+        .map((b) => b.stopCount)
+        .reduce((a, b) => a < b ? a : b);
+    final isEfficient = (totalStops / batches.length) >= 6;
+
+    return SurfaceCard(
+      tint: isEfficient ? AppColors.tealTint : AppColors.amberTint,
+      borderColor: (isEfficient ? AppColors.teal : AppColors.amber)
+          .withValues(alpha: 0.22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isEfficient
+                    ? Icons.trending_up_rounded
+                    : Icons.warning_amber_rounded,
+                size: 18,
+                color: isEfficient ? AppColors.teal : AppColors.amber,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                isEfficient ? 'Batch Economics' : 'Low Stop Density',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: isEfficient ? AppColors.teal : AppColors.amber,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              _EconMetric(label: 'Batches', value: '${batches.length}'),
+              _EconMetric(label: 'Total Stops', value: '$totalStops'),
+              _EconMetric(label: 'Avg Stops', value: avgStops),
+              _EconMetric(label: 'Min Stops', value: '$minStops'),
+            ],
+          ),
+          if (!isEfficient) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Some batches have fewer than 6 stops. Consider using "Regenerate Batches..." to improve per-delivery economics.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EconMetric extends StatelessWidget {
+  const _EconMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BatchConstraints {
+  const _BatchConstraints({
+    required this.maxBatches,
+    required this.minStopsPerBatch,
+    required this.targetBatchesPerHub,
+  });
+
+  final int maxBatches;
+  final int minStopsPerBatch;
+  final int targetBatchesPerHub;
+}
+
+class _RegenerateBatchesSheet extends StatefulWidget {
+  const _RegenerateBatchesSheet({
+    required this.initialMaxBatches,
+    required this.initialMinStops,
+    required this.initialTargetBatchesPerHub,
+  });
+
+  final int initialMaxBatches;
+  final int initialMinStops;
+  final int initialTargetBatchesPerHub;
+
+  @override
+  State<_RegenerateBatchesSheet> createState() =>
+      _RegenerateBatchesSheetState();
+}
+
+class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
+  late int _maxBatches;
+  late int _minStops;
+  late int _targetBatchesPerHub;
+
+  @override
+  void initState() {
+    super.initState();
+    _maxBatches = widget.initialMaxBatches;
+    _minStops = widget.initialMinStops;
+    _targetBatchesPerHub = widget.initialTargetBatchesPerHub;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Regenerate Batches',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Adjust constraints and re-run clustering. Current draft batches will be discarded.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 20),
+          _ConstraintStepper(
+            label: 'Max Batches',
+            subtitle: 'Merge smallest batches until this limit',
+            value: _maxBatches,
+            onChanged: (v) => setState(() => _maxBatches = v),
+            min: 0,
+            max: 20,
+            zeroLabel: 'Auto',
+          ),
+          const Divider(height: 22),
+          _ConstraintStepper(
+            label: 'Min Stops per Batch',
+            subtitle: 'Absorb batches below this threshold',
+            value: _minStops,
+            onChanged: (v) => setState(() => _minStops = v),
+            min: 0,
+            max: 30,
+            zeroLabel: 'Auto',
+          ),
+          const Divider(height: 22),
+          _ConstraintStepper(
+            label: 'Target Batches per Hub',
+            subtitle: 'DBSCAN merges toward this count during clustering',
+            value: _targetBatchesPerHub,
+            onChanged: (v) => setState(() => _targetBatchesPerHub = v),
+            min: 0,
+            max: 15,
+            zeroLabel: 'Auto',
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(
+                    _BatchConstraints(
+                      maxBatches: _maxBatches,
+                      minStopsPerBatch: _minStops,
+                      targetBatchesPerHub: _targetBatchesPerHub,
+                    ),
+                  ),
+                  child: const Text('Regenerate'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Rider availability confirmation sheet
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _RiderAvailabilitySheet extends StatefulWidget {
+  const _RiderAvailabilitySheet({required this.riders});
+
+  final List<AdminRiderSummary> riders;
+
+  @override
+  State<_RiderAvailabilitySheet> createState() =>
+      _RiderAvailabilitySheetState();
+}
+
+class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
+  late Set<String> _selectedIds;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pre-select riders whose system status is currently available.
+    _selectedIds = widget.riders
+        .where((r) => r.isAvailable)
+        .map((r) => r.id)
+        .toSet();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _selectedIds.length;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Confirm Rider Availability',
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Select which riders are actually available today. Batches will only be auto-assigned to those you confirm.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (widget.riders.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: EmptyStateCard(
+                icon: Icons.person_off_outlined,
+                title: 'No riders found',
+                message: 'Add rider accounts before generating batches.',
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+              ),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: widget.riders.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final rider = widget.riders[index];
+                  final isSelected = _selectedIds.contains(rider.id);
+                  final statusColor = rider.status == 'available'
+                      ? AppColors.teal
+                      : rider.status == 'on_route'
+                      ? AppColors.amber
+                      : AppColors.textTertiary;
+                  final statusLabel = rider.status == 'available'
+                      ? 'Available'
+                      : rider.status == 'on_route'
+                      ? 'On Route'
+                      : 'Offline';
+                  return CheckboxListTile(
+                    value: isSelected,
+                    onChanged: (v) => setState(() {
+                      if (v == true) {
+                        _selectedIds.add(rider.id);
+                      } else {
+                        _selectedIds.remove(rider.id);
+                      }
+                    }),
+                    title: Text(
+                      rider.fullName,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      statusLabel,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    activeColor: AppColors.primary,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.trailing,
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: count > 0
+                  ? () => Navigator.of(context).pop(_selectedIds.toList())
+                  : null,
+              child: Text(
+                count == 0
+                    ? 'Select at least one rider to continue'
+                    : 'Continue with $count rider${count == 1 ? '' : 's'}',
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,5 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
@@ -426,14 +426,17 @@ export class RouteService {
     try {
       const scriptPath = join(process.cwd(), 'python', 'optimize.py');
       const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
-      const raw = execFileSync(
-        pythonCommand,
-        [scriptPath, '--input', inputPath],
-        {
-          encoding: 'utf8',
-          shell: process.platform === 'win32',
-        },
-      );
+      const raw = await new Promise<string>((resolve, reject) => {
+        execFile(
+          pythonCommand,
+          [scriptPath, '--input', inputPath],
+          { shell: process.platform === 'win32' },
+          (error, stdout) => {
+            if (error) reject(error);
+            else resolve(stdout.toString());
+          },
+        );
+      });
       rawOutput = JSON.parse(raw) as {
         ordered_stop_ids: string[];
         total_distance_km: number;
@@ -491,11 +494,11 @@ export class RouteService {
   ): Promise<RoutePlan> {
     const plan = await this.buildRoutePlan(batchIdOrBatch);
 
-    for (let index = 0; index < plan.orderedStopIds.length; index += 1) {
-      await this.stops.update(plan.orderedStopIds[index], {
-        routeSequenceIndex: index,
-      });
-    }
+    await Promise.all(
+      plan.orderedStopIds.map((stopId, index) =>
+        this.stops.update(stopId, { routeSequenceIndex: index }),
+      ),
+    );
 
     return {
       orderedStopIds: plan.orderedStopIds,
@@ -507,11 +510,11 @@ export class RouteService {
   async optimize(batchId: string) {
     const plan = await this.buildRoutePlan(batchId);
 
-    for (let index = 0; index < plan.orderedStopIds.length; index += 1) {
-      await this.stops.update(plan.orderedStopIds[index], {
-        routeSequenceIndex: index,
-      });
-    }
+    await Promise.all(
+      plan.orderedStopIds.map((stopId, index) =>
+        this.stops.update(stopId, { routeSequenceIndex: index }),
+      ),
+    );
     await this.batches.update(batchId, {
       isRouteOptimized: true,
       totalDistanceKm: plan.totalDistanceKm,

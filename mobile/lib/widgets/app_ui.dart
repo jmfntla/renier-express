@@ -443,7 +443,10 @@ class CenteredTitleBar extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(width: 40, child: Center(child: trailing)),
+          if (trailing != null)
+            trailing!
+          else
+            const SizedBox(width: 40),
         ],
       ),
     );

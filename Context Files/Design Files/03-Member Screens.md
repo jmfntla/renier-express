@@ -39,7 +39,7 @@
 - Can only send to other verified DCPH members or registered buyers
 - Cannot book past 14 days in advance
 - Cannot book on dates at capacity (based on R-24 forecast)
-- Must provide Facebook profile link during registration for DCPH verification
+- Must provide a DCPH ID photo during registration, or an admin invite code if no photo is available
 
 ---
 
@@ -69,20 +69,22 @@
 
 **Form Fields (Vertical, scrollable):**
 
-**Personal Information Section:**
-1. **Full Name:** Text input, required, placeholder "Juan Dela Cruz"
-2. **Email:** Email input, required, email keyboard, validation for format + uniqueness
-3. **Phone Number:** Phone input, required, +63 prefix pre-filled, 10-digit mobile number, validation for format + uniqueness
-4. **Password:** Password input, required, min 8 characters, show/hide toggle
-5. **Confirm Password:** Password input, required, must match password field
-
 **DCPH Verification Section:**
 - Info banner (light blue background, info icon):
-  - "DCPH membership verification required"
-  - "Your account will be reviewed before you can book deliveries"
-6. **Facebook Profile URL:** Text input, required, placeholder "https://facebook.com/yourprofile"
-   - Helper text: "We'll verify you're a DCPH member through your Facebook profile"
-   - Validation: Must be valid Facebook URL format
+  - "Upload your DCPH ID photo first"
+  - "If you do not have a photo, use an admin invite code instead"
+1. **DCPH ID Photo:** File/image picker, primary verification method
+   - Helper text: "Your DCPH ID photo will be reviewed before booking access goes live"
+2. **Invite Code:** Text input, optional fallback only when no DCPH ID photo is available
+   - Placeholder: "Ab3dE6fGh1"
+   - Validation: Must be a valid 10-character invite code with uppercase, lowercase, and numbers
+
+**Personal Information Section:**
+3. **Full Name:** Text input, required, placeholder "Juan Dela Cruz"
+4. **Email:** Email input, required, email keyboard, validation for format + uniqueness
+5. **Phone Number:** Phone input, required, +63 or 09 mobile number, validation for Philippine format + uniqueness
+6. **Password:** Password input, required, min 8 characters, must include uppercase, lowercase, number, and special character, show/hide toggle
+7. **Confirm Password:** Password input, required, must match password field
 
 **Terms & Privacy:**
 - Checkbox: "I agree to the Terms of Service and Privacy Policy" (required)
@@ -91,11 +93,10 @@
 **Primary Button:** "Register" (full-width, bottom)
 
 **Validation Rules:**
-- All fields required
+- DCPH ID photo or invite code required
 - Email format + unique check (real-time on blur)
-- Phone format (10 digits after +63) + unique check
-- Password min 8 chars, must match confirm
-- Facebook URL format validation
+- Phone format (09XXXXXXXXX or +639XXXXXXXXX) + unique check
+- Password min 8 chars, uppercase, lowercase, number, special character, and must match confirm
 - Terms checkbox must be checked
 
 **Field Error States:**
@@ -121,7 +122,7 @@
 - **Info Card (white, bordered):**
   - "What happens next:"
   - Numbered list (left-aligned):
-    1. "Admin reviews your Facebook profile"
+    1. "Admin reviews your DCPH verification"
     2. "Confirms DCPH membership"
     3. "You receive approval notification"
     4. "You can start booking deliveries"
@@ -730,7 +731,6 @@
 - Full Name (text input, required)
 - Email (disabled, gray background, note: "Contact support to change email")
 - Phone (disabled, gray background, note: "Contact support to change phone")
-- Facebook Profile URL (editable, validation required)
 
 **Save Action (Top-Right Checkmark):**
 - Enabled only if changes made

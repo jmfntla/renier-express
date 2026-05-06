@@ -33,7 +33,6 @@ class _AdminBatchDetailScreenState
   bool _isLoading = true;
   bool _isRefreshing = false;
   bool _isEditMode = false;
-  bool _isReorderMode = false;
   bool _isSavingRoute = false;
   bool _isOptimizing = false;
   bool _isChangingRider = false;
@@ -44,6 +43,7 @@ class _AdminBatchDetailScreenState
   bool _hasRouteChanges = false;
   List<BatchStopDetail>? _eligibleStopsCache;
   List<BatchSummary>? _mergeCandidatesCache;
+  List<BatchSummary>? _moveCandidatesCache;
 
   @override
   void initState() {
@@ -105,7 +105,6 @@ class _AdminBatchDetailScreenState
         _isRefreshing = false;
         if (_isEditMode && !detail.canEdit) {
           _isEditMode = false;
-          _isReorderMode = false;
         }
       });
     } catch (error) {
@@ -123,6 +122,7 @@ class _AdminBatchDetailScreenState
   void _invalidateEditorCaches() {
     _eligibleStopsCache = null;
     _mergeCandidatesCache = null;
+    _moveCandidatesCache = null;
   }
 
   void _exitEditMode() {
@@ -131,7 +131,6 @@ class _AdminBatchDetailScreenState
     }
     setState(() {
       _isEditMode = false;
-      _isReorderMode = false;
       _draftStops = List<BatchStopDetail>.from(_detail?.stops ?? const []);
       _hasRouteChanges = false;
     });
@@ -204,7 +203,6 @@ class _AdminBatchDetailScreenState
     }
     setState(() {
       _isEditMode = true;
-      _isReorderMode = false;
       _draftStops = List<BatchStopDetail>.from(_detail?.stops ?? const []);
       _hasRouteChanges = false;
     });
@@ -468,6 +466,60 @@ class _AdminBatchDetailScreenState
     }
   }
 
+  Future<void> _moveStopToBatch(BatchStopDetail stop) async {
+    final detail = _detail;
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (detail == null || token == null || token.isEmpty) return;
+
+    try {
+      final repository = ref.read(backendRepositoryProvider);
+      final candidatesFuture = _moveCandidatesCache != null
+          ? Future<List<BatchSummary>>.value(_moveCandidatesCache)
+          : repository
+                .batches(token, date: detail.batchDate, forceRefresh: true)
+                .then((batches) {
+                  final candidates = batches
+                      .where(
+                        (b) => b.id != detail.id && !b.isConfirmed,
+                      )
+                      .toList();
+                  _moveCandidatesCache = candidates;
+                  return candidates;
+                });
+
+      final target = await showModalBottomSheet<BatchSummary>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => _MoveStopSheetLoader(
+          stop: stop,
+          candidatesFuture: candidatesFuture,
+        ),
+      );
+      if (target == null || !mounted) return;
+
+      await repository.moveStop(token, stop.id, targetBatchId: target.id);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${stop.referenceCode ?? stop.id} moved to ${target.displayCode}.',
+          ),
+        ),
+      );
+      _invalidateEditorCaches();
+      await _load(forceRefresh: true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
   Future<void> _showSplitSheet() async {
     final detail = _detail;
     final token = ref.read(sessionProvider)?.accessToken;
@@ -654,6 +706,7 @@ class _AdminBatchDetailScreenState
     final title = _isEditMode && _detail != null
         ? 'Edit ${_detail!.displayCode}'
         : (_detail?.displayCode ?? 'Batch Detail');
+    final canEdit = _detail?.canEdit ?? false;
 
     return Column(
       children: [
@@ -666,8 +719,11 @@ class _AdminBatchDetailScreenState
               size: 20,
             ),
           ),
-          trailing: _isEditMode
-              ? IconButton(
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_isEditMode)
+                IconButton(
                   onPressed: _isSavingRoute
                       ? null
                       : (_hasRouteChanges ? _saveRouteOrder : _exitEditMode),
@@ -679,13 +735,73 @@ class _AdminBatchDetailScreenState
                         )
                       : const Icon(Icons.check_rounded, size: 20),
                 )
-              : ((_detail?.canEdit ?? false)
-                    ? IconButton(
-                        onPressed: _enterEditMode,
-                        icon: const Icon(Icons.edit_outlined, size: 20),
-                      )
-                    : null),
+              else if (canEdit)
+                IconButton(
+                  onPressed: _enterEditMode,
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                ),
+              if (canEdit)
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert_rounded, size: 20),
+                  enabled: !_isSavingRoute,
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'split':
+                        unawaited(_showSplitSheet());
+                      case 'merge':
+                        unawaited(_showMergeSheet());
+                      case 'delete':
+                        unawaited(_deleteBatch());
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem<String>(
+                      value: 'split',
+                      child: Row(
+                        children: [
+                          Icon(Icons.call_split_rounded,
+                              size: 20, color: AppColors.textSecondary),
+                          const SizedBox(width: 12),
+                          const Text('Split Batch'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem<String>(
+                      value: 'merge',
+                      child: Row(
+                        children: [
+                          Icon(Icons.merge_type_rounded,
+                              size: 20, color: AppColors.textSecondary),
+                          const SizedBox(width: 12),
+                          const Text('Merge with Another Batch'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem<String>(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.delete_outline_rounded,
+                              size: 20, color: AppColors.primary),
+                          const SizedBox(width: 12),
+                          const Text(
+                            'Delete Batch',
+                            style: TextStyle(color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
         ),
+        if (_detail != null && !_detail!.isRouteOptimized && !_isLoading)
+          _OptimizationBanner(
+            isOptimizing: _isOptimizing,
+            onRunOptimization: _runOptimization,
+          ),
         Expanded(child: _buildBody()),
       ],
     );
@@ -731,9 +847,7 @@ class _AdminBatchDetailScreenState
             ),
           _BatchHeroCard(
             detail: detail,
-            overrideStops: _isReorderMode && _hasRouteChanges
-                ? _draftStops
-                : null,
+            overrideStops: _isEditMode && _hasRouteChanges ? _draftStops : null,
           ),
           const SizedBox(height: 14),
           _BatchMetaCard(detail: detail),
@@ -760,90 +874,113 @@ class _AdminBatchDetailScreenState
               ),
             ),
             const SizedBox(height: 14),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _isReorderMode,
-              activeTrackColor: AppColors.primaryTint,
-              activeThumbColor: AppColors.primary,
-              onChanged: (value) {
-                setState(() => _isReorderMode = value);
-              },
-              title: const Text('Re-arrange Mode'),
-              subtitle: Text(
-                _isReorderMode
-                    ? 'Drag stops to adjust the route order.'
-                    : 'Turn on to re-order stops before saving.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-              ),
+            Row(
+              children: [
+                Text(
+                  'Stops (${_draftStops.length})',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  'Drag to reorder',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
           ] else
             SectionHeader(title: 'Deliveries (${detail.stops.length})'),
           const SizedBox(height: 8),
-          _isEditMode && _isReorderMode
-              ? _EditableStopList(
-                  stops: _draftStops,
-                  onReorder: (updatedStops) {
-                    setState(() {
-                      _draftStops = updatedStops;
-                      _hasRouteChanges = true;
-                    });
-                  },
-                  onRemove: _removeStop,
-                )
-              : Column(
-                  children: (_isEditMode ? _draftStops : detail.stops)
-                      .asMap()
-                      .entries
-                      .map(
-                        (entry) => Padding(
-                          padding: EdgeInsets.only(
-                            bottom: entry.key == detail.stops.length - 1
-                                ? 0
-                                : 10,
-                          ),
-                          child: _StopCard(
-                            stop: entry.value,
-                            index: entry.key + 1,
-                            editable: _isEditMode,
-                            onRemove: _isEditMode
-                                ? () => _removeStop(entry.value)
-                                : null,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-          if (_isEditMode) ...[
-            const SizedBox(height: 24),
-            Text(
-              'Batch Actions',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          if (_isEditMode)
+            _EditableStopList(
+              stops: _draftStops,
+              onReorder: (updatedStops) {
+                setState(() {
+                  _draftStops = updatedStops;
+                  _hasRouteChanges = true;
+                });
+              },
+              onRemove: _removeStop,
+              onMove: _moveStopToBatch,
+            )
+          else
+            Column(
+              children: detail.stops
+                  .asMap()
+                  .entries
+                  .map(
+                    (entry) => Padding(
+                      padding: EdgeInsets.only(
+                        bottom:
+                            entry.key == detail.stops.length - 1 ? 0 : 10,
+                      ),
+                      child: _StopCard(
+                        stop: entry.value,
+                        index: entry.key + 1,
+                        editable: false,
+                        onRemove: null,
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: detail.canEdit ? _showSplitSheet : null,
-              child: const Text('Split Batch'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: detail.canEdit ? _showMergeSheet : null,
-              child: const Text('Merge with Another Batch'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: detail.canEdit ? _deleteBatch : null,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                side: const BorderSide(color: AppColors.primary),
+        ],
+      ),
+    );
+  }
+}
+
+class _OptimizationBanner extends StatelessWidget {
+  const _OptimizationBanner({
+    required this.isOptimizing,
+    required this.onRunOptimization,
+  });
+
+  final bool isOptimizing;
+  final VoidCallback onRunOptimization;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: AppColors.amberTint,
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      child: Row(
+        children: [
+          const Icon(Icons.route_outlined, size: 16, color: AppColors.amber),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Route optimization needed',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
-              child: const Text('Delete Batch'),
             ),
-          ],
+          ),
+          TextButton(
+            onPressed: isOptimizing ? null : onRunOptimization,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: AppColors.amber,
+            ),
+            child: isOptimizing
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.amber,
+                    ),
+                  )
+                : const Text('Optimize Now'),
+          ),
         ],
       ),
     );
@@ -1203,11 +1340,13 @@ class _EditableStopList extends StatelessWidget {
     required this.stops,
     required this.onReorder,
     required this.onRemove,
+    required this.onMove,
   });
 
   final List<BatchStopDetail> stops;
   final ValueChanged<List<BatchStopDetail>> onReorder;
   final ValueChanged<BatchStopDetail> onRemove;
+  final ValueChanged<BatchStopDetail> onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -1243,6 +1382,7 @@ class _EditableStopList extends StatelessWidget {
             showDragHandle: true,
             dragIndex: index,
             onRemove: () => onRemove(stop),
+            onMove: () => onMove(stop),
           ),
         );
       },
@@ -1258,6 +1398,7 @@ class _StopCard extends StatelessWidget {
     this.showDragHandle = false,
     this.dragIndex,
     this.onRemove,
+    this.onMove,
   });
 
   final BatchStopDetail stop;
@@ -1266,6 +1407,7 @@ class _StopCard extends StatelessWidget {
   final bool showDragHandle;
   final int? dragIndex;
   final VoidCallback? onRemove;
+  final VoidCallback? onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -1295,126 +1437,157 @@ class _StopCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 4,
-            height: editable ? 154 : 138,
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                bottomLeft: Radius.circular(16),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 4,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(16),
+                  bottomLeft: Radius.circular(16),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 26,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          color: stop.isCompleted
-                              ? AppColors.teal
-                              : typeColor,
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          '$index',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          stop.referenceCode ?? stop.id,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                      if (showDragHandle && dragIndex != null)
-                        ReorderableDragStartListener(
-                          index: dragIndex!,
-                          child: const Icon(
-                            Icons.drag_indicator_rounded,
-                            color: AppColors.textTertiary,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: stop.isCompleted
+                                ? AppColors.teal
+                                : typeColor,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '$index',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _StopLine(icon: Icons.place_outlined, label: 'From: $source'),
-                  const SizedBox(height: 8),
-                  _StopLine(
-                    icon: Icons.adjust_rounded,
-                    label: 'To: $destination',
-                  ),
-                  const SizedBox(height: 8),
-                  _StopLine(
-                    icon: Icons.person_outline_rounded,
-                    label: stop.recipientName ?? stop.contactName,
-                  ),
-                  if ((stop.timeWindowPreference ?? '').isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            stop.referenceCode ?? stop.id,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                        if (showDragHandle && dragIndex != null)
+                          ReorderableDragStartListener(
+                            index: dragIndex!,
+                            child: const Icon(
+                              Icons.drag_indicator_rounded,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _StopLine(
+                      icon: Icons.place_outlined,
+                      label: 'From: $source',
+                    ),
                     const SizedBox(height: 8),
                     _StopLine(
-                      icon: Icons.schedule_outlined,
-                      label: formatStatusLabel(stop.timeWindowPreference ?? ''),
+                      icon: Icons.adjust_rounded,
+                      label: 'To: $destination',
                     ),
-                  ],
-                  if (_hasMorningConflict(stop)) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
+                    const SizedBox(height: 8),
+                    _StopLine(
+                      icon: Icons.person_outline_rounded,
+                      label: stop.recipientName ?? stop.contactName,
+                    ),
+                    if ((stop.timeWindowPreference ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _StopLine(
+                        icon: Icons.schedule_outlined,
+                        label:
+                            formatStatusLabel(stop.timeWindowPreference ?? ''),
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.amberTint,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        'Conflict: Routed for PM but prefers AM',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.amber,
-                          fontWeight: FontWeight.w600,
+                    ],
+                    if (_hasMorningConflict(stop)) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.amberTint,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'Conflict: Routed for PM but prefers AM',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: AppColors.amber,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
                       ),
-                    ),
-                  ],
-                  if (editable && onRemove != null) ...[
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: onRemove,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                        ),
-                        child: const Text('Remove from Batch'),
+                    ],
+                    if (editable && (onRemove != null || onMove != null)) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (onMove != null)
+                            TextButton(
+                              onPressed: onMove,
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.textSecondary,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('Move to Batch'),
+                            ),
+                          if (onRemove != null && onMove != null)
+                            const SizedBox(width: 4),
+                          if (onRemove != null)
+                            TextButton(
+                              onPressed: onRemove,
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('Remove'),
+                            ),
+                        ],
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1566,6 +1739,212 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
                     },
               child: const Text('Confirm Change'),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MoveStopSheetLoader extends StatelessWidget {
+  const _MoveStopSheetLoader({
+    required this.stop,
+    required this.candidatesFuture,
+  });
+
+  final BatchStopDetail stop;
+  final Future<List<BatchSummary>> candidatesFuture;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<BatchSummary>>(
+      future: candidatesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return _AsyncBottomSheetState(
+            title: 'Move to Another Batch',
+            subtitle: stop.referenceCode ?? stop.id,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return _AsyncBottomSheetState(
+            title: 'Move to Another Batch',
+            subtitle: stop.referenceCode ?? stop.id,
+            child: EmptyStateCard(
+              icon: Icons.error_outline_rounded,
+              title: 'Unable to load batches',
+              message: '${snapshot.error}',
+            ),
+          );
+        }
+
+        return _MoveStopSheet(
+          stop: stop,
+          candidates: snapshot.data ?? const [],
+        );
+      },
+    );
+  }
+}
+
+class _MoveStopSheet extends StatefulWidget {
+  const _MoveStopSheet({required this.stop, required this.candidates});
+
+  final BatchStopDetail stop;
+  final List<BatchSummary> candidates;
+
+  @override
+  State<_MoveStopSheet> createState() => _MoveStopSheetState();
+}
+
+class _MoveStopSheetState extends State<_MoveStopSheet> {
+  String? _selectedBatchId;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPickup = widget.stop.type == 'pickup';
+    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeLabel = isPickup ? 'Pickup' : 'Delivery';
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Move to Another Batch',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                InfoPill(
+                  label: typeLabel,
+                  backgroundColor: typeColor.withValues(alpha: 0.12),
+                  foregroundColor: typeColor,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.stop.referenceCode ?? widget.stop.id,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (widget.candidates.isEmpty)
+              const EmptyStateCard(
+                icon: Icons.grid_view_rounded,
+                title: 'No available batches',
+                message:
+                    'There are no other editable batches for this date to move to.',
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: widget.candidates.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final batch = widget.candidates[index];
+                    final selected = batch.id == _selectedBatchId;
+                    return InkWell(
+                      onTap: () => setState(() => _selectedBatchId = batch.id),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.primaryTint
+                              : AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.border,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            _SelectionIndicator(selected: selected),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        batch.displayCode,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      InfoPill(
+                                        label: batch.hub
+                                            .substring(0, 1)
+                                            .toUpperCase() +
+                                            batch.hub.substring(1),
+                                        backgroundColor: AppColors.surfaceAlt,
+                                        foregroundColor:
+                                            AppColors.textSecondary,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    batch.assignedRiderName ?? 'Unassigned',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              '${batch.stopCount} stops',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AppColors.textTertiary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            if (widget.candidates.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _selectedBatchId == null
+                    ? null
+                    : () {
+                        final batch = widget.candidates.firstWhere(
+                          (b) => b.id == _selectedBatchId,
+                        );
+                        Navigator.of(context).pop(batch);
+                      },
+                child: const Text('Move Stop'),
+              ),
+            ],
           ],
         ),
       ),
@@ -1793,8 +2172,12 @@ class _SplitBatchSheet extends StatefulWidget {
 class _SplitBatchSheetState extends State<_SplitBatchSheet> {
   final Set<String> _selectedIds = <String>{};
 
+  int get _movingCount => _selectedIds.length;
+  int get _stayingCount => widget.batch.stops.length - _selectedIds.length;
+
   @override
   Widget build(BuildContext context) {
+    final allSelected = _selectedIds.length == widget.batch.stops.length;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -1806,26 +2189,78 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
             const SizedBox(height: 6),
             Text(
               'Select stops to move into a new batch.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.amberTint,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                'Remaining stops stay in ${widget.batch.displayCode}. Selected stops become a new batch.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textPrimary),
-              ),
+            const SizedBox(height: 14),
+            // Live two-bin counter
+            Row(
+              children: [
+                Expanded(
+                  child: _SplitBinChip(
+                    label: widget.batch.displayCode,
+                    count: _stayingCount,
+                    accent: AppColors.primary,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+                Expanded(
+                  child: _SplitBinChip(
+                    label: 'New Batch',
+                    count: _movingCount,
+                    accent: _movingCount > 0
+                        ? AppColors.teal
+                        : AppColors.textTertiary,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            // Select All / Clear shortcuts
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: allSelected
+                      ? null
+                      : () => setState(() {
+                            _selectedIds.addAll(
+                              widget.batch.stops.map((s) => s.id),
+                            );
+                          }),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Select All'),
+                ),
+                Text(
+                  ' · ',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: AppColors.textTertiary),
+                ),
+                TextButton(
+                  onPressed: _selectedIds.isEmpty
+                      ? null
+                      : () => setState(() => _selectedIds.clear()),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Clear'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
@@ -1849,19 +2284,18 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: selected
-                            ? AppColors.primaryTint
+                            ? AppColors.tealTint
                             : AppColors.surface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: selected
-                              ? AppColors.primary
-                              : AppColors.border,
+                          color: selected ? AppColors.teal : AppColors.border,
                         ),
                       ),
                       child: Row(
                         children: [
                           Checkbox(
                             value: selected,
+                            activeColor: AppColors.teal,
                             onChanged: (_) {
                               setState(() {
                                 if (!selected) {
@@ -1888,7 +2322,8 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                                 const SizedBox(height: 6),
                                 Text(
                                   'To: ${stop.dropoffAddress ?? stop.address}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                                  style:
+                                      Theme.of(context).textTheme.bodyMedium,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -1901,6 +2336,12 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                               ],
                             ),
                           ),
+                          if (selected)
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 16,
+                              color: AppColors.teal,
+                            ),
                         ],
                       ),
                     ),
@@ -1909,33 +2350,63 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.primaryTint,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '${_selectedIds.length} of ${widget.batch.stops.length} stops selected to split',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
             ElevatedButton(
-              onPressed:
-                  _selectedIds.isEmpty ||
-                      _selectedIds.length == widget.batch.stops.length
+              onPressed: _selectedIds.isEmpty || allSelected
                   ? null
                   : () => Navigator.of(context).pop(_selectedIds.toList()),
-              child: const Text('Create New Batch'),
+              child: Text(
+                _movingCount == 0
+                    ? 'Move Stops to New Batch'
+                    : 'Move $_movingCount ${_movingCount == 1 ? 'Stop' : 'Stops'} to New Batch',
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SplitBinChip extends StatelessWidget {
+  const _SplitBinChip({
+    required this.label,
+    required this.count,
+    required this.accent,
+  });
+
+  final String label;
+  final int count;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w700,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '$count ${count == 1 ? 'stop' : 'stops'}',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: accent,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1972,7 +2443,7 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              '${widget.currentBatch.id} (${widget.currentBatch.stopCount} stops) • ${formatStatusLabel(widget.currentBatch.hub)}',
+              '${widget.currentBatch.displayCode} (${widget.currentBatch.stopCount} stops) • ${formatStatusLabel(widget.currentBatch.hub)}',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -2056,6 +2527,19 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                 ),
               ),
             if (widget.candidates.isNotEmpty) ...[
+              if (_selectedBatchId != null) ...[
+                const SizedBox(height: 14),
+                _MergePreviewCard(
+                  sourceDisplayCode: widget.currentBatch.displayCode,
+                  sourceStopCount: widget.currentBatch.stopCount,
+                  targetDisplayCode: widget.candidates
+                      .firstWhere((b) => b.id == _selectedBatchId)
+                      .displayCode,
+                  targetStopCount: widget.candidates
+                      .firstWhere((b) => b.id == _selectedBatchId)
+                      .stopCount,
+                ),
+              ],
               const SizedBox(height: 12),
               Container(
                 width: double.infinity,
@@ -2086,6 +2570,143 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MergePreviewCard extends StatelessWidget {
+  const _MergePreviewCard({
+    required this.sourceDisplayCode,
+    required this.sourceStopCount,
+    required this.targetDisplayCode,
+    required this.targetStopCount,
+  });
+
+  final String sourceDisplayCode;
+  final int sourceStopCount;
+  final String targetDisplayCode;
+  final int targetStopCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final mergedCount = sourceStopCount + targetStopCount;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.20)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _MergeBatchChip(
+                  label: sourceDisplayCode,
+                  count: sourceStopCount,
+                  isSource: true,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.primary,
+                  size: 18,
+                ),
+              ),
+              Expanded(
+                child: _MergeBatchChip(
+                  label: targetDisplayCode,
+                  count: targetStopCount,
+                  isSource: false,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '$sourceDisplayCode will be absorbed into $targetDisplayCode.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          RichText(
+            text: TextSpan(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+              children: [
+                const TextSpan(text: 'Result: '),
+                TextSpan(
+                  text: '$mergedCount stops',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const TextSpan(text: ' • Re-optimization required'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MergeBatchChip extends StatelessWidget {
+  const _MergeBatchChip({
+    required this.label,
+    required this.count,
+    required this.isSource,
+  });
+
+  final String label;
+  final int count;
+  final bool isSource;
+
+  @override
+  Widget build(BuildContext context) {
+    final fgColor = isSource ? AppColors.textSecondary : AppColors.primary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: isSource
+            ? AppColors.surface
+            : AppColors.primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isSource
+              ? AppColors.border
+              : AppColors.primary.withValues(alpha: 0.30),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: fgColor,
+              fontWeight: FontWeight.w700,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '$count stops',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: fgColor,
+              decoration: isSource ? TextDecoration.lineThrough : null,
+              decorationColor: fgColor,
+            ),
+          ),
+        ],
       ),
     );
   }

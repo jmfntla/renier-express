@@ -152,7 +152,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
           );
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Assigned ${selectedRider.fullName} to ${batch.id}.'),
+          content: Text('Assigned ${selectedRider.fullName} to ${batch.displayCode}.'),
         ),
       );
       await _refresh();
@@ -669,7 +669,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       ).trim().toLowerCase();
       final matchesQuery =
           query.isEmpty ||
-          batch.id.toLowerCase().contains(query) ||
+          batch.displayCode.toLowerCase().contains(query) ||
           batch.hub.toLowerCase().contains(query) ||
           (batch.assignedRiderName ?? '').toLowerCase().contains(query);
       final matchesHub =
@@ -1152,7 +1152,7 @@ class _BatchManagementCard extends StatelessWidget {
                 children: [
                   if (compact) ...[
                     Text(
-                      batch.id,
+                      batch.displayCode,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -1169,7 +1169,7 @@ class _BatchManagementCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            batch.id,
+                            batch.displayCode,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
@@ -1278,7 +1278,7 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Assign rider to ${batch.id}',
+              'Assign rider to ${batch.displayCode}',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 6),
@@ -1377,147 +1377,129 @@ class _MemberManagementCard extends StatelessWidget {
     final dateLabel = member.lastBookingAt == null
         ? 'Registered: ${_formatDate(member.createdAt, fallback: member.createdAt)}'
         : 'Last booking: ${_formatDate(member.lastBookingAt!, fallback: member.lastBookingAt!)}';
+    final hasActions =
+        onApprove != null ||
+        onReject != null ||
+        onSuspend != null ||
+        onReactivate != null;
 
     return _ManagementCardFrame(
       accentColor: palette.$2,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 380;
-          final statusActions = Column(
-            crossAxisAlignment: compact
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              InfoPill(
-                label: _memberStatusLabel(status),
+              CircleAvatar(
+                radius: 22,
                 backgroundColor: palette.$1,
                 foregroundColor: palette.$2,
+                child: Text(_initials(member.fullName)),
               ),
-              if (onApprove != null ||
-                  onReject != null ||
-                  onSuspend != null ||
-                  onReactivate != null) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  alignment: compact ? WrapAlignment.start : WrapAlignment.end,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (onApprove != null)
-                      TestKeys.semantics(
-                        TestKeys.adminPendingApprove(member.id),
-                        TextButton(
-                          key: TestKeys.adminPendingApprove(member.id),
-                          onPressed: onApprove,
-                          child: const Text('Approve'),
-                        ),
-                      ),
-                    if (onReject != null)
-                      TestKeys.semantics(
-                        TestKeys.adminPendingReject(member.id),
-                        TextButton(
-                          key: TestKeys.adminPendingReject(member.id),
-                          onPressed: onReject,
-                          child: const Text('Reject'),
-                        ),
-                      ),
-                    if (onSuspend != null)
-                      TestKeys.semantics(
-                        TestKeys.adminMemberSuspend(member.id),
-                        TextButton(
-                          key: TestKeys.adminMemberSuspend(member.id),
-                          onPressed: onSuspend,
-                          child: const Text('Suspend'),
-                        ),
-                      ),
-                    if (onReactivate != null)
-                      TestKeys.semantics(
-                        TestKeys.adminMemberReactivate(member.id),
-                        TextButton(
-                          key: TestKeys.adminMemberReactivate(member.id),
-                          onPressed: onReactivate,
-                          child: const Text('Reactivate'),
-                        ),
-                      ),
+                    Text(
+                      member.fullName,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    InfoPill(
+                      label: _memberStatusLabel(status),
+                      backgroundColor: palette.$1,
+                      foregroundColor: palette.$2,
+                    ),
                   ],
                 ),
-              ],
+              ),
             ],
-          );
-
-          final details = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          const SizedBox(height: 12),
+          _InfoLine(icon: Icons.call_outlined, text: member.contactNumber),
+          const SizedBox(height: 6),
+          _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
+          const SizedBox(height: 10),
+          Row(
             children: [
+              const Icon(
+                Icons.inventory_2_outlined,
+                size: 14,
+                color: AppColors.textTertiary,
+              ),
+              const SizedBox(width: 4),
               Text(
-                member.fullName,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                '${member.bookingCount} booking${member.bookingCount == 1 ? '' : 's'}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
-              const SizedBox(height: 8),
-              _InfoLine(icon: Icons.call_outlined, text: member.contactNumber),
-              const SizedBox(height: 6),
-              _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
-            ],
-          );
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (compact) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: palette.$1,
-                      foregroundColor: palette.$2,
-                      child: Text(_initials(member.fullName)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: details),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                statusActions,
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: palette.$1,
-                      foregroundColor: palette.$2,
-                      child: Text(_initials(member.fullName)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: details),
-                    const SizedBox(width: 12),
-                    Flexible(child: statusActions),
-                  ],
-                ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 6,
-                children: [
-                  Text(
-                    '${member.bookingCount} booking${member.bookingCount == 1 ? '' : 's'}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  dateLabel,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textTertiary,
                   ),
-                  Text(
-                    dateLabel,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textTertiary,
-                    ),
-                  ),
-                ],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
-          );
-        },
+          ),
+          if (hasActions) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: AppColors.border),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                if (onApprove != null)
+                  TestKeys.semantics(
+                    TestKeys.adminPendingApprove(member.id),
+                    TextButton(
+                      key: TestKeys.adminPendingApprove(member.id),
+                      onPressed: onApprove,
+                      child: const Text('Approve'),
+                    ),
+                  ),
+                if (onReject != null)
+                  TestKeys.semantics(
+                    TestKeys.adminPendingReject(member.id),
+                    TextButton(
+                      key: TestKeys.adminPendingReject(member.id),
+                      onPressed: onReject,
+                      child: const Text('Reject'),
+                    ),
+                  ),
+                if (onSuspend != null)
+                  TestKeys.semantics(
+                    TestKeys.adminMemberSuspend(member.id),
+                    TextButton(
+                      key: TestKeys.adminMemberSuspend(member.id),
+                      onPressed: onSuspend,
+                      child: const Text('Suspend'),
+                    ),
+                  ),
+                if (onReactivate != null)
+                  TestKeys.semantics(
+                    TestKeys.adminMemberReactivate(member.id),
+                    TextButton(
+                      key: TestKeys.adminMemberReactivate(member.id),
+                      onPressed: onReactivate,
+                      child: const Text('Reactivate'),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1620,10 +1602,8 @@ class _AdminOrderManagementCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = _orderPalette(order.status);
     final routeLabel =
-        '${_cityLabel(order.pickupAddress)} -> ${_cityLabel(order.dropoffAddress)}';
-    final senderLabel = order.senderName?.trim().isNotEmpty == true
-        ? '${order.senderName} -> ${order.recipientName}'
-        : order.recipientName;
+        '${_cityLabel(order.pickupAddress)} → ${_cityLabel(order.dropoffAddress)}';
+    final hasSender = order.senderName?.trim().isNotEmpty == true;
 
     return InkWell(
       onTap: onTap,
@@ -1633,40 +1613,91 @@ class _AdminOrderManagementCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              order.referenceCode,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(senderLabel, style: Theme.of(context).textTheme.bodyLarge),
-            const SizedBox(height: 4),
-            Text(
-              routeLabel,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    order.referenceCode,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InfoPill(
+                  label: formatStatusLabel(order.status),
+                  backgroundColor: palette.$1,
+                  foregroundColor: palette.$2,
+                ),
+              ],
             ),
             const SizedBox(height: 10),
-            Text(
-              _formatDate(order.deliveryDate, fallback: order.deliveryDate),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
               children: [
-                if (order.batchId != null)
+                const Icon(
+                  Icons.route_outlined,
+                  size: 15,
+                  color: AppColors.textTertiary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    routeLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.person_outline_rounded,
+                  size: 15,
+                  color: AppColors.textTertiary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    hasSender
+                        ? '${order.senderName} → ${order.recipientName}'
+                        : order.recipientName,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 13,
+                  color: AppColors.textTertiary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  _formatDate(order.deliveryDate, fallback: order.deliveryDate),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+                if (order.batchId != null) ...[
+                  const SizedBox(width: 8),
                   Container(
-                    constraints: const BoxConstraints(maxWidth: 190),
+                    constraints: const BoxConstraints(maxWidth: 160),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                      horizontal: 8,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceAlt,
@@ -1682,11 +1713,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                InfoPill(
-                  label: formatStatusLabel(order.status),
-                  backgroundColor: palette.$1,
-                  foregroundColor: palette.$2,
-                ),
+                ],
               ],
             ),
           ],
@@ -1826,6 +1853,7 @@ String _memberStatusLabel(String status) {
     'verified' => (AppColors.tealTint, AppColors.teal),
     'on_route' => (AppColors.tealTint, AppColors.teal),
     'offline' => (AppColors.amberTint, AppColors.amber),
+    'available' => (AppColors.surfaceAlt, AppColors.textSecondary),
     'cancelled' => (AppColors.surfaceAlt, AppColors.textSecondary),
     'failed' => (AppColors.primaryTint, AppColors.primary),
     _ => (AppColors.surfaceAlt, AppColors.textSecondary),

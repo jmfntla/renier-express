@@ -79,21 +79,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await future;
   }
 
-  Future<void> _approveMember(PendingMember member) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final session = ref.read(sessionProvider);
-    final token = session?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-
-    await ref.read(backendRepositoryProvider).approveMember(token, member.id);
-    messenger.showSnackBar(
-      SnackBar(content: Text('${member.fullName} approved')),
-    );
-    await _refresh();
-  }
-
   Future<void> _generateInviteCode() async {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider);
@@ -348,6 +333,22 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       const SizedBox(height: 10),
                       SizedBox(
                         width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final result = await context.push<bool>(
+                              '/admin/orders/new',
+                            );
+                            if (result == true && mounted) {
+                              await _refresh();
+                            }
+                          },
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('New Manual Delivery'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
                         child: OutlinedButton(
                           onPressed: _isGeneratingInviteCode
                               ? null
@@ -387,47 +388,47 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             .map(
                               (member) => Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
-                                child: SurfaceCard(
-                                  child: Row(
-                                    children: [
-                                      CircleAvatar(
-                                        backgroundColor: AppColors.primaryTint,
-                                        foregroundColor: AppColors.primary,
-                                        child: Text(_initials(member.fullName)),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              member.fullName,
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.titleMedium,
-                                            ),
-                                            Text(
-                                              member.email,
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.bodySmall,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      TestKeys.semantics(
-                                        TestKeys.adminPendingApprove(member.id),
-                                        TextButton(
-                                          key: TestKeys.adminPendingApprove(
-                                            member.id,
+                                child: GestureDetector(
+                                  onTap: () => context.go(
+                                    '/admin/orders?tab=members',
+                                  ),
+                                  child: SurfaceCard(
+                                    child: Row(
+                                      children: [
+                                        CircleAvatar(
+                                          backgroundColor: AppColors.primaryTint,
+                                          foregroundColor: AppColors.primary,
+                                          child: Text(
+                                            _initials(member.fullName),
                                           ),
-                                          onPressed: () =>
-                                              _approveMember(member),
-                                          child: const Text('Approve'),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                member.fullName,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.titleMedium,
+                                              ),
+                                              Text(
+                                                member.email,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.bodySmall,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: AppColors.textTertiary,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

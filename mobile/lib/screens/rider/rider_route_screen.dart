@@ -13,7 +13,9 @@ import '../../widgets/app_ui.dart';
 import '../../widgets/route_preview_map.dart';
 
 class RiderRouteScreen extends ConsumerStatefulWidget {
-  const RiderRouteScreen({super.key});
+  const RiderRouteScreen({super.key, this.initialBatchId});
+
+  final String? initialBatchId;
 
   @override
   ConsumerState<RiderRouteScreen> createState() => _RiderRouteScreenState();
@@ -21,10 +23,12 @@ class RiderRouteScreen extends ConsumerStatefulWidget {
 
 class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
   late Future<List<RouteStop>> _routeFuture;
+  late String? _selectedBatchId;
 
   @override
   void initState() {
     super.initState();
+    _selectedBatchId = widget.initialBatchId;
     _routeFuture = _load();
   }
 
@@ -81,7 +85,12 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
       child: FutureBuilder<List<RouteStop>>(
         future: _routeFuture,
         builder: (context, snapshot) {
-          final stops = snapshot.data ?? const <RouteStop>[];
+          final allStops = snapshot.data ?? const <RouteStop>[];
+          final stops = _selectedBatchId == null
+              ? allStops
+              : allStops
+                    .where((stop) => stop.batchId == _selectedBatchId)
+                    .toList(growable: false);
           final batchLabels = stops
               .map((stop) => stop.batchCode ?? stop.batchId)
               .where((value) => value.trim().isNotEmpty)
@@ -117,12 +126,19 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
                           title: 'Unable to load route',
                           message: '${snapshot.error}',
                         )
-                      : stops.isEmpty
+                      : allStops.isEmpty
                       ? const EmptyStateCard(
                           icon: Icons.route_rounded,
                           title: 'No assigned route today',
                           message:
                               'Optimized rider batches will appear here once assigned.',
+                        )
+                      : stops.isEmpty
+                      ? const EmptyStateCard(
+                          icon: Icons.inventory_2_outlined,
+                          title: 'Batch not available',
+                          message:
+                              'This batch is no longer part of the rider route.',
                         )
                       : _buildRouteContent(context, stops),
                 ),

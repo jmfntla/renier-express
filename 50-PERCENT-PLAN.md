@@ -38,7 +38,7 @@ with 17 must-have items. The panel evaluates a demonstrable system with core fun
 
 | # | Requirement | Status |
 |---|-------------|--------|
-| 1 | Auth: DCPH ID upload + invite link | PARTIAL |
+| 1 | Auth: DCPH ID upload + invite code | PARTIAL |
 | 2 | Admin approval queue | DONE |
 | 3 | Member booking flow | DONE |
 | 4 | DBSCAN clustering (location-primary) | PARTIAL — haversine-only, no scikit-learn |
@@ -64,41 +64,41 @@ Each item below contains: what to build, which files are involved, and how to ve
 
 ---
 
-### ITEM 1 — Auth: DCPH ID Upload + Invite Link
+### ITEM 1 - Auth: DCPH ID Upload + Invite Code
 
 **Status:** PARTIAL
 
 #### What to build
 
 **DCPH ID photo upload at registration:**
-- Member registration form includes an optional file picker for a DCPH ID photo.
+- Member registration form uses a DCPH ID photo as the primary verification method.
+- If the user cannot provide a DCPH ID photo, they must use an admin invite code instead.
 - On submit, the photo is uploaded to the `dcph-ids` Supabase Storage bucket via
   `POST /upload/image` (bucket=`dcph-ids`) before the registration POST.
 - The returned storage object path is sent as `dcph_id_photo_path` in the register payload.
 - Backend stores the path in `profiles.dcph_id_photo_path`.
 - Admin member detail screen generates a signed URL to display the ID photo during verification.
 
-**Invite link generation (admin):**
-- Admin can tap "Generate Invite Link" in the admin member management screen.
-- `POST /admin/invites` creates an `invite_links` row with a unique token and 72-hour expiry.
-- The generated link is displayed as a copyable string (deep link format:
-  `renierexpress://register?token=<token>`).
-- Admin copies the link and sends it via Facebook Messenger manually.
-- When a user registers via the invite token (`POST /auth/register/invite/:token`), their
-  `registration_status` is set to `approved` immediately — no admin review needed.
+**Invite code generation (admin):**
+- Admin can tap "Generate Invite Code" in the admin member management screen.
+- `POST /admin/invite-codes` creates an `invite_links` row with a unique token and expiry.
+- The generated code is displayed as a copyable string.
+- Admin copies the code and sends it manually.
+- When a user registers via the invite code, their `registration_status` is set to `approved`
+  immediately - no admin review needed.
 
 #### Files involved
 - `mobile/lib/screens/auth/register_screen.dart` — add DCPH ID file picker
 - `backend/src/modules/auth/auth.service.ts` — handle `dcph_id_photo_path`
 - `backend/src/modules/user/user.controller.ts` — admin member detail, signed URL generation
-- `mobile/lib/screens/admin/admin_home_screen.dart` — generate invite link button
+- `mobile/lib/screens/admin/admin_home_screen.dart` - generate invite code button
 
 #### How to test
 1. Register a new account with a DCPH ID photo attached.
    - Expected: `profiles.dcph_id_photo_path` is populated in Supabase.
 2. Admin views the pending member — DCPH ID photo loads (signed URL).
-3. Admin generates an invite link — a copyable token string appears.
-4. Register via the invite token URL.
+3. Admin generates an invite code - a copyable token string appears.
+4. Register via the invite code when no DCPH ID photo is available.
    - Expected: user is immediately `approved`, can book without admin review.
 
 ---
@@ -941,7 +941,7 @@ Execute in this order to unblock the demo path earliest:
 13. `ITEM 17` — Admin AI status dashboard
 
 **Phase 6 — Auth completion (Item 1)**
-14. `ITEM 1` — DCPH ID photo upload + invite link generation
+14. `ITEM 1` - DCPH ID photo upload + invite code generation
 
 ---
 

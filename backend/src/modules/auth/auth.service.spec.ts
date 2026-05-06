@@ -55,7 +55,8 @@ describe('AuthService', () => {
         fullName: 'Test User',
         email: 'test@example.com',
         contactNumber: '09170000001',
-        password: 'password123',
+        password: 'Password123!',
+        dcphIdPhotoPath: 'dcph-ids/test-user.jpg',
       });
 
       expect(result.nextStep).toBe('pending_approval');
@@ -71,7 +72,8 @@ describe('AuthService', () => {
         fullName: 'First',
         email: 'dup@example.com',
         contactNumber: '09170000002',
-        password: 'password123',
+        password: 'Password123!',
+        dcphIdPhotoPath: 'dcph-ids/dup-first.jpg',
       });
 
       await expect(
@@ -79,9 +81,23 @@ describe('AuthService', () => {
           fullName: 'Second',
           email: 'dup@example.com',
           contactNumber: '09170000003',
-          password: 'password456',
+          password: 'Password456!',
+          dcphIdPhotoPath: 'dcph-ids/dup-second.jpg',
         }),
       ).rejects.toThrow('Email is already registered');
+    });
+
+    it('requires a DCPH ID photo when no invite code is provided', async () => {
+      await expect(
+        service.register({
+          fullName: 'No Verification',
+          email: 'no.verification@example.com',
+          contactNumber: '09170000009',
+          password: 'Password123!',
+        }),
+      ).rejects.toThrow(
+        'Upload your DCPH ID photo or enter a valid invite code to continue',
+      );
     });
 
     it('auto-approves registration when a valid invite code is provided', async () => {
@@ -92,7 +108,7 @@ describe('AuthService', () => {
         fullName: 'Invited User',
         email: 'invited@example.com',
         contactNumber: '09170000004',
-        password: 'password123',
+        password: 'Password123!',
         inviteCode: invite.code,
       });
 
@@ -111,7 +127,7 @@ describe('AuthService', () => {
         fullName: 'First Invite User',
         email: 'first.invite@example.com',
         contactNumber: '09170000005',
-        password: 'password123',
+        password: 'Password123!',
         inviteCode: invite.code,
       });
 
@@ -120,7 +136,7 @@ describe('AuthService', () => {
           fullName: 'Second Invite User',
           email: 'second.invite@example.com',
           contactNumber: '09170000006',
-          password: 'password123',
+          password: 'Password123!',
           inviteCode: invite.code,
         }),
       ).rejects.toThrow('Invite code has already been used');
@@ -139,7 +155,7 @@ describe('AuthService', () => {
           fullName: 'Expired Invite User',
           email: 'expired.invite@example.com',
           contactNumber: '09170000007',
-          password: 'password123',
+          password: 'Password123!',
           inviteCode: expiredInvite.token,
         }),
       ).rejects.toThrow('Invite code has expired');
@@ -177,7 +193,7 @@ describe('AuthService', () => {
         fullName: 'Validated Invite User',
         email: 'validated.invite@example.com',
         contactNumber: '09170000008',
-        password: 'password123',
+        password: 'Password123!',
         inviteCode: invite.code,
       });
 
