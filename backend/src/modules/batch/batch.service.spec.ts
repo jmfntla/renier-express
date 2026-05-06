@@ -113,6 +113,72 @@ describe('BatchService', () => {
     );
   });
 
+  it('confirms carry-over delivery batches without skipping batched or assigned', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const riderUser = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const riderProfile = store.getRiderByProfileId(riderUser.id)!;
+
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-1002',
+      senderId: member.id,
+      recipientName: 'Bea',
+      recipientContact: '09170000015',
+      pickupAddress: 'Hub',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'Delivery',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Carry-over box',
+      assignedHub: 'makati',
+      currentStatus: 'arrived_at_hub',
+      failedAttemptCount: 0,
+    });
+
+    const batch = store.createBatch({
+      batchDate: '2026-04-25',
+      assignedHub: 'makati',
+      clusterLabel: 2,
+      isManuallyCreated: false,
+      isConfirmed: false,
+      isRouteOptimized: false,
+      stopCount: 1,
+    });
+
+    store.createStop({
+      orderId: order.id,
+      type: 'delivery',
+      scheduledDate: order.preferredDeliveryDate,
+      address: order.dropoffAddress,
+      latitude: order.dropoffLatitude,
+      longitude: order.dropoffLongitude,
+      contactName: order.recipientName,
+      contactNumber: order.recipientContact,
+      batchId: batch.id,
+      assignedHub: order.assignedHub,
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    await service.update(batch.id, {
+      assignedRiderId: riderProfile.id,
+      isConfirmed: true,
+    });
+
+    const history = store.listOrderHistory(order.id);
+    expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');
+    expect(history.slice(-2).map((entry) => entry.toStatus)).toEqual([
+      'batched',
+      'assigned',
+    ]);
+  });
+
   it('splits a draft batch into a new manual batch', async () => {
     const member = store
       .listProfiles()
@@ -316,6 +382,63 @@ describe('BatchService', () => {
     expect(store.getBatch(batch.id)).toBeUndefined();
     expect(store.getStop(stop.id)?.batchId).toBeUndefined();
     expect(store.getOrder(order.id)?.currentStatus).toBe('confirmed');
+  });
+
+  it('re-enters carry-over orders from arrived_at_hub when a delivery stop is batched', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
+      return {} as any;
+    });
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-4501',
+      senderId: member.id,
+      recipientName: 'Carry Over',
+      recipientContact: '09170000014',
+      pickupAddress: 'Pickup',
+      pickupLatitude: 14.55,
+      pickupLongitude: 121.01,
+      dropoffAddress: 'Dropoff',
+      dropoffLatitude: 14.551,
+      dropoffLongitude: 121.011,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Carry-over delivery',
+      assignedHub: 'makati',
+      currentStatus: 'arrived_at_hub',
+      failedAttemptCount: 0,
+    });
+
+    store.createStop({
+      orderId: order.id,
+      type: 'delivery',
+      scheduledDate: '2026-04-25',
+      address: order.dropoffAddress,
+      latitude: order.dropoffLatitude,
+      longitude: order.dropoffLongitude,
+      contactName: order.recipientName,
+      contactNumber: order.recipientContact,
+      assignedHub: order.assignedHub,
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    await service.generate({ date: '2026-04-25' });
+
+    expect(store.getOrder(order.id)?.currentStatus).toBe('batched');
+
+    const batch = store
+      .listBatches()
+      .find((item) => item.batchDate === '2026-04-25')!;
+    await service.delete(batch.id);
+
+    expect(store.getOrder(order.id)?.currentStatus).toBe('arrived_at_hub');
   });
 
   it('assigns generated north, central, and south clusters to their matching riders', async () => {

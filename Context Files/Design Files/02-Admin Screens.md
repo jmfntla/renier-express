@@ -472,11 +472,11 @@ Vertical stack of full-width buttons (12px gap):
 - White card, rounded corners, padding
 - Phone with icon
 - Email with icon
-- Facebook profile link with icon (tappable, opens browser)
+- DCPH ID photo status with icon
 
 **Verification Status Card:**
 - If verified: Green checkmark icon, "DCPH Member", "Verified: [date]", "By: Admin"
-- If pending: Amber clock icon, "Awaiting Verification", "Registered: [X] ago", Facebook profile link with "View Profile" button
+- If pending: Amber clock icon, "Awaiting Verification", "Registered: [X] ago", DCPH ID photo preview with "View ID" button or invite-code fast-track badge when applicable
 
 **Saved Addresses (Collapsible):**
 - Section header: "Saved Addresses ([X])"
@@ -502,10 +502,11 @@ Vertical stack of full-width buttons (12px gap):
 **Verification Card:**
 - Amber clock icon, "Awaiting Verification"
 - Registered timestamp
-- Facebook Profile link with "View Profile" button
+- DCPH ID photo preview with "View ID" button when a photo was uploaded
+- Invite-code fast-track badge if the registration used an admin invite code instead of a photo
 - DCPH Membership Check: Two checkboxes (unchecked by default)
   - "Member found in group"
-  - "Profile matches details"
+  - "Verification matches registration details"
 - Verification Notes: Textarea (optional, 500 chars max, placeholder: "Add verification notes")
 - Primary button: "Approve Member" (full-width)
 - Danger button: "Reject Registration" (full-width, outlined)

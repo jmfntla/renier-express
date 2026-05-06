@@ -9,6 +9,7 @@ import 'config/app_theme.dart';
 import 'models/app_models.dart';
 import 'providers/session_provider.dart';
 import 'screens/admin/admin_batch_detail_screen.dart';
+import 'screens/admin/admin_create_order_screen.dart';
 import 'screens/admin/admin_generate_batches_flow_screen.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/admin/admin_orders_screen.dart';
@@ -156,6 +157,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
               BookingDetailScreen(bookingId: state.pathParameters['id']!),
         ),
         GoRoute(
+          path: '/admin/orders/new',
+          builder: (context, state) => const AdminCreateOrderScreen(),
+        ),
+        GoRoute(
           path: '/admin/batches/generate',
           pageBuilder: (context, state) => const NoTransitionPage(
             child: AdminGenerateBatchesFlowScreen(),
@@ -251,7 +256,9 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         ),
         GoRoute(
           path: '/rider/route',
-          builder: (context, state) => const RiderRouteScreen(),
+          builder: (context, state) => RiderRouteScreen(
+            initialBatchId: state.uri.queryParameters['batchId'],
+          ),
         ),
         GoRoute(
           path: '/rider/execute/:orderId/:stopId',

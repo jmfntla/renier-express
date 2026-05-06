@@ -72,4 +72,16 @@ export class CreateBookingDto {
   @IsOptional()
   @IsString()
   itemPhotoUrl?: string;
+
+  /** Sender display name — used by admin-created bookings to record the actual customer's name */
+  @ApiPropertyOptional({ example: 'Juan dela Cruz' })
+  @IsOptional()
+  @IsString()
+  senderName?: string;
+
+  /** Sender contact — used by admin-created bookings */
+  @ApiPropertyOptional({ example: '09181234567' })
+  @IsOptional()
+  @IsString()
+  senderContact?: string;
 }

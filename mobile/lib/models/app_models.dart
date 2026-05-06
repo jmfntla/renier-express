@@ -810,6 +810,9 @@ class RouteStop {
     required this.longitude,
     this.hub,
     this.batchCode,
+    this.batchDate,
+    this.batchDistanceKm,
+    this.batchDurationHours,
   });
 
   factory RouteStop.fromJson(
@@ -817,6 +820,9 @@ class RouteStop {
     required String batchId,
     String? hub,
     String? batchCode,
+    String? batchDate,
+    double? batchDistanceKm,
+    double? batchDurationHours,
   }) {
     final isCompleted = json['isCompleted'] as bool? ?? false;
     final orderStatus = json['orderStatus'] as String? ?? '';
@@ -841,6 +847,9 @@ class RouteStop {
       longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
       hub: hub,
       batchCode: batchCode,
+      batchDate: batchDate,
+      batchDistanceKm: batchDistanceKm,
+      batchDurationHours: batchDurationHours,
     );
   }
 
@@ -860,6 +869,9 @@ class RouteStop {
   final double longitude;
   final String? hub;
   final String? batchCode;
+  final String? batchDate;
+  final double? batchDistanceKm;
+  final double? batchDurationHours;
 }
 
 class NotificationItem {
@@ -911,6 +923,34 @@ class RiderEarningsDay {
   final String date;
   final int completed;
   final int earningsPhp;
+}
+
+class RiderProfileSummary {
+  const RiderProfileSummary({
+    required this.id,
+    required this.profileId,
+    required this.coverageZone,
+    required this.isAvailable,
+    this.vehiclePlate,
+  });
+
+  factory RiderProfileSummary.fromJson(Map<String, dynamic> json) {
+    return RiderProfileSummary(
+      id: json['id'] as String? ?? '',
+      profileId: json['profileId'] as String? ?? '',
+      coverageZone: ((json['coverageZone'] as List<dynamic>?) ?? const [])
+          .map((item) => item.toString())
+          .toList(),
+      isAvailable: json['isAvailable'] as bool? ?? true,
+      vehiclePlate: json['vehiclePlate'] as String?,
+    );
+  }
+
+  final String id;
+  final String profileId;
+  final List<String> coverageZone;
+  final bool isAvailable;
+  final String? vehiclePlate;
 }
 
 class RiderEarningsSummary {
@@ -975,12 +1015,16 @@ class RiderDeliveryItem {
     required this.orderId,
     required this.stopId,
     required this.referenceCode,
+    required this.stopType,
+    required this.batchDate,
     required this.pickupAddress,
     required this.dropoffAddress,
     required this.recipientName,
     required this.status,
+    required this.isCompleted,
     required this.earningsPhp,
     this.batchId,
+    this.batchCode,
     this.completedAt,
     this.scheduledDate,
   });
@@ -990,11 +1034,15 @@ class RiderDeliveryItem {
       orderId: json['orderId'] as String? ?? '',
       stopId: json['stopId'] as String? ?? '',
       batchId: json['batchId'] as String?,
+      batchCode: json['batchCode'] as String?,
       referenceCode: json['referenceCode'] as String? ?? '',
+      stopType: json['stopType'] as String? ?? 'delivery',
+      batchDate: json['batchDate'] as String? ?? '',
       pickupAddress: json['pickupAddress'] as String? ?? '',
       dropoffAddress: json['dropoffAddress'] as String? ?? '',
       recipientName: json['recipientName'] as String? ?? '',
       status: json['status'] as String? ?? '',
+      isCompleted: json['isCompleted'] as bool? ?? false,
       completedAt: json['completedAt'] as String?,
       scheduledDate: json['scheduledDate'] as String?,
       earningsPhp: json['earningsPhp'] as int? ?? 0,
@@ -1004,11 +1052,15 @@ class RiderDeliveryItem {
   final String orderId;
   final String stopId;
   final String? batchId;
+  final String? batchCode;
   final String referenceCode;
+  final String stopType;
+  final String batchDate;
   final String pickupAddress;
   final String dropoffAddress;
   final String recipientName;
   final String status;
+  final bool isCompleted;
   final String? completedAt;
   final String? scheduledDate;
   final int earningsPhp;
@@ -1266,6 +1318,61 @@ class CreateBookingInput {
         'timeWindowPreference': timeWindowPreferenceToJson(
           timeWindowPreference,
         ),
+    };
+  }
+}
+
+/// Input for admin-created manual deliveries, bypasses member booking flow.
+class AdminCreateOrderInput {
+  const AdminCreateOrderInput({
+    required this.senderName,
+    required this.senderContact,
+    required this.pickupAddress,
+    required this.pickupLat,
+    required this.pickupLng,
+    required this.dropoffAddress,
+    required this.dropoffLat,
+    required this.dropoffLng,
+    required this.recipientName,
+    required this.recipientContact,
+    required this.preferredPickupDate,
+    required this.preferredDeliveryDate,
+    required this.itemDescription,
+    this.timeWindowPreference,
+  });
+
+  final String senderName;
+  final String senderContact;
+  final String pickupAddress;
+  final double pickupLat;
+  final double pickupLng;
+  final String dropoffAddress;
+  final double dropoffLat;
+  final double dropoffLng;
+  final String recipientName;
+  final String recipientContact;
+  final DateTime preferredPickupDate;
+  final DateTime preferredDeliveryDate;
+  final String itemDescription;
+  final TimeWindowPreference? timeWindowPreference;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'senderName': senderName,
+      'senderContact': senderContact,
+      'pickupAddress': pickupAddress,
+      'pickupLat': pickupLat,
+      'pickupLng': pickupLng,
+      'dropoffAddress': dropoffAddress,
+      'dropoffLat': dropoffLat,
+      'dropoffLng': dropoffLng,
+      'recipientName': recipientName,
+      'recipientContact': recipientContact,
+      'preferredPickupDate': preferredPickupDate.toIso8601String(),
+      'preferredDeliveryDate': preferredDeliveryDate.toIso8601String(),
+      'itemDescription': itemDescription,
+      if (timeWindowPreference != null)
+        'timeWindowPreference': timeWindowPreferenceToJson(timeWindowPreference),
     };
   }
 }

@@ -109,8 +109,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   bool get _canSubmit =>
       !_isSubmitting &&
       _photo != null &&
-      _hasSignature &&
-      _remarksController.text.trim().length >= 5;
+      _hasSignature;
 
   bool get _isTestMode => RuntimeEnv.env == 'test';
 
@@ -281,7 +280,8 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
         message: [
           if (_receivedByController.text.trim().isNotEmpty)
             'Received by: ${_receivedByController.text.trim()}',
-          'Remarks: ${_remarksController.text.trim()}',
+          if (_remarksController.text.trim().isNotEmpty)
+            'Remarks: ${_remarksController.text.trim()}',
           'This cannot be undone. The sender will be notified.',
         ].join('\n\n'),
         confirmLabel: 'Yes, Complete',
@@ -509,7 +509,6 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   }
 
   Widget _buildContent(BuildContext context, BookingDetail detail) {
-    final remarksLength = _remarksController.text.trim().length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       child: Column(
@@ -539,7 +538,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           const SizedBox(height: 16),
           _buildSignatureSection(context),
           const SizedBox(height: 16),
-          _buildDetailsSection(context, remarksLength),
+          _buildDetailsSection(context),
           const SizedBox(height: 16),
           _buildMetadataSection(context),
           const SizedBox(height: 18),
@@ -754,7 +753,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     );
   }
 
-  Widget _buildDetailsSection(BuildContext context, int remarksLength) {
+  Widget _buildDetailsSection(BuildContext context) {
     return SurfaceCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -783,12 +782,9 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               minLines: 3,
               maxLines: 4,
               maxLength: 200,
-              decoration: InputDecoration(
-                labelText: 'Rider Remarks',
+              decoration: const InputDecoration(
+                labelText: 'Rider Remarks (Optional)',
                 hintText: 'e.g., Paid - Cash, handed to security',
-                errorText: remarksLength == 0 || remarksLength >= 5
-                    ? null
-                    : 'Remarks must be at least 5 characters.',
               ),
             ),
           ),

@@ -112,7 +112,7 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 
 **Core pipeline (ships as 50% working system for Capstone 1):**
 
-1. **Membership-gated registration** — Two verification pathways. Primary: registrant uploads a valid DCPH collector ID, admin reviews and approves. Secondary: admin generates a unique, expiring invite link sent via Facebook Messenger.
+1. **Membership-gated registration** - Two verification pathways. Primary: registrant uploads a valid DCPH collector ID, admin reviews and approves. Secondary: admin generates a unique, expiring invite code when no ID photo is available.
 2. **Digitized booking lifecycle** — Members submit delivery requests through the mobile app. Each booking gets a unique delivery reference code. The default pickup date starts at tomorrow. A same-day pickup is presented only as an **intra-day insertion request**, not a guarantee, and only when the system detects at least one rider within 30 minutes of the pickup location. The nearby rider must manually approve the insertion. If no rider is within 30 minutes, if the rider declines, or if route simulation shows that the insertion would delay the remaining stops by more than 30 minutes, the request falls back to a pickup date of tomorrow or later.
 3. **Hub-catchment pre-filter** — At the admin-configurable daily cutoff (default approximately 8:00 PM), each booking is assigned to the nearest sorting hub (Bulacan or Makati) based on drop-off coordinates.
 4. **DBSCAN geographic clustering** — Orders within each hub pool are clustered into delivery batches using **location as the primary qualifier**, with **time window preferences and delivery count as secondary qualifiers**. Each batch has admin-configurable minimum and maximum order counts. Single-order batches are not permitted. Outlier orders are folded into the nearest appropriate batch or flagged for manual admin assignment. Admin can manually create, edit, split, merge, or move orders between batches.
@@ -191,7 +191,7 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 | A3 | Interconnect statements, no pure citation paragraphs | Written | Applied in revisions |
 | A4 | Trim limitations (shorter than scope) | Written + Verbal | Applied |
 | B1 | Real-time GPS tracking at Out for Delivery | Written + Verbal | Added to scope |
-| B2 | DCPH ID verification + invite link | Written + Verbal | Added to scope |
+| B2 | DCPH ID verification + invite code fallback | Written + Verbal | Added to scope |
 | B3 | Geo-location as primary batch qualifier | Written + Verbal | Added to scope |
 | B4 | E-signature at proof of delivery | Written + Verbal | Added to scope |
 | B5 | Rider earnings display | Verbal | Added to scope |
@@ -256,7 +256,7 @@ A **mobile-only** platform that replaces the chat-based workflow with a structur
 ### What to build (14 days: April 21 - May 4)
 
 **Must have:**
-1. Authentication with DCPH ID upload (B2 primary) + invite link generation (B2 secondary)
+1. Authentication with DCPH ID upload (B2 primary) + invite code fallback (B2 secondary)
 2. Admin approval queue for new members
 3. Member booking flow (pickup/drop-off, recipient, date, time window, item description)
 4. DBSCAN clustering with location-primary / time / count qualifiers (B3)

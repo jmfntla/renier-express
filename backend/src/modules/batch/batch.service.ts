@@ -246,10 +246,18 @@ export class BatchService {
         );
         const hasBatchedStop = scheduledStops.some((stop) => stop.batchId);
 
-        if (hasBatchedStop && order.currentStatus === 'confirmed') {
+        if (
+          hasBatchedStop &&
+          ['confirmed', 'arrived_at_hub'].includes(order.currentStatus)
+        ) {
           await this.transitionOrder(order.id, 'batched');
-        } else if (!hasBatchedStop && order.currentStatus === 'batched') {
-          await this.transitionOrder(order.id, 'confirmed');
+        } else if (
+          !hasBatchedStop &&
+          order.currentStatus === 'batched'
+        ) {
+          const fallbackStatus =
+            order.preferredPickupDate < date ? 'arrived_at_hub' : 'confirmed';
+          await this.transitionOrder(order.id, fallbackStatus);
         }
       }),
     );
@@ -747,6 +755,73 @@ export class BatchService {
     return result;
   }
 
+  private applyBatchConstraints(
+    plans: Array<{ hub: HubConst; plan: DraftBatchPlan }>,
+    maxBatches: number,
+    minStopsPerBatch: number,
+  ): Array<{ hub: HubConst; plan: DraftBatchPlan }> {
+    const hubs = [...new Set(plans.map((p) => p.hub))];
+
+    // Deep-copy everything upfront so mutations do not affect the originals.
+    let result = plans.map((p) => ({
+      hub: p.hub,
+      plan: { ...p.plan, stop_ids: [...p.plan.stop_ids] },
+    }));
+
+    // ── Step 1: minStopsPerBatch — applied per hub to preserve geographic coherence ──
+    if (minStopsPerBatch > 0) {
+      for (const hub of hubs) {
+        let hubPlans = result.filter((p) => p.hub === hub);
+        let changed = true;
+        while (changed) {
+          changed = false;
+          const smallIdx = hubPlans.findIndex(
+            (p) => p.plan.stop_ids.length < minStopsPerBatch,
+          );
+          if (smallIdx === -1 || hubPlans.length === 1) break;
+          const [small] = hubPlans.splice(smallIdx, 1);
+          hubPlans.sort((a, b) => a.plan.stop_ids.length - b.plan.stop_ids.length);
+          hubPlans[0].plan.stop_ids.push(...small.plan.stop_ids);
+          changed = true;
+        }
+        result = [...result.filter((p) => p.hub !== hub), ...hubPlans];
+      }
+    }
+
+    // ── Step 2: maxBatches — applied as a GLOBAL total cap ──
+    // Merges the globally smallest batch into the smallest same-hub sibling.
+    // Hub boundaries are never crossed, so the minimum achievable total equals
+    // the number of hubs that have eligible stops.
+    if (maxBatches > 0) {
+      while (result.length > maxBatches && result.length > 1) {
+        const smallestIdx = result.reduce(
+          (minIdx, p, i) =>
+            p.plan.stop_ids.length < result[minIdx].plan.stop_ids.length ? i : minIdx,
+          0,
+        );
+        const smallest = result[smallestIdx];
+
+        const sameHubCandidates = result
+          .map((p, i) => ({ p, i }))
+          .filter(({ i }) => i !== smallestIdx)
+          .filter(({ p }) => p.hub === smallest.hub);
+
+        if (sameHubCandidates.length === 0) {
+          // Cannot reduce further without crossing hub boundaries — stop here.
+          break;
+        }
+
+        // Absorb into the smallest same-hub sibling.
+        sameHubCandidates.sort((a, b) => a.p.plan.stop_ids.length - b.p.plan.stop_ids.length);
+        const targetIdx = sameHubCandidates[0].i;
+        result[targetIdx].plan.stop_ids.push(...smallest.plan.stop_ids);
+        result.splice(smallestIdx, 1);
+      }
+    }
+
+    return result;
+  }
+
   private packClustersIntoBatches(
     clusters: ClusterAssignmentCandidate[],
     riderAssignments: Map<number, string | null>,
@@ -801,7 +876,11 @@ export class BatchService {
     return batchPlans;
   }
 
-  private async runClusterAsync(stops: Stop[]): Promise<ClusterOutput> {
+  private async runClusterAsync(
+    stops: Stop[],
+    targetBatches = 0,
+    excludedAssignments: Array<{ stopId: string; lat: number; lng: number }> = [],
+  ): Promise<ClusterOutput> {
     const inputPath = join(tmpdir(), `renier-batch-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
     writeFileSync(
       inputPath,
@@ -825,6 +904,12 @@ export class BatchService {
             'max_stops_per_batch',
             25,
           ),
+          target_batches: targetBatches,
+          excluded_centroids: excludedAssignments.map((e) => ({
+            stop_id: e.stopId,
+            lat: e.lat,
+            lng: e.lng,
+          })),
         },
       }),
     );
@@ -866,7 +951,10 @@ export class BatchService {
 
     const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
     const stopById = new Map(allStops.map((s) => [s.id, s]));
-    const availableRiders = allRiderProfiles.filter((r) => r.isAvailable);
+    const availableRiders =
+      dto.availableRiderIds && dto.availableRiderIds.length > 0
+        ? allRiderProfiles.filter((r) => dto.availableRiderIds!.includes(r.id))
+        : allRiderProfiles.filter((r) => r.isAvailable);
 
     const eligibleStops = allStops.filter(
       (stop) =>
@@ -905,11 +993,13 @@ export class BatchService {
 
     // Phase 1: Run clustering for all hubs concurrently — Python processes run in parallel
     const clusterOutputs = await Promise.all(
-      hubsWithStops.map(({ stops }) => this.runClusterAsync(stops)),
+      hubsWithStops.map(({ stops }) =>
+        this.runClusterAsync(stops, dto.targetBatchesPerHub ?? 0, dto.excludedAssignments ?? []),
+      ),
     );
 
     // Phase 2: Process hub results sequentially to maintain correct cross-hub rider load tracking
-    const allBatchPlans: Array<{ hub: HubConst; plan: DraftBatchPlan }> = [];
+    let allBatchPlans: Array<{ hub: HubConst; plan: DraftBatchPlan }> = [];
 
     for (let i = 0; i < hubsWithStops.length; i++) {
       const { hub, stops: hubStops } = hubsWithStops[i];
@@ -965,6 +1055,15 @@ export class BatchService {
           );
         }
       }
+    }
+
+    // Phase 2b: Apply admin constraints (maxBatches / minStopsPerBatch) per hub
+    if (dto.maxBatches || dto.minStopsPerBatch) {
+      allBatchPlans = this.applyBatchConstraints(
+        allBatchPlans,
+        dto.maxBatches ?? 0,
+        dto.minStopsPerBatch ?? 0,
+      );
     }
 
     // Phase 3: Create all batches and assign stops in parallel — avoids N serial DB round-trips
@@ -1176,7 +1275,13 @@ export class BatchService {
       const stops = allStops.filter((stop) => stop.batchId === batch.id);
       for (const stop of stops) {
         const order = await this.orders.getById(stop.orderId);
-        if (order && order.currentStatus === 'batched') {
+        if (
+          order &&
+          ['batched', 'arrived_at_hub'].includes(order.currentStatus)
+        ) {
+          if (order.currentStatus === 'arrived_at_hub') {
+            await this.transitionOrder(order.id, 'batched');
+          }
           await this.transitionOrder(order.id, 'assigned');
         }
       }

@@ -8,8 +8,8 @@
  * What this creates:
  *   - 6 canonical riders (*@renierexpress.local / rider123)
  *   - 4 members (member@, member.bulk@, member.west@, member.collector@renierexpress.local / member123)
- *   - 72 confirmed orders across 6 rider territories with a realistic date mix
- *   - 96 current-day stops total, which yields at least 15 generated stops per rider
+ *   - 141 confirmed orders across 6 rider territories with a realistic date mix
+ *   - 148 current-day stops total, which yields at least 15 generated stops per rider
  *   - Writes DEV_DATE_OVERRIDE=<date> to .env.sandbox (see instructions below)
  *
  * To reseed cleanly: just re-run the script. All RE-SANDBOX- prefixed data is
@@ -37,6 +37,21 @@ type UserRole = 'admin' | 'member' | 'rider';
 type RegistrationStatus = 'pending' | 'approved' | 'rejected';
 type HubId = 'bulacan' | 'makati';
 type TimeWindow = 'morning' | 'afternoon' | 'evening';
+type SeedLifecycle =
+  | 'carry_over'
+  | 'same_day'
+  | 'next_day_delivery'
+  | 'future'
+  | 'delivered_history';
+type OrderStatus =
+  | 'confirmed'
+  | 'batched'
+  | 'assigned'
+  | 'picked_up'
+  | 'in_transit'
+  | 'arrived_at_hub'
+  | 'out_for_delivery'
+  | 'delivered';
 
 interface SeedUser {
   email: string;
@@ -69,6 +84,8 @@ interface OrderRow {
 
 interface SandboxOrder {
   referenceCode: string;
+  lifecycle: SeedLifecycle;
+  areaCode: string;
   senderEmail: string;
   recipientName: string;
   recipientContact: string;
@@ -277,6 +294,17 @@ const seedUsers: SeedUser[] = [
   },
 ];
 
+// Maps each seed area code to the rider whose route covers it.
+// Used when building past batches so pickup history is attributed correctly.
+const AREA_RIDER_EMAIL: Record<string, string> = {
+  BUL: 'rider.north-luzon@renierexpress.local',
+  NMET: 'rider.north@renierexpress.local',
+  CEN: 'rider@renierexpress.local',
+  MKT: 'rider.makati@renierexpress.local',
+  SLAG: 'rider.south@renierexpress.local',
+  CVT: 'rider.cavite@renierexpress.local',
+};
+
 // ─── Coordinate helpers ──────────────────────────────────────────────────────
 
 function jitter(base: number, seed: number, spread: number) {
@@ -290,9 +318,23 @@ function addDays(dateKey: string, offsetDays: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+function orderLocalTimestamp(
+  dateKey: string,
+  hour: number,
+  minute = 0,
+  second = 0,
+): string {
+  const date = new Date(`${dateKey}T00:00:00.000Z`);
+  const totalMinutes = hour * 60 + minute - 8 * 60;
+  date.setUTCMinutes(totalMinutes, second, 0);
+  return date.toISOString();
+}
+
 function buildOrders(sandboxDate: string): SandboxOrder[] {
   const yesterday = addDays(sandboxDate, -1);
   const tomorrow = addDays(sandboxDate, 1);
+  const twoDaysAgo = addDays(sandboxDate, -2);
+  const dayAfterTomorrow = addDays(sandboxDate, 2);
   const senders = [
     'member@renierexpress.local',
     'member.bulk@renierexpress.local',
@@ -304,24 +346,63 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
 
   const orders: SandboxOrder[] = [];
   let seq = 1;
-
-  const serviceMix = [
+  const scenarioMix: Array<{
+    lifecycle: SeedLifecycle;
+    count: number;
+    pickupDate: string;
+    deliveryDate: string;
+    itemLabel: string;
+  }> = [
     {
+      lifecycle: 'carry_over',
+      count: 5,
       pickupDate: yesterday,
       deliveryDate: sandboxDate,
       itemLabel: 'carry-over delivery',
     },
     {
-      pickupDate: sandboxDate,
-      deliveryDate: tomorrow,
-      itemLabel: 'today pickup for tomorrow delivery',
-    },
-    {
+      lifecycle: 'same_day',
+      count: 5,
       pickupDate: sandboxDate,
       deliveryDate: sandboxDate,
-      itemLabel: 'same-day test route',
+      itemLabel: 'same-day route',
     },
-  ] as const;
+    {
+      lifecycle: 'next_day_delivery',
+      count: 5,
+      pickupDate: sandboxDate,
+      deliveryDate: tomorrow,
+      itemLabel: 'today pickup for next-day delivery',
+    },
+    {
+      lifecycle: 'future',
+      count: 2,
+      pickupDate: tomorrow,
+      deliveryDate: dayAfterTomorrow,
+      itemLabel: 'future scheduled parcel',
+    },
+    {
+      lifecycle: 'delivered_history',
+      count: 3,
+      pickupDate: twoDaysAgo,
+      deliveryDate: yesterday,
+      itemLabel: 'completed historical parcel',
+    },
+  ];
+  const areaScenarioBoosts: Partial<
+    Record<string, Partial<Record<SeedLifecycle, number>>>
+  > = {
+    CEN: {
+      carry_over: 5,
+      same_day: 5,
+      next_day_delivery: 5,
+    },
+    NMET: {
+      carry_over: 2,
+      same_day: 2,
+      next_day_delivery: 2,
+    },
+  };
 
   const areas: SeedArea[] = [
     {
@@ -371,20 +452,20 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
       label: 'Central East Metro',
       hub: 'makati',
       pickups: [
-        { address: 'The Podium, Mandaluyong', lat: 14.5856, lng: 121.0598 },
         { address: 'Greenhills Shopping Center, San Juan', lat: 14.6045, lng: 121.0483 },
-        { address: 'Arcovia City, Pasig', lat: 14.5752, lng: 121.0866 },
-        { address: 'Riverbanks Center, Marikina', lat: 14.6346, lng: 121.1028 },
-        { address: 'Robinsons Cainta, Rizal', lat: 14.5866, lng: 121.1222 },
-        { address: 'SM City East Ortigas, Pasig', lat: 14.6043, lng: 121.1001 },
+        { address: 'Araneta City, Quezon City', lat: 14.6197, lng: 121.0538 },
+        { address: 'Eastwood City, Quezon City', lat: 14.6099, lng: 121.0794 },
+        { address: 'Bridgetowne, Quezon City', lat: 14.5921, lng: 121.0804 },
+        { address: 'SM City Marikina, Marikina', lat: 14.6352, lng: 121.1006 },
+        { address: 'Sta. Lucia East Grand Mall, Cainta', lat: 14.6181, lng: 121.1032 },
       ],
       dropoffs: [
+        { address: 'Ortigas Center, Pasig', lat: 14.5876, lng: 121.0613 },
+        { address: 'Robinsons Galleria, Quezon City', lat: 14.5897, lng: 121.0604 },
+        { address: 'Cubao Expo, Quezon City', lat: 14.6208, lng: 121.0519 },
         { address: 'Tiendesitas, Pasig', lat: 14.5808, lng: 121.0786 },
-        { address: 'Kapitolyo, Pasig', lat: 14.5709, lng: 121.0588 },
-        { address: 'Lourdes, Mandaluyong', lat: 14.5825, lng: 121.0426 },
-        { address: 'Sta. Lucia East Grand Mall, Cainta', lat: 14.6181, lng: 121.1032 },
-        { address: 'SM City Marikina, Marikina', lat: 14.6352, lng: 121.1006 },
-        { address: 'Antipolo Cathedral, Antipolo', lat: 14.6258, lng: 121.1764 },
+        { address: 'Santolan Town Plaza, Pasig', lat: 14.6102, lng: 121.0836 },
+        { address: 'Marikina Sports Center, Marikina', lat: 14.6367, lng: 121.1009 },
       ],
     },
     {
@@ -457,13 +538,16 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
     pickup: SeedPoint,
     dropoff: SeedPoint,
     slot: number,
+    lifecycle: SeedLifecycle,
     pickupDate: string,
     deliveryDate: string,
     itemLabel: string,
   ) => {
-    const spread = 0.0024 + (slot % 3) * 0.00035;
+    const spread = 0.0014 + (slot % 5) * 0.00045;
     orders.push({
       referenceCode: `RE-SANDBOX-${tag}-${String(seq).padStart(3, '0')}`,
+      lifecycle,
+      areaCode: area.code,
       senderEmail: senders[slot % senders.length],
       recipientName: `Sandbox Recipient ${seq}`,
       recipientContact: `0917${String(4300000 + seq).padStart(7, '0')}`,
@@ -484,28 +568,37 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
 
   let slot = 0;
   for (const area of areas) {
-    for (let i = 0; i < 12; i++) {
-      const mix = serviceMix[i % serviceMix.length];
-      const pickup = area.pickups[i % area.pickups.length];
-      const dropoff = area.dropoffs[(i + 3) % area.dropoffs.length];
-      push(
-        area,
-        pickup,
-        dropoff,
-        slot,
-        mix.pickupDate,
-        mix.deliveryDate,
-        mix.itemLabel,
-      );
-      slot++;
+    let scenarioIndex = 0;
+    for (const scenario of scenarioMix) {
+      const extraCount =
+        areaScenarioBoosts[area.code]?.[scenario.lifecycle] ?? 0;
+      for (let i = 0; i < scenario.count + extraCount; i++) {
+        const pickup =
+          area.pickups[
+            (i * 2 + scenarioIndex + slot) % area.pickups.length
+          ];
+        const dropoff =
+          area.dropoffs[
+            (i * 3 + scenarioIndex * 2 + slot + 1) % area.dropoffs.length
+          ];
+        push(
+          area,
+          pickup,
+          dropoff,
+          slot,
+          scenario.lifecycle,
+          scenario.pickupDate,
+          scenario.deliveryDate,
+          scenario.itemLabel,
+        );
+        slot++;
+      }
+      scenarioIndex++;
     }
   }
 
   return orders;
 }
-
-  // ── Noise: scattered stops that won't form a cluster ──────────────────────
-  // Each is >10km from the nearest cluster center → noise in DBSCAN output
 
 // ─── DB helpers ──────────────────────────────────────────────────────────────
 
@@ -800,7 +893,7 @@ async function seedOrderHistory(
     to_status: 'confirmed',
     changed_by: profilesByEmail.get(order.senderEmail)!.id,
     remarks: 'Sandbox booking confirmed',
-    created_at: new Date(`${order.pickupDate}T07:00:00.000Z`).toISOString(),
+    created_at: orderLocalTimestamp(order.pickupDate, 8, 15),
   }));
 
   const { error } = await client.from('order_status_history').insert(rows);
@@ -815,7 +908,416 @@ async function must<T>(
   if (error) throw error;
 }
 
+// ─── Past-batch seeding ──────────────────────────────────────────────────────
+//
+// For carry-over orders (pickupDate = yesterday, deliveryDate = today) the
+// pickup already happened.  We seed:
+//   • One confirmed batch per area for yesterday, assigned to the area rider.
+//   • Pickup stops marked is_completed = true with a realistic completed_at.
+//   • Status history: confirmed → batched → assigned → picked_up →
+//                     in_transit → arrived_at_hub
+// The delivery stops remain unassigned so the admin can generate today's batch.
+
+async function seedPastBatches(
+  client: SupabaseClient,
+  sandboxDate: string,
+  orders: SandboxOrder[],
+  ordersByRef: Map<string, OrderRow>,
+  profilesByEmail: Map<string, ProfileRow>,
+  riderProfilesByEmail: Map<string, RiderProfileRow>,
+) {
+  const yesterday = addDays(sandboxDate, -1);
+  const carryOverOrders = orders.filter((o) => o.pickupDate === yesterday);
+  if (carryOverOrders.length === 0) return;
+
+  // Group carry-over orders by area code
+  const byArea = new Map<string, SandboxOrder[]>();
+  for (const order of carryOverOrders) {
+    const bucket = byArea.get(order.areaCode) ?? [];
+    bucket.push(order);
+    byArea.set(order.areaCode, bucket);
+  }
+
+  // Fetch the pickup stop IDs for all carry-over orders in one query
+  const carryOverOrderIds = carryOverOrders.map((o) => ordersByRef.get(o.referenceCode)!.id);
+  const { data: stopRows, error: stopFetchErr } = await client
+    .from('stops')
+    .select('id, order_id')
+    .in('order_id', carryOverOrderIds)
+    .eq('type', 'pickup')
+    .returns<Array<{ id: string; order_id: string }>>();
+  if (stopFetchErr) throw stopFetchErr;
+
+  const pickupStopIdByOrderId = new Map<string, string>();
+  for (const row of stopRows ?? []) pickupStopIdByOrderId.set(row.order_id, row.id);
+
+  const adminProfile = profilesByEmail.get('admin@renierexpress.local')!;
+  let clusterLabelBase = 820; // 820-825 — within the 800-899 sandbox cleanup range
+
+  for (const [areaCode, areaOrders] of byArea.entries()) {
+    const riderEmail = AREA_RIDER_EMAIL[areaCode];
+    const riderProfile = riderProfilesByEmail.get(riderEmail);
+    const riderProfileRow = profilesByEmail.get(riderEmail);
+    if (!riderProfile || !riderProfileRow) continue;
+
+    const hub = areaOrders[0].assignedHub;
+    const pickupStopIds = areaOrders
+      .map((o) => pickupStopIdByOrderId.get(ordersByRef.get(o.referenceCode)!.id))
+      .filter((id): id is string => id !== undefined);
+
+    // ── Create the past batch ──────────────────────────────────────────────
+    const { data: batch, error: batchErr } = await client
+      .from('batches')
+      .insert({
+        batch_date: yesterday,
+        assigned_hub: hub,
+        assigned_rider_id: riderProfile.id,
+        cluster_label: clusterLabelBase++,
+        is_manually_created: false,
+        is_confirmed: true,
+        is_route_optimized: false,
+        stop_count: pickupStopIds.length,
+      })
+      .select('id')
+      .single<{ id: string }>();
+    if (batchErr || !batch) throw batchErr ?? new Error(`Failed to create past batch for ${areaCode}`);
+
+    // ── Mark pickup stops as completed ────────────────────────────────────
+    const completedAt = `${yesterday}T14:00:00.000Z`; // ~10 PM PHT, realistic end-of-morning-route
+    await must(
+      client
+        .from('stops')
+        .update({ batch_id: batch.id, is_completed: true, completed_at: completedAt })
+        .in('id', pickupStopIds),
+    );
+
+    // ── Status history and order current_status ───────────────────────────
+    const batchedAt    = `${yesterday}T07:30:00.000Z`;
+    const assignedAt   = `${yesterday}T08:00:00.000Z`;
+    const hubArrivalAt = `${yesterday}T15:00:00.000Z`;
+
+    for (let i = 0; i < areaOrders.length; i++) {
+      const order = areaOrders[i];
+      const orderId = ordersByRef.get(order.referenceCode)!.id;
+      const pickupOffsetMs = i * 15 * 60_000;
+      const pickedUpAt  = new Date(new Date(`${yesterday}T09:00:00.000Z`).getTime() + pickupOffsetMs).toISOString();
+      const inTransitAt = new Date(new Date(`${yesterday}T09:05:00.000Z`).getTime() + pickupOffsetMs).toISOString();
+
+      const historyRows: Array<{
+        order_id: string;
+        from_status: OrderStatus;
+        to_status: OrderStatus;
+        changed_by: string;
+        remarks: string;
+        created_at: string;
+      }> = [
+        { order_id: orderId, from_status: 'confirmed',   to_status: 'batched',        changed_by: adminProfile.id,     remarks: 'Batch created for area pickup',      created_at: batchedAt },
+        { order_id: orderId, from_status: 'batched',     to_status: 'assigned',        changed_by: adminProfile.id,     remarks: 'Batch confirmed, rider assigned',    created_at: assignedAt },
+        { order_id: orderId, from_status: 'assigned',    to_status: 'picked_up',       changed_by: riderProfileRow.id,  remarks: 'Pickup completed by rider',          created_at: pickedUpAt },
+        { order_id: orderId, from_status: 'picked_up',   to_status: 'in_transit',      changed_by: riderProfileRow.id,  remarks: 'Package in transit to sorting hub', created_at: inTransitAt },
+        { order_id: orderId, from_status: 'in_transit',  to_status: 'arrived_at_hub',  changed_by: riderProfileRow.id,  remarks: 'Package arrived at sorting hub',     created_at: hubArrivalAt },
+      ];
+
+      await must(client.from('order_status_history').insert(historyRows));
+      await must(
+        client.from('orders').update({ current_status: 'arrived_at_hub' }).eq('id', orderId),
+      );
+    }
+
+    console.log(
+      `[past_batch] ${areaCode} (${yesterday}): batch ${batch.id.slice(0, 8)}… — ${pickupStopIds.length} pickups completed, orders → arrived_at_hub`,
+    );
+  }
+}
+
 // ─── Main ────────────────────────────────────────────────────────────────────
+
+async function seedHistoricalSandboxBatches(
+  client: SupabaseClient,
+  orders: SandboxOrder[],
+  ordersByRef: Map<string, OrderRow>,
+  profilesByEmail: Map<string, ProfileRow>,
+  riderProfilesByEmail: Map<string, RiderProfileRow>,
+) {
+  const adminProfile = profilesByEmail.get('admin@renierexpress.local')!;
+  let clusterLabelBase = 860;
+  const allSeedOrderIds = orders.map(
+    (order) => ordersByRef.get(order.referenceCode)!.id,
+  );
+  const { data: stopRows, error: stopFetchErr } = await client
+    .from('stops')
+    .select('id, order_id, type')
+    .in('order_id', allSeedOrderIds)
+    .returns<Array<{ id: string; order_id: string; type: 'pickup' | 'delivery' }>>();
+  if (stopFetchErr) {
+    throw stopFetchErr;
+  }
+
+  const pickupStopIdByOrderId = new Map<string, string>();
+  const deliveryStopIdByOrderId = new Map<string, string>();
+  for (const row of stopRows ?? []) {
+    if (row.type === 'pickup') {
+      pickupStopIdByOrderId.set(row.order_id, row.id);
+    } else {
+      deliveryStopIdByOrderId.set(row.order_id, row.id);
+    }
+  }
+
+  const createConfirmedBatch = async (
+    batchDate: string,
+    hub: HubId,
+    riderId: string,
+    stopCount: number,
+  ) => {
+    const { data: batch, error } = await client
+      .from('batches')
+      .insert({
+        batch_date: batchDate,
+        assigned_hub: hub,
+        assigned_rider_id: riderId,
+        cluster_label: clusterLabelBase++,
+        is_manually_created: false,
+        is_confirmed: true,
+        is_route_optimized: false,
+        stop_count: stopCount,
+      })
+      .select('id')
+      .single<{ id: string }>();
+    if (error || !batch) {
+      throw error ?? new Error(`Failed to create historical batch for ${batchDate}`);
+    }
+    return batch;
+  };
+
+  const groupedBy = (
+    lifecycle: SeedLifecycle,
+    dateField: 'pickupDate' | 'deliveryDate',
+  ) => {
+    const grouped = new Map<string, SandboxOrder[]>();
+    for (const order of orders.filter((entry) => entry.lifecycle === lifecycle)) {
+      const key = `${order.areaCode}:${order[dateField]}`;
+      const bucket = grouped.get(key) ?? [];
+      bucket.push(order);
+      grouped.set(key, bucket);
+    }
+    return grouped;
+  };
+
+  const seedPickupBatch = async (
+    lifecycle: SeedLifecycle,
+    pickupAtHour: number,
+    pickupMinuteStep: number,
+    hubHour: number,
+    hubMinuteStep: number,
+  ) => {
+    for (const [groupKey, areaOrders] of groupedBy(
+      lifecycle,
+      'pickupDate',
+    ).entries()) {
+      const [areaCode, batchDate] = groupKey.split(':');
+      const riderEmail = AREA_RIDER_EMAIL[areaCode];
+      const riderProfile = riderProfilesByEmail.get(riderEmail);
+      const riderUser = profilesByEmail.get(riderEmail);
+      if (!riderProfile || !riderUser) {
+        continue;
+      }
+
+      const pickupStopIds = areaOrders
+        .map((order) =>
+          pickupStopIdByOrderId.get(ordersByRef.get(order.referenceCode)!.id),
+        )
+        .filter((stopId): stopId is string => stopId != null);
+      const batch = await createConfirmedBatch(
+        batchDate,
+        areaOrders[0].assignedHub,
+        riderProfile.id,
+        pickupStopIds.length,
+      );
+
+      for (let index = 0; index < areaOrders.length; index++) {
+        const order = areaOrders[index];
+        const orderId = ordersByRef.get(order.referenceCode)!.id;
+        const pickupStopId = pickupStopIdByOrderId.get(orderId);
+        if (!pickupStopId) {
+          continue;
+        }
+
+        const pickedUpAt = orderLocalTimestamp(
+          batchDate,
+          pickupAtHour,
+          index * pickupMinuteStep,
+        );
+        const inTransitAt = orderLocalTimestamp(
+          batchDate,
+          pickupAtHour,
+          index * pickupMinuteStep + 5,
+        );
+        const arrivedAtHubAt = orderLocalTimestamp(
+          batchDate,
+          hubHour,
+          index * hubMinuteStep,
+        );
+
+        await must(
+          client
+            .from('stops')
+            .update({
+              batch_id: batch.id,
+              is_completed: true,
+              completed_at: pickedUpAt,
+            })
+            .eq('id', pickupStopId),
+        );
+        await must(
+          client.from('order_status_history').insert([
+            {
+              order_id: orderId,
+              from_status: 'confirmed',
+              to_status: 'batched',
+              changed_by: adminProfile.id,
+              remarks: 'Historical pickup batch created',
+              created_at: orderLocalTimestamp(batchDate, 8, 30),
+            },
+            {
+              order_id: orderId,
+              from_status: 'batched',
+              to_status: 'assigned',
+              changed_by: adminProfile.id,
+              remarks: 'Historical pickup rider assigned',
+              created_at: orderLocalTimestamp(batchDate, 8, 45),
+            },
+            {
+              order_id: orderId,
+              from_status: 'assigned',
+              to_status: 'picked_up',
+              changed_by: riderUser.id,
+              remarks: 'Historical pickup completed',
+              created_at: pickedUpAt,
+            },
+            {
+              order_id: orderId,
+              from_status: 'picked_up',
+              to_status: 'in_transit',
+              changed_by: riderUser.id,
+              remarks: 'Historical transfer to hub',
+              created_at: inTransitAt,
+            },
+            {
+              order_id: orderId,
+              from_status: 'in_transit',
+              to_status: 'arrived_at_hub',
+              changed_by: riderUser.id,
+              remarks: 'Historical hub arrival',
+              created_at: arrivedAtHubAt,
+            },
+          ]),
+        );
+        await must(
+          client
+            .from('orders')
+            .update({ current_status: 'arrived_at_hub' })
+            .eq('id', orderId),
+        );
+      }
+    }
+  };
+
+  const seedDeliveryBatch = async (lifecycle: SeedLifecycle) => {
+    for (const [groupKey, areaOrders] of groupedBy(
+      lifecycle,
+      'deliveryDate',
+    ).entries()) {
+      const [areaCode, batchDate] = groupKey.split(':');
+      const riderEmail = AREA_RIDER_EMAIL[areaCode];
+      const riderProfile = riderProfilesByEmail.get(riderEmail);
+      const riderUser = profilesByEmail.get(riderEmail);
+      if (!riderProfile || !riderUser) {
+        continue;
+      }
+
+      const deliveryStopIds = areaOrders
+        .map((order) =>
+          deliveryStopIdByOrderId.get(ordersByRef.get(order.referenceCode)!.id),
+        )
+        .filter((stopId): stopId is string => stopId != null);
+      const batch = await createConfirmedBatch(
+        batchDate,
+        areaOrders[0].assignedHub,
+        riderProfile.id,
+        deliveryStopIds.length,
+      );
+
+      for (let index = 0; index < areaOrders.length; index++) {
+        const order = areaOrders[index];
+        const orderId = ordersByRef.get(order.referenceCode)!.id;
+        const deliveryStopId = deliveryStopIdByOrderId.get(orderId);
+        if (!deliveryStopId) {
+          continue;
+        }
+
+        const ofdAt = orderLocalTimestamp(batchDate, 10, index * 8);
+        const deliveredAt = orderLocalTimestamp(batchDate, 11, index * 8 + 18);
+
+        await must(
+          client
+            .from('stops')
+            .update({
+              batch_id: batch.id,
+              is_completed: true,
+              completed_at: deliveredAt,
+            })
+            .eq('id', deliveryStopId),
+        );
+        await must(
+          client.from('order_status_history').insert([
+            {
+              order_id: orderId,
+              from_status: 'arrived_at_hub',
+              to_status: 'batched',
+              changed_by: adminProfile.id,
+              remarks: 'Historical delivery batch created',
+              created_at: orderLocalTimestamp(batchDate, 8, 20),
+            },
+            {
+              order_id: orderId,
+              from_status: 'batched',
+              to_status: 'assigned',
+              changed_by: adminProfile.id,
+              remarks: 'Historical delivery rider assigned',
+              created_at: orderLocalTimestamp(batchDate, 8, 35),
+            },
+            {
+              order_id: orderId,
+              from_status: 'assigned',
+              to_status: 'out_for_delivery',
+              changed_by: riderUser.id,
+              remarks: 'Historical route dispatch',
+              created_at: ofdAt,
+            },
+            {
+              order_id: orderId,
+              from_status: 'out_for_delivery',
+              to_status: 'delivered',
+              changed_by: riderUser.id,
+              remarks: 'Historical delivery completed',
+              created_at: deliveredAt,
+            },
+          ]),
+        );
+        await must(
+          client
+            .from('orders')
+            .update({ current_status: 'delivered' })
+            .eq('id', orderId),
+        );
+      }
+    }
+  };
+
+  await seedPickupBatch('carry_over', 9, 7, 13, 4);
+  await seedPickupBatch('delivered_history', 9, 9, 13, 6);
+  await seedDeliveryBatch('delivered_history');
+}
 
 function parseArgs(): { sandboxDate: string; cleanOnly: boolean } {
   const cleanOnly = process.argv.includes('--clean-only');
@@ -852,11 +1354,13 @@ async function main() {
   await deletePreviousSandboxData(client);
 
   const profilesByEmail = new Map<string, ProfileRow>();
+  const riderProfilesByEmail = new Map<string, RiderProfileRow>();
   for (const seed of seedUsers) {
     const profile = await ensureUserProfile(client, seed);
     profilesByEmail.set(seed.email, profile);
     if (seed.role === 'rider') {
-      await ensureRiderProfile(client, profile.id, seed);
+      const riderProfile = await ensureRiderProfile(client, profile.id, seed);
+      riderProfilesByEmail.set(seed.email, riderProfile);
     }
   }
 
@@ -864,6 +1368,13 @@ async function main() {
   const ordersByRef = await seedOrders(client, orders, profilesByEmail);
   await seedStops(client, orders, ordersByRef, profilesByEmail);
   await seedOrderHistory(client, orders, ordersByRef, profilesByEmail);
+  await seedHistoricalSandboxBatches(
+    client,
+    orders,
+    ordersByRef,
+    profilesByEmail,
+    riderProfilesByEmail,
+  );
 
   // Write a .env.sandbox hint file with the date override pre-filled
   const envSandboxPath = join(__dirname, '..', '.env.sandbox');
@@ -875,7 +1386,7 @@ async function main() {
   const makatiCount = orders.filter((o) => o.assignedHub === 'makati').length;
   const bulacanCount = orders.filter((o) => o.assignedHub === 'bulacan').length;
   const sameDayOrders = orders.filter(
-    (order) => order.pickupDate === sandboxDate && order.deliveryDate === sandboxDate,
+    (order) => order.lifecycle === 'same_day',
   ).length;
   const mixedDateOrders = orders.filter(
     (order) => order.pickupDate !== order.deliveryDate,
@@ -888,11 +1399,22 @@ async function main() {
     0,
   );
 
+  const carryOverCount = orders.filter(
+    (order) => order.lifecycle === 'carry_over',
+  ).length;
+  const futureCount = orders.filter((order) => order.lifecycle === 'future').length;
+  const deliveredHistoryCount = orders.filter(
+    (order) => order.lifecycle === 'delivered_history',
+  ).length;
+
   console.log('\n─────────────────────────────────────────────────────────────');
-  console.log(`  Orders: ${orders.length} confirmed  (Makati hub: ${makatiCount}, Bulacan hub: ${bulacanCount})`);
   console.log('Sandbox seeded successfully.');
+  console.log(`  Orders: ${orders.length} confirmed  (Makati hub: ${makatiCount}, Bulacan hub: ${bulacanCount})`);
   console.log(`  Date mix: ${sameDayOrders} same-day + ${mixedDateOrders} multi-day orders`);
   console.log(`  Current-day stop pool: ${currentDayStops} stops across 6 rider territories`);
+  console.log(`  Carry-over orders: ${carryOverCount} awaiting today's delivery batch`);
+  console.log(`  Historical delivered orders: ${deliveredHistoryCount} already completed in past batches`);
+  console.log(`  Future orders: ${futureCount} not part of today's batch pool`);
   console.log('');
   console.log('Logins:');
   console.log('  admin@renierexpress.local        / admin123');

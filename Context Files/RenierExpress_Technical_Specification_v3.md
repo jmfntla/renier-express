@@ -792,24 +792,25 @@ src/
 
 | Method | Path | Auth | Role | Description |
 |--------|------|------|------|-------------|
-| POST | /auth/register | None | None | Register a new user. Creates Supabase Auth user + profiles row with `pending` status. Accepts optional DCPH ID photo upload. |
-| POST | /auth/register/invite/:token | None | None | Register via invite link. Validates token, creates user, auto-approves. |
+| POST | /auth/register | None | None | Register a new user. Creates Supabase Auth user + profiles row with `pending` status. Requires either a DCPH ID photo upload or a valid invite code. |
+| POST | /auth/register/invite/:token | None | None | Legacy alias for invite-code registration. Validates token, creates user, auto-approves. |
 | POST | /auth/login | None | None | Login with email/password. Returns Supabase JWT. |
 | POST | /auth/refresh | Bearer | Any | Refresh the Supabase JWT. |
 | POST | /auth/logout | Bearer | Any | Invalidate the current session. |
 
 **Registration flow detail:**
-1. Client sends: `{ email, password, full_name, contact_number, dcph_id_photo? }`.
+1. Client sends: `{ email, password, full_name, contact_number, dcph_id_photo_path? , invite_code? }`.
 2. Backend calls `supabase.auth.signUp({ email, password })` to create the auth user.
-3. Backend inserts a `profiles` row with `registration_status = 'pending'` and `role = 'member'`.
-4. If a DCPH ID photo is provided, upload it to Supabase Storage and store the object path in `dcph_id_photo_path`. Generate a signed URL only when the image needs to be viewed by an authorized user.
-5. Backend sends an FCM notification to the Admin: "New registration pending: [full_name]".
-6. The user cannot use the app until the Admin approves their registration.
+3. If the user does not provide a DCPH ID photo, they must provide a valid invite code instead.
+4. Backend inserts a `profiles` row with `registration_status = 'pending'` and `role = 'member'` unless a valid invite code is used.
+5. If a DCPH ID photo is provided, upload it to Supabase Storage and store the object path in `dcph_id_photo_path`. Generate a signed URL only when the image needs to be viewed by an authorized user.
+6. Backend sends an FCM notification to the Admin: "New registration pending: [full_name]" for photo-based pending registrations.
+7. The user cannot use the app until the Admin approves their registration unless a valid invite code fast-tracks the account.
 
-**Invite link registration flow:**
-1. Admin generates an invite link via `POST /admin/invites`. This creates a row in `invite_links` with a unique token and expiration (e.g., 72 hours).
-2. Admin sends the link to the person via Facebook Messenger (outside the system).
-3. The person opens the link, which deep-links into the app's registration screen pre-filled with the invite token.
+**Invite code registration flow:**
+1. Admin generates an invite code via `POST /admin/invite-codes`. This creates a row in `invite_links` with a unique token and expiration.
+2. Admin sends the code to the person manually.
+3. The person enters the code in the registration screen if they do not have a DCPH ID photo available.
 4. Registration proceeds as above, but `registration_status` is set to `'approved'` immediately. The `invite_links.used_by` and `used_at` fields are updated.
 
 #### 4.2.2 BookingModule
@@ -1812,7 +1813,7 @@ else → MemberHomeScreen  // role == 'member'
 4. Payment status: Toggle between "Paid" and "Unpaid" (refers to the 100 PHP shipping fee).
 5. Submit button: Uploads photo and signature to Supabase Storage, creates `proof_of_delivery` row with storage object paths, and transitions order status to `delivered`.
 
-**Validation:** All four components (photo, signature, remarks, payment status) are required. The submit button is disabled until all are provided.
+**Validation:** Photo, signature, and payment status are required. Remarks are optional. The submit button is disabled until the required inputs are provided.
 
 #### 5.3.4 Batch Overview Screen (Admin)
 

@@ -51,6 +51,13 @@ export class BookingController {
     return this.bookingService.listAllBookings();
   }
 
+  @Post('admin/bookings')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Manually create a booking on behalf of a customer (admin)' })
+  createAdminBooking(@Req() request: { user: Profile }, @Body() dto: CreateBookingDto) {
+    return this.bookingService.createAdminBooking(request.user, dto);
+  }
+
   @Patch('bookings/:id/cancel')
   @Roles('member', 'admin')
   @ApiOperation({ summary: 'Cancel a booking' })

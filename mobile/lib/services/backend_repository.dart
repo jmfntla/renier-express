@@ -340,18 +340,61 @@ class BackendRepository {
   Future<BatchGenerationResult> generateBatches(
     String accessToken, {
     required DateTime date,
+    int? maxBatches,
+    int? minStopsPerBatch,
+    int? targetBatchesPerHub,
+    List<({String stopId, double lat, double lng})>? excludedAssignments,
+    List<String>? availableRiderIds,
   }) async {
     final response =
         await _apiClient.post(
               '/admin/batches/generate',
               accessToken: accessToken,
-              data: {'date': date.toIso8601String()},
+              data: {
+                'date': date.toIso8601String(),
+                if (maxBatches != null && maxBatches > 0)
+                  'maxBatches': maxBatches,
+                if (minStopsPerBatch != null && minStopsPerBatch > 0)
+                  'minStopsPerBatch': minStopsPerBatch,
+                if (targetBatchesPerHub != null && targetBatchesPerHub > 0)
+                  'targetBatchesPerHub': targetBatchesPerHub,
+                if (excludedAssignments != null && excludedAssignments.isNotEmpty)
+                  'excludedAssignments': excludedAssignments
+                      .map(
+                        (e) => {
+                          'stopId': e.stopId,
+                          'lat': e.lat,
+                          'lng': e.lng,
+                        },
+                      )
+                      .toList(),
+                if (availableRiderIds != null && availableRiderIds.isNotEmpty)
+                  'availableRiderIds': availableRiderIds,
+              },
               receiveTimeout: const Duration(seconds: 120),
             )
             as Map<String, dynamic>;
 
     _invalidatePrefixes(_adminBatchPrefixes);
     return BatchGenerationResult.fromJson(response);
+  }
+
+  Future<BookingSummary> adminCreateBooking(
+    String accessToken,
+    AdminCreateOrderInput input,
+  ) async {
+    final response =
+        await _apiClient.post(
+              '/admin/bookings',
+              accessToken: accessToken,
+              data: input.toJson(),
+            )
+            as Map<String, dynamic>;
+
+    _invalidatePrefixes(_bookingDataPrefixes);
+    // The admin-create endpoint returns the full booking detail; extract top-level fields
+    final order = response['order'] as Map<String, dynamic>? ?? response;
+    return BookingSummary.fromJson(order);
   }
 
   Future<BatchPreviewSummary> batchPreviewSummary(
@@ -560,6 +603,11 @@ class BackendRepository {
           final batchId = batch['id'] as String? ?? '';
           final hub = batch['assignedHub'] as String?;
           final batchCode = batch['batchCode'] as String?;
+          final batchDate = batch['batchDate'] as String?;
+          final batchDistanceKm = (batch['totalDistanceKm'] as num?)
+              ?.toDouble();
+          final batchDurationHours = (batch['estimatedDurationHours'] as num?)
+              ?.toDouble();
           final stops = batch['stops'] as List<dynamic>? ?? const [];
           routeStops.addAll(
             stops.map(
@@ -568,6 +616,9 @@ class BackendRepository {
                 batchId: batchId,
                 hub: hub,
                 batchCode: batchCode,
+                batchDate: batchDate,
+                batchDistanceKm: batchDistanceKm,
+                batchDurationHours: batchDurationHours,
               ),
             ),
           );
@@ -579,9 +630,26 @@ class BackendRepository {
     );
   }
 
-  Future<List<NotificationItem>> notifications(
+  Future<RiderProfileSummary> riderProfile(
     String accessToken, {
     bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'rider.profile',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/rider/profile', accessToken: accessToken)
+                as Map<String, dynamic>;
+
+        return RiderProfileSummary.fromJson(response);
+      },
+    );
+  }
+
+  Future<List<NotificationItem>> notifications(
+    String accessToken, {
+      bool forceRefresh = false,
   }) {
     return _readThroughCache(
       'notifications',

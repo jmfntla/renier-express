@@ -8,6 +8,7 @@ import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
 class DeliveryExecutionScreen extends ConsumerStatefulWidget {
@@ -72,13 +73,6 @@ class _DeliveryExecutionScreenState
 
   Future<void> _handleAction(BookingDetail detail, String action) async {
     if (action == 'submit_pod') {
-      final confirmed = await showAppConfirmationDialog(
-        context: context,
-        title: 'Capture Proof of Delivery?',
-        message: 'Proceed to capture the delivery photo and recipient signature.',
-        confirmLabel: 'Proceed',
-      );
-      if (!confirmed || !mounted) return;
       await context.push(
         '/rider/pod/${detail.id}/${widget.stopId}',
         extra: widget.routeStop,
@@ -276,6 +270,8 @@ class _DeliveryExecutionScreenState
           personName: detail.pickupContactName ?? 'Pickup contact',
           contactNumber: detail.pickupContactNumber,
           actionLabel: 'Pickup stop',
+          scheduleLabel: 'Pickup date',
+          scheduleValue: _formatCalendarDate(detail.pickupDate),
           tint: _currentStopType == 'PICKUP'
               ? AppColors.primaryTint
               : Colors.white,
@@ -290,6 +286,8 @@ class _DeliveryExecutionScreenState
           contactNumber:
               detail.deliveryContactNumber ?? detail.recipientContact,
           actionLabel: 'Delivery stop',
+          scheduleLabel: 'Delivery date',
+          scheduleValue: _formatCalendarDate(detail.deliveryDate),
           tint: _currentStopType == 'DELIVERY'
               ? const Color(0xFFFFF1F2)
               : Colors.white,
@@ -327,6 +325,25 @@ class _DeliveryExecutionScreenState
                 detail.referenceCode,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'Status History'),
+              const SizedBox(height: 12),
+              if (detail.history.isEmpty)
+                const Text('No status history yet.')
+              else
+                ...detail.history.reversed.map(
+                  (entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _StatusHistoryRow(entry: entry),
+                  ),
+                ),
             ],
           ),
         ),
@@ -414,6 +431,10 @@ class _DeliveryExecutionScreenState
       return formatStatusLabel(window);
     }
     return 'Standard';
+  }
+
+  String _formatCalendarDate(String raw) {
+    return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
 
   String? _primaryAction(String status, String stopType) {
@@ -618,6 +639,51 @@ class _MapGridPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+class _StatusHistoryRow extends StatelessWidget {
+  const _StatusHistoryRow({required this.entry});
+
+  final BookingHistoryEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final createdAt = DateTime.tryParse(entry.createdAt) == null
+        ? entry.createdAt
+        : formatPhilippineRaw(entry.createdAt, 'MMM d, h:mm a');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          margin: const EdgeInsets.only(top: 6),
+          decoration: const BoxDecoration(
+            color: AppColors.teal,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                formatStatusLabel(entry.toStatus),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 2),
+              Text(createdAt, style: Theme.of(context).textTheme.bodySmall),
+              if (entry.remarks != null && entry.remarks!.trim().isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(entry.remarks!),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _StopInfoCard extends StatelessWidget {
   const _StopInfoCard({
     required this.title,
@@ -625,6 +691,8 @@ class _StopInfoCard extends StatelessWidget {
     required this.personLabel,
     required this.personName,
     required this.actionLabel,
+    required this.scheduleLabel,
+    required this.scheduleValue,
     required this.tint,
     required this.accent,
     this.contactNumber,
@@ -636,6 +704,8 @@ class _StopInfoCard extends StatelessWidget {
   final String personName;
   final String? contactNumber;
   final String actionLabel;
+  final String scheduleLabel;
+  final String scheduleValue;
   final Color tint;
   final Color accent;
 
@@ -655,6 +725,13 @@ class _StopInfoCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(address, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            '$scheduleLabel: $scheduleValue',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
           const SizedBox(height: 4),
           Text(
             '$personLabel: $personName${contactNumber == null || contactNumber!.trim().isEmpty ? '' : '  •  $contactNumber'}',

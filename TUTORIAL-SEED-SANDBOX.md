@@ -39,15 +39,18 @@ Removes all sandbox data and sandbox-exclusive accounts. Use this when you're do
 | Role | Email | Password |
 |------|-------|----------|
 | Admin | `admin@renierexpress.local` | `admin123` |
-| Rider — Makati | `rider@renierexpress.local` | `rider123` |
-| Rider — Bulacan | `rider.north@renierexpress.local` | `rider123` |
-| Rider — South MM | `rider.south@renierexpress.local` | `rider123` |
+| Rider - North Luzon | `rider.north-luzon@renierexpress.local` | `rider123` |
+| Rider - North Metro | `rider.north@renierexpress.local` | `rider123` |
+| Rider - Central/East + Rizal | `rider@renierexpress.local` | `rider123` |
+| Rider - Makati/BGC | `rider.makati@renierexpress.local` | `rider123` |
+| Rider - South Metro/Laguna | `rider.south@renierexpress.local` | `rider123` |
+| Rider - Cavite | `rider.cavite@renierexpress.local` | `rider123` |
 | Member | `member@renierexpress.local` | `member123` |
 | Member | `member.bulk@renierexpress.local` | `member123` |
 | Member | `member.west@renierexpress.local` | `member123` |
 | Member | `member.collector@renierexpress.local` | `member123` |
 
-`admin@`, `rider@`, `rider.north@`, `member@`, and `member.bulk@` are shared with the demo seed (`npm run seed:demo`) and are never deleted by sandbox cleanup. The remaining three are sandbox-exclusive and are removed on every clean.
+The admin, member baseline accounts, and six canonical riders are never deleted by sandbox cleanup. `member.west@` and `member.collector@` are sandbox-exclusive and are removed on every clean.
 
 ### Orders
 
@@ -61,6 +64,12 @@ Removes all sandbox data and sandbox-exclusive accounts. Use this when you're do
 | Noise | mixed | 4 | Antipolo, Alabang, Dasmarinas, Malolos |
 
 With the default DBSCAN config (`eps_km=3`, `min_samples=2`), batch generation should produce **3 clusters** and leave the 4 noise stops unassigned.
+
+Current behavior note:
+- The sandbox seeder has been expanded beyond the original 31-order example above.
+- It now seeds `141` total orders and `148` current-day stops across all six rider territories.
+- The order mix now includes carry-over deliveries, same-day jobs, pickup-today / deliver-tomorrow jobs, future jobs, and already-completed historical jobs.
+- Historical multi-day orders include seeded past batches and status history so their timelines do not skip pickup, transit, hub, or delivery stages.
 
 ---
 
@@ -97,7 +106,7 @@ Requires Python deps installed: `pip install -r python/requirements.txt`.
 }
 ```
 
-Suggested assignments: Makati batches → `rider@`, Bulacan batch → `rider.north@`.
+Suggested assignments: Makati batches -> `rider.makati@`, Bulacan batch -> `rider.north-luzon@`.
 
 ### 5. Test rider workflow
 Log in to the mobile app as the assigned rider and work through the delivery flow:
@@ -132,8 +141,8 @@ What gets deleted on every run (and on `--clean-only`):
 - All orders with `reference_code` starting with `RE-SANDBOX-`
 - All stops, status history, POD records, and AI training data linked to those orders
 - All batches generated from sandbox stops
-- Sandbox-exclusive user accounts (`rider.south@`, `member.west@`, `member.collector@`) including their Supabase auth users, rider profiles, notifications, and device tokens
+- Sandbox-exclusive user accounts (`member.west@`, `member.collector@`) including their Supabase auth users, notifications, and device tokens
 
 What is **never** deleted:
-- Shared accounts (`admin@`, `rider@`, `rider.north@`, `member@`, `member.bulk@`)
+- Shared accounts (`admin@`, `member@`, `member.bulk@`) and the six canonical riders
 - Demo seed data (`RE-DEMO-` prefixed orders) — managed separately by `npm run seed:demo`
