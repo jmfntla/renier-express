@@ -1709,27 +1709,44 @@ class _AdminGenerateBatchesFlowScreenState
               final assignment = _successAssignments[index];
               return SurfaceCard(
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.check_rounded, color: AppColors.teal),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.check_rounded,
+                        color: AppColors.teal,
+                        size: 20,
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        assignment.displayCode,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            assignment.displayCode,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Text(
+                                '${assignment.stopCount} stops',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: AppColors.textSecondary),
+                              ),
+                              const Spacer(),
+                              InfoPill(
+                                label: assignment.riderName,
+                                backgroundColor: AppColors.surfaceAlt,
+                                foregroundColor: AppColors.textPrimary,
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    ),
-                    Text(
-                      '${assignment.stopCount} stops',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    InfoPill(
-                      label: assignment.riderName,
-                      backgroundColor: AppColors.surfaceAlt,
-                      foregroundColor: AppColors.textPrimary,
                     ),
                   ],
                 ),
