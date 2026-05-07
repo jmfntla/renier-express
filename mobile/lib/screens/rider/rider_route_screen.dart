@@ -98,52 +98,55 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
           final screenTitle = batchLabels.length == 1
               ? batchLabels.first
               : 'Today\'s Route';
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: screenTitle,
-                  leading: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
+          return Column(
+            children: [
+              CenteredTitleBar(
+                title: screenTitle,
+                leading: IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 18,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                  child: snapshot.connectionState == ConnectionState.waiting
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      : snapshot.hasError
-                      ? EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load route',
-                          message: '${snapshot.error}',
-                        )
-                      : allStops.isEmpty
-                      ? const EmptyStateCard(
-                          icon: Icons.route_rounded,
-                          title: 'No assigned route today',
-                          message:
-                              'Optimized rider batches will appear here once assigned.',
-                        )
-                      : stops.isEmpty
-                      ? const EmptyStateCard(
-                          icon: Icons.inventory_2_outlined,
-                          title: 'Batch not available',
-                          message:
-                              'This batch is no longer part of the rider route.',
-                        )
-                      : _buildRouteContent(context, stops),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                    children: [
+                      snapshot.connectionState == ConnectionState.waiting
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 48),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          : snapshot.hasError
+                          ? EmptyStateCard(
+                              icon: Icons.error_outline_rounded,
+                              title: 'Unable to load route',
+                              message: '${snapshot.error}',
+                            )
+                          : allStops.isEmpty
+                          ? const EmptyStateCard(
+                              icon: Icons.route_rounded,
+                              title: 'No assigned route today',
+                              message:
+                                  'Optimized rider batches will appear here once assigned.',
+                            )
+                          : stops.isEmpty
+                          ? const EmptyStateCard(
+                              icon: Icons.inventory_2_outlined,
+                              title: 'Batch not available',
+                              message:
+                                  'This batch is no longer part of the rider route.',
+                            )
+                          : _buildRouteContent(context, stops),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           );
         },
       ),
@@ -352,103 +355,229 @@ class _RouteStopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = stop.isCompleted
+    final isPickup = stop.type == 'PICKUP';
+    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeTint = isPickup ? AppColors.tealTint : AppColors.primaryTint;
+
+    final cardTint = stop.isCompleted
         ? AppColors.tealTint
         : isActive
-        ? const Color(0xFFFFF4E8)
+        ? typeTint
         : Colors.white;
 
-    return SurfaceCard(
-      tint: tint,
-      child: TestKeys.semantics(
-        TestKeys.riderStopItem(stop.stopId),
-        InkWell(
-          key: TestKeys.riderStopItem(stop.stopId),
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  _SequenceBadge(
-                    sequence: stop.sequence,
-                    isCompleted: stop.isCompleted,
-                    isActive: isActive,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
+    final fromName = isPickup
+        ? stop.contactName
+        : (stop.senderName ?? stop.contactName);
+    final toName = isPickup ? null : stop.contactName;
+
+    return TestKeys.semantics(
+      TestKeys.riderStopItem(stop.stopId),
+      InkWell(
+        key: TestKeys.riderStopItem(stop.stopId),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          decoration: BoxDecoration(
+            color: cardTint,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(width: 4, color: typeColor),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${stop.type == 'PICKUP' ? 'Pickup' : 'Delivery'} - ${stop.contactName}',
-                          style: Theme.of(context).textTheme.titleMedium,
+                        Row(
+                          children: [
+                            _SequenceBadge(
+                              sequence: stop.sequence,
+                              isCompleted: stop.isCompleted,
+                              isActive: isActive,
+                              typeColor: typeColor,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                stop.referenceCode.isNotEmpty
+                                    ? stop.referenceCode
+                                    : stop.orderId,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (stop.isCompleted)
+                              _TypeChip(
+                                label: 'Done',
+                                color: AppColors.teal,
+                                tint: AppColors.tealTint,
+                              )
+                            else
+                              _TypeChip(
+                                label: isPickup ? 'PICKUP' : 'DELIVERY',
+                                color: typeColor,
+                                tint: typeTint,
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          stop.address,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textSecondary),
+                        const SizedBox(height: 10),
+                        _StopAddressRow(
+                          icon: Icons.radio_button_checked_rounded,
+                          iconColor: AppColors.teal,
+                          label: fromName,
+                          sublabel: isPickup ? stop.address : null,
                         ),
+                        const SizedBox(height: 6),
+                        _StopAddressRow(
+                          icon: Icons.location_on_rounded,
+                          iconColor: AppColors.primary,
+                          label: toName ?? '—',
+                          sublabel: isPickup ? null : stop.address,
+                          dimmed: toName == null,
+                        ),
+                        if (stop.paymentOnDelivery &&
+                            (stop.totalCollectionAmount ?? 0) > 0) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryTint,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'COD: ${_formatPhp(stop.totalCollectionAmount ?? 0)}',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (isActive && !stop.isCompleted) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: onTap,
+                              child: Text(
+                                stop.orderStatus == 'out_for_delivery'
+                                    ? 'Capture POD & Complete'
+                                    : 'Open Stop',
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  InfoPill(
-                    label: stop.status,
-                    backgroundColor: stop.isCompleted
-                        ? AppColors.tealTint
-                        : isActive
-                        ? AppColors.amberTint
-                        : AppColors.surfaceAlt,
-                    foregroundColor: stop.isCompleted
-                        ? AppColors.teal
-                        : isActive
-                        ? AppColors.amber
-                        : AppColors.textTertiary,
-                  ),
-                ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TypeChip extends StatelessWidget {
+  const _TypeChip({
+    required this.label,
+    required this.color,
+    required this.tint,
+  });
+
+  final String label;
+  final Color color;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+class _StopAddressRow extends StatelessWidget {
+  const _StopAddressRow({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    this.sublabel,
+    this.dimmed = false,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String? sublabel;
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 14, color: dimmed ? AppColors.textTertiary : iconColor),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: dimmed ? AppColors.textTertiary : AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              if (stop.referenceCode.isNotEmpty) ...[
-                const SizedBox(height: 8),
+              if (sublabel != null) ...[
+                const SizedBox(height: 1),
                 Text(
-                  stop.referenceCode,
+                  sublabel!,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textTertiary,
+                    color: AppColors.textSecondary,
                   ),
-                ),
-              ],
-              if (stop.paymentOnDelivery &&
-                  (stop.totalCollectionAmount ?? 0) > 0) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Collect ${_formatPhp(stop.totalCollectionAmount ?? 0)} on delivery',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-              if (isActive && !stop.isCompleted) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: onTap,
-                    child: Text(
-                      stop.orderStatus == 'out_for_delivery'
-                          ? 'Capture POD & Complete'
-                          : 'Open Stop',
-                    ),
-                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -458,43 +587,45 @@ class _SequenceBadge extends StatelessWidget {
     required this.sequence,
     required this.isCompleted,
     required this.isActive,
+    required this.typeColor,
   });
 
   final int sequence;
   final bool isCompleted;
   final bool isActive;
+  final Color typeColor;
 
   @override
   Widget build(BuildContext context) {
     if (isCompleted) {
       return Container(
-        width: 34,
-        height: 34,
+        width: 32,
+        height: 32,
         decoration: const BoxDecoration(
           color: AppColors.teal,
           shape: BoxShape.circle,
         ),
-        child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+        child: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
       );
     }
 
     return Container(
-      width: 34,
-      height: 34,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.primary : AppColors.surfaceAlt,
+        color: isActive ? typeColor : AppColors.surfaceAlt,
         shape: BoxShape.circle,
         border: isActive
             ? null
-            : Border.all(color: AppColors.textTertiary.withValues(alpha: 0.4)),
+            : Border.all(color: typeColor.withValues(alpha: 0.5)),
       ),
       child: Center(
         child: Text(
           '$sequence',
           style: TextStyle(
-            color: isActive ? Colors.white : AppColors.textSecondary,
+            color: isActive ? Colors.white : typeColor,
             fontWeight: FontWeight.w700,
-            fontSize: 14,
+            fontSize: 13,
           ),
         ),
       ),
