@@ -365,13 +365,13 @@ class _DeliveryExecutionScreenState
             ],
           ),
         ),
-        if (detail.paymentOnDelivery) ...[
+        if ((detail.totalCollectionAmount ?? 0) > 0) ...[
           const SizedBox(height: 12),
           SurfaceCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeader(title: 'Collect on Delivery'),
+                const SectionHeader(title: 'Cash to Collect'),
                 const SizedBox(height: 10),
                 _ExecutionInfoLine(
                   label: 'Item amount',

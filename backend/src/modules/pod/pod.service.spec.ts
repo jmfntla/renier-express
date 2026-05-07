@@ -71,8 +71,8 @@ describe('PodService', () => {
       failedAttemptCount: 0,
       paymentOnDelivery: true,
       codAmount: 1500,
-      deliveryFeeAmount: 120,
-      totalCollectionAmount: 1620,
+      deliveryFeeAmount: 100,
+      totalCollectionAmount: 1600,
     });
 
     const stop = store.createStop({
@@ -95,13 +95,13 @@ describe('PodService', () => {
       signaturePath: `signatures/${order.id}/${stop.id}.png`,
       remarks: 'Delivered to recipient',
       paymentStatus: 'paid',
-      amountCollected: 1620,
+      amountCollected: 1600,
     });
 
     expect(result.pod.riderId).toBe(riderProfile.id);
     expect(result.pod.photoPath).toContain('pod-photos/');
     expect(result.pod.signaturePath).toContain('signatures/');
-    expect(result.pod.amountCollected).toBe(1620);
+    expect(result.pod.amountCollected).toBe(1600);
     expect(result.order?.currentStatus).toBe('delivered');
     expect(store.getStop(stop.id)?.isCompleted).toBe(true);
     expect(store.listNotifications(member.id).at(-1)?.title).toBe(
@@ -110,7 +110,7 @@ describe('PodService', () => {
     expect(
       store
         .listNotifications(admin.id)
-        .some((notification) => notification.title === 'COD discrepancy'),
+        .some((notification) => notification.title === 'Payment discrepancy'),
     ).toBe(false);
   });
 
@@ -141,8 +141,8 @@ describe('PodService', () => {
       failedAttemptCount: 0,
       paymentOnDelivery: true,
       codAmount: 1500,
-      deliveryFeeAmount: 120,
-      totalCollectionAmount: 1620,
+      deliveryFeeAmount: 100,
+      totalCollectionAmount: 1600,
     });
 
     const stop = store.createStop({
@@ -167,7 +167,7 @@ describe('PodService', () => {
       signaturePath: `signatures/${order.id}/${stop.id}.png`,
       remarks: 'Previous attempt inserted POD',
       paymentStatus: 'paid',
-      amountCollected: 1620,
+      amountCollected: 1600,
       capturedAt: new Date().toISOString(),
     });
 
@@ -177,7 +177,7 @@ describe('PodService', () => {
       signaturePath: existingPod.signaturePath,
       remarks: 'Retry complete',
       paymentStatus: 'paid',
-      amountCollected: 1620,
+      amountCollected: 1600,
     });
 
     expect(result.pod.id).toBe(existingPod.id);
@@ -215,8 +215,8 @@ describe('PodService', () => {
       failedAttemptCount: 0,
       paymentOnDelivery: true,
       codAmount: 1500,
-      deliveryFeeAmount: 120,
-      totalCollectionAmount: 1620,
+      deliveryFeeAmount: 100,
+      totalCollectionAmount: 1600,
     });
 
     const stop = store.createStop({
@@ -239,13 +239,13 @@ describe('PodService', () => {
       signaturePath: `signatures/${order.id}/${stop.id}.png`,
       remarks: 'Delivered but recipient short-paid',
       paymentStatus: 'paid',
-      amountCollected: 1500,
+      amountCollected: 1400,
     });
 
     expect(
       store
         .listNotifications(admin.id)
-        .some((notification) => notification.title === 'COD discrepancy'),
+        .some((notification) => notification.title === 'Payment discrepancy'),
     ).toBe(true);
   });
 });

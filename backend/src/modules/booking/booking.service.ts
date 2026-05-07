@@ -23,6 +23,8 @@ import {
   philippineDateKey,
 } from '../../common/utils/philippine-time';
 
+const FLAT_DELIVERY_FEE_PHP = 100;
+
 @Injectable()
 export class BookingService {
   constructor(
@@ -104,16 +106,14 @@ export class BookingService {
   >) {
     const paymentOnDelivery = dto.paymentOnDelivery === true;
     const codAmount = dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
-    const deliveryFeeAmount = dto.deliveryFeeAmount == null
-      ? 0
-      : this.roundMoney(dto.deliveryFeeAmount);
+    const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
 
     if (!paymentOnDelivery) {
       return {
         paymentOnDelivery: false,
         codAmount: undefined,
-        deliveryFeeAmount: undefined,
-        totalCollectionAmount: undefined,
+        deliveryFeeAmount,
+        totalCollectionAmount: deliveryFeeAmount,
       };
     }
 
@@ -122,11 +122,6 @@ export class BookingService {
         'Enter the item amount to collect when payment on delivery is enabled',
       );
     }
-
-    if (deliveryFeeAmount < 0) {
-      throw new BadRequestException('Delivery fee cannot be negative');
-    }
-
     return {
       paymentOnDelivery: true,
       codAmount,

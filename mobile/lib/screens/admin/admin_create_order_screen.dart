@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -19,6 +20,8 @@ class AdminCreateOrderScreen extends ConsumerStatefulWidget {
 
 class _AdminCreateOrderScreenState
     extends ConsumerState<AdminCreateOrderScreen> {
+  static const double _flatDeliveryFeePhp = 100;
+
   final _formKey = GlobalKey<FormState>();
   final _senderNameCtrl = TextEditingController();
   final _senderContactCtrl = TextEditingController();
@@ -28,7 +31,6 @@ class _AdminCreateOrderScreenState
   final _recipientContactCtrl = TextEditingController();
   final _itemDescCtrl = TextEditingController();
   final _codAmountCtrl = TextEditingController();
-  final _deliveryFeeCtrl = TextEditingController();
 
   late DateTime _pickupDate;
   late DateTime _deliveryDate;
@@ -60,7 +62,6 @@ class _AdminCreateOrderScreenState
     _recipientContactCtrl.dispose();
     _itemDescCtrl.dispose();
     _codAmountCtrl.dispose();
-    _deliveryFeeCtrl.dispose();
     super.dispose();
   }
 
@@ -123,9 +124,6 @@ class _AdminCreateOrderScreenState
         timeWindowPreference: _timeWindow,
         paymentOnDelivery: _paymentOnDelivery,
         codAmount: _paymentOnDelivery ? _parseMoney(_codAmountCtrl.text) : null,
-        deliveryFeeAmount: _paymentOnDelivery
-            ? (_parseMoney(_deliveryFeeCtrl.text) ?? 0)
-            : null,
       );
       await repository.adminCreateBooking(token, input);
 
@@ -278,15 +276,26 @@ class _AdminCreateOrderScreenState
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _paymentOnDelivery,
-                      title: const Text('Payment on Delivery'),
-                      subtitle: Text(
-                        _paymentOnDelivery
-                            ? 'The rider will collect item payment and the delivery fee from the recipient.'
-                            : 'No payment will be collected at delivery.',
+                      title: const Text('Cash on Delivery'),
+                      subtitle: const Text(
+                        'The rider will collect the item amount from the recipient.',
                       ),
                       onChanged: (value) {
                         setState(() => _paymentOnDelivery = value);
                       },
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceAlt,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
                     if (_paymentOnDelivery) ...[
                       const SizedBox(height: 10),
@@ -297,34 +306,29 @@ class _AdminCreateOrderScreenState
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d{0,2}'),
+                          ),
+                        ],
                         validator: _validateCodAmount,
+                        prefixText: 'PHP ',
                         onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: 10),
-                      _Field(
-                        controller: _deliveryFeeCtrl,
-                        label: 'Delivery Fee to Collect',
-                        icon: Icons.local_shipping_outlined,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: _validateDeliveryFee,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryTint,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
                       ),
                     ],
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryTint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     _TimeWindowPicker(
                       value: _timeWindow,
@@ -367,21 +371,6 @@ class _AdminCreateOrderScreenState
     return null;
   }
 
-  String? _validateDeliveryFee(String? value) {
-    if (!_paymentOnDelivery) {
-      return null;
-    }
-    final normalized = (value ?? '').replaceAll(',', '').trim();
-    if (normalized.isEmpty) {
-      return null;
-    }
-    final amount = _parseMoney(value);
-    if (amount == null || amount < 0) {
-      return 'Enter a valid delivery fee';
-    }
-    return null;
-  }
-
   double? _parseMoney(String? value) {
     final normalized = (value ?? '').replaceAll(',', '').trim();
     if (normalized.isEmpty) {
@@ -391,8 +380,8 @@ class _AdminCreateOrderScreenState
   }
 
   double get _recipientTotalDue =>
-      (_parseMoney(_codAmountCtrl.text) ?? 0) +
-      (_parseMoney(_deliveryFeeCtrl.text) ?? 0);
+      _flatDeliveryFeePhp +
+      (_paymentOnDelivery ? (_parseMoney(_codAmountCtrl.text) ?? 0) : 0);
 
   String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
@@ -421,6 +410,8 @@ class _Field extends StatelessWidget {
     this.maxLines = 1,
     this.validator,
     this.onChanged,
+    this.inputFormatters,
+    this.prefixText,
   });
 
   final TextEditingController controller;
@@ -430,6 +421,8 @@ class _Field extends StatelessWidget {
   final int maxLines;
   final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged;
+  final List<TextInputFormatter>? inputFormatters;
+  final String? prefixText;
 
   @override
   Widget build(BuildContext context) {
@@ -439,8 +432,10 @@ class _Field extends StatelessWidget {
       maxLines: maxLines,
       validator: validator,
       onChanged: onChanged,
+      inputFormatters: inputFormatters,
       decoration: InputDecoration(
         labelText: label,
+        prefixText: prefixText,
         prefixIcon: Icon(icon, size: 20),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(

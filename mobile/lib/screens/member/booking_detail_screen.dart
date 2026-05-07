@@ -453,7 +453,9 @@ class _SummaryCard extends StatelessWidget {
     final payment = detail.paymentStatus == null
         ? 'Not yet recorded'
         : formatStatusLabel(detail.paymentStatus!);
-    final recipientDue = detail.paymentOnDelivery
+    final cashOnDelivery =
+        detail.paymentOnDelivery ? 'Yes' : 'No';
+    final recipientDue = (detail.totalCollectionAmount ?? 0) > 0
         ? _formatPhp(detail.totalCollectionAmount ?? 0)
         : 'None';
     return Column(
@@ -505,6 +507,7 @@ class _SummaryCard extends StatelessWidget {
           children: [
             _CompactMeta(label: 'Pickup', value: _date(detail.pickupDate)),
             _CompactMeta(label: 'Delivery', value: _date(detail.deliveryDate)),
+            _CompactMeta(label: 'Cash on Delivery', value: cashOnDelivery),
             _CompactMeta(label: 'Payment', value: payment),
             _CompactMeta(label: 'Recipient Due', value: recipientDue),
           ],
