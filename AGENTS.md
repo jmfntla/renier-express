@@ -16,14 +16,14 @@ This repository is a monorepo with:
 
 ## Current Implementation State
 
-- The backend has Sprint 1 baseline modules for auth, user approval, addresses, bookings, AI placeholders, batches, routes, status transitions, POD, notifications, and analytics.
+- The backend has active modules for auth, user approval, addresses, bookings, intraday booking requests, batches, routes, status transitions, POD, notifications, analytics, GPS, uploads, rider data, AI status/retrain/forecast/ETA endpoints, and test-support helpers.
 - Persistence runs through repository interfaces under `backend/src/repositories/` (registered in `repositories.module.ts`, marked `@Global()`). Each repository has an in-memory implementation backed by `AppStore` and a Supabase implementation. The factory picks based on the `USE_IN_MEMORY_STORE` env flag (default: `true`).
 - Migrated so far: notifications, profiles (auth flow + admin approval), invite links, addresses, orders, stops, order status history, batches, rider profiles, proof of delivery, and AI training data. Remaining on `AppStore`: `system_config` (read synchronously from many call sites — needs caller reshape before migration), `rider_locations`, and `device_tokens` (not consumed by the codebase yet).
 - Authentication: when `USE_IN_MEMORY_STORE=false`, `AuthService` uses Supabase Auth (`auth.admin.createUser` + `signInWithPassword`) and `AuthGuard` validates tokens via `auth.getUser`. In memory mode it keeps the legacy custom session table.
 - Supabase seed users: run `npm run seed:supabase` from `backend/` to provision the permanent live/demo baseline accounts. This includes one admin, one member, and six canonical rider accounts covering Bulacan/Pampanga, North Metro, Central/East Metro + Rizal, Makati/BGC, South Metro + Laguna, and Cavite. Idempotent.
 - Supabase-ready schema, seed, and RLS SQL live under `backend/supabase/`. `schema.sql` and the rewritten `rls.sql` have been applied to the shared project.
 - Python subprocess scripts for clustering and route ordering live under `backend/python/`.
-- The mobile app is a role-based Flutter shell using a demo repository for now.
+- The mobile app is a role-based Flutter app using `BackendRepository` for the main flows, with Supabase session attachment and Realtime table subscriptions when configured.
 
 ## Key Files
 
@@ -125,7 +125,6 @@ Preferred flow:
 
 High-value follow-up work includes:
 
-- replace demo/mobile repository calls with real API services
 - replace in-memory backend persistence with Supabase-backed repositories
 - add richer admin and rider screens
-- connect GPS, uploads, and notifications to live providers
+- deepen AI/GPS/live-push surfacing in the mobile UI

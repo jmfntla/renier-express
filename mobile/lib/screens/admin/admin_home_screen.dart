@@ -32,7 +32,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     super.initState();
     _dashboardFuture = _loadDashboard();
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 60),
+      const Duration(minutes: 2),
       (_) => _refresh(),
     );
   }
@@ -95,8 +95,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           .generateInviteCode(token);
       final inviteCode =
           result['code'] as String? ?? result['token'] as String? ?? '';
-      final expiresInMinutes =
-          result['expiresInMinutes'] as int? ?? 20;
+      final expiresInMinutes = result['expiresInMinutes'] as int? ?? 20;
 
       if (!mounted) return;
 
@@ -130,9 +129,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               const SizedBox(height: 10),
               Text(
                 'Codes are case-sensitive.',
-                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+                style: Theme.of(
+                  ctx,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
               ),
             ],
           ),
@@ -145,7 +144,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: inviteCode));
                 messenger.showSnackBar(
-                  const SnackBar(content: Text('Invite code copied to clipboard')),
+                  const SnackBar(
+                    content: Text('Invite code copied to clipboard'),
+                  ),
                 );
                 Navigator.of(ctx).pop();
               },
@@ -270,6 +271,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             subLabel:
                                 '${dashboard.analytics.completedToday} completed',
                             subLabelColor: AppColors.teal,
+                            onTap: () =>
+                                context.go('/admin/orders?tab=orders'),
                           ),
                           _DashboardStatCard(
                             icon: Icons.grid_view_rounded,
@@ -279,6 +282,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             value: '${dashboard.analytics.activeBatches}',
                             subLabel: '$unassignedBatchCount unassigned',
                             subLabelColor: AppColors.primary,
+                            onTap: () =>
+                                context.go('/admin/orders?tab=batches'),
                           ),
                           _DashboardStatCard(
                             icon: Icons.local_shipping_outlined,
@@ -287,6 +292,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             title: 'Available Riders',
                             value: '${dashboard.analytics.availableRiders}',
                             subLabel: '$ridersOnRoute in transit today',
+                            onTap: () =>
+                                context.go('/admin/orders?tab=riders'),
                           ),
                           _DashboardStatCard(
                             icon: Icons.analytics_outlined,
@@ -295,6 +302,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             title: 'Pending Bookings',
                             value: '${dashboard.analytics.pendingBookings}',
                             subLabel: 'Not yet batched',
+                            onTap: () =>
+                                context.go('/admin/orders?tab=orders'),
                           ),
                         ],
                       ),
@@ -389,14 +398,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                               (member) => Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: GestureDetector(
-                                  onTap: () => context.go(
-                                    '/admin/orders?tab=members',
-                                  ),
+                                  onTap: () =>
+                                      context.go('/admin/orders?tab=members'),
                                   child: SurfaceCard(
                                     child: Row(
                                       children: [
                                         CircleAvatar(
-                                          backgroundColor: AppColors.primaryTint,
+                                          backgroundColor:
+                                              AppColors.primaryTint,
                                           foregroundColor: AppColors.primary,
                                           child: Text(
                                             _initials(member.fullName),
@@ -463,6 +472,7 @@ class _DashboardStatCard extends StatelessWidget {
     required this.value,
     required this.subLabel,
     this.subLabelColor = AppColors.textSecondary,
+    this.onTap,
   });
 
   final IconData icon;
@@ -472,10 +482,13 @@ class _DashboardStatCard extends StatelessWidget {
   final String value;
   final String subLabel;
   final Color subLabelColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SurfaceCard(
+    return GestureDetector(
+      onTap: onTap,
+      child: SurfaceCard(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,6 +515,7 @@ class _DashboardStatCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

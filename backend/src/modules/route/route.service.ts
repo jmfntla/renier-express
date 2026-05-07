@@ -573,6 +573,11 @@ export class RouteService {
     const allStops = await this.stops.list();
     const allOrders = await this.orders.list();
     const ordersById = new Map(allOrders.map((order) => [order.id, order]));
+    const pickupStopByOrderId = new Map(
+      allStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop] as const),
+    );
 
     return batches.map((batch) => ({
       ...batch,
@@ -585,10 +590,12 @@ export class RouteService {
         )
         .map((stop) => {
           const order = ordersById.get(stop.orderId);
+          const pickupStop = pickupStopByOrderId.get(stop.orderId);
           return {
             ...stop,
             orderStatus: order?.currentStatus,
             referenceCode: order?.referenceCode,
+            senderName: pickupStop?.contactName,
           };
         }),
     }));

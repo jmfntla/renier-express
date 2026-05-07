@@ -450,7 +450,7 @@ Create 3 versions of Tracking Results screen:
 
 2. **Tracking Results - Out for Delivery:**
    - Status stepper: Steps 1-9 completed, step 9 active
-   - R-25 ETA card visible
+   - No ETA card surfaced in the current member implementation
    - Map visible (static route)
 
 3. **Tracking Results - Delivered:**

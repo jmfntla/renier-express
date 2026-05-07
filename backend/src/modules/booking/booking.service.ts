@@ -134,6 +134,7 @@ export class BookingService {
     const stops = await this.stops.listForOrder(order.id);
     const pickupStop = stops.find((stop) => stop.type === 'pickup');
     const deliveryStop = stops.find((stop) => stop.type === 'delivery');
+    const orderedBy = await this.profiles.getById(order.senderId);
     const assignedBatch = deliveryStop?.batchId
       ? await this.batches.getById(deliveryStop.batchId)
       : undefined;
@@ -159,6 +160,8 @@ export class BookingService {
       deliveryStop,
       pod: podWithSignedUrls,
       assignedRiderId: assignedBatch?.assignedRiderId,
+      orderedByName: orderedBy?.fullName,
+      orderedByContact: orderedBy?.contactNumber,
     };
   }
 

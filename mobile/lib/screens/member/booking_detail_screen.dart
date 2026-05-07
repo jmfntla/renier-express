@@ -291,6 +291,24 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                   const SectionHeader(title: 'Route Info'),
                                   const SizedBox(height: 12),
                                   _InfoLine(
+                                    label: 'Delivered To',
+                                    value: detail.recipientName,
+                                  ),
+                                  if ((detail.pickupContactName ?? '')
+                                      .trim()
+                                      .isNotEmpty)
+                                    _InfoLine(
+                                      label: 'Sender',
+                                      value: detail.pickupContactName!,
+                                    ),
+                                  if ((detail.pickupContactNumber ?? '')
+                                      .trim()
+                                      .isNotEmpty)
+                                    _InfoLine(
+                                      label: 'Sender contact',
+                                      value: detail.pickupContactNumber!,
+                                    ),
+                                  _InfoLine(
                                     label: 'Pickup address',
                                     value: detail.pickupAddress,
                                   ),
@@ -466,6 +484,15 @@ class _SummaryCard extends StatelessWidget {
           detail.recipientName,
           style: Theme.of(context).textTheme.titleLarge,
         ),
+        if ((detail.pickupContactName ?? '').trim().isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Sender: ${detail.pickupContactName}',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
         const SizedBox(height: 16),
         Wrap(
           spacing: 18,

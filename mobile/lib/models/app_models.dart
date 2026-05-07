@@ -310,6 +310,8 @@ class BookingDetail {
     this.paymentStatus,
     this.pod,
     this.assignedRiderId,
+    this.orderedByName,
+    this.orderedByContact,
     this.pickupContactName,
     this.pickupContactNumber,
     this.deliveryContactName,
@@ -360,6 +362,8 @@ class BookingDetail {
           ? PodSummary.fromJson(json['pod'] as Map<String, dynamic>)
           : null,
       assignedRiderId: json['assignedRiderId'] as String?,
+      orderedByName: json['orderedByName'] as String?,
+      orderedByContact: json['orderedByContact'] as String?,
     );
   }
 
@@ -384,6 +388,8 @@ class BookingDetail {
   final List<BookingHistoryEntry> history;
   final PodSummary? pod;
   final String? assignedRiderId;
+  final String? orderedByName;
+  final String? orderedByContact;
   final String? pickupContactName;
   final String? pickupContactNumber;
   final String? deliveryContactName;
@@ -563,6 +569,9 @@ class BatchStopDetail {
     this.timeWindowPreference,
     this.referenceCode,
     this.recipientName,
+    this.senderName,
+    this.senderContact,
+    this.orderedByName,
     this.currentStatus,
     this.pickupAddress,
     this.dropoffAddress,
@@ -591,6 +600,9 @@ class BatchStopDetail {
       timeWindowPreference: json['timeWindowPreference'] as String?,
       referenceCode: json['referenceCode'] as String?,
       recipientName: json['recipientName'] as String?,
+      senderName: json['senderName'] as String?,
+      senderContact: json['senderContact'] as String?,
+      orderedByName: json['orderedByName'] as String?,
       currentStatus: json['currentStatus'] as String?,
       pickupAddress: json['pickupAddress'] as String?,
       dropoffAddress: json['dropoffAddress'] as String?,
@@ -618,6 +630,9 @@ class BatchStopDetail {
   final String? timeWindowPreference;
   final String? referenceCode;
   final String? recipientName;
+  final String? senderName;
+  final String? senderContact;
+  final String? orderedByName;
   final String? currentStatus;
   final String? pickupAddress;
   final String? dropoffAddress;
@@ -813,6 +828,7 @@ class RouteStop {
     this.batchDate,
     this.batchDistanceKm,
     this.batchDurationHours,
+    this.senderName,
   });
 
   factory RouteStop.fromJson(
@@ -850,6 +866,7 @@ class RouteStop {
       batchDate: batchDate,
       batchDistanceKm: batchDistanceKm,
       batchDurationHours: batchDurationHours,
+      senderName: json['senderName'] as String?,
     );
   }
 
@@ -872,6 +889,7 @@ class RouteStop {
   final String? batchDate;
   final double? batchDistanceKm;
   final double? batchDurationHours;
+  final String? senderName;
 }
 
 class NotificationItem {
@@ -1372,7 +1390,9 @@ class AdminCreateOrderInput {
       'preferredDeliveryDate': preferredDeliveryDate.toIso8601String(),
       'itemDescription': itemDescription,
       if (timeWindowPreference != null)
-        'timeWindowPreference': timeWindowPreferenceToJson(timeWindowPreference),
+        'timeWindowPreference': timeWindowPreferenceToJson(
+          timeWindowPreference,
+        ),
     };
   }
 }

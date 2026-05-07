@@ -29,7 +29,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
     _bookingsFuture = _loadBookings();
     unawaited(_preloadMemberPages());
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 60),
+      const Duration(minutes: 2),
       (_) => _refresh(silent: true, forceRefresh: true),
     );
   }

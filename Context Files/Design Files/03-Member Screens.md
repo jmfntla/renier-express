@@ -1,7 +1,19 @@
 # RENIER EXPRESS - MEMBER SCREENS
 **Version:** 1.0  
-**User Role:** Member (Verified DCPH Sellers/Buyers)  
-**Platform Access:** Mobile App (Primary) + Web App (Secondary)
+**User Role:** Member  
+**Platform Access:** Mobile App
+
+> Current implementation override (May 7, 2026)
+>
+> Use the codebase as the source of truth. The current app does not implement a buyer/public-web tracking flow.
+>
+> Important corrections for this file:
+> - members are the only customer-facing app role in the current product; buyer/public tracking assumptions are obsolete
+> - the app is mobile-only in the current implementation baseline
+> - booking-date availability is currently based on `GET /ai/capacity/:date` and a rule-based daily capacity limit, not on Prophet forecast gating
+> - the current member booking detail screen shows status history, POD details, and latest rider GPS while `out_for_delivery`, but it does not currently surface an ETA card from `/ai/eta/:orderId`
+> - public tracking links and buyer-sharing flows described later in older prototype sections should be treated as legacy design only
+> - unless a screen behavior can be traced to the current codebase, treat detailed control-level copy below as prototype design material rather than shipped UI behavior
 
 ---
 
@@ -23,9 +35,9 @@
 ## 1. MEMBER OVERVIEW
 
 ### 1.1 User Profile
-**Definition:** Verified DCPH (Diecast Philippines) community members who can book deliveries as senders and receive as buyers  
+**Definition:** Verified DCPH community members who can book deliveries and track their own orders  
 **Primary Device:** Mobile (smartphone)  
-**Secondary Device:** Web (for booking/tracking)
+**Secondary Device:** None in the current codebase
 
 ### 1.2 Core Activities
 **Primary:** Book deliveries for diecast items to other DCPH members, track active orders, manage saved addresses  
@@ -36,9 +48,9 @@
 **Post-Verification:** Full access to booking, tracking, history, profile
 
 ### 1.4 Restrictions
-- Can only send to other verified DCPH members or registered buyers
+- Recipient information is stored on the order, but the current implemented product does not expose a buyer/public tracking role
 - Cannot book past 14 days in advance
-- Cannot book on dates at capacity (based on R-24 forecast)
+- Cannot book on dates at capacity based on the current rule-based capacity endpoint
 - Must provide a DCPH ID photo during registration, or an admin invite code if no photo is available
 
 ---
@@ -118,7 +130,7 @@
 **Layout:**
 - **Top:** Large amber clock icon (64px) on light amber circular background
 - **Title:** "Registration Submitted!" (Plus Jakarta Sans SemiBold, 24px)
-- **Message:** "Your account is pending verification. We'll review your DCPH membership and notify you via email and SMS within 24 hours."
+- **Message:** "Your account is pending verification. We'll review your DCPH membership and notify you once an admin updates your status."
 - **Info Card (white, bordered):**
   - "What happens next:"
   - Numbered list (left-aligned):
@@ -277,7 +289,7 @@
 - **Recipient Name:**
   - Text input, required
   - Placeholder: "Recipient's full name"
-  - Helper text: "Must be a verified DCPH member or registered buyer"
+  - Helper text: "Enter the recipient's real name. `recipientId` is optional and only applies if the recipient is also a registered member."
 - **Recipient Phone:**
   - Phone input, required, +63 prefix
   - 10-digit validation
@@ -424,7 +436,7 @@
 - Bullet points:
   - "Delivery happens in batches (multiple stops per route)"
   - "Exact delivery time will be confirmed when rider starts route"
-  - "You'll receive SMS/push notifications at each status change"
+  - "You'll receive in-app notifications, with push when device-token and FCM setup are active"
   - "Reference code will be sent after booking"
 
 **Action Buttons:**
@@ -489,9 +501,12 @@
 
 **More Menu Options:**
 - Copy Reference Code
-- Share Tracking Link (generates public tracking URL for buyer)
 - Cancel Order (only if status ≤ Batched)
 - Report Issue
+
+> Current implementation note
+>
+> The current product does not generate a buyer/public tracking link from the member order detail flow.
 
 **Scrollable Content:**
 
@@ -929,7 +944,7 @@
 3. Fill registration form with FB profile link
 4. Submit → Pending verification screen
 5. Wait for admin approval (24hrs)
-6. Receive email + SMS notification
+6. Receive approval notification after admin review
 7. Login → Access full features
 
 ### 13.2 Booking a Delivery
@@ -939,13 +954,13 @@
 4. Select available delivery date (check capacity)
 5. Review booking summary
 6. Confirm → Success screen with reference code
-7. Receive email + push notification
+7. Receive booking confirmation notification
 
 ### 13.3 Tracking Active Order
 1. Home → Active Orders card
 2. Tap order → Order Tracking screen
 3. View status stepper (current status highlighted)
-4. If out for delivery: See R-25 ETA + route map
+4. If out for delivery: See current status, POD/history details, and the latest rider location feed used by the mobile app
 5. Receive push notification at each status change
 6. Final status: Delivered → View POD photo
 

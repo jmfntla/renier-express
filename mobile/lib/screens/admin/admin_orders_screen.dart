@@ -152,7 +152,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
           );
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Assigned ${selectedRider.fullName} to ${batch.displayCode}.'),
+          content: Text(
+            'Assigned ${selectedRider.fullName} to ${batch.displayCode}.',
+          ),
         ),
       );
       await _refresh();
@@ -301,7 +303,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
                   FloatingActionButton(
                     key: TestKeys.adminGenerateBatches,
                     onPressed: _generateBatches,
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: const Color(0xFFC5343E),
                     foregroundColor: Colors.white,
                     child: const Icon(Icons.add_rounded),
                   ),
@@ -1146,66 +1148,19 @@ class _BatchManagementCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final compact = constraints.maxWidth < 360;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (compact) ...[
-                    Text(
-                      batch.displayCode,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    InfoPill(
-                      label: hubLabel,
-                      backgroundColor: AppColors.primaryTint,
-                      foregroundColor: AppColors.primary,
-                    ),
-                  ] else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            batch.displayCode,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        InfoPill(
-                          label: hubLabel,
-                          backgroundColor: AppColors.primaryTint,
-                          foregroundColor: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 14),
-                  RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${batch.stopCount}',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(
-                                color: accent,
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                        TextSpan(
-                          text: ' deliveries',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(color: AppColors.textSecondary),
-                        ),
-                      ],
+                  Text(
+                    batch.displayCode,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     batch.assignedRiderName == null
-                        ? 'Not assigned'
+                        ? 'Rider: Not assigned'
                         : 'Rider: ${batch.assignedRiderName}',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: batch.assignedRiderName == null
@@ -1215,6 +1170,21 @@ class _BatchManagementCard extends StatelessWidget {
                           ? FontWeight.w600
                           : FontWeight.w500,
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  InfoPill(
+                    label: hubLabel,
+                    backgroundColor: AppColors.primaryTint,
+                    foregroundColor: AppColors.primary,
+                  ),
+                  const SizedBox(height: 14),
+                  StopCountSummary(
+                    totalStops: batch.stopCount,
+                    pickupCount: batch.pickupCount,
+                    deliveryCount: batch.deliveryCount,
+                    accentColor: accent,
+                    inlineBreakdown: true,
+                    showBreakdownLabels: false,
                   ),
                   if (batch.totalDistanceKm != null ||
                       batch.estimatedDurationHours != null) ...[
@@ -1240,9 +1210,18 @@ class _BatchManagementCard extends StatelessWidget {
                       if (onAssign != null)
                         TestKeys.semantics(
                           TestKeys.adminBatchAssign(batch.id),
-                          OutlinedButton(
+                          ElevatedButton(
                             key: TestKeys.adminBatchAssign(batch.id),
                             onPressed: onAssign,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Color.lerp(
+                                AppColors.primary,
+                                Colors.white,
+                                0.12,
+                              ),
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size.fromHeight(48),
+                            ),
                             child: Text(
                               batch.assignedRiderId == null
                                   ? 'Assign Rider'
@@ -1404,8 +1383,9 @@ class _MemberManagementCard extends StatelessWidget {
                   children: [
                     Text(
                       member.fullName,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1435,9 +1415,9 @@ class _MemberManagementCard extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 '${member.bookingCount} booking${member.bookingCount == 1 ? '' : 's'}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(width: 12),
               Expanded(

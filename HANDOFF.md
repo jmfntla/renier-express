@@ -1,12 +1,30 @@
 # Handoff — Renier Express 50% Demo Stabilization
 
-**Last updated:** 2026-05-05 (session 18)
+**Last updated:** 2026-05-07
 **Branch:** `justinn`
 **Working directory:** dirty; current local changes are intentional and not committed.
 
 This is the single operational handoff for the 50% defense demo. The full
 spec for each item lives in `50-PERCENT-PLAN.md` (build instructions, contracts,
 test criteria). This document tracks **state, gaps, and what to do next.**
+
+## Current Reality Check
+
+Use this snapshot before reading the older session logs below.
+
+- The codebase is the source of truth.
+- This file contains historical session notes. Some older entries describe target-state AI/GPS/UI work more optimistically than the current surfaced product.
+- For current-state context, pair this file with:
+  - `Context Files/RenierExpress_Master_Context_v7.md`
+  - `Context Files/RenierExpress_Technical_Specification_v3.md`
+  - `Context Files/Renier_Express_Operational_Workflows_v3.md`
+  - `50-PERCENT-PLAN.md`
+
+Most important current caveats:
+
+- GPS tracking is only partially surfaced end-to-end. REST write/latest-read exists, but continuous live trip streaming is not fully implemented.
+- AI backend endpoints exist, but forecast/ETA are not fully surfaced across the current mobile UI.
+- Intraday accept/decline exists, but auto-timeout and route-delay threshold enforcement are still missing.
 
 ---
 
@@ -17,6 +35,57 @@ test criteria). This document tracks **state, gaps, and what to do next.**
 - Keep API contracts stable unless a plan item explicitly requires a change.
 - Preserve the in-memory default behavior while extending Supabase-backed paths coherently.
 - Run the verification commands at the bottom of this document after any meaningful change.
+
+---
+
+## Latest Session Changes (Session 21)
+
+### UI clarity pass - delivery wording, stop counts, and header alignment
+
+**Mobile files:**
+- `mobile/lib/widgets/app_ui.dart`
+- `mobile/lib/screens/member/booking_detail_screen.dart`
+- `mobile/lib/screens/rider/delivery_execution_screen.dart`
+- `mobile/lib/screens/rider/delivery_pod_screen.dart`
+- `mobile/lib/screens/admin/admin_orders_screen.dart`
+- `mobile/lib/screens/admin/admin_generate_batches_flow_screen.dart`
+- `mobile/lib/screens/admin/admin_batch_detail_screen.dart`
+
+**1. Delivery details wording simplified**
+
+- Removed redundant `Ordered by` wording where it duplicated the sender/owner context.
+- In booking detail and rider execution ownership sections, the primary label is now `Delivered To`, using the recipient name.
+- `Sender` is retained as the secondary ownership/contact label.
+- Rider POD summary no longer repeats `Ordered by` under the recipient header.
+- Admin batch stop cards now keep `Recipient` + `Sender` without the duplicate `Ordered by` line.
+
+**2. Batch count language corrected**
+
+- Batch cards now use `stops` instead of `deliveries` when showing the total count.
+- Added compact pickup/delivery breakdown pills on batch cards so admins can quickly see the split without opening the batch.
+- Color treatment follows the current visual language:
+  - pickups -> teal/green
+  - deliveries -> primary/red
+- The same `stops` wording was applied in the batch preview/detail surfaces for consistency.
+- Admin batch management cards were then refined again to be more linear and less cluttered:
+  - rider name sits directly under the batch code
+  - hub/location sits below the rider
+  - stop totals now read inline like `19 stops    6 | 13` instead of using two large breakdown pills
+  - spacing between the total number and the word `stops` was loosened slightly for readability
+
+**3. Shared header alignment tightened**
+
+- `CenteredTitleBar` was adjusted so the back button sits visually on the far-left edge instead of feeling grouped with the centered title.
+- The shared header now reserves side space more deliberately, which keeps long titles centered while leaving cleaner separation from leading/trailing actions.
+- Admin batch detail now passes a wider trailing reservation so edit/menu actions do not crowd the centered title.
+
+**UI direction to preserve going forward**
+
+- Prioritize presentable, easy-to-scan mobile screens over cramming extra context into one block.
+- Prefer clear labels and obvious indicators instead of duplicate metadata.
+- When counts have multiple meanings, show both the total and the important split in a lightweight way.
+- Keep headers visually balanced: back/navigation controls should read as navigation, not as part of the title.
+- Use color to clarify meaning, but avoid clutter or chip overload.
 
 ---
 
@@ -962,15 +1031,15 @@ not in Android boot/install.
 | 6 | Rider assignment + route display | DONE (execution screen, route screen, continue delivery) |
 | 7 | 13-status delivery state machine | DONE |
 | 8 | POD: photo + timestamp + e-signature | DONE (confirmed working by user after schema/retry fixes) |
-| 9 | Real-time GPS tracking | DONE (rider posts GPS, member map + polling) |
+| 9 | Real-time GPS tracking | PARTIAL (GPS endpoints and member tracking card exist; continuous live trip streaming is not fully implemented) |
 | 10 | FCM push notifications | PARTIAL (FCM service exists, in-app notifications work; needs live Firebase device test) |
 | 11 | Rider earnings display | DONE (endpoint + home card + history screen) |
-| 12 | Intra-day insertion | PARTIAL (backend + mobile banners exist; needs 10-min auto-decline timeout) |
+| 12 | Intra-day insertion | PARTIAL (request + accept/decline exist; still missing auto-timeout and planned route-delay acceptance rule) |
 | 13 | Admin analytics dashboard | DONE (endpoint + stat cards + recent activity) |
-| 14 | Prophet forecasting | DONE (`forecast.py` + backend integration + cold-start fallback) |
-| 15 | XGBoost ETA | DONE (`estimate.py` + backend integration + cold-start fallback) |
+| 14 | Prophet forecasting | PARTIAL (backend forecast/status/retrain plumbing exists; not fully surfaced on current admin home UI) |
+| 15 | XGBoost ETA | PARTIAL (backend ETA plumbing exists; ETA is not currently shown on the member detail UI) |
 | 16 | Manual retraining endpoint | DONE (`POST /admin/ai/retrain`) |
-| 17 | Admin AI status dashboard | DONE (progress bars, phase badges, retrain button) |
+| 17 | Admin AI status dashboard | PARTIAL (status endpoint exists; no fully surfaced dedicated AI dashboard on current admin home UI) |
 
 ---
 

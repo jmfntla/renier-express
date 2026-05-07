@@ -106,10 +106,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     }
   }
 
-  bool get _canSubmit =>
-      !_isSubmitting &&
-      _photo != null &&
-      _hasSignature;
+  bool get _canSubmit => !_isSubmitting && _photo != null && _hasSignature;
 
   bool get _isTestMode => RuntimeEnv.env == 'test';
 
@@ -533,6 +530,15 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
+          if ((detail.pickupContactName ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Sender: ${detail.pickupContactName}',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
           const SizedBox(height: 16),
           _buildCameraSection(context),
           const SizedBox(height: 16),

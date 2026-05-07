@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -414,28 +416,50 @@ class CenteredTitleBar extends StatelessWidget {
     super.key,
     this.leading,
     this.trailing,
+    this.leadingWidth = 56,
+    this.trailingWidth,
+    this.edgePadding = 4,
+    this.titleGap = 12,
   });
 
   final String title;
   final Widget? leading;
   final Widget? trailing;
+  final double leadingWidth;
+  final double? trailingWidth;
+  final double edgePadding;
+  final double titleGap;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedLeadingWidth = leading == null ? 0.0 : leadingWidth;
+    final resolvedTrailingWidth = trailing == null
+        ? 0.0
+        : (trailingWidth ?? 56.0);
+    final reservedSideWidth = math.max(
+      resolvedLeadingWidth,
+      resolvedTrailingWidth,
+    );
+
     return Container(
       height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: edgePadding),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
-      child: Row(
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          SizedBox(width: 40, child: Center(child: leading)),
-          Expanded(
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: reservedSideWidth + titleGap,
+            ),
             child: Text(
               title,
               textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -443,14 +467,171 @@ class CenteredTitleBar extends StatelessWidget {
               ),
             ),
           ),
-          if (trailing != null)
-            trailing!
-          else
-            const SizedBox(width: 40),
+          Positioned.fill(
+            child: Row(
+              children: [
+                if (leading != null)
+                  SizedBox(
+                    width: resolvedLeadingWidth,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: leading,
+                    ),
+                  ),
+                const Spacer(),
+                if (trailing != null)
+                  SizedBox(
+                    width: resolvedTrailingWidth,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: trailing,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+class StopCountSummary extends StatelessWidget {
+  const StopCountSummary({
+    required this.totalStops,
+    required this.pickupCount,
+    required this.deliveryCount,
+    required this.accentColor,
+    super.key,
+    this.inlineBreakdown = false,
+    this.showBreakdownLabels = true,
+  });
+
+  final int totalStops;
+  final int pickupCount;
+  final int deliveryCount;
+  final Color accentColor;
+  final bool inlineBreakdown;
+  final bool showBreakdownLabels;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasBreakdown = pickupCount > 0 || deliveryCount > 0;
+    final totalText = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          '$totalStops',
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            color: accentColor,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Text(
+            'stops',
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(color: AppColors.textSecondary),
+          ),
+        ),
+      ],
+    );
+
+    final compactBreakdown = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (pickupCount > 0)
+          Text(
+            '$pickupCount',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: AppColors.teal,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        if (pickupCount > 0 && deliveryCount > 0)
+          Text(
+            '  |  ',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: AppColors.textTertiary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        if (deliveryCount > 0)
+          Text(
+            '$deliveryCount',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+      ],
+    );
+
+    final breakdown = showBreakdownLabels
+        ? Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.end,
+            children: [
+              if (pickupCount > 0)
+                InfoPill(
+                  label: '$pickupCount ${_pluralize(pickupCount, 'pickup')}',
+                  backgroundColor: AppColors.tealTint,
+                  foregroundColor: AppColors.teal,
+                ),
+              if (deliveryCount > 0)
+                InfoPill(
+                  label:
+                      '$deliveryCount ${_pluralize(deliveryCount, 'delivery')}',
+                  backgroundColor: AppColors.primaryTint,
+                  foregroundColor: AppColors.primary,
+                ),
+            ],
+          )
+        : compactBreakdown;
+
+    if (inlineBreakdown && hasBreakdown) {
+      return Wrap(
+        spacing: 18,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        children: [totalText, breakdown],
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!hasBreakdown || constraints.maxWidth < 340) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              totalText,
+              if (hasBreakdown) ...[const SizedBox(height: 10), breakdown],
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: totalText),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Align(alignment: Alignment.centerRight, child: breakdown),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+String _pluralize(int count, String singular) {
+  return count == 1 ? singular : '${singular}s';
 }
 
 class SectionHeader extends StatelessWidget {
@@ -698,16 +879,15 @@ class AppNavBar extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           items[index].label,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.labelSmall?.copyWith(
-                            color: index == currentIndex
-                                ? AppColors.primary
-                                : AppColors.textSecondary,
-                            fontWeight: index == currentIndex
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: index == currentIndex
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                                fontWeight: index == currentIndex
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
                         ),
                       ],
                     ),

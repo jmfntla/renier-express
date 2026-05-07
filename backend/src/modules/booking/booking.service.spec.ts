@@ -4,6 +4,7 @@ import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryAiTrainingDataRepositoryProvider,
+  inMemoryBatchRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
@@ -12,6 +13,7 @@ import {
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { BookingService } from './booking.service';
+import { UploadService } from '../upload/upload.service';
 
 describe('BookingService', () => {
   let store: AppStore;
@@ -23,6 +25,7 @@ describe('BookingService', () => {
       providers: [
         AppStore,
         inMemoryAiTrainingDataRepositoryProvider,
+        inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
         inMemoryOrderRepositoryProvider,
         inMemoryOrderStatusHistoryRepositoryProvider,
@@ -30,6 +33,12 @@ describe('BookingService', () => {
         inMemoryProofOfDeliveryRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        {
+          provide: UploadService,
+          useValue: {
+            createSignedUrl: jest.fn().mockResolvedValue(undefined),
+          },
+        },
         BookingService,
       ],
     }).compile();
@@ -43,9 +52,9 @@ describe('BookingService', () => {
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
     const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setDate(tomorrow.getDate() + 2);
     const nextDay = new Date();
-    nextDay.setDate(nextDay.getDate() + 2);
+    nextDay.setDate(nextDay.getDate() + 3);
 
     const result = await service.createBooking(member, {
       pickupAddress: 'Pickup',

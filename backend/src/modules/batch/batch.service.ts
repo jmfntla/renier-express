@@ -301,6 +301,11 @@ export class BatchService {
     ]);
 
     const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const pickupStopByOrderId = new Map(
+      allStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop] as const),
+    );
     const riderById = new Map(
       riderProfiles.map((rider) => [rider.id, rider] as const),
     );
@@ -324,10 +329,14 @@ export class BatchService {
       })
       .map((stop) => {
         const order = orderById.get(stop.orderId);
+        const pickupStop = pickupStopByOrderId.get(stop.orderId);
         return {
           ...stop,
           referenceCode: order?.referenceCode,
           recipientName: order?.recipientName,
+          senderName: pickupStop?.contactName,
+          senderContact: pickupStop?.contactNumber,
+          orderedByName: order ? profileById.get(order.senderId)?.fullName : undefined,
           currentStatus: order?.currentStatus,
           pickupAddress: order?.pickupAddress,
           dropoffAddress: order?.dropoffAddress,
@@ -1212,11 +1221,20 @@ export class BatchService {
 
   async eligibleStops(batchId: string) {
     const batch = await this.requireEditableBatch(batchId);
-    const [allStops, allOrders] = await Promise.all([
+    const [allStops, allOrders, profiles] = await Promise.all([
       this.stops.list(),
       this.orders.list(),
+      this.profiles.list(),
     ]);
     const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const pickupStopByOrderId = new Map(
+      allStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop] as const),
+    );
+    const profileById = new Map(
+      profiles.map((profile) => [profile.id, profile] as const),
+    );
 
     return allStops
       .filter(
@@ -1227,10 +1245,14 @@ export class BatchService {
       )
       .map((stop) => {
         const order = orderById.get(stop.orderId);
+        const pickupStop = pickupStopByOrderId.get(stop.orderId);
         return {
           ...stop,
           referenceCode: order?.referenceCode,
           recipientName: order?.recipientName,
+          senderName: pickupStop?.contactName,
+          senderContact: pickupStop?.contactNumber,
+          orderedByName: order ? profileById.get(order.senderId)?.fullName : undefined,
           currentStatus: order?.currentStatus,
           pickupAddress: order?.pickupAddress,
           dropoffAddress: order?.dropoffAddress,
