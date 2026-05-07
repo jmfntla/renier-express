@@ -118,7 +118,9 @@ Log in to the mobile app as the assigned rider and work through the delivery flo
 
 ## Date Override
 
-When seeding for a future date, the rider's "today" route won't show those batches until that date arrives. Override it:
+For `npm run sandbox:start` and `npm run sandbox:advance`, the backend reads `.sandbox-date` directly, so no `.env` edit or restart is needed.
+
+`DEV_DATE_OVERRIDE` is still supported as a fallback for older/manual flows like `npm run seed:sandbox`, or any case where there is no active sandbox session file. When seeding for a future date in that mode, the rider's "today" route won't show those batches until that date arrives. Override it:
 
 1. Copy the line from `backend/.env.sandbox` (generated automatically by the seed script):
    ```
@@ -127,7 +129,7 @@ When seeding for a future date, the rider's "today" route won't show those batch
 2. Paste it into `backend/.env`.
 3. Restart the backend.
 
-The rider route endpoint now returns batches for `2026-05-04` regardless of the real date.
+If `.sandbox-date` is not present, the rider route endpoint now returns batches for `2026-05-04` regardless of the real date.
 
 To revert: remove or blank out `DEV_DATE_OVERRIDE` in `.env` and restart.
 

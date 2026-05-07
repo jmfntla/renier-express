@@ -1122,14 +1122,14 @@ Cleanup is automatic on every reseed — all `RE-SANDBOX-` prefixed orders, stop
 ### Date override for rider testing — `DEV_DATE_OVERRIDE`
 **File:** `backend/src/modules/route/route.service.ts` (line 130)
 
-`riderToday()` now reads `process.env.DEV_DATE_OVERRIDE` before falling back to `new Date()`. If set to a valid `YYYY-MM-DD` string, the rider's today-route endpoint returns batches for that date regardless of the real system time.
+`riderToday()` now checks `.sandbox-date` first, then falls back to `process.env.DEV_DATE_OVERRIDE`, then finally the live Philippine date. If the env override is set to a valid `YYYY-MM-DD` string, the rider's today-route endpoint returns batches for that date whenever no active sandbox session file is present.
 
 Use this when seeding for a future date (e.g., testing at 00:38 on May 3 with orders seeded for May 4):
 1. Add `DEV_DATE_OVERRIDE=2026-05-04` to `backend/.env`
 2. Restart the backend
 3. Rider app sees batches for May 4 immediately
 
-The seed script writes a `.env.sandbox` hint file with the correct line pre-filled. To revert: remove or blank `DEV_DATE_OVERRIDE` from `.env` and restart.
+The seed script writes a `.env.sandbox` hint file with the correct line pre-filled. For `npm run sandbox:start` and `npm run sandbox:advance`, `.sandbox-date` is the primary mechanism and takes effect without a restart. To revert the env fallback: remove or blank `DEV_DATE_OVERRIDE` from `.env` and restart.
 
 ---
 

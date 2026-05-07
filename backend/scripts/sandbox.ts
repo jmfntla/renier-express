@@ -44,6 +44,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'fs';
 import { join } from 'path';
+import { philippineDateKey } from '../src/common/utils/philippine-time';
 
 const serverAuthOptions = {
   auth: {
@@ -1331,7 +1332,7 @@ async function main() {
   const client = createClient(url, key, serverAuthOptions);
 
   if (command === 'start') {
-    const sandboxDate = targetDate ?? new Date().toISOString().slice(0, 10);
+    const sandboxDate = targetDate ?? philippineDateKey();
     await start(client, sandboxDate);
   } else if (command === 'advance') {
     const session = readSession();
