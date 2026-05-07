@@ -482,8 +482,8 @@ describe('BatchService', () => {
         dropoffAddress: 'Dropoff',
         dropoffLatitude: lat,
         dropoffLongitude: lng,
-        preferredPickupDate: '2026-05-08',
-        preferredDeliveryDate: '2026-05-08',
+        preferredPickupDate: '2026-05-18',
+        preferredDeliveryDate: '2026-05-18',
         itemDescription: 'Cluster item',
         assignedHub,
         currentStatus: 'confirmed',
@@ -493,7 +493,7 @@ describe('BatchService', () => {
       return store.createStop({
         orderId: order.id,
         type: 'delivery',
-        scheduledDate: '2026-05-08',
+        scheduledDate: '2026-05-18',
         address: order.dropoffAddress,
         latitude: lat,
         longitude: lng,
@@ -506,43 +506,43 @@ describe('BatchService', () => {
     };
 
     const northStopA = createOrderAndStop(
-      'RE-20260508-1001',
+      'RE-20260518-1001',
       14.72,
       120.98,
       'bulacan',
     );
     const northStopB = createOrderAndStop(
-      'RE-20260508-1002',
+      'RE-20260518-1002',
       14.721,
       120.982,
       'bulacan',
     );
     const centralStopA = createOrderAndStop(
-      'RE-20260508-1003',
+      'RE-20260518-1003',
       14.605,
       121.03,
       'makati',
     );
     const centralStopB = createOrderAndStop(
-      'RE-20260508-1004',
+      'RE-20260518-1004',
       14.607,
       121.028,
       'makati',
     );
     const southStopA = createOrderAndStop(
-      'RE-20260508-1005',
+      'RE-20260518-1005',
       14.535,
       121.04,
       'makati',
     );
     const southStopB = createOrderAndStop(
-      'RE-20260508-1006',
+      'RE-20260518-1006',
       14.533,
       121.042,
       'makati',
     );
 
-    await service.generate({ date: '2026-05-08' });
+    await service.generate({ date: '2026-05-18' });
 
     const northBatch = store.getBatch(store.getStop(northStopA.id)!.batchId!)!;
     const centralBatch = store.getBatch(
@@ -640,6 +640,100 @@ describe('BatchService', () => {
     expect(northBatch.assignedRiderId).toBe(northRider.id);
     expect(centralBatch.assignedRiderId).toBe(centralRider.id);
     expect(southBatch.assignedRiderId).toBe(southRider.id);
+  });
+
+  it('keeps same-day pickup and delivery in one generated batch even when clustering separates them', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    const order = store.createOrder({
+      referenceCode: 'RE-20260510-4001',
+      senderId: member.id,
+      recipientName: 'Same Day Pair',
+      recipientContact: '09170000113',
+      pickupAddress: 'North Pickup',
+      pickupLatitude: 14.705,
+      pickupLongitude: 121.01,
+      dropoffAddress: 'South Dropoff',
+      dropoffLatitude: 14.49,
+      dropoffLongitude: 121.025,
+      preferredPickupDate: '2026-05-10',
+      preferredDeliveryDate: '2026-05-10',
+      itemDescription: 'Must stay together',
+      assignedHub: 'makati',
+      currentStatus: 'confirmed',
+      failedAttemptCount: 0,
+    });
+
+    const pickupStop = store.createStop({
+      orderId: order.id,
+      type: 'pickup',
+      scheduledDate: '2026-05-10',
+      address: order.pickupAddress,
+      latitude: order.pickupLatitude,
+      longitude: order.pickupLongitude,
+      contactName: 'Sender',
+      contactNumber: '09170000114',
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    const deliveryStop = store.createStop({
+      orderId: order.id,
+      type: 'delivery',
+      scheduledDate: '2026-05-10',
+      address: order.dropoffAddress,
+      latitude: order.dropoffLatitude,
+      longitude: order.dropoffLongitude,
+      contactName: order.recipientName,
+      contactNumber: order.recipientContact,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      const scriptPath = String((args[1] as string[])?.[0] ?? '');
+      if (scriptPath.endsWith('cluster.py')) {
+        callback(null, JSON.stringify({
+          clusters: [
+            { label: 0, cluster_id: 0, stop_ids: [pickupStop.id] },
+            { label: 1, cluster_id: 1, stop_ids: [deliveryStop.id] },
+          ],
+          noise: [],
+        }), '');
+      } else {
+        callback(new Error(`Unexpected script ${String(args[0])} ${scriptPath}`), '', '');
+      }
+      return {} as any;
+    });
+
+    await service.generate({
+      date: '2026-05-10',
+      availableRiderIds: [northRider.id, southRider.id],
+    });
+
+    const pickupBatchId = store.getStop(pickupStop.id)?.batchId;
+    const deliveryBatchId = store.getStop(deliveryStop.id)?.batchId;
+
+    expect(pickupBatchId).toBeDefined();
+    expect(deliveryBatchId).toBe(pickupBatchId);
+    expect(
+      store.listBatches().filter((batch) => batch.batchDate === '2026-05-10'),
+    ).toHaveLength(1);
   });
 
   it('packs separate clusters into one rider batch when the same rider can absorb both clusters', async () => {
