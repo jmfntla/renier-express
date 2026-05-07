@@ -11,7 +11,7 @@
  *   - 108 confirmed orders across 6 rider territories with a realistic date mix
  *   - ~108 current-day stops (~18 per rider territory) — above the 15-stop minimum
  *   - Past batches seeded for carry-over and historical orders so status timelines are complete
- *   - Writes DEV_DATE_OVERRIDE=<date> to .env.sandbox (see instructions below)
+ *   - Writes DEV_DATE_OVERRIDE=<date> to .env.sandbox as a fallback hint (see instructions below)
  *
  * Order lifecycle mix (per area, 6 areas):
  *   carry_over (4)         — pickup=yesterday, delivery=today  → pickup batch already seeded
@@ -32,6 +32,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
+import { philippineDateKey } from '../src/common/utils/philippine-time';
 
 const serverAuthOptions = {
   auth: {
@@ -1227,7 +1228,7 @@ function parseArgs(): { sandboxDate: string; cleanOnly: boolean } {
     }
     return { sandboxDate: raw, cleanOnly };
   }
-  return { sandboxDate: new Date().toISOString().slice(0, 10), cleanOnly };
+  return { sandboxDate: philippineDateKey(), cleanOnly };
 }
 
 async function main() {

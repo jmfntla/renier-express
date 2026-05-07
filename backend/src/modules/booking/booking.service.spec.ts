@@ -69,10 +69,17 @@ describe('BookingService', () => {
       preferredDeliveryDate: nextDay.toISOString(),
       itemDescription: 'Documents',
       itemPhotoPath: 'item-photos/order-1/sample.jpg',
+      paymentOnDelivery: true,
+      codAmount: 1500,
+      deliveryFeeAmount: 120,
     });
 
     expect(result.referenceCode).toContain('RE-');
     expect(result.itemPhotoPath).toBe('item-photos/order-1/sample.jpg');
+    expect(result.paymentOnDelivery).toBe(true);
+    expect(result.codAmount).toBe(1500);
+    expect(result.deliveryFeeAmount).toBe(120);
+    expect(result.totalCollectionAmount).toBe(1620);
     expect(
       store.listStops().filter((stop) => stop.orderId === result.id),
     ).toHaveLength(2);

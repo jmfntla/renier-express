@@ -30,6 +30,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _recipientNameController = TextEditingController();
   final _recipientContactController = TextEditingController();
   final _itemDescriptionController = TextEditingController();
+  final _codAmountController = TextEditingController();
+  final _deliveryFeeAmountController = TextEditingController();
   final _remarksController = TextEditingController();
 
   final _savedAddressStorage = SavedAddressStorage();
@@ -44,6 +46,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   bool _isSubmitting = false;
   bool _isLoadingCapacity = false;
   bool _isIntraday = false;
+  bool _paymentOnDelivery = false;
   CapacitySummary? _capacity;
   String? _capacityError;
 
@@ -98,6 +101,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     _recipientNameController.dispose();
     _recipientContactController.dispose();
     _itemDescriptionController.dispose();
+    _codAmountController.dispose();
+    _deliveryFeeAmountController.dispose();
     _remarksController.dispose();
     super.dispose();
   }
@@ -516,6 +521,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         preferredDeliveryDate: _deliveryDate,
         itemDescription: _itemDescriptionController.text,
         timeWindowPreference: _timeWindowPreference,
+        paymentOnDelivery: _paymentOnDelivery,
+        codAmount: _paymentOnDelivery ? _parseMoney(_codAmountController.text) : null,
+        deliveryFeeAmount: _paymentOnDelivery
+            ? (_parseMoney(_deliveryFeeAmountController.text) ?? 0)
+            : null,
       );
 
       if (_isIntraday) {
@@ -840,6 +850,71 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _paymentOnDelivery,
+                    title: const Text('Payment on Delivery'),
+                    subtitle: Text(
+                      _paymentOnDelivery
+                          ? 'The rider will collect the item amount and delivery fee from the recipient.'
+                          : 'The recipient does not need to pay the rider at handoff.',
+                    ),
+                    onChanged: (value) {
+                      setState(() => _paymentOnDelivery = value);
+                    },
+                  ),
+                  if (_paymentOnDelivery) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'Item Amount to Collect',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _codAmountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateCodAmount,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. 1500.00',
+                        prefixText: 'PHP ',
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Delivery Fee to Collect',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _deliveryFeeAmountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateDeliveryFee,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. 120.00',
+                        prefixText: 'PHP ',
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryTint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (_isLoadingCapacity)
                     const Padding(
                       padding: EdgeInsets.only(bottom: 12),
@@ -960,6 +1035,46 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       return null;
     };
   }
+
+  String? _validateCodAmount(String? value) {
+    if (!_paymentOnDelivery) {
+      return null;
+    }
+    final amount = _parseMoney(value);
+    if (amount == null || amount <= 0) {
+      return 'Enter the item amount to collect';
+    }
+    return null;
+  }
+
+  String? _validateDeliveryFee(String? value) {
+    if (!_paymentOnDelivery) {
+      return null;
+    }
+    final normalized = (value ?? '').replaceAll(',', '').trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    final amount = _parseMoney(value);
+    if (amount == null || amount < 0) {
+      return 'Enter a valid delivery fee';
+    }
+    return null;
+  }
+
+  double? _parseMoney(String? value) {
+    final normalized = (value ?? '').replaceAll(',', '').trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    return double.tryParse(normalized);
+  }
+
+  double get _recipientTotalDue =>
+      (_parseMoney(_codAmountController.text) ?? 0) +
+      (_parseMoney(_deliveryFeeAmountController.text) ?? 0);
+
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
 
 // ── Saved address chip (appears when user has saved addresses) ──────────────

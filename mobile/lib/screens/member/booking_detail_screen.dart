@@ -453,6 +453,9 @@ class _SummaryCard extends StatelessWidget {
     final payment = detail.paymentStatus == null
         ? 'Not yet recorded'
         : formatStatusLabel(detail.paymentStatus!);
+    final recipientDue = detail.paymentOnDelivery
+        ? _formatPhp(detail.totalCollectionAmount ?? 0)
+        : 'None';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -503,6 +506,7 @@ class _SummaryCard extends StatelessWidget {
             _CompactMeta(label: 'Pickup', value: _date(detail.pickupDate)),
             _CompactMeta(label: 'Delivery', value: _date(detail.deliveryDate)),
             _CompactMeta(label: 'Payment', value: payment),
+            _CompactMeta(label: 'Recipient Due', value: recipientDue),
           ],
         ),
       ],
@@ -528,6 +532,8 @@ class _SummaryCard extends StatelessWidget {
   String _date(String raw) {
     return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
+
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
 
 class _CompactMeta extends StatelessWidget {
@@ -914,6 +920,11 @@ class _PodSection extends StatelessWidget {
                     label: 'Payment status',
                     value: formatStatusLabel(pod.paymentStatus),
                   ),
+                  if (pod.amountCollected != null)
+                    _InfoLine(
+                      label: 'Amount collected',
+                      value: 'PHP ${pod.amountCollected!.toStringAsFixed(2)}',
+                    ),
                   _InfoLine(
                     label: 'Remarks',
                     value: pod.remarks ?? 'No remarks',

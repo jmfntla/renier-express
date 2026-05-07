@@ -21,6 +21,14 @@ import { CreatePodDto } from './dto/create-pod.dto';
 export class PodService {
   private readonly logger = new Logger(PodService.name);
 
+  private roundMoney(amount: number): number {
+    return Math.round(amount * 100) / 100;
+  }
+
+  private formatPhp(amount: number): string {
+    return `PHP ${amount.toFixed(2)}`;
+  }
+
   constructor(
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
@@ -67,6 +75,20 @@ export class PodService {
       throw new BadRequestException('POD photo and signature are required');
     }
 
+    const amountCollected = dto.amountCollected == null
+      ? undefined
+      : this.roundMoney(dto.amountCollected);
+    const expectedCollectionAmount = order.totalCollectionAmount ?? 0;
+    if (
+      order.paymentOnDelivery &&
+      dto.paymentStatus === 'paid' &&
+      amountCollected == null
+    ) {
+      throw new BadRequestException(
+        'Enter the amount collected for payment-on-delivery orders',
+      );
+    }
+
     const pod =
       existingPod ??
       (await this.pods.create({
@@ -77,6 +99,7 @@ export class PodService {
         signaturePath,
         remarks: dto.remarks,
         paymentStatus: dto.paymentStatus,
+        amountCollected,
         capturedAt: new Date().toISOString(),
         latitude: dto.latitude,
         longitude: dto.longitude,
@@ -109,7 +132,13 @@ export class PodService {
       order.senderId,
       'Delivery completed',
       `Order ${order.referenceCode} has been delivered with proof of delivery.`,
-      { orderId: order.id, podId: pod.id, paymentStatus: dto.paymentStatus },
+      {
+        orderId: order.id,
+        podId: pod.id,
+        paymentStatus: dto.paymentStatus,
+        amountCollected,
+        totalCollectionAmount: order.totalCollectionAmount,
+      },
     );
 
     if (order.recipientId && order.recipientId !== order.senderId) {
@@ -117,7 +146,13 @@ export class PodService {
         order.recipientId,
         'Delivery completed',
         `Order ${order.referenceCode} has been delivered.`,
-        { orderId: order.id, podId: pod.id, paymentStatus: dto.paymentStatus },
+        {
+          orderId: order.id,
+          podId: pod.id,
+          paymentStatus: dto.paymentStatus,
+          amountCollected,
+          totalCollectionAmount: order.totalCollectionAmount,
+        },
       );
     }
 
@@ -131,6 +166,41 @@ export class PodService {
         `Rider ${actor.fullName} submitted POD for order ${order.referenceCode}.`,
         { orderId: order.id, podId: pod.id },
       );
+
+      if (order.paymentOnDelivery) {
+        if (dto.paymentStatus === 'unpaid') {
+          this.notificationService.notify(
+            admin.id,
+            'COD not collected',
+            `Rider ${actor.fullName} delivered order ${order.referenceCode} without collecting ${this.formatPhp(expectedCollectionAmount)}.`,
+            {
+              orderId: order.id,
+              podId: pod.id,
+              paymentStatus: dto.paymentStatus,
+              amountCollected,
+              totalCollectionAmount: order.totalCollectionAmount,
+            },
+            true,
+          );
+        } else if (
+          amountCollected != null &&
+          Math.abs(amountCollected - expectedCollectionAmount) > 0.009
+        ) {
+          this.notificationService.notify(
+            admin.id,
+            'COD discrepancy',
+            `Order ${order.referenceCode} expected ${this.formatPhp(expectedCollectionAmount)} but rider recorded ${this.formatPhp(amountCollected)}.`,
+            {
+              orderId: order.id,
+              podId: pod.id,
+              paymentStatus: dto.paymentStatus,
+              amountCollected,
+              totalCollectionAmount: order.totalCollectionAmount,
+            },
+            true,
+          );
+        }
+      }
     }
 
     return {

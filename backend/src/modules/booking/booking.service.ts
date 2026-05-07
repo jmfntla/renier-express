@@ -94,6 +94,47 @@ export class BookingService {
     return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
   }
 
+  private roundMoney(amount: number): number {
+    return Math.round(amount * 100) / 100;
+  }
+
+  private normalizePaymentOnDelivery(dto: Pick<
+    CreateBookingDto,
+    'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
+  >) {
+    const paymentOnDelivery = dto.paymentOnDelivery === true;
+    const codAmount = dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
+    const deliveryFeeAmount = dto.deliveryFeeAmount == null
+      ? 0
+      : this.roundMoney(dto.deliveryFeeAmount);
+
+    if (!paymentOnDelivery) {
+      return {
+        paymentOnDelivery: false,
+        codAmount: undefined,
+        deliveryFeeAmount: undefined,
+        totalCollectionAmount: undefined,
+      };
+    }
+
+    if (codAmount <= 0) {
+      throw new BadRequestException(
+        'Enter the item amount to collect when payment on delivery is enabled',
+      );
+    }
+
+    if (deliveryFeeAmount < 0) {
+      throw new BadRequestException('Delivery fee cannot be negative');
+    }
+
+    return {
+      paymentOnDelivery: true,
+      codAmount,
+      deliveryFeeAmount,
+      totalCollectionAmount: this.roundMoney(codAmount + deliveryFeeAmount),
+    };
+  }
+
   private async transitionOrder(
     order: Order,
     status: OrderStatus,
@@ -190,6 +231,7 @@ export class BookingService {
       this.getHubCoordinates(),
     );
     const referenceCode = await this.generateReferenceCode(new Date());
+    const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
     const order = await this.orders.create({
       referenceCode,
@@ -211,6 +253,10 @@ export class BookingService {
       assignedHub,
       currentStatus: 'order_placed',
       failedAttemptCount: 0,
+      paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
+      codAmount: paymentOnDelivery.codAmount,
+      deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
+      totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
     });
 
     await this.stops.create({
@@ -288,6 +334,7 @@ export class BookingService {
 
     const assignedHub = assignNearestHub(dto.dropoffLat, dto.dropoffLng, this.getHubCoordinates());
     const referenceCode = await this.generateReferenceCode(new Date());
+    const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
     const order = await this.orders.create({
       referenceCode,
@@ -309,6 +356,10 @@ export class BookingService {
       assignedHub,
       currentStatus: 'order_placed',
       failedAttemptCount: 0,
+      paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
+      codAmount: paymentOnDelivery.codAmount,
+      deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
+      totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
     });
 
     await this.stops.create({

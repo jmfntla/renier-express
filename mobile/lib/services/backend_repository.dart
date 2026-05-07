@@ -839,6 +839,7 @@ class BackendRepository {
     required String photoPath,
     required String signaturePath,
     required String paymentStatus,
+    double? amountCollected,
     String? remarks,
     double? latitude,
     double? longitude,
@@ -848,6 +849,9 @@ class BackendRepository {
       'photoPath': photoPath,
       'signaturePath': signaturePath,
       'paymentStatus': paymentStatus,
+      ...?amountCollected == null
+          ? null
+          : {'amountCollected': amountCollected},
       if (remarks != null && remarks.trim().isNotEmpty)
         'remarks': remarks.trim(),
     };
