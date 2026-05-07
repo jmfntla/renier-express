@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,17 +8,90 @@ import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 
-class AdminProfileScreen extends ConsumerWidget {
+class AdminProfileScreen extends ConsumerStatefulWidget {
   const AdminProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdminProfileScreen> createState() => _AdminProfileScreenState();
+}
+
+class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
+  int? _currentCapacity;
+  bool _loadingCapacity = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCapacity();
+  }
+
+  Future<void> _loadCapacity() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null) return;
+    setState(() => _loadingCapacity = true);
+    try {
+      final summary = await ref
+          .read(backendRepositoryProvider)
+          .capacity(token, DateTime.now(), forceRefresh: true);
+      if (mounted) setState(() => _currentCapacity = summary.totalCapacity);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingCapacity = false);
+    }
+  }
+
+  Future<void> _showCapacityDialog() async {
+    final controller = TextEditingController(
+      text: _currentCapacity?.toString() ?? '150',
+    );
+
+    final confirmed = await showDialog<int>(
+      context: context,
+      builder: (ctx) => _CapacityDialog(controller: controller),
+    );
+
+    if (confirmed == null || !mounted) return;
+
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null) return;
+
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .updateDailyCapacity(token, confirmed);
+      if (mounted) {
+        setState(() => _currentCapacity = confirmed);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Daily capacity updated to $confirmed orders/day'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to update capacity. Try again.'),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final name = session?.fullName ?? 'Admin User';
     final email = session?.email ?? 'admin@renierexpress.com';
 
+    final capacitySubtitle = _loadingCapacity
+        ? 'Loading…'
+        : _currentCapacity != null
+            ? '$_currentCapacity orders / day'
+            : '150 orders / day';
+
     return RefreshIndicator(
-      onRefresh: () async {},
+      onRefresh: _loadCapacity,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -99,11 +173,10 @@ class AdminProfileScreen extends ConsumerWidget {
                       icon: Icons.inventory_2_outlined,
                       iconTint: AppColors.primary,
                       iconBg: AppColors.primaryTint,
-                      label: 'Manual Capacity Override',
-                      subtitle: '40 deliveries',
+                      label: 'Daily Capacity',
+                      subtitle: capacitySubtitle,
                       testKey: TestKeys.adminProfileCapacity,
-                      onTap: () =>
-                          _showPlaceholder(context, 'Manual Capacity Override'),
+                      onTap: _showCapacityDialog,
                     ),
                   ],
                 ),
@@ -228,6 +301,72 @@ class AdminProfileScreen extends ConsumerWidget {
     }
     return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
         .toUpperCase();
+  }
+}
+
+class _CapacityDialog extends StatefulWidget {
+  const _CapacityDialog({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  State<_CapacityDialog> createState() => _CapacityDialogState();
+}
+
+class _CapacityDialogState extends State<_CapacityDialog> {
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Daily Capacity'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Set the maximum number of orders accepted per day. This controls the capacity shown during booking and batch generation.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: widget.controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Max orders / day',
+                suffixText: 'orders',
+              ),
+              validator: (v) {
+                final n = int.tryParse(v ?? '');
+                if (n == null || n < 1) return 'Enter a number ≥ 1';
+                if (n > 9999) return 'Value too large';
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.of(context).pop(int.parse(widget.controller.text));
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }
 

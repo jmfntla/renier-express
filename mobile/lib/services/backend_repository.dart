@@ -805,6 +805,15 @@ class BackendRepository {
     );
   }
 
+  Future<void> updateDailyCapacity(String accessToken, int limit) async {
+    await _apiClient.patch(
+      '/admin/settings/capacity',
+      accessToken: accessToken,
+      data: {'limit': limit},
+    );
+    _invalidatePrefixes(['ai.capacity']);
+  }
+
   Future<void> updateOrderStatus(
     String accessToken,
     String orderId, {

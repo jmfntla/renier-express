@@ -1462,12 +1462,58 @@ export class BatchService {
       throw new BadRequestException('No batch move or sequence update was provided.');
     }
 
+    // Same-day order: delivery cannot be added to a batch that does not already
+    // contain its pickup — the rider would have nothing to collect first.
+    if (stop.type === 'delivery' && targetBatch) {
+      const order = await this.orders.getById(stop.orderId);
+      if (order && order.preferredPickupDate === order.preferredDeliveryDate) {
+        const allStops = await this.stops.list();
+        const pickupStop = allStops.find(
+          (s) => s.orderId === stop.orderId && s.type === 'pickup',
+        );
+        if (!pickupStop || pickupStop.batchId !== targetBatch.id) {
+          throw new BadRequestException(
+            'For same-day orders, the pickup must be in the batch before the delivery can be added.',
+          );
+        }
+      }
+    }
+
     const updatedStop = await this.stops.update(stop.id, {
       batchId: dto.targetBatchId === undefined ? stop.batchId : dto.targetBatchId,
       routeSequenceIndex:
         dto.routeSequenceIndex ??
         (dto.targetBatchId === undefined ? stop.routeSequenceIndex : null),
     });
+
+    // Same-day order cascade: when a pickup is moved out of its batch (or to a
+    // different batch), the corresponding delivery in the same source batch must
+    // follow — the rider cannot deliver something they never picked up.
+    const pickupBatchChanged =
+      stop.type === 'pickup' &&
+      dto.targetBatchId !== undefined &&
+      dto.targetBatchId !== sourceBatch?.id;
+    if (pickupBatchChanged && sourceBatch) {
+      const order = await this.orders.getById(stop.orderId);
+      if (order && order.preferredPickupDate === order.preferredDeliveryDate) {
+        const allStops = await this.stops.list();
+        const deliveryStop = allStops.find(
+          (s) =>
+            s.orderId === stop.orderId &&
+            s.type === 'delivery' &&
+            s.batchId === sourceBatch.id,
+        );
+        if (deliveryStop) {
+          await this.stops.update(deliveryStop.id, {
+            batchId: dto.targetBatchId,
+            routeSequenceIndex: null,
+          });
+          if (targetBatch) {
+            await this.refreshBatchStopCount(targetBatch.id);
+          }
+        }
+      }
+    }
 
     if (sourceBatch) {
       await this.refreshBatchStopCount(sourceBatch.id);

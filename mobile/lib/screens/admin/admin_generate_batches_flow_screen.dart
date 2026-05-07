@@ -694,7 +694,7 @@ class _AdminGenerateBatchesFlowScreenState
     final assignedIds = await showModalBottomSheet<Set<String>>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
       builder: (context) => _ManageUnassignedStopsSheet(
         unassignedStops: _unassignedStops,
         reviewBatches: _reviewBatches,
@@ -1545,23 +1545,41 @@ class _AdminGenerateBatchesFlowScreenState
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: _reviewBatches.isNotEmpty
-                              ? () => unawaited(_openManageUnassignedSheet())
-                              : null,
-                          icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                          label: const Text('Assign Manually'),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton.icon(
+                            onPressed: !_isConsolidating && !_isConfirming
+                                ? _regenerateBatches
+                                : null,
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Regenerate'),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                        ),
+                          const SizedBox(width: 4),
+                          TextButton.icon(
+                            onPressed: _reviewBatches.isNotEmpty
+                                ? () => unawaited(_openManageUnassignedSheet())
+                                : null,
+                            icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                            label: const Text('Assign Manually'),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -3439,90 +3457,105 @@ class _ManageUnassignedStopsSheetState
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomPadding = MediaQuery.viewInsetsOf(context).bottom;
+
     final pending = widget.unassignedStops
         .where((s) => !_assignedIds.contains(s.id))
         .toList();
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.6,
-      maxChildSize: 0.92,
-      minChildSize: 0.4,
-      expand: false,
-      builder: (context, scrollController) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-              child: Text(
-                'Unassigned Stops',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+    return Container(
+      height: screenHeight * 0.72,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Drag handle
+          Center(
+            child: Container(
+              width: 32,
+              height: 4,
+              margin: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-              child: Text(
-                'These stops were not clustered automatically. Assign each one to a batch.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text(
+              'Unassigned Stops (${pending.length})',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const Divider(height: 1),
-            Expanded(
-              child: pending.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.check_circle_rounded,
-                            color: AppColors.teal,
-                            size: 40,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'All stops assigned',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.separated(
-                      controller: scrollController,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      itemCount: pending.length,
-                      separatorBuilder: (context2, i) =>
-                          const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final stop = pending[index];
-                        return _UnassignedStopRow(
-                          stop: stop,
-                          reviewBatches: widget.reviewBatches,
-                          selectedBatchId: _pickedBatchId[stop.id],
-                          isAssigning: _assigningIds.contains(stop.id),
-                          onBatchSelected: (batchId) =>
-                              setState(() => _pickedBatchId[stop.id] = batchId),
-                          onAssign: () => _assign(stop),
-                        );
-                      },
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Text(
+              'These stops were not clustered automatically. Assign each one to a batch.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: pending.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.teal,
+                          size: 40,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'All stops assigned',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ],
                     ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                    itemCount: pending.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final stop = pending[index];
+                      return _UnassignedStopRow(
+                        stop: stop,
+                        reviewBatches: widget.reviewBatches,
+                        selectedBatchId: _pickedBatchId[stop.id],
+                        isAssigning: _assigningIds.contains(stop.id),
+                        onBatchSelected: (batchId) => setState(
+                          () => _pickedBatchId[stop.id] = batchId,
+                        ),
+                        onAssign: () => _assign(stop),
+                      );
+                    },
+                  ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding + 24),
+            child: SizedBox(
+              width: double.infinity,
               child: ElevatedButton(
                 onPressed: () => Navigator.of(context).pop(_assignedIds),
                 child: const Text('Done'),
               ),
             ),
-          ],
-        );
-      },
+          ),
+        ],
+      ),
     );
   }
 

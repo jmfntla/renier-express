@@ -152,7 +152,7 @@ class GooglePlacesService {
     );
 
     final status = data['status'] as String? ?? '';
-    if (status == 'ZERO_RESULTS') {
+    if (status == 'ZERO_RESULTS' || status == 'REQUEST_DENIED') {
       return null;
     }
     if (status != 'OK') {

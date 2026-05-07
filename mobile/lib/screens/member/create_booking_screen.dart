@@ -427,14 +427,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     return saved;
   }
 
-  /// Show save-address dialog using a [NavigatorState] that survives after
-  /// this screen is popped.
   Future<void> _promptSaveAddress(
-    NavigatorState nav,
+    BuildContext ctx,
     _PendingSaveData data,
   ) async {
     final saved = await _showSaveAddressDialog(
-      nav.context,
+      ctx,
       data,
       allowSkip: true,
     );
@@ -536,16 +534,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         );
       }
 
-      // Pop this screen first so we don't call setState on a disposed widget.
-      navigator.pop(true);
+      // Show save-address dialogs before popping so the context is still valid.
+      if (mounted && senderSave != null) {
+        await _promptSaveAddress(context, senderSave);
+      }
+      if (mounted && recipientSave != null) {
+        await _promptSaveAddress(context, recipientSave);
+      }
 
-      // Show save-address dialogs on the *parent* navigator context.
-      if (senderSave != null) {
-        await _promptSaveAddress(navigator, senderSave);
-      }
-      if (recipientSave != null) {
-        await _promptSaveAddress(navigator, recipientSave);
-      }
+      navigator.pop(true);
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(

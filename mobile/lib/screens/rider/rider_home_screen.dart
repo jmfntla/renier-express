@@ -313,28 +313,18 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     }
   }
 
+  void _deferredRefresh() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_refresh());
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) => _deferredRefresh());
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) => _deferredRefresh());
+    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, __) => _deferredRefresh());
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) => _deferredRefresh());
 
     final user = ref.watch(sessionProvider);
     final now = philippineNow();

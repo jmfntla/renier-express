@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { execFile } from 'child_process';
-import { writeFileSync, unlinkSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { BatchRepository } from '../../repositories/batch.repository';
@@ -564,11 +564,16 @@ export class RouteService {
       throw new NotFoundException('Rider profile not found');
     }
 
-    const override = process.env['DEV_DATE_OVERRIDE']?.trim();
-    const today =
-      override && /^\d{4}-\d{2}-\d{2}$/.test(override)
-        ? override
-        : philippineDateKey();
+    const fileOverride = (() => {
+      try {
+        const p = join(process.cwd(), '.sandbox-date');
+        if (existsSync(p)) return readFileSync(p, 'utf8').trim();
+      } catch { /* ignore */ }
+      return null;
+    })();
+    const envOverride = process.env['DEV_DATE_OVERRIDE']?.trim();
+    const raw = fileOverride ?? envOverride ?? '';
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : philippineDateKey();
     const batches = await this.batches.listForRider(rider.id, today);
     const allStops = await this.stops.list();
     const allOrders = await this.orders.list();

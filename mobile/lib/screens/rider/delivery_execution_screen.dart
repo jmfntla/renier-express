@@ -8,8 +8,10 @@ import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/map_fullscreen_page.dart';
 
 class DeliveryExecutionScreen extends ConsumerStatefulWidget {
   const DeliveryExecutionScreen({
@@ -321,6 +323,8 @@ class _DeliveryExecutionScreenState
               ? AppColors.primaryTint
               : Colors.white,
           accent: AppColors.primary,
+          latitude: pickupLatLng?.latitude,
+          longitude: pickupLatLng?.longitude,
         ),
         const SizedBox(height: 12),
         _StopInfoCard(
@@ -337,6 +341,8 @@ class _DeliveryExecutionScreenState
               ? const Color(0xFFFFF1F2)
               : Colors.white,
           accent: const Color(0xFFD9465A),
+          latitude: deliveryLatLng?.latitude,
+          longitude: deliveryLatLng?.longitude,
         ),
         const SizedBox(height: 12),
         SurfaceCard(
@@ -578,7 +584,7 @@ class _DeliveryExecutionScreenState
   }
 }
 
-class _RouteHeroMap extends StatelessWidget {
+class _RouteHeroMap extends StatefulWidget {
   const _RouteHeroMap({
     required this.pickupLatLng,
     required this.deliveryLatLng,
@@ -592,49 +598,130 @@ class _RouteHeroMap extends StatelessWidget {
   final int? sequence;
 
   @override
+  State<_RouteHeroMap> createState() => _RouteHeroMapState();
+}
+
+class _RouteHeroMapState extends State<_RouteHeroMap> {
+  GoogleMapController? _controller;
+  CameraPosition? _currentCameraPosition;
+
+  LatLng get _anchor => widget.isDeliveryStop
+      ? (widget.deliveryLatLng ?? widget.pickupLatLng!)
+      : (widget.pickupLatLng ?? widget.deliveryLatLng!);
+
+  Set<Marker> get _markers => {
+        if (widget.pickupLatLng != null)
+          Marker(
+            markerId: const MarkerId('pickup'),
+            position: widget.pickupLatLng!,
+            infoWindow: const InfoWindow(title: 'Pickup'),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              widget.isDeliveryStop
+                  ? BitmapDescriptor.hueRose
+                  : BitmapDescriptor.hueRed,
+            ),
+          ),
+        if (widget.deliveryLatLng != null)
+          Marker(
+            markerId: const MarkerId('delivery'),
+            position: widget.deliveryLatLng!,
+            infoWindow: const InfoWindow(title: 'Delivery'),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              widget.isDeliveryStop
+                  ? BitmapDescriptor.hueRed
+                  : BitmapDescriptor.hueAzure,
+            ),
+          ),
+      };
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  void _openFullscreen() {
+    final camera = _currentCameraPosition ??
+        CameraPosition(target: _anchor, zoom: 12.2);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MapFullscreenPage(
+          title: widget.isDeliveryStop ? 'Delivery Stop' : 'Pickup Stop',
+          markers: _markers,
+          initialCamera: camera,
+          mapsTarget: _anchor,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     if (!MapsConfig.isConfigured ||
-        (pickupLatLng == null && deliveryLatLng == null)) {
-      return _RouteHeroFallback(sequence: sequence);
+        (widget.pickupLatLng == null && widget.deliveryLatLng == null)) {
+      return _RouteHeroFallback(sequence: widget.sequence);
     }
-
-    final anchor = isDeliveryStop
-        ? (deliveryLatLng ?? pickupLatLng!)
-        : (pickupLatLng ?? deliveryLatLng!);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: SizedBox(
         height: 250,
-        child: GoogleMap(
-          initialCameraPosition: CameraPosition(target: anchor, zoom: 12.2),
-          markers: {
-            if (pickupLatLng != null)
-              Marker(
-                markerId: const MarkerId('pickup'),
-                position: pickupLatLng!,
-                infoWindow: const InfoWindow(title: 'Pickup'),
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                  isDeliveryStop
-                      ? BitmapDescriptor.hueRose
-                      : BitmapDescriptor.hueRed,
-                ),
+        child: Stack(
+          children: [
+            GoogleMap(
+              initialCameraPosition: CameraPosition(
+                target: _anchor,
+                zoom: 12.2,
               ),
-            if (deliveryLatLng != null)
-              Marker(
-                markerId: const MarkerId('delivery'),
-                position: deliveryLatLng!,
-                infoWindow: const InfoWindow(title: 'Delivery'),
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                  isDeliveryStop
-                      ? BitmapDescriptor.hueRed
-                      : BitmapDescriptor.hueAzure,
-                ),
+              markers: _markers,
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: false,
+              mapToolbarEnabled: false,
+              onCameraMove: (pos) => _currentCameraPosition = pos,
+              onMapCreated: (c) => _controller = c,
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.fullscreen_rounded,
+                    onTap: _openFullscreen,
+                    tooltip: 'Fullscreen',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.open_in_new_rounded,
+                    onTap: () =>
+                        launchMapsLocation(_anchor.latitude, _anchor.longitude),
+                    tooltip: 'Open in Maps',
+                  ),
+                ],
               ),
-          },
-          myLocationButtonEnabled: false,
-          zoomControlsEnabled: false,
-          mapToolbarEnabled: false,
+            ),
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.add_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomIn()),
+                    tooltip: 'Zoom in',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.remove_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomOut()),
+                    tooltip: 'Zoom out',
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -804,6 +891,8 @@ class _StopInfoCard extends StatelessWidget {
     required this.tint,
     required this.accent,
     this.contactNumber,
+    this.latitude,
+    this.longitude,
   });
 
   final String title;
@@ -816,6 +905,8 @@ class _StopInfoCard extends StatelessWidget {
   final String scheduleValue;
   final Color tint;
   final Color accent;
+  final double? latitude;
+  final double? longitude;
 
   @override
   Widget build(BuildContext context) {
@@ -848,28 +939,73 @@ class _StopInfoCard extends StatelessWidget {
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: accent),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  actionLabel,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
+          GestureDetector(
+            onTap: () {
+              if (latitude != null && longitude != null) {
+                launchMapsLocation(latitude!, longitude!);
+              } else {
+                launchMapsAddress(address);
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    actionLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Icon(Icons.open_in_new_rounded, size: 16, color: accent),
-              ],
+                  const SizedBox(width: 6),
+                  Icon(Icons.open_in_new_rounded, size: 16, color: accent),
+                ],
+              ),
             ),
           ),
+          if (contactNumber != null && contactNumber!.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchCall(contactNumber!),
+                    icon: const Icon(Icons.phone_rounded, size: 16),
+                    label: const Text('Call'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(
+                        color: accent.withValues(alpha: 0.5),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchSms(contactNumber!),
+                    icon: const Icon(Icons.message_rounded, size: 16),
+                    label: const Text('Message'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(
+                        color: accent.withValues(alpha: 0.5),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

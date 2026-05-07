@@ -48,6 +48,11 @@ export class AiService {
     };
   }
 
+  updateDailyCapacity(limit: number) {
+    this.store.setSystemConfig('daily_capacity_limit', limit);
+    return { daily_capacity_limit: limit };
+  }
+
   async getEta(orderId: string) {
     const xgboostEnabled = this.store.getSystemConfig<boolean>(
       'ai_xgboost_enabled',

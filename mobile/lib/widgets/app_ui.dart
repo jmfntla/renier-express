@@ -442,6 +442,7 @@ class CenteredTitleBar extends StatelessWidget {
     );
 
     return Container(
+      width: double.infinity,
       height: 56,
       padding: EdgeInsets.symmetric(horizontal: edgePadding),
       decoration: const BoxDecoration(
@@ -985,6 +986,51 @@ class AppConfirmationDialog extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class MapControlButton extends StatelessWidget {
+  const MapControlButton({
+    required this.icon,
+    required this.onTap,
+    super.key,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x26000000),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(icon, size: 20, color: AppColors.textPrimary),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

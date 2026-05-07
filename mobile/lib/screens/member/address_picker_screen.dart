@@ -563,6 +563,27 @@ class _MapPreviewState extends State<_MapPreview> {
                 ),
               ),
             ),
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.add_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomIn()),
+                    tooltip: 'Zoom in',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.remove_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomOut()),
+                    tooltip: 'Zoom out',
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
