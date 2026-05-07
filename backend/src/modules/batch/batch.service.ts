@@ -301,6 +301,11 @@ export class BatchService {
     ]);
 
     const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const pickupStopByOrderId = new Map(
+      allStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop] as const),
+    );
     const riderById = new Map(
       riderProfiles.map((rider) => [rider.id, rider] as const),
     );
@@ -324,10 +329,14 @@ export class BatchService {
       })
       .map((stop) => {
         const order = orderById.get(stop.orderId);
+        const pickupStop = pickupStopByOrderId.get(stop.orderId);
         return {
           ...stop,
           referenceCode: order?.referenceCode,
           recipientName: order?.recipientName,
+          senderName: pickupStop?.contactName,
+          senderContact: pickupStop?.contactNumber,
+          orderedByName: order ? profileById.get(order.senderId)?.fullName : undefined,
           currentStatus: order?.currentStatus,
           pickupAddress: order?.pickupAddress,
           dropoffAddress: order?.dropoffAddress,
@@ -1327,11 +1336,20 @@ export class BatchService {
 
   async eligibleStops(batchId: string) {
     const batch = await this.requireEditableBatch(batchId);
-    const [allStops, allOrders] = await Promise.all([
+    const [allStops, allOrders, profiles] = await Promise.all([
       this.stops.list(),
       this.orders.list(),
+      this.profiles.list(),
     ]);
     const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const pickupStopByOrderId = new Map(
+      allStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop] as const),
+    );
+    const profileById = new Map(
+      profiles.map((profile) => [profile.id, profile] as const),
+    );
 
     return allStops
       .filter(
@@ -1342,10 +1360,14 @@ export class BatchService {
       )
       .map((stop) => {
         const order = orderById.get(stop.orderId);
+        const pickupStop = pickupStopByOrderId.get(stop.orderId);
         return {
           ...stop,
           referenceCode: order?.referenceCode,
           recipientName: order?.recipientName,
+          senderName: pickupStop?.contactName,
+          senderContact: pickupStop?.contactNumber,
+          orderedByName: order ? profileById.get(order.senderId)?.fullName : undefined,
           currentStatus: order?.currentStatus,
           pickupAddress: order?.pickupAddress,
           dropoffAddress: order?.dropoffAddress,
@@ -1555,12 +1577,58 @@ export class BatchService {
       throw new BadRequestException('No batch move or sequence update was provided.');
     }
 
+    // Same-day order: delivery cannot be added to a batch that does not already
+    // contain its pickup — the rider would have nothing to collect first.
+    if (stop.type === 'delivery' && targetBatch) {
+      const order = await this.orders.getById(stop.orderId);
+      if (order && order.preferredPickupDate === order.preferredDeliveryDate) {
+        const allStops = await this.stops.list();
+        const pickupStop = allStops.find(
+          (s) => s.orderId === stop.orderId && s.type === 'pickup',
+        );
+        if (!pickupStop || pickupStop.batchId !== targetBatch.id) {
+          throw new BadRequestException(
+            'For same-day orders, the pickup must be in the batch before the delivery can be added.',
+          );
+        }
+      }
+    }
+
     const updatedStop = await this.stops.update(stop.id, {
       batchId: dto.targetBatchId === undefined ? stop.batchId : dto.targetBatchId,
       routeSequenceIndex:
         dto.routeSequenceIndex ??
         (dto.targetBatchId === undefined ? stop.routeSequenceIndex : null),
     });
+
+    // Same-day order cascade: when a pickup is moved out of its batch (or to a
+    // different batch), the corresponding delivery in the same source batch must
+    // follow — the rider cannot deliver something they never picked up.
+    const pickupBatchChanged =
+      stop.type === 'pickup' &&
+      dto.targetBatchId !== undefined &&
+      dto.targetBatchId !== sourceBatch?.id;
+    if (pickupBatchChanged && sourceBatch) {
+      const order = await this.orders.getById(stop.orderId);
+      if (order && order.preferredPickupDate === order.preferredDeliveryDate) {
+        const allStops = await this.stops.list();
+        const deliveryStop = allStops.find(
+          (s) =>
+            s.orderId === stop.orderId &&
+            s.type === 'delivery' &&
+            s.batchId === sourceBatch.id,
+        );
+        if (deliveryStop) {
+          await this.stops.update(deliveryStop.id, {
+            batchId: dto.targetBatchId,
+            routeSequenceIndex: null,
+          });
+          if (targetBatch) {
+            await this.refreshBatchStopCount(targetBatch.id);
+          }
+        }
+      }
+    }
 
     if (sourceBatch) {
       await this.refreshBatchStopCount(sourceBatch.id);

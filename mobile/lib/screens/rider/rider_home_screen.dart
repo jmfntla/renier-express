@@ -41,7 +41,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       }
     });
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 60),
+      const Duration(minutes: 2),
       (_) => _refresh(),
     );
   }
@@ -313,28 +313,18 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     }
   }
 
+  void _deferredRefresh() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_refresh());
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
+    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) => _deferredRefresh());
+    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) => _deferredRefresh());
+    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, __) => _deferredRefresh());
+    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) => _deferredRefresh());
 
     final user = ref.watch(sessionProvider);
     final now = philippineNow();
@@ -348,12 +338,16 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
           groupedBatches.putIfAbsent(stop.batchId, () => []).add(stop);
         }
         final batchSnapshots = groupedBatches.entries
-            .map((entry) => _RiderBatchSnapshot.fromStops(entry.key, entry.value))
+            .map(
+              (entry) => _RiderBatchSnapshot.fromStops(entry.key, entry.value),
+            )
             .toList(growable: false);
-        final activeBatch = batchSnapshots.cast<_RiderBatchSnapshot?>().firstWhere(
-          (batch) => batch != null && batch.remainingStops > 0,
-          orElse: () => null,
-        );
+        final activeBatch = batchSnapshots
+            .cast<_RiderBatchSnapshot?>()
+            .firstWhere(
+              (batch) => batch != null && batch.remainingStops > 0,
+              orElse: () => null,
+            );
         final completedStops = activeBatch?.completedStops ?? 0;
         final remainingStops = activeBatch?.remainingStops ?? 0;
 
@@ -362,26 +356,9 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              Container(
-                height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                decoration: const BoxDecoration(
-                  color: AppColors.surface,
-                  border: Border(bottom: BorderSide(color: AppColors.border)),
-                ),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: Text(
-                        user?.fullName ?? 'Rider User',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ),
-                    NotificationBellButton(onPressed: _openNotifications),
-                  ],
-                ),
+              CenteredTitleBar(
+                title: user?.fullName ?? 'Rider User',
+                trailing: NotificationBellButton(onPressed: _openNotifications),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
@@ -476,7 +453,8 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                                       foreground: Colors.white,
                                     ),
                                     _TinyPill(
-                                      label: '${activeBatch.pickupStops} pickups',
+                                      label:
+                                          '${activeBatch.pickupStops} pickups',
                                       background: Colors.white24,
                                       foreground: Colors.white,
                                     ),
@@ -1038,7 +1016,9 @@ class _RiderBatchSnapshot {
     if (duration != null && duration > 0) {
       metrics.add('~${duration.toStringAsFixed(1)} hrs');
     }
-    final metaLine = metrics.isEmpty ? 'Tap to view batch details' : metrics.join(' | ');
+    final metaLine = metrics.isEmpty
+        ? 'Tap to view batch details'
+        : metrics.join(' | ');
     final dateLine = first.batchDate == null || first.batchDate!.isEmpty
         ? 'Scheduled for today'
         : 'Scheduled: ${formatPhilippineRaw(first.batchDate, 'MMM d, yyyy')}';

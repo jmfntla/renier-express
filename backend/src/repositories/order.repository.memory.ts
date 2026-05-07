@@ -56,6 +56,22 @@ export class InMemoryOrderRepository extends OrderRepository {
         patch.itemPhotoPath === null
           ? undefined
           : (patch.itemPhotoPath ?? order.itemPhotoPath),
+      paymentOnDelivery:
+        patch.paymentOnDelivery === null
+          ? undefined
+          : (patch.paymentOnDelivery ?? order.paymentOnDelivery),
+      codAmount:
+        patch.codAmount === null
+          ? undefined
+          : (patch.codAmount ?? order.codAmount),
+      deliveryFeeAmount:
+        patch.deliveryFeeAmount === null
+          ? undefined
+          : (patch.deliveryFeeAmount ?? order.deliveryFeeAmount),
+      totalCollectionAmount:
+        patch.totalCollectionAmount === null
+          ? undefined
+          : (patch.totalCollectionAmount ?? order.totalCollectionAmount),
       paymentStatus:
         patch.paymentStatus === null
           ? undefined

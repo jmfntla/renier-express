@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../models/app_models.dart';
 import '../utils/philippine_time.dart';
 import 'api_client.dart';
@@ -11,9 +13,10 @@ class BackendRepository {
   final Map<String, _CacheEntry<dynamic>> _responseCache = {};
   final Map<String, Future<dynamic>> _inflightRequests = {};
 
-  static const Duration _defaultCacheTtl = Duration(seconds: 45);
+  static const Duration _defaultCacheTtl = Duration(minutes: 2);
 
   void clearCache() {
+    _logCache('clear all cache entries');
     _responseCache.clear();
     _inflightRequests.clear();
   }
@@ -358,14 +361,11 @@ class BackendRepository {
                   'minStopsPerBatch': minStopsPerBatch,
                 if (targetBatchesPerHub != null && targetBatchesPerHub > 0)
                   'targetBatchesPerHub': targetBatchesPerHub,
-                if (excludedAssignments != null && excludedAssignments.isNotEmpty)
+                if (excludedAssignments != null &&
+                    excludedAssignments.isNotEmpty)
                   'excludedAssignments': excludedAssignments
                       .map(
-                        (e) => {
-                          'stopId': e.stopId,
-                          'lat': e.lat,
-                          'lng': e.lng,
-                        },
+                        (e) => {'stopId': e.stopId, 'lat': e.lat, 'lng': e.lng},
                       )
                       .toList(),
                 if (availableRiderIds != null && availableRiderIds.isNotEmpty)
@@ -649,7 +649,7 @@ class BackendRepository {
 
   Future<List<NotificationItem>> notifications(
     String accessToken, {
-      bool forceRefresh = false,
+    bool forceRefresh = false,
   }) {
     return _readThroughCache(
       'notifications',
@@ -805,6 +805,15 @@ class BackendRepository {
     );
   }
 
+  Future<void> updateDailyCapacity(String accessToken, int limit) async {
+    await _apiClient.patch(
+      '/admin/settings/capacity',
+      accessToken: accessToken,
+      data: {'limit': limit},
+    );
+    _invalidatePrefixes(['ai.capacity']);
+  }
+
   Future<void> updateOrderStatus(
     String accessToken,
     String orderId, {
@@ -830,6 +839,7 @@ class BackendRepository {
     required String photoPath,
     required String signaturePath,
     required String paymentStatus,
+    double? amountCollected,
     String? remarks,
     double? latitude,
     double? longitude,
@@ -839,6 +849,9 @@ class BackendRepository {
       'photoPath': photoPath,
       'signaturePath': signaturePath,
       'paymentStatus': paymentStatus,
+      ...?amountCollected == null
+          ? null
+          : {'amountCollected': amountCollected},
       if (remarks != null && remarks.trim().isNotEmpty)
         'remarks': remarks.trim(),
     };
@@ -938,18 +951,30 @@ class BackendRepository {
   }) {
     final inflight = _inflightRequests[key];
     if (inflight != null) {
+      _logCache('inflight reuse for $key');
       return inflight.then((value) => value as T);
     }
 
     if (!forceRefresh) {
       final cached = _responseCache[key];
       if (cached != null && !cached.isExpired(ttl)) {
+        _logCache(
+          'cache hit for $key (${DateTime.now().difference(cached.cachedAt).inMilliseconds}ms old)',
+        );
         return Future<T>.value(cached.value as T);
       }
+      if (cached != null) {
+        _logCache('cache stale for $key');
+      } else {
+        _logCache('cache miss for $key');
+      }
+    } else {
+      _logCache('force refresh for $key');
     }
 
     final future = loader().then((value) {
       _responseCache[key] = _CacheEntry<dynamic>(value);
+      _logCache('cache store for $key');
       return value;
     });
 
@@ -971,8 +996,20 @@ class BackendRepository {
       return false;
     }
 
+    final cacheKeys = _responseCache.keys
+        .where(matches)
+        .toList(growable: false);
+    final inflightKeys = _inflightRequests.keys
+        .where(matches)
+        .toList(growable: false);
     _responseCache.removeWhere((key, _) => matches(key));
     _inflightRequests.removeWhere((key, _) => matches(key));
+    if (cacheKeys.isNotEmpty || inflightKeys.isNotEmpty) {
+      _logCache(
+        'invalidate prefixes ${prefixes.join(', ')} '
+        '(cache=${cacheKeys.length}, inflight=${inflightKeys.length})',
+      );
+    }
   }
 
   Future<void> _swallowErrors<T>(Future<T> future) async {
@@ -984,6 +1021,13 @@ class BackendRepository {
   }
 
   String _dateKey(DateTime date) => philippineDateKey(date);
+
+  void _logCache(String message) {
+    if (!kDebugMode) {
+      return;
+    }
+    debugPrint('[CACHE] $message');
+  }
 
   static const List<String> _bookingDataPrefixes = [
     'member.bookings',

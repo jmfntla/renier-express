@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
@@ -58,5 +58,21 @@ export class AiController {
   })
   retrain(@Body() body: { target?: 'all' | 'prophet' | 'xgboost' }) {
     return this.aiService.retrain(body.target ?? 'all');
+  }
+
+  @Patch('admin/settings/capacity')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Override the daily delivery capacity limit' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['limit'],
+      properties: {
+        limit: { type: 'integer', minimum: 1, example: 120 },
+      },
+    },
+  })
+  updateCapacity(@Body() body: { limit: number }) {
+    return this.aiService.updateDailyCapacity(body.limit);
   }
 }

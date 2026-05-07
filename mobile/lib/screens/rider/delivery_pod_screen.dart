@@ -36,6 +36,7 @@ class DeliveryPodScreen extends ConsumerStatefulWidget {
 class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   final _receivedByController = TextEditingController();
   final _remarksController = TextEditingController();
+  final _amountCollectedController = TextEditingController();
   final _imagePicker = ImagePicker();
   late final HandSignatureControl _signatureControl;
   late Future<BookingDetail> _detailFuture;
@@ -75,6 +76,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     _signatureControl.dispose();
     _remarksController.removeListener(_syncFormState);
     _remarksController.dispose();
+    _amountCollectedController.dispose();
     _receivedByController.dispose();
     super.dispose();
   }
@@ -87,6 +89,16 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     final detail = await ref
         .read(backendRepositoryProvider)
         .bookingDetail(token, widget.orderId);
+    if (mounted && detail.paymentOnDelivery) {
+      setState(() {
+        _paymentStatus = detail.paymentStatus ?? 'unpaid';
+        if (_amountCollectedController.text.trim().isEmpty &&
+            detail.totalCollectionAmount != null) {
+          _amountCollectedController.text = detail.totalCollectionAmount!
+              .toStringAsFixed(2);
+        }
+      });
+    }
     if (mounted && detail.status == 'out_for_delivery') {
       _startGpsTracking();
     }
@@ -106,10 +118,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     }
   }
 
-  bool get _canSubmit =>
-      !_isSubmitting &&
-      _photo != null &&
-      _hasSignature;
+  bool get _canSubmit => !_isSubmitting && _photo != null && _hasSignature;
 
   bool get _isTestMode => RuntimeEnv.env == 'test';
 
@@ -306,6 +315,15 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       _submitStep = 'Preparing proof of delivery...';
     });
     try {
+      final amountCollected = _parseMoney(_amountCollectedController.text);
+      if (
+        detail.paymentOnDelivery &&
+        _paymentStatus == 'paid' &&
+        amountCollected == null
+      ) {
+        throw Exception('Enter the amount collected before completing delivery.');
+      }
+
       Uint8List? signatureBytes;
       if (_useTestSignature) {
         signatureBytes = base64Decode(_testSignaturePngBase64);
@@ -378,6 +396,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               photoPath: photoPath,
               signaturePath: signaturePath,
               paymentStatus: _paymentStatus,
+              amountCollected: amountCollected,
               remarks: _combinedRemarks,
               latitude: _position?.latitude,
               longitude: _position?.longitude,
@@ -533,12 +552,21 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
+          if ((detail.pickupContactName ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Sender: ${detail.pickupContactName}',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
           const SizedBox(height: 16),
           _buildCameraSection(context),
           const SizedBox(height: 16),
           _buildSignatureSection(context),
           const SizedBox(height: 16),
-          _buildDetailsSection(context),
+          _buildDetailsSection(context, detail),
           const SizedBox(height: 16),
           _buildMetadataSection(context),
           const SizedBox(height: 18),
@@ -753,7 +781,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     );
   }
 
-  Widget _buildDetailsSection(BuildContext context) {
+  Widget _buildDetailsSection(BuildContext context, BookingDetail detail) {
     return SurfaceCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -811,10 +839,70 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               },
             ),
           ),
+          if (detail.paymentOnDelivery) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primaryTint,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Recipient payment to collect',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Item: ${_formatPhp(detail.codAmount ?? 0)}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  Text(
+                    'Delivery fee: ${_formatPhp(detail.deliveryFeeAmount ?? 0)}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Total due: ${_formatPhp(detail.totalCollectionAmount ?? 0)}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amountCollectedController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Amount Collected',
+                hintText: 'Enter actual cash received',
+                prefixText: 'PHP ',
+                helperText: _paymentStatus == 'paid'
+                    ? 'Required for COD deliveries marked as paid.'
+                    : 'Optional if no payment was collected.',
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+
+  double? _parseMoney(String? value) {
+    final normalized = (value ?? '').replaceAll(',', '').trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    return double.tryParse(normalized);
+  }
+
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 
   Widget _buildMetadataSection(BuildContext context) {
     final locationText = _position == null

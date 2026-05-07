@@ -8,9 +8,17 @@
  * What this creates:
  *   - 6 canonical riders (*@renierexpress.local / rider123)
  *   - 4 members (member@, member.bulk@, member.west@, member.collector@renierexpress.local / member123)
- *   - 141 confirmed orders across 6 rider territories with a realistic date mix
- *   - 148 current-day stops total, which yields at least 15 generated stops per rider
- *   - Writes DEV_DATE_OVERRIDE=<date> to .env.sandbox (see instructions below)
+ *   - 108 confirmed orders across 6 rider territories with a realistic date mix
+ *   - ~108 current-day stops (~18 per rider territory) — above the 15-stop minimum
+ *   - Past batches seeded for carry-over and historical orders so status timelines are complete
+ *   - Writes DEV_DATE_OVERRIDE=<date> to .env.sandbox as a fallback hint (see instructions below)
+ *
+ * Order lifecycle mix (per area, 6 areas):
+ *   carry_over (4)         — pickup=yesterday, delivery=today  → pickup batch already seeded
+ *   same_day (5)           — pickup=today,     delivery=today  → both stops for today's batch
+ *   next_day_delivery (4)  — pickup=today,     delivery=tomorrow → pickup stop for today's batch
+ *   future (2)             — pickup=tomorrow,  delivery=day+2  → not part of today's pool
+ *   delivered_history (3)  — pickup=day-2,     delivery=yesterday → fully completed with past batches
  *
  * To reseed cleanly: just re-run the script. All RE-SANDBOX- prefixed data is
  * deleted and rebuilt on every run.
@@ -24,6 +32,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
+import { philippineDateKey } from '../src/common/utils/philippine-time';
 
 const serverAuthOptions = {
   auth: {
@@ -355,7 +364,7 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
   }> = [
     {
       lifecycle: 'carry_over',
-      count: 5,
+      count: 4,
       pickupDate: yesterday,
       deliveryDate: sandboxDate,
       itemLabel: 'carry-over delivery',
@@ -369,7 +378,7 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
     },
     {
       lifecycle: 'next_day_delivery',
-      count: 5,
+      count: 4,
       pickupDate: sandboxDate,
       deliveryDate: tomorrow,
       itemLabel: 'today pickup for next-day delivery',
@@ -389,20 +398,6 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
       itemLabel: 'completed historical parcel',
     },
   ];
-  const areaScenarioBoosts: Partial<
-    Record<string, Partial<Record<SeedLifecycle, number>>>
-  > = {
-    CEN: {
-      carry_over: 5,
-      same_day: 5,
-      next_day_delivery: 5,
-    },
-    NMET: {
-      carry_over: 2,
-      same_day: 2,
-      next_day_delivery: 2,
-    },
-  };
 
   const areas: SeedArea[] = [
     {
@@ -570,9 +565,7 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
   for (const area of areas) {
     let scenarioIndex = 0;
     for (const scenario of scenarioMix) {
-      const extraCount =
-        areaScenarioBoosts[area.code]?.[scenario.lifecycle] ?? 0;
-      for (let i = 0; i < scenario.count + extraCount; i++) {
+      for (let i = 0; i < scenario.count; i++) {
         const pickup =
           area.pickups[
             (i * 2 + scenarioIndex + slot) % area.pickups.length
@@ -729,7 +722,35 @@ async function deletePreviousSandboxData(client: SupabaseClient) {
     .returns<Array<{ id: string }>>();
   for (const batch of labelBatches ?? []) batchIds.add(batch.id);
 
-  // 4. Before deleting batches, null-out batch_id on ALL stops that still
+  // 4. Find non-sandbox orders that were batched alongside sandbox orders.
+  //    Their batch is about to be deleted, which would leave them with a stale
+  //    current_status of 'batched' and no batch to back it up. Reset them to
+  //    'confirmed' so they re-enter the eligible pool.
+  if (batchIds.size > 0) {
+    const sandboxOrderIdSet = new Set(orderIds);
+    const { data: batchedStops } = await client
+      .from('stops').select('order_id').in('batch_id', [...batchIds])
+      .returns<Array<{ order_id: string }>>();
+
+    const orphanedOrderIds = [
+      ...new Set(
+        (batchedStops ?? [])
+          .map((s) => s.order_id)
+          .filter((id) => !sandboxOrderIdSet.has(id)),
+      ),
+    ];
+
+    if (orphanedOrderIds.length > 0) {
+      await must(
+        client.from('orders').update({ current_status: 'confirmed' }).in('id', orphanedOrderIds),
+      );
+      console.log(
+        `[cleanup] reset ${orphanedOrderIds.length} non-sandbox order(s) batched → confirmed (their batch contained sandbox stops)`,
+      );
+    }
+  }
+
+  // 5. Before deleting batches, null-out batch_id on ALL stops that still
   //    reference those batches. This prevents the FK violation on stops_batch_id_fkey.
   if (batchIds.size > 0) {
     await must(
@@ -737,7 +758,7 @@ async function deletePreviousSandboxData(client: SupabaseClient) {
     );
   }
 
-  // 5. Now it is safe to delete sandbox stops, orders, and related records.
+  // 6. Now it is safe to delete sandbox stops, orders, and related records.
   if (orderIds.length > 0) {
     await must(client.from('proof_of_delivery').delete().in('order_id', orderIds));
     await must(client.from('ai_training_data').delete().in('order_id', orderIds));
@@ -746,7 +767,7 @@ async function deletePreviousSandboxData(client: SupabaseClient) {
     await must(client.from('orders').delete().in('id', orderIds));
   }
 
-  // 6. Batches are now unreferenced — safe to delete.
+  // 7. Batches are now unreferenced — safe to delete.
   if (batchIds.size > 0) {
     await must(client.from('batches').delete().in('id', [...batchIds]));
   }
@@ -906,128 +927,6 @@ async function must<T>(
 ) {
   const { error } = await promise;
   if (error) throw error;
-}
-
-// ─── Past-batch seeding ──────────────────────────────────────────────────────
-//
-// For carry-over orders (pickupDate = yesterday, deliveryDate = today) the
-// pickup already happened.  We seed:
-//   • One confirmed batch per area for yesterday, assigned to the area rider.
-//   • Pickup stops marked is_completed = true with a realistic completed_at.
-//   • Status history: confirmed → batched → assigned → picked_up →
-//                     in_transit → arrived_at_hub
-// The delivery stops remain unassigned so the admin can generate today's batch.
-
-async function seedPastBatches(
-  client: SupabaseClient,
-  sandboxDate: string,
-  orders: SandboxOrder[],
-  ordersByRef: Map<string, OrderRow>,
-  profilesByEmail: Map<string, ProfileRow>,
-  riderProfilesByEmail: Map<string, RiderProfileRow>,
-) {
-  const yesterday = addDays(sandboxDate, -1);
-  const carryOverOrders = orders.filter((o) => o.pickupDate === yesterday);
-  if (carryOverOrders.length === 0) return;
-
-  // Group carry-over orders by area code
-  const byArea = new Map<string, SandboxOrder[]>();
-  for (const order of carryOverOrders) {
-    const bucket = byArea.get(order.areaCode) ?? [];
-    bucket.push(order);
-    byArea.set(order.areaCode, bucket);
-  }
-
-  // Fetch the pickup stop IDs for all carry-over orders in one query
-  const carryOverOrderIds = carryOverOrders.map((o) => ordersByRef.get(o.referenceCode)!.id);
-  const { data: stopRows, error: stopFetchErr } = await client
-    .from('stops')
-    .select('id, order_id')
-    .in('order_id', carryOverOrderIds)
-    .eq('type', 'pickup')
-    .returns<Array<{ id: string; order_id: string }>>();
-  if (stopFetchErr) throw stopFetchErr;
-
-  const pickupStopIdByOrderId = new Map<string, string>();
-  for (const row of stopRows ?? []) pickupStopIdByOrderId.set(row.order_id, row.id);
-
-  const adminProfile = profilesByEmail.get('admin@renierexpress.local')!;
-  let clusterLabelBase = 820; // 820-825 — within the 800-899 sandbox cleanup range
-
-  for (const [areaCode, areaOrders] of byArea.entries()) {
-    const riderEmail = AREA_RIDER_EMAIL[areaCode];
-    const riderProfile = riderProfilesByEmail.get(riderEmail);
-    const riderProfileRow = profilesByEmail.get(riderEmail);
-    if (!riderProfile || !riderProfileRow) continue;
-
-    const hub = areaOrders[0].assignedHub;
-    const pickupStopIds = areaOrders
-      .map((o) => pickupStopIdByOrderId.get(ordersByRef.get(o.referenceCode)!.id))
-      .filter((id): id is string => id !== undefined);
-
-    // ── Create the past batch ──────────────────────────────────────────────
-    const { data: batch, error: batchErr } = await client
-      .from('batches')
-      .insert({
-        batch_date: yesterday,
-        assigned_hub: hub,
-        assigned_rider_id: riderProfile.id,
-        cluster_label: clusterLabelBase++,
-        is_manually_created: false,
-        is_confirmed: true,
-        is_route_optimized: false,
-        stop_count: pickupStopIds.length,
-      })
-      .select('id')
-      .single<{ id: string }>();
-    if (batchErr || !batch) throw batchErr ?? new Error(`Failed to create past batch for ${areaCode}`);
-
-    // ── Mark pickup stops as completed ────────────────────────────────────
-    const completedAt = `${yesterday}T14:00:00.000Z`; // ~10 PM PHT, realistic end-of-morning-route
-    await must(
-      client
-        .from('stops')
-        .update({ batch_id: batch.id, is_completed: true, completed_at: completedAt })
-        .in('id', pickupStopIds),
-    );
-
-    // ── Status history and order current_status ───────────────────────────
-    const batchedAt    = `${yesterday}T07:30:00.000Z`;
-    const assignedAt   = `${yesterday}T08:00:00.000Z`;
-    const hubArrivalAt = `${yesterday}T15:00:00.000Z`;
-
-    for (let i = 0; i < areaOrders.length; i++) {
-      const order = areaOrders[i];
-      const orderId = ordersByRef.get(order.referenceCode)!.id;
-      const pickupOffsetMs = i * 15 * 60_000;
-      const pickedUpAt  = new Date(new Date(`${yesterday}T09:00:00.000Z`).getTime() + pickupOffsetMs).toISOString();
-      const inTransitAt = new Date(new Date(`${yesterday}T09:05:00.000Z`).getTime() + pickupOffsetMs).toISOString();
-
-      const historyRows: Array<{
-        order_id: string;
-        from_status: OrderStatus;
-        to_status: OrderStatus;
-        changed_by: string;
-        remarks: string;
-        created_at: string;
-      }> = [
-        { order_id: orderId, from_status: 'confirmed',   to_status: 'batched',        changed_by: adminProfile.id,     remarks: 'Batch created for area pickup',      created_at: batchedAt },
-        { order_id: orderId, from_status: 'batched',     to_status: 'assigned',        changed_by: adminProfile.id,     remarks: 'Batch confirmed, rider assigned',    created_at: assignedAt },
-        { order_id: orderId, from_status: 'assigned',    to_status: 'picked_up',       changed_by: riderProfileRow.id,  remarks: 'Pickup completed by rider',          created_at: pickedUpAt },
-        { order_id: orderId, from_status: 'picked_up',   to_status: 'in_transit',      changed_by: riderProfileRow.id,  remarks: 'Package in transit to sorting hub', created_at: inTransitAt },
-        { order_id: orderId, from_status: 'in_transit',  to_status: 'arrived_at_hub',  changed_by: riderProfileRow.id,  remarks: 'Package arrived at sorting hub',     created_at: hubArrivalAt },
-      ];
-
-      await must(client.from('order_status_history').insert(historyRows));
-      await must(
-        client.from('orders').update({ current_status: 'arrived_at_hub' }).eq('id', orderId),
-      );
-    }
-
-    console.log(
-      `[past_batch] ${areaCode} (${yesterday}): batch ${batch.id.slice(0, 8)}… — ${pickupStopIds.length} pickups completed, orders → arrived_at_hub`,
-    );
-  }
 }
 
 // ─── Main ────────────────────────────────────────────────────────────────────
@@ -1329,7 +1228,7 @@ function parseArgs(): { sandboxDate: string; cleanOnly: boolean } {
     }
     return { sandboxDate: raw, cleanOnly };
   }
-  return { sandboxDate: new Date().toISOString().slice(0, 10), cleanOnly };
+  return { sandboxDate: philippineDateKey(), cleanOnly };
 }
 
 async function main() {
@@ -1407,13 +1306,15 @@ async function main() {
     (order) => order.lifecycle === 'delivered_history',
   ).length;
 
+  const perRiderStops = currentDayStops > 0 ? Math.round(currentDayStops / 6) : 0;
+
   console.log('\n─────────────────────────────────────────────────────────────');
   console.log('Sandbox seeded successfully.');
   console.log(`  Orders: ${orders.length} confirmed  (Makati hub: ${makatiCount}, Bulacan hub: ${bulacanCount})`);
   console.log(`  Date mix: ${sameDayOrders} same-day + ${mixedDateOrders} multi-day orders`);
-  console.log(`  Current-day stop pool: ${currentDayStops} stops across 6 rider territories`);
-  console.log(`  Carry-over orders: ${carryOverCount} awaiting today's delivery batch`);
-  console.log(`  Historical delivered orders: ${deliveredHistoryCount} already completed in past batches`);
+  console.log(`  Current-day stop pool: ${currentDayStops} stops across 6 rider territories (~${perRiderStops}/rider)`);
+  console.log(`  Carry-over orders: ${carryOverCount} pickup already done (yesterday batch seeded) — delivery stop unassigned`);
+  console.log(`  Historical delivered orders: ${deliveredHistoryCount} fully completed with past pickup + delivery batches`);
   console.log(`  Future orders: ${futureCount} not part of today's batch pool`);
   console.log('');
   console.log('Logins:');

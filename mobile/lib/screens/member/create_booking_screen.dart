@@ -30,6 +30,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _recipientNameController = TextEditingController();
   final _recipientContactController = TextEditingController();
   final _itemDescriptionController = TextEditingController();
+  final _codAmountController = TextEditingController();
+  final _deliveryFeeAmountController = TextEditingController();
   final _remarksController = TextEditingController();
 
   final _savedAddressStorage = SavedAddressStorage();
@@ -44,6 +46,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   bool _isSubmitting = false;
   bool _isLoadingCapacity = false;
   bool _isIntraday = false;
+  bool _paymentOnDelivery = false;
   CapacitySummary? _capacity;
   String? _capacityError;
 
@@ -98,6 +101,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     _recipientNameController.dispose();
     _recipientContactController.dispose();
     _itemDescriptionController.dispose();
+    _codAmountController.dispose();
+    _deliveryFeeAmountController.dispose();
     _remarksController.dispose();
     super.dispose();
   }
@@ -188,8 +193,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   }
 
   Future<void> _selectAddress({required bool pickup}) async {
-    final controller =
-        pickup ? _pickupAddressController : _dropoffAddressController;
+    final controller = pickup
+        ? _pickupAddressController
+        : _dropoffAddressController;
     final selection = await Navigator.of(context).push<AddressSelection>(
       MaterialPageRoute(
         builder: (context) => AddressPickerScreen(
@@ -210,11 +216,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       if (pickup) {
         _pickupLat = selection.latitude;
         _pickupLng = selection.longitude;
-        _selectedSenderAddress = null;
+        _selectedSenderAddress = _findMatchingSavedAddress(isSender: true);
       } else {
         _dropoffLat = selection.latitude;
         _dropoffLng = selection.longitude;
-        _selectedRecipientAddress = null;
+        _selectedRecipientAddress = _findMatchingSavedAddress(isSender: false);
       }
     });
   }
@@ -238,6 +244,58 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         if (address.remarks != null && address.remarks!.isNotEmpty) {
           _remarksController.text = address.remarks!;
         }
+      }
+    });
+  }
+
+  SavedAddress? _findMatchingSavedAddress({required bool isSender}) {
+    final addresses = isSender ? _senderAddresses : _recipientAddresses;
+    final name = isSender
+        ? _senderNameController.text
+        : _recipientNameController.text;
+    final contact = isSender
+        ? _senderContactController.text
+        : _recipientContactController.text;
+    final address = isSender
+        ? _pickupAddressController.text
+        : _dropoffAddressController.text;
+    final remarks = isSender ? null : _remarksController.text.trim();
+
+    for (final saved in addresses) {
+      final remarksMatch = isSender || (saved.remarks ?? '').trim() == remarks;
+      if (saved.address == address &&
+          saved.personName == name &&
+          saved.contactNumber == contact &&
+          remarksMatch) {
+        return saved;
+      }
+    }
+
+    return null;
+  }
+
+  bool _hasRequiredSaveFields({required bool isSender}) {
+    final name = isSender
+        ? _senderNameController.text
+        : _recipientNameController.text;
+    final contact = isSender
+        ? _senderContactController.text
+        : _recipientContactController.text;
+    final address = isSender
+        ? _pickupAddressController.text
+        : _dropoffAddressController.text;
+
+    return name.trim().isNotEmpty &&
+        contact.trim().isNotEmpty &&
+        address.trim().isNotEmpty;
+  }
+
+  void _refreshSavedSelection({required bool isSender}) {
+    setState(() {
+      if (isSender) {
+        _selectedSenderAddress = _findMatchingSavedAddress(isSender: true);
+      } else {
+        _selectedRecipientAddress = _findMatchingSavedAddress(isSender: false);
       }
     });
   }
@@ -278,8 +336,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final userId = _userId;
     if (userId == null) return null;
 
-    final name =
-        isSender ? _senderNameController.text : _recipientNameController.text;
+    final name = isSender
+        ? _senderNameController.text
+        : _recipientNameController.text;
     final contact = isSender
         ? _senderContactController.text
         : _recipientContactController.text;
@@ -290,16 +349,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final lng = isSender ? _pickupLng : _dropoffLng;
     final remarks = isSender ? null : _remarksController.text;
 
-    if (address.trim().isEmpty || name.trim().isEmpty) return null;
-
-    final existing = isSender ? _senderAddresses : _recipientAddresses;
-    final alreadySaved = existing.any(
-      (a) =>
-          a.address == address &&
-          a.personName == name &&
-          a.contactNumber == contact,
-    );
-    if (alreadySaved) return null;
+    if (!_hasRequiredSaveFields(isSender: isSender)) return null;
+    if (_findMatchingSavedAddress(isSender: isSender) != null) return null;
 
     return _PendingSaveData(
       userId: userId,
@@ -313,18 +364,17 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     );
   }
 
-  /// Show save-address dialog using a [NavigatorState] that survives after
-  /// this screen is popped.
-  Future<void> _promptSaveAddress(
-    NavigatorState nav,
-    _PendingSaveData data,
-  ) async {
+  Future<SavedAddress?> _showSaveAddressDialog(
+    BuildContext dialogContext,
+    _PendingSaveData data, {
+    required bool allowSkip,
+  }) async {
     final labelController = TextEditingController(
       text: data.isSender ? 'My Address' : data.name,
     );
 
-    final shouldSave = await showDialog<bool>(
-      context: nav.context,
+    final saved = await showDialog<SavedAddress>(
+      context: dialogContext,
       builder: (ctx) => AlertDialog(
         title: Text(
           data.isSender ? 'Save Sender Address?' : 'Save Recipient Address?',
@@ -349,39 +399,94 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Skip'),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(allowSkip ? 'Skip' : 'Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () {
+              Navigator.pop(
+                ctx,
+                SavedAddress(
+                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                  label: labelController.text.trim().isEmpty
+                      ? (data.isSender ? 'My Address' : data.name)
+                      : labelController.text.trim(),
+                  personName: data.name,
+                  contactNumber: data.contact,
+                  address: data.address,
+                  lat: data.lat,
+                  lng: data.lng,
+                  remarks: data.remarks?.trim().isNotEmpty == true
+                      ? data.remarks!.trim()
+                      : null,
+                ),
+              );
+            },
             child: const Text('Save'),
           ),
         ],
       ),
     );
 
-    if (shouldSave == true) {
-      final saved = SavedAddress(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        label: labelController.text.trim().isEmpty
-            ? (data.isSender ? 'My Address' : data.name)
-            : labelController.text.trim(),
-        personName: data.name,
-        contactNumber: data.contact,
-        address: data.address,
-        lat: data.lat,
-        lng: data.lng,
-        remarks:
-            data.remarks?.trim().isNotEmpty == true ? data.remarks : null,
-      );
+    labelController.dispose();
+    return saved;
+  }
 
+  Future<void> _promptSaveAddress(
+    BuildContext ctx,
+    _PendingSaveData data,
+  ) async {
+    final saved = await _showSaveAddressDialog(
+      ctx,
+      data,
+      allowSkip: true,
+    );
+    if (saved != null) {
       await _savedAddressStorage.addAddress(
         data.userId,
         isSender: data.isSender,
         address: saved,
       );
     }
-    labelController.dispose();
+  }
+
+  Future<void> _saveCurrentAddressNow({required bool isSender}) async {
+    final data = _collectSaveData(isSender: isSender);
+    if (data == null) {
+      return;
+    }
+
+    final saved = await _showSaveAddressDialog(context, data, allowSkip: false);
+    if (saved == null) {
+      return;
+    }
+
+    await _savedAddressStorage.addAddress(
+      data.userId,
+      isSender: isSender,
+      address: saved,
+    );
+    await _loadSavedAddresses();
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      if (isSender) {
+        _selectedSenderAddress = saved;
+      } else {
+        _selectedRecipientAddress = saved;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isSender
+              ? 'Sender address saved for reuse.'
+              : 'Recipient address saved for reuse.',
+        ),
+      ),
+    );
   }
 
   Future<void> _submit() async {
@@ -398,12 +503,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     }
 
     // Collect save-address data *before* any async work / navigation.
-    final senderSave = _selectedSenderAddress == null
-        ? _collectSaveData(isSender: true)
-        : null;
-    final recipientSave = _selectedRecipientAddress == null
-        ? _collectSaveData(isSender: false)
-        : null;
+    final senderSave = _collectSaveData(isSender: true);
+    final recipientSave = _collectSaveData(isSender: false);
 
     setState(() => _isSubmitting = true);
     try {
@@ -420,6 +521,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         preferredDeliveryDate: _deliveryDate,
         itemDescription: _itemDescriptionController.text,
         timeWindowPreference: _timeWindowPreference,
+        paymentOnDelivery: _paymentOnDelivery,
+        codAmount: _paymentOnDelivery ? _parseMoney(_codAmountController.text) : null,
+        deliveryFeeAmount: _paymentOnDelivery
+            ? (_parseMoney(_deliveryFeeAmountController.text) ?? 0)
+            : null,
       );
 
       if (_isIntraday) {
@@ -438,16 +544,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         );
       }
 
-      // Pop this screen first so we don't call setState on a disposed widget.
-      navigator.pop(true);
+      // Show save-address dialogs before popping so the context is still valid.
+      if (mounted && senderSave != null) {
+        await _promptSaveAddress(context, senderSave);
+      }
+      if (mounted && recipientSave != null) {
+        await _promptSaveAddress(context, recipientSave);
+      }
 
-      // Show save-address dialogs on the *parent* navigator context.
-      if (senderSave != null) {
-        await _promptSaveAddress(navigator, senderSave);
-      }
-      if (recipientSave != null) {
-        await _promptSaveAddress(navigator, recipientSave);
-      }
+      navigator.pop(true);
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
@@ -556,6 +661,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _senderNameController,
+                    onChanged: (_) => _refreshSavedSelection(isSender: true),
                     validator: _requiredText('Sender name is required'),
                     decoration: const InputDecoration(
                       hintText: 'Your full name',
@@ -573,6 +679,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _senderContactController,
+                    onChanged: (_) => _refreshSavedSelection(isSender: true),
                     keyboardType: TextInputType.phone,
                     validator: _requiredText('Sender contact is required'),
                     decoration: const InputDecoration(
@@ -596,6 +703,14 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     hintText: 'Select pickup address',
                     onTap: () => _selectAddress(pickup: true),
                     validator: _requiredText('Pickup address is required'),
+                  ),
+                  const SizedBox(height: 10),
+                  _ImmediateSaveAddressButton(
+                    isSender: true,
+                    canSave: _collectSaveData(isSender: true) != null,
+                    alreadySaved:
+                        _findMatchingSavedAddress(isSender: true) != null,
+                    onTap: () => _saveCurrentAddressNow(isSender: true),
                   ),
 
                   const SizedBox(height: 18),
@@ -635,6 +750,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     TextFormField(
                       key: TestKeys.bookingRecipientName,
                       controller: _recipientNameController,
+                      onChanged: (_) => _refreshSavedSelection(isSender: false),
                       validator: _requiredText('Recipient name is required'),
                       decoration: const InputDecoration(
                         hintText: "Recipient's full name",
@@ -656,9 +772,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     TextFormField(
                       key: TestKeys.bookingRecipientContact,
                       controller: _recipientContactController,
+                      onChanged: (_) => _refreshSavedSelection(isSender: false),
                       keyboardType: TextInputType.phone,
-                      validator:
-                          _requiredText('Recipient contact is required'),
+                      validator: _requiredText('Recipient contact is required'),
                       decoration: const InputDecoration(
                         hintText: '+63 9XX XXX XXXX',
                         prefixIcon: Icon(
@@ -690,10 +806,19 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _remarksController,
+                    onChanged: (_) => _refreshSavedSelection(isSender: false),
                     maxLines: 2,
                     decoration: const InputDecoration(
                       hintText: 'Gate code, landmark, delivery notes...',
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  _ImmediateSaveAddressButton(
+                    isSender: false,
+                    canSave: _collectSaveData(isSender: false) != null,
+                    alreadySaved:
+                        _findMatchingSavedAddress(isSender: false) != null,
+                    onTap: () => _saveCurrentAddressNow(isSender: false),
                   ),
 
                   const SizedBox(height: 18),
@@ -717,8 +842,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       key: TestKeys.bookingItemDescription,
                       controller: _itemDescriptionController,
                       maxLines: 3,
-                      validator:
-                          _requiredText('Item description is required'),
+                      validator: _requiredText('Item description is required'),
                       decoration: const InputDecoration(
                         hintText:
                             'e.g., Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
@@ -726,6 +850,71 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _paymentOnDelivery,
+                    title: const Text('Payment on Delivery'),
+                    subtitle: Text(
+                      _paymentOnDelivery
+                          ? 'The rider will collect the item amount and delivery fee from the recipient.'
+                          : 'The recipient does not need to pay the rider at handoff.',
+                    ),
+                    onChanged: (value) {
+                      setState(() => _paymentOnDelivery = value);
+                    },
+                  ),
+                  if (_paymentOnDelivery) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'Item Amount to Collect',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _codAmountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateCodAmount,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. 1500.00',
+                        prefixText: 'PHP ',
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Delivery Fee to Collect',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _deliveryFeeAmountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateDeliveryFee,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. 120.00',
+                        prefixText: 'PHP ',
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryTint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (_isLoadingCapacity)
                     const Padding(
                       padding: EdgeInsets.only(bottom: 12),
@@ -824,8 +1013,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         _isSubmitting
                             ? 'Submitting...'
                             : _isIntraday
-                                ? 'Request Same-Day Pickup'
-                                : 'Continue',
+                            ? 'Request Same-Day Pickup'
+                            : 'Continue',
                       ),
                     ),
                   ),
@@ -846,16 +1035,51 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       return null;
     };
   }
+
+  String? _validateCodAmount(String? value) {
+    if (!_paymentOnDelivery) {
+      return null;
+    }
+    final amount = _parseMoney(value);
+    if (amount == null || amount <= 0) {
+      return 'Enter the item amount to collect';
+    }
+    return null;
+  }
+
+  String? _validateDeliveryFee(String? value) {
+    if (!_paymentOnDelivery) {
+      return null;
+    }
+    final normalized = (value ?? '').replaceAll(',', '').trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    final amount = _parseMoney(value);
+    if (amount == null || amount < 0) {
+      return 'Enter a valid delivery fee';
+    }
+    return null;
+  }
+
+  double? _parseMoney(String? value) {
+    final normalized = (value ?? '').replaceAll(',', '').trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    return double.tryParse(normalized);
+  }
+
+  double get _recipientTotalDue =>
+      (_parseMoney(_codAmountController.text) ?? 0) +
+      (_parseMoney(_deliveryFeeAmountController.text) ?? 0);
+
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
 
 // ── Saved address chip (appears when user has saved addresses) ──────────────
 
-/// Always-visible teal button at the top of a sender/recipient section.
-///
-/// Three visual states:
-///  • **selected** – a saved address is actively applied (solid teal bg)
-///  • **has saved** – addresses exist but none selected (teal outline)
-///  • **empty**    – no saved addresses yet (teal outline, "Add / manage" label)
+/// Always-visible picker button at the top of a sender/recipient section.
 class _SavedAddressChip extends StatelessWidget {
   const _SavedAddressChip({
     required this.savedCount,
@@ -872,36 +1096,18 @@ class _SavedAddressChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSelected = selected != null;
-    final hasSaved = savedCount > 0;
-
-    final Color bgColor = isSelected
-        ? AppColors.teal
-        : AppColors.tealTint;
+    final Color bgColor = AppColors.tealTint;
     final Color borderColor = AppColors.teal.withValues(
-      alpha: isSelected ? 1.0 : 0.4,
+      alpha: isSelected ? 0.9 : 0.4,
     );
-    final Color iconColor = isSelected ? Colors.white : AppColors.teal;
-    final Color textColor = isSelected ? Colors.white : AppColors.teal;
-    final Color chevronColor =
-        isSelected ? Colors.white.withValues(alpha: 0.7) : AppColors.teal;
-
-    final String mainText = isSelected
-        ? selected!.label
-        : (hasSaved
-            ? 'Use a Saved ${isSender ? "Sender" : "Recipient"} Address'
-            : 'Save ${isSender ? "Sender" : "Recipient"} Addresses');
-
-    final String subText = isSelected
-        ? '${selected!.personName} • ${selected!.address}'
-        : (hasSaved
-            ? '$savedCount saved address${savedCount == 1 ? '' : 'es'}'
-            : 'Fill in once, reuse every booking');
-
+    final Color iconColor = AppColors.teal;
+    final Color textColor = AppColors.teal;
+    final Color chevronColor = AppColors.teal;
+    final String mainText =
+        'Select Saved ${isSender ? "Sender" : "Recipient"} Address';
     final IconData leadIcon = isSelected
         ? Icons.bookmark_rounded
-        : (hasSaved
-            ? Icons.bookmark_border_rounded
-            : Icons.add_circle_outline_rounded);
+        : Icons.bookmark_border_rounded;
 
     return InkWell(
       onTap: onTap,
@@ -919,31 +1125,91 @@ class _SavedAddressChip extends StatelessWidget {
             Icon(leadIcon, size: 20, color: iconColor),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+              child: Row(
                 children: [
-                  Text(
-                    mainText,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
+                  Expanded(
+                    child: Text(
+                      mainText,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
                     ),
                   ),
-                  Text(
-                      subText,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: textColor.withValues(alpha: isSelected ? 0.85 : 0.75),
+                  if (savedCount > 0) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$savedCount',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppColors.teal,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(width: 6),
             Icon(Icons.chevron_right_rounded, size: 20, color: chevronColor),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ImmediateSaveAddressButton extends StatelessWidget {
+  const _ImmediateSaveAddressButton({
+    required this.isSender,
+    required this.canSave,
+    required this.alreadySaved,
+    required this.onTap,
+  });
+
+  final bool isSender;
+  final bool canSave;
+  final bool alreadySaved;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = alreadySaved
+        ? '${isSender ? "Sender" : "Recipient"} Address Saved'
+        : 'Save ${isSender ? "Sender" : "Recipient"} Address';
+
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: canSave ? onTap : null,
+        icon: Icon(
+          alreadySaved
+              ? Icons.check_circle_outline_rounded
+              : Icons.bookmark_add_outlined,
+          size: 18,
+        ),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: isSender ? AppColors.teal : AppColors.primary,
+          side: BorderSide(
+            color: (isSender ? AppColors.teal : AppColors.primary).withValues(
+              alpha: alreadySaved ? 0.3 : 0.55,
+            ),
+          ),
+          backgroundColor: alreadySaved
+              ? (isSender ? AppColors.tealTint : AppColors.primaryTint)
+                    .withValues(alpha: 0.45)
+              : Colors.transparent,
+          padding: const EdgeInsets.symmetric(vertical: 13),
         ),
       ),
     );
@@ -996,9 +1262,9 @@ class _SavedAddressPickerSheet extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 'Tap an address to fill in the form.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textTertiary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
               const SizedBox(height: 16),
               if (addresses.isEmpty)
@@ -1020,7 +1286,7 @@ class _SavedAddressPickerSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Addresses will be saved here after you book.',
+                          'Save an address from the booking form to see it here.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppColors.textTertiary),
                         ),

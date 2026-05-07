@@ -3,6 +3,17 @@
 **User Role:** Rider (Delivery Team)  
 **Platform Access:** Mobile App ONLY (No Web Access)
 
+> Current implementation override (May 7, 2026)
+>
+> Use the codebase as the source of truth. This file contains valuable UI ideas, but some behavior assumptions are ahead of the current implementation.
+>
+> Important corrections for this file:
+> - riders currently use the shared email/password auth flow, not a separate phone-number rider portal
+> - rider route viewing is implemented, but a dedicated rider-side reorder API is not part of the current backend contract
+> - current GPS behavior is latest-location based through REST writes and reads plus Supabase Realtime table subscriptions; the old "fully live GPS trip stream" wording should be treated as target-state, not current-state
+> - there is no implemented "Hub Stop" action in the current rider app
+> - current payout handling is a manual paid/unpaid POD field, not a broader COD workflow
+
 ---
 
 ## TABLE OF CONTENTS

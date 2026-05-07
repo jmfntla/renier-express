@@ -35,6 +35,15 @@ export class CreatePodDto {
   @IsIn(['paid', 'unpaid'])
   paymentStatus!: 'paid' | 'unpaid';
 
+  @ApiPropertyOptional({
+    example: 1620,
+    description:
+      'Actual amount collected from the recipient at handoff. Used for COD reconciliation.',
+  })
+  @IsOptional()
+  @IsNumber()
+  amountCollected?: number;
+
   @ApiPropertyOptional({ example: 14.5547 })
   @IsOptional()
   @IsNumber()

@@ -10,8 +10,10 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/map_fullscreen_page.dart';
 
 class BookingDetailScreen extends ConsumerStatefulWidget {
   const BookingDetailScreen({required this.bookingId, super.key});
@@ -291,6 +293,24 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                   const SectionHeader(title: 'Route Info'),
                                   const SizedBox(height: 12),
                                   _InfoLine(
+                                    label: 'Delivered To',
+                                    value: detail.recipientName,
+                                  ),
+                                  if ((detail.pickupContactName ?? '')
+                                      .trim()
+                                      .isNotEmpty)
+                                    _InfoLine(
+                                      label: 'Sender',
+                                      value: detail.pickupContactName!,
+                                    ),
+                                  if ((detail.pickupContactNumber ?? '')
+                                      .trim()
+                                      .isNotEmpty)
+                                    _InfoLine(
+                                      label: 'Sender contact',
+                                      value: detail.pickupContactNumber!,
+                                    ),
+                                  _InfoLine(
                                     label: 'Pickup address',
                                     value: detail.pickupAddress,
                                   ),
@@ -433,6 +453,9 @@ class _SummaryCard extends StatelessWidget {
     final payment = detail.paymentStatus == null
         ? 'Not yet recorded'
         : formatStatusLabel(detail.paymentStatus!);
+    final recipientDue = detail.paymentOnDelivery
+        ? _formatPhp(detail.totalCollectionAmount ?? 0)
+        : 'None';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -466,6 +489,15 @@ class _SummaryCard extends StatelessWidget {
           detail.recipientName,
           style: Theme.of(context).textTheme.titleLarge,
         ),
+        if ((detail.pickupContactName ?? '').trim().isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Sender: ${detail.pickupContactName}',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
         const SizedBox(height: 16),
         Wrap(
           spacing: 18,
@@ -474,6 +506,7 @@ class _SummaryCard extends StatelessWidget {
             _CompactMeta(label: 'Pickup', value: _date(detail.pickupDate)),
             _CompactMeta(label: 'Delivery', value: _date(detail.deliveryDate)),
             _CompactMeta(label: 'Payment', value: payment),
+            _CompactMeta(label: 'Recipient Due', value: recipientDue),
           ],
         ),
       ],
@@ -499,6 +532,8 @@ class _SummaryCard extends StatelessWidget {
   String _date(String raw) {
     return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
+
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
 
 class _CompactMeta extends StatelessWidget {
@@ -630,7 +665,7 @@ class _LiveTrackingSection extends StatelessWidget {
   }
 }
 
-class _TrackingMapPreview extends StatelessWidget {
+class _TrackingMapPreview extends StatefulWidget {
   const _TrackingMapPreview({
     required this.riderLocation,
     required this.destination,
@@ -640,38 +675,131 @@ class _TrackingMapPreview extends StatelessWidget {
   final LatLng destination;
 
   @override
-  Widget build(BuildContext context) {
-    final riderLatLng = LatLng(riderLocation.latitude, riderLocation.longitude);
+  State<_TrackingMapPreview> createState() => _TrackingMapPreviewState();
+}
+
+class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
+  GoogleMapController? _controller;
+  CameraPosition? _currentCameraPosition;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Set<Marker> get _markers {
+    final riderLatLng = LatLng(
+      widget.riderLocation.latitude,
+      widget.riderLocation.longitude,
+    );
+    return {
+      Marker(
+        markerId: const MarkerId('rider'),
+        position: riderLatLng,
+        infoWindow: const InfoWindow(title: 'Rider'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+      ),
+      Marker(
+        markerId: const MarkerId('destination'),
+        position: widget.destination,
+        infoWindow: const InfoWindow(title: 'Dropoff'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+      ),
+    };
+  }
+
+  void _openFullscreen() {
+    final riderLatLng = LatLng(
+      widget.riderLocation.latitude,
+      widget.riderLocation.longitude,
+    );
     final center = LatLng(
-      (riderLatLng.latitude + destination.latitude) / 2,
-      (riderLatLng.longitude + destination.longitude) / 2,
+      (riderLatLng.latitude + widget.destination.latitude) / 2,
+      (riderLatLng.longitude + widget.destination.longitude) / 2,
+    );
+    final camera = _currentCameraPosition ??
+        CameraPosition(target: center, zoom: 12.5);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MapFullscreenPage(
+          title: 'Live Tracking',
+          markers: _markers,
+          initialCamera: camera,
+          mapsTarget: widget.destination,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final riderLatLng = LatLng(
+      widget.riderLocation.latitude,
+      widget.riderLocation.longitude,
+    );
+    final center = LatLng(
+      (riderLatLng.latitude + widget.destination.latitude) / 2,
+      (riderLatLng.longitude + widget.destination.longitude) / 2,
     );
 
     return ClipRRect(
       borderRadius: const BorderRadius.all(AppRadii.md),
-      child: GoogleMap(
-        initialCameraPosition: CameraPosition(target: center, zoom: 12.5),
-        markers: {
-          Marker(
-            markerId: const MarkerId('rider'),
-            position: riderLatLng,
-            infoWindow: const InfoWindow(title: 'Rider'),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueAzure,
+      child: Stack(
+        children: [
+          GoogleMap(
+            initialCameraPosition: CameraPosition(target: center, zoom: 12.5),
+            markers: _markers,
+            myLocationButtonEnabled: false,
+            zoomControlsEnabled: false,
+            mapToolbarEnabled: false,
+            onCameraMove: (pos) => _currentCameraPosition = pos,
+            onMapCreated: (c) => _controller = c,
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Column(
+              children: [
+                MapControlButton(
+                  icon: Icons.fullscreen_rounded,
+                  onTap: _openFullscreen,
+                  tooltip: 'Fullscreen',
+                ),
+                const SizedBox(height: 6),
+                MapControlButton(
+                  icon: Icons.open_in_new_rounded,
+                  onTap: () => launchMapsLocation(
+                    widget.destination.latitude,
+                    widget.destination.longitude,
+                  ),
+                  tooltip: 'Open destination in Maps',
+                ),
+              ],
             ),
           ),
-          Marker(
-            markerId: const MarkerId('destination'),
-            position: destination,
-            infoWindow: const InfoWindow(title: 'Dropoff'),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueRed,
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Column(
+              children: [
+                MapControlButton(
+                  icon: Icons.add_rounded,
+                  onTap: () =>
+                      _controller?.animateCamera(CameraUpdate.zoomIn()),
+                  tooltip: 'Zoom in',
+                ),
+                const SizedBox(height: 6),
+                MapControlButton(
+                  icon: Icons.remove_rounded,
+                  onTap: () =>
+                      _controller?.animateCamera(CameraUpdate.zoomOut()),
+                  tooltip: 'Zoom out',
+                ),
+              ],
             ),
           ),
-        },
-        myLocationButtonEnabled: false,
-        zoomControlsEnabled: false,
-        mapToolbarEnabled: false,
+        ],
       ),
     );
   }
@@ -792,6 +920,11 @@ class _PodSection extends StatelessWidget {
                     label: 'Payment status',
                     value: formatStatusLabel(pod.paymentStatus),
                   ),
+                  if (pod.amountCollected != null)
+                    _InfoLine(
+                      label: 'Amount collected',
+                      value: 'PHP ${pod.amountCollected!.toStringAsFixed(2)}',
+                    ),
                   _InfoLine(
                     label: 'Remarks',
                     value: pod.remarks ?? 'No remarks',

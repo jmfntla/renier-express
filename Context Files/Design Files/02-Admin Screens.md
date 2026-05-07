@@ -1,7 +1,17 @@
 # RENIER EXPRESS - ADMIN SCREENS
 **Version:** 2.0 (Streamlined)  
 **User Role:** Admin (Renier Alvarez - Business Owner)  
-**Platform Access:** Mobile App (Primary) + Web App (Secondary)
+**Platform Access:** Mobile App
+
+> Current implementation override (May 7, 2026)
+>
+> This file still has useful screen-direction value, but some admin concepts here are ahead of the current codebase.
+>
+> Important corrections for this file:
+> - the current product is mobile-only
+> - admin dashboard stats and batch flows are implemented, but older references to fully surfaced forecast charts, dedicated AI dashboard sections, and date-specific capacity-override management should be treated as planned/prototype-only unless confirmed in code
+> - admin batch detail editing is implemented for draft batches, including rider assignment, split/merge/move/remove flows, and draft stop reorder
+> - if any section here conflicts with current mobile screens or backend endpoints, trust the code and the updated master/technical/operational markdowns first
 
 ---
 

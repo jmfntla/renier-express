@@ -8,8 +8,10 @@ import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/map_fullscreen_page.dart';
 
 class DeliveryExecutionScreen extends ConsumerStatefulWidget {
   const DeliveryExecutionScreen({
@@ -32,12 +34,31 @@ class _DeliveryExecutionScreenState
     extends ConsumerState<DeliveryExecutionScreen> {
   final _remarksController = TextEditingController();
   late Future<BookingDetail> _detailFuture;
+  List<RouteStop> _batchStops = const [];
   bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     _detailFuture = _load();
+    _loadBatchStops();
+  }
+
+  Future<void> _loadBatchStops() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) return;
+    try {
+      final allStops = await ref
+          .read(backendRepositoryProvider)
+          .riderTodayRoute(token);
+      if (!mounted) return;
+      final batchId = widget.routeStop?.batchId;
+      setState(() {
+        _batchStops = batchId == null
+            ? allStops
+            : allStops.where((s) => s.batchId == batchId).toList();
+      });
+    } catch (_) {}
   }
 
   @override
@@ -53,11 +74,7 @@ class _DeliveryExecutionScreenState
     }
     return ref
         .read(backendRepositoryProvider)
-        .bookingDetail(
-          token,
-          widget.orderId,
-          forceRefresh: forceRefresh,
-        );
+        .bookingDetail(token, widget.orderId, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
@@ -121,6 +138,12 @@ class _DeliveryExecutionScreenState
         ),
       );
       _remarksController.clear();
+
+      if (action == 'picked_up' || action == 'arrived_at_hub') {
+        Navigator.of(context).pop(true);
+        return;
+      }
+
       await _refresh();
     } catch (error) {
       if (!mounted) {
@@ -226,6 +249,7 @@ class _DeliveryExecutionScreenState
   }
 
   Widget _buildContent(BuildContext context, BookingDetail detail) {
+    final sequenceBlock = _sequenceBlockReason();
     final primaryAction = _primaryAction(detail.status, _currentStopType);
     final secondaryAction = _secondaryAction(detail.status, _currentStopType);
     final pickupLatLng =
@@ -263,6 +287,29 @@ class _DeliveryExecutionScreenState
           ),
         ),
         const SizedBox(height: 16),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'Order Ownership'),
+              const SizedBox(height: 10),
+              _ExecutionInfoLine(
+                label: 'Delivered To',
+                value: detail.recipientName,
+              ),
+              _ExecutionInfoLine(
+                label: 'Sender',
+                value: detail.pickupContactName ?? detail.orderedByName ?? '-',
+              ),
+              if ((detail.pickupContactNumber ?? '').trim().isNotEmpty)
+                _ExecutionInfoLine(
+                  label: 'Sender contact',
+                  value: detail.pickupContactNumber!,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         _StopInfoCard(
           title: 'Pickup',
           address: detail.pickupAddress,
@@ -276,6 +323,8 @@ class _DeliveryExecutionScreenState
               ? AppColors.primaryTint
               : Colors.white,
           accent: AppColors.primary,
+          latitude: pickupLatLng?.latitude,
+          longitude: pickupLatLng?.longitude,
         ),
         const SizedBox(height: 12),
         _StopInfoCard(
@@ -292,6 +341,8 @@ class _DeliveryExecutionScreenState
               ? const Color(0xFFFFF1F2)
               : Colors.white,
           accent: const Color(0xFFD9465A),
+          latitude: deliveryLatLng?.latitude,
+          longitude: deliveryLatLng?.longitude,
         ),
         const SizedBox(height: 12),
         SurfaceCard(
@@ -314,6 +365,30 @@ class _DeliveryExecutionScreenState
             ],
           ),
         ),
+        if (detail.paymentOnDelivery) ...[
+          const SizedBox(height: 12),
+          SurfaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeader(title: 'Collect on Delivery'),
+                const SizedBox(height: 10),
+                _ExecutionInfoLine(
+                  label: 'Item amount',
+                  value: _formatPhp(detail.codAmount ?? 0),
+                ),
+                _ExecutionInfoLine(
+                  label: 'Delivery fee',
+                  value: _formatPhp(detail.deliveryFeeAmount ?? 0),
+                ),
+                _ExecutionInfoLine(
+                  label: 'Total due from recipient',
+                  value: _formatPhp(detail.totalCollectionAmount ?? 0),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         SurfaceCard(
           child: Column(
@@ -354,6 +429,35 @@ class _DeliveryExecutionScreenState
             children: [
               const SectionHeader(title: 'Update Status'),
               const SizedBox(height: 12),
+              if (sequenceBlock != null) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.amberTint,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.amber),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: AppColors.amber,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          sequenceBlock,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.amber),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               TestKeys.semantics(
                 TestKeys.riderRemarks,
                 TextField(
@@ -375,7 +479,7 @@ class _DeliveryExecutionScreenState
                     TestKeys.riderPrimaryAction,
                     ElevatedButton(
                       key: TestKeys.riderPrimaryAction,
-                      onPressed: _isSubmitting
+                      onPressed: _isSubmitting || sequenceBlock != null
                           ? null
                           : () => _handleAction(detail, primaryAction),
                       style: ElevatedButton.styleFrom(
@@ -402,7 +506,7 @@ class _DeliveryExecutionScreenState
                     TestKeys.riderSecondaryAction,
                     OutlinedButton(
                       key: TestKeys.riderSecondaryAction,
-                      onPressed: _isSubmitting
+                      onPressed: _isSubmitting || sequenceBlock != null
                           ? null
                           : () => _handleAction(detail, secondaryAction),
                       child: Text(_labelForAction(secondaryAction)),
@@ -437,11 +541,25 @@ class _DeliveryExecutionScreenState
     return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
 
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
+
+  bool _hasEarlierIncompleteStops() {
+    final currentSequence = widget.routeStop?.sequence;
+    if (currentSequence == null || _batchStops.isEmpty) return false;
+    return _batchStops.any(
+      (s) => s.sequence < currentSequence && !s.isCompleted,
+    );
+  }
+
+  String? _sequenceBlockReason() {
+    if (!_hasEarlierIncompleteStops()) return null;
+    return 'Complete earlier stops in sequence first.';
+  }
+
   String? _primaryAction(String status, String stopType) {
     if (stopType == 'PICKUP') {
       switch (status) {
         case 'assigned':
-          // Backend auto-advances picked_up → in_transit
           return 'picked_up';
         case 'picked_up':
         case 'in_transit':
@@ -454,7 +572,6 @@ class _DeliveryExecutionScreenState
         case 'assigned':
         case 'in_transit':
         case 'arrived_at_hub':
-          // Backend auto-advances out_for_delivery from arrived_at_hub
           return 'out_for_delivery';
         case 'out_for_delivery':
           return 'submit_pod';
@@ -493,7 +610,7 @@ class _DeliveryExecutionScreenState
   }
 }
 
-class _RouteHeroMap extends StatelessWidget {
+class _RouteHeroMap extends StatefulWidget {
   const _RouteHeroMap({
     required this.pickupLatLng,
     required this.deliveryLatLng,
@@ -507,50 +624,153 @@ class _RouteHeroMap extends StatelessWidget {
   final int? sequence;
 
   @override
+  State<_RouteHeroMap> createState() => _RouteHeroMapState();
+}
+
+class _RouteHeroMapState extends State<_RouteHeroMap> {
+  GoogleMapController? _controller;
+  CameraPosition? _currentCameraPosition;
+
+  LatLng get _anchor => widget.isDeliveryStop
+      ? (widget.deliveryLatLng ?? widget.pickupLatLng!)
+      : (widget.pickupLatLng ?? widget.deliveryLatLng!);
+
+  Set<Marker> get _markers => {
+        if (widget.pickupLatLng != null)
+          Marker(
+            markerId: const MarkerId('pickup'),
+            position: widget.pickupLatLng!,
+            infoWindow: const InfoWindow(title: 'Pickup'),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              widget.isDeliveryStop
+                  ? BitmapDescriptor.hueRose
+                  : BitmapDescriptor.hueRed,
+            ),
+          ),
+        if (widget.deliveryLatLng != null)
+          Marker(
+            markerId: const MarkerId('delivery'),
+            position: widget.deliveryLatLng!,
+            infoWindow: const InfoWindow(title: 'Delivery'),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              widget.isDeliveryStop
+                  ? BitmapDescriptor.hueRed
+                  : BitmapDescriptor.hueAzure,
+            ),
+          ),
+      };
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  void _openFullscreen() {
+    final camera = _currentCameraPosition ??
+        CameraPosition(target: _anchor, zoom: 12.2);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MapFullscreenPage(
+          title: widget.isDeliveryStop ? 'Delivery Stop' : 'Pickup Stop',
+          markers: _markers,
+          initialCamera: camera,
+          mapsTarget: _anchor,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     if (!MapsConfig.isConfigured ||
-        (pickupLatLng == null && deliveryLatLng == null)) {
-      return _RouteHeroFallback(sequence: sequence);
+        (widget.pickupLatLng == null && widget.deliveryLatLng == null)) {
+      return _RouteHeroFallback(sequence: widget.sequence);
     }
-
-    final anchor = isDeliveryStop
-        ? (deliveryLatLng ?? pickupLatLng!)
-        : (pickupLatLng ?? deliveryLatLng!);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: SizedBox(
         height: 250,
-        child: GoogleMap(
-          initialCameraPosition: CameraPosition(target: anchor, zoom: 12.2),
-          markers: {
-            if (pickupLatLng != null)
-              Marker(
-                markerId: const MarkerId('pickup'),
-                position: pickupLatLng!,
-                infoWindow: const InfoWindow(title: 'Pickup'),
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                  isDeliveryStop
-                      ? BitmapDescriptor.hueRose
-                      : BitmapDescriptor.hueRed,
-                ),
+        child: Stack(
+          children: [
+            GoogleMap(
+              initialCameraPosition: CameraPosition(
+                target: _anchor,
+                zoom: 12.2,
               ),
-            if (deliveryLatLng != null)
-              Marker(
-                markerId: const MarkerId('delivery'),
-                position: deliveryLatLng!,
-                infoWindow: const InfoWindow(title: 'Delivery'),
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                  isDeliveryStop
-                      ? BitmapDescriptor.hueRed
-                      : BitmapDescriptor.hueAzure,
-                ),
+              markers: _markers,
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: false,
+              mapToolbarEnabled: false,
+              onCameraMove: (pos) => _currentCameraPosition = pos,
+              onMapCreated: (c) => _controller = c,
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.fullscreen_rounded,
+                    onTap: _openFullscreen,
+                    tooltip: 'Fullscreen',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.open_in_new_rounded,
+                    onTap: () =>
+                        launchMapsLocation(_anchor.latitude, _anchor.longitude),
+                    tooltip: 'Open in Maps',
+                  ),
+                ],
               ),
-          },
-          myLocationButtonEnabled: false,
-          zoomControlsEnabled: false,
-          mapToolbarEnabled: false,
+            ),
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.add_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomIn()),
+                    tooltip: 'Zoom in',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.remove_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomOut()),
+                    tooltip: 'Zoom out',
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _ExecutionInfoLine extends StatelessWidget {
+  const _ExecutionInfoLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(value, style: Theme.of(context).textTheme.titleMedium),
+        ],
       ),
     );
   }
@@ -672,7 +892,8 @@ class _StatusHistoryRow extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(createdAt, style: Theme.of(context).textTheme.bodySmall),
-              if (entry.remarks != null && entry.remarks!.trim().isNotEmpty) ...[
+              if (entry.remarks != null &&
+                  entry.remarks!.trim().isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(entry.remarks!),
               ],
@@ -696,6 +917,8 @@ class _StopInfoCard extends StatelessWidget {
     required this.tint,
     required this.accent,
     this.contactNumber,
+    this.latitude,
+    this.longitude,
   });
 
   final String title;
@@ -708,6 +931,8 @@ class _StopInfoCard extends StatelessWidget {
   final String scheduleValue;
   final Color tint;
   final Color accent;
+  final double? latitude;
+  final double? longitude;
 
   @override
   Widget build(BuildContext context) {
@@ -740,28 +965,73 @@ class _StopInfoCard extends StatelessWidget {
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: accent),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  actionLabel,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
+          GestureDetector(
+            onTap: () {
+              if (latitude != null && longitude != null) {
+                launchMapsLocation(latitude!, longitude!);
+              } else {
+                launchMapsAddress(address);
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    actionLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Icon(Icons.open_in_new_rounded, size: 16, color: accent),
-              ],
+                  const SizedBox(width: 6),
+                  Icon(Icons.open_in_new_rounded, size: 16, color: accent),
+                ],
+              ),
             ),
           ),
+          if (contactNumber != null && contactNumber!.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchCall(contactNumber!),
+                    icon: const Icon(Icons.phone_rounded, size: 16),
+                    label: const Text('Call'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(
+                        color: accent.withValues(alpha: 0.5),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchSms(contactNumber!),
+                    icon: const Icon(Icons.message_rounded, size: 16),
+                    label: const Text('Message'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(
+                        color: accent.withValues(alpha: 0.5),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

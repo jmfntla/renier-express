@@ -260,6 +260,7 @@ class PodSummary {
     required this.paymentStatus,
     required this.capturedAt,
     this.remarks,
+    this.amountCollected,
     this.photoUrl,
     this.signatureUrl,
   });
@@ -272,6 +273,7 @@ class PodSummary {
       paymentStatus: json['paymentStatus'] as String? ?? '',
       capturedAt: json['capturedAt'] as String? ?? '',
       remarks: json['remarks'] as String?,
+      amountCollected: (json['amountCollected'] as num?)?.toDouble(),
       photoUrl: json['photoUrl'] as String?,
       signatureUrl: json['signatureUrl'] as String?,
     );
@@ -283,6 +285,7 @@ class PodSummary {
   final String paymentStatus;
   final String capturedAt;
   final String? remarks;
+  final double? amountCollected;
   final String? photoUrl;
   final String? signatureUrl;
 }
@@ -307,9 +310,15 @@ class BookingDetail {
     this.timeWindowPreference,
     this.pickupStopId,
     this.deliveryStopId,
+    this.paymentOnDelivery = false,
+    this.codAmount,
+    this.deliveryFeeAmount,
+    this.totalCollectionAmount,
     this.paymentStatus,
     this.pod,
     this.assignedRiderId,
+    this.orderedByName,
+    this.orderedByContact,
     this.pickupContactName,
     this.pickupContactNumber,
     this.deliveryContactName,
@@ -349,6 +358,11 @@ class BookingDetail {
       deliveryContactNumber:
           (json['deliveryStop'] as Map<String, dynamic>?)?['contactNumber']
               as String?,
+      paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
+      codAmount: (json['codAmount'] as num?)?.toDouble(),
+      deliveryFeeAmount: (json['deliveryFeeAmount'] as num?)?.toDouble(),
+      totalCollectionAmount:
+          (json['totalCollectionAmount'] as num?)?.toDouble(),
       paymentStatus: json['paymentStatus'] as String?,
       history: ((json['history'] as List<dynamic>?) ?? const [])
           .map(
@@ -360,6 +374,8 @@ class BookingDetail {
           ? PodSummary.fromJson(json['pod'] as Map<String, dynamic>)
           : null,
       assignedRiderId: json['assignedRiderId'] as String?,
+      orderedByName: json['orderedByName'] as String?,
+      orderedByContact: json['orderedByContact'] as String?,
     );
   }
 
@@ -380,10 +396,16 @@ class BookingDetail {
   final String? timeWindowPreference;
   final String? pickupStopId;
   final String? deliveryStopId;
+  final bool paymentOnDelivery;
+  final double? codAmount;
+  final double? deliveryFeeAmount;
+  final double? totalCollectionAmount;
   final String? paymentStatus;
   final List<BookingHistoryEntry> history;
   final PodSummary? pod;
   final String? assignedRiderId;
+  final String? orderedByName;
+  final String? orderedByContact;
   final String? pickupContactName;
   final String? pickupContactNumber;
   final String? deliveryContactName;
@@ -563,6 +585,9 @@ class BatchStopDetail {
     this.timeWindowPreference,
     this.referenceCode,
     this.recipientName,
+    this.senderName,
+    this.senderContact,
+    this.orderedByName,
     this.currentStatus,
     this.pickupAddress,
     this.dropoffAddress,
@@ -591,6 +616,9 @@ class BatchStopDetail {
       timeWindowPreference: json['timeWindowPreference'] as String?,
       referenceCode: json['referenceCode'] as String?,
       recipientName: json['recipientName'] as String?,
+      senderName: json['senderName'] as String?,
+      senderContact: json['senderContact'] as String?,
+      orderedByName: json['orderedByName'] as String?,
       currentStatus: json['currentStatus'] as String?,
       pickupAddress: json['pickupAddress'] as String?,
       dropoffAddress: json['dropoffAddress'] as String?,
@@ -618,6 +646,9 @@ class BatchStopDetail {
   final String? timeWindowPreference;
   final String? referenceCode;
   final String? recipientName;
+  final String? senderName;
+  final String? senderContact;
+  final String? orderedByName;
   final String? currentStatus;
   final String? pickupAddress;
   final String? dropoffAddress;
@@ -813,6 +844,12 @@ class RouteStop {
     this.batchDate,
     this.batchDistanceKm,
     this.batchDurationHours,
+    this.senderName,
+    this.paymentOnDelivery = false,
+    this.codAmount,
+    this.deliveryFeeAmount,
+    this.totalCollectionAmount,
+    this.paymentStatus,
   });
 
   factory RouteStop.fromJson(
@@ -850,6 +887,13 @@ class RouteStop {
       batchDate: batchDate,
       batchDistanceKm: batchDistanceKm,
       batchDurationHours: batchDurationHours,
+      senderName: json['senderName'] as String?,
+      paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
+      codAmount: (json['codAmount'] as num?)?.toDouble(),
+      deliveryFeeAmount: (json['deliveryFeeAmount'] as num?)?.toDouble(),
+      totalCollectionAmount:
+          (json['totalCollectionAmount'] as num?)?.toDouble(),
+      paymentStatus: json['paymentStatus'] as String?,
     );
   }
 
@@ -872,6 +916,12 @@ class RouteStop {
   final String? batchDate;
   final double? batchDistanceKm;
   final double? batchDurationHours;
+  final String? senderName;
+  final bool paymentOnDelivery;
+  final double? codAmount;
+  final double? deliveryFeeAmount;
+  final double? totalCollectionAmount;
+  final String? paymentStatus;
 }
 
 class NotificationItem {
@@ -1027,6 +1077,11 @@ class RiderDeliveryItem {
     this.batchCode,
     this.completedAt,
     this.scheduledDate,
+    this.paymentOnDelivery = false,
+    this.codAmount,
+    this.deliveryFeeAmount,
+    this.totalCollectionAmount,
+    this.paymentStatus,
   });
 
   factory RiderDeliveryItem.fromJson(Map<String, dynamic> json) {
@@ -1046,6 +1101,12 @@ class RiderDeliveryItem {
       completedAt: json['completedAt'] as String?,
       scheduledDate: json['scheduledDate'] as String?,
       earningsPhp: json['earningsPhp'] as int? ?? 0,
+      paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
+      codAmount: (json['codAmount'] as num?)?.toDouble(),
+      deliveryFeeAmount: (json['deliveryFeeAmount'] as num?)?.toDouble(),
+      totalCollectionAmount:
+          (json['totalCollectionAmount'] as num?)?.toDouble(),
+      paymentStatus: json['paymentStatus'] as String?,
     );
   }
 
@@ -1064,6 +1125,11 @@ class RiderDeliveryItem {
   final String? completedAt;
   final String? scheduledDate;
   final int earningsPhp;
+  final bool paymentOnDelivery;
+  final double? codAmount;
+  final double? deliveryFeeAmount;
+  final double? totalCollectionAmount;
+  final String? paymentStatus;
 }
 
 class AdminDashboardSummary {
@@ -1268,6 +1334,9 @@ class CreateBookingInput {
     required this.preferredDeliveryDate,
     required this.itemDescription,
     this.timeWindowPreference,
+    this.paymentOnDelivery = false,
+    this.codAmount,
+    this.deliveryFeeAmount,
   });
 
   final String pickupAddress;
@@ -1282,6 +1351,9 @@ class CreateBookingInput {
   final DateTime preferredDeliveryDate;
   final String itemDescription;
   final TimeWindowPreference? timeWindowPreference;
+  final bool paymentOnDelivery;
+  final double? codAmount;
+  final double? deliveryFeeAmount;
 
   Map<String, dynamic> toJson() {
     return {
@@ -1296,6 +1368,9 @@ class CreateBookingInput {
       'preferredPickupDate': preferredPickupDate.toIso8601String(),
       'preferredDeliveryDate': preferredDeliveryDate.toIso8601String(),
       'itemDescription': itemDescription,
+      'paymentOnDelivery': paymentOnDelivery,
+      if (codAmount != null) 'codAmount': codAmount,
+      if (deliveryFeeAmount != null) 'deliveryFeeAmount': deliveryFeeAmount,
       if (timeWindowPreference != null)
         'timeWindowPreference': timeWindowPreferenceToJson(
           timeWindowPreference,
@@ -1314,6 +1389,9 @@ class CreateBookingInput {
       'recipientName': recipientName,
       'recipientContact': recipientContact,
       'itemDescription': itemDescription,
+      'paymentOnDelivery': paymentOnDelivery,
+      if (codAmount != null) 'codAmount': codAmount,
+      if (deliveryFeeAmount != null) 'deliveryFeeAmount': deliveryFeeAmount,
       if (timeWindowPreference != null)
         'timeWindowPreference': timeWindowPreferenceToJson(
           timeWindowPreference,
@@ -1339,6 +1417,9 @@ class AdminCreateOrderInput {
     required this.preferredDeliveryDate,
     required this.itemDescription,
     this.timeWindowPreference,
+    this.paymentOnDelivery = false,
+    this.codAmount,
+    this.deliveryFeeAmount,
   });
 
   final String senderName;
@@ -1355,6 +1436,9 @@ class AdminCreateOrderInput {
   final DateTime preferredDeliveryDate;
   final String itemDescription;
   final TimeWindowPreference? timeWindowPreference;
+  final bool paymentOnDelivery;
+  final double? codAmount;
+  final double? deliveryFeeAmount;
 
   Map<String, dynamic> toJson() {
     return {
@@ -1371,8 +1455,13 @@ class AdminCreateOrderInput {
       'preferredPickupDate': preferredPickupDate.toIso8601String(),
       'preferredDeliveryDate': preferredDeliveryDate.toIso8601String(),
       'itemDescription': itemDescription,
+      'paymentOnDelivery': paymentOnDelivery,
+      if (codAmount != null) 'codAmount': codAmount,
+      if (deliveryFeeAmount != null) 'deliveryFeeAmount': deliveryFeeAmount,
       if (timeWindowPreference != null)
-        'timeWindowPreference': timeWindowPreferenceToJson(timeWindowPreference),
+        'timeWindowPreference': timeWindowPreferenceToJson(
+          timeWindowPreference,
+        ),
     };
   }
 }

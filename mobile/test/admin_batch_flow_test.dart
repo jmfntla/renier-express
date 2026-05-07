@@ -57,7 +57,12 @@ class _AdminFlowStubRepository extends BackendRepository {
   @override
   Future<BatchGenerationResult> generateBatches(
     String accessToken, {
+    List<String>? availableRiderIds,
     required DateTime date,
+    List<({double lat, double lng, String stopId})>? excludedAssignments,
+    int? maxBatches,
+    int? minStopsPerBatch,
+    int? targetBatchesPerHub,
   }) async {
     return generationResult;
   }

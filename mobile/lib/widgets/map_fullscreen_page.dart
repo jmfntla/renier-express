@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import '../config/design_tokens.dart';
+import '../utils/launcher_utils.dart';
+import 'app_ui.dart';
+
+class MapFullscreenPage extends StatefulWidget {
+  const MapFullscreenPage({
+    required this.title,
+    required this.markers,
+    required this.initialCamera,
+    super.key,
+    this.polylines = const {},
+    this.mapsTarget,
+  });
+
+  final String title;
+  final Set<Marker> markers;
+  final Set<Polyline> polylines;
+  final CameraPosition initialCamera;
+  final LatLng? mapsTarget;
+
+  @override
+  State<MapFullscreenPage> createState() => _MapFullscreenPageState();
+}
+
+class _MapFullscreenPageState extends State<MapFullscreenPage> {
+  GoogleMapController? _controller;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          widget.title,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        actions: [
+          if (widget.mapsTarget != null)
+            IconButton(
+              icon: const Icon(Icons.open_in_new_rounded, size: 20),
+              tooltip: 'Open in Maps',
+              onPressed: () => launchMapsLocation(
+                widget.mapsTarget!.latitude,
+                widget.mapsTarget!.longitude,
+              ),
+            ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          GoogleMap(
+            initialCameraPosition: widget.initialCamera,
+            markers: widget.markers,
+            polylines: widget.polylines,
+            myLocationButtonEnabled: false,
+            zoomControlsEnabled: false,
+            mapToolbarEnabled: false,
+            compassEnabled: true,
+            onMapCreated: (controller) => _controller = controller,
+          ),
+          Positioned(
+            right: 12,
+            bottom: 40,
+            child: Column(
+              children: [
+                MapControlButton(
+                  icon: Icons.add_rounded,
+                  onTap: () =>
+                      _controller?.animateCamera(CameraUpdate.zoomIn()),
+                  tooltip: 'Zoom in',
+                ),
+                const SizedBox(height: 8),
+                MapControlButton(
+                  icon: Icons.remove_rounded,
+                  onTap: () =>
+                      _controller?.animateCamera(CameraUpdate.zoomOut()),
+                  tooltip: 'Zoom out',
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

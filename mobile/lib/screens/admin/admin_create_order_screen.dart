@@ -27,11 +27,14 @@ class _AdminCreateOrderScreenState
   final _recipientNameCtrl = TextEditingController();
   final _recipientContactCtrl = TextEditingController();
   final _itemDescCtrl = TextEditingController();
+  final _codAmountCtrl = TextEditingController();
+  final _deliveryFeeCtrl = TextEditingController();
 
   late DateTime _pickupDate;
   late DateTime _deliveryDate;
   TimeWindowPreference? _timeWindow = TimeWindowPreference.morning;
   bool _isSubmitting = false;
+  bool _paymentOnDelivery = false;
 
   @override
   void initState() {
@@ -56,6 +59,8 @@ class _AdminCreateOrderScreenState
     _recipientNameCtrl.dispose();
     _recipientContactCtrl.dispose();
     _itemDescCtrl.dispose();
+    _codAmountCtrl.dispose();
+    _deliveryFeeCtrl.dispose();
     super.dispose();
   }
 
@@ -116,6 +121,11 @@ class _AdminCreateOrderScreenState
             ? 'Admin-created delivery'
             : _itemDescCtrl.text.trim(),
         timeWindowPreference: _timeWindow,
+        paymentOnDelivery: _paymentOnDelivery,
+        codAmount: _paymentOnDelivery ? _parseMoney(_codAmountCtrl.text) : null,
+        deliveryFeeAmount: _paymentOnDelivery
+            ? (_parseMoney(_deliveryFeeCtrl.text) ?? 0)
+            : null,
       );
       await repository.adminCreateBooking(token, input);
 
@@ -264,6 +274,57 @@ class _AdminCreateOrderScreenState
                       icon: Icons.inventory_2_outlined,
                       maxLines: 2,
                     ),
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _paymentOnDelivery,
+                      title: const Text('Payment on Delivery'),
+                      subtitle: Text(
+                        _paymentOnDelivery
+                            ? 'The rider will collect item payment and the delivery fee from the recipient.'
+                            : 'No payment will be collected at delivery.',
+                      ),
+                      onChanged: (value) {
+                        setState(() => _paymentOnDelivery = value);
+                      },
+                    ),
+                    if (_paymentOnDelivery) ...[
+                      const SizedBox(height: 10),
+                      _Field(
+                        controller: _codAmountCtrl,
+                        label: 'Item Amount to Collect',
+                        icon: Icons.payments_outlined,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: _validateCodAmount,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      const SizedBox(height: 10),
+                      _Field(
+                        controller: _deliveryFeeCtrl,
+                        label: 'Delivery Fee to Collect',
+                        icon: Icons.local_shipping_outlined,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: _validateDeliveryFee,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryTint,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     _TimeWindowPicker(
                       value: _timeWindow,
@@ -294,6 +355,46 @@ class _AdminCreateOrderScreenState
 
   static String? _required(String? v) =>
       (v == null || v.trim().isEmpty) ? 'This field is required' : null;
+
+  String? _validateCodAmount(String? value) {
+    if (!_paymentOnDelivery) {
+      return null;
+    }
+    final amount = _parseMoney(value);
+    if (amount == null || amount <= 0) {
+      return 'Enter the item amount to collect';
+    }
+    return null;
+  }
+
+  String? _validateDeliveryFee(String? value) {
+    if (!_paymentOnDelivery) {
+      return null;
+    }
+    final normalized = (value ?? '').replaceAll(',', '').trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    final amount = _parseMoney(value);
+    if (amount == null || amount < 0) {
+      return 'Enter a valid delivery fee';
+    }
+    return null;
+  }
+
+  double? _parseMoney(String? value) {
+    final normalized = (value ?? '').replaceAll(',', '').trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    return double.tryParse(normalized);
+  }
+
+  double get _recipientTotalDue =>
+      (_parseMoney(_codAmountCtrl.text) ?? 0) +
+      (_parseMoney(_deliveryFeeCtrl.text) ?? 0);
+
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -319,6 +420,7 @@ class _Field extends StatelessWidget {
     this.keyboardType,
     this.maxLines = 1,
     this.validator,
+    this.onChanged,
   });
 
   final TextEditingController controller;
@@ -327,6 +429,7 @@ class _Field extends StatelessWidget {
   final TextInputType? keyboardType;
   final int maxLines;
   final FormFieldValidator<String>? validator;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -335,6 +438,7 @@ class _Field extends StatelessWidget {
       keyboardType: keyboardType,
       maxLines: maxLines,
       validator: validator,
+      onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon, size: 20),
