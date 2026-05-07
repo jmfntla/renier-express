@@ -420,6 +420,17 @@ class _RouteStopCard extends StatelessWidget {
                   ),
                 ),
               ],
+              if (stop.paymentOnDelivery &&
+                  (stop.totalCollectionAmount ?? 0) > 0) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Collect ${_formatPhp(stop.totalCollectionAmount ?? 0)} on delivery',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
               if (isActive && !stop.isCompleted) ...[
                 const SizedBox(height: 12),
                 SizedBox(
@@ -490,3 +501,5 @@ class _SequenceBadge extends StatelessWidget {
     );
   }
 }
+
+String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';

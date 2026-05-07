@@ -601,6 +601,11 @@ export class RouteService {
             orderStatus: order?.currentStatus,
             referenceCode: order?.referenceCode,
             senderName: pickupStop?.contactName,
+            paymentOnDelivery: order?.paymentOnDelivery,
+            codAmount: order?.codAmount,
+            deliveryFeeAmount: order?.deliveryFeeAmount,
+            totalCollectionAmount: order?.totalCollectionAmount,
+            paymentStatus: order?.paymentStatus,
           };
         }),
     }));

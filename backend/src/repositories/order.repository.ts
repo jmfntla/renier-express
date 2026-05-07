@@ -13,6 +13,10 @@ export type UpdateOrderInput = Partial<
     | 'cancellationReason'
     | 'itemPhotoPath'
     | 'paymentStatus'
+    | 'paymentOnDelivery'
+    | 'codAmount'
+    | 'deliveryFeeAmount'
+    | 'totalCollectionAmount'
     | 'recipientId'
     | 'timeWindowPreference'
   >
@@ -22,6 +26,10 @@ export type UpdateOrderInput = Partial<
   cancellationReason?: string | null;
   itemPhotoPath?: string | null;
   paymentStatus?: Order['paymentStatus'] | null;
+  paymentOnDelivery?: Order['paymentOnDelivery'] | null;
+  codAmount?: Order['codAmount'] | null;
+  deliveryFeeAmount?: Order['deliveryFeeAmount'] | null;
+  totalCollectionAmount?: Order['totalCollectionAmount'] | null;
   recipientId?: string | null;
   timeWindowPreference?: Order['timeWindowPreference'] | null;
 };

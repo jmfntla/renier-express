@@ -1,150 +1,193 @@
-# Sandbox Seed — Usage Guide
+# Sandbox — Usage Guide
 
-Seeds the database with realistic confirmed orders for manual testing of batch generation, DBSCAN clustering, OR-Tools route optimization, and the full rider delivery workflow.
+The sandbox is a session-based testing environment. You **start** a session to seed realistic demo data, use the app normally, and **end** the session to wipe everything as if it never happened — including any orders, batches, or status updates you made during the session.
 
----
-
-## Prerequisites
-
-- Backend `.env` must have `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set.
-- Run all commands from the `backend/` directory.
+All commands run from the `backend/` directory and require `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.
 
 ---
 
 ## Commands
 
-### Seed for today
-```bash
-npm run seed:sandbox
-```
-
-### Seed for a specific date
-```bash
-npm run seed:sandbox -- --date 2026-05-03
-```
-Use this when you want to generate batches for a future date and test the rider workflow against that date without waiting for it to arrive (see [Date Override](#date-override) below).
-
-### Clean only (wipe without reseeding)
-```bash
-npm run seed:sandbox -- --clean-only
-```
-Removes all sandbox data and sandbox-exclusive accounts. Use this when you're done testing and want a clean DB.
+| Command | What it does |
+|---------|-------------|
+| `npm run sandbox:start` | Seeds demo data for today and starts a session |
+| `npm run sandbox:start -- --date 2026-05-08` | Seeds demo data for a specific date |
+| `npm run sandbox:advance -- --days 3` | Jumps the virtual date forward by N days |
+| `npm run sandbox:advance -- --date 2026-05-11` | Jumps to a specific date |
+| `npm run sandbox:end` | Wipes everything created during the session |
 
 ---
 
-## What Gets Seeded
+## Login Credentials
 
-### Accounts
+### Admin
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | `admin@renierexpress.local` | `admin123` |
-| Rider - North Luzon | `rider.north-luzon@renierexpress.local` | `rider123` |
-| Rider - North Metro | `rider.north@renierexpress.local` | `rider123` |
-| Rider - Central/East + Rizal | `rider@renierexpress.local` | `rider123` |
-| Rider - Makati/BGC | `rider.makati@renierexpress.local` | `rider123` |
-| Rider - South Metro/Laguna | `rider.south@renierexpress.local` | `rider123` |
-| Rider - Cavite | `rider.cavite@renierexpress.local` | `rider123` |
-| Member | `member@renierexpress.local` | `member123` |
-| Member | `member.bulk@renierexpress.local` | `member123` |
-| Member | `member.west@renierexpress.local` | `member123` |
-| Member | `member.collector@renierexpress.local` | `member123` |
+| Email | Password |
+|-------|----------|
+| `admin@renierexpress.local` | `admin123` |
 
-The admin, member baseline accounts, and six canonical riders are never deleted by sandbox cleanup. `member.west@` and `member.collector@` are sandbox-exclusive and are removed on every clean.
+### Riders
 
-### Orders
+| Rider | Email | Password | Coverage |
+|-------|-------|----------|----------|
+| North Luzon | `rider.north-luzon@renierexpress.local` | `rider123` | Bulacan, Pampanga |
+| North Metro | `rider.north@renierexpress.local` | `rider123` | Caloocan, Valenzuela, North QC |
+| Central/East | `rider@renierexpress.local` | `rider123` | Manila, Pasig, Marikina, Rizal |
+| Makati/BGC | `rider.makati@renierexpress.local` | `rider123` | Makati, BGC, Taguig |
+| South Metro/Laguna | `rider.south@renierexpress.local` | `rider123` | Parañaque, Las Piñas, Muntinlupa, Laguna |
+| Cavite | `rider.cavite@renierexpress.local` | `rider123` | Bacoor, Imus, Dasmariñas, Cavite |
 
-31 confirmed orders, all scheduled for the sandbox date, all with `batch_id = null` (not yet batched):
+Rider accounts are **pre-existing** and are never deleted by the sandbox.
 
-| Cluster | Hub | Stop count | Area |
-|---------|-----|-----------|------|
-| A | makati | 11 | Makati CBD — Salcedo/Legazpi/Ayala |
-| B | makati | 10 | BGC / Fort Bonifacio |
-| C | bulacan | 10 | Marilao–Bocaue corridor |
-| Noise | mixed | 4 | Antipolo, Alabang, Dasmarinas, Malolos |
+### Members (created fresh on each `sandbox:start`, deleted on `sandbox:end`)
 
-With the default DBSCAN config (`eps_km=3`, `min_samples=2`), batch generation should produce **3 clusters** and leave the 4 noise stops unassigned.
-
-Current behavior note:
-- The sandbox seeder has been expanded beyond the original 31-order example above.
-- It now seeds `141` total orders and `148` current-day stops across all six rider territories.
-- The order mix now includes carry-over deliveries, same-day jobs, pickup-today / deliver-tomorrow jobs, future jobs, and already-completed historical jobs.
-- Historical multi-day orders include seeded past batches and status history so their timelines do not skip pickup, transit, hub, or delivery stages.
+| Name | Email | Password | Saved addresses |
+|------|-------|----------|-----------------|
+| Maria Santos | `sbx.maria@renierexpress.local` | `member123` | Home (Marikina), Office (Eastwood QC) |
+| Rafael Cruz | `sbx.rafael@renierexpress.local` | `member123` | Home (Makati), Bodega (Taguig) |
+| Anna Gonzales | `sbx.anna@renierexpress.local` | `member123` | Home (Tondo), Tita Nena (Novaliches) |
+| Benjamin Ocampo | `sbx.benjamin@renierexpress.local` | `member123` | Home (BF Parañaque), Warehouse (Las Piñas) |
+| Cynthia Dela Cruz | `sbx.cynthia@renierexpress.local` | `member123` | Home (Imus), Office (BGC) |
 
 ---
 
-## Testing Workflow
+## What Gets Seeded on `start`
 
-### 1. Seed
+108 confirmed orders across 6 rider territories (18 per rider), with a realistic date mix relative to the sandbox date:
+
+| Lifecycle | Count/area | Pickup | Delivery | Pre-seeded batch? |
+|-----------|-----------|--------|----------|-------------------|
+| `carry_over` | 4 | Yesterday | **Today** | Yes — pickup batch done, order at `arrived_at_hub` |
+| `same_day` | 5 | Today | **Today** | No — both stops go into today's batch |
+| `next_day_delivery` | 4 | Today | Tomorrow | No — pickup stop goes into today's batch |
+| `future` | 2 | Tomorrow | Day+2 | No — not part of today's pool |
+| `delivered_history` | 3 | Day-2 | Yesterday | Yes — fully completed with past batches |
+
+**Today's batch pool per rider: ~18 stops** (above the 15-stop minimum for batch generation).
+
+Orders are linked to the sandbox member accounts above. Recipients are realistic Filipino names (not app users).
+
+---
+
+## Basic Workflow
+
+### 1. Start the session
+
 ```bash
-npm run seed:sandbox -- --date 2026-05-04
+npm run sandbox:start
 ```
+
+The backend immediately treats the seeded date as "today" — no restart needed.
 
 ### 2. Generate batches
-Log in to Swagger at `http://localhost:3000/docs` or use the admin UI.
 
-**Swagger:** `POST /admin/batches/generate`
-```json
-{ "date": "2026-05-04" }
+From the **admin panel → Batch Management → Generate**, or via API:
+
+```
+POST /admin/batches/generate
+{ "date": "2026-05-08" }
 ```
 
-Expected result: 3 batches (Makati CBD, BGC, Bulacan) + a few unassigned noise stops.
+This runs DBSCAN clustering and creates batches for each rider territory.
 
-### 3. Optimize routes (optional)
-For each batch ID returned from step 2:
+### 3. Assign batches to riders
 
-**Swagger:** `POST /admin/routes/optimize/{batchId}`
+From the admin batch screen, confirm each batch and assign it to the appropriate rider. The rider will receive a push notification.
 
-Requires Python deps installed: `pip install -r python/requirements.txt`.
+### 4. Test the rider workflow
 
-### 4. Assign batches to riders
-**Swagger:** `PATCH /admin/batches/{batchId}`
-```json
-{
-  "assignedRiderId": "<rider-profile-id>",
-  "isConfirmed": true
-}
+Log in as any rider. The Route screen shows their stops for today in optimized sequence. Work through the flow:
+
+1. **Start batch** — rider confirms they are starting
+2. **Mark pickup** — at each pickup stop, rider marks it complete
+3. **In transit to hub** — rider transits and marks arrival
+4. **Out for delivery** — rider starts the delivery run
+5. **Mark delivered** — rider captures proof of delivery (photo + signature)
+
+### 5. End the session
+
+```bash
+npm run sandbox:end
 ```
 
-Suggested assignments: Makati batches -> `rider.makati@`, Bulacan batch -> `rider.north-luzon@`.
-
-### 5. Test rider workflow
-Log in to the mobile app as the assigned rider and work through the delivery flow:
-- Route screen shows stops in optimized sequence
-- Progress each stop through the status machine
-- Complete a delivery with POD capture
+Everything created since `sandbox:start` is deleted — orders, batches, stops, status history, PODs, member accounts, notifications. The database is back to exactly how it was before you started.
 
 ---
 
-## Date Override
+## Time-Travel / Advancing Dates
 
-For `npm run sandbox:start` and `npm run sandbox:advance`, the backend reads `.sandbox-date` directly, so no `.env` edit or restart is needed.
+Use `sandbox:advance` to simulate future days without waiting for them to arrive. This is useful for testing batches that are scheduled for tomorrow or next week, or for demoing multi-day delivery flows.
 
-`DEV_DATE_OVERRIDE` is still supported as a fallback for older/manual flows like `npm run seed:sandbox`, or any case where there is no active sandbox session file. When seeding for a future date in that mode, the rider's "today" route won't show those batches until that date arrives. Override it:
+### Jump forward N days
 
-1. Copy the line from `backend/.env.sandbox` (generated automatically by the seed script):
-   ```
-   DEV_DATE_OVERRIDE=2026-05-04
-   ```
-2. Paste it into `backend/.env`.
-3. Restart the backend.
+```bash
+npm run sandbox:advance -- --days 1
+```
 
-If `.sandbox-date` is not present, the rider route endpoint now returns batches for `2026-05-04` regardless of the real date.
+### Jump to a specific date
 
-To revert: remove or blank out `DEV_DATE_OVERRIDE` in `.env` and restart.
+```bash
+npm run sandbox:advance -- --date 2026-05-11
+```
+
+`advance` does three things:
+1. Seeds a fresh batch of orders for the new virtual date (~18 stops/rider with carry-over, same-day, and next-day lifecycles)
+2. Pre-seeds yesterday's carry-over pickup batches so those orders arrive at `arrived_at_hub` on the new date
+3. Updates `.sandbox-date` — the backend reads this file on every rider route request, so the change takes effect **immediately without restarting**
+
+After advancing, generate batches for the new date from the admin panel, then log in as a rider.
+
+### Multi-day demo example
+
+```bash
+# Seed Day 0
+npm run sandbox:start
+
+# Admin: generate batches for Day 0
+# Rider A: completes all pickups and deliveries
+
+npm run sandbox:advance -- --days 1   # now Day 1
+
+# Admin: generate batches for Day 1
+# Rider B: works through their Day 1 route
+
+npm run sandbox:advance -- --days 2   # now Day 3 (skip ahead)
+
+# Admin: generate batches for Day 3
+# Rider C: tests the carry-over delivery flow
+
+npm run sandbox:end   # clean everything up
+```
+
+You can advance as many times as you want within a single session. Each advance only adds new orders — it does not delete the previous days' data, so historical orders remain visible.
 
 ---
 
-## Cleanup
+## How Cleanup Works
 
-The seed is **idempotent** — re-running it always wipes previous sandbox data before inserting fresh data. You never need to manually clean before reseeding.
+`sandbox:end` deletes everything that was **created after** the `sandbox:start` timestamp:
 
-What gets deleted on every run (and on `--clean-only`):
-- All orders with `reference_code` starting with `RE-SANDBOX-`
-- All stops, status history, POD records, and AI training data linked to those orders
-- All batches generated from sandbox stops
-- Sandbox-exclusive user accounts (`member.west@`, `member.collector@`) including their Supabase auth users, notifications, and device tokens
+- Orders, stops, batches, `order_status_history`, `proof_of_delivery`, `ai_training_data`
+- Notifications
+- Sandbox member profiles and their saved addresses
+- Sandbox member Supabase auth users
 
-What is **never** deleted:
-- Shared accounts (`admin@`, `member@`, `member.bulk@`) and the six canonical riders
-- Demo seed data (`RE-DEMO-` prefixed orders) — managed separately by `npm run seed:demo`
+This means anything you did during the session — new bookings, generated batches, status transitions, POD submissions — is also deleted. The rider and admin accounts are untouched.
+
+The session state is tracked in `backend/.sandbox-session.json`. If the backend restarts mid-session, the file persists and `sandbox:end` still works correctly.
+
+---
+
+## Troubleshooting
+
+**"A sandbox session is already active"**
+A previous session wasn't ended cleanly. Run `npm run sandbox:end` to clean it up, then start a new one.
+
+**Rider sees no route / empty today screen**
+Batches have not been generated yet for the current virtual date. Generate them from the admin panel first.
+
+**Date override not working**
+Check that `backend/.sandbox-date` exists and contains the correct date. The file is written automatically by `start` and `advance`. If it's missing, re-run `sandbox:advance -- --days 0` (or just restart the session).
+
+**`sandbox:end` says "No active sandbox session"**
+`backend/.sandbox-session.json` was deleted manually. The DB data from the session is now orphaned. You can clean it up manually by deleting orders with `reference_code` starting with `RE-SANDBOX-` and profiles with emails starting with `sbx.`.

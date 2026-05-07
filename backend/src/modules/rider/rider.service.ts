@@ -220,6 +220,10 @@ export class RiderService {
           scheduledDate: stop.scheduledDate,
           earningsPhp: RATE_PER_DELIVERY_PHP,
           hub: batch?.assignedHub,
+          paymentOnDelivery: order?.paymentOnDelivery,
+          codAmount: order?.codAmount,
+          deliveryFeeAmount: order?.deliveryFeeAmount,
+          totalCollectionAmount: order?.totalCollectionAmount,
           paymentStatus: order?.paymentStatus,
         };
       })

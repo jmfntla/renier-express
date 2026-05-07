@@ -365,6 +365,30 @@ class _DeliveryExecutionScreenState
             ],
           ),
         ),
+        if (detail.paymentOnDelivery) ...[
+          const SizedBox(height: 12),
+          SurfaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeader(title: 'Collect on Delivery'),
+                const SizedBox(height: 10),
+                _ExecutionInfoLine(
+                  label: 'Item amount',
+                  value: _formatPhp(detail.codAmount ?? 0),
+                ),
+                _ExecutionInfoLine(
+                  label: 'Delivery fee',
+                  value: _formatPhp(detail.deliveryFeeAmount ?? 0),
+                ),
+                _ExecutionInfoLine(
+                  label: 'Total due from recipient',
+                  value: _formatPhp(detail.totalCollectionAmount ?? 0),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         SurfaceCard(
           child: Column(
@@ -516,6 +540,8 @@ class _DeliveryExecutionScreenState
   String _formatCalendarDate(String raw) {
     return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
+
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 
   bool _hasEarlierIncompleteStops() {
     final currentSequence = widget.routeStop?.sequence;
