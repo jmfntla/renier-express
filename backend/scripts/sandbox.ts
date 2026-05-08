@@ -101,6 +101,63 @@ function clearSession(): void {
   if (existsSync(SESSION_FILE)) unlinkSync(SESSION_FILE);
 }
 
+// ─── Snapshot file ────────────────────────────────────────────────────────────
+// Stores a full copy of every profiles and rider_profiles row that existed
+// BEFORE the sandbox started so that any in-place updates made during the
+// session (e.g. admin approves a member, rider marks themselves unavailable)
+// can be fully reverted on end.
+
+interface ProfileSnapshot {
+  id: string;
+  auth_id: string | null;
+  test_run_id: string | null;
+  role: string;
+  full_name: string;
+  contact_number: string;
+  email: string;
+  registration_status: string;
+  dcph_id_photo_path: string | null;
+  rejection_reason: string | null;
+  invite_link_id: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RiderProfileSnapshot {
+  id: string;
+  profile_id: string;
+  coverage_zone: unknown;
+  is_available: boolean;
+  vehicle_plate: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface SandboxSnapshot {
+  profiles: ProfileSnapshot[];
+  riderProfiles: RiderProfileSnapshot[];
+}
+
+const SNAPSHOT_FILE = join(__dirname, '..', '.sandbox-snapshot.json');
+
+function writeSnapshot(snapshot: SandboxSnapshot): void {
+  writeFileSync(SNAPSHOT_FILE, JSON.stringify(snapshot, null, 2), 'utf8');
+}
+
+function readSnapshot(): SandboxSnapshot | null {
+  try {
+    if (!existsSync(SNAPSHOT_FILE)) return null;
+    return JSON.parse(readFileSync(SNAPSHOT_FILE, 'utf8')) as SandboxSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+function clearSnapshot(): void {
+  if (existsSync(SNAPSHOT_FILE)) unlinkSync(SNAPSHOT_FILE);
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type HubId = 'bulacan' | 'makati';
@@ -546,6 +603,23 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
   // Record start time BEFORE seeding so all seeded rows have created_at >= startedAt
   const startedAt = new Date().toISOString();
 
+  // ── 0. Snapshot pre-existing state ───────────────────────────────────────────
+  // Capture every profiles and rider_profiles row that exists right now so we
+  // can revert in-place updates (approval/rejection, is_available changes, etc.)
+  const { data: existingProfiles } = await client
+    .from('profiles')
+    .select('*')
+    .returns<ProfileSnapshot[]>();
+  const { data: existingRiderProfiles } = await client
+    .from('rider_profiles')
+    .select('*')
+    .returns<RiderProfileSnapshot[]>();
+  writeSnapshot({
+    profiles: existingProfiles ?? [],
+    riderProfiles: existingRiderProfiles ?? [],
+  });
+  console.log(`[snapshot] captured ${(existingProfiles ?? []).length} profiles, ${(existingRiderProfiles ?? []).length} rider profiles`);
+
   // ── 1. Look up canonical riders ──────────────────────────────────────────────
   const riderProfilesByEmail = new Map<string, RiderProfileRow>();
   for (const [, email] of Object.entries(AREA_RIDER_EMAIL)) {
@@ -964,10 +1038,16 @@ async function end(client: SupabaseClient): Promise<void> {
     process.exit(1);
   }
 
-  const { startedAt, seededAuthIds, seededProfileIds } = session;
-  console.log(`\nEnding sandbox session (started ${startedAt}, date ${session.sandboxDate})`);
+  const { startedAt } = session;
+  const snapshot = readSnapshot();
 
-  // 1. Find all batches created since startedAt → null-out batch_id on their stops first
+  console.log(`\nEnding sandbox session (started ${startedAt}, date ${session.sandboxDate})`);
+  console.log('Running comprehensive cleanup and state restore...\n');
+
+  // ── Step 1: Orders, stops, batches ───────────────────────────────────────────
+  // Find every batch created during the session. Before deleting them we must
+  // null-out batch_id on any stops (including pre-existing ones) that reference
+  // them, otherwise the FK prevents deletion.
   const { data: sandboxBatches } = await client
     .from('batches')
     .select('id')
@@ -975,11 +1055,30 @@ async function end(client: SupabaseClient): Promise<void> {
     .returns<Array<{ id: string }>>();
 
   const batchIds = (sandboxBatches ?? []).map((b) => b.id);
+
   if (batchIds.length > 0) {
+    // Null batch_id on ALL stops referencing sandbox batches (pre-existing or new)
     await client.from('stops').update({ batch_id: null }).in('batch_id', batchIds);
+
+    // Revert current_status on any PRE-EXISTING orders (created before the session)
+    // whose stops were inside a sandbox batch. Without this they'd be stuck at
+    // 'batched' with no batch backing them. Check by looking for pre-existing orders
+    // whose current_status is still 'batched' now that their batch has been removed.
+    const { data: orphanedOrders } = await client
+      .from('orders')
+      .select('id')
+      .lt('created_at', startedAt)
+      .eq('current_status', 'batched')
+      .returns<Array<{ id: string }>>();
+
+    if ((orphanedOrders ?? []).length > 0) {
+      const orphanIds = (orphanedOrders ?? []).map((o) => o.id);
+      await client.from('orders').update({ current_status: 'confirmed' }).in('id', orphanIds);
+      console.log(`[cleanup] reset ${orphanIds.length} pre-existing order(s) batched → confirmed`);
+    }
   }
 
-  // 2. All orders created since startedAt
+  // Delete child records of sandbox orders first (FK order)
   const { data: sandboxOrders } = await client
     .from('orders')
     .select('id')
@@ -988,7 +1087,6 @@ async function end(client: SupabaseClient): Promise<void> {
 
   const orderIds = (sandboxOrders ?? []).map((o) => o.id);
 
-  // 3. Delete order-linked records
   if (orderIds.length > 0) {
     await client.from('proof_of_delivery').delete().in('order_id', orderIds);
     await client.from('ai_training_data').delete().in('order_id', orderIds);
@@ -996,38 +1094,122 @@ async function end(client: SupabaseClient): Promise<void> {
     await client.from('stops').delete().in('order_id', orderIds);
     await client.from('orders').delete().in('id', orderIds);
   }
-  console.log(`[cleanup] deleted ${orderIds.length} orders, ${batchIds.length} batches`);
 
-  // 4. Delete batches
   if (batchIds.length > 0) {
     await client.from('batches').delete().in('id', batchIds);
   }
 
-  // 5. Notifications created since startedAt
-  await client.from('notifications').delete().gte('created_at', startedAt);
+  console.log(`[cleanup] orders: ${orderIds.length} deleted  |  batches: ${batchIds.length} deleted`);
 
-  // 6. Seeded member accounts
-  if (seededProfileIds.length > 0) {
-    await client.from('addresses').delete().in('profile_id', seededProfileIds);
-    await client.from('device_tokens').delete().in('profile_id', seededProfileIds);
-    await client.from('profiles').delete().in('id', seededProfileIds);
-  }
-  console.log(`[cleanup] deleted ${seededProfileIds.length} sandbox member profiles`);
+  // ── Step 2: All other new records (timestamp-based) ──────────────────────────
+  // Every table with a created_at column is scrubbed completely for the session
+  // window. This catches anything created through normal app usage — new member
+  // registrations, rider location pings, invite links, saved addresses, etc.
 
-  // 7. Auth users
+  const { count: notifCount } = await client
+    .from('notifications')
+    .delete({ count: 'exact' })
+    .gte('created_at', startedAt);
+
+  const { count: locationCount } = await client
+    .from('rider_locations')
+    .delete({ count: 'exact' })
+    .gte('created_at', startedAt);
+
+  const { count: inviteCount } = await client
+    .from('invite_links')
+    .delete({ count: 'exact' })
+    .gte('created_at', startedAt);
+
+  const { count: addressCount } = await client
+    .from('addresses')
+    .delete({ count: 'exact' })
+    .gte('created_at', startedAt);
+
+  const { count: tokenCount } = await client
+    .from('device_tokens')
+    .delete({ count: 'exact' })
+    .gte('created_at', startedAt);
+
+  console.log(
+    `[cleanup] notifications: ${notifCount ?? 0}  |  rider_locations: ${locationCount ?? 0}  |` +
+    `  invite_links: ${inviteCount ?? 0}  |  addresses: ${addressCount ?? 0}  |  device_tokens: ${tokenCount ?? 0}`,
+  );
+
+  // rider_profiles before profiles (FK: rider_profiles.profile_id → profiles.id)
+  const { count: riderProfileCount } = await client
+    .from('rider_profiles')
+    .delete({ count: 'exact' })
+    .gte('created_at', startedAt);
+
+  const { count: profileCount } = await client
+    .from('profiles')
+    .delete({ count: 'exact' })
+    .gte('created_at', startedAt);
+
+  console.log(`[cleanup] profiles: ${profileCount ?? 0} deleted  |  rider_profiles: ${riderProfileCount ?? 0} deleted`);
+
+  // ── Step 3: Auth users created during the session ────────────────────────────
+  // We collect all Supabase auth users and delete any whose created_at falls
+  // inside the session window (catches new registrations not in seededAuthIds).
   let authDeleted = 0;
-  for (const authId of seededAuthIds) {
+  const authUserIdsToDelete = new Set<string>(session.seededAuthIds);
+
+  for (let page = 1; page <= 20; page++) {
+    const { data } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+    const users = data?.users ?? [];
+    for (const u of users) {
+      if (u.created_at && u.created_at >= startedAt) {
+        authUserIdsToDelete.add(u.id);
+      }
+    }
+    if (users.length < 1000) break;
+  }
+
+  for (const authId of authUserIdsToDelete) {
     const { error } = await client.auth.admin.deleteUser(authId);
     if (error) console.warn(`  warn: could not delete auth user ${authId}: ${error.message}`);
     else authDeleted++;
   }
-  console.log(`[cleanup] deleted ${authDeleted} sandbox auth users`);
+  console.log(`[cleanup] auth users deleted: ${authDeleted}`);
 
+  // ── Step 4: Restore snapshots ─────────────────────────────────────────────────
+  // Revert any in-place updates made to pre-existing rows during the session.
+  // Uses upsert so rows that were somehow deleted are also restored.
+  if (snapshot) {
+    if (snapshot.profiles.length > 0) {
+      // Restore in chunks to stay within Supabase request size limits
+      const CHUNK = 100;
+      let restored = 0;
+      for (let i = 0; i < snapshot.profiles.length; i += CHUNK) {
+        const chunk = snapshot.profiles.slice(i, i + CHUNK);
+        const { error } = await client
+          .from('profiles')
+          .upsert(chunk, { onConflict: 'id' });
+        if (error) console.warn(`  warn: profile restore chunk failed: ${error.message}`);
+        else restored += chunk.length;
+      }
+      console.log(`[restore] profiles: ${restored} rows restored to pre-session state`);
+    }
+
+    if (snapshot.riderProfiles.length > 0) {
+      const { error } = await client
+        .from('rider_profiles')
+        .upsert(snapshot.riderProfiles, { onConflict: 'id' });
+      if (error) console.warn(`  warn: rider_profiles restore failed: ${error.message}`);
+      else console.log(`[restore] rider_profiles: ${snapshot.riderProfiles.length} rows restored`);
+    }
+  } else {
+    console.warn('  warn: no snapshot file found — skipping update revert (new-record cleanup still ran)');
+  }
+
+  // ── Cleanup local files ───────────────────────────────────────────────────────
   clearSession();
+  clearSnapshot();
   clearSandboxDate();
 
   console.log('\n─────────────────────────────────────────────────────────────');
-  console.log('Sandbox ended. Database restored to pre-session state.');
+  console.log('Sandbox ended. Database fully restored to pre-session state.');
   console.log('─────────────────────────────────────────────────────────────\n');
 }
 

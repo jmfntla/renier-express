@@ -38,6 +38,26 @@ class UploadService {
     return _objectPath(response);
   }
 
+  Future<String> uploadRegistrationDcphId({
+    required XFile file,
+  }) async {
+    final bytes = await file.readAsBytes();
+    final response =
+        await _apiClient.postMultipart(
+              '/upload/registration/dcph-id',
+              accessToken: '',
+              fields: const {},
+              file: () => MultipartFile.fromBytes(
+                bytes,
+                filename: _filename(file.name, fallback: 'dcph-id.jpg'),
+                contentType: DioMediaType('image', 'jpeg'),
+              ),
+            )
+            as Map<String, dynamic>;
+
+    return _objectPath(response);
+  }
+
   Future<String> uploadSignature({
     required String accessToken,
     required Uint8List pngBytes,

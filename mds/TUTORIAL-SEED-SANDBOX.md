@@ -1,6 +1,6 @@
 # Sandbox — Usage Guide
 
-The sandbox is a session-based testing environment. You **start** a session to seed realistic demo data, use the app normally, and **end** the session to wipe everything as if it never happened — including any orders, batches, or status updates you made during the session.
+The sandbox is a session-based testing environment. You **start** a session to seed realistic demo data, use the app normally, and **end** the session to wipe everything as if it never happened — including any orders, batches, status updates, new registrations, or profile changes you made during the session.
 
 All commands run from the `backend/` directory and require `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.
 
@@ -10,11 +10,11 @@ All commands run from the `backend/` directory and require `SUPABASE_URL` and `S
 
 | Command | What it does |
 |---------|-------------|
-| `npm run sandbox:start` | Seeds demo data for today and starts a session |
+| ` ` | Seeds demo data for today and starts a session |
 | `npm run sandbox:start -- --date 2026-05-08` | Seeds demo data for a specific date |
 | `npm run sandbox:advance -- --days 3` | Jumps the virtual date forward by N days |
 | `npm run sandbox:advance -- --date 2026-05-11` | Jumps to a specific date |
-| `npm run sandbox:end` | Wipes everything created during the session |
+| `npm run sandbox:end` | Wipes everything created during the session and restores all pre-existing data to its original state |
 
 ---
 
@@ -110,7 +110,7 @@ Log in as any rider. The Route screen shows their stops for today in optimized s
 npm run sandbox:end
 ```
 
-Everything created since `sandbox:start` is deleted — orders, batches, stops, status history, PODs, member accounts, notifications. The database is back to exactly how it was before you started.
+Everything created since `sandbox:start` is deleted and all pre-existing data is restored to its original state. See [How Cleanup Works](#how-cleanup-works) below.
 
 ---
 
@@ -165,16 +165,39 @@ You can advance as many times as you want within a single session. Each advance 
 
 ## How Cleanup Works
 
-`sandbox:end` deletes everything that was **created after** the `sandbox:start` timestamp:
+`sandbox:end` performs a complete 4-step rollback:
 
-- Orders, stops, batches, `order_status_history`, `proof_of_delivery`, `ai_training_data`
-- Notifications
-- Sandbox member profiles and their saved addresses
-- Sandbox member Supabase auth users
+### Step 1 — Orders, stops, and batches
 
-This means anything you did during the session — new bookings, generated batches, status transitions, POD submissions — is also deleted. The rider and admin accounts are untouched.
+All batches, orders, stops, `order_status_history`, `proof_of_delivery`, and `ai_training_data` created during the session are deleted. If any pre-existing orders (created before the session) were assigned to a sandbox batch, their `current_status` is reset from `batched` back to `confirmed` so they aren't left in a broken state.
 
-The session state is tracked in `backend/.sandbox-session.json`. If the backend restarts mid-session, the file persists and `sandbox:end` still works correctly.
+### Step 2 — All records created during the session (timestamp-based)
+
+Every table with a `created_at` column is scrubbed for the session window. This catches **anything created through normal app usage** — not just the seeded data:
+
+- `profiles` (new registrations, including pending members waiting for approval)
+- `rider_profiles`
+- `addresses`
+- `device_tokens`
+- `notifications`
+- `rider_locations`
+- `invite_links`
+
+### Step 3 — Auth users created during the session
+
+All Supabase auth users with `created_at >= session start` are deleted. This handles new sign-ups made through the app during the session that are not in the original seeded list.
+
+### Step 4 — Snapshot restore (revert in-place updates)
+
+At `sandbox:start`, a full snapshot of all `profiles` and `rider_profiles` rows is saved to `.sandbox-snapshot.json`. On `sandbox:end`, those rows are upserted back to their original values. This reverts:
+
+- Admin approvals / rejections of pre-existing member registrations
+- Profile field edits (email, phone, name)
+- Rider availability changes (`is_available` toggled during the session)
+
+After cleanup, the database is in exactly the state it was before `sandbox:start` ran.
+
+The session state is tracked in `backend/.sandbox-session.json` and the snapshot in `backend/.sandbox-snapshot.json`. If the backend restarts mid-session, these files persist and `sandbox:end` still works correctly.
 
 ---
 
@@ -191,3 +214,6 @@ Check that `backend/.sandbox-date` exists and contains the correct date. The fil
 
 **`sandbox:end` says "No active sandbox session"**
 `backend/.sandbox-session.json` was deleted manually. The DB data from the session is now orphaned. You can clean it up manually by deleting orders with `reference_code` starting with `RE-SANDBOX-` and profiles with emails starting with `sbx.`.
+
+**New member registration persists after `sandbox:end`**
+This was fixed in the CRUD tracking overhaul. All profiles and auth users with `created_at >= session start` are now deleted in Steps 2 and 3 — not just the originally seeded accounts.

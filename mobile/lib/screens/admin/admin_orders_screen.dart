@@ -9,6 +9,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../services/backend_repository.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -174,48 +175,40 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     }
   }
 
-  Future<void> _approveMember(AdminMemberSummary member) async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _reviewMember(AdminMemberSummary member) async {
     final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
+    if (token == null || token.isEmpty || !mounted) return;
 
-    await ref.read(backendRepositoryProvider).approveMember(token, member.id);
-    messenger.showSnackBar(
-      SnackBar(content: Text('${member.fullName} approved')),
-    );
-    await _refresh();
-  }
-
-  Future<void> _rejectMember(AdminMemberSummary member) async {
-    final confirmed = await showAppConfirmationDialog(
+    final result = await showModalBottomSheet<_MemberReviewResult>(
       context: context,
-      title: 'Reject member',
-      message: 'Reject ${member.fullName} for now?',
-      confirmLabel: 'Reject',
-      destructive: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _MemberReviewSheet(
+        member: member,
+        repository: ref.read(backendRepositoryProvider),
+        accessToken: token,
+      ),
     );
-    if (!confirmed || !mounted) {
-      return;
-    }
+
+    if (result == null || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
+
+    if (result.approved) {
+      await ref.read(backendRepositoryProvider).approveMember(token, member.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${member.fullName} approved')),
+      );
+    } else {
+      await ref
+          .read(backendRepositoryProvider)
+          .rejectMember(token, member.id, rejectionReason: result.reason);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${member.fullName} rejected')),
+      );
     }
 
-    await ref
-        .read(backendRepositoryProvider)
-        .rejectMember(
-          token,
-          member.id,
-          rejectionReason: 'Registration needs revision before approval.',
-        );
-    messenger.showSnackBar(
-      SnackBar(content: Text('${member.fullName} rejected')),
-    );
     await _refresh();
   }
 
@@ -521,11 +514,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: _MemberManagementCard(
                 member: member,
-                onApprove: _isPendingMember(member)
-                    ? () => _approveMember(member)
-                    : null,
-                onReject: _isPendingMember(member)
-                    ? () => _rejectMember(member)
+                onReview: _isPendingMember(member)
+                    ? () => _reviewMember(member)
                     : null,
                 onSuspend:
                     member.registrationStatus == 'approved' && member.isActive
@@ -1562,15 +1552,13 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
 class _MemberManagementCard extends StatelessWidget {
   const _MemberManagementCard({
     required this.member,
-    this.onApprove,
-    this.onReject,
+    this.onReview,
     this.onSuspend,
     this.onReactivate,
   });
 
   final AdminMemberSummary member;
-  final VoidCallback? onApprove;
-  final VoidCallback? onReject;
+  final VoidCallback? onReview;
   final VoidCallback? onSuspend;
   final VoidCallback? onReactivate;
 
@@ -1581,11 +1569,7 @@ class _MemberManagementCard extends StatelessWidget {
     final dateLabel = member.lastBookingAt == null
         ? 'Registered: ${_formatDate(member.createdAt, fallback: member.createdAt)}'
         : 'Last booking: ${_formatDate(member.lastBookingAt!, fallback: member.lastBookingAt!)}';
-    final hasActions =
-        onApprove != null ||
-        onReject != null ||
-        onSuspend != null ||
-        onReactivate != null;
+    final hasActions = onReview != null || onSuspend != null || onReactivate != null;
 
     return _ManagementCardFrame(
       accentColor: palette.$2,
@@ -1657,33 +1641,58 @@ class _MemberManagementCard extends StatelessWidget {
               ),
             ],
           ),
+          if (onReview != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.amberTint,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.badge_outlined,
+                    size: 13,
+                    color: AppColors.amber,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'DCPH ID photo submitted',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.amber,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (hasActions) ...[
             const SizedBox(height: 12),
             const Divider(height: 1, color: AppColors.border),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
+            Row(
               children: [
-                if (onApprove != null)
-                  TestKeys.semantics(
-                    TestKeys.adminPendingApprove(member.id),
-                    TextButton(
-                      key: TestKeys.adminPendingApprove(member.id),
-                      onPressed: onApprove,
-                      child: const Text('Approve'),
+                if (onReview != null) ...[
+                  Expanded(
+                    child: TestKeys.semantics(
+                      TestKeys.adminPendingApprove(member.id),
+                      FilledButton.icon(
+                        key: TestKeys.adminPendingApprove(member.id),
+                        onPressed: onReview,
+                        icon: const Icon(Icons.manage_search_rounded, size: 18),
+                        label: const Text('Review Application'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.amber,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
-                if (onReject != null)
-                  TestKeys.semantics(
-                    TestKeys.adminPendingReject(member.id),
-                    TextButton(
-                      key: TestKeys.adminPendingReject(member.id),
-                      onPressed: onReject,
-                      child: const Text('Reject'),
-                    ),
-                  ),
-                if (onSuspend != null)
+                ],
+                if (onSuspend != null) ...[
                   TestKeys.semantics(
                     TestKeys.adminMemberSuspend(member.id),
                     TextButton(
@@ -1692,7 +1701,8 @@ class _MemberManagementCard extends StatelessWidget {
                       child: const Text('Suspend'),
                     ),
                   ),
-                if (onReactivate != null)
+                ],
+                if (onReactivate != null) ...[
                   TestKeys.semantics(
                     TestKeys.adminMemberReactivate(member.id),
                     TextButton(
@@ -1701,6 +1711,7 @@ class _MemberManagementCard extends StatelessWidget {
                       child: const Text('Reactivate'),
                     ),
                   ),
+                ],
               ],
             ),
           ],
@@ -2028,6 +2039,498 @@ bool _isCompletedStatus(String status) => status == 'delivered';
 
 bool _isFailedStatus(String status) {
   return status == 'failed_attempt' || status == 'returned_to_sender';
+}
+
+class _MemberReviewResult {
+  const _MemberReviewResult({required this.approved, this.reason});
+  final bool approved;
+  final String? reason;
+}
+
+class _MemberReviewSheet extends StatefulWidget {
+  const _MemberReviewSheet({
+    required this.member,
+    required this.repository,
+    required this.accessToken,
+  });
+
+  final AdminMemberSummary member;
+  final BackendRepository repository;
+  final String accessToken;
+
+  @override
+  State<_MemberReviewSheet> createState() => _MemberReviewSheetState();
+}
+
+class _MemberReviewSheetState extends State<_MemberReviewSheet> {
+  String? _photoUrl;
+  bool _loadingPhoto = true;
+  bool _photoExpanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchPhoto();
+  }
+
+  Future<void> _fetchPhoto() async {
+    if (widget.member.dcphIdPhotoPath == null ||
+        widget.member.dcphIdPhotoPath!.isEmpty) {
+      setState(() => _loadingPhoto = false);
+      return;
+    }
+    final url = await widget.repository.getMemberDcphPhotoUrl(
+      widget.accessToken,
+      widget.member.id,
+    );
+    if (mounted) {
+      setState(() {
+        _photoUrl = url;
+        _loadingPhoto = false;
+      });
+    }
+  }
+
+  Future<void> _reject() async {
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _RejectionReasonSheet(memberName: widget.member.fullName),
+    );
+    if (reason == null || !mounted) return;
+    Navigator.of(
+      context,
+    ).pop(_MemberReviewResult(approved: false, reason: reason));
+  }
+
+  void _approve() {
+    Navigator.of(context).pop(const _MemberReviewResult(approved: true));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final member = widget.member;
+    final regDate = _formatDate(member.createdAt, fallback: '—');
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.92,
+      minChildSize: 0.6,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (ctx, scrollController) => ListView(
+        controller: scrollController,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: AppColors.amberTint,
+                foregroundColor: AppColors.amber,
+                child: Text(_initials(member.fullName)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.fullName,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Registered $regDate',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.amberTint,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.badge_rounded,
+                  size: 15,
+                  color: AppColors.amber,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Verification method: DCPH ID Photo',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.amber,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'DCPH ID Photo',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          _buildPhotoSection(context),
+          const SizedBox(height: 20),
+          Text(
+            'Applicant Details',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          _InfoLine(icon: Icons.phone_outlined, text: member.contactNumber),
+          const SizedBox(height: 6),
+          _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
+          const SizedBox(height: 28),
+          FilledButton(
+            onPressed: _approve,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.teal,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: const Text('Approve Registration'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: _reject,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primary),
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: const Text('Reject Registration'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoSection(BuildContext context) {
+    if (_loadingPhoto) {
+      return Container(
+        height: 200,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceAlt,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_photoUrl == null) {
+      return Container(
+        height: 140,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceAlt,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.image_not_supported_outlined,
+                size: 32,
+                color: AppColors.textTertiary,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Photo not available',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              Text(
+                '(Only viewable in Supabase mode)',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onTap: () => setState(() => _photoExpanded = !_photoExpanded),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeInOut,
+        height: _photoExpanded ? 340 : 200,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              _photoUrl!,
+              fit: BoxFit.cover,
+              loadingBuilder: (_, child, progress) {
+                if (progress == null) return child;
+                return Container(
+                  color: AppColors.surfaceAlt,
+                  child: const Center(child: CircularProgressIndicator()),
+                );
+              },
+              errorBuilder: (context, error, stack) => Container(
+                color: AppColors.surfaceAlt,
+                child: const Center(
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    color: AppColors.textTertiary,
+                    size: 36,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _photoExpanded
+                          ? Icons.zoom_out_rounded
+                          : Icons.zoom_in_rounded,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _photoExpanded ? 'Tap to shrink' : 'Tap to expand',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RejectionReasonSheet extends StatefulWidget {
+  const _RejectionReasonSheet({required this.memberName});
+  final String memberName;
+
+  @override
+  State<_RejectionReasonSheet> createState() => _RejectionReasonSheetState();
+}
+
+class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
+  static const _presetReasons = [
+    'ID photo is blurry or unreadable',
+    'ID photo does not match registration details',
+    'ID document appears expired',
+    'Suspected fraudulent or altered document',
+    'Incomplete ID — photo cut off or partially covered',
+  ];
+
+  String? _selectedPreset;
+  final _customController = TextEditingController();
+  bool _useCustom = false;
+
+  @override
+  void dispose() {
+    _customController.dispose();
+    super.dispose();
+  }
+
+  String? get _effectiveReason {
+    if (_useCustom) {
+      final text = _customController.text.trim();
+      return text.isEmpty ? null : text;
+    }
+    return _selectedPreset;
+  }
+
+  void _submit() {
+    final reason = _effectiveReason;
+    if (reason == null) return;
+    Navigator.of(context).pop(reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canSubmit = _effectiveReason != null;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Reject ${widget.memberName}?',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Select a reason — this will be sent to the applicant.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ..._presetReasons.map(
+              (reason) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  onTap: () => setState(() {
+                    _selectedPreset = reason;
+                    _useCustom = false;
+                  }),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _selectedPreset == reason && !_useCustom
+                          ? AppColors.primaryTint
+                          : AppColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _selectedPreset == reason && !_useCustom
+                            ? AppColors.primary
+                            : AppColors.border,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _selectedPreset == reason && !_useCustom
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 18,
+                          color: _selectedPreset == reason && !_useCustom
+                              ? AppColors.primary
+                              : AppColors.textTertiary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            reason,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            InkWell(
+              onTap: () => setState(() {
+                _useCustom = true;
+                _selectedPreset = null;
+              }),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: _useCustom ? AppColors.primaryTint : AppColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: _useCustom ? AppColors.primary : AppColors.border,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _useCustom
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 18,
+                      color: _useCustom ? AppColors.primary : AppColors.textTertiary,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Other reason…',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_useCustom) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _customController,
+                maxLines: 3,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Describe the reason for rejection…',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: canSubmit ? _submit : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text('Confirm Rejection'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String _memberStatus(AdminMemberSummary member) {

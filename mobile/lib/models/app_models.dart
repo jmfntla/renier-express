@@ -780,6 +780,8 @@ class AdminMemberSummary {
     required this.bookingCount,
     required this.createdAt,
     this.lastBookingAt,
+    this.dcphIdPhotoPath,
+    this.verificationMethod,
   });
 
   factory AdminMemberSummary.fromJson(Map<String, dynamic> json) {
@@ -793,6 +795,8 @@ class AdminMemberSummary {
       bookingCount: json['bookingCount'] as int? ?? 0,
       createdAt: json['createdAt'] as String? ?? '',
       lastBookingAt: json['lastBookingAt'] as String?,
+      dcphIdPhotoPath: json['dcphIdPhotoPath'] as String?,
+      verificationMethod: json['verificationMethod'] as String?,
     );
   }
 
@@ -805,6 +809,9 @@ class AdminMemberSummary {
   final int bookingCount;
   final String createdAt;
   final String? lastBookingAt;
+  final String? dcphIdPhotoPath;
+  // 'dcph_id' | 'invite_code' | 'unknown'
+  final String? verificationMethod;
 }
 
 class AdminRiderSummary {

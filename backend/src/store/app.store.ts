@@ -50,7 +50,7 @@ export class AppStore {
     daily_cutoff_time: '20:00',
     max_stops_per_batch: 25,
     min_stops_per_batch: 2,
-    dbscan_eps_km: 3,
+    dbscan_eps_km: 2,
     dbscan_min_samples: 2,
     max_failed_attempts: 3,
     intraday_max_delay_minutes: 30,

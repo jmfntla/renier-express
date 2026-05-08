@@ -96,11 +96,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (_dcphIdPhoto != null) {
         dcphIdPhotoPath = await ref
             .read(uploadServiceProvider)
-            .uploadImage(
-              accessToken: '',
-              bucket: 'dcph-ids',
-              file: _dcphIdPhoto!,
-            );
+            .uploadRegistrationDcphId(file: _dcphIdPhoto!);
       }
 
       await ref
