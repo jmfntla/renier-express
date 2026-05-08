@@ -22,8 +22,10 @@
     "seed:active-delivery": "node --env-file=.env -r ts-node/register scripts/seed-active-delivery.ts",
     "seed:demo": "node --env-file=.env -r ts-node/register scripts/seed-demo-system.ts",
     "seed:sandbox": "node --env-file=.env -r ts-node/register scripts/seed-sandbox.ts",
+    "sandbox:gui": "node --env-file=.env -r ts-node/register scripts/sandbox-gui.ts",
     "sandbox:start": "node --env-file=.env -r ts-node/register scripts/sandbox.ts start",
     "sandbox:advance": "node --env-file=.env -r ts-node/register scripts/sandbox.ts advance",
+    "sandbox:seed": "node --env-file=.env -r ts-node/register scripts/sandbox.ts seed",
     "sandbox:end": "node --env-file=.env -r ts-node/register scripts/sandbox.ts end"
   },
   "dependencies": {
