@@ -179,7 +179,7 @@ class _DeliveryExecutionScreenState
       case 'in_transit':
         return 'Mark In Transit?';
       case 'arrived_at_hub':
-        return 'Mark as Delivered To Hub?';
+        return 'Mark as Arrived at Hub?';
       case 'out_for_delivery':
         return 'Start Final Delivery Leg?';
       case 'failed_attempt':
@@ -215,22 +215,25 @@ class _DeliveryExecutionScreenState
         future: _detailFuture,
         builder: (context, snapshot) {
           final detail = snapshot.data;
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: _screenTitle(),
-                  leading: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
+          return Column(
+            children: [
+              CenteredTitleBar(
+                title: _screenTitle(),
+                leading: IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 18,
                   ),
                 ),
-                Padding(
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child: snapshot.connectionState == ConnectionState.waiting
                       ? const Padding(
@@ -251,8 +254,11 @@ class _DeliveryExecutionScreenState
                         )
                       : _buildContent(context, detail),
                 ),
-              ],
-            ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -616,7 +622,7 @@ class _DeliveryExecutionScreenState
       case 'picked_up':
         return 'Mark Picked Up';
       case 'arrived_at_hub':
-        return 'Mark as Delivered To Hub';
+        return 'Mark as Arrived at Hub';
       case 'out_for_delivery':
         return 'Mark Out for Delivery';
       case 'failed_attempt':

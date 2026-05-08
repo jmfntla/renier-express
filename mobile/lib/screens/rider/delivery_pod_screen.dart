@@ -467,8 +467,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             future: _detailFuture,
             builder: (context, snapshot) {
               final detail = snapshot.data;
-              return ListView(
-                padding: EdgeInsets.zero,
+              return Column(
                 children: [
                   CenteredTitleBar(
                     title: 'Proof of Delivery',
@@ -480,7 +479,11 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                       ),
                     ),
                   ),
-                  if (snapshot.connectionState == ConnectionState.waiting)
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        if (snapshot.connectionState == ConnectionState.waiting)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 80),
                       child: Center(child: CircularProgressIndicator()),
@@ -494,8 +497,11 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                         message: '${snapshot.error}',
                       ),
                     )
-                  else if (detail != null)
-                    _buildContent(context, detail),
+                        else if (detail != null)
+                          _buildContent(context, detail),
+                      ],
+                    ),
+                  ),
                 ],
               );
             },

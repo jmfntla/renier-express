@@ -51,8 +51,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
     });
 
     final user = ref.watch(sessionProvider);
-    final content = ListView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+    final content = Column(
       children: [
         TestKeys.semantics(
           TestKeys.pendingApprovalHeader,
@@ -61,7 +60,11 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
             subtitle: user?.fullName ?? 'Member',
           ),
         ),
-        SurfaceCard(
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            children: [
+              SurfaceCard(
           tint: AppColors.amberTint,
           borderColor: AppColors.amber,
           child: Column(
@@ -148,7 +151,10 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
               ),
             ],
           ),
+            ),
+          ],
         ),
+      ),
       ],
     );
 

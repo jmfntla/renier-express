@@ -570,8 +570,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     return AppShell(
       child: Form(
         key: _formKey,
-        child: ListView(
-          padding: EdgeInsets.zero,
+        child: Column(
           children: [
             CenteredTitleBar(
               title: 'New Booking',
@@ -584,7 +583,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-            Padding(
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  Padding(
               padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1013,6 +1016,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       ),
                     ),
                   ),
+                ],
+              ),
+            ),
                 ],
               ),
             ),

@@ -245,22 +245,25 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         future: _detailFuture,
         builder: (context, snapshot) {
           final detail = snapshot.data ?? _latestDetail;
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: 'Booking Details',
-                  leading: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
+          return Column(
+            children: [
+              CenteredTitleBar(
+                title: 'Booking Details',
+                leading: IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 18,
                   ),
                 ),
-                Padding(
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child:
                       snapshot.connectionState == ConnectionState.waiting &&
@@ -397,8 +400,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                           ],
                         ),
                 ),
-              ],
-            ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),

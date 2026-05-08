@@ -250,13 +250,16 @@ class _RiderDeliveryHistoryScreenState
       future: _historyFuture,
       builder: (context, snapshot) {
         final history = snapshot.data;
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              const CenteredTitleBar(title: 'Delivery History'),
-              Padding(
+        return Column(
+          children: [
+            const CenteredTitleBar(title: 'Delivery History'),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: snapshot.connectionState == ConnectionState.waiting
                     ? const Padding(
@@ -379,8 +382,11 @@ class _RiderDeliveryHistoryScreenState
                         },
                       ),
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

@@ -271,8 +271,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
         future: _detailFuture,
         builder: (context, snapshot) {
           final detail = snapshot.data;
-          return ListView(
-            padding: EdgeInsets.zero,
+          return Column(
             children: [
               CenteredTitleBar(
                 title: 'Pickup Proof',
@@ -281,7 +280,11 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
-              Padding(
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: snapshot.connectionState == ConnectionState.waiting
                     ? const Padding(
@@ -302,6 +305,9 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                             'The selected pickup stop could not be loaded.',
                       )
                     : _buildContent(context, detail),
+              ),
+                  ],
+                ),
               ),
             ],
           );

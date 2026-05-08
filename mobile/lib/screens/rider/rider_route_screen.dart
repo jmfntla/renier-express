@@ -72,9 +72,9 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
 
     final confirmed = await showAppConfirmationDialog(
       context: context,
-      title: 'Mark All Picked Up Items as Delivered to Hub?',
+      title: 'Mark All Picked Up Items as Arrived at Hub?',
       message:
-          'This will update all picked-up items in this batch as delivered to hub.',
+          'This will update all picked-up items in this batch as arrived at hub.',
       confirmLabel: 'Mark All',
     );
     if (!confirmed || !mounted) {
@@ -92,7 +92,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Marked $pendingCount picked-up item${pendingCount == 1 ? '' : 's'} as delivered to hub.',
+            'Marked $pendingCount picked-up item${pendingCount == 1 ? '' : 's'} as arrived at hub.',
           ),
         ),
       );
@@ -223,7 +223,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
                   stop.orderStatus == 'in_transit'),
         )
         .toList(growable: false);
-    final deliveredToHubStops = finishedStops
+    final arrivedAtHubStops = finishedStops
         .where(
           (stop) =>
               stop.type == 'PICKUP' &&
@@ -305,7 +305,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
                   child: Text(
                     _isMarkingArrivedAtHub
                         ? 'Updating...'
-                        : 'Mark All as Delivered To Hub',
+                        : 'Mark All as Arrived at Hub',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
@@ -315,10 +315,10 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
         ),
         _buildStopSection(
           context,
-          title: 'Delivered To Hub',
-          stops: deliveredToHubStops,
+          title: 'Arrived at Hub',
+          stops: arrivedAtHubStops,
           emptyMessage:
-              'Stops delivered to hub will appear here once they are turned in.',
+              'Stops arrived at hub will appear here once they are turned in.',
         ),
         _buildStopSection(
           context,

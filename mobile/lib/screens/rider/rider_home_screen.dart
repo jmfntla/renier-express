@@ -315,16 +315,19 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
         final completedStops = activeBatch?.completedStops ?? 0;
         final remainingStops = activeBatch?.remainingStops ?? 0;
 
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              CenteredTitleBar(
-                title: user?.fullName ?? 'Rider User',
-                trailing: NotificationBellButton(onPressed: _openNotifications),
-              ),
-              Padding(
+        return Column(
+          children: [
+            CenteredTitleBar(
+              title: user?.fullName ?? 'Rider User',
+              trailing: NotificationBellButton(onPressed: _openNotifications),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -571,8 +574,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                   ],
                 ),
               ),
-            ],
+              ],
+            ),
           ),
+        ),
+          ],
         );
       },
     );

@@ -132,8 +132,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return AppShell(
       child: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        child: Column(
           children: [
             CenteredTitleBar(
               title: 'Create Account',
@@ -142,7 +141,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ),
-            const SizedBox(height: 20),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                children: [
+                  const SizedBox(height: 20),
             Text(
               'Join the trusted delivery service for DCPH collectors. Upload your DCPH ID photo for standard verification, or use an admin invite code if you do not have a photo available.',
               style: Theme.of(
@@ -441,6 +444,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 child: Text(_isSubmitting ? 'Registering...' : 'Register'),
               ),
             ),
+              ],
+            ),
+          ),
           ],
         ),
       ),
