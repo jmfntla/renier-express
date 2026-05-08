@@ -628,6 +628,116 @@ export class BatchService {
       .sort((left, right) => left.label - right.label);
   }
 
+  private coalesceSameDayOrderClusters(
+    clusters: Array<{ label: number; stop_ids: string[] }>,
+    hubStops: Stop[],
+    orderById: Map<string, Order>,
+  ): Array<{ label: number; stop_ids: string[] }> {
+    if (clusters.length <= 1) {
+      return clusters;
+    }
+
+    const sameDayPairByOrderId = new Map<
+      string,
+      { pickupStopId?: string; deliveryStopId?: string }
+    >();
+
+    for (const stop of hubStops) {
+      const order = orderById.get(stop.orderId);
+      if (!order || order.preferredPickupDate !== order.preferredDeliveryDate) {
+        continue;
+      }
+
+      const current = sameDayPairByOrderId.get(stop.orderId) ?? {};
+      if (stop.type === 'pickup') {
+        current.pickupStopId = stop.id;
+      } else if (stop.type === 'delivery') {
+        current.deliveryStopId = stop.id;
+      }
+      sameDayPairByOrderId.set(stop.orderId, current);
+    }
+
+    if (sameDayPairByOrderId.size === 0) {
+      return clusters;
+    }
+
+    const clusterIndexByStopId = new Map<string, number>();
+    clusters.forEach((cluster, idx) => {
+      cluster.stop_ids.forEach((stopId) => clusterIndexByStopId.set(stopId, idx));
+    });
+
+    const parents = clusters.map((_, idx) => idx);
+    const find = (idx: number): number => {
+      let current = idx;
+      while (parents[current] !== current) {
+        parents[current] = parents[parents[current]];
+        current = parents[current];
+      }
+      return current;
+    };
+    const union = (left: number, right: number): void => {
+      const leftRoot = find(left);
+      const rightRoot = find(right);
+      if (leftRoot === rightRoot) {
+        return;
+      }
+      if (leftRoot < rightRoot) {
+        parents[rightRoot] = leftRoot;
+      } else {
+        parents[leftRoot] = rightRoot;
+      }
+    };
+
+    let merged = false;
+    for (const pair of sameDayPairByOrderId.values()) {
+      if (!pair.pickupStopId || !pair.deliveryStopId) {
+        continue;
+      }
+      const pickupClusterIdx = clusterIndexByStopId.get(pair.pickupStopId);
+      const deliveryClusterIdx = clusterIndexByStopId.get(pair.deliveryStopId);
+      if (
+        pickupClusterIdx === undefined ||
+        deliveryClusterIdx === undefined ||
+        pickupClusterIdx === deliveryClusterIdx
+      ) {
+        continue;
+      }
+      union(pickupClusterIdx, deliveryClusterIdx);
+      merged = true;
+    }
+
+    if (!merged) {
+      return clusters;
+    }
+
+    const mergedClusters = new Map<
+      number,
+      { label: number; stop_ids: string[]; seen: Set<string> }
+    >();
+
+    clusters.forEach((cluster, idx) => {
+      const root = find(idx);
+      const current = mergedClusters.get(root) ?? {
+        label: cluster.label,
+        stop_ids: [],
+        seen: new Set<string>(),
+      };
+      current.label = Math.min(current.label, cluster.label);
+      cluster.stop_ids.forEach((stopId) => {
+        if (current.seen.has(stopId)) {
+          return;
+        }
+        current.seen.add(stopId);
+        current.stop_ids.push(stopId);
+      });
+      mergedClusters.set(root, current);
+    });
+
+    return [...mergedClusters.values()]
+      .map(({ label, stop_ids }) => ({ label, stop_ids }))
+      .sort((left, right) => left.label - right.label);
+  }
+
   private rankedAreasForCluster(
     centroidLat: number,
     centroidLng: number,
@@ -1018,12 +1128,17 @@ export class BatchService {
       const effectiveRiders = hubRiders.length > 0 ? hubRiders : availableRiders;
 
       const normalizedClusters = this.normalizeClusters(clusterOutput, hubStops);
-      if (normalizedClusters.length === 0) {
+      const coalescedClusters = this.coalesceSameDayOrderClusters(
+        normalizedClusters,
+        hubStops,
+        orderById,
+      );
+      if (coalescedClusters.length === 0) {
         continue;
       }
 
       const hubStopById = new Map(hubStops.map((s) => [s.id, s]));
-      const clustersWithCentroid = normalizedClusters.map((cluster) => {
+      const clustersWithCentroid = coalescedClusters.map((cluster) => {
         const clusterStops = cluster.stop_ids
           .map((id) => hubStopById.get(id))
           .filter((s): s is Stop => s != null);

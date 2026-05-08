@@ -4,27 +4,32 @@
  * Usage from backend/:
  *   npm run sandbox:start                          # seeds for today
  *   npm run sandbox:start -- --date 2026-05-08     # seeds for a specific date
- *   npm run sandbox:advance -- --days 3            # jump forward N days (no restart needed)
- *   npm run sandbox:advance -- --date 2026-05-11   # jump to a specific date
+ *   npm run sandbox:advance -- --days 3            # jump the virtual date forward N days (no seeding)
+ *   npm run sandbox:advance -- --date 2026-05-11   # jump to a specific date (no seeding)
+ *   npm run sandbox:seed                           # seed orders for the current virtual date
+ *   npm run sandbox:seed -- --date 2026-05-11      # seed orders for a specific date
  *   npm run sandbox:end                            # cleans up everything from the active session
  *
  * What start does:
  *   - Records a startedAt timestamp to .sandbox-session.json
+ *   - Snapshots all existing profiles and rider_profiles for restore on end
  *   - Creates 5 realistic Filipino member accounts (sbx.*@renierexpress.local / member123)
  *     each with saved addresses
- *   - Seeds 108 orders across 6 rider territories with a realistic date mix
- *   - Seeds historical batches so carry-over and delivered_history orders have
- *     a complete status timeline
  *   - Writes the date to .sandbox-date (backend reads this file on every rider route
  *     request — no restart needed when you advance)
+ *   - Does NOT seed any orders — run sandbox:seed separately
  *
  * What advance does:
- *   - Seeds a fresh batch of orders for the new virtual date (~15+ stops/rider):
- *       carry_over (4/area)      — pickup=day-1,  delivery=new date   (pickup batch pre-seeded)
- *       same_day (5/area)        — pickup=new date, delivery=new date
- *       next_day_delivery (4/area) — pickup=new date, delivery=day+1
- *   - Updates .sandbox-date so the backend immediately treats the new date as today
- *   - After running: generate batches from the admin panel for the new date, then test
+ *   - ONLY updates .sandbox-date so the backend immediately treats the new date as today
+ *   - Does NOT seed any orders — run sandbox:seed separately if you need orders for that day
+ *
+ * What seed does:
+ *   - Seeds a fresh batch of orders for the target virtual date (~18 stops/rider):
+ *       carry_over (4/area)        — pickup=day-1, delivery=target   (pickup batch pre-seeded)
+ *       same_day (5/area)          — pickup=target, delivery=target
+ *       next_day_delivery (4/area) — pickup=target, delivery=day+1
+ *   - Target date defaults to the current virtual date; pass --date to override
+ *   - After running: generate batches from the admin panel for that date, then test
  *
  * What end does:
  *   - Deletes everything created after startedAt: orders, stops, batches,
@@ -568,12 +573,13 @@ async function findAuthUserByEmail(
   email: string,
 ): Promise<string | null> {
   for (let page = 1; page <= 5; page++) {
-    const { data } = await client.auth.admin.listUsers({ page, perPage: 1000 });
-    const match = data?.users.find(
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data) return null;
+    const match = data.users.find(
       (u) => u.email?.toLowerCase() === email.toLowerCase(),
     );
     if (match) return match.id;
-    if ((data?.users.length ?? 0) < 1000) return null;
+    if (data.users.length < 1000) return null;
   }
   return null;
 }
@@ -603,7 +609,7 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
   // Record start time BEFORE seeding so all seeded rows have created_at >= startedAt
   const startedAt = new Date().toISOString();
 
-  // ── 0. Snapshot pre-existing state ───────────────────────────────────────────
+  // ── 1. Snapshot pre-existing state ───────────────────────────────────────────
   // Capture every profiles and rider_profiles row that exists right now so we
   // can revert in-place updates (approval/rejection, is_available changes, etc.)
   const { data: existingProfiles } = await client
@@ -620,36 +626,9 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
   });
   console.log(`[snapshot] captured ${(existingProfiles ?? []).length} profiles, ${(existingRiderProfiles ?? []).length} rider profiles`);
 
-  // ── 1. Look up canonical riders ──────────────────────────────────────────────
-  const riderProfilesByEmail = new Map<string, RiderProfileRow>();
-  for (const [, email] of Object.entries(AREA_RIDER_EMAIL)) {
-    const { data: p } = await client
-      .from('profiles')
-      .select('id')
-      .ilike('email', email)
-      .limit(1)
-      .maybeSingle<{ id: string }>();
-    if (!p) continue;
-    const { data: rp } = await client
-      .from('rider_profiles')
-      .select('id,profile_id')
-      .eq('profile_id', p.id)
-      .maybeSingle<RiderProfileRow>();
-    if (rp) riderProfilesByEmail.set(email, rp);
-  }
-
-  const { data: adminProfile } = await client
-    .from('profiles')
-    .select('id')
-    .ilike('email', 'admin@renierexpress.local')
-    .limit(1)
-    .maybeSingle<{ id: string }>();
-  if (!adminProfile) throw new Error('admin@renierexpress.local not found');
-
   // ── 2. Create sandbox member accounts ────────────────────────────────────────
   const seededAuthIds: string[] = [];
   const seededProfileIds: string[] = [];
-  const memberProfilesByEmail = new Map<string, ProfileRow>();
 
   for (const member of SANDBOX_MEMBERS) {
     // Remove any leftover account from a failed previous cleanup
@@ -684,7 +663,6 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
       throw new Error(`Failed to create profile ${member.email}: ${profileErr?.message}`);
     }
     seededProfileIds.push(profile.id);
-    memberProfilesByEmail.set(member.email, profile);
     console.log(`[member] created  ${member.fullName} (${member.email})`);
 
     for (const addr of member.savedAddresses) {
@@ -703,306 +681,14 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
     }
   }
 
-  // ── 3. Build orders ──────────────────────────────────────────────────────────
-  const yesterday = addDays(sandboxDate, -1);
-  const tomorrow = addDays(sandboxDate, 1);
-  const twoDaysAgo = addDays(sandboxDate, -2);
-  const dayAfterTomorrow = addDays(sandboxDate, 2);
-  const tag = sandboxDate.replace(/-/g, '');
-  const timeWindows: TimeWindow[] = ['morning', 'afternoon', 'evening'];
-  const memberProfiles = [...memberProfilesByEmail.values()];
-
-  const scenarioMix = [
-    { lifecycle: 'carry_over' as SeedLifecycle, count: 4, pickupDate: yesterday, deliveryDate: sandboxDate },
-    { lifecycle: 'same_day' as SeedLifecycle, count: 5, pickupDate: sandboxDate, deliveryDate: sandboxDate },
-    { lifecycle: 'next_day_delivery' as SeedLifecycle, count: 4, pickupDate: sandboxDate, deliveryDate: tomorrow },
-    { lifecycle: 'future' as SeedLifecycle, count: 2, pickupDate: tomorrow, deliveryDate: dayAfterTomorrow },
-    { lifecycle: 'delivered_history' as SeedLifecycle, count: 3, pickupDate: twoDaysAgo, deliveryDate: yesterday },
-  ];
-
-  const orders: SandboxOrder[] = [];
-  let seq = 1;
-  let slot = 0;
-
-  for (const area of AREAS) {
-    let si = 0;
-    for (const scenario of scenarioMix) {
-      for (let i = 0; i < scenario.count; i++) {
-        const pickup = area.pickups[(i * 2 + si + slot) % area.pickups.length];
-        const dropoff = area.dropoffs[(i * 3 + si * 2 + slot + 1) % area.dropoffs.length];
-        const spread = 0.0014 + (slot % 5) * 0.00045;
-        const sender = memberProfiles[slot % memberProfiles.length];
-        const recipient = RECIPIENTS[seq % RECIPIENTS.length];
-
-        orders.push({
-          referenceCode: `RE-SANDBOX-${tag}-${String(seq).padStart(3, '0')}`,
-          lifecycle: scenario.lifecycle,
-          areaCode: area.code,
-          senderProfileId: sender.id,
-          senderFullName: sender.full_name,
-          senderContact: sender.contact_number,
-          recipientName: recipient.name,
-          recipientContact: recipient.contact,
-          pickupAddress: pickup.address,
-          pickupLat: jitter(pickup.lat, slot + 1, spread),
-          pickupLng: jitter(pickup.lng, slot + 11, spread),
-          dropoffAddress: dropoff.address,
-          dropoffLat: jitter(dropoff.lat, slot + 21, spread),
-          dropoffLng: jitter(dropoff.lng, slot + 31, spread),
-          pickupDate: scenario.pickupDate,
-          deliveryDate: scenario.deliveryDate,
-          timeWindow: timeWindows[slot % timeWindows.length],
-          itemDescription: ITEM_DESCRIPTIONS[seq % ITEM_DESCRIPTIONS.length],
-          assignedHub: area.hub,
-        });
-        seq++;
-        slot++;
-      }
-      si++;
-    }
-  }
-
-  // ── 4. Insert orders ─────────────────────────────────────────────────────────
-  const { data: insertedOrders, error: orderErr } = await client
-    .from('orders')
-    .insert(
-      orders.map((o) => ({
-        reference_code: o.referenceCode,
-        sender_id: o.senderProfileId,
-        recipient_name: o.recipientName,
-        recipient_contact: o.recipientContact,
-        pickup_address: o.pickupAddress,
-        pickup_latitude: o.pickupLat,
-        pickup_longitude: o.pickupLng,
-        dropoff_address: o.dropoffAddress,
-        dropoff_latitude: o.dropoffLat,
-        dropoff_longitude: o.dropoffLng,
-        preferred_pickup_date: o.pickupDate,
-        preferred_delivery_date: o.deliveryDate,
-        time_window_preference: o.timeWindow,
-        item_description: o.itemDescription,
-        assigned_hub: o.assignedHub,
-        current_status: 'confirmed',
-        failed_attempt_count: 0,
-        payment_status: null,
-      })),
-    )
-    .select('id,reference_code')
-    .returns<OrderRow[]>();
-  if (orderErr) throw new Error(`insert orders: ${orderErr.message}`);
-
-  const ordersByRef = new Map<string, OrderRow>();
-  for (const row of insertedOrders ?? []) ordersByRef.set(row.reference_code, row);
-  console.log(`[orders] inserted ${ordersByRef.size}`);
-
-  // ── 5. Insert stops ──────────────────────────────────────────────────────────
-  const stopRows = orders.flatMap((o) => {
-    const orderId = ordersByRef.get(o.referenceCode)!.id;
-    return [
-      {
-        order_id: orderId,
-        type: 'pickup',
-        scheduled_date: o.pickupDate,
-        address: o.pickupAddress,
-        latitude: o.pickupLat,
-        longitude: o.pickupLng,
-        contact_name: o.senderFullName,
-        contact_number: o.senderContact,
-        batch_id: null,
-        route_sequence_index: null,
-        assigned_hub: o.assignedHub,
-        is_completed: false,
-        completed_at: null,
-        rider_remarks: null,
-        time_window_preference: o.timeWindow,
-        is_priority: false,
-      },
-      {
-        order_id: orderId,
-        type: 'delivery',
-        scheduled_date: o.deliveryDate,
-        address: o.dropoffAddress,
-        latitude: o.dropoffLat,
-        longitude: o.dropoffLng,
-        contact_name: o.recipientName,
-        contact_number: o.recipientContact,
-        batch_id: null,
-        route_sequence_index: null,
-        assigned_hub: o.assignedHub,
-        is_completed: false,
-        completed_at: null,
-        rider_remarks: null,
-        time_window_preference: o.timeWindow,
-        is_priority: false,
-      },
-    ];
-  });
-
-  const { error: stopErr } = await client.from('stops').insert(stopRows);
-  if (stopErr) throw new Error(`insert stops: ${stopErr.message}`);
-  console.log(`[stops] inserted ${stopRows.length}`);
-
-  // ── 6. Order status history (confirmed) ──────────────────────────────────────
-  const historyRows = orders.map((o) => ({
-    order_id: ordersByRef.get(o.referenceCode)!.id,
-    from_status: null,
-    to_status: 'confirmed',
-    changed_by: o.senderProfileId,
-    remarks: 'Booking confirmed',
-    created_at: localTs(o.pickupDate, 8, 15),
-  }));
-  const { error: histErr } = await client.from('order_status_history').insert(historyRows);
-  if (histErr) throw new Error(`insert order_status_history: ${histErr.message}`);
-
-  // ── 7. Historical batches ────────────────────────────────────────────────────
-  const allOrderIds = orders.map((o) => ordersByRef.get(o.referenceCode)!.id);
-  const { data: allStops } = await client
-    .from('stops')
-    .select('id,order_id,type')
-    .in('order_id', allOrderIds)
-    .returns<Array<{ id: string; order_id: string; type: 'pickup' | 'delivery' }>>();
-
-  const pickupStopByOrderId = new Map<string, string>();
-  const deliveryStopByOrderId = new Map<string, string>();
-  for (const s of allStops ?? []) {
-    if (s.type === 'pickup') pickupStopByOrderId.set(s.order_id, s.id);
-    else deliveryStopByOrderId.set(s.order_id, s.id);
-  }
-
-  let clusterLabel = 860;
-
-  const createBatch = async (
-    batchDate: string,
-    hub: HubId,
-    riderId: string,
-    stopCount: number,
-  ): Promise<string> => {
-    const { data, error } = await client
-      .from('batches')
-      .insert({
-        batch_date: batchDate,
-        assigned_hub: hub,
-        assigned_rider_id: riderId,
-        cluster_label: clusterLabel++,
-        is_manually_created: false,
-        is_confirmed: true,
-        is_route_optimized: false,
-        stop_count: stopCount,
-      })
-      .select('id')
-      .single<{ id: string }>();
-    if (error || !data) throw new Error(`create batch: ${error?.message}`);
-    return data.id;
-  };
-
-  const groupBy = (lifecycle: SeedLifecycle, dateField: 'pickupDate' | 'deliveryDate') => {
-    const grouped = new Map<string, SandboxOrder[]>();
-    for (const o of orders.filter((x) => x.lifecycle === lifecycle)) {
-      const key = `${o.areaCode}:${o[dateField]}`;
-      const bucket = grouped.get(key) ?? [];
-      bucket.push(o);
-      grouped.set(key, bucket);
-    }
-    return grouped;
-  };
-
-  // carry_over pickup batches (pickup happened yesterday)
-  for (const [key, areaOrders] of groupBy('carry_over', 'pickupDate')) {
-    const [areaCode, batchDate] = key.split(':');
-    const riderProfile = riderProfilesByEmail.get(AREA_RIDER_EMAIL[areaCode]);
-    if (!riderProfile) continue;
-
-    const batchId = await createBatch(batchDate, areaOrders[0].assignedHub, riderProfile.id, areaOrders.length);
-
-    for (let i = 0; i < areaOrders.length; i++) {
-      const o = areaOrders[i];
-      const orderId = ordersByRef.get(o.referenceCode)!.id;
-      const stopId = pickupStopByOrderId.get(orderId);
-      if (!stopId) continue;
-
-      const pickedUpAt = localTs(batchDate, 9, i * 7);
-      await must(client.from('stops').update({ batch_id: batchId, is_completed: true, completed_at: pickedUpAt }).eq('id', stopId));
-      await must(client.from('order_status_history').insert([
-        { order_id: orderId, from_status: 'confirmed', to_status: 'batched', changed_by: adminProfile.id, remarks: 'Pickup batch created', created_at: localTs(batchDate, 8, 30) },
-        { order_id: orderId, from_status: 'batched', to_status: 'assigned', changed_by: adminProfile.id, remarks: 'Rider assigned', created_at: localTs(batchDate, 8, 45) },
-        { order_id: orderId, from_status: 'assigned', to_status: 'picked_up', changed_by: adminProfile.id, remarks: 'Picked up', created_at: pickedUpAt },
-        { order_id: orderId, from_status: 'picked_up', to_status: 'in_transit', changed_by: adminProfile.id, remarks: 'In transit to hub', created_at: localTs(batchDate, 9, i * 7 + 5) },
-        { order_id: orderId, from_status: 'in_transit', to_status: 'arrived_at_hub', changed_by: adminProfile.id, remarks: 'Arrived at hub', created_at: localTs(batchDate, 13, i * 4) },
-      ]));
-      await must(client.from('orders').update({ current_status: 'arrived_at_hub' }).eq('id', orderId));
-    }
-  }
-
-  // delivered_history: full pickup batch
-  for (const [key, areaOrders] of groupBy('delivered_history', 'pickupDate')) {
-    const [areaCode, batchDate] = key.split(':');
-    const riderProfile = riderProfilesByEmail.get(AREA_RIDER_EMAIL[areaCode]);
-    if (!riderProfile) continue;
-
-    const batchId = await createBatch(batchDate, areaOrders[0].assignedHub, riderProfile.id, areaOrders.length);
-
-    for (let i = 0; i < areaOrders.length; i++) {
-      const o = areaOrders[i];
-      const orderId = ordersByRef.get(o.referenceCode)!.id;
-      const stopId = pickupStopByOrderId.get(orderId);
-      if (!stopId) continue;
-
-      const pickedUpAt = localTs(batchDate, 9, i * 9);
-      await must(client.from('stops').update({ batch_id: batchId, is_completed: true, completed_at: pickedUpAt }).eq('id', stopId));
-      await must(client.from('order_status_history').insert([
-        { order_id: orderId, from_status: 'confirmed', to_status: 'batched', changed_by: adminProfile.id, remarks: 'Pickup batch created', created_at: localTs(batchDate, 8, 30) },
-        { order_id: orderId, from_status: 'batched', to_status: 'assigned', changed_by: adminProfile.id, remarks: 'Rider assigned', created_at: localTs(batchDate, 8, 45) },
-        { order_id: orderId, from_status: 'assigned', to_status: 'picked_up', changed_by: adminProfile.id, remarks: 'Picked up', created_at: pickedUpAt },
-        { order_id: orderId, from_status: 'picked_up', to_status: 'in_transit', changed_by: adminProfile.id, remarks: 'In transit', created_at: localTs(batchDate, 9, i * 9 + 5) },
-        { order_id: orderId, from_status: 'in_transit', to_status: 'arrived_at_hub', changed_by: adminProfile.id, remarks: 'Arrived at hub', created_at: localTs(batchDate, 13, i * 6) },
-      ]));
-      await must(client.from('orders').update({ current_status: 'arrived_at_hub' }).eq('id', orderId));
-    }
-  }
-
-  // delivered_history: delivery batch
-  for (const [key, areaOrders] of groupBy('delivered_history', 'deliveryDate')) {
-    const [areaCode, batchDate] = key.split(':');
-    const riderProfile = riderProfilesByEmail.get(AREA_RIDER_EMAIL[areaCode]);
-    if (!riderProfile) continue;
-
-    const batchId = await createBatch(batchDate, areaOrders[0].assignedHub, riderProfile.id, areaOrders.length);
-
-    for (let i = 0; i < areaOrders.length; i++) {
-      const o = areaOrders[i];
-      const orderId = ordersByRef.get(o.referenceCode)!.id;
-      const stopId = deliveryStopByOrderId.get(orderId);
-      if (!stopId) continue;
-
-      const ofdAt = localTs(batchDate, 10, i * 8);
-      const deliveredAt = localTs(batchDate, 11, i * 8 + 18);
-      await must(client.from('stops').update({ batch_id: batchId, is_completed: true, completed_at: deliveredAt }).eq('id', stopId));
-      await must(client.from('order_status_history').insert([
-        { order_id: orderId, from_status: 'arrived_at_hub', to_status: 'batched', changed_by: adminProfile.id, remarks: 'Delivery batch created', created_at: localTs(batchDate, 8, 20) },
-        { order_id: orderId, from_status: 'batched', to_status: 'assigned', changed_by: adminProfile.id, remarks: 'Rider assigned', created_at: localTs(batchDate, 8, 35) },
-        { order_id: orderId, from_status: 'assigned', to_status: 'out_for_delivery', changed_by: adminProfile.id, remarks: 'Out for delivery', created_at: ofdAt },
-        { order_id: orderId, from_status: 'out_for_delivery', to_status: 'delivered', changed_by: adminProfile.id, remarks: 'Delivered', created_at: deliveredAt },
-      ]));
-      await must(client.from('orders').update({ current_status: 'delivered' }).eq('id', orderId));
-    }
-  }
-
-  console.log('[batches] historical batches seeded');
-
-  // ── 8. Write session file and date override ──────────────────────────────────
+  // ── 3. Write session file and date override ──────────────────────────────────
   writeSession({ startedAt, sandboxDate, seededAuthIds, seededProfileIds });
   writeSandboxDate(sandboxDate);
 
-  const currentDayStops = orders.reduce(
-    (n, o) =>
-      n + (o.pickupDate === sandboxDate ? 1 : 0) + (o.deliveryDate === sandboxDate ? 1 : 0),
-    0,
-  );
-
   console.log('\n─────────────────────────────────────────────────────────────');
-  console.log('Sandbox started.');
+  console.log('Sandbox started. No orders seeded yet.');
   console.log(`  Date: ${sandboxDate}`);
-  console.log(`  Orders: ${orders.length}  |  Current-day stop pool: ${currentDayStops} (~${Math.round(currentDayStops / 6)}/rider)`);
+  console.log(`  .sandbox-date written → backend treats ${sandboxDate} as today immediately`);
   console.log('');
   console.log('Member accounts:');
   for (const m of SANDBOX_MEMBERS) {
@@ -1015,14 +701,8 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
   }
   console.log('');
   console.log('Next steps:');
-  console.log(`  1. Generate batches: POST /admin/batches/generate  { "date": "${sandboxDate}" }`);
-  console.log(`     (or use the admin UI → Batch Management → Generate for ${sandboxDate})`);
-  console.log('');
-  console.log(`  .sandbox-date written → backend already treats ${sandboxDate} as today`);
-  console.log('     (no backend restart needed for the date override to take effect)');
-  console.log('');
-  console.log('To jump to a different day:');
-  console.log('  npm run sandbox:advance -- --days 1');
+  console.log(`  Seed orders:  npm run sandbox:seed`);
+  console.log(`  Then generate batches from the admin panel for ${sandboxDate}`);
   console.log('');
   console.log('To end the session:');
   console.log('  npm run sandbox:end');
@@ -1156,14 +836,14 @@ async function end(client: SupabaseClient): Promise<void> {
   const authUserIdsToDelete = new Set<string>(session.seededAuthIds);
 
   for (let page = 1; page <= 20; page++) {
-    const { data } = await client.auth.admin.listUsers({ page, perPage: 1000 });
-    const users = data?.users ?? [];
-    for (const u of users) {
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data) break;
+    for (const u of data.users) {
       if (u.created_at && u.created_at >= startedAt) {
         authUserIdsToDelete.add(u.id);
       }
     }
-    if (users.length < 1000) break;
+    if (data.users.length < 1000) break;
   }
 
   for (const authId of authUserIdsToDelete) {
@@ -1213,17 +893,19 @@ async function end(client: SupabaseClient): Promise<void> {
   console.log('─────────────────────────────────────────────────────────────\n');
 }
 
-// ─── Advance ──────────────────────────────────────────────────────────────────
+// ─── Seed day ─────────────────────────────────────────────────────────────────
+// Seeds a fresh batch of orders for a given virtual date. Can be run any number
+// of times within a session (e.g. once per advance). Does not touch the date
+// file — use advance to change the virtual date first, then seed.
 
-async function advance(client: SupabaseClient, newDate: string): Promise<void> {
+async function seedDay(client: SupabaseClient, targetDate: string): Promise<void> {
   const session = readSession();
   if (!session) {
     console.error('\nNo active sandbox session. Run  npm run sandbox:start  first.\n');
     process.exit(1);
   }
 
-  const currentVirtual = readSandboxDate() ?? session.sandboxDate;
-  console.log(`\nAdvancing sandbox from ${currentVirtual} → ${newDate}`);
+  console.log(`\nSeeding orders for ${targetDate}...`);
 
   // Look up existing seeded member profiles so new orders use the same senders
   const { data: memberProfiles } = await client
@@ -1245,21 +927,19 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
     .maybeSingle<{ id: string }>();
   if (!adminProfile) throw new Error('admin@renierexpress.local not found');
 
-  // ── Seed orders for the new virtual date ───────────────────────────────────
-  const yesterday = addDays(newDate, -1);
-  const tomorrow = addDays(newDate, 1);
-  const tag = newDate.replace(/-/g, '');
+  const yesterday = addDays(targetDate, -1);
+  const tomorrow = addDays(targetDate, 1);
+  const tag = targetDate.replace(/-/g, '');
   const timeWindows: TimeWindow[] = ['morning', 'afternoon', 'evening'];
 
-  // Per-area order mix that gives 13 stops on the new date:
-  //   carry_over  (4) — pickup=yesterday (pre-seeded batch), delivery=today  → 4 delivery stops today
-  //   same_day    (5) — pickup=today, delivery=today                          → 10 stops today
-  //   next_day    (4) — pickup=today, delivery=tomorrow                       → 4 pickup stops today
-  // Total per area: 4 + 10 + 4 = 18 stops  (~18/area, well above 15/rider minimum)
+  // Per-area order mix that gives ~18 stops on the target date:
+  //   carry_over  (4) — pickup=yesterday (pre-seeded batch), delivery=today  → 4 delivery stops
+  //   same_day    (5) — pickup=today, delivery=today                          → 10 stops
+  //   next_day    (4) — pickup=today, delivery=tomorrow                       → 4 pickup stops
   const scenarioMix = [
-    { lifecycle: 'carry_over' as SeedLifecycle, count: 4, pickupDate: yesterday, deliveryDate: newDate },
-    { lifecycle: 'same_day' as SeedLifecycle, count: 5, pickupDate: newDate, deliveryDate: newDate },
-    { lifecycle: 'next_day_delivery' as SeedLifecycle, count: 4, pickupDate: newDate, deliveryDate: tomorrow },
+    { lifecycle: 'carry_over' as SeedLifecycle, count: 4, pickupDate: yesterday, deliveryDate: targetDate },
+    { lifecycle: 'same_day' as SeedLifecycle, count: 5, pickupDate: targetDate, deliveryDate: targetDate },
+    { lifecycle: 'next_day_delivery' as SeedLifecycle, count: 4, pickupDate: targetDate, deliveryDate: tomorrow },
   ];
 
   const orders: SandboxOrder[] = [];
@@ -1277,7 +957,7 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
         const recipient = RECIPIENTS[(seq + 50) % RECIPIENTS.length];
 
         orders.push({
-          referenceCode: `RE-SANDBOX-ADV-${tag}-${String(seq).padStart(3, '0')}`,
+          referenceCode: `RE-SANDBOX-SEED-${tag}-${String(seq).padStart(3, '0')}`,
           lifecycle: scenario.lifecycle,
           areaCode: area.code,
           senderProfileId: sender.id,
@@ -1331,11 +1011,11 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
     )
     .select('id,reference_code')
     .returns<OrderRow[]>();
-  if (orderErr) throw new Error(`insert advance orders: ${orderErr.message}`);
+  if (orderErr) throw new Error(`insert seed orders: ${orderErr.message}`);
 
   const ordersByRef = new Map<string, OrderRow>();
   for (const row of insertedOrders ?? []) ordersByRef.set(row.reference_code, row);
-  console.log(`[orders] inserted ${ordersByRef.size} orders for ${newDate}`);
+  console.log(`[orders] inserted ${ordersByRef.size} orders for ${targetDate}`);
 
   // Insert stops
   const stopRows = orders.flatMap((o) => {
@@ -1361,7 +1041,7 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
   });
 
   const { error: stopErr } = await client.from('stops').insert(stopRows);
-  if (stopErr) throw new Error(`insert advance stops: ${stopErr.message}`);
+  if (stopErr) throw new Error(`insert seed stops: ${stopErr.message}`);
   console.log(`[stops] inserted ${stopRows.length}`);
 
   // Order status history
@@ -1374,7 +1054,7 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
       created_at: localTs(o.pickupDate, 8, 15),
     })),
   );
-  if (histErr) throw new Error(`insert history: ${histErr.message}`);
+  if (histErr) throw new Error(`insert seed history: ${histErr.message}`);
 
   // Seed carry_over pickup batches (simulates yesterday's rider picking them up)
   const riderProfilesByEmail = new Map<string, RiderProfileRow>();
@@ -1422,7 +1102,7 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
         stop_count: areaOrders.length,
       })
       .select('id').single<{ id: string }>();
-    if (batchErr || !batch) throw new Error(`create advance batch: ${batchErr?.message}`);
+    if (batchErr || !batch) throw new Error(`create seed carry-over batch: ${batchErr?.message}`);
 
     for (let i = 0; i < areaOrders.length; i++) {
       const o = areaOrders[i];
@@ -1444,42 +1124,63 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
   }
   console.log('[batches] carry-over pickup batches seeded');
 
-  // ── Update virtual date ─────────────────────────────────────────────────────
-  writeSandboxDate(newDate);
-  session.sandboxDate = newDate;
-  writeSession(session);
-
   const currentDayStops = orders.reduce(
-    (n, o) => n + (o.pickupDate === newDate ? 1 : 0) + (o.deliveryDate === newDate ? 1 : 0),
+    (n, o) => n + (o.pickupDate === targetDate ? 1 : 0) + (o.deliveryDate === targetDate ? 1 : 0),
     0,
   );
 
   console.log('\n─────────────────────────────────────────────────────────────');
-  console.log(`Sandbox advanced to ${newDate}.`);
-  console.log(`  New stop pool for today: ${currentDayStops} stops (~${Math.round(currentDayStops / 6)}/rider)`);
-  console.log(`  .sandbox-date updated → backend treats ${newDate} as today immediately`);
+  console.log(`Orders seeded for ${targetDate}.`);
+  console.log(`  Stop pool for today: ${currentDayStops} stops (~${Math.round(currentDayStops / 6)}/rider)`);
   console.log('');
   console.log('Next steps:');
-  console.log(`  1. Generate batches for ${newDate} from the admin panel`);
-  console.log(`     POST /admin/batches/generate  { "date": "${newDate}" }`);
+  console.log(`  1. Generate batches for ${targetDate} from the admin panel`);
+  console.log(`     POST /admin/batches/generate  { "date": "${targetDate}" }`);
   console.log('  2. Log in as a rider — they will see their new batches for today');
   console.log('─────────────────────────────────────────────────────────────\n');
 }
 
+// ─── Advance ──────────────────────────────────────────────────────────────────
+// Only updates the virtual date file. Does NOT seed any orders.
+// Run sandbox:seed separately if you need orders for the new date.
+
+async function advance(client: SupabaseClient, newDate: string): Promise<void> {
+  void client; // date-only change — no DB writes needed
+  const session = readSession();
+  if (!session) {
+    console.error('\nNo active sandbox session. Run  npm run sandbox:start  first.\n');
+    process.exit(1);
+  }
+
+  const currentVirtual = readSandboxDate() ?? session.sandboxDate;
+  console.log(`\nAdvancing sandbox date: ${currentVirtual} → ${newDate}`);
+
+  writeSandboxDate(newDate);
+  session.sandboxDate = newDate;
+  writeSession(session);
+
+  console.log(`\n✓ Sandbox date set to ${newDate}.`);
+  console.log(`  The backend treats ${newDate} as today immediately (no restart needed).`);
+  console.log(`  To seed orders for ${newDate}:  npm run sandbox:seed`);
+  console.log(`  Then generate batches from the admin panel.\n`);
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
-type Command = 'start' | 'advance' | 'end';
+type Command = 'start' | 'advance' | 'seed' | 'end';
 
 function parseArgs(): { command: Command; targetDate: string | null; days: number | null } {
   const args = process.argv.slice(2);
   const command = args[0] as Command | undefined;
 
-  if (command !== 'start' && command !== 'advance' && command !== 'end') {
+  if (command !== 'start' && command !== 'advance' && command !== 'seed' && command !== 'end') {
     console.error('\nUsage:');
     console.error('  npm run sandbox:start                          # seeds for today');
     console.error('  npm run sandbox:start -- --date 2026-05-08     # seeds for a specific date');
-    console.error('  npm run sandbox:advance -- --days 3            # jump forward N days');
+    console.error('  npm run sandbox:advance -- --days 3            # jump virtual date forward N days');
     console.error('  npm run sandbox:advance -- --date 2026-05-11   # jump to a specific date');
+    console.error('  npm run sandbox:seed                           # seed orders for current virtual date');
+    console.error('  npm run sandbox:seed -- --date 2026-05-11      # seed orders for a specific date');
     console.error('  npm run sandbox:end                            # cleans up the active session\n');
     process.exit(1);
   }
@@ -1533,6 +1234,14 @@ async function main() {
       process.exit(1);
     }
     await advance(client, newDate);
+  } else if (command === 'seed') {
+    const session = readSession();
+    if (!session) {
+      console.error('\nNo active sandbox session. Run  npm run sandbox:start  first.\n');
+      process.exit(1);
+    }
+    const seedDate = targetDate ?? readSandboxDate() ?? session.sandboxDate;
+    await seedDay(client, seedDate);
   } else {
     await end(client);
   }

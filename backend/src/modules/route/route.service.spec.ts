@@ -229,4 +229,125 @@ describe('RouteService', () => {
     expect(store.getStop(pickupStop.id)?.routeSequenceIndex).toBe(0);
     expect(store.getStop(deliveryStop.id)?.routeSequenceIndex).toBe(1);
   });
+
+  it('allows other stops between same-day pickup and delivery as long as pickup stays first', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const sameDayOrder = store.createOrder({
+      referenceCode: 'RE-20260503-3001',
+      senderId: member.id,
+      recipientName: 'Dana',
+      recipientContact: '09170000013',
+      pickupAddress: 'Pickup Point',
+      pickupLatitude: 14.552,
+      pickupLongitude: 121.018,
+      dropoffAddress: 'Dropoff Point',
+      dropoffLatitude: 14.612,
+      dropoffLongitude: 121.072,
+      preferredPickupDate: '2026-05-03',
+      preferredDeliveryDate: '2026-05-03',
+      itemDescription: 'Small parcel',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+
+    const otherOrder = store.createOrder({
+      referenceCode: 'RE-20260503-3002',
+      senderId: member.id,
+      recipientName: 'Eli',
+      recipientContact: '09170000014',
+      pickupAddress: 'Other Pickup',
+      pickupLatitude: 14.57,
+      pickupLongitude: 121.03,
+      dropoffAddress: 'Other Dropoff',
+      dropoffLatitude: 14.58,
+      dropoffLongitude: 121.04,
+      preferredPickupDate: '2026-05-02',
+      preferredDeliveryDate: '2026-05-03',
+      itemDescription: 'Other parcel',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+
+    const batch = store.createBatch({
+      batchDate: '2026-05-03',
+      assignedHub: 'makati',
+      clusterLabel: 3,
+      isManuallyCreated: false,
+      isConfirmed: true,
+      isRouteOptimized: false,
+      stopCount: 3,
+    });
+
+    const pickupStop = store.createStop({
+      orderId: sameDayOrder.id,
+      type: 'pickup',
+      scheduledDate: '2026-05-03',
+      address: sameDayOrder.pickupAddress,
+      latitude: sameDayOrder.pickupLatitude,
+      longitude: sameDayOrder.pickupLongitude,
+      contactName: 'Sender',
+      contactNumber: '09170000015',
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    const otherStop = store.createStop({
+      orderId: otherOrder.id,
+      type: 'delivery',
+      scheduledDate: '2026-05-03',
+      address: otherOrder.dropoffAddress,
+      latitude: otherOrder.dropoffLatitude,
+      longitude: otherOrder.dropoffLongitude,
+      contactName: otherOrder.recipientName,
+      contactNumber: otherOrder.recipientContact,
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    const deliveryStop = store.createStop({
+      orderId: sameDayOrder.id,
+      type: 'delivery',
+      scheduledDate: '2026-05-03',
+      address: sameDayOrder.dropoffAddress,
+      latitude: sameDayOrder.dropoffLatitude,
+      longitude: sameDayOrder.dropoffLongitude,
+      contactName: sameDayOrder.recipientName,
+      contactNumber: sameDayOrder.recipientContact,
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
+      const callback = args[args.length - 1] as (...a: any[]) => void;
+      callback(null, JSON.stringify({
+        ordered_stop_ids: [pickupStop.id, otherStop.id, deliveryStop.id],
+        total_distance_km: 9.1,
+        estimated_duration_hours: 1.0,
+      }), '');
+      return {} as any;
+    });
+
+    const result = await service.optimize(batch.id);
+
+    expect(result.orderedStopIds).toEqual([
+      pickupStop.id,
+      otherStop.id,
+      deliveryStop.id,
+    ]);
+    expect(store.getStop(pickupStop.id)?.routeSequenceIndex).toBe(0);
+    expect(store.getStop(otherStop.id)?.routeSequenceIndex).toBe(1);
+    expect(store.getStop(deliveryStop.id)?.routeSequenceIndex).toBe(2);
+  });
 });
