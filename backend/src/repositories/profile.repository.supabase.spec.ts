@@ -48,4 +48,36 @@ describe('SupabaseProfileRepository', () => {
     expect(select).toHaveBeenCalledWith('*');
     expect(single).toHaveBeenCalled();
   });
+
+  it('surfaces a targeted patch message when the live DB is missing dcph_id_photo_path', async () => {
+    const single = jest.fn().mockResolvedValue({
+      data: null,
+      error: {
+        message:
+          "Could not find the 'dcph_id_photo_path' column of 'profiles' in the schema cache",
+      },
+    });
+    const select = jest.fn().mockReturnValue({ single });
+    const insert = jest.fn().mockReturnValue({ select });
+    const from = jest.fn().mockReturnValue({ insert });
+
+    const repository = new SupabaseProfileRepository({
+      client: { from },
+    } as unknown as SupabaseService);
+
+    await expect(
+      repository.create({
+        authId: 'auth-2',
+        role: 'member',
+        fullName: 'Photo Member',
+        contactNumber: '09170000002',
+        email: 'photo.member@example.com',
+        registrationStatus: 'pending',
+        dcphIdPhotoPath: 'dcph-ids/photo-member.jpg',
+        isActive: true,
+      }),
+    ).rejects.toThrow(
+      'Apply backend/supabase/patches/2026-05-08-profile-dcph-id-photo-path.sql and restart the backend.',
+    );
+  });
 });

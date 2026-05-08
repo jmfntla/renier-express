@@ -18,6 +18,7 @@ def solve_vrp(payload):
     hub = payload["hub"]
     stops = payload["stops"]
     precedence_pairs = payload.get("precedence_pairs", [])
+    time_limit_seconds = int(payload.get("time_limit_seconds", 15))
 
     if not stops:
         return {"ordered_stop_ids": [], "total_distance_km": 0, "estimated_duration_hours": 0}
@@ -48,7 +49,10 @@ def solve_vrp(payload):
     manager = pywrapcp.RoutingIndexManager(len(distance_matrix), 1, 0)
     routing = pywrapcp.RoutingModel(manager)
 
-    time_penalty_weight = 3000
+    # Penalty per time-window rank demotion, in meters.
+    # Calibrated to ~average inter-stop distance so violations are discouraged
+    # but the solver still has freedom to find efficient routes.
+    time_penalty_weight = int(payload.get("time_penalty_weight", 800))
 
     def cost_callback(from_index, to_index):
         from_node = manager.IndexToNode(from_index)
@@ -94,7 +98,7 @@ def solve_vrp(payload):
     search_parameters.local_search_metaheuristic = (
         routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
     )
-    search_parameters.time_limit.FromSeconds(5)
+    search_parameters.time_limit.FromSeconds(time_limit_seconds)
 
     solution = routing.SolveWithParameters(search_parameters)
 
@@ -114,23 +118,30 @@ def solve_vrp(payload):
         }
 
     ordered_stop_ids = []
-    total_distance_m = 0
     index = routing.Start(0)
     while not routing.IsEnd(index):
-        next_index = solution.Value(routing.NextVar(index))
-        total_distance_m += routing.GetArcCostForVehicle(index, next_index, 0)
-        index = next_index
+        index = solution.Value(routing.NextVar(index))
         node = manager.IndexToNode(index)
         if node > 0 and not routing.IsEnd(index):
             ordered_stop_ids.append(stops[node - 1]["id"])
 
-    if not routing.IsEnd(index):
-        pass
     last_node = manager.IndexToNode(index)
     if last_node > 0:
         ordered_stop_ids.append(stops[last_node - 1]["id"])
 
-    total_km = total_distance_m / 1000.0
+    # Compute actual physical distance from the ordered stops (not penalised cost).
+    # The cost callback inflates arc costs with time-window penalties, so
+    # GetArcCostForVehicle does not give true kilometres.
+    route_points = [{"lat": hub["lat"], "lng": hub["lng"]}] + [
+        next(s for s in stops if s["id"] == sid) for sid in ordered_stop_ids
+    ]
+    total_km = sum(
+        haversine_km(
+            route_points[i]["lat"], route_points[i]["lng"],
+            route_points[i + 1]["lat"], route_points[i + 1]["lng"],
+        )
+        for i in range(len(route_points) - 1)
+    )
 
     return {
         "ordered_stop_ids": ordered_stop_ids,

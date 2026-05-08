@@ -267,6 +267,21 @@ class BackendRepository {
     );
   }
 
+  Future<String?> getMemberDcphPhotoUrl(
+    String accessToken,
+    String memberId,
+  ) async {
+    try {
+      final result = await _apiClient.get(
+        '/admin/members/$memberId/dcph-photo-url',
+        accessToken: accessToken,
+      );
+      return result['url'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> approveMember(String accessToken, String memberId) async {
     await _apiClient.post(
       '/admin/members/$memberId/verify',

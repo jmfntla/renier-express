@@ -140,19 +140,22 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                     ? '${historySnapshot.error}'
                     : null;
 
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  TestKeys.semantics(
-                    TestKeys.riderProfileHeader,
-                    const CenteredTitleBar(
-                      key: TestKeys.riderProfileHeader,
-                      title: 'My Profile',
-                    ),
+            return Column(
+              children: [
+                TestKeys.semantics(
+                  TestKeys.riderProfileHeader,
+                  const CenteredTitleBar(
+                    key: TestKeys.riderProfileHeader,
+                    title: 'My Profile',
                   ),
-                  Padding(
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        Padding(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                     child: isLoading
                         ? const Padding(
@@ -426,8 +429,11 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                             ],
                           ),
                   ),
-                ],
-              ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             );
           },
         );

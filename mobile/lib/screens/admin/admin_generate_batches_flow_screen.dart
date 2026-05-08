@@ -1309,40 +1309,7 @@ class _AdminGenerateBatchesFlowScreenState
           ).textTheme.titleMedium?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 28),
-        SizedBox(
-          width: 72,
-          height: 72,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.borderStrong, width: 5),
-                ),
-              ),
-              const SizedBox(
-                width: 72,
-                height: 72,
-                child: CircularProgressIndicator(
-                  strokeWidth: 5,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-                  backgroundColor: Colors.transparent,
-                ),
-              ),
-              Container(
-                width: 14,
-                height: 14,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ),
-        ),
+        const _DrivingMotorcycle(),
         const SizedBox(height: 22),
         Text(
           'This may take a moment',
@@ -3697,6 +3664,130 @@ class _UnassignedStopRow extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DrivingMotorcycle extends StatefulWidget {
+  const _DrivingMotorcycle();
+
+  @override
+  State<_DrivingMotorcycle> createState() => _DrivingMotorcycleState();
+}
+
+class _DrivingMotorcycleState extends State<_DrivingMotorcycle>
+    with TickerProviderStateMixin {
+  late final AnimationController _bobController;
+  late final AnimationController _tiltController;
+  late final AnimationController _dustController;
+  late final Animation<double> _bobAnimation;
+  late final Animation<double> _tiltAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _bobController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    )..repeat(reverse: true);
+    _bobAnimation = Tween<double>(begin: 0, end: -5).animate(
+      CurvedAnimation(parent: _bobController, curve: Curves.easeInOut),
+    );
+
+    _tiltController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    )..repeat(reverse: true);
+    _tiltAnimation = Tween<double>(begin: -0.04, end: 0.04).animate(
+      CurvedAnimation(parent: _tiltController, curve: Curves.easeInOut),
+    );
+
+    _dustController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _bobController.dispose();
+    _tiltController.dispose();
+    _dustController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 120,
+      height: 80,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          AnimatedBuilder(
+            animation: _dustController,
+            builder: (context, _) {
+              return Positioned(
+                bottom: 8,
+                left: 8,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(3, (i) {
+                    final delay = i * 0.3;
+                    final t = (_dustController.value + delay) % 1.0;
+                    return Padding(
+                      padding: EdgeInsets.only(right: 4.0 + i * 2),
+                      child: Opacity(
+                        opacity: (1.0 - t) * 0.5,
+                        child: Transform.translate(
+                          offset: Offset(-t * 20, 0),
+                          child: Container(
+                            width: 6 + i * 2,
+                            height: 6 + i * 2,
+                            decoration: BoxDecoration(
+                              color: AppColors.borderStrong,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              );
+            },
+          ),
+          AnimatedBuilder(
+            animation: Listenable.merge([_bobController, _tiltController]),
+            builder: (context, child) {
+              return Transform.translate(
+                offset: Offset(0, _bobAnimation.value),
+                child: Transform.rotate(
+                  angle: _tiltAnimation.value,
+                  child: child,
+                ),
+              );
+            },
+            child: const Icon(
+              Icons.electric_moped_rounded,
+              size: 56,
+              color: AppColors.primary,
+            ),
+          ),
+          Positioned(
+            bottom: 4,
+            child: Container(
+              width: 50,
+              height: 3,
+              decoration: BoxDecoration(
+                color: AppColors.borderStrong,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
           ),
         ],
       ),

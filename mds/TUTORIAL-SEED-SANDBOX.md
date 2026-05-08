@@ -10,7 +10,7 @@ All commands run from the `backend/` directory and require `SUPABASE_URL` and `S
 
 | Command | What it does |
 |---------|-------------|
-| `npm run sandbox:start` | Seeds demo data for today and starts a session |
+| ` ` | Seeds demo data for today and starts a session |
 | `npm run sandbox:start -- --date 2026-05-08` | Seeds demo data for a specific date |
 | `npm run sandbox:advance -- --days 3` | Moves the virtual date forward by N days (date only, no seeding) |
 | `npm run sandbox:advance -- --date 2026-05-11` | Moves the virtual date to a specific date (no seeding) |

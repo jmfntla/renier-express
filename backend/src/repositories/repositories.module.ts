@@ -176,11 +176,17 @@ const proofOfDeliveryRepositoryProvider: Provider = {
       : new InMemoryProofOfDeliveryRepository(store),
 };
 
-// TODO: Revert to Supabase once proof_of_pickup table is created (apply backend/supabase/patches/2026-05-08-proof-of-pickup.sql)
 const proofOfPickupRepositoryProvider: Provider = {
   provide: ProofOfPickupRepository,
-  inject: [AppStore],
-  useFactory: (store: AppStore) => new InMemoryProofOfPickupRepository(store),
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseProofOfPickupRepository(supabase)
+      : new InMemoryProofOfPickupRepository(store),
 };
 
 const aiTrainingDataRepositoryProvider: Provider = {

@@ -21,13 +21,22 @@ final uploadServiceProvider = Provider(
   (ref) => UploadService(ref.watch(apiClientProvider)),
 );
 
+/// `true` means the member has already seen onboarding (or onboarding is not
+/// applicable for their role/status). Starts optimistic so returning users are
+/// never redirected unexpectedly; updated to `false` when a freshly-approved
+/// member logs in and SharedPreferences shows no prior completion.
+final onboardingSeenProvider = StateProvider<bool>((ref) => true);
+
 class SessionNotifier extends StateNotifier<SessionUser?> {
-  SessionNotifier(this._repository) : _storage = SessionStorage(), super(null) {
+  SessionNotifier(this._repository, this._ref)
+      : _storage = SessionStorage(),
+        super(null) {
     _bindSupabaseAuth();
     unawaited(_restoreSession());
   }
 
   final BackendRepository _repository;
+  final Ref _ref;
   final SessionStorage _storage;
   final StreamController<void> _streamController = StreamController.broadcast();
   StreamSubscription<AuthState>? _supabaseAuthSubscription;
@@ -62,6 +71,13 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     final session = await _attachSupabaseSession(registered) ?? registered;
     await _setSession(session, announceRouteChange: true);
     await _registerDeviceToken();
+  }
+
+  Future<void> completeOnboarding() async {
+    final current = state;
+    if (current == null) return;
+    await _storage.markOnboardingComplete(current.id);
+    _ref.read(onboardingSeenProvider.notifier).state = true;
   }
 
   Future<void> updateRegistrationStatus(
@@ -181,6 +197,15 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   }) async {
     state = session;
     await _storage.write(session);
+    final needsOnboarding =
+        session.role == UserRole.member &&
+        session.registrationStatus == RegistrationStatus.approved;
+    if (needsOnboarding) {
+      final seen = await _storage.hasSeenOnboarding(session.id);
+      _ref.read(onboardingSeenProvider.notifier).state = seen;
+    } else {
+      _ref.read(onboardingSeenProvider.notifier).state = true;
+    }
     if (announceRouteChange) {
       _streamController.add(null);
     }
@@ -251,5 +276,5 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
 }
 
 final sessionProvider = StateNotifierProvider<SessionNotifier, SessionUser?>(
-  (ref) => SessionNotifier(ref.watch(backendRepositoryProvider)),
+  (ref) => SessionNotifier(ref.watch(backendRepositoryProvider), ref),
 );

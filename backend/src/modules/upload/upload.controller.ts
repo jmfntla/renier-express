@@ -17,11 +17,11 @@ import { UploadService } from './upload.service';
 
 @ApiTags('Uploads')
 @Controller('upload')
-@UseGuards(AuthGuard, RolesGuard)
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
   @Post('image')
+  @UseGuards(AuthGuard, RolesGuard)
   @ApiOperation({
     summary: 'Upload an image (ID photo, item photo, pickup proof, POD photo)',
   })
@@ -58,7 +58,33 @@ export class UploadController {
     });
   }
 
+  @Post('registration/dcph-id')
+  @ApiOperation({
+    summary: 'Upload a DCPH ID photo during registration before auth exists',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @UseInterceptors(FileInterceptor('file'))
+  uploadRegistrationDcphId(@UploadedFile() file: Express.Multer.File) {
+    return this.uploadService.uploadImage({
+      bucket: 'dcph-ids',
+      file,
+    });
+  }
+
   @Post('signature')
+  @UseGuards(AuthGuard, RolesGuard)
   @Roles('rider')
   @ApiOperation({ summary: 'Upload a signature capture' })
   @ApiConsumes('multipart/form-data')

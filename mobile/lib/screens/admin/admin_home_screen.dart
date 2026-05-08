@@ -101,59 +101,17 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
       await showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Invite Code Generated'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Share this one-time code with the member. It expires in $expiresInMinutes minutes and becomes invalid immediately after one successful registration.',
-                style: Theme.of(ctx).textTheme.bodyMedium,
+        builder: (ctx) => _InviteCodeDialog(
+          code: inviteCode,
+          expiresInMinutes: expiresInMinutes,
+          onCopy: () {
+            Clipboard.setData(ClipboardData(text: inviteCode));
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text('Invite code copied to clipboard'),
               ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceAlt,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: SelectableText(
-                  inviteCode,
-                  style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
-                    fontFamily: 'monospace',
-                    letterSpacing: 1.1,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Codes are case-sensitive.',
-                style: Theme.of(
-                  ctx,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Close'),
-            ),
-            ElevatedButton.icon(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: inviteCode));
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text('Invite code copied to clipboard'),
-                  ),
-                );
-                Navigator.of(ctx).pop();
-              },
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              label: const Text('Copy'),
-            ),
-          ],
+            );
+          },
         ),
       );
     } catch (error) {
@@ -216,15 +174,18 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             ? 0
             : dashboard.analytics.inTransitToday;
 
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              DashboardBrandBar(
-                trailing: NotificationBellButton(onPressed: _openNotifications),
-              ),
-              Padding(
+        return Column(
+          children: [
+            DashboardBrandBar(
+              trailing: NotificationBellButton(onPressed: _openNotifications),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,8 +408,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                   ],
                 ),
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -554,4 +518,127 @@ class _AdminDashboardData {
   final List<PendingMember> pendingMembers;
   final List<BatchSummary> batches;
   final AdminDashboardSummary analytics;
+}
+
+class _InviteCodeDialog extends StatefulWidget {
+  const _InviteCodeDialog({
+    required this.code,
+    required this.expiresInMinutes,
+    required this.onCopy,
+  });
+
+  final String code;
+  final int expiresInMinutes;
+  final VoidCallback onCopy;
+
+  @override
+  State<_InviteCodeDialog> createState() => _InviteCodeDialogState();
+}
+
+class _InviteCodeDialogState extends State<_InviteCodeDialog> {
+  late int _remainingSeconds;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _remainingSeconds = widget.expiresInMinutes * 60;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_remainingSeconds > 0) _remainingSeconds--;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String get _countdownLabel {
+    final m = _remainingSeconds ~/ 60;
+    final s = _remainingSeconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  bool get _expired => _remainingSeconds == 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Invite Code Generated'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Share this one-time code with the new member. It becomes invalid after one successful registration.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceAlt,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: SelectableText(
+              widget.code,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontFamily: 'monospace',
+                letterSpacing: 1.1,
+                color: _expired ? AppColors.textTertiary : null,
+                decoration: _expired ? TextDecoration.lineThrough : null,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(
+                _expired ? Icons.timer_off_outlined : Icons.timer_outlined,
+                size: 14,
+                color: _expired ? AppColors.primary : AppColors.amber,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                _expired
+                    ? 'Code expired — generate a new one'
+                    : 'Expires in $_countdownLabel',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: _expired ? AppColors.primary : AppColors.amber,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Codes are case-sensitive and single-use.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+        if (!_expired)
+          ElevatedButton.icon(
+            onPressed: () {
+              widget.onCopy();
+              Navigator.of(context).pop();
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: const Text('Copy'),
+          ),
+      ],
+    );
+  }
 }

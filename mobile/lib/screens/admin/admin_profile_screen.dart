@@ -90,19 +90,22 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
             ? '$_currentCapacity orders / day'
             : '150 orders / day';
 
-    return RefreshIndicator(
-      onRefresh: _loadCapacity,
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          TestKeys.semantics(
-            TestKeys.adminProfileHeader,
-            const CenteredTitleBar(
-              key: TestKeys.adminProfileHeader,
-              title: 'Settings',
-            ),
+    return Column(
+      children: [
+        TestKeys.semantics(
+          TestKeys.adminProfileHeader,
+          const CenteredTitleBar(
+            key: TestKeys.adminProfileHeader,
+            title: 'Settings',
           ),
-          Padding(
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadCapacity,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,8 +266,11 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
               ],
             ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
+      ],
     );
   }
 

@@ -89,19 +89,22 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
             .where((item) => !_isClosed(item.status))
             .length;
 
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              TestKeys.semantics(
-                TestKeys.memberProfileHeader,
-                const CenteredTitleBar(
-                  key: TestKeys.memberProfileHeader,
-                  title: 'Profile',
-                ),
+        return Column(
+          children: [
+            TestKeys.semantics(
+              TestKeys.memberProfileHeader,
+              const CenteredTitleBar(
+                key: TestKeys.memberProfileHeader,
+                title: 'Profile',
               ),
-              Padding(
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,8 +370,11 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                   ],
                 ),
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
