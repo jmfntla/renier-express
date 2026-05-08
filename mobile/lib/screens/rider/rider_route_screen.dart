@@ -24,6 +24,7 @@ class RiderRouteScreen extends ConsumerStatefulWidget {
 class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
   late Future<List<RouteStop>> _routeFuture;
   late String? _selectedBatchId;
+  bool _isMarkingArrivedAtHub = false;
 
   @override
   void initState() {
@@ -60,6 +61,55 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
     );
     if (mounted) {
       await _refresh();
+    }
+  }
+
+  Future<void> _markArrivedAtHub(String batchId, int pendingCount) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Mark All Picked Up Items as Delivered to Hub?',
+      message:
+          'This will update all picked-up items in this batch as delivered to hub.',
+      confirmLabel: 'Mark All',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    setState(() => _isMarkingArrivedAtHub = true);
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .markBatchArrivedAtHub(token, batchId: batchId);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Marked $pendingCount picked-up item${pendingCount == 1 ? '' : 's'} as delivered to hub.',
+          ),
+        ),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isMarkingArrivedAtHub = false);
+      }
     }
   }
 
@@ -104,10 +154,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
                 title: screenTitle,
                 leading: IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 18,
-                  ),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
               Expanded(
@@ -154,12 +201,51 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
   }
 
   Widget _buildRouteContent(BuildContext context, List<RouteStop> stops) {
-    final completed = stops.where((s) => s.isCompleted).length;
-    final total = stops.length;
-    final activeStop = stops.cast<RouteStop?>().firstWhere(
+    final sortedStops = [...stops]
+      ..sort((a, b) => a.sequence.compareTo(b.sequence));
+    final completed = sortedStops.where((s) => s.isCompleted).length;
+    final total = sortedStops.length;
+    final ongoingStops = sortedStops
+        .where((stop) => !stop.isCompleted)
+        .toList(growable: false);
+    final finishedStops = sortedStops
+        .where((stop) => stop.isCompleted)
+        .toList(growable: false);
+    final activeStop = ongoingStops.cast<RouteStop?>().firstWhere(
       (s) => !s!.isCompleted,
       orElse: () => null,
     );
+    final pickedUpStops = finishedStops
+        .where(
+          (stop) =>
+              stop.type == 'PICKUP' &&
+              (stop.orderStatus == 'picked_up' ||
+                  stop.orderStatus == 'in_transit'),
+        )
+        .toList(growable: false);
+    final deliveredToHubStops = finishedStops
+        .where(
+          (stop) =>
+              stop.type == 'PICKUP' &&
+              !pickedUpStops.any((item) => item.stopId == stop.stopId),
+        )
+        .toList(growable: false);
+    final deliveredStops = finishedStops
+        .where(
+          (stop) => stop.type == 'DELIVERY' && stop.orderStatus == 'delivered',
+        )
+        .toList(growable: false);
+    final pendingHubUpdates = sortedStops
+        .where(
+          (stop) =>
+              stop.type == 'PICKUP' &&
+              stop.isCompleted &&
+              (stop.orderStatus == 'picked_up' ||
+                  stop.orderStatus == 'in_transit'),
+        )
+        .length;
+    final batchIds = sortedStops.map((stop) => stop.batchId).toSet();
+    final summaryBatchId = batchIds.length == 1 ? batchIds.first : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -167,28 +253,136 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
         _RouteSummaryCard(
           totalStops: total,
           completedStops: completed,
-          activeStopType: activeStop?.type,
+          currentStopType: activeStop?.type,
+          currentStopSequence: activeStop?.sequence,
         ),
         const SizedBox(height: 16),
-        _RoutePreviewCard(stops: stops),
+        _RoutePreviewCard(stops: sortedStops),
         const SizedBox(height: 16),
-        Text(
-          'Stops in sequence',
-          style: Theme.of(context).textTheme.titleLarge,
+        Text('Ongoing Stops', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        if (ongoingStops.isEmpty)
+          const SurfaceCard(child: Text('No remaining stops in this batch.'))
+        else
+          ...ongoingStops.map((stop) {
+            final isActive =
+                activeStop != null && stop.stopId == activeStop.stopId;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _RouteStopCard(
+                stop: stop,
+                isActive: isActive,
+                onTap: () => _openActions(stop),
+              ),
+            );
+          }),
+        _buildStopSection(
+          context,
+          title: 'Picked Up',
+          stops: pickedUpStops,
+          emptyMessage: 'Picked up stops will appear here once collected.',
+          trailing: summaryBatchId == null || pendingHubUpdates == 0
+              ? null
+              : TextButton(
+                  onPressed: _isMarkingArrivedAtHub
+                      ? null
+                      : () => _markArrivedAtHub(
+                          summaryBatchId,
+                          pendingHubUpdates,
+                        ),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    _isMarkingArrivedAtHub
+                        ? 'Updating...'
+                        : 'Mark All as Delivered To Hub',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+        ),
+        _buildStopSection(
+          context,
+          title: 'Delivered To Hub',
+          stops: deliveredToHubStops,
+          emptyMessage:
+              'Stops delivered to hub will appear here once they are turned in.',
+        ),
+        _buildStopSection(
+          context,
+          title: 'Delivered',
+          stops: deliveredStops,
+          emptyMessage: 'Delivered stops will appear here once completed.',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStopSection(
+    BuildContext context, {
+    required String title,
+    required List<RouteStop> stops,
+    required String emptyMessage,
+    Widget? trailing,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final shouldStack = trailing != null && constraints.maxWidth < 360;
+
+            if (shouldStack) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerRight, child: trailing),
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const Spacer(),
+                ?trailing,
+              ],
+            );
+          },
         ),
         const SizedBox(height: 12),
-        ...stops.map((stop) {
-          final isActive =
-              activeStop != null && stop.stopId == activeStop.stopId;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _RouteStopCard(
-              stop: stop,
-              isActive: isActive,
-              onTap: () => _openActions(stop),
-            ),
-          );
-        }),
+        if (stops.isEmpty)
+          SurfaceCard(child: Text(emptyMessage))
+        else
+          ...stops.map((stop) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _RouteStopCard(
+                stop: stop,
+                isActive: false,
+                onTap: () => _openActions(stop),
+              ),
+            );
+          }),
       ],
     );
   }
@@ -198,12 +392,14 @@ class _RouteSummaryCard extends StatelessWidget {
   const _RouteSummaryCard({
     required this.totalStops,
     required this.completedStops,
-    this.activeStopType,
+    this.currentStopType,
+    this.currentStopSequence,
   });
 
   final int totalStops;
   final int completedStops;
-  final String? activeStopType;
+  final String? currentStopType;
+  final int? currentStopSequence;
 
   @override
   Widget build(BuildContext context) {
@@ -229,16 +425,16 @@ class _RouteSummaryCard extends StatelessWidget {
                 child: Text(
                   allDone
                       ? 'All stops completed'
-                      : activeStopType == 'PICKUP'
-                      ? 'Next: Pickup stop'
-                      : 'Next: Delivery stop',
+                      : currentStopType == 'PICKUP'
+                      ? 'Current: Pickup stop'
+                      : 'Current: Delivery stop',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: allDone ? AppColors.teal : AppColors.primary,
                   ),
                 ),
               ),
               Text(
-                '$completedStops / $totalStops',
+                '${allDone ? totalStops : (currentStopSequence ?? 1)} / $totalStops Stops',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: allDone ? AppColors.teal : AppColors.primary,
                 ),
@@ -410,9 +606,9 @@ class _RouteStopCard extends StatelessWidget {
                                     : stop.orderId,
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                      color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -462,9 +658,9 @@ class _RouteStopCard extends StatelessWidget {
                               'COD: ${_formatPhp(stop.totalCollectionAmount ?? 0)}',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                             ),
                           ),
                         ],
@@ -474,6 +670,10 @@ class _RouteStopCard extends StatelessWidget {
                             width: double.infinity,
                             child: ElevatedButton(
                               onPressed: onTap,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                              ),
                               child: Text(
                                 stop.orderStatus == 'out_for_delivery'
                                     ? 'Capture POD & Complete'
@@ -549,7 +749,11 @@ class _StopAddressRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 14, color: dimmed ? AppColors.textTertiary : iconColor),
+          child: Icon(
+            icon,
+            size: 14,
+            color: dimmed ? AppColors.textTertiary : iconColor,
+          ),
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -559,7 +763,9 @@ class _StopAddressRow extends StatelessWidget {
               Text(
                 label,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: dimmed ? AppColors.textTertiary : AppColors.textPrimary,
+                  color: dimmed
+                      ? AppColors.textTertiary
+                      : AppColors.textPrimary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -597,33 +803,33 @@ class _SequenceBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isCompleted) {
-      return Container(
-        width: 32,
-        height: 32,
-        decoration: const BoxDecoration(
-          color: AppColors.teal,
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
-      );
-    }
-
     return Container(
       width: 32,
       height: 32,
       decoration: BoxDecoration(
-        color: isActive ? typeColor : AppColors.surfaceAlt,
+        color: isCompleted
+            ? AppColors.tealTint
+            : isActive
+            ? typeColor
+            : AppColors.surfaceAlt,
         shape: BoxShape.circle,
-        border: isActive
-            ? null
-            : Border.all(color: typeColor.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: isCompleted
+              ? AppColors.teal
+              : isActive
+              ? typeColor
+              : typeColor.withValues(alpha: 0.5),
+        ),
       ),
       child: Center(
         child: Text(
           '$sequence',
           style: TextStyle(
-            color: isActive ? Colors.white : typeColor,
+            color: isCompleted
+                ? AppColors.teal
+                : isActive
+                ? Colors.white
+                : typeColor,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),

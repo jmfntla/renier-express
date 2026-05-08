@@ -1567,12 +1567,11 @@ and shows a fuller summary including progress, hub, batch date, pickup count,
 delivery count, and route metrics when available. Assigned batch cards also
 open their specific batch route rather than the generic rider route view.
 
-Route and status progression were updated so the rider's first
-`out_for_delivery` transition after leaving the hub promotes every eligible
-delivery order in that same assigned batch to `out_for_delivery` immediately,
-instead of waiting for each delivery stop's turn in sequence. This logic lives
-in `backend/src/modules/status/status.service.ts`, with regression coverage in
-`backend/src/modules/status/status.service.spec.ts`.
+Route and status progression keep `out_for_delivery` as a per-stop manual
+action. Starting one delivery leg no longer auto-promotes later delivery stops
+in the same batch to `out_for_delivery`; each delivery stop must be manually
+started by the rider when it becomes the active stop. The regression coverage
+for this behavior lives in `backend/src/modules/status/status.service.spec.ts`.
 
 The rider stop detail/order detail flow now exposes the pickup date and
 delivery date inside the pickup and delivery cards, shows status history inline,
@@ -1609,3 +1608,47 @@ Updated files:
 Context files updated to match the shipped behavior:
 `Context Files/Design Files/04-Rider Screens.md`,
 `Context Files/RenierExpress_Technical_Specification_v3.md`.
+
+## Item 17 Rider Current Stop And Bulk Hub Update
+
+The rider active-batch flow now follows the true current stop in route
+sequence instead of locally prioritizing the first delivery stop. The home
+screen `Continue Delivery` button now opens the first remaining stop in the
+batch after sorting by `sequence`, whether that stop is a pickup or a delivery.
+The rider route header also now shows `Current: Pickup stop` or
+`Current: Delivery stop` and formats progress as `A / B Stops`, where `A` is
+the current stop number and `B` is the total stop count for the batch.
+
+Pickup progression was also changed so the pickup stop itself is completed as
+soon as the rider marks the order `picked_up`. The route screen now keeps the
+active sequence under `Ongoing Stops` and shows completed items in their own
+status sections below, so a completed pickup leaves the ongoing sequence
+immediately, advances the current-stop banner/highlight, and still remains
+viewable/tappable lower on the screen.
+
+To replace the old one-by-one hub-confirm loop, riders now have a batch-level
+action near the `Picked Up` heading on the route screen:
+`Mark All as Delivered To Hub`. The header layout now adapts on tighter widths
+so the button can drop below the heading instead of compressing into an
+undersized touch target. This calls the backend endpoint
+`PATCH /batches/:batchId/arrived-at-hub`, which updates every picked-up order
+in that rider-assigned batch to `arrived_at_hub` in one action. Individual
+pickup execution also still exposes the per-stop `Mark as Delivered To Hub`
+action for items opened from the picked-up section, while the order still
+auto-advances from `picked_up` to `in_transit`.
+
+Updated files:
+`backend/src/modules/status/status.controller.ts`,
+`backend/src/modules/status/status.service.ts`,
+`backend/src/modules/status/status.service.spec.ts`,
+`mobile/lib/services/backend_repository.dart`,
+`mobile/lib/screens/rider/rider_home_screen.dart`,
+`mobile/lib/screens/rider/rider_route_screen.dart`,
+`mobile/lib/screens/rider/delivery_execution_screen.dart`,
+`mds/BUSINESS-RULES-AND-PROTOCOLS.md`,
+`Context Files/Design Files/04-Rider Screens.md`.
+
+Verification:
+- `cd backend && npm test -- --runInBand src/modules/status/status.service.spec.ts src/modules/pod/pod.service.spec.ts src/modules/booking/booking.service.spec.ts`
+- `cd backend && npm run build`
+- `cd mobile && flutter analyze` (same 6 pre-existing info-level lints remain in unrelated files)

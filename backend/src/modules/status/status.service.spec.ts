@@ -2,11 +2,14 @@ import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
+  inMemoryBatchRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
   inMemoryProfileRepositoryProvider,
+  inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
+  inMemoryProofOfPickupRepositoryProvider,
 } from '../../repositories/testing';
 import { StatusService } from './status.service';
 
@@ -18,10 +21,13 @@ describe('StatusService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AppStore,
+        inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
         inMemoryOrderRepositoryProvider,
         inMemoryOrderStatusHistoryRepositoryProvider,
         inMemoryProfileRepositoryProvider,
+        inMemoryProofOfPickupRepositoryProvider,
+        inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
         StatusService,
@@ -100,7 +106,7 @@ describe('StatusService', () => {
     );
   });
 
-  it('marks every delivery order in the same batch as out for delivery', async () => {
+  it('marks only the selected delivery order as out for delivery', async () => {
     const member = store
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
@@ -227,8 +233,235 @@ describe('StatusService', () => {
       'out_for_delivery',
     );
     expect(store.getOrder(secondDeliveryOrder.id)?.currentStatus).toBe(
-      'out_for_delivery',
+      'assigned',
     );
     expect(store.getOrder(pickupOrder.id)?.currentStatus).toBe('assigned');
+  });
+
+  it('completes the pickup stop as soon as the rider marks it picked up', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const rider = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-0006',
+      senderId: member.id,
+      recipientName: 'Dana',
+      recipientContact: '09170000015',
+      pickupAddress: 'A',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Parcel',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+    const pickupStop = store.createStop({
+      orderId: order.id,
+      type: 'pickup',
+      scheduledDate: '2026-04-24',
+      address: order.pickupAddress,
+      latitude: order.pickupLatitude,
+      longitude: order.pickupLongitude,
+      contactName: 'Sender',
+      contactNumber: '09170000016',
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+    store.createProofOfPickup({
+      orderId: order.id,
+      stopId: pickupStop.id,
+      riderId: store.getRiderByProfileId(rider.id)!.id,
+      photoPath: `pickup-photos/${order.id}/${pickupStop.id}.jpg`,
+      remarks: 'Photo captured at pickup',
+      capturedAt: new Date().toISOString(),
+    });
+
+    const updated = await service.update(order.id, rider, {
+      toStatus: 'picked_up',
+      remarks: 'Collected from sender',
+    });
+
+    expect(updated.currentStatus).toBe('in_transit');
+    expect(store.getStop(pickupStop.id)?.isCompleted).toBe(true);
+    expect(store.getStop(pickupStop.id)?.completedAt).toBeTruthy();
+  });
+
+  it('rejects picked up status when proof of pickup is missing', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const rider = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-0006A',
+      senderId: member.id,
+      recipientName: 'Dana',
+      recipientContact: '09170000015',
+      pickupAddress: 'A',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Parcel',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+    store.createStop({
+      orderId: order.id,
+      type: 'pickup',
+      scheduledDate: '2026-04-24',
+      address: order.pickupAddress,
+      latitude: order.pickupLatitude,
+      longitude: order.pickupLongitude,
+      contactName: 'Sender',
+      contactNumber: '09170000016',
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    await expect(
+      service.update(order.id, rider, {
+        toStatus: 'picked_up',
+      }),
+    ).rejects.toThrow(
+      'Submit proof of pickup before marking this stop as picked up',
+    );
+  });
+
+  it('marks all picked-up orders in a batch as arrived at hub in one action', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const riderUser = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const riderProfile = store.getRiderByProfileId(riderUser.id)!;
+
+    const firstOrder = store.createOrder({
+      referenceCode: 'RE-20260423-0007',
+      senderId: member.id,
+      recipientName: 'Eli',
+      recipientContact: '09170000017',
+      pickupAddress: 'A',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Box',
+      assignedHub: 'makati',
+      currentStatus: 'in_transit',
+      failedAttemptCount: 0,
+    });
+    const secondOrder = store.createOrder({
+      referenceCode: 'RE-20260423-0008',
+      senderId: member.id,
+      recipientName: 'Faye',
+      recipientContact: '09170000018',
+      pickupAddress: 'C',
+      pickupLatitude: 14.55,
+      pickupLongitude: 121.02,
+      dropoffAddress: 'D',
+      dropoffLatitude: 14.61,
+      dropoffLongitude: 121.08,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Parcel',
+      assignedHub: 'makati',
+      currentStatus: 'picked_up',
+      failedAttemptCount: 0,
+    });
+    const batch = store.createBatch({
+      batchDate: '2026-04-25',
+      assignedHub: 'makati',
+      assignedRiderId: riderProfile.id,
+      clusterLabel: 0,
+      isManuallyCreated: false,
+      isConfirmed: true,
+      isRouteOptimized: true,
+      stopCount: 4,
+    });
+
+    store.createStop({
+      orderId: firstOrder.id,
+      type: 'pickup',
+      scheduledDate: '2026-04-24',
+      address: firstOrder.pickupAddress,
+      latitude: firstOrder.pickupLatitude,
+      longitude: firstOrder.pickupLongitude,
+      contactName: 'Sender A',
+      contactNumber: '09170000019',
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: true,
+      completedAt: new Date().toISOString(),
+      isPriority: false,
+    });
+    store.createStop({
+      orderId: firstOrder.id,
+      type: 'delivery',
+      scheduledDate: '2026-04-25',
+      address: firstOrder.dropoffAddress,
+      latitude: firstOrder.dropoffLatitude,
+      longitude: firstOrder.dropoffLongitude,
+      contactName: firstOrder.recipientName,
+      contactNumber: firstOrder.recipientContact,
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+    store.createStop({
+      orderId: secondOrder.id,
+      type: 'pickup',
+      scheduledDate: '2026-04-24',
+      address: secondOrder.pickupAddress,
+      latitude: secondOrder.pickupLatitude,
+      longitude: secondOrder.pickupLongitude,
+      contactName: 'Sender B',
+      contactNumber: '09170000020',
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: true,
+      completedAt: new Date().toISOString(),
+      isPriority: false,
+    });
+    store.createStop({
+      orderId: secondOrder.id,
+      type: 'delivery',
+      scheduledDate: '2026-04-25',
+      address: secondOrder.dropoffAddress,
+      latitude: secondOrder.dropoffLatitude,
+      longitude: secondOrder.dropoffLongitude,
+      contactName: secondOrder.recipientName,
+      contactNumber: secondOrder.recipientContact,
+      batchId: batch.id,
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    const result = await service.markBatchArrivedAtHub(batch.id, riderUser);
+
+    expect(result.updatedCount).toBe(2);
+    expect(store.getOrder(firstOrder.id)?.currentStatus).toBe('arrived_at_hub');
+    expect(store.getOrder(secondOrder.id)?.currentStatus).toBe('arrived_at_hub');
   });
 });

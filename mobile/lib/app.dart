@@ -29,6 +29,7 @@ import 'screens/member/member_profile_screen.dart';
 import 'screens/member/member_shell_screen.dart';
 import 'screens/rider/delivery_execution_screen.dart';
 import 'screens/rider/delivery_pod_screen.dart';
+import 'screens/rider/pickup_proof_screen.dart';
 import 'screens/rider/rider_delivery_history_screen.dart';
 import 'screens/rider/rider_earnings_screen.dart';
 import 'screens/rider/rider_home_screen.dart';
@@ -162,9 +163,8 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         ),
         GoRoute(
           path: '/admin/batches/generate',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: AdminGenerateBatchesFlowScreen(),
-          ),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: AdminGenerateBatchesFlowScreen()),
         ),
         GoRoute(
           path: '/admin/batches/:id/edit',
@@ -282,6 +282,16 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         GoRoute(
           path: '/rider/pod/:orderId/:stopId',
           builder: (context, state) => DeliveryPodScreen(
+            orderId: state.pathParameters['orderId']!,
+            stopId: state.pathParameters['stopId']!,
+            routeStop: state.extra is RouteStop
+                ? state.extra! as RouteStop
+                : null,
+          ),
+        ),
+        GoRoute(
+          path: '/rider/pickup-proof/:orderId/:stopId',
+          builder: (context, state) => PickupProofScreen(
             orderId: state.pathParameters['orderId']!,
             stopId: state.pathParameters['stopId']!,
             routeStop: state.extra is RouteStop

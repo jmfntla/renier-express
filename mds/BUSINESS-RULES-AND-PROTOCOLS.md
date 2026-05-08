@@ -432,6 +432,9 @@ Match percentage displayed as 58%-98% (clamped).
 Error: "Complete earlier stops in sequence first"
 
 ### 9.2 Pickup Stop Flow
+Current implementation note:
+- The pickup stop is now marked `isCompleted = true` as soon as the rider taps "Mark Picked Up".
+- Riders can bulk-update already picked-up orders in the batch to `arrived_at_hub` with one batch-level action instead of reopening each pickup stop one by one.
 
 | Step | Action | Status Transition | Notes |
 |------|--------|-------------------|-------|
@@ -448,6 +451,7 @@ Error: "Complete earlier stops in sequence first"
 | 2b | Mark Failed Attempt | `out_for_delivery` → `failed_attempt` | See [Failed Deliveries](#13-failed-deliveries--rescheduling) |
 
 ### 9.4 Rider Home Priority Queue
+Note: the shipped rider flow now opens the first remaining stop in sequence, whether it is a pickup or a delivery, instead of prioritizing deliveries ahead of the actual current stop.
 
 When rider taps "Continue Delivery," the next stop is selected in this priority:
 

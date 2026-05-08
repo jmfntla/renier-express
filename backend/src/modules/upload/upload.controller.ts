@@ -22,7 +22,9 @@ export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
   @Post('image')
-  @ApiOperation({ summary: 'Upload an image (ID photo, item photo, POD photo)' })
+  @ApiOperation({
+    summary: 'Upload an image (ID photo, item photo, pickup proof, POD photo)',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -31,7 +33,7 @@ export class UploadController {
       properties: {
         bucket: {
           type: 'string',
-          enum: ['dcph-ids', 'item-photos', 'pod-photos'],
+          enum: ['dcph-ids', 'item-photos', 'pod-photos', 'pickup-photos'],
           example: 'item-photos',
         },
         orderId: { type: 'string', example: 'ord-001-abc' },

@@ -1,6 +1,11 @@
 import { IsIn, IsOptional, IsString } from 'class-validator';
 
-export const IMAGE_BUCKETS = ['dcph-ids', 'item-photos', 'pod-photos'] as const;
+export const IMAGE_BUCKETS = [
+  'dcph-ids',
+  'item-photos',
+  'pod-photos',
+  'pickup-photos',
+] as const;
 export type ImageBucket = (typeof IMAGE_BUCKETS)[number];
 
 export class UploadImageDto {

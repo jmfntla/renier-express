@@ -1,13 +1,17 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
+import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
+import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
+import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repository';
 import { OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
@@ -19,6 +23,9 @@ export class StatusService {
     private readonly stops: StopRepository,
     private readonly history: OrderStatusHistoryRepository,
     private readonly profiles: ProfileRepository,
+    private readonly batches: BatchRepository,
+    private readonly riderProfiles: RiderProfileRepository,
+    private readonly pickupProofs: ProofOfPickupRepository,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -93,6 +100,24 @@ export class StatusService {
     }
   }
 
+  private async completePickupStop(
+    orderId: string,
+    remarks?: string,
+  ): Promise<void> {
+    const pickupStop = (await this.stops.listForOrder(orderId)).find(
+      (stop) => stop.type === 'pickup',
+    );
+    if (!pickupStop || pickupStop.isCompleted) {
+      return;
+    }
+
+    await this.stops.update(pickupStop.id, {
+      isCompleted: true,
+      completedAt: new Date().toISOString(),
+      riderRemarks: remarks,
+    });
+  }
+
   private async applyUpdate(
     order: import('../../store/types').Order,
     actor: Profile,
@@ -101,6 +126,19 @@ export class StatusService {
     this.ensureTransitionAllowed(order.currentStatus, dto.toStatus);
     if (dto.toStatus === 'failed_attempt') {
       order.failedAttemptCount += 1;
+    }
+
+    if (dto.toStatus === 'picked_up') {
+      const pickupProof = await this.pickupProofs.getForOrder(order.id);
+      if (!pickupProof) {
+        throw new BadRequestException(
+          'Submit proof of pickup before marking this stop as picked up',
+        );
+      }
+    }
+
+    if (dto.toStatus === 'picked_up' || dto.toStatus === 'arrived_at_hub') {
+      await this.completePickupStop(order.id, dto.remarks);
     }
 
     if (dto.toStatus === 'rescheduled') {
@@ -172,42 +210,56 @@ export class StatusService {
     return updatedOrder;
   }
 
-  private async updateBatchOutForDelivery(
-    order: import('../../store/types').Order,
-    actor: Profile,
-    dto: UpdateStatusDto,
-  ): Promise<import('../../store/types').Order> {
-    const deliveryStop = (await this.stops.listForOrder(order.id)).find(
-      (stop) => stop.type === 'delivery',
-    );
-    const batchId = deliveryStop?.batchId;
-
-    if (!batchId) {
-      return this.applyUpdate(order, actor, dto);
+  async markBatchArrivedAtHub(batchId: string, actor: Profile) {
+    const rider = await this.riderProfiles.getByProfileId(actor.id);
+    if (!rider) {
+      throw new NotFoundException('Rider profile not found');
     }
 
-    const deliveryStops = (await this.stops.list()).filter(
-      (stop) => stop.batchId === batchId && stop.type === 'delivery',
-    );
-    const touchedOrderIds = [...new Set(deliveryStops.map((stop) => stop.orderId))];
-    const updates = new Map<string, import('../../store/types').Order>();
+    const batch = await this.batches.getById(batchId);
+    if (!batch) {
+      throw new NotFoundException('Batch not found');
+    }
 
-    for (const touchedOrderId of touchedOrderIds) {
-      const candidateOrder = await this.orders.getById(touchedOrderId);
-      if (!candidateOrder) {
+    if (batch.assignedRiderId !== rider.id) {
+      throw new ForbiddenException('This batch is not assigned to you');
+    }
+
+    const pickedUpStops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batch.id && stop.type === 'pickup' && stop.isCompleted,
+    );
+    const orderIds = [...new Set(pickedUpStops.map((stop) => stop.orderId))];
+    const updatedOrders: import('../../store/types').Order[] = [];
+
+    for (const orderId of orderIds) {
+      const order = await this.orders.getById(orderId);
+      if (!order) {
         continue;
       }
 
-      const candidateAllowed = STATUS_TRANSITIONS[candidateOrder.currentStatus] ?? [];
-      if (!candidateAllowed.includes(dto.toStatus)) {
+      const allowed = STATUS_TRANSITIONS[order.currentStatus] ?? [];
+      if (!allowed.includes('arrived_at_hub')) {
         continue;
       }
 
-      const updated = await this.applyUpdate(candidateOrder, actor, dto);
-      updates.set(updated.id, updated);
+      const updated = await this.applyUpdate(order, actor, {
+        toStatus: 'arrived_at_hub',
+        remarks: 'Bulk marked arrived at hub',
+      });
+      updatedOrders.push(updated);
     }
 
-    return updates.get(order.id) ?? order;
+    if (updatedOrders.length === 0) {
+      throw new BadRequestException(
+        'No picked-up orders are ready to be marked arrived at hub',
+      );
+    }
+
+    return {
+      batchId: batch.id,
+      updatedCount: updatedOrders.length,
+      orderIds: updatedOrders.map((order) => order.id),
+    };
   }
 
   async update(
@@ -218,10 +270,6 @@ export class StatusService {
     const order = await this.orders.getById(orderId);
     if (!order) {
       throw new NotFoundException('Order not found');
-    }
-
-    if (dto.toStatus === 'out_for_delivery') {
-      return this.updateBatchOutForDelivery(order, actor, dto);
     }
 
     return this.applyUpdate(order, actor, dto);
