@@ -13,6 +13,7 @@ VALUES
   ('dcph-ids',    'dcph-ids',    false),
   ('item-photos', 'item-photos', false),
   ('pod-photos',  'pod-photos',  false),
+  ('pickup-photos', 'pickup-photos', false),
   ('signatures',  'signatures',  false)
 ON CONFLICT (id) DO UPDATE SET public = EXCLUDED.public;
 

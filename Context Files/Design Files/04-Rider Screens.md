@@ -294,6 +294,11 @@
   - Tap "Restore Optimized Route" → Confirmation modal → Resets to original VRP sequence → Toast "Route restored"
 
 **"Mark All Picked Up" Button (Top of List, If all stops status = Pending):**
+Current implementation note:
+- The ongoing batch header now shows the current stop, not the next-stop label.
+- Progress is shown as `[current stop number] / [total stops] Stops`.
+- Completed pickup stops leave the live ongoing sequence immediately after pickup and remain visible under a finished-stops section.
+- A batch-level action lets the rider mark all already picked-up items as delivered to hub in one step.
 - Secondary button, full-width
 - Text: "Mark All Picked Up"
 - Action: Confirmation modal → Updates all stops to "Picked Up" status in batch → Toast "All pickups confirmed"
@@ -339,6 +344,9 @@
 **Section 3: Status Update Actions**
 
 **Available Actions Based on Current Status:**
+Current implementation note:
+- Pickup execution now stops at "Mark Picked Up" for the individual stop.
+- Hub arrival can be handled from the batch screen with one bulk action instead of reopening each pickup stop.
 
 **If Status = Pending:**
 - Primary Button: "Mark Picked Up"
@@ -351,7 +359,7 @@
 
 **If Status = Arrived at Hub:**
 - Primary Button: "Mark Out for Delivery"
-- On confirm: all delivery orders in the same assigned batch transition to "Out for Delivery" together when the rider departs the hub for final delivery
+- On confirm: only that selected delivery stop transitions to "Out for Delivery"; the rider must manually start each next delivery stop
 
 **If Status = Out for Delivery:**
 - Primary Button: "Capture POD & Complete"
@@ -837,6 +845,9 @@
 ## 12. KEY RIDER WORKFLOWS
 
 ### 12.1 Daily Delivery Execution
+Current implementation note:
+- After a pickup is confirmed, that pickup stop drops out of the active stop sequence immediately.
+- Riders can use a single batch action to mark all already picked-up items as delivered to hub before continuing the delivery leg.
 1. Login → Check Today's Batches
 2. View assigned batch → Route View
 3. Review route map + stop sequence

@@ -8,9 +8,13 @@ Future<void> launchCall(String phone) async {
   } catch (_) {}
 }
 
-Future<void> launchSms(String phone) async {
+Future<void> launchSms(String phone, {String? body}) async {
   final cleaned = phone.replaceAll(RegExp(r'\s'), '');
-  final uri = Uri(scheme: 'sms', path: cleaned);
+  final uri = Uri(
+    scheme: 'sms',
+    path: cleaned,
+    queryParameters: body != null ? {'body': body} : null,
+  );
   try {
     await launchUrl(uri);
   } catch (_) {}

@@ -159,6 +159,10 @@ class TestKeys {
   static const podRemarks = ValueKey('pod.remarks');
   static const podPaymentStatus = ValueKey('pod.payment_status');
   static const podSubmit = ValueKey('pod.submit');
+  static const popCameraButton = ValueKey('pop.camera.capture');
+  static const popUseTestPhoto = ValueKey('pop.use_test_photo');
+  static const popRemarks = ValueKey('pop.remarks');
+  static const popSubmit = ValueKey('pop.submit');
 
   static const adminGenerateBatches = ValueKey('admin.batches.generate');
   static const adminManageBatchesTab = ValueKey('admin.manage.tab.batches');

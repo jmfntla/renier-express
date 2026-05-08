@@ -79,13 +79,9 @@ export class PodService {
       ? undefined
       : this.roundMoney(dto.amountCollected);
     const expectedCollectionAmount = order.totalCollectionAmount ?? 0;
-    if (
-      order.paymentOnDelivery &&
-      dto.paymentStatus === 'paid' &&
-      amountCollected == null
-    ) {
+    if (expectedCollectionAmount > 0 && dto.paymentStatus === 'paid' && amountCollected == null) {
       throw new BadRequestException(
-        'Enter the amount collected for payment-on-delivery orders',
+        'Enter the amount collected before completing delivery',
       );
     }
 
@@ -167,11 +163,11 @@ export class PodService {
         { orderId: order.id, podId: pod.id },
       );
 
-      if (order.paymentOnDelivery) {
+      if (expectedCollectionAmount > 0) {
         if (dto.paymentStatus === 'unpaid') {
           this.notificationService.notify(
             admin.id,
-            'COD not collected',
+            'Payment not collected',
             `Rider ${actor.fullName} delivered order ${order.referenceCode} without collecting ${this.formatPhp(expectedCollectionAmount)}.`,
             {
               orderId: order.id,
@@ -188,7 +184,7 @@ export class PodService {
         ) {
           this.notificationService.notify(
             admin.id,
-            'COD discrepancy',
+            'Payment discrepancy',
             `Order ${order.referenceCode} expected ${this.formatPhp(expectedCollectionAmount)} but rider recorded ${this.formatPhp(amountCollected)}.`,
             {
               orderId: order.id,

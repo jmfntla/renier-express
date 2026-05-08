@@ -124,7 +124,18 @@ export class SupabaseProofOfDeliveryRepository extends ProofOfDeliveryRepository
       .select('*')
       .single<ProofOfDeliveryRow>();
 
-    while (error && stripMissingOptionalColumn(payload, error)) {
+    while (error) {
+      if (
+        Object.prototype.hasOwnProperty.call(payload, 'amount_collected') &&
+        isMissingColumnError(error, 'amount_collected')
+      ) {
+        throw new InternalServerErrorException(
+          'Cash on Delivery reconciliation requires the live database COD schema patch. Apply backend/supabase/patches/2026-05-08-cod-fields.sql and restart the backend.',
+        );
+      }
+      if (!stripMissingOptionalColumn(payload, error)) {
+        break;
+      }
       const retry = await this.client
         .from('proof_of_delivery')
         .insert(payload)

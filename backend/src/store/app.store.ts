@@ -12,6 +12,7 @@ import {
   OrderStatusHistory,
   Profile,
   ProofOfDelivery,
+  ProofOfPickup,
   RiderLocation,
   RiderProfile,
   Session,
@@ -40,6 +41,7 @@ export class AppStore {
   private stops: Stop[] = [];
   private batches: Batch[] = [];
   private proofOfDelivery: ProofOfDelivery[] = [];
+  private proofOfPickup: ProofOfPickup[] = [];
   private notifications: NotificationRecord[] = [];
   private aiTrainingData: AiTrainingData[] = [];
   private riderLocations: RiderLocation[] = [];
@@ -787,6 +789,18 @@ export class AppStore {
     return this.proofOfDelivery.find((pod) => pod.orderId === orderId);
   }
 
+  createProofOfPickup(
+    input: Omit<ProofOfPickup, 'id' | 'createdAt'>,
+  ): ProofOfPickup {
+    const pop = { id: randomUUID(), createdAt: nowIso(), ...input };
+    this.proofOfPickup.push(pop);
+    return pop;
+  }
+
+  getProofOfPickupForOrder(orderId: string): ProofOfPickup | undefined {
+    return this.proofOfPickup.find((pop) => pop.orderId === orderId);
+  }
+
   addAiTrainingData(
     input: Omit<AiTrainingData, 'id' | 'createdAt'>,
   ): AiTrainingData {
@@ -904,6 +918,7 @@ export class AppStore {
     const counts = {
       aiTrainingData: countMatching(this.aiTrainingData),
       proofOfDelivery: countMatching(this.proofOfDelivery),
+      proofOfPickup: countMatching(this.proofOfPickup),
       orderStatusHistory: countMatching(this.orderStatusHistory),
       notifications: countMatching(this.notifications),
       riderLocations: countMatching(this.riderLocations),
@@ -920,6 +935,7 @@ export class AppStore {
     this.proofOfDelivery = this.proofOfDelivery.filter(
       (entry) => !matches(entry),
     );
+    this.proofOfPickup = this.proofOfPickup.filter((entry) => !matches(entry));
     this.orderStatusHistory = this.orderStatusHistory.filter(
       (entry) => !matches(entry),
     );

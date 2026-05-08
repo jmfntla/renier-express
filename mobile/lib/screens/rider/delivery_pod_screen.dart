@@ -89,7 +89,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     final detail = await ref
         .read(backendRepositoryProvider)
         .bookingDetail(token, widget.orderId);
-    if (mounted && detail.paymentOnDelivery) {
+    if (mounted && (detail.totalCollectionAmount ?? 0) > 0) {
       setState(() {
         _paymentStatus = detail.paymentStatus ?? 'unpaid';
         if (_amountCollectedController.text.trim().isEmpty &&
@@ -316,11 +316,9 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     });
     try {
       final amountCollected = _parseMoney(_amountCollectedController.text);
-      if (
-        detail.paymentOnDelivery &&
-        _paymentStatus == 'paid' &&
-        amountCollected == null
-      ) {
+      if ((detail.totalCollectionAmount ?? 0) > 0 &&
+          _paymentStatus == 'paid' &&
+          amountCollected == null) {
         throw Exception('Enter the amount collected before completing delivery.');
       }
 
@@ -839,7 +837,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               },
             ),
           ),
-          if (detail.paymentOnDelivery) ...[
+          if ((detail.totalCollectionAmount ?? 0) > 0) ...[
             const SizedBox(height: 14),
             Container(
               width: double.infinity,
@@ -852,7 +850,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Recipient payment to collect',
+                    'Cash to collect from recipient',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),

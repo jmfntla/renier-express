@@ -193,6 +193,24 @@ function stripMissingOptionalColumn(
   return false;
 }
 
+function usesCodFields(payload: Record<string, unknown>): boolean {
+  return (
+    payload.payment_on_delivery === true ||
+    payload.cod_amount != null ||
+    payload.delivery_fee_amount != null ||
+    payload.total_collection_amount != null
+  );
+}
+
+function isCodColumn(column: string): boolean {
+  return [
+    'payment_on_delivery',
+    'cod_amount',
+    'delivery_fee_amount',
+    'total_collection_amount',
+  ].includes(column);
+}
+
 @Injectable()
 export class SupabaseOrderRepository extends OrderRepository {
   constructor(private readonly supabase: SupabaseService) {
@@ -285,7 +303,18 @@ export class SupabaseOrderRepository extends OrderRepository {
       .select('*')
       .single<OrderRow>();
 
-    while (error && stripMissingOptionalColumn(payload, error)) {
+    while (error) {
+      const missingCodColumn = OPTIONAL_ORDER_COLUMNS.find(
+        (column) => isCodColumn(column) && isMissingColumnError(error!, column),
+      );
+      if (missingCodColumn && usesCodFields(payload)) {
+        throw new InternalServerErrorException(
+          'Cash on Delivery requires the live database COD schema patch. Apply backend/supabase/patches/2026-05-08-cod-fields.sql and restart the backend.',
+        );
+      }
+      if (!stripMissingOptionalColumn(payload, error)) {
+        break;
+      }
       const retry = await this.client
         .from('orders')
         .insert(payload)
@@ -312,7 +341,18 @@ export class SupabaseOrderRepository extends OrderRepository {
       .select('*')
       .maybeSingle<OrderRow>();
 
-    while (error && stripMissingOptionalColumn(payload, error)) {
+    while (error) {
+      const missingCodColumn = OPTIONAL_ORDER_COLUMNS.find(
+        (column) => isCodColumn(column) && isMissingColumnError(error!, column),
+      );
+      if (missingCodColumn && usesCodFields(payload)) {
+        throw new InternalServerErrorException(
+          'Cash on Delivery requires the live database COD schema patch. Apply backend/supabase/patches/2026-05-08-cod-fields.sql and restart the backend.',
+        );
+      }
+      if (!stripMissingOptionalColumn(payload, error)) {
+        break;
+      }
       const retry = await this.client
         .from('orders')
         .update(payload)

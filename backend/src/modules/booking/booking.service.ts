@@ -12,6 +12,7 @@ import { OrderStatusHistoryRepository } from '../../repositories/order-status-hi
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { ProofOfDeliveryRepository } from '../../repositories/proof-of-delivery.repository';
+import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
@@ -23,6 +24,8 @@ import {
   philippineDateKey,
 } from '../../common/utils/philippine-time';
 
+const FLAT_DELIVERY_FEE_PHP = 100;
+
 @Injectable()
 export class BookingService {
   constructor(
@@ -32,6 +35,7 @@ export class BookingService {
     private readonly stops: StopRepository,
     private readonly history: OrderStatusHistoryRepository,
     private readonly pods: ProofOfDeliveryRepository,
+    private readonly pickupProofs: ProofOfPickupRepository,
     private readonly profiles: ProfileRepository,
     private readonly trainingData: AiTrainingDataRepository,
     private readonly configService: ConfigService,
@@ -104,16 +108,14 @@ export class BookingService {
   >) {
     const paymentOnDelivery = dto.paymentOnDelivery === true;
     const codAmount = dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
-    const deliveryFeeAmount = dto.deliveryFeeAmount == null
-      ? 0
-      : this.roundMoney(dto.deliveryFeeAmount);
+    const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
 
     if (!paymentOnDelivery) {
       return {
         paymentOnDelivery: false,
         codAmount: undefined,
-        deliveryFeeAmount: undefined,
-        totalCollectionAmount: undefined,
+        deliveryFeeAmount,
+        totalCollectionAmount: deliveryFeeAmount,
       };
     }
 
@@ -122,11 +124,6 @@ export class BookingService {
         'Enter the item amount to collect when payment on delivery is enabled',
       );
     }
-
-    if (deliveryFeeAmount < 0) {
-      throw new BadRequestException('Delivery fee cannot be negative');
-    }
-
     return {
       paymentOnDelivery: true,
       codAmount,
@@ -180,6 +177,7 @@ export class BookingService {
       ? await this.batches.getById(deliveryStop.batchId)
       : undefined;
     const pod = await this.pods.getForOrder(order.id);
+    const pickupProof = await this.pickupProofs.getForOrder(order.id);
     const podWithSignedUrls = pod
       ? {
           ...pod,
@@ -193,12 +191,22 @@ export class BookingService {
           ),
         }
       : undefined;
+    const pickupProofWithSignedUrl = pickupProof
+      ? {
+          ...pickupProof,
+          photoUrl: await this.uploadService.createSignedUrl(
+            'pickup-photos',
+            pickupProof.photoPath,
+          ),
+        }
+      : undefined;
 
     return {
       ...order,
       history: await this.history.listForOrder(order.id),
       pickupStop,
       deliveryStop,
+      pickupProof: pickupProofWithSignedUrl,
       pod: podWithSignedUrls,
       assignedRiderId: assignedBatch?.assignedRiderId,
       orderedByName: orderedBy?.fullName,

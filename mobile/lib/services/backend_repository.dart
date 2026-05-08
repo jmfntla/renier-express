@@ -832,6 +832,17 @@ class BackendRepository {
     _invalidatePrefixes(_orderLifecyclePrefixes(orderId));
   }
 
+  Future<void> markBatchArrivedAtHub(
+    String accessToken, {
+    required String batchId,
+  }) async {
+    await _apiClient.patch(
+      '/batches/$batchId/arrived-at-hub',
+      accessToken: accessToken,
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
   Future<void> submitPod(
     String accessToken,
     String orderId, {
@@ -849,9 +860,7 @@ class BackendRepository {
       'photoPath': photoPath,
       'signaturePath': signaturePath,
       'paymentStatus': paymentStatus,
-      ...?amountCollected == null
-          ? null
-          : {'amountCollected': amountCollected},
+      ...?amountCollected == null ? null : {'amountCollected': amountCollected},
       if (remarks != null && remarks.trim().isNotEmpty)
         'remarks': remarks.trim(),
     };
@@ -864,6 +873,36 @@ class BackendRepository {
 
     await _apiClient.post(
       '/orders/$orderId/pod',
+      accessToken: accessToken,
+      data: data,
+    );
+    _invalidatePrefixes(_orderLifecyclePrefixes(orderId));
+  }
+
+  Future<void> submitPickupProof(
+    String accessToken,
+    String orderId, {
+    required String stopId,
+    required String photoPath,
+    String? remarks,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final data = <String, dynamic>{
+      'stopId': stopId,
+      'photoPath': photoPath,
+      if (remarks != null && remarks.trim().isNotEmpty)
+        'remarks': remarks.trim(),
+    };
+    if (latitude != null) {
+      data['latitude'] = latitude;
+    }
+    if (longitude != null) {
+      data['longitude'] = longitude;
+    }
+
+    await _apiClient.post(
+      '/orders/$orderId/pickup-proof',
       accessToken: accessToken,
       data: data,
     );

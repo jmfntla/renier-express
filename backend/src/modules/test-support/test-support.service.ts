@@ -14,6 +14,7 @@ import {
 interface ResetCounts {
   aiTrainingData: number;
   proofOfDelivery: number;
+  proofOfPickup: number;
   orderStatusHistory: number;
   notifications: number;
   riderLocations: number;
@@ -98,6 +99,7 @@ export class TestSupportService {
           counts: {
             aiTrainingData: 0,
             proofOfDelivery: 0,
+            proofOfPickup: 0,
             orderStatusHistory: 0,
             notifications: 0,
             riderLocations: 0,
@@ -127,6 +129,7 @@ export class TestSupportService {
         'proof_of_delivery',
         testRunId,
       ),
+      proofOfPickup: await this.deleteTaggedRows('proof_of_pickup', testRunId),
       orderStatusHistory: await this.deleteTaggedRows(
         'order_status_history',
         testRunId,
