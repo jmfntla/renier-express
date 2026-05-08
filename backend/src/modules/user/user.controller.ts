@@ -25,6 +25,13 @@ export class UserController {
     return this.userService.pendingMembers();
   }
 
+  @Get(':id/dcph-photo-url')
+  @ApiOperation({ summary: 'Get a short-lived signed URL for a member DCPH ID photo' })
+  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
+  dcphPhotoUrl(@Param('id') id: string) {
+    return this.userService.getDcphPhotoUrl(id);
+  }
+
   @Post(':id/verify')
   @ApiOperation({ summary: 'Verify (approve) a member' })
   @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })

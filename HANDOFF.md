@@ -38,6 +38,95 @@ Most important current caveats:
 
 ---
 
+## Latest Session Changes (Session 23)
+
+### Registration fix - Supabase profile schema drift for DCPH ID photos
+
+**Backend files:**
+- `backend/supabase/patches/2026-05-08-profile-dcph-id-photo-path.sql`
+- `backend/src/repositories/profile.repository.supabase.ts`
+- `backend/src/repositories/profile.repository.supabase.spec.ts`
+
+**Problem source**
+
+- The registration flow now uploads the DCPH ID photo successfully before auth exists, but member creation still failed in Supabase mode when writing the resulting path into `profiles.dcph_id_photo_path`.
+- The repository contract, DTOs, and canonical `backend/supabase/schema.sql` already expect that column.
+- The active/live Supabase project is missing the column or serving a stale PostgREST schema cache, so inserts fail with:
+  - `Could not find the 'dcph_id_photo_path' column of 'profiles' in the schema cache`
+
+**Approaches considered**
+
+- Ignore/store nothing when the column is missing.
+  - Rejected because the user’s chosen DCPH-photo verification method would lose the uploaded proof entirely.
+- Make the backend silently retry without `dcph_id_photo_path`.
+  - Rejected for the same reason: it would let registration proceed while discarding the verification artifact.
+- Add an idempotent live-schema patch and make the backend surface a targeted remediation message when that patch is missing.
+  - Chosen because it preserves the intended registration behavior, matches the repo’s existing Supabase patch pattern, and keeps the fix coherent end-to-end.
+
+**Fix implemented**
+
+- Added `backend/supabase/patches/2026-05-08-profile-dcph-id-photo-path.sql`.
+  - `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS dcph_id_photo_path TEXT`
+  - backfills from a legacy `dcph_id_photo_url` column if one exists
+  - `NOTIFY pgrst, 'reload schema'` so PostgREST picks up the new column immediately
+- Updated `SupabaseProfileRepository` so create/update operations detect this specific missing-column drift and throw a targeted message:
+  - apply `backend/supabase/patches/2026-05-08-profile-dcph-id-photo-path.sql`
+  - restart the backend
+- Added a regression test proving the repository now reports the actionable patch message instead of leaking the raw schema-cache failure.
+
+**Important operational note**
+
+- This code change prepares the fix, but the live/shared Supabase project still needs the SQL patch applied before DCPH-photo registration will work in Supabase mode.
+
+**Verification completed this session**
+
+- `cd backend && npm test -- --runInBand src/repositories/profile.repository.supabase.spec.ts src/modules/auth/auth.service.supabase.spec.ts`
+- `cd backend && npm run build`
+
+---
+
+## Latest Session Changes (Session 22)
+
+### Registration fix - DCPH ID upload no longer fails before auth exists
+
+**Backend files:**
+- `backend/src/modules/upload/upload.controller.ts`
+- `backend/src/modules/upload/upload.controller.spec.ts`
+
+**Mobile files:**
+- `mobile/lib/services/upload_service.dart`
+- `mobile/lib/screens/auth/register_screen.dart`
+
+**Problem source**
+
+- Member registration uploads the DCPH ID photo before the account/session exists.
+- The register screen was calling the authenticated `/upload/image` endpoint with an empty access token.
+- `AuthGuard` correctly rejected that request with `Missing bearer token`, so photo-first registration could never complete.
+
+**Fix implemented**
+
+- Added a dedicated public endpoint: `POST /upload/registration/dcph-id`.
+- This route is intentionally narrow:
+  - no auth required
+  - only accepts the registration photo file
+  - always stores into the locked `dcph-ids` bucket through the existing `UploadService` validation path
+- Kept the existing authenticated `/upload/image` and `/upload/signature` routes protected with method-level guards, so rider/member operational uploads still require auth.
+- Updated the Flutter registration flow to use the dedicated registration upload method instead of calling `/upload/image` with an empty bearer token.
+
+**Why this approach**
+
+- Safer than making `/upload/image` partially anonymous, because it does not widen access to item/POD/pickup uploads.
+- Much smaller and lower-risk than redesigning registration into a multipart auth flow.
+- Preserves existing registration DTO/controller contracts while fixing the broken DCPH-photo path end-to-end.
+
+**Verification completed this session**
+
+- `cd backend && npm test -- --runInBand src/modules/upload/upload.service.spec.ts src/modules/upload/upload.controller.spec.ts`
+- `cd backend && npm run build`
+- `cd mobile && flutter analyze lib/screens/auth/register_screen.dart lib/services/upload_service.dart`
+
+---
+
 ## Latest Session Changes (Session 21)
 
 ### UI clarity pass - delivery wording, stop counts, and header alignment
@@ -1567,12 +1656,11 @@ and shows a fuller summary including progress, hub, batch date, pickup count,
 delivery count, and route metrics when available. Assigned batch cards also
 open their specific batch route rather than the generic rider route view.
 
-Route and status progression were updated so the rider's first
-`out_for_delivery` transition after leaving the hub promotes every eligible
-delivery order in that same assigned batch to `out_for_delivery` immediately,
-instead of waiting for each delivery stop's turn in sequence. This logic lives
-in `backend/src/modules/status/status.service.ts`, with regression coverage in
-`backend/src/modules/status/status.service.spec.ts`.
+Route and status progression keep `out_for_delivery` as a per-stop manual
+action. Starting one delivery leg no longer auto-promotes later delivery stops
+in the same batch to `out_for_delivery`; each delivery stop must be manually
+started by the rider when it becomes the active stop. The regression coverage
+for this behavior lives in `backend/src/modules/status/status.service.spec.ts`.
 
 The rider stop detail/order detail flow now exposes the pickup date and
 delivery date inside the pickup and delivery cards, shows status history inline,
@@ -1609,3 +1697,47 @@ Updated files:
 Context files updated to match the shipped behavior:
 `Context Files/Design Files/04-Rider Screens.md`,
 `Context Files/RenierExpress_Technical_Specification_v3.md`.
+
+## Item 17 Rider Current Stop And Bulk Hub Update
+
+The rider active-batch flow now follows the true current stop in route
+sequence instead of locally prioritizing the first delivery stop. The home
+screen `Continue Delivery` button now opens the first remaining stop in the
+batch after sorting by `sequence`, whether that stop is a pickup or a delivery.
+The rider route header also now shows `Current: Pickup stop` or
+`Current: Delivery stop` and formats progress as `A / B Stops`, where `A` is
+the current stop number and `B` is the total stop count for the batch.
+
+Pickup progression was also changed so the pickup stop itself is completed as
+soon as the rider marks the order `picked_up`. The route screen now keeps the
+active sequence under `Ongoing Stops` and shows completed items in their own
+status sections below, so a completed pickup leaves the ongoing sequence
+immediately, advances the current-stop banner/highlight, and still remains
+viewable/tappable lower on the screen.
+
+To replace the old one-by-one hub-confirm loop, riders now have a batch-level
+action near the `Picked Up` heading on the route screen:
+`Mark All as Delivered To Hub`. The header layout now adapts on tighter widths
+so the button can drop below the heading instead of compressing into an
+undersized touch target. This calls the backend endpoint
+`PATCH /batches/:batchId/arrived-at-hub`, which updates every picked-up order
+in that rider-assigned batch to `arrived_at_hub` in one action. Individual
+pickup execution also still exposes the per-stop `Mark as Delivered To Hub`
+action for items opened from the picked-up section, while the order still
+auto-advances from `picked_up` to `in_transit`.
+
+Updated files:
+`backend/src/modules/status/status.controller.ts`,
+`backend/src/modules/status/status.service.ts`,
+`backend/src/modules/status/status.service.spec.ts`,
+`mobile/lib/services/backend_repository.dart`,
+`mobile/lib/screens/rider/rider_home_screen.dart`,
+`mobile/lib/screens/rider/rider_route_screen.dart`,
+`mobile/lib/screens/rider/delivery_execution_screen.dart`,
+`mds/BUSINESS-RULES-AND-PROTOCOLS.md`,
+`Context Files/Design Files/04-Rider Screens.md`.
+
+Verification:
+- `cd backend && npm test -- --runInBand src/modules/status/status.service.spec.ts src/modules/pod/pod.service.spec.ts src/modules/booking/booking.service.spec.ts`
+- `cd backend && npm run build`
+- `cd mobile && flutter analyze` (same 6 pre-existing info-level lints remain in unrelated files)

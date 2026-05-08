@@ -89,7 +89,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     final detail = await ref
         .read(backendRepositoryProvider)
         .bookingDetail(token, widget.orderId);
-    if (mounted && detail.paymentOnDelivery) {
+    if (mounted && (detail.totalCollectionAmount ?? 0) > 0) {
       setState(() {
         _paymentStatus = detail.paymentStatus ?? 'unpaid';
         if (_amountCollectedController.text.trim().isEmpty &&
@@ -316,11 +316,9 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     });
     try {
       final amountCollected = _parseMoney(_amountCollectedController.text);
-      if (
-        detail.paymentOnDelivery &&
-        _paymentStatus == 'paid' &&
-        amountCollected == null
-      ) {
+      if ((detail.totalCollectionAmount ?? 0) > 0 &&
+          _paymentStatus == 'paid' &&
+          amountCollected == null) {
         throw Exception('Enter the amount collected before completing delivery.');
       }
 
@@ -469,8 +467,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             future: _detailFuture,
             builder: (context, snapshot) {
               final detail = snapshot.data;
-              return ListView(
-                padding: EdgeInsets.zero,
+              return Column(
                 children: [
                   CenteredTitleBar(
                     title: 'Proof of Delivery',
@@ -482,7 +479,11 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                       ),
                     ),
                   ),
-                  if (snapshot.connectionState == ConnectionState.waiting)
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        if (snapshot.connectionState == ConnectionState.waiting)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 80),
                       child: Center(child: CircularProgressIndicator()),
@@ -496,8 +497,11 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                         message: '${snapshot.error}',
                       ),
                     )
-                  else if (detail != null)
-                    _buildContent(context, detail),
+                        else if (detail != null)
+                          _buildContent(context, detail),
+                      ],
+                    ),
+                  ),
                 ],
               );
             },
@@ -839,7 +843,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               },
             ),
           ),
-          if (detail.paymentOnDelivery) ...[
+          if ((detail.totalCollectionAmount ?? 0) > 0) ...[
             const SizedBox(height: 14),
             Container(
               width: double.infinity,
@@ -852,7 +856,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Recipient payment to collect',
+                    'Cash to collect from recipient',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),

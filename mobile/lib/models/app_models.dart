@@ -290,6 +290,32 @@ class PodSummary {
   final String? signatureUrl;
 }
 
+class PickupProofSummary {
+  const PickupProofSummary({
+    required this.id,
+    required this.photoPath,
+    required this.capturedAt,
+    this.remarks,
+    this.photoUrl,
+  });
+
+  factory PickupProofSummary.fromJson(Map<String, dynamic> json) {
+    return PickupProofSummary(
+      id: json['id'] as String,
+      photoPath: json['photoPath'] as String? ?? '',
+      capturedAt: json['capturedAt'] as String? ?? '',
+      remarks: json['remarks'] as String?,
+      photoUrl: json['photoUrl'] as String?,
+    );
+  }
+
+  final String id;
+  final String photoPath;
+  final String capturedAt;
+  final String? remarks;
+  final String? photoUrl;
+}
+
 class BookingDetail {
   const BookingDetail({
     required this.id,
@@ -315,6 +341,7 @@ class BookingDetail {
     this.deliveryFeeAmount,
     this.totalCollectionAmount,
     this.paymentStatus,
+    this.pickupProof,
     this.pod,
     this.assignedRiderId,
     this.orderedByName,
@@ -361,9 +388,14 @@ class BookingDetail {
       paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
       codAmount: (json['codAmount'] as num?)?.toDouble(),
       deliveryFeeAmount: (json['deliveryFeeAmount'] as num?)?.toDouble(),
-      totalCollectionAmount:
-          (json['totalCollectionAmount'] as num?)?.toDouble(),
+      totalCollectionAmount: (json['totalCollectionAmount'] as num?)
+          ?.toDouble(),
       paymentStatus: json['paymentStatus'] as String?,
+      pickupProof: json['pickupProof'] is Map<String, dynamic>
+          ? PickupProofSummary.fromJson(
+              json['pickupProof'] as Map<String, dynamic>,
+            )
+          : null,
       history: ((json['history'] as List<dynamic>?) ?? const [])
           .map(
             (item) =>
@@ -401,6 +433,7 @@ class BookingDetail {
   final double? deliveryFeeAmount;
   final double? totalCollectionAmount;
   final String? paymentStatus;
+  final PickupProofSummary? pickupProof;
   final List<BookingHistoryEntry> history;
   final PodSummary? pod;
   final String? assignedRiderId;
@@ -747,6 +780,8 @@ class AdminMemberSummary {
     required this.bookingCount,
     required this.createdAt,
     this.lastBookingAt,
+    this.dcphIdPhotoPath,
+    this.verificationMethod,
   });
 
   factory AdminMemberSummary.fromJson(Map<String, dynamic> json) {
@@ -760,6 +795,8 @@ class AdminMemberSummary {
       bookingCount: json['bookingCount'] as int? ?? 0,
       createdAt: json['createdAt'] as String? ?? '',
       lastBookingAt: json['lastBookingAt'] as String?,
+      dcphIdPhotoPath: json['dcphIdPhotoPath'] as String?,
+      verificationMethod: json['verificationMethod'] as String?,
     );
   }
 
@@ -772,6 +809,9 @@ class AdminMemberSummary {
   final int bookingCount;
   final String createdAt;
   final String? lastBookingAt;
+  final String? dcphIdPhotoPath;
+  // 'dcph_id' | 'invite_code' | 'unknown'
+  final String? verificationMethod;
 }
 
 class AdminRiderSummary {
@@ -891,8 +931,8 @@ class RouteStop {
       paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
       codAmount: (json['codAmount'] as num?)?.toDouble(),
       deliveryFeeAmount: (json['deliveryFeeAmount'] as num?)?.toDouble(),
-      totalCollectionAmount:
-          (json['totalCollectionAmount'] as num?)?.toDouble(),
+      totalCollectionAmount: (json['totalCollectionAmount'] as num?)
+          ?.toDouble(),
       paymentStatus: json['paymentStatus'] as String?,
     );
   }
@@ -1104,8 +1144,8 @@ class RiderDeliveryItem {
       paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
       codAmount: (json['codAmount'] as num?)?.toDouble(),
       deliveryFeeAmount: (json['deliveryFeeAmount'] as num?)?.toDouble(),
-      totalCollectionAmount:
-          (json['totalCollectionAmount'] as num?)?.toDouble(),
+      totalCollectionAmount: (json['totalCollectionAmount'] as num?)
+          ?.toDouble(),
       paymentStatus: json['paymentStatus'] as String?,
     );
   }

@@ -199,6 +199,20 @@ export interface ProofOfDelivery {
   createdAt: string;
 }
 
+export interface ProofOfPickup {
+  id: string;
+  testRunId?: string;
+  orderId: string;
+  stopId: string;
+  riderId: string;
+  photoPath: string;
+  remarks?: string;
+  capturedAt: string;
+  latitude?: number;
+  longitude?: number;
+  createdAt: string;
+}
+
 export interface NotificationRecord {
   id: string;
   testRunId?: string;

@@ -18,8 +18,7 @@ class AccountStatusScreen extends ConsumerWidget {
     final config = _configForMode(mode, user);
 
     return AppShell(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      child: Column(
         children: [
           AppTopBar(
             title: config.title,
@@ -35,7 +34,11 @@ class AccountStatusScreen extends ConsumerWidget {
               ),
             ],
           ),
-          SurfaceCard(
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              children: [
+                SurfaceCard(
             tint: config.tint,
             borderColor: config.accent,
             child: Column(
@@ -97,6 +100,9 @@ class AccountStatusScreen extends ConsumerWidget {
               ],
             ),
           ),
+            ],
+          ),
+        ),
         ],
       ),
     );

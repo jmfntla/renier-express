@@ -89,6 +89,17 @@ class _DeliveryExecutionScreenState
   }
 
   Future<void> _handleAction(BookingDetail detail, String action) async {
+    if (action == 'submit_pop') {
+      await context.push(
+        '/rider/pickup-proof/${detail.id}/${widget.stopId}',
+        extra: widget.routeStop,
+      );
+      if (mounted) {
+        await _refresh();
+      }
+      return;
+    }
+
     if (action == 'submit_pod') {
       await context.push(
         '/rider/pod/${detail.id}/${widget.stopId}',
@@ -168,7 +179,7 @@ class _DeliveryExecutionScreenState
       case 'in_transit':
         return 'Mark In Transit?';
       case 'arrived_at_hub':
-        return 'Confirm Arrival at Hub?';
+        return 'Mark as Arrived at Hub?';
       case 'out_for_delivery':
         return 'Start Final Delivery Leg?';
       case 'failed_attempt':
@@ -185,7 +196,7 @@ class _DeliveryExecutionScreenState
       case 'picked_up':
         return 'This confirms the package has been picked up from the sender and will automatically mark it as in transit.';
       case 'arrived_at_hub':
-        return 'This confirms the package has arrived at the assigned hub.';
+        return 'This confirms the package has been delivered to the assigned hub.';
       case 'out_for_delivery':
         return 'This updates the stop to out for delivery and prepares the POD step.';
       case 'failed_attempt':
@@ -204,22 +215,25 @@ class _DeliveryExecutionScreenState
         future: _detailFuture,
         builder: (context, snapshot) {
           final detail = snapshot.data;
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: _screenTitle(),
-                  leading: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
+          return Column(
+            children: [
+              CenteredTitleBar(
+                title: _screenTitle(),
+                leading: IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 18,
                   ),
                 ),
-                Padding(
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child: snapshot.connectionState == ConnectionState.waiting
                       ? const Padding(
@@ -240,8 +254,11 @@ class _DeliveryExecutionScreenState
                         )
                       : _buildContent(context, detail),
                 ),
-              ],
-            ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -325,6 +342,8 @@ class _DeliveryExecutionScreenState
           accent: AppColors.primary,
           latitude: pickupLatLng?.latitude,
           longitude: pickupLatLng?.longitude,
+          riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
+          referenceCode: detail.referenceCode,
         ),
         const SizedBox(height: 12),
         _StopInfoCard(
@@ -343,6 +362,12 @@ class _DeliveryExecutionScreenState
           accent: const Color(0xFFD9465A),
           latitude: deliveryLatLng?.latitude,
           longitude: deliveryLatLng?.longitude,
+          riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
+          referenceCode: detail.referenceCode,
+          senderName: detail.pickupContactName ?? detail.orderedByName,
+          codAmount: (detail.totalCollectionAmount ?? 0) > 0
+              ? detail.totalCollectionAmount
+              : null,
         ),
         const SizedBox(height: 12),
         SurfaceCard(
@@ -365,13 +390,13 @@ class _DeliveryExecutionScreenState
             ],
           ),
         ),
-        if (detail.paymentOnDelivery) ...[
+        if ((detail.totalCollectionAmount ?? 0) > 0) ...[
           const SizedBox(height: 12),
           SurfaceCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeader(title: 'Collect on Delivery'),
+                const SectionHeader(title: 'Cash to Collect'),
                 const SizedBox(height: 10),
                 _ExecutionInfoLine(
                   label: 'Item amount',
@@ -560,7 +585,7 @@ class _DeliveryExecutionScreenState
     if (stopType == 'PICKUP') {
       switch (status) {
         case 'assigned':
-          return 'picked_up';
+          return 'submit_pop';
         case 'picked_up':
         case 'in_transit':
           return 'arrived_at_hub';
@@ -592,10 +617,12 @@ class _DeliveryExecutionScreenState
 
   String _labelForAction(String action) {
     switch (action) {
+      case 'submit_pop':
+        return 'Capture Proof of Pickup';
       case 'picked_up':
         return 'Mark Picked Up';
       case 'arrived_at_hub':
-        return 'Mark Arrived at Hub';
+        return 'Mark as Arrived at Hub';
       case 'out_for_delivery':
         return 'Mark Out for Delivery';
       case 'failed_attempt':
@@ -636,29 +663,29 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
       : (widget.pickupLatLng ?? widget.deliveryLatLng!);
 
   Set<Marker> get _markers => {
-        if (widget.pickupLatLng != null)
-          Marker(
-            markerId: const MarkerId('pickup'),
-            position: widget.pickupLatLng!,
-            infoWindow: const InfoWindow(title: 'Pickup'),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              widget.isDeliveryStop
-                  ? BitmapDescriptor.hueRose
-                  : BitmapDescriptor.hueRed,
-            ),
-          ),
-        if (widget.deliveryLatLng != null)
-          Marker(
-            markerId: const MarkerId('delivery'),
-            position: widget.deliveryLatLng!,
-            infoWindow: const InfoWindow(title: 'Delivery'),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              widget.isDeliveryStop
-                  ? BitmapDescriptor.hueRed
-                  : BitmapDescriptor.hueAzure,
-            ),
-          ),
-      };
+    if (widget.pickupLatLng != null)
+      Marker(
+        markerId: const MarkerId('pickup'),
+        position: widget.pickupLatLng!,
+        infoWindow: const InfoWindow(title: 'Pickup'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(
+          widget.isDeliveryStop
+              ? BitmapDescriptor.hueRose
+              : BitmapDescriptor.hueRed,
+        ),
+      ),
+    if (widget.deliveryLatLng != null)
+      Marker(
+        markerId: const MarkerId('delivery'),
+        position: widget.deliveryLatLng!,
+        infoWindow: const InfoWindow(title: 'Delivery'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(
+          widget.isDeliveryStop
+              ? BitmapDescriptor.hueRed
+              : BitmapDescriptor.hueAzure,
+        ),
+      ),
+  };
 
   @override
   void dispose() {
@@ -667,8 +694,8 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
   }
 
   void _openFullscreen() {
-    final camera = _currentCameraPosition ??
-        CameraPosition(target: _anchor, zoom: 12.2);
+    final camera =
+        _currentCameraPosition ?? CameraPosition(target: _anchor, zoom: 12.2);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MapFullscreenPage(
@@ -916,9 +943,13 @@ class _StopInfoCard extends StatelessWidget {
     required this.scheduleValue,
     required this.tint,
     required this.accent,
+    required this.riderName,
+    required this.referenceCode,
     this.contactNumber,
     this.latitude,
     this.longitude,
+    this.senderName,
+    this.codAmount,
   });
 
   final String title;
@@ -933,6 +964,25 @@ class _StopInfoCard extends StatelessWidget {
   final Color accent;
   final double? latitude;
   final double? longitude;
+  final String riderName;
+  final String referenceCode;
+  final String? senderName;
+  final double? codAmount;
+
+  String _buildSmsBody() {
+    if (title == 'Pickup') {
+      return 'Hi $personName! I\'m $riderName, your Renier Express rider. '
+          'I\'m on my way to pick up parcel $referenceCode at $address. '
+          'Please have it ready. Thank you! – Renier Express';
+    }
+    final cod = codAmount != null && codAmount! > 0
+        ? ' Please prepare PHP ${codAmount!.toStringAsFixed(2)} for cash on delivery.'
+        : '';
+    final from = senderName != null ? ' from $senderName' : '';
+    return 'Hi $personName! I\'m $riderName, your Renier Express rider. '
+        'Your parcel $referenceCode$from is on its way to you.$cod '
+        'Please be available to receive your package. Thank you! – Renier Express';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1007,9 +1057,7 @@ class _StopInfoCard extends StatelessWidget {
                     label: const Text('Call'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: accent,
-                      side: BorderSide(
-                        color: accent.withValues(alpha: 0.5),
-                      ),
+                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),
@@ -1017,14 +1065,13 @@ class _StopInfoCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => launchSms(contactNumber!),
+                    onPressed: () =>
+                        launchSms(contactNumber!, body: _buildSmsBody()),
                     icon: const Icon(Icons.message_rounded, size: 16),
                     label: const Text('Message'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: accent,
-                      side: BorderSide(
-                        color: accent.withValues(alpha: 0.5),
-                      ),
+                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),

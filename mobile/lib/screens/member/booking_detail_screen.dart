@@ -245,22 +245,25 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         future: _detailFuture,
         builder: (context, snapshot) {
           final detail = snapshot.data ?? _latestDetail;
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: 'Booking Details',
-                  leading: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
+          return Column(
+            children: [
+              CenteredTitleBar(
+                title: 'Booking Details',
+                leading: IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 18,
                   ),
                 ),
-                Padding(
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child:
                       snapshot.connectionState == ConnectionState.waiting &&
@@ -397,8 +400,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                           ],
                         ),
                 ),
-              ],
-            ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -453,7 +459,9 @@ class _SummaryCard extends StatelessWidget {
     final payment = detail.paymentStatus == null
         ? 'Not yet recorded'
         : formatStatusLabel(detail.paymentStatus!);
-    final recipientDue = detail.paymentOnDelivery
+    final cashOnDelivery =
+        detail.paymentOnDelivery ? 'Yes' : 'No';
+    final recipientDue = (detail.totalCollectionAmount ?? 0) > 0
         ? _formatPhp(detail.totalCollectionAmount ?? 0)
         : 'None';
     return Column(
@@ -505,6 +513,7 @@ class _SummaryCard extends StatelessWidget {
           children: [
             _CompactMeta(label: 'Pickup', value: _date(detail.pickupDate)),
             _CompactMeta(label: 'Delivery', value: _date(detail.deliveryDate)),
+            _CompactMeta(label: 'Cash on Delivery', value: cashOnDelivery),
             _CompactMeta(label: 'Payment', value: payment),
             _CompactMeta(label: 'Recipient Due', value: recipientDue),
           ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -22,6 +23,8 @@ class CreateBookingScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
+  static const double _flatDeliveryFeePhp = 100;
+
   final _formKey = GlobalKey<FormState>();
   final _pickupAddressController = TextEditingController();
   final _dropoffAddressController = TextEditingController();
@@ -31,7 +34,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _recipientContactController = TextEditingController();
   final _itemDescriptionController = TextEditingController();
   final _codAmountController = TextEditingController();
-  final _deliveryFeeAmountController = TextEditingController();
   final _remarksController = TextEditingController();
 
   final _savedAddressStorage = SavedAddressStorage();
@@ -102,7 +104,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     _recipientContactController.dispose();
     _itemDescriptionController.dispose();
     _codAmountController.dispose();
-    _deliveryFeeAmountController.dispose();
     _remarksController.dispose();
     super.dispose();
   }
@@ -523,9 +524,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         timeWindowPreference: _timeWindowPreference,
         paymentOnDelivery: _paymentOnDelivery,
         codAmount: _paymentOnDelivery ? _parseMoney(_codAmountController.text) : null,
-        deliveryFeeAmount: _paymentOnDelivery
-            ? (_parseMoney(_deliveryFeeAmountController.text) ?? 0)
-            : null,
       );
 
       if (_isIntraday) {
@@ -572,8 +570,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     return AppShell(
       child: Form(
         key: _formKey,
-        child: ListView(
-          padding: EdgeInsets.zero,
+        child: Column(
           children: [
             CenteredTitleBar(
               title: 'New Booking',
@@ -586,7 +583,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-            Padding(
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  Padding(
               padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -853,15 +854,26 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _paymentOnDelivery,
-                    title: const Text('Payment on Delivery'),
-                    subtitle: Text(
-                      _paymentOnDelivery
-                          ? 'The rider will collect the item amount and delivery fee from the recipient.'
-                          : 'The recipient does not need to pay the rider at handoff.',
+                    title: const Text('Cash on Delivery'),
+                    subtitle: const Text(
+                      'The rider will collect the item amount from the recipient.',
                     ),
                     onChanged: (value) {
                       setState(() => _paymentOnDelivery = value);
                     },
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
                   if (_paymentOnDelivery) ...[
                     const SizedBox(height: 14),
@@ -875,46 +887,32 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
                       validator: _validateCodAmount,
                       decoration: const InputDecoration(
-                        hintText: 'e.g. 1500.00',
                         prefixText: 'PHP ',
                       ),
                       onChanged: (_) => setState(() {}),
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Delivery Fee to Collect',
+                  ],
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryTint,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _deliveryFeeAmountController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      validator: _validateDeliveryFee,
-                      decoration: const InputDecoration(
-                        hintText: 'e.g. 120.00',
-                        prefixText: 'PHP ',
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryTint,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
+                  ),
+                  const SizedBox(height: 16),
                   if (_isLoadingCapacity)
                     const Padding(
                       padding: EdgeInsets.only(bottom: 12),
@@ -1021,6 +1019,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                 ],
               ),
             ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -1047,21 +1048,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     return null;
   }
 
-  String? _validateDeliveryFee(String? value) {
-    if (!_paymentOnDelivery) {
-      return null;
-    }
-    final normalized = (value ?? '').replaceAll(',', '').trim();
-    if (normalized.isEmpty) {
-      return null;
-    }
-    final amount = _parseMoney(value);
-    if (amount == null || amount < 0) {
-      return 'Enter a valid delivery fee';
-    }
-    return null;
-  }
-
   double? _parseMoney(String? value) {
     final normalized = (value ?? '').replaceAll(',', '').trim();
     if (normalized.isEmpty) {
@@ -1071,8 +1057,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   }
 
   double get _recipientTotalDue =>
-      (_parseMoney(_codAmountController.text) ?? 0) +
-      (_parseMoney(_deliveryFeeAmountController.text) ?? 0);
+      _flatDeliveryFeePhp +
+      (_paymentOnDelivery ? (_parseMoney(_codAmountController.text) ?? 0) : 0);
 
   String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }

@@ -148,68 +148,20 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     final sortedStops = [...stops]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
 
-    // Priority 1: DELIVERY stops needing regular advancement (not yet OFD)
-    final nextDelivery = sortedStops
+    final currentStop = sortedStops
         .where(
           (stop) =>
               !stop.isCompleted &&
-              stop.type == 'DELIVERY' &&
-              stop.orderStatus != 'delivered' &&
-              stop.orderStatus != 'failed_attempt' &&
-              stop.orderStatus != 'out_for_delivery',
-        )
-        .firstOrNull;
-
-    if (nextDelivery != null) {
-      context
-          .push(
-            '/rider/execute/${nextDelivery.orderId}/${nextDelivery.stopId}',
-            extra: nextDelivery,
-          )
-          .then((_) {
-            if (mounted) _refresh();
-          });
-      return;
-    }
-
-    // Priority 2: PICKUP stops
-    final nextPickup = sortedStops
-        .where(
-          (stop) =>
-              !stop.isCompleted &&
-              stop.type == 'PICKUP' &&
               stop.orderStatus != 'delivered' &&
               stop.orderStatus != 'failed_attempt',
         )
         .firstOrNull;
 
-    if (nextPickup != null) {
+    if (currentStop != null) {
       context
           .push(
-            '/rider/execute/${nextPickup.orderId}/${nextPickup.stopId}',
-            extra: nextPickup,
-          )
-          .then((_) {
-            if (mounted) _refresh();
-          });
-      return;
-    }
-
-    // Priority 3: OFD DELIVERY stops ready for POD capture
-    final ofdStop = sortedStops
-        .where(
-          (stop) =>
-              !stop.isCompleted &&
-              stop.type == 'DELIVERY' &&
-              stop.orderStatus == 'out_for_delivery',
-        )
-        .firstOrNull;
-
-    if (ofdStop != null) {
-      context
-          .push(
-            '/rider/execute/${ofdStop.orderId}/${ofdStop.stopId}',
-            extra: ofdStop,
+            '/rider/execute/${currentStop.orderId}/${currentStop.stopId}',
+            extra: currentStop,
           )
           .then((_) {
             if (mounted) _refresh();
@@ -321,10 +273,22 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, __) => _deferredRefresh());
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, __) => _deferredRefresh());
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, __) => _deferredRefresh());
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, __) => _deferredRefresh());
+    ref.listen<AsyncValue<void>>(
+      batchesChangesProvider,
+      (_, __) => _deferredRefresh(),
+    );
+    ref.listen<AsyncValue<void>>(
+      ordersChangesProvider,
+      (_, __) => _deferredRefresh(),
+    );
+    ref.listen<AsyncValue<void>>(
+      notificationsChangesProvider,
+      (_, __) => _deferredRefresh(),
+    );
+    ref.listen<AsyncValue<void>>(
+      stopsChangesProvider,
+      (_, __) => _deferredRefresh(),
+    );
 
     final user = ref.watch(sessionProvider);
     final now = philippineNow();
@@ -351,16 +315,19 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
         final completedStops = activeBatch?.completedStops ?? 0;
         final remainingStops = activeBatch?.remainingStops ?? 0;
 
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              CenteredTitleBar(
-                title: user?.fullName ?? 'Rider User',
-                trailing: NotificationBellButton(onPressed: _openNotifications),
-              ),
-              Padding(
+        return Column(
+          children: [
+            CenteredTitleBar(
+              title: user?.fullName ?? 'Rider User',
+              trailing: NotificationBellButton(onPressed: _openNotifications),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -607,8 +574,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                   ],
                 ),
               ),
-            ],
+              ],
+            ),
           ),
+        ),
+          ],
         );
       },
     );
@@ -1003,10 +973,16 @@ class _RiderBatchSnapshot {
   });
 
   factory _RiderBatchSnapshot.fromStops(String batchId, List<RouteStop> stops) {
-    final first = stops.first;
-    final completedStops = stops.where((stop) => stop.isCompleted).length;
-    final pickupStops = stops.where((stop) => stop.type == 'PICKUP').length;
-    final deliveryStops = stops.where((stop) => stop.type == 'DELIVERY').length;
+    final sortedStops = [...stops]
+      ..sort((a, b) => a.sequence.compareTo(b.sequence));
+    final first = sortedStops.first;
+    final completedStops = sortedStops.where((stop) => stop.isCompleted).length;
+    final pickupStops = sortedStops
+        .where((stop) => stop.type == 'PICKUP')
+        .length;
+    final deliveryStops = sortedStops
+        .where((stop) => stop.type == 'DELIVERY')
+        .length;
     final distance = first.batchDistanceKm;
     final duration = first.batchDurationHours;
     final metrics = <String>[];
@@ -1026,9 +1002,9 @@ class _RiderBatchSnapshot {
     return _RiderBatchSnapshot(
       batchId: batchId,
       displayCode: first.batchCode ?? batchId,
-      stops: stops,
+      stops: sortedStops,
       completedStops: completedStops,
-      remainingStops: stops.length - completedStops,
+      remainingStops: sortedStops.length - completedStops,
       pickupStops: pickupStops,
       deliveryStops: deliveryStops,
       hubLabel: formatStatusLabel(first.hub ?? 'bulacan'),

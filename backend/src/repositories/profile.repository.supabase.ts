@@ -30,6 +30,22 @@ interface ProfileRow {
   updated_at: string;
 }
 
+function isMissingColumnError(error: { message: string }, column: string) {
+  return (
+    error.message.includes(`'${column}' column`) ||
+    error.message.includes(`"${column}" column`) ||
+    error.message.includes(`Could not find the '${column}' column`) ||
+    error.message.includes(`Could not find the "${column}" column`)
+  );
+}
+
+function missingDcphIdPhotoPathPatchMessage() {
+  return (
+    'DCPH ID photo registration requires the live database profile photo patch. ' +
+    'Apply backend/supabase/patches/2026-05-08-profile-dcph-id-photo-path.sql and restart the backend.'
+  );
+}
+
 function rowToProfile(row: ProfileRow): Profile {
   return {
     id: row.id,
@@ -177,6 +193,15 @@ export class SupabaseProfileRepository extends ProfileRepository {
       .select('*')
       .single<ProfileRow>();
     if (error || !data) {
+      if (
+        error &&
+        Object.prototype.hasOwnProperty.call(payload, 'dcph_id_photo_path') &&
+        isMissingColumnError(error, 'dcph_id_photo_path')
+      ) {
+        throw new InternalServerErrorException(
+          missingDcphIdPhotoPathPatchMessage(),
+        );
+      }
       throw new InternalServerErrorException(
         `create profile: ${error?.message ?? 'unknown error'}`,
       );
@@ -185,13 +210,22 @@ export class SupabaseProfileRepository extends ProfileRepository {
   }
 
   async update(id: string, patch: UpdateProfileInput): Promise<Profile> {
+    const payload = patchToRow(patch);
     const { data, error } = await this.client
       .from('profiles')
-      .update(patchToRow(patch))
+      .update(payload)
       .eq('id', id)
       .select('*')
       .maybeSingle<ProfileRow>();
     if (error) {
+      if (
+        Object.prototype.hasOwnProperty.call(payload, 'dcph_id_photo_path') &&
+        isMissingColumnError(error, 'dcph_id_photo_path')
+      ) {
+        throw new InternalServerErrorException(
+          missingDcphIdPhotoPathPatchMessage(),
+        );
+      }
       throw new InternalServerErrorException(
         `update profile: ${error.message}`,
       );

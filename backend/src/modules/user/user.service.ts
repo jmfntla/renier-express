@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { NotificationService } from '../notification/notification.service';
+import { UploadService } from '../upload/upload.service';
 
 @Injectable()
 export class UserService {
@@ -9,6 +10,7 @@ export class UserService {
     private readonly profiles: ProfileRepository,
     private readonly orders: OrderRepository,
     private readonly notificationService: NotificationService,
+    private readonly uploadService: UploadService,
   ) {}
 
   async pendingMembers() {
@@ -30,6 +32,12 @@ export class UserService {
           .map((order) => order.createdAt)
           .sort((left, right) => right.localeCompare(left))[0];
 
+        const verificationMethod = profile.inviteLinkId
+          ? 'invite_code'
+          : profile.dcphIdPhotoPath
+            ? 'dcph_id'
+            : 'unknown';
+
         return {
           id: profile.id,
           fullName: profile.fullName,
@@ -40,6 +48,8 @@ export class UserService {
           bookingCount: memberOrders.length,
           lastBookingAt,
           createdAt: profile.createdAt,
+          dcphIdPhotoPath: profile.dcphIdPhotoPath ?? null,
+          verificationMethod,
         };
       })
       .sort((left, right) => {
@@ -69,6 +79,18 @@ export class UserService {
       return 2;
     }
     return 1;
+  }
+
+  async getDcphPhotoUrl(profileId: string): Promise<{ url: string | null }> {
+    const profile = await this.profiles.getById(profileId);
+    if (!profile || !profile.dcphIdPhotoPath) {
+      return { url: null };
+    }
+    const url = await this.uploadService.createSignedUrl(
+      'dcph-ids',
+      profile.dcphIdPhotoPath,
+    );
+    return { url: url ?? null };
   }
 
   async verifyMember(profileId: string) {

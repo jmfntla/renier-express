@@ -17,6 +17,8 @@ import { RiderProfileRepository } from './rider-profile.repository';
 import { InMemoryRiderProfileRepository } from './rider-profile.repository.memory';
 import { ProofOfDeliveryRepository } from './proof-of-delivery.repository';
 import { InMemoryProofOfDeliveryRepository } from './proof-of-delivery.repository.memory';
+import { ProofOfPickupRepository } from './proof-of-pickup.repository';
+import { InMemoryProofOfPickupRepository } from './proof-of-pickup.repository.memory';
 import { AiTrainingDataRepository } from './ai-training-data.repository';
 import { InMemoryAiTrainingDataRepository } from './ai-training-data.repository.memory';
 
@@ -63,6 +65,11 @@ export const inMemoryRiderProfileRepositoryProvider: Provider = {
 export const inMemoryProofOfDeliveryRepositoryProvider: Provider = {
   provide: ProofOfDeliveryRepository,
   useClass: InMemoryProofOfDeliveryRepository,
+};
+
+export const inMemoryProofOfPickupRepositoryProvider: Provider = {
+  provide: ProofOfPickupRepository,
+  useClass: InMemoryProofOfPickupRepository,
 };
 
 export const inMemoryAiTrainingDataRepositoryProvider: Provider = {

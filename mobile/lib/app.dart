@@ -24,11 +24,13 @@ import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
 import 'screens/member/member_notifications_screen.dart';
+import 'screens/member/member_onboarding_screen.dart';
 import 'screens/member/member_orders_screen.dart';
 import 'screens/member/member_profile_screen.dart';
 import 'screens/member/member_shell_screen.dart';
 import 'screens/rider/delivery_execution_screen.dart';
 import 'screens/rider/delivery_pod_screen.dart';
+import 'screens/rider/pickup_proof_screen.dart';
 import 'screens/rider/rider_delivery_history_screen.dart';
 import 'screens/rider/rider_earnings_screen.dart';
 import 'screens/rider/rider_home_screen.dart';
@@ -83,6 +85,16 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
           return state.uri.path == '/account-status/rejected'
               ? null
               : '/account-status/rejected';
+        }
+
+        if (session.role == UserRole.member &&
+            session.registrationStatus == RegistrationStatus.approved) {
+          final onboardingSeen = ref.read(onboardingSeenProvider);
+          if (!onboardingSeen) {
+            return state.uri.path == '/member/onboarding'
+                ? null
+                : '/member/onboarding';
+          }
         }
 
         switch (session.role) {
@@ -148,6 +160,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
           ],
         ),
         GoRoute(
+          path: '/member/onboarding',
+          builder: (context, state) => const MemberOnboardingScreen(),
+        ),
+        GoRoute(
           path: '/member/bookings/new',
           builder: (context, state) => const CreateBookingScreen(),
         ),
@@ -162,9 +178,8 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         ),
         GoRoute(
           path: '/admin/batches/generate',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: AdminGenerateBatchesFlowScreen(),
-          ),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: AdminGenerateBatchesFlowScreen()),
         ),
         GoRoute(
           path: '/admin/batches/:id/edit',
@@ -282,6 +297,16 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         GoRoute(
           path: '/rider/pod/:orderId/:stopId',
           builder: (context, state) => DeliveryPodScreen(
+            orderId: state.pathParameters['orderId']!,
+            stopId: state.pathParameters['stopId']!,
+            routeStop: state.extra is RouteStop
+                ? state.extra! as RouteStop
+                : null,
+          ),
+        ),
+        GoRoute(
+          path: '/rider/pickup-proof/:orderId/:stopId',
+          builder: (context, state) => PickupProofScreen(
             orderId: state.pathParameters['orderId']!,
             stopId: state.pathParameters['stopId']!,
             routeStop: state.extra is RouteStop
