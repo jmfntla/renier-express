@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../models/app_models.dart';
 import '../utils/philippine_time.dart';
 import 'api_client.dart';
@@ -11,9 +13,10 @@ class BackendRepository {
   final Map<String, _CacheEntry<dynamic>> _responseCache = {};
   final Map<String, Future<dynamic>> _inflightRequests = {};
 
-  static const Duration _defaultCacheTtl = Duration(seconds: 45);
+  static const Duration _defaultCacheTtl = Duration(minutes: 2);
 
   void clearCache() {
+    _logCache('clear all cache entries');
     _responseCache.clear();
     _inflightRequests.clear();
   }
@@ -264,6 +267,21 @@ class BackendRepository {
     );
   }
 
+  Future<String?> getMemberDcphPhotoUrl(
+    String accessToken,
+    String memberId,
+  ) async {
+    try {
+      final result = await _apiClient.get(
+        '/admin/members/$memberId/dcph-photo-url',
+        accessToken: accessToken,
+      );
+      return result['url'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> approveMember(String accessToken, String memberId) async {
     await _apiClient.post(
       '/admin/members/$memberId/verify',
@@ -340,18 +358,58 @@ class BackendRepository {
   Future<BatchGenerationResult> generateBatches(
     String accessToken, {
     required DateTime date,
+    int? maxBatches,
+    int? minStopsPerBatch,
+    int? targetBatchesPerHub,
+    List<({String stopId, double lat, double lng})>? excludedAssignments,
+    List<String>? availableRiderIds,
   }) async {
     final response =
         await _apiClient.post(
               '/admin/batches/generate',
               accessToken: accessToken,
-              data: {'date': date.toIso8601String()},
+              data: {
+                'date': date.toIso8601String(),
+                if (maxBatches != null && maxBatches > 0)
+                  'maxBatches': maxBatches,
+                if (minStopsPerBatch != null && minStopsPerBatch > 0)
+                  'minStopsPerBatch': minStopsPerBatch,
+                if (targetBatchesPerHub != null && targetBatchesPerHub > 0)
+                  'targetBatchesPerHub': targetBatchesPerHub,
+                if (excludedAssignments != null &&
+                    excludedAssignments.isNotEmpty)
+                  'excludedAssignments': excludedAssignments
+                      .map(
+                        (e) => {'stopId': e.stopId, 'lat': e.lat, 'lng': e.lng},
+                      )
+                      .toList(),
+                if (availableRiderIds != null && availableRiderIds.isNotEmpty)
+                  'availableRiderIds': availableRiderIds,
+              },
               receiveTimeout: const Duration(seconds: 120),
             )
             as Map<String, dynamic>;
 
     _invalidatePrefixes(_adminBatchPrefixes);
     return BatchGenerationResult.fromJson(response);
+  }
+
+  Future<BookingSummary> adminCreateBooking(
+    String accessToken,
+    AdminCreateOrderInput input,
+  ) async {
+    final response =
+        await _apiClient.post(
+              '/admin/bookings',
+              accessToken: accessToken,
+              data: input.toJson(),
+            )
+            as Map<String, dynamic>;
+
+    _invalidatePrefixes(_bookingDataPrefixes);
+    // The admin-create endpoint returns the full booking detail; extract top-level fields
+    final order = response['order'] as Map<String, dynamic>? ?? response;
+    return BookingSummary.fromJson(order);
   }
 
   Future<BatchPreviewSummary> batchPreviewSummary(
@@ -560,6 +618,11 @@ class BackendRepository {
           final batchId = batch['id'] as String? ?? '';
           final hub = batch['assignedHub'] as String?;
           final batchCode = batch['batchCode'] as String?;
+          final batchDate = batch['batchDate'] as String?;
+          final batchDistanceKm = (batch['totalDistanceKm'] as num?)
+              ?.toDouble();
+          final batchDurationHours = (batch['estimatedDurationHours'] as num?)
+              ?.toDouble();
           final stops = batch['stops'] as List<dynamic>? ?? const [];
           routeStops.addAll(
             stops.map(
@@ -568,6 +631,9 @@ class BackendRepository {
                 batchId: batchId,
                 hub: hub,
                 batchCode: batchCode,
+                batchDate: batchDate,
+                batchDistanceKm: batchDistanceKm,
+                batchDurationHours: batchDurationHours,
               ),
             ),
           );
@@ -575,6 +641,23 @@ class BackendRepository {
 
         routeStops.sort((a, b) => a.sequence.compareTo(b.sequence));
         return routeStops;
+      },
+    );
+  }
+
+  Future<RiderProfileSummary> riderProfile(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'rider.profile',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/rider/profile', accessToken: accessToken)
+                as Map<String, dynamic>;
+
+        return RiderProfileSummary.fromJson(response);
       },
     );
   }
@@ -737,6 +820,15 @@ class BackendRepository {
     );
   }
 
+  Future<void> updateDailyCapacity(String accessToken, int limit) async {
+    await _apiClient.patch(
+      '/admin/settings/capacity',
+      accessToken: accessToken,
+      data: {'limit': limit},
+    );
+    _invalidatePrefixes(['ai.capacity']);
+  }
+
   Future<void> updateOrderStatus(
     String accessToken,
     String orderId, {
@@ -755,6 +847,17 @@ class BackendRepository {
     _invalidatePrefixes(_orderLifecyclePrefixes(orderId));
   }
 
+  Future<void> markBatchArrivedAtHub(
+    String accessToken, {
+    required String batchId,
+  }) async {
+    await _apiClient.patch(
+      '/batches/$batchId/arrived-at-hub',
+      accessToken: accessToken,
+    );
+    _invalidatePrefixes(_adminBatchPrefixes);
+  }
+
   Future<void> submitPod(
     String accessToken,
     String orderId, {
@@ -762,6 +865,7 @@ class BackendRepository {
     required String photoPath,
     required String signaturePath,
     required String paymentStatus,
+    double? amountCollected,
     String? remarks,
     double? latitude,
     double? longitude,
@@ -771,6 +875,7 @@ class BackendRepository {
       'photoPath': photoPath,
       'signaturePath': signaturePath,
       'paymentStatus': paymentStatus,
+      ...?amountCollected == null ? null : {'amountCollected': amountCollected},
       if (remarks != null && remarks.trim().isNotEmpty)
         'remarks': remarks.trim(),
     };
@@ -783,6 +888,36 @@ class BackendRepository {
 
     await _apiClient.post(
       '/orders/$orderId/pod',
+      accessToken: accessToken,
+      data: data,
+    );
+    _invalidatePrefixes(_orderLifecyclePrefixes(orderId));
+  }
+
+  Future<void> submitPickupProof(
+    String accessToken,
+    String orderId, {
+    required String stopId,
+    required String photoPath,
+    String? remarks,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final data = <String, dynamic>{
+      'stopId': stopId,
+      'photoPath': photoPath,
+      if (remarks != null && remarks.trim().isNotEmpty)
+        'remarks': remarks.trim(),
+    };
+    if (latitude != null) {
+      data['latitude'] = latitude;
+    }
+    if (longitude != null) {
+      data['longitude'] = longitude;
+    }
+
+    await _apiClient.post(
+      '/orders/$orderId/pickup-proof',
       accessToken: accessToken,
       data: data,
     );
@@ -870,18 +1005,30 @@ class BackendRepository {
   }) {
     final inflight = _inflightRequests[key];
     if (inflight != null) {
+      _logCache('inflight reuse for $key');
       return inflight.then((value) => value as T);
     }
 
     if (!forceRefresh) {
       final cached = _responseCache[key];
       if (cached != null && !cached.isExpired(ttl)) {
+        _logCache(
+          'cache hit for $key (${DateTime.now().difference(cached.cachedAt).inMilliseconds}ms old)',
+        );
         return Future<T>.value(cached.value as T);
       }
+      if (cached != null) {
+        _logCache('cache stale for $key');
+      } else {
+        _logCache('cache miss for $key');
+      }
+    } else {
+      _logCache('force refresh for $key');
     }
 
     final future = loader().then((value) {
       _responseCache[key] = _CacheEntry<dynamic>(value);
+      _logCache('cache store for $key');
       return value;
     });
 
@@ -903,8 +1050,20 @@ class BackendRepository {
       return false;
     }
 
+    final cacheKeys = _responseCache.keys
+        .where(matches)
+        .toList(growable: false);
+    final inflightKeys = _inflightRequests.keys
+        .where(matches)
+        .toList(growable: false);
     _responseCache.removeWhere((key, _) => matches(key));
     _inflightRequests.removeWhere((key, _) => matches(key));
+    if (cacheKeys.isNotEmpty || inflightKeys.isNotEmpty) {
+      _logCache(
+        'invalidate prefixes ${prefixes.join(', ')} '
+        '(cache=${cacheKeys.length}, inflight=${inflightKeys.length})',
+      );
+    }
   }
 
   Future<void> _swallowErrors<T>(Future<T> future) async {
@@ -916,6 +1075,13 @@ class BackendRepository {
   }
 
   String _dateKey(DateTime date) => philippineDateKey(date);
+
+  void _logCache(String message) {
+    if (!kDebugMode) {
+      return;
+    }
+    debugPrint('[CACHE] $message');
+  }
 
   static const List<String> _bookingDataPrefixes = [
     'member.bookings',

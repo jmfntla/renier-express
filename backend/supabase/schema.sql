@@ -92,6 +92,10 @@ CREATE TABLE orders (
   time_window_preference time_window,
   item_description TEXT NOT NULL,
   item_photo_path TEXT,
+  payment_on_delivery BOOLEAN NOT NULL DEFAULT false,
+  cod_amount NUMERIC(12,2),
+  delivery_fee_amount NUMERIC(12,2),
+  total_collection_amount NUMERIC(12,2),
   assigned_hub hub_id,
   current_status order_status NOT NULL DEFAULT 'order_placed',
   failed_attempt_count INT NOT NULL DEFAULT 0,
@@ -164,6 +168,21 @@ CREATE TABLE proof_of_delivery (
   signature_path TEXT NOT NULL,
   remarks TEXT,
   payment_status payment_status NOT NULL,
+  amount_collected NUMERIC(12,2),
+  captured_at TIMESTAMPTZ NOT NULL,
+  latitude DOUBLE PRECISION,
+  longitude DOUBLE PRECISION,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE proof_of_pickup (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
+  order_id UUID NOT NULL UNIQUE REFERENCES orders(id),
+  stop_id UUID NOT NULL REFERENCES stops(id),
+  rider_id UUID NOT NULL REFERENCES rider_profiles(id),
+  photo_path TEXT NOT NULL,
+  remarks TEXT,
   captured_at TIMESTAMPTZ NOT NULL,
   latitude DOUBLE PRECISION,
   longitude DOUBLE PRECISION,
@@ -243,6 +262,7 @@ CREATE INDEX notifications_recipient_id_idx ON notifications(recipient_id);
 CREATE INDEX notifications_test_run_id_idx ON notifications(test_run_id);
 CREATE INDEX profiles_test_run_id_idx ON profiles(test_run_id);
 CREATE INDEX proof_of_delivery_test_run_id_idx ON proof_of_delivery(test_run_id);
+CREATE INDEX proof_of_pickup_test_run_id_idx ON proof_of_pickup(test_run_id);
 CREATE INDEX rider_locations_test_run_id_idx ON rider_locations(test_run_id);
 CREATE INDEX device_tokens_test_run_id_idx ON device_tokens(test_run_id);
 CREATE INDEX ai_training_data_test_run_id_idx ON ai_training_data(test_run_id);

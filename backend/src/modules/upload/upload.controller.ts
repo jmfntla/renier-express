@@ -17,12 +17,14 @@ import { UploadService } from './upload.service';
 
 @ApiTags('Uploads')
 @Controller('upload')
-@UseGuards(AuthGuard, RolesGuard)
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
   @Post('image')
-  @ApiOperation({ summary: 'Upload an image (ID photo, item photo, POD photo)' })
+  @UseGuards(AuthGuard, RolesGuard)
+  @ApiOperation({
+    summary: 'Upload an image (ID photo, item photo, pickup proof, POD photo)',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -31,7 +33,7 @@ export class UploadController {
       properties: {
         bucket: {
           type: 'string',
-          enum: ['dcph-ids', 'item-photos', 'pod-photos'],
+          enum: ['dcph-ids', 'item-photos', 'pod-photos', 'pickup-photos'],
           example: 'item-photos',
         },
         orderId: { type: 'string', example: 'ord-001-abc' },
@@ -56,7 +58,33 @@ export class UploadController {
     });
   }
 
+  @Post('registration/dcph-id')
+  @ApiOperation({
+    summary: 'Upload a DCPH ID photo during registration before auth exists',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @UseInterceptors(FileInterceptor('file'))
+  uploadRegistrationDcphId(@UploadedFile() file: Express.Multer.File) {
+    return this.uploadService.uploadImage({
+      bucket: 'dcph-ids',
+      file,
+    });
+  }
+
   @Post('signature')
+  @UseGuards(AuthGuard, RolesGuard)
   @Roles('rider')
   @ApiOperation({ summary: 'Upload a signature capture' })
   @ApiConsumes('multipart/form-data')

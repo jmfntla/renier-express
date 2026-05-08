@@ -8,7 +8,10 @@ import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/launcher_utils.dart';
+import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/map_fullscreen_page.dart';
 
 class DeliveryExecutionScreen extends ConsumerStatefulWidget {
   const DeliveryExecutionScreen({
@@ -31,12 +34,31 @@ class _DeliveryExecutionScreenState
     extends ConsumerState<DeliveryExecutionScreen> {
   final _remarksController = TextEditingController();
   late Future<BookingDetail> _detailFuture;
+  List<RouteStop> _batchStops = const [];
   bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     _detailFuture = _load();
+    _loadBatchStops();
+  }
+
+  Future<void> _loadBatchStops() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) return;
+    try {
+      final allStops = await ref
+          .read(backendRepositoryProvider)
+          .riderTodayRoute(token);
+      if (!mounted) return;
+      final batchId = widget.routeStop?.batchId;
+      setState(() {
+        _batchStops = batchId == null
+            ? allStops
+            : allStops.where((s) => s.batchId == batchId).toList();
+      });
+    } catch (_) {}
   }
 
   @override
@@ -52,11 +74,7 @@ class _DeliveryExecutionScreenState
     }
     return ref
         .read(backendRepositoryProvider)
-        .bookingDetail(
-          token,
-          widget.orderId,
-          forceRefresh: forceRefresh,
-        );
+        .bookingDetail(token, widget.orderId, forceRefresh: forceRefresh);
   }
 
   Future<void> _refresh() async {
@@ -71,14 +89,18 @@ class _DeliveryExecutionScreenState
   }
 
   Future<void> _handleAction(BookingDetail detail, String action) async {
-    if (action == 'submit_pod') {
-      final confirmed = await showAppConfirmationDialog(
-        context: context,
-        title: 'Capture Proof of Delivery?',
-        message: 'Proceed to capture the delivery photo and recipient signature.',
-        confirmLabel: 'Proceed',
+    if (action == 'submit_pop') {
+      await context.push(
+        '/rider/pickup-proof/${detail.id}/${widget.stopId}',
+        extra: widget.routeStop,
       );
-      if (!confirmed || !mounted) return;
+      if (mounted) {
+        await _refresh();
+      }
+      return;
+    }
+
+    if (action == 'submit_pod') {
       await context.push(
         '/rider/pod/${detail.id}/${widget.stopId}',
         extra: widget.routeStop,
@@ -127,6 +149,12 @@ class _DeliveryExecutionScreenState
         ),
       );
       _remarksController.clear();
+
+      if (action == 'picked_up' || action == 'arrived_at_hub') {
+        Navigator.of(context).pop(true);
+        return;
+      }
+
       await _refresh();
     } catch (error) {
       if (!mounted) {
@@ -151,7 +179,7 @@ class _DeliveryExecutionScreenState
       case 'in_transit':
         return 'Mark In Transit?';
       case 'arrived_at_hub':
-        return 'Confirm Arrival at Hub?';
+        return 'Mark as Arrived at Hub?';
       case 'out_for_delivery':
         return 'Start Final Delivery Leg?';
       case 'failed_attempt':
@@ -168,7 +196,7 @@ class _DeliveryExecutionScreenState
       case 'picked_up':
         return 'This confirms the package has been picked up from the sender and will automatically mark it as in transit.';
       case 'arrived_at_hub':
-        return 'This confirms the package has arrived at the assigned hub.';
+        return 'This confirms the package has been delivered to the assigned hub.';
       case 'out_for_delivery':
         return 'This updates the stop to out for delivery and prepares the POD step.';
       case 'failed_attempt':
@@ -187,22 +215,25 @@ class _DeliveryExecutionScreenState
         future: _detailFuture,
         builder: (context, snapshot) {
           final detail = snapshot.data;
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: _screenTitle(),
-                  leading: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
+          return Column(
+            children: [
+              CenteredTitleBar(
+                title: _screenTitle(),
+                leading: IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 18,
                   ),
                 ),
-                Padding(
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child: snapshot.connectionState == ConnectionState.waiting
                       ? const Padding(
@@ -223,8 +254,11 @@ class _DeliveryExecutionScreenState
                         )
                       : _buildContent(context, detail),
                 ),
-              ],
-            ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -232,6 +266,7 @@ class _DeliveryExecutionScreenState
   }
 
   Widget _buildContent(BuildContext context, BookingDetail detail) {
+    final sequenceBlock = _sequenceBlockReason();
     final primaryAction = _primaryAction(detail.status, _currentStopType);
     final secondaryAction = _secondaryAction(detail.status, _currentStopType);
     final pickupLatLng =
@@ -269,6 +304,29 @@ class _DeliveryExecutionScreenState
           ),
         ),
         const SizedBox(height: 16),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'Order Ownership'),
+              const SizedBox(height: 10),
+              _ExecutionInfoLine(
+                label: 'Delivered To',
+                value: detail.recipientName,
+              ),
+              _ExecutionInfoLine(
+                label: 'Sender',
+                value: detail.pickupContactName ?? detail.orderedByName ?? '-',
+              ),
+              if ((detail.pickupContactNumber ?? '').trim().isNotEmpty)
+                _ExecutionInfoLine(
+                  label: 'Sender contact',
+                  value: detail.pickupContactNumber!,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         _StopInfoCard(
           title: 'Pickup',
           address: detail.pickupAddress,
@@ -276,10 +334,16 @@ class _DeliveryExecutionScreenState
           personName: detail.pickupContactName ?? 'Pickup contact',
           contactNumber: detail.pickupContactNumber,
           actionLabel: 'Pickup stop',
+          scheduleLabel: 'Pickup date',
+          scheduleValue: _formatCalendarDate(detail.pickupDate),
           tint: _currentStopType == 'PICKUP'
               ? AppColors.primaryTint
               : Colors.white,
           accent: AppColors.primary,
+          latitude: pickupLatLng?.latitude,
+          longitude: pickupLatLng?.longitude,
+          riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
+          referenceCode: detail.referenceCode,
         ),
         const SizedBox(height: 12),
         _StopInfoCard(
@@ -290,10 +354,20 @@ class _DeliveryExecutionScreenState
           contactNumber:
               detail.deliveryContactNumber ?? detail.recipientContact,
           actionLabel: 'Delivery stop',
+          scheduleLabel: 'Delivery date',
+          scheduleValue: _formatCalendarDate(detail.deliveryDate),
           tint: _currentStopType == 'DELIVERY'
               ? const Color(0xFFFFF1F2)
               : Colors.white,
           accent: const Color(0xFFD9465A),
+          latitude: deliveryLatLng?.latitude,
+          longitude: deliveryLatLng?.longitude,
+          riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
+          referenceCode: detail.referenceCode,
+          senderName: detail.pickupContactName ?? detail.orderedByName,
+          codAmount: (detail.totalCollectionAmount ?? 0) > 0
+              ? detail.totalCollectionAmount
+              : null,
         ),
         const SizedBox(height: 12),
         SurfaceCard(
@@ -316,6 +390,30 @@ class _DeliveryExecutionScreenState
             ],
           ),
         ),
+        if ((detail.totalCollectionAmount ?? 0) > 0) ...[
+          const SizedBox(height: 12),
+          SurfaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeader(title: 'Cash to Collect'),
+                const SizedBox(height: 10),
+                _ExecutionInfoLine(
+                  label: 'Item amount',
+                  value: _formatPhp(detail.codAmount ?? 0),
+                ),
+                _ExecutionInfoLine(
+                  label: 'Delivery fee',
+                  value: _formatPhp(detail.deliveryFeeAmount ?? 0),
+                ),
+                _ExecutionInfoLine(
+                  label: 'Total due from recipient',
+                  value: _formatPhp(detail.totalCollectionAmount ?? 0),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         SurfaceCard(
           child: Column(
@@ -335,8 +433,56 @@ class _DeliveryExecutionScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const SectionHeader(title: 'Status History'),
+              const SizedBox(height: 12),
+              if (detail.history.isEmpty)
+                const Text('No status history yet.')
+              else
+                ...detail.history.reversed.map(
+                  (entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _StatusHistoryRow(entry: entry),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               const SectionHeader(title: 'Update Status'),
               const SizedBox(height: 12),
+              if (sequenceBlock != null) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.amberTint,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.amber),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: AppColors.amber,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          sequenceBlock,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.amber),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               TestKeys.semantics(
                 TestKeys.riderRemarks,
                 TextField(
@@ -358,7 +504,7 @@ class _DeliveryExecutionScreenState
                     TestKeys.riderPrimaryAction,
                     ElevatedButton(
                       key: TestKeys.riderPrimaryAction,
-                      onPressed: _isSubmitting
+                      onPressed: _isSubmitting || sequenceBlock != null
                           ? null
                           : () => _handleAction(detail, primaryAction),
                       style: ElevatedButton.styleFrom(
@@ -385,7 +531,7 @@ class _DeliveryExecutionScreenState
                     TestKeys.riderSecondaryAction,
                     OutlinedButton(
                       key: TestKeys.riderSecondaryAction,
-                      onPressed: _isSubmitting
+                      onPressed: _isSubmitting || sequenceBlock != null
                           ? null
                           : () => _handleAction(detail, secondaryAction),
                       child: Text(_labelForAction(secondaryAction)),
@@ -416,12 +562,30 @@ class _DeliveryExecutionScreenState
     return 'Standard';
   }
 
+  String _formatCalendarDate(String raw) {
+    return formatPhilippineRaw(raw, 'MMM d, yyyy');
+  }
+
+  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
+
+  bool _hasEarlierIncompleteStops() {
+    final currentSequence = widget.routeStop?.sequence;
+    if (currentSequence == null || _batchStops.isEmpty) return false;
+    return _batchStops.any(
+      (s) => s.sequence < currentSequence && !s.isCompleted,
+    );
+  }
+
+  String? _sequenceBlockReason() {
+    if (!_hasEarlierIncompleteStops()) return null;
+    return 'Complete earlier stops in sequence first.';
+  }
+
   String? _primaryAction(String status, String stopType) {
     if (stopType == 'PICKUP') {
       switch (status) {
         case 'assigned':
-          // Backend auto-advances picked_up → in_transit
-          return 'picked_up';
+          return 'submit_pop';
         case 'picked_up':
         case 'in_transit':
           return 'arrived_at_hub';
@@ -433,7 +597,6 @@ class _DeliveryExecutionScreenState
         case 'assigned':
         case 'in_transit':
         case 'arrived_at_hub':
-          // Backend auto-advances out_for_delivery from arrived_at_hub
           return 'out_for_delivery';
         case 'out_for_delivery':
           return 'submit_pod';
@@ -454,10 +617,12 @@ class _DeliveryExecutionScreenState
 
   String _labelForAction(String action) {
     switch (action) {
+      case 'submit_pop':
+        return 'Capture Proof of Pickup';
       case 'picked_up':
         return 'Mark Picked Up';
       case 'arrived_at_hub':
-        return 'Mark Arrived at Hub';
+        return 'Mark as Arrived at Hub';
       case 'out_for_delivery':
         return 'Mark Out for Delivery';
       case 'failed_attempt':
@@ -472,7 +637,7 @@ class _DeliveryExecutionScreenState
   }
 }
 
-class _RouteHeroMap extends StatelessWidget {
+class _RouteHeroMap extends StatefulWidget {
   const _RouteHeroMap({
     required this.pickupLatLng,
     required this.deliveryLatLng,
@@ -486,50 +651,153 @@ class _RouteHeroMap extends StatelessWidget {
   final int? sequence;
 
   @override
+  State<_RouteHeroMap> createState() => _RouteHeroMapState();
+}
+
+class _RouteHeroMapState extends State<_RouteHeroMap> {
+  GoogleMapController? _controller;
+  CameraPosition? _currentCameraPosition;
+
+  LatLng get _anchor => widget.isDeliveryStop
+      ? (widget.deliveryLatLng ?? widget.pickupLatLng!)
+      : (widget.pickupLatLng ?? widget.deliveryLatLng!);
+
+  Set<Marker> get _markers => {
+    if (widget.pickupLatLng != null)
+      Marker(
+        markerId: const MarkerId('pickup'),
+        position: widget.pickupLatLng!,
+        infoWindow: const InfoWindow(title: 'Pickup'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(
+          widget.isDeliveryStop
+              ? BitmapDescriptor.hueRose
+              : BitmapDescriptor.hueRed,
+        ),
+      ),
+    if (widget.deliveryLatLng != null)
+      Marker(
+        markerId: const MarkerId('delivery'),
+        position: widget.deliveryLatLng!,
+        infoWindow: const InfoWindow(title: 'Delivery'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(
+          widget.isDeliveryStop
+              ? BitmapDescriptor.hueRed
+              : BitmapDescriptor.hueAzure,
+        ),
+      ),
+  };
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  void _openFullscreen() {
+    final camera =
+        _currentCameraPosition ?? CameraPosition(target: _anchor, zoom: 12.2);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MapFullscreenPage(
+          title: widget.isDeliveryStop ? 'Delivery Stop' : 'Pickup Stop',
+          markers: _markers,
+          initialCamera: camera,
+          mapsTarget: _anchor,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     if (!MapsConfig.isConfigured ||
-        (pickupLatLng == null && deliveryLatLng == null)) {
-      return _RouteHeroFallback(sequence: sequence);
+        (widget.pickupLatLng == null && widget.deliveryLatLng == null)) {
+      return _RouteHeroFallback(sequence: widget.sequence);
     }
-
-    final anchor = isDeliveryStop
-        ? (deliveryLatLng ?? pickupLatLng!)
-        : (pickupLatLng ?? deliveryLatLng!);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: SizedBox(
         height: 250,
-        child: GoogleMap(
-          initialCameraPosition: CameraPosition(target: anchor, zoom: 12.2),
-          markers: {
-            if (pickupLatLng != null)
-              Marker(
-                markerId: const MarkerId('pickup'),
-                position: pickupLatLng!,
-                infoWindow: const InfoWindow(title: 'Pickup'),
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                  isDeliveryStop
-                      ? BitmapDescriptor.hueRose
-                      : BitmapDescriptor.hueRed,
-                ),
+        child: Stack(
+          children: [
+            GoogleMap(
+              initialCameraPosition: CameraPosition(
+                target: _anchor,
+                zoom: 12.2,
               ),
-            if (deliveryLatLng != null)
-              Marker(
-                markerId: const MarkerId('delivery'),
-                position: deliveryLatLng!,
-                infoWindow: const InfoWindow(title: 'Delivery'),
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                  isDeliveryStop
-                      ? BitmapDescriptor.hueRed
-                      : BitmapDescriptor.hueAzure,
-                ),
+              markers: _markers,
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: false,
+              mapToolbarEnabled: false,
+              onCameraMove: (pos) => _currentCameraPosition = pos,
+              onMapCreated: (c) => _controller = c,
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.fullscreen_rounded,
+                    onTap: _openFullscreen,
+                    tooltip: 'Fullscreen',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.open_in_new_rounded,
+                    onTap: () =>
+                        launchMapsLocation(_anchor.latitude, _anchor.longitude),
+                    tooltip: 'Open in Maps',
+                  ),
+                ],
               ),
-          },
-          myLocationButtonEnabled: false,
-          zoomControlsEnabled: false,
-          mapToolbarEnabled: false,
+            ),
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.add_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomIn()),
+                    tooltip: 'Zoom in',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.remove_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomOut()),
+                    tooltip: 'Zoom out',
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _ExecutionInfoLine extends StatelessWidget {
+  const _ExecutionInfoLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(value, style: Theme.of(context).textTheme.titleMedium),
+        ],
       ),
     );
   }
@@ -618,6 +886,52 @@ class _MapGridPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+class _StatusHistoryRow extends StatelessWidget {
+  const _StatusHistoryRow({required this.entry});
+
+  final BookingHistoryEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final createdAt = DateTime.tryParse(entry.createdAt) == null
+        ? entry.createdAt
+        : formatPhilippineRaw(entry.createdAt, 'MMM d, h:mm a');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          margin: const EdgeInsets.only(top: 6),
+          decoration: const BoxDecoration(
+            color: AppColors.teal,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                formatStatusLabel(entry.toStatus),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 2),
+              Text(createdAt, style: Theme.of(context).textTheme.bodySmall),
+              if (entry.remarks != null &&
+                  entry.remarks!.trim().isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(entry.remarks!),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _StopInfoCard extends StatelessWidget {
   const _StopInfoCard({
     required this.title,
@@ -625,9 +939,17 @@ class _StopInfoCard extends StatelessWidget {
     required this.personLabel,
     required this.personName,
     required this.actionLabel,
+    required this.scheduleLabel,
+    required this.scheduleValue,
     required this.tint,
     required this.accent,
+    required this.riderName,
+    required this.referenceCode,
     this.contactNumber,
+    this.latitude,
+    this.longitude,
+    this.senderName,
+    this.codAmount,
   });
 
   final String title;
@@ -636,8 +958,31 @@ class _StopInfoCard extends StatelessWidget {
   final String personName;
   final String? contactNumber;
   final String actionLabel;
+  final String scheduleLabel;
+  final String scheduleValue;
   final Color tint;
   final Color accent;
+  final double? latitude;
+  final double? longitude;
+  final String riderName;
+  final String referenceCode;
+  final String? senderName;
+  final double? codAmount;
+
+  String _buildSmsBody() {
+    if (title == 'Pickup') {
+      return 'Hi $personName! I\'m $riderName, your Renier Express rider. '
+          'I\'m on my way to pick up parcel $referenceCode at $address. '
+          'Please have it ready. Thank you! – Renier Express';
+    }
+    final cod = codAmount != null && codAmount! > 0
+        ? ' Please prepare PHP ${codAmount!.toStringAsFixed(2)} for cash on delivery.'
+        : '';
+    final from = senderName != null ? ' from $senderName' : '';
+    return 'Hi $personName! I\'m $riderName, your Renier Express rider. '
+        'Your parcel $referenceCode$from is on its way to you.$cod '
+        'Please be available to receive your package. Thank you! – Renier Express';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -655,6 +1000,13 @@ class _StopInfoCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(address, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            '$scheduleLabel: $scheduleValue',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
           const SizedBox(height: 4),
           Text(
             '$personLabel: $personName${contactNumber == null || contactNumber!.trim().isEmpty ? '' : '  •  $contactNumber'}',
@@ -663,28 +1015,70 @@ class _StopInfoCard extends StatelessWidget {
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: accent),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  actionLabel,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
+          GestureDetector(
+            onTap: () {
+              if (latitude != null && longitude != null) {
+                launchMapsLocation(latitude!, longitude!);
+              } else {
+                launchMapsAddress(address);
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    actionLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Icon(Icons.open_in_new_rounded, size: 16, color: accent),
-              ],
+                  const SizedBox(width: 6),
+                  Icon(Icons.open_in_new_rounded, size: 16, color: accent),
+                ],
+              ),
             ),
           ),
+          if (contactNumber != null && contactNumber!.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchCall(contactNumber!),
+                    icon: const Icon(Icons.phone_rounded, size: 16),
+                    label: const Text('Call'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        launchSms(contactNumber!, body: _buildSmsBody()),
+                    icon: const Icon(Icons.message_rounded, size: 16),
+                    label: const Text('Message'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

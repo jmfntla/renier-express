@@ -1,11 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDateString,
   IsIn,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Min,
 } from 'class-validator';
 
 export class CreateBookingDto {
@@ -72,4 +74,43 @@ export class CreateBookingDto {
   @IsOptional()
   @IsString()
   itemPhotoUrl?: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Whether the rider must collect payment from the recipient on delivery.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  paymentOnDelivery?: boolean;
+
+  @ApiPropertyOptional({
+    example: 1500,
+    description: 'Amount due for the item itself when payment is collected on delivery.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  codAmount?: number;
+
+  @ApiPropertyOptional({
+    example: 120,
+    description: 'Additional delivery fee to collect from the recipient.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  deliveryFeeAmount?: number;
+
+  /** Sender display name — used by admin-created bookings to record the actual customer's name */
+  @ApiPropertyOptional({ example: 'Juan dela Cruz' })
+  @IsOptional()
+  @IsString()
+  senderName?: string;
+
+  /** Sender contact — used by admin-created bookings */
+  @ApiPropertyOptional({ example: '09181234567' })
+  @IsOptional()
+  @IsString()
+  senderContact?: string;
 }

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
@@ -29,6 +29,13 @@ describe('Renier Express E2E', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+        forbidNonWhitelisted: true,
+      }),
+    );
     await app.init();
   });
 
@@ -106,7 +113,8 @@ describe('Renier Express E2E', () => {
           fullName: 'New Tester',
           email: 'newtester@example.com',
           contactNumber: '09170001234',
-          password: 'testpass123',
+          password: 'Testpass123!',
+          dcphIdPhotoPath: 'dcph-ids/newtester.jpg',
         })
         .expect(201);
 
@@ -121,7 +129,72 @@ describe('Renier Express E2E', () => {
           fullName: 'Duplicate',
           email: 'newtester@example.com',
           contactNumber: '09170001235',
-          password: 'testpass123',
+          password: 'Testpass123!',
+          dcphIdPhotoPath: 'dcph-ids/duplicate.jpg',
+        })
+        .expect(400);
+    });
+
+    it('rejects registration when neither DCPH photo nor invite code is provided', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'No Verification',
+          email: 'no.verification@example.com',
+          contactNumber: '09170001238',
+          password: 'Testpass123!',
+        })
+        .expect(400);
+    });
+
+    it('rejects a full name with numbers', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Juan Dela Cruz 2',
+          email: 'invalid.name@example.com',
+          contactNumber: '09170001239',
+          password: 'Testpass123!',
+          dcphIdPhotoPath: 'dcph-ids/invalid-name.jpg',
+        })
+        .expect(400);
+    });
+
+    it('rejects an invalid email address', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Juan Dela Cruz',
+          email: 'invalid-email',
+          contactNumber: '09170001240',
+          password: 'Testpass123!',
+          dcphIdPhotoPath: 'dcph-ids/invalid-email.jpg',
+        })
+        .expect(400);
+    });
+
+    it('rejects a non-Philippine mobile number', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Juan Dela Cruz',
+          email: 'invalid.phone@example.com',
+          contactNumber: '08170001234',
+          password: 'Testpass123!',
+          dcphIdPhotoPath: 'dcph-ids/invalid-phone.jpg',
+        })
+        .expect(400);
+    });
+
+    it('rejects a weak password', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Juan Dela Cruz',
+          email: 'weak.password@example.com',
+          contactNumber: '09170001241',
+          password: 'weakpass',
+          dcphIdPhotoPath: 'dcph-ids/weak-password.jpg',
         })
         .expect(400);
     });
@@ -160,7 +233,7 @@ describe('Renier Express E2E', () => {
           fullName: 'Invite Code Member',
           email: 'invite.code.member@example.com',
           contactNumber: '09170001236',
-          password: 'testpass123',
+          password: 'Testpass123!',
           inviteCode,
         })
         .expect(201);
@@ -177,7 +250,7 @@ describe('Renier Express E2E', () => {
           fullName: 'Invite Code Reuse',
           email: 'invite.code.reuse@example.com',
           contactNumber: '09170001237',
-          password: 'testpass123',
+          password: 'Testpass123!',
           inviteCode,
         })
         .expect(400);
@@ -373,7 +446,8 @@ describe('Renier Express E2E', () => {
             fullName: 'Pending Approver',
             email: 'pending.approver@example.com',
             contactNumber: '09170009999',
-            password: 'testpass123',
+            password: 'Testpass123!',
+            dcphIdPhotoPath: 'dcph-ids/pending-approver.jpg',
           });
         const listRes = await request(app.getHttpServer())
           .get('/admin/members')

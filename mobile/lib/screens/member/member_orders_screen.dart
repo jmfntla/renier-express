@@ -67,27 +67,30 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
       future: _ordersFuture,
       builder: (context, snapshot) {
         final orders = _filtered(snapshot.data ?? const []);
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              TestKeys.semantics(
-                TestKeys.memberOrdersHeader,
-                CenteredTitleBar(
-                  key: TestKeys.memberOrdersHeader,
-                  title: 'Orders',
-                  trailing: TestKeys.semantics(
-                    TestKeys.memberOrdersRefresh,
-                    IconButton(
-                      key: TestKeys.memberOrdersRefresh,
-                      onPressed: _refresh,
-                      icon: const Icon(Icons.search_rounded, size: 20),
-                    ),
+        return Column(
+          children: [
+            TestKeys.semantics(
+              TestKeys.memberOrdersHeader,
+              CenteredTitleBar(
+                key: TestKeys.memberOrdersHeader,
+                title: 'Orders',
+                trailing: TestKeys.semantics(
+                  TestKeys.memberOrdersRefresh,
+                  IconButton(
+                    key: TestKeys.memberOrdersRefresh,
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.search_rounded, size: 20),
                   ),
                 ),
               ),
-              Padding(
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,8 +136,11 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
                   ],
                 ),
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

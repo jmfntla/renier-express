@@ -97,6 +97,10 @@ export interface Order {
   assignedHub: HubId;
   currentStatus: OrderStatus;
   failedAttemptCount: number;
+  paymentOnDelivery?: boolean;
+  codAmount?: number;
+  deliveryFeeAmount?: number;
+  totalCollectionAmount?: number;
   paymentStatus?: PaymentStatus;
   createdAt: string;
   updatedAt: string;
@@ -188,6 +192,21 @@ export interface ProofOfDelivery {
   signaturePath: string;
   remarks?: string;
   paymentStatus: PaymentStatus;
+  amountCollected?: number;
+  capturedAt: string;
+  latitude?: number;
+  longitude?: number;
+  createdAt: string;
+}
+
+export interface ProofOfPickup {
+  id: string;
+  testRunId?: string;
+  orderId: string;
+  stopId: string;
+  riderId: string;
+  photoPath: string;
+  remarks?: string;
   capturedAt: string;
   latitude?: number;
   longitude?: number;

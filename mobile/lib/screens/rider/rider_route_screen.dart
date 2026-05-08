@@ -13,7 +13,9 @@ import '../../widgets/app_ui.dart';
 import '../../widgets/route_preview_map.dart';
 
 class RiderRouteScreen extends ConsumerStatefulWidget {
-  const RiderRouteScreen({super.key});
+  const RiderRouteScreen({super.key, this.initialBatchId});
+
+  final String? initialBatchId;
 
   @override
   ConsumerState<RiderRouteScreen> createState() => _RiderRouteScreenState();
@@ -21,10 +23,13 @@ class RiderRouteScreen extends ConsumerStatefulWidget {
 
 class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
   late Future<List<RouteStop>> _routeFuture;
+  late String? _selectedBatchId;
+  bool _isMarkingArrivedAtHub = false;
 
   @override
   void initState() {
     super.initState();
+    _selectedBatchId = widget.initialBatchId;
     _routeFuture = _load();
   }
 
@@ -59,6 +64,55 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
     }
   }
 
+  Future<void> _markArrivedAtHub(String batchId, int pendingCount) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Mark All Picked Up Items as Arrived at Hub?',
+      message:
+          'This will update all picked-up items in this batch as arrived at hub.',
+      confirmLabel: 'Mark All',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    setState(() => _isMarkingArrivedAtHub = true);
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .markBatchArrivedAtHub(token, batchId: batchId);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Marked $pendingCount picked-up item${pendingCount == 1 ? '' : 's'} as arrived at hub.',
+          ),
+        ),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isMarkingArrivedAtHub = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
@@ -81,7 +135,12 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
       child: FutureBuilder<List<RouteStop>>(
         future: _routeFuture,
         builder: (context, snapshot) {
-          final stops = snapshot.data ?? const <RouteStop>[];
+          final allStops = snapshot.data ?? const <RouteStop>[];
+          final stops = _selectedBatchId == null
+              ? allStops
+              : allStops
+                    .where((stop) => stop.batchId == _selectedBatchId)
+                    .toList(growable: false);
           final batchLabels = stops
               .map((stop) => stop.batchCode ?? stop.batchId)
               .where((value) => value.trim().isNotEmpty)
@@ -89,45 +148,52 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
           final screenTitle = batchLabels.length == 1
               ? batchLabels.first
               : 'Today\'s Route';
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                CenteredTitleBar(
-                  title: screenTitle,
-                  leading: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
+          return Column(
+            children: [
+              CenteredTitleBar(
+                title: screenTitle,
+                leading: IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                    children: [
+                      snapshot.connectionState == ConnectionState.waiting
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 48),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          : snapshot.hasError
+                          ? EmptyStateCard(
+                              icon: Icons.error_outline_rounded,
+                              title: 'Unable to load route',
+                              message: '${snapshot.error}',
+                            )
+                          : allStops.isEmpty
+                          ? const EmptyStateCard(
+                              icon: Icons.route_rounded,
+                              title: 'No assigned route today',
+                              message:
+                                  'Optimized rider batches will appear here once assigned.',
+                            )
+                          : stops.isEmpty
+                          ? const EmptyStateCard(
+                              icon: Icons.inventory_2_outlined,
+                              title: 'Batch not available',
+                              message:
+                                  'This batch is no longer part of the rider route.',
+                            )
+                          : _buildRouteContent(context, stops),
+                    ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                  child: snapshot.connectionState == ConnectionState.waiting
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      : snapshot.hasError
-                      ? EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load route',
-                          message: '${snapshot.error}',
-                        )
-                      : stops.isEmpty
-                      ? const EmptyStateCard(
-                          icon: Icons.route_rounded,
-                          title: 'No assigned route today',
-                          message:
-                              'Optimized rider batches will appear here once assigned.',
-                        )
-                      : _buildRouteContent(context, stops),
-                ),
-              ],
-            ),
+              ),
+            ],
           );
         },
       ),
@@ -135,12 +201,51 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
   }
 
   Widget _buildRouteContent(BuildContext context, List<RouteStop> stops) {
-    final completed = stops.where((s) => s.isCompleted).length;
-    final total = stops.length;
-    final activeStop = stops.cast<RouteStop?>().firstWhere(
+    final sortedStops = [...stops]
+      ..sort((a, b) => a.sequence.compareTo(b.sequence));
+    final completed = sortedStops.where((s) => s.isCompleted).length;
+    final total = sortedStops.length;
+    final ongoingStops = sortedStops
+        .where((stop) => !stop.isCompleted)
+        .toList(growable: false);
+    final finishedStops = sortedStops
+        .where((stop) => stop.isCompleted)
+        .toList(growable: false);
+    final activeStop = ongoingStops.cast<RouteStop?>().firstWhere(
       (s) => !s!.isCompleted,
       orElse: () => null,
     );
+    final pickedUpStops = finishedStops
+        .where(
+          (stop) =>
+              stop.type == 'PICKUP' &&
+              (stop.orderStatus == 'picked_up' ||
+                  stop.orderStatus == 'in_transit'),
+        )
+        .toList(growable: false);
+    final arrivedAtHubStops = finishedStops
+        .where(
+          (stop) =>
+              stop.type == 'PICKUP' &&
+              !pickedUpStops.any((item) => item.stopId == stop.stopId),
+        )
+        .toList(growable: false);
+    final deliveredStops = finishedStops
+        .where(
+          (stop) => stop.type == 'DELIVERY' && stop.orderStatus == 'delivered',
+        )
+        .toList(growable: false);
+    final pendingHubUpdates = sortedStops
+        .where(
+          (stop) =>
+              stop.type == 'PICKUP' &&
+              stop.isCompleted &&
+              (stop.orderStatus == 'picked_up' ||
+                  stop.orderStatus == 'in_transit'),
+        )
+        .length;
+    final batchIds = sortedStops.map((stop) => stop.batchId).toSet();
+    final summaryBatchId = batchIds.length == 1 ? batchIds.first : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,28 +253,136 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
         _RouteSummaryCard(
           totalStops: total,
           completedStops: completed,
-          activeStopType: activeStop?.type,
+          currentStopType: activeStop?.type,
+          currentStopSequence: activeStop?.sequence,
         ),
         const SizedBox(height: 16),
-        _RoutePreviewCard(stops: stops),
+        _RoutePreviewCard(stops: sortedStops),
         const SizedBox(height: 16),
-        Text(
-          'Stops in sequence',
-          style: Theme.of(context).textTheme.titleLarge,
+        Text('Ongoing Stops', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        if (ongoingStops.isEmpty)
+          const SurfaceCard(child: Text('No remaining stops in this batch.'))
+        else
+          ...ongoingStops.map((stop) {
+            final isActive =
+                activeStop != null && stop.stopId == activeStop.stopId;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _RouteStopCard(
+                stop: stop,
+                isActive: isActive,
+                onTap: () => _openActions(stop),
+              ),
+            );
+          }),
+        _buildStopSection(
+          context,
+          title: 'Picked Up',
+          stops: pickedUpStops,
+          emptyMessage: 'Picked up stops will appear here once collected.',
+          trailing: summaryBatchId == null || pendingHubUpdates == 0
+              ? null
+              : TextButton(
+                  onPressed: _isMarkingArrivedAtHub
+                      ? null
+                      : () => _markArrivedAtHub(
+                          summaryBatchId,
+                          pendingHubUpdates,
+                        ),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    _isMarkingArrivedAtHub
+                        ? 'Updating...'
+                        : 'Mark All as Arrived at Hub',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+        ),
+        _buildStopSection(
+          context,
+          title: 'Arrived at Hub',
+          stops: arrivedAtHubStops,
+          emptyMessage:
+              'Stops arrived at hub will appear here once they are turned in.',
+        ),
+        _buildStopSection(
+          context,
+          title: 'Delivered',
+          stops: deliveredStops,
+          emptyMessage: 'Delivered stops will appear here once completed.',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStopSection(
+    BuildContext context, {
+    required String title,
+    required List<RouteStop> stops,
+    required String emptyMessage,
+    Widget? trailing,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final shouldStack = trailing != null && constraints.maxWidth < 360;
+
+            if (shouldStack) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerRight, child: trailing),
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const Spacer(),
+                ?trailing,
+              ],
+            );
+          },
         ),
         const SizedBox(height: 12),
-        ...stops.map((stop) {
-          final isActive =
-              activeStop != null && stop.stopId == activeStop.stopId;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _RouteStopCard(
-              stop: stop,
-              isActive: isActive,
-              onTap: () => _openActions(stop),
-            ),
-          );
-        }),
+        if (stops.isEmpty)
+          SurfaceCard(child: Text(emptyMessage))
+        else
+          ...stops.map((stop) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _RouteStopCard(
+                stop: stop,
+                isActive: false,
+                onTap: () => _openActions(stop),
+              ),
+            );
+          }),
       ],
     );
   }
@@ -179,12 +392,14 @@ class _RouteSummaryCard extends StatelessWidget {
   const _RouteSummaryCard({
     required this.totalStops,
     required this.completedStops,
-    this.activeStopType,
+    this.currentStopType,
+    this.currentStopSequence,
   });
 
   final int totalStops;
   final int completedStops;
-  final String? activeStopType;
+  final String? currentStopType;
+  final int? currentStopSequence;
 
   @override
   Widget build(BuildContext context) {
@@ -210,16 +425,16 @@ class _RouteSummaryCard extends StatelessWidget {
                 child: Text(
                   allDone
                       ? 'All stops completed'
-                      : activeStopType == 'PICKUP'
-                      ? 'Next: Pickup stop'
-                      : 'Next: Delivery stop',
+                      : currentStopType == 'PICKUP'
+                      ? 'Current: Pickup stop'
+                      : 'Current: Delivery stop',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: allDone ? AppColors.teal : AppColors.primary,
                   ),
                 ),
               ),
               Text(
-                '$completedStops / $totalStops',
+                '${allDone ? totalStops : (currentStopSequence ?? 1)} / $totalStops Stops',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: allDone ? AppColors.teal : AppColors.primary,
                 ),
@@ -336,92 +551,239 @@ class _RouteStopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = stop.isCompleted
+    final isPickup = stop.type == 'PICKUP';
+    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeTint = isPickup ? AppColors.tealTint : AppColors.primaryTint;
+
+    final cardTint = stop.isCompleted
         ? AppColors.tealTint
         : isActive
-        ? const Color(0xFFFFF4E8)
+        ? typeTint
         : Colors.white;
 
-    return SurfaceCard(
-      tint: tint,
-      child: TestKeys.semantics(
-        TestKeys.riderStopItem(stop.stopId),
-        InkWell(
-          key: TestKeys.riderStopItem(stop.stopId),
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  _SequenceBadge(
-                    sequence: stop.sequence,
-                    isCompleted: stop.isCompleted,
-                    isActive: isActive,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
+    final fromName = isPickup
+        ? stop.contactName
+        : (stop.senderName ?? stop.contactName);
+    final toName = isPickup ? null : stop.contactName;
+
+    return TestKeys.semantics(
+      TestKeys.riderStopItem(stop.stopId),
+      InkWell(
+        key: TestKeys.riderStopItem(stop.stopId),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          decoration: BoxDecoration(
+            color: cardTint,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(width: 4, color: typeColor),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${stop.type == 'PICKUP' ? 'Pickup' : 'Delivery'} - ${stop.contactName}',
-                          style: Theme.of(context).textTheme.titleMedium,
+                        Row(
+                          children: [
+                            _SequenceBadge(
+                              sequence: stop.sequence,
+                              isCompleted: stop.isCompleted,
+                              isActive: isActive,
+                              typeColor: typeColor,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                stop.referenceCode.isNotEmpty
+                                    ? stop.referenceCode
+                                    : stop.orderId,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (stop.isCompleted)
+                              _TypeChip(
+                                label: 'Done',
+                                color: AppColors.teal,
+                                tint: AppColors.tealTint,
+                              )
+                            else
+                              _TypeChip(
+                                label: isPickup ? 'PICKUP' : 'DELIVERY',
+                                color: typeColor,
+                                tint: typeTint,
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          stop.address,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textSecondary),
+                        const SizedBox(height: 10),
+                        _StopAddressRow(
+                          icon: Icons.radio_button_checked_rounded,
+                          iconColor: AppColors.teal,
+                          label: fromName,
+                          sublabel: isPickup ? stop.address : null,
                         ),
+                        const SizedBox(height: 6),
+                        _StopAddressRow(
+                          icon: Icons.location_on_rounded,
+                          iconColor: AppColors.primary,
+                          label: toName ?? '—',
+                          sublabel: isPickup ? null : stop.address,
+                          dimmed: toName == null,
+                        ),
+                        if (stop.paymentOnDelivery &&
+                            (stop.totalCollectionAmount ?? 0) > 0) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryTint,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'COD: ${_formatPhp(stop.totalCollectionAmount ?? 0)}',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                        ],
+                        if (isActive && !stop.isCompleted) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: onTap,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                              ),
+                              child: Text(
+                                stop.orderStatus == 'out_for_delivery'
+                                    ? 'Capture POD & Complete'
+                                    : 'Open Stop',
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  InfoPill(
-                    label: stop.status,
-                    backgroundColor: stop.isCompleted
-                        ? AppColors.tealTint
-                        : isActive
-                        ? AppColors.amberTint
-                        : AppColors.surfaceAlt,
-                    foregroundColor: stop.isCompleted
-                        ? AppColors.teal
-                        : isActive
-                        ? AppColors.amber
-                        : AppColors.textTertiary,
-                  ),
-                ],
-              ),
-              if (stop.referenceCode.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  stop.referenceCode,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textTertiary,
-                  ),
                 ),
               ],
-              if (isActive && !stop.isCompleted) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: onTap,
-                    child: Text(
-                      stop.orderStatus == 'out_for_delivery'
-                          ? 'Capture POD & Complete'
-                          : 'Open Stop',
-                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TypeChip extends StatelessWidget {
+  const _TypeChip({
+    required this.label,
+    required this.color,
+    required this.tint,
+  });
+
+  final String label;
+  final Color color;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+class _StopAddressRow extends StatelessWidget {
+  const _StopAddressRow({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    this.sublabel,
+    this.dimmed = false,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String? sublabel;
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(
+            icon,
+            size: 14,
+            color: dimmed ? AppColors.textTertiary : iconColor,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: dimmed
+                      ? AppColors.textTertiary
+                      : AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (sublabel != null) ...[
+                const SizedBox(height: 1),
+                Text(
+                  sublabel!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -431,46 +793,50 @@ class _SequenceBadge extends StatelessWidget {
     required this.sequence,
     required this.isCompleted,
     required this.isActive,
+    required this.typeColor,
   });
 
   final int sequence;
   final bool isCompleted;
   final bool isActive;
+  final Color typeColor;
 
   @override
   Widget build(BuildContext context) {
-    if (isCompleted) {
-      return Container(
-        width: 34,
-        height: 34,
-        decoration: const BoxDecoration(
-          color: AppColors.teal,
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
-      );
-    }
-
     return Container(
-      width: 34,
-      height: 34,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.primary : AppColors.surfaceAlt,
+        color: isCompleted
+            ? AppColors.tealTint
+            : isActive
+            ? typeColor
+            : AppColors.surfaceAlt,
         shape: BoxShape.circle,
-        border: isActive
-            ? null
-            : Border.all(color: AppColors.textTertiary.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: isCompleted
+              ? AppColors.teal
+              : isActive
+              ? typeColor
+              : typeColor.withValues(alpha: 0.5),
+        ),
       ),
       child: Center(
         child: Text(
           '$sequence',
           style: TextStyle(
-            color: isActive ? Colors.white : AppColors.textSecondary,
+            color: isCompleted
+                ? AppColors.teal
+                : isActive
+                ? Colors.white
+                : typeColor,
             fontWeight: FontWeight.w700,
-            fontSize: 14,
+            fontSize: 13,
           ),
         ),
       ),
     );
   }
 }
+
+String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';

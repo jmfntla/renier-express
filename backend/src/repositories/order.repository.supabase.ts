@@ -42,6 +42,10 @@ interface OrderRow {
   time_window_preference: TimeWindow | null;
   item_description: string;
   item_photo_path: string | null;
+  payment_on_delivery: boolean | null;
+  cod_amount: number | null;
+  delivery_fee_amount: number | null;
+  total_collection_amount: number | null;
   assigned_hub: HubId | null;
   current_status: OrderStatus;
   failed_attempt_count: number;
@@ -73,6 +77,10 @@ function rowToOrder(row: OrderRow): Order {
     timeWindowPreference: row.time_window_preference ?? undefined,
     itemDescription: row.item_description,
     itemPhotoPath: row.item_photo_path ?? undefined,
+    paymentOnDelivery: row.payment_on_delivery ?? undefined,
+    codAmount: row.cod_amount ?? undefined,
+    deliveryFeeAmount: row.delivery_fee_amount ?? undefined,
+    totalCollectionAmount: row.total_collection_amount ?? undefined,
     assignedHub: row.assigned_hub ?? 'makati',
     currentStatus: row.current_status,
     failedAttemptCount: row.failed_attempt_count,
@@ -126,6 +134,15 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
   }
   if (patch.itemPhotoPath !== undefined)
     out.item_photo_path = patch.itemPhotoPath;
+  if (patch.paymentOnDelivery !== undefined)
+    out.payment_on_delivery = patch.paymentOnDelivery;
+  if (patch.codAmount !== undefined) out.cod_amount = patch.codAmount;
+  if (patch.deliveryFeeAmount !== undefined) {
+    out.delivery_fee_amount = patch.deliveryFeeAmount;
+  }
+  if (patch.totalCollectionAmount !== undefined) {
+    out.total_collection_amount = patch.totalCollectionAmount;
+  }
   if (patch.assignedHub !== undefined) out.assigned_hub = patch.assignedHub;
   if (patch.currentStatus !== undefined)
     out.current_status = patch.currentStatus;
@@ -144,7 +161,54 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
 }
 
 function isMissingColumnError(error: { message: string }, column: string) {
-  return error.message.includes(`'${column}' column`);
+  return (
+    error.message.includes(`'${column}' column`) ||
+    error.message.includes(`"${column}" column`) ||
+    error.message.includes(`Could not find the '${column}' column`) ||
+    error.message.includes(`Could not find the "${column}" column`)
+  );
+}
+
+const OPTIONAL_ORDER_COLUMNS = [
+  'item_photo_path',
+  'payment_on_delivery',
+  'cod_amount',
+  'delivery_fee_amount',
+  'total_collection_amount',
+] as const;
+
+function stripMissingOptionalColumn(
+  payload: Record<string, unknown>,
+  error: { message: string },
+): boolean {
+  for (const column of OPTIONAL_ORDER_COLUMNS) {
+    if (
+      Object.prototype.hasOwnProperty.call(payload, column) &&
+      isMissingColumnError(error, column)
+    ) {
+      delete payload[column];
+      return true;
+    }
+  }
+  return false;
+}
+
+function usesCodFields(payload: Record<string, unknown>): boolean {
+  return (
+    payload.payment_on_delivery === true ||
+    payload.cod_amount != null ||
+    payload.delivery_fee_amount != null ||
+    payload.total_collection_amount != null
+  );
+}
+
+function isCodColumn(column: string): boolean {
+  return [
+    'payment_on_delivery',
+    'cod_amount',
+    'delivery_fee_amount',
+    'total_collection_amount',
+  ].includes(column);
 }
 
 @Injectable()
@@ -219,6 +283,10 @@ export class SupabaseOrderRepository extends OrderRepository {
       time_window_preference: input.timeWindowPreference ?? null,
       item_description: input.itemDescription,
       item_photo_path: input.itemPhotoPath ?? null,
+      payment_on_delivery: input.paymentOnDelivery ?? null,
+      cod_amount: input.codAmount ?? null,
+      delivery_fee_amount: input.deliveryFeeAmount ?? null,
+      total_collection_amount: input.totalCollectionAmount ?? null,
       assigned_hub: input.assignedHub,
       current_status: input.currentStatus,
       failed_attempt_count: input.failedAttemptCount,
@@ -235,8 +303,18 @@ export class SupabaseOrderRepository extends OrderRepository {
       .select('*')
       .single<OrderRow>();
 
-    if (error && isMissingColumnError(error, 'item_photo_path')) {
-      delete payload.item_photo_path;
+    while (error) {
+      const missingCodColumn = OPTIONAL_ORDER_COLUMNS.find(
+        (column) => isCodColumn(column) && isMissingColumnError(error!, column),
+      );
+      if (missingCodColumn && usesCodFields(payload)) {
+        throw new InternalServerErrorException(
+          'Cash on Delivery requires the live database COD schema patch. Apply backend/supabase/patches/2026-05-08-cod-fields.sql and restart the backend.',
+        );
+      }
+      if (!stripMissingOptionalColumn(payload, error)) {
+        break;
+      }
       const retry = await this.client
         .from('orders')
         .insert(payload)
@@ -263,12 +341,18 @@ export class SupabaseOrderRepository extends OrderRepository {
       .select('*')
       .maybeSingle<OrderRow>();
 
-    if (
-      error &&
-      Object.prototype.hasOwnProperty.call(payload, 'item_photo_path') &&
-      isMissingColumnError(error, 'item_photo_path')
-    ) {
-      delete payload.item_photo_path;
+    while (error) {
+      const missingCodColumn = OPTIONAL_ORDER_COLUMNS.find(
+        (column) => isCodColumn(column) && isMissingColumnError(error!, column),
+      );
+      if (missingCodColumn && usesCodFields(payload)) {
+        throw new InternalServerErrorException(
+          'Cash on Delivery requires the live database COD schema patch. Apply backend/supabase/patches/2026-05-08-cod-fields.sql and restart the backend.',
+        );
+      }
+      if (!stripMissingOptionalColumn(payload, error)) {
+        break;
+      }
       const retry = await this.client
         .from('orders')
         .update(payload)

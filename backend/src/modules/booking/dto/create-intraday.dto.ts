@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
 export class CreateIntradayDto {
   @ApiProperty({ example: 'Maria Santos' })
@@ -42,4 +42,25 @@ export class CreateIntradayDto {
   @IsOptional()
   @IsString()
   timeWindowPreference?: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Whether the rider must collect payment from the recipient on delivery.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  paymentOnDelivery?: boolean;
+
+  @ApiPropertyOptional({ example: 1500 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  codAmount?: number;
+
+  @ApiPropertyOptional({ example: 120 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  deliveryFeeAmount?: number;
 }

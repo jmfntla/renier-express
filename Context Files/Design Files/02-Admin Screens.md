@@ -1,7 +1,17 @@
 # RENIER EXPRESS - ADMIN SCREENS
 **Version:** 2.0 (Streamlined)  
 **User Role:** Admin (Renier Alvarez - Business Owner)  
-**Platform Access:** Mobile App (Primary) + Web App (Secondary)
+**Platform Access:** Mobile App
+
+> Current implementation override (May 7, 2026)
+>
+> This file still has useful screen-direction value, but some admin concepts here are ahead of the current codebase.
+>
+> Important corrections for this file:
+> - the current product is mobile-only
+> - admin dashboard stats and batch flows are implemented, but older references to fully surfaced forecast charts, dedicated AI dashboard sections, and date-specific capacity-override management should be treated as planned/prototype-only unless confirmed in code
+> - admin batch detail editing is implemented for draft batches, including rider assignment, split/merge/move/remove flows, and draft stop reorder
+> - if any section here conflicts with current mobile screens or backend endpoints, trust the code and the updated master/technical/operational markdowns first
 
 ---
 
@@ -472,11 +482,11 @@ Vertical stack of full-width buttons (12px gap):
 - White card, rounded corners, padding
 - Phone with icon
 - Email with icon
-- Facebook profile link with icon (tappable, opens browser)
+- DCPH ID photo status with icon
 
 **Verification Status Card:**
 - If verified: Green checkmark icon, "DCPH Member", "Verified: [date]", "By: Admin"
-- If pending: Amber clock icon, "Awaiting Verification", "Registered: [X] ago", Facebook profile link with "View Profile" button
+- If pending: Amber clock icon, "Awaiting Verification", "Registered: [X] ago", DCPH ID photo preview with "View ID" button or invite-code fast-track badge when applicable
 
 **Saved Addresses (Collapsible):**
 - Section header: "Saved Addresses ([X])"
@@ -502,10 +512,11 @@ Vertical stack of full-width buttons (12px gap):
 **Verification Card:**
 - Amber clock icon, "Awaiting Verification"
 - Registered timestamp
-- Facebook Profile link with "View Profile" button
+- DCPH ID photo preview with "View ID" button when a photo was uploaded
+- Invite-code fast-track badge if the registration used an admin invite code instead of a photo
 - DCPH Membership Check: Two checkboxes (unchecked by default)
   - "Member found in group"
-  - "Profile matches details"
+  - "Verification matches registration details"
 - Verification Notes: Textarea (optional, 500 chars max, placeholder: "Add verification notes")
 - Primary button: "Approve Member" (full-width)
 - Danger button: "Reject Registration" (full-width, outlined)

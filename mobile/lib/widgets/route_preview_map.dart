@@ -9,6 +9,9 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../config/design_tokens.dart';
 import '../config/maps_config.dart';
 import '../services/maps_route_service.dart';
+import '../utils/launcher_utils.dart';
+import 'app_ui.dart';
+import 'map_fullscreen_page.dart';
 
 class RoutePreviewStop {
   const RoutePreviewStop({
@@ -63,6 +66,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
   Set<Polyline> _polylines = const {};
   bool _isPreparing = true;
   String? _loadedSignature;
+  CameraPosition? _currentCameraPosition;
   final GoogleMapsRouteService _routeService = GoogleMapsRouteService();
 
   @override
@@ -212,6 +216,50 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
     }
   }
 
+  LatLng _mapsTarget() {
+    final hub = widget.showHubMarker
+        ? MapsConfig.hubLocation(widget.hubId)
+        : null;
+    if (hub != null) return hub;
+    if (widget.stops.isNotEmpty) {
+      return LatLng(widget.stops.first.latitude, widget.stops.first.longitude);
+    }
+    return MapsConfig.metroManilaCenter;
+  }
+
+  CameraPosition _fullscreenInitialCamera() {
+    if (_currentCameraPosition != null) return _currentCameraPosition!;
+    final hubLoc = widget.showHubMarker
+        ? MapsConfig.hubLocation(widget.hubId)
+        : null;
+    final pts = <LatLng>[
+      ...?hubLoc == null ? null : [hubLoc],
+      ...widget.stops.map((s) => LatLng(s.latitude, s.longitude)),
+    ];
+    if (pts.isEmpty) {
+      return CameraPosition(target: MapsConfig.metroManilaCenter, zoom: 11.8);
+    }
+    final center = LatLng(
+      pts.map((p) => p.latitude).reduce((a, b) => a + b) / pts.length,
+      pts.map((p) => p.longitude).reduce((a, b) => a + b) / pts.length,
+    );
+    return CameraPosition(target: center, zoom: 11.8);
+  }
+
+  void _openFullscreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MapFullscreenPage(
+          title: 'Route Preview',
+          markers: _markers,
+          polylines: _polylines,
+          initialCamera: _fullscreenInitialCamera(),
+          mapsTarget: _mapsTarget(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final points = widget.stops
@@ -243,10 +291,54 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
               rotateGesturesEnabled: true,
               tiltGesturesEnabled: true,
               zoomGesturesEnabled: true,
+              onCameraMove: (pos) => _currentCameraPosition = pos,
               onMapCreated: (controller) {
                 _controller = controller;
                 unawaited(_fitCamera());
               },
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.fullscreen_rounded,
+                    onTap: _openFullscreen,
+                    tooltip: 'Fullscreen',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.open_in_new_rounded,
+                    onTap: () => launchMapsLocation(
+                      _mapsTarget().latitude,
+                      _mapsTarget().longitude,
+                    ),
+                    tooltip: 'Open in Maps',
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 8,
+              bottom: widget.showLegend ? 72 : 8,
+              child: Column(
+                children: [
+                  MapControlButton(
+                    icon: Icons.add_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomIn()),
+                    tooltip: 'Zoom in',
+                  ),
+                  const SizedBox(height: 6),
+                  MapControlButton(
+                    icon: Icons.remove_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomOut()),
+                    tooltip: 'Zoom out',
+                  ),
+                ],
+              ),
             ),
             if (widget.showLegend)
               Positioned(

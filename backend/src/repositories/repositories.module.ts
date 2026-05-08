@@ -33,6 +33,9 @@ import { SupabaseRiderProfileRepository } from './rider-profile.repository.supab
 import { ProofOfDeliveryRepository } from './proof-of-delivery.repository';
 import { InMemoryProofOfDeliveryRepository } from './proof-of-delivery.repository.memory';
 import { SupabaseProofOfDeliveryRepository } from './proof-of-delivery.repository.supabase';
+import { ProofOfPickupRepository } from './proof-of-pickup.repository';
+import { InMemoryProofOfPickupRepository } from './proof-of-pickup.repository.memory';
+import { SupabaseProofOfPickupRepository } from './proof-of-pickup.repository.supabase';
 import { AiTrainingDataRepository } from './ai-training-data.repository';
 import { InMemoryAiTrainingDataRepository } from './ai-training-data.repository.memory';
 import { SupabaseAiTrainingDataRepository } from './ai-training-data.repository.supabase';
@@ -173,6 +176,19 @@ const proofOfDeliveryRepositoryProvider: Provider = {
       : new InMemoryProofOfDeliveryRepository(store),
 };
 
+const proofOfPickupRepositoryProvider: Provider = {
+  provide: ProofOfPickupRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseProofOfPickupRepository(supabase)
+      : new InMemoryProofOfPickupRepository(store),
+};
+
 const aiTrainingDataRepositoryProvider: Provider = {
   provide: AiTrainingDataRepository,
   inject: [ConfigService, AppStore, SupabaseService],
@@ -225,6 +241,7 @@ const deviceTokenRepositoryProvider: Provider = {
     batchRepositoryProvider,
     riderProfileRepositoryProvider,
     proofOfDeliveryRepositoryProvider,
+    proofOfPickupRepositoryProvider,
     aiTrainingDataRepositoryProvider,
     riderLocationRepositoryProvider,
     deviceTokenRepositoryProvider,
@@ -240,6 +257,7 @@ const deviceTokenRepositoryProvider: Provider = {
     BatchRepository,
     RiderProfileRepository,
     ProofOfDeliveryRepository,
+    ProofOfPickupRepository,
     AiTrainingDataRepository,
     RiderLocationRepository,
     DeviceTokenRepository,

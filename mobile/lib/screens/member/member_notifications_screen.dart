@@ -96,20 +96,23 @@ class _MemberNotificationsScreenState
         final notifications = snapshot.data ?? const <NotificationItem>[];
         final sections = _groupNotifications(notifications);
 
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              TestKeys.semantics(
-                TestKeys.memberNotificationsHeader,
-                _NotificationsHeader(
-                  key: TestKeys.memberNotificationsHeader,
-                  showMarkAllRead: notifications.any((item) => !item.isRead),
-                  onMarkAllRead: _markAllRead,
-                ),
+        return Column(
+          children: [
+            TestKeys.semantics(
+              TestKeys.memberNotificationsHeader,
+              _NotificationsHeader(
+                key: TestKeys.memberNotificationsHeader,
+                showMarkAllRead: notifications.any((item) => !item.isRead),
+                onMarkAllRead: _markAllRead,
               ),
-              Padding(
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,8 +166,11 @@ class _MemberNotificationsScreenState
                   ],
                 ),
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

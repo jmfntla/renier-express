@@ -5,9 +5,9 @@ You are being given a set of fixes to apply to this codebase. Read every fix com
 ## Rules of Engagement
 
 ### Before You Write a Single Line
-0. Read the markdown files in E:\repo\renier-express\Context Files, and if you need to make screens or any UX interactble components, open and identify the appropriate screenshot image of the equivalent prototype.
-1. Read the relevant files (whether it be context, or actual files that need to be edited) thouroughly, understand the context and the problem and carefully think of a solution that is efficient and achieves the goal
-2. **Read the entire fix list first.** Understand the full scope before acting. Fixes may be interdependent — changing file A for fix #1 while ignoring that fix #3 also touches file A will create conflicts you'll have to undo.
+
+1. **Read the entire fix list first.** Understand the full scope before acting. Fixes may be interdependent — changing file A for fix #1 while ignoring that fix #3 also touches file A will create conflicts you'll have to undo.
+2. **IF THE FIX/CHANGES LISTED ARE IN CONFLICT/DIFFERENT FROM WHATS STATED IN THE CONTEXT FILES THEN IT MEANS THE CONTENT IN THE CONTEXT FILES IS OUTDATED. SO REMEMBER TO PRIORITIZE THE INDICATED CHANGES OVER THE STALE CONTENT OF THOSE FILES**
 3. **Trace the dependency graph.** For each fix, identify every file, function, type, import, and test that will be affected. If fix #2 changes a function signature, find every caller of that function before you start editing.
 4. **Plan your execution order.** Work from the lowest-level changes (types, schemas, utilities) upward to higher-level consumers (services, controllers, UI). Never edit a consumer before its dependency is updated.
 
@@ -30,23 +30,24 @@ You are being given a set of fixes to apply to this codebase. Read every fix com
 
 ## Fixes to Apply
 
-1. Batch ID formatting
-
-make the batch ID follow a format that is readable but at the same time maintains uniqueness (dont use a random string like what is currently being used)
-
-2.  Rider Area Assignment
-
-Rider’s are assigned to a specific area (hardcoded). that area dictates their coverage and what batch clustered locations can be given to them. after implementing this fix the accurace of the Suggested rider suggestion in the review batches for the batches generated, because it is not accurate (for example: from 3 batches that are mainly a batch in northern metro manilla a batch in central metro manila and a batch in southern metro manila, the current system suggests only the South Rider for all 3 of those batches. and that is incorrect)
+when in address select: moving the map and wanting to get the address based on the pin on the middle of the map, i get this API error:
+This API key is not authorized to use this service or
+API. Please check the API restrictions settings of
+your API key in the Google Cloud Console to ensure
+that all of the APIs and services you need to use are
+correctly specified in the list Of enabled APIs. For
+more information, see https://
+developers.google.com/maps/api-key-best-
+practices.
 
 ## Execution Checklist (for you to follow)
 
 - [ ] Read all fixes completely
 - [ ] Map affected files and dependencies for each fix
-- [ ] Determine execution order
-- [ ] Apply Fix 1 → verify build → report
-- [ ] Apply Fix 2 → verify build → report
-- [ ] Apply Fix 3 → verify build → report
+- [ ] Read the fix list and re-arrange execution order based on most efficient order. an order that should start with the fix that would impact the codebase the most and end with the one that would impact it the least
+- [ ] Apply Fix order 1 → verify build → report
+- [ ] Apply Fix order 2 → verify build → report
+- [ ] Apply Fix order 3 → verify build → report etc.
 - [ ] Final full build/lint/type-check pass
-- [ ] If one the fix/fixes listed is a correction to the context files your were basing off of, update the relevant lines of the relevant files that needs to reflect those corrections. this is to avoid using outdate context for future sessions
 - [ ] Summary of all changes
 - [ ] Make sure to udpate the handoff.md with the changes you made or the features you implemented. avoid over summarization. you are enrouraged to document the important details than any new session should take not of. do not include plans (only include if explicitly stated to document continuation procedures)

@@ -112,6 +112,28 @@ export class RiderService {
     }
   }
 
+  async getProfile(user: Profile) {
+    const rider = await this.riderProfiles.getByProfileId(user.id);
+    if (!rider) {
+      throw new NotFoundException('Rider profile not found');
+    }
+
+    return {
+      id: rider.id,
+      profileId: rider.profileId,
+      coverageZone: rider.coverageZone,
+      isAvailable: rider.isAvailable,
+      vehiclePlate: rider.vehiclePlate,
+    };
+  }
+
+  private batchCodeFor(batch: { batchDate: string; assignedHub: string; clusterLabel: number }) {
+    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
+    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
+    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
+    return `RE-${datePart}-${hubPart}-${seqPart}`;
+  }
+
   async getEarnings(user: Profile) {
     const rider = await this.riderProfiles.getByProfileId(user.id);
     if (!rider) {
@@ -170,15 +192,13 @@ export class RiderService {
     const batchById = new Map(batches.map((batch) => [batch.id, batch]));
     const orders = await this.orders.list();
     const orderById = new Map(orders.map((order) => [order.id, order]));
-    const assignedDeliveryStops = (await this.stops.list()).filter(
+    const assignedStops = (await this.stops.list()).filter(
       (stop) =>
-        stop.type === 'delivery' &&
         stop.batchId != null &&
         batchIds.has(stop.batchId),
     );
 
-    const deliveries = assignedDeliveryStops
-      .filter((stop) => stop.isCompleted || stop.completedAt != null)
+    const deliveries = assignedStops
       .map((stop) => {
         const order = orderById.get(stop.orderId);
         const batch = stop.batchId ? batchById.get(stop.batchId) : undefined;
@@ -186,35 +206,52 @@ export class RiderService {
           orderId: stop.orderId,
           stopId: stop.id,
           batchId: stop.batchId,
+          batchCode: batch ? this.batchCodeFor(batch) : undefined,
+          batchDate: batch?.batchDate ?? stop.scheduledDate,
           referenceCode: order?.referenceCode ?? stop.orderId,
+          stopType: stop.type,
           pickupAddress: order?.pickupAddress ?? '',
           dropoffAddress: order?.dropoffAddress ?? stop.address,
           recipientName: order?.recipientName ?? stop.contactName,
           recipientContact: order?.recipientContact ?? stop.contactNumber,
           status: order?.currentStatus ?? 'delivered',
+          isCompleted: stop.isCompleted,
           completedAt: stop.completedAt,
           scheduledDate: stop.scheduledDate,
           earningsPhp: RATE_PER_DELIVERY_PHP,
           hub: batch?.assignedHub,
+          paymentOnDelivery: order?.paymentOnDelivery,
+          codAmount: order?.codAmount,
+          deliveryFeeAmount: order?.deliveryFeeAmount,
+          totalCollectionAmount: order?.totalCollectionAmount,
           paymentStatus: order?.paymentStatus,
         };
       })
       .sort((a, b) => {
-        const left = a.completedAt ?? a.scheduledDate;
-        const right = b.completedAt ?? b.scheduledDate;
-        return right.localeCompare(left);
+        const rightBatchDate = b.batchDate;
+        const leftBatchDate = a.batchDate;
+        if (rightBatchDate !== leftBatchDate) {
+          return rightBatchDate.localeCompare(leftBatchDate);
+        }
+        return (b.completedAt ?? b.scheduledDate).localeCompare(
+          a.completedAt ?? a.scheduledDate,
+        );
       });
 
-    const failed = assignedDeliveryStops.filter((stop) => {
+    const failed = assignedStops.filter((stop) => {
       const order = orderById.get(stop.orderId);
       return ['failed_attempt', 'returned_to_sender'].includes(
         order?.currentStatus ?? '',
       );
     }).length;
+    const completed = assignedStops.filter((stop) => {
+      const order = orderById.get(stop.orderId);
+      return stop.isCompleted || order?.currentStatus === 'delivered';
+    }).length;
 
     return {
-      total: assignedDeliveryStops.length,
-      completed: deliveries.length,
+      total: assignedStops.length,
+      completed,
       failed,
       deliveries,
     };

@@ -99,27 +99,25 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       future: _notificationsFuture,
       builder: (context, snapshot) {
         final notifications = snapshot.data ?? const <NotificationItem>[];
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              CenteredTitleBar(
-                title: widget.title,
-                leading: widget.embeddedInShell
-                    ? null
-                    : IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 18,
-                        ),
+        return Column(
+          children: [
+            CenteredTitleBar(
+              title: widget.title,
+              leading: widget.embeddedInShell
+                  ? null
+                  : IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 18,
                       ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                   children: [
                     if (notifications.any((item) => !item.isRead))
                       Align(
@@ -216,8 +214,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );

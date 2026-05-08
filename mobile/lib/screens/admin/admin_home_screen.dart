@@ -32,7 +32,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     super.initState();
     _dashboardFuture = _loadDashboard();
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 60),
+      const Duration(minutes: 2),
       (_) => _refresh(),
     );
   }
@@ -79,21 +79,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await future;
   }
 
-  Future<void> _approveMember(PendingMember member) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final session = ref.read(sessionProvider);
-    final token = session?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-
-    await ref.read(backendRepositoryProvider).approveMember(token, member.id);
-    messenger.showSnackBar(
-      SnackBar(content: Text('${member.fullName} approved')),
-    );
-    await _refresh();
-  }
-
   Future<void> _generateInviteCode() async {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider);
@@ -110,64 +95,23 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           .generateInviteCode(token);
       final inviteCode =
           result['code'] as String? ?? result['token'] as String? ?? '';
-      final expiresInMinutes =
-          result['expiresInMinutes'] as int? ?? 20;
+      final expiresInMinutes = result['expiresInMinutes'] as int? ?? 20;
 
       if (!mounted) return;
 
       await showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Invite Code Generated'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Share this one-time code with the member. It expires in $expiresInMinutes minutes and becomes invalid immediately after one successful registration.',
-                style: Theme.of(ctx).textTheme.bodyMedium,
+        builder: (ctx) => _InviteCodeDialog(
+          code: inviteCode,
+          expiresInMinutes: expiresInMinutes,
+          onCopy: () {
+            Clipboard.setData(ClipboardData(text: inviteCode));
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text('Invite code copied to clipboard'),
               ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceAlt,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: SelectableText(
-                  inviteCode,
-                  style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
-                    fontFamily: 'monospace',
-                    letterSpacing: 1.1,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Codes are case-sensitive.',
-                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Close'),
-            ),
-            ElevatedButton.icon(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: inviteCode));
-                messenger.showSnackBar(
-                  const SnackBar(content: Text('Invite code copied to clipboard')),
-                );
-                Navigator.of(ctx).pop();
-              },
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              label: const Text('Copy'),
-            ),
-          ],
+            );
+          },
         ),
       );
     } catch (error) {
@@ -230,15 +174,18 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             ? 0
             : dashboard.analytics.inTransitToday;
 
-        return RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              DashboardBrandBar(
-                trailing: NotificationBellButton(onPressed: _openNotifications),
-              ),
-              Padding(
+        return Column(
+          children: [
+            DashboardBrandBar(
+              trailing: NotificationBellButton(onPressed: _openNotifications),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Padding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,6 +232,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             subLabel:
                                 '${dashboard.analytics.completedToday} completed',
                             subLabelColor: AppColors.teal,
+                            onTap: () =>
+                                context.go('/admin/orders?tab=orders'),
                           ),
                           _DashboardStatCard(
                             icon: Icons.grid_view_rounded,
@@ -294,6 +243,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             value: '${dashboard.analytics.activeBatches}',
                             subLabel: '$unassignedBatchCount unassigned',
                             subLabelColor: AppColors.primary,
+                            onTap: () =>
+                                context.go('/admin/orders?tab=batches'),
                           ),
                           _DashboardStatCard(
                             icon: Icons.local_shipping_outlined,
@@ -302,6 +253,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             title: 'Available Riders',
                             value: '${dashboard.analytics.availableRiders}',
                             subLabel: '$ridersOnRoute in transit today',
+                            onTap: () =>
+                                context.go('/admin/orders?tab=riders'),
                           ),
                           _DashboardStatCard(
                             icon: Icons.analytics_outlined,
@@ -310,6 +263,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             title: 'Pending Bookings',
                             value: '${dashboard.analytics.pendingBookings}',
                             subLabel: 'Not yet batched',
+                            onTap: () =>
+                                context.go('/admin/orders?tab=orders'),
                           ),
                         ],
                       ),
@@ -343,6 +298,22 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                           onPressed: () => context.go('/admin/orders'),
                           icon: const Icon(Icons.inventory_2_outlined),
                           label: const Text('View All Orders'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final result = await context.push<bool>(
+                              '/admin/orders/new',
+                            );
+                            if (result == true && mounted) {
+                              await _refresh();
+                            }
+                          },
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('New Manual Delivery'),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -387,47 +358,47 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             .map(
                               (member) => Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
-                                child: SurfaceCard(
-                                  child: Row(
-                                    children: [
-                                      CircleAvatar(
-                                        backgroundColor: AppColors.primaryTint,
-                                        foregroundColor: AppColors.primary,
-                                        child: Text(_initials(member.fullName)),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              member.fullName,
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.titleMedium,
-                                            ),
-                                            Text(
-                                              member.email,
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.bodySmall,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      TestKeys.semantics(
-                                        TestKeys.adminPendingApprove(member.id),
-                                        TextButton(
-                                          key: TestKeys.adminPendingApprove(
-                                            member.id,
+                                child: GestureDetector(
+                                  onTap: () =>
+                                      context.go('/admin/orders?tab=members'),
+                                  child: SurfaceCard(
+                                    child: Row(
+                                      children: [
+                                        CircleAvatar(
+                                          backgroundColor:
+                                              AppColors.primaryTint,
+                                          foregroundColor: AppColors.primary,
+                                          child: Text(
+                                            _initials(member.fullName),
                                           ),
-                                          onPressed: () =>
-                                              _approveMember(member),
-                                          child: const Text('Approve'),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                member.fullName,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.titleMedium,
+                                              ),
+                                              Text(
+                                                member.email,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.bodySmall,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: AppColors.textTertiary,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -437,8 +408,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                   ],
                 ),
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -462,6 +436,7 @@ class _DashboardStatCard extends StatelessWidget {
     required this.value,
     required this.subLabel,
     this.subLabelColor = AppColors.textSecondary,
+    this.onTap,
   });
 
   final IconData icon;
@@ -471,10 +446,13 @@ class _DashboardStatCard extends StatelessWidget {
   final String value;
   final String subLabel;
   final Color subLabelColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SurfaceCard(
+    return GestureDetector(
+      onTap: onTap,
+      child: SurfaceCard(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -501,6 +479,7 @@ class _DashboardStatCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -539,4 +518,127 @@ class _AdminDashboardData {
   final List<PendingMember> pendingMembers;
   final List<BatchSummary> batches;
   final AdminDashboardSummary analytics;
+}
+
+class _InviteCodeDialog extends StatefulWidget {
+  const _InviteCodeDialog({
+    required this.code,
+    required this.expiresInMinutes,
+    required this.onCopy,
+  });
+
+  final String code;
+  final int expiresInMinutes;
+  final VoidCallback onCopy;
+
+  @override
+  State<_InviteCodeDialog> createState() => _InviteCodeDialogState();
+}
+
+class _InviteCodeDialogState extends State<_InviteCodeDialog> {
+  late int _remainingSeconds;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _remainingSeconds = widget.expiresInMinutes * 60;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_remainingSeconds > 0) _remainingSeconds--;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String get _countdownLabel {
+    final m = _remainingSeconds ~/ 60;
+    final s = _remainingSeconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  bool get _expired => _remainingSeconds == 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Invite Code Generated'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Share this one-time code with the new member. It becomes invalid after one successful registration.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceAlt,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: SelectableText(
+              widget.code,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontFamily: 'monospace',
+                letterSpacing: 1.1,
+                color: _expired ? AppColors.textTertiary : null,
+                decoration: _expired ? TextDecoration.lineThrough : null,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(
+                _expired ? Icons.timer_off_outlined : Icons.timer_outlined,
+                size: 14,
+                color: _expired ? AppColors.primary : AppColors.amber,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                _expired
+                    ? 'Code expired — generate a new one'
+                    : 'Expires in $_countdownLabel',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: _expired ? AppColors.primary : AppColors.amber,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Codes are case-sensitive and single-use.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+        if (!_expired)
+          ElevatedButton.icon(
+            onPressed: () {
+              widget.onCopy();
+              Navigator.of(context).pop();
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: const Text('Copy'),
+          ),
+      ],
+    );
+  }
 }

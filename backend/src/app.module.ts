@@ -10,6 +10,7 @@ import { BatchModule } from './modules/batch/batch.module';
 import { RouteModule } from './modules/route/route.module';
 import { StatusModule } from './modules/status/status.module';
 import { PodModule } from './modules/pod/pod.module';
+import { PickupProofModule } from './modules/pickup-proof/pickup-proof.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
@@ -36,6 +37,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     RouteModule,
     StatusModule,
     PodModule,
+    PickupProofModule,
     AiModule,
     AnalyticsModule,
     UploadModule,

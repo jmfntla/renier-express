@@ -24,10 +24,45 @@ import {
 } from '../../common/utils/philippine-time';
 
 const PROXIMITY_RADIUS_KM = 15;
+const FLAT_DELIVERY_FEE_PHP = 100;
 
 @Injectable()
 export class IntradayService {
   private readonly logger = new Logger(IntradayService.name);
+
+  private roundMoney(amount: number): number {
+    return Math.round(amount * 100) / 100;
+  }
+
+  private normalizePaymentOnDelivery(dto: Pick<
+    CreateIntradayDto,
+    'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
+  >) {
+    const paymentOnDelivery = dto.paymentOnDelivery === true;
+    const codAmount = dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
+    const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
+
+    if (!paymentOnDelivery) {
+      return {
+        paymentOnDelivery: false,
+        codAmount: undefined,
+        deliveryFeeAmount,
+        totalCollectionAmount: deliveryFeeAmount,
+      };
+    }
+
+    if (codAmount <= 0) {
+      throw new BadRequestException(
+        'Enter the item amount to collect when payment on delivery is enabled',
+      );
+    }
+    return {
+      paymentOnDelivery: true,
+      codAmount,
+      deliveryFeeAmount,
+      totalCollectionAmount: this.roundMoney(codAmount + deliveryFeeAmount),
+    };
+  }
 
   constructor(
     private readonly store: AppStore,
@@ -88,6 +123,7 @@ export class IntradayService {
 
     const today = philippineDateKey();
     const assignedHub: HubId = dto.pickupLatitude > 14.7 ? 'bulacan' : 'makati';
+    const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
     const order = await this.orders.create({
       referenceCode: this.store.generateReferenceCode(new Date()),
@@ -106,6 +142,10 @@ export class IntradayService {
       assignedHub,
       currentStatus: 'order_placed',
       failedAttemptCount: 0,
+      paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
+      codAmount: paymentOnDelivery.codAmount,
+      deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
+      totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
     });
 
     await this.history.create({

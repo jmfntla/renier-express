@@ -7,6 +7,18 @@ import '../models/app_models.dart';
 class SessionStorage {
   static const _sessionKey = 'session.user';
 
+  static String _onboardingKey(String userId) => 'onboarding.seen.$userId';
+
+  Future<bool> hasSeenOnboarding(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_onboardingKey(userId)) ?? false;
+  }
+
+  Future<void> markOnboardingComplete(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_onboardingKey(userId), true);
+  }
+
   Future<SessionUser?> read() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_sessionKey);

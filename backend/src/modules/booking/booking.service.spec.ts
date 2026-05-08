@@ -4,14 +4,17 @@ import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryAiTrainingDataRepositoryProvider,
+  inMemoryBatchRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
   inMemoryProfileRepositoryProvider,
   inMemoryProofOfDeliveryRepositoryProvider,
+  inMemoryProofOfPickupRepositoryProvider,
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { BookingService } from './booking.service';
+import { UploadService } from '../upload/upload.service';
 
 describe('BookingService', () => {
   let store: AppStore;
@@ -23,13 +26,21 @@ describe('BookingService', () => {
       providers: [
         AppStore,
         inMemoryAiTrainingDataRepositoryProvider,
+        inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
         inMemoryOrderRepositoryProvider,
         inMemoryOrderStatusHistoryRepositoryProvider,
         inMemoryProfileRepositoryProvider,
         inMemoryProofOfDeliveryRepositoryProvider,
+        inMemoryProofOfPickupRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        {
+          provide: UploadService,
+          useValue: {
+            createSignedUrl: jest.fn().mockResolvedValue(undefined),
+          },
+        },
         BookingService,
       ],
     }).compile();
@@ -43,9 +54,9 @@ describe('BookingService', () => {
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
     const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setDate(tomorrow.getDate() + 2);
     const nextDay = new Date();
-    nextDay.setDate(nextDay.getDate() + 2);
+    nextDay.setDate(nextDay.getDate() + 3);
 
     const result = await service.createBooking(member, {
       pickupAddress: 'Pickup',
@@ -60,10 +71,16 @@ describe('BookingService', () => {
       preferredDeliveryDate: nextDay.toISOString(),
       itemDescription: 'Documents',
       itemPhotoPath: 'item-photos/order-1/sample.jpg',
+      paymentOnDelivery: true,
+      codAmount: 1500,
     });
 
     expect(result.referenceCode).toContain('RE-');
     expect(result.itemPhotoPath).toBe('item-photos/order-1/sample.jpg');
+    expect(result.paymentOnDelivery).toBe(true);
+    expect(result.codAmount).toBe(1500);
+    expect(result.deliveryFeeAmount).toBe(100);
+    expect(result.totalCollectionAmount).toBe(1600);
     expect(
       store.listStops().filter((stop) => stop.orderId === result.id),
     ).toHaveLength(2);

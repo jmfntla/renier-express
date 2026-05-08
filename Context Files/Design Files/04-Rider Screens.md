@@ -3,6 +3,17 @@
 **User Role:** Rider (Delivery Team)  
 **Platform Access:** Mobile App ONLY (No Web Access)
 
+> Current implementation override (May 7, 2026)
+>
+> Use the codebase as the source of truth. This file contains valuable UI ideas, but some behavior assumptions are ahead of the current implementation.
+>
+> Important corrections for this file:
+> - riders currently use the shared email/password auth flow, not a separate phone-number rider portal
+> - rider route viewing is implemented, but a dedicated rider-side reorder API is not part of the current backend contract
+> - current GPS behavior is latest-location based through REST writes and reads plus Supabase Realtime table subscriptions; the old "fully live GPS trip stream" wording should be treated as target-state, not current-state
+> - there is no implemented "Hub Stop" action in the current rider app
+> - current payout handling is a manual paid/unpaid POD field, not a broader COD workflow
+
 ---
 
 ## TABLE OF CONTENTS
@@ -106,11 +117,15 @@
 **Section 1: Active Batch Card (If rider has active batch)**
 - Large prominent card (red gradient background, white text, 16px padding)
 - Header: "Active Batch"
-- **Batch ID:** Large text (20px bold), e.g., "BATCH-BUL-001"
+- **Batch Code:** Large text (20px bold), e.g., "BATCH-BUL-001"
+- **Batch Date:** Small supporting label below code
+- **Hub:** Badge or short label
 - **Progress:** "[X] of [Y] delivered" with progress bar (white bg, 80% opacity)
 - **Remaining stops:** Large number (32px) + "stops left"
+- **Stop mix:** Pickup count + delivery count
+- **Route metrics:** Distance + estimated duration when available
 - **Primary Button:** "Continue Route" (white bg, red text, full-width)
-- Tap: Navigate to Route View (current batch)
+- Tap card or primary button: Navigate to Route View for that specific active batch
 
 **Section 2: Assigned Batches (If rider has non-active batches)**
 - Header: "Assigned Batches ([X])" 
@@ -119,8 +134,10 @@
 **Batch Card Design:**
 - White background, border, shadow, 12px padding
 - 3px colored left border (amber=pending pickup, gray=ready, red=active)
-- **Header row:** Batch ID (14px semibold) + Status badge (Pending/Ready/Active)
+- **Header row:** Batch code (14px semibold) + Status badge (Pending/Ready/Active)
+- **Batch date:** Small supporting label
 - **Delivery count:** Large number (28px bold, red) + "deliveries"
+- **Pickup count:** Small supporting stat
 - **Hub badge:** Small colored pill (Bulacan/Makati)
 - **Route metrics:** Route icon + "[X] km, ~[Y] hrs"
 - **Pickup window:** Clock icon + "Pickup: 8:00 AM - 10:00 AM"
@@ -142,7 +159,7 @@
   - Green checkmark icon
   - "[X] deliveries completed today"
   - "Total earnings: ₱[Y]" (commission-based, calculated)
-- Tap: Navigate to Delivery History (filtered: Today, Delivered)
+- Tap: Navigate to Delivery History
 
 **Section 5: Quick Actions**
 - "View Delivery History" button (secondary)
@@ -170,7 +187,7 @@
 
 **Navigation:** Today's Batches → Tap batch card or "View Route"
 
-**Top App Bar:** Back arrow, batch ID as title, More menu (three dots)
+**Top App Bar:** Back arrow, batch code as title, More menu (three dots)
 
 **More Menu Options:**
 - View on Full-Screen Map
@@ -277,6 +294,11 @@
   - Tap "Restore Optimized Route" → Confirmation modal → Resets to original VRP sequence → Toast "Route restored"
 
 **"Mark All Picked Up" Button (Top of List, If all stops status = Pending):**
+Current implementation note:
+- The ongoing batch header now shows the current stop, not the next-stop label.
+- Progress is shown as `[current stop number] / [total stops] Stops`.
+- Completed pickup stops leave the live ongoing sequence immediately after pickup and remain visible under a finished-stops section.
+- A batch-level action lets the rider mark all already picked-up items as delivered to hub in one step.
 - Secondary button, full-width
 - Text: "Mark All Picked Up"
 - Action: Confirmation modal → Updates all stops to "Picked Up" status in batch → Toast "All pickups confirmed"
@@ -302,10 +324,12 @@
 - **Pickup:**
   - Pin icon + full pickup address
   - Contact: Sender name + phone (tappable to call)
+  - Pickup date
   - "Navigate" button (opens Google Maps navigation to pickup)
 - **Delivery:**
   - Target icon + full delivery address
   - Contact: Recipient name + phone (tappable to call)
+  - Delivery date
   - "Navigate" button (opens Google Maps navigation to delivery)
 - **Item:** Description (full text)
 - **Time Preferences:**
@@ -313,9 +337,16 @@
   - Delivery: [Morning/Afternoon/Evening/No preference]
 - **Reference Code:** Large monospace text with copy button
 
+**Section 2A: Status History**
+- Compact read-only timeline/list of prior status updates
+- Each row shows status label, timestamp, and location text if available
+
 **Section 3: Status Update Actions**
 
 **Available Actions Based on Current Status:**
+Current implementation note:
+- Pickup execution now stops at "Mark Picked Up" for the individual stop.
+- Hub arrival can be handled from the batch screen with one bulk action instead of reopening each pickup stop.
 
 **If Status = Pending:**
 - Primary Button: "Mark Picked Up"
@@ -328,6 +359,7 @@
 
 **If Status = Arrived at Hub:**
 - Primary Button: "Mark Out for Delivery"
+- On confirm: only that selected delivery stop transitions to "Out for Delivery"; the rider must manually start each next delivery stop
 
 **If Status = Out for Delivery:**
 - Primary Button: "Capture POD & Complete"
@@ -344,6 +376,10 @@
    - Warning if GPS unavailable: "⚠️ Location unavailable. Update anyway?"
    - Cancel / Confirm buttons
 3. On Confirm: PUT /api/deliveries/{id}/status → Toast "Status updated" → Navigate back to Route View OR proceed to next action
+
+**Exception: Capture POD & Complete**
+- Tap immediately opens the POD Capture screen
+- No confirmation modal appears before navigation because the action does not submit completion yet
 
 **Smart Warnings (Context-Based):**
 
@@ -417,7 +453,7 @@
   - Helper text: "Leave blank if handed directly to recipient"
 
 **Rider Remarks:**
-- Textarea, required
+- Textarea, optional
 - Placeholder: "e.g., Paid - Cash, Handed to security, Left at gate, etc."
 - Max 200 characters
 - Character counter below
@@ -435,7 +471,8 @@
 
 **Validation:**
 - Photo required (cannot submit without photo)
-- Rider remarks required (min 5 characters)
+- Signature required
+- Rider remarks optional
 - GPS coordinates preferred but optional (warning if missing)
 
 **Submit Action:**
@@ -608,28 +645,30 @@
 **Top App Bar:** "Delivery History" title, filter icon
 
 **Filter Bar:**
-- Date filter dropdown: Today (default), Yesterday, Last 7 Days, Last 30 Days, Custom Range
-- Status filter dropdown: All (default), Delivered, Failed, Cancelled
+- Primary batch/date filter dropdown: All batches (default), then batch code + batch date combinations
+- Status filter dropdown: All (default), Current, Completed, Failed
+- Assignment filter dropdown: Pickup and delivery (default), Pickup only, Delivery only
 
-**Grouped List (By Date):**
-- Section headers: "Today", "Yesterday", "March 20, 2026", etc.
-- Delivery cards under each date
+**Grouped List (By Batch + Date):**
+- Section headers: "[Batch Code] - [Batch Date]"
+- Assigned order cards under each batch/date group
 
 **Delivery Card Design:**
 - White background, border, 12px padding
 - 3px colored left border (teal=delivered, red=failed, gray=cancelled)
 - **Header:** Reference code (monospace, 13px)
+- **Assignment label:** "Assigned as Pickup" or "Assigned as Delivery"
 - **Route:** "[From city] → [To city]" (12px gray)
 - **Recipient:** Name (13px medium)
-- **Timestamp:** "Delivered at 3:42 PM" or "Failed at 2:15 PM"
+- **Timestamp:** "Delivered at 3:42 PM", "Failed at 2:15 PM", or current status timestamp
 - **Status Badge:** Bottom-right
 - **Earnings Display (If delivered):** "Earned: ₱[X]" (11px, green text)
 - **POD Thumbnail (If delivered):** Small photo preview (40px square, top-right corner)
-- Tap card: Navigate to Delivery Detail (read-only view)
+- Tap card: Navigate to Delivery Detail (read-only order detail)
 
 **Summary Card (Top of Screen):**
 - Shows current filter period stats:
-  - Total deliveries
+  - Total assigned orders
   - Completed count
   - Failed count
   - Total earnings
@@ -662,7 +701,7 @@
 - Delivery address
 - Recipient name + phone
 - Item description
-- Batch ID (tappable to view batch summary)
+- Batch code (tappable to view batch summary)
 
 **POD Card (If Delivered):**
 - Large POD photo (tappable to full-screen)
@@ -751,13 +790,23 @@
 - Avatar (80px, initials)
 - Name (20px semibold)
 - Phone (14px gray)
-- Coverage zones (chips/badges)
+- Coverage zone assignment(s) from the rider profile record (chips/badges)
 - "Rider since [date]" (12px light gray)
 
-**Stats Card:**
-- Total deliveries (all-time)
-- Completed this month
-- Total earnings this month
+**Earnings Overview:**
+- Custom animated pill tab row (Day / Week / Month / Year / All) in a horizontally scrollable container
+- Prev/next navigator (< >) for all modes except All; forward navigation is capped at the current period
+- **Month**: 7-column calendar grid (Mon–Sun headers), delivery days shown as teal filled circles, today shown with a primary-tint circle
+- **Week**: 7 mini vertical bar columns (Mon–Sun) with heights proportional to delivery count; today's label highlighted
+- **Year**: 12 monthly bar columns (J–D); current month full teal, past months at reduced opacity
+- **Day / All**: stat block only (no chart)
+- Stats row always shows: delivered count for the period + PHP earnings (count × PHP 50 commission)
+
+**Coverage Zones:**
+- Collapsed by default: shows first 3 zone chips + a tappable "+N more" chip
+- Tapping "+N more" expands to show all zones + a "Show less" chip
+- If 3 or fewer zones exist no toggle is rendered
+- "Rider since [date]" label remains in the top-right of the same card
 
 **Settings List:**
 - Change Password
@@ -796,6 +845,9 @@
 ## 12. KEY RIDER WORKFLOWS
 
 ### 12.1 Daily Delivery Execution
+Current implementation note:
+- After a pickup is confirmed, that pickup stop drops out of the active stop sequence immediately.
+- Riders can use a single batch action to mark all already picked-up items as delivered to hub before continuing the delivery leg.
 1. Login → Check Today's Batches
 2. View assigned batch → Route View
 3. Review route map + stop sequence

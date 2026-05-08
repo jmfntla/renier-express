@@ -20,6 +20,7 @@ interface ProofOfDeliveryRow {
   signature_url?: string | null;
   remarks: string | null;
   payment_status: PaymentStatus;
+  amount_collected: number | null;
   captured_at: string;
   latitude: number | null;
   longitude: number | null;
@@ -37,6 +38,7 @@ function rowToPod(row: ProofOfDeliveryRow): ProofOfDelivery {
     signaturePath: row.signature_path ?? row.signature_url ?? '',
     remarks: row.remarks ?? undefined,
     paymentStatus: row.payment_status,
+    amountCollected: row.amount_collected ?? undefined,
     capturedAt: row.captured_at,
     latitude: row.latitude ?? undefined,
     longitude: row.longitude ?? undefined,
@@ -51,6 +53,24 @@ function isMissingColumnError(error: { message: string }, column: string) {
     error.message.includes(`Could not find the '${column}' column`) ||
     error.message.includes(`Could not find the "${column}" column`)
   );
+}
+
+const OPTIONAL_POD_COLUMNS = ['photo_url', 'signature_url', 'photo_path', 'signature_path', 'amount_collected'] as const;
+
+function stripMissingOptionalColumn(
+  payload: Record<string, unknown>,
+  error: { message: string },
+): boolean {
+  for (const column of OPTIONAL_POD_COLUMNS) {
+    if (
+      Object.prototype.hasOwnProperty.call(payload, column) &&
+      isMissingColumnError(error, column)
+    ) {
+      delete payload[column];
+      return true;
+    }
+  }
+  return false;
 }
 
 @Injectable()
@@ -92,6 +112,7 @@ export class SupabaseProofOfDeliveryRepository extends ProofOfDeliveryRepository
       signature_url: input.signaturePath,
       remarks: input.remarks ?? null,
       payment_status: input.paymentStatus,
+      amount_collected: input.amountCollected ?? null,
       captured_at: input.capturedAt,
       latitude: input.latitude ?? null,
       longitude: input.longitude ?? null,
@@ -103,41 +124,18 @@ export class SupabaseProofOfDeliveryRepository extends ProofOfDeliveryRepository
       .select('*')
       .single<ProofOfDeliveryRow>();
 
-    if (error && isMissingColumnError(error, 'photo_url')) {
-      delete payload.photo_url;
-      const retry = await this.client
-        .from('proof_of_delivery')
-        .insert(payload)
-        .select('*')
-        .single<ProofOfDeliveryRow>();
-      data = retry.data;
-      error = retry.error;
-    }
-
-    if (error && isMissingColumnError(error, 'signature_url')) {
-      delete payload.signature_url;
-      const retry = await this.client
-        .from('proof_of_delivery')
-        .insert(payload)
-        .select('*')
-        .single<ProofOfDeliveryRow>();
-      data = retry.data;
-      error = retry.error;
-    }
-
-    if (error && isMissingColumnError(error, 'photo_path')) {
-      delete payload.photo_path;
-      const retry = await this.client
-        .from('proof_of_delivery')
-        .insert(payload)
-        .select('*')
-        .single<ProofOfDeliveryRow>();
-      data = retry.data;
-      error = retry.error;
-    }
-
-    if (error && isMissingColumnError(error, 'signature_path')) {
-      delete payload.signature_path;
+    while (error) {
+      if (
+        Object.prototype.hasOwnProperty.call(payload, 'amount_collected') &&
+        isMissingColumnError(error, 'amount_collected')
+      ) {
+        throw new InternalServerErrorException(
+          'Cash on Delivery reconciliation requires the live database COD schema patch. Apply backend/supabase/patches/2026-05-08-cod-fields.sql and restart the backend.',
+        );
+      }
+      if (!stripMissingOptionalColumn(payload, error)) {
+        break;
+      }
       const retry = await this.client
         .from('proof_of_delivery')
         .insert(payload)

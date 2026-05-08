@@ -22,10 +22,9 @@ class ApiClient {
   final List<String> _baseUrls;
 
   static List<String> _resolveBaseUrls() {
-    String? normalized(String? value) =>
-        value == null || value.isEmpty
-            ? null
-            : value.replaceFirst(RegExp(r'/$'), '');
+    String? normalized(String? value) => value == null || value.isEmpty
+        ? null
+        : value.replaceFirst(RegExp(r'/$'), '');
 
     final urls = <String>[
       if (normalized(RuntimeEnv.apiBaseUrl) case final String baseUrl) baseUrl,
@@ -50,6 +49,7 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
   }) {
     return _send(
+      'GET',
       path,
       accessToken: accessToken,
       request: (url, options) => _dio.get<dynamic>(
@@ -67,6 +67,7 @@ class ApiClient {
     Duration? receiveTimeout,
   }) {
     return _send(
+      'POST',
       path,
       accessToken: accessToken,
       receiveTimeout: receiveTimeout,
@@ -82,6 +83,7 @@ class ApiClient {
     required String accessToken,
   }) {
     return _send(
+      'POST',
       path,
       accessToken: accessToken,
       contentType: Headers.multipartFormDataContentType,
@@ -94,6 +96,7 @@ class ApiClient {
 
   Future<dynamic> patch(String path, {Object? data, String? accessToken}) {
     return _send(
+      'PATCH',
       path,
       accessToken: accessToken,
       request: (url, options) =>
@@ -103,6 +106,7 @@ class ApiClient {
 
   Future<dynamic> put(String path, {Object? data, String? accessToken}) {
     return _send(
+      'PUT',
       path,
       accessToken: accessToken,
       request: (url, options) =>
@@ -112,6 +116,7 @@ class ApiClient {
 
   Future<dynamic> delete(String path, {Object? data, String? accessToken}) {
     return _send(
+      'DELETE',
       path,
       accessToken: accessToken,
       request: (url, options) =>
@@ -120,6 +125,7 @@ class ApiClient {
   }
 
   Future<dynamic> _send(
+    String method,
     String path, {
     required Future<Response<dynamic>> Function(String url, Options options)
     request,
@@ -131,17 +137,33 @@ class ApiClient {
 
     for (final baseUrl in _baseUrls) {
       final url = _composeUrl(baseUrl, path);
+      final stopwatch = Stopwatch()..start();
       try {
         final response = await request(
           url,
-          _options(accessToken, contentType: contentType, receiveTimeout: receiveTimeout),
+          _options(
+            accessToken,
+            contentType: contentType,
+            receiveTimeout: receiveTimeout,
+          ),
+        );
+        stopwatch.stop();
+        _logApi(
+          '$method $path -> ${response.statusCode ?? 200} in ${stopwatch.elapsedMilliseconds}ms via $baseUrl',
         );
         return _unwrap(response.data);
       } on DioException catch (error) {
+        stopwatch.stop();
         if (_isConnectivityIssue(error)) {
+          _logApi(
+            '$method $path connectivity issue after ${stopwatch.elapsedMilliseconds}ms via $baseUrl: ${error.message ?? error.type.name}',
+          );
           lastConnectivityError = error;
           continue;
         }
+        _logApi(
+          '$method $path failed in ${stopwatch.elapsedMilliseconds}ms via $baseUrl: ${_describeError(error)}',
+        );
         throw Exception(_describeError(error));
       }
     }
@@ -154,7 +176,11 @@ class ApiClient {
     );
   }
 
-  Options _options(String? accessToken, {String? contentType, Duration? receiveTimeout}) {
+  Options _options(
+    String? accessToken, {
+    String? contentType,
+    Duration? receiveTimeout,
+  }) {
     final headers = <String, dynamic>{};
     if (accessToken != null && accessToken.isNotEmpty) {
       headers['Authorization'] = 'Bearer $accessToken';
@@ -247,5 +273,12 @@ class ApiClient {
       return payload['data'];
     }
     return payload;
+  }
+
+  void _logApi(String message) {
+    if (!kDebugMode) {
+      return;
+    }
+    debugPrint('[API] $message');
   }
 }

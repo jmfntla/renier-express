@@ -12,6 +12,7 @@ import { OrderStatusHistoryRepository } from '../../repositories/order-status-hi
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { ProofOfDeliveryRepository } from '../../repositories/proof-of-delivery.repository';
+import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
@@ -23,6 +24,8 @@ import {
   philippineDateKey,
 } from '../../common/utils/philippine-time';
 
+const FLAT_DELIVERY_FEE_PHP = 100;
+
 @Injectable()
 export class BookingService {
   constructor(
@@ -32,6 +35,7 @@ export class BookingService {
     private readonly stops: StopRepository,
     private readonly history: OrderStatusHistoryRepository,
     private readonly pods: ProofOfDeliveryRepository,
+    private readonly pickupProofs: ProofOfPickupRepository,
     private readonly profiles: ProfileRepository,
     private readonly trainingData: AiTrainingDataRepository,
     private readonly configService: ConfigService,
@@ -94,6 +98,40 @@ export class BookingService {
     return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
   }
 
+  private roundMoney(amount: number): number {
+    return Math.round(amount * 100) / 100;
+  }
+
+  private normalizePaymentOnDelivery(dto: Pick<
+    CreateBookingDto,
+    'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
+  >) {
+    const paymentOnDelivery = dto.paymentOnDelivery === true;
+    const codAmount = dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
+    const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
+
+    if (!paymentOnDelivery) {
+      return {
+        paymentOnDelivery: false,
+        codAmount: undefined,
+        deliveryFeeAmount,
+        totalCollectionAmount: deliveryFeeAmount,
+      };
+    }
+
+    if (codAmount <= 0) {
+      throw new BadRequestException(
+        'Enter the item amount to collect when payment on delivery is enabled',
+      );
+    }
+    return {
+      paymentOnDelivery: true,
+      codAmount,
+      deliveryFeeAmount,
+      totalCollectionAmount: this.roundMoney(codAmount + deliveryFeeAmount),
+    };
+  }
+
   private async transitionOrder(
     order: Order,
     status: OrderStatus,
@@ -134,10 +172,12 @@ export class BookingService {
     const stops = await this.stops.listForOrder(order.id);
     const pickupStop = stops.find((stop) => stop.type === 'pickup');
     const deliveryStop = stops.find((stop) => stop.type === 'delivery');
+    const orderedBy = await this.profiles.getById(order.senderId);
     const assignedBatch = deliveryStop?.batchId
       ? await this.batches.getById(deliveryStop.batchId)
       : undefined;
     const pod = await this.pods.getForOrder(order.id);
+    const pickupProof = await this.pickupProofs.getForOrder(order.id);
     const podWithSignedUrls = pod
       ? {
           ...pod,
@@ -151,14 +191,26 @@ export class BookingService {
           ),
         }
       : undefined;
+    const pickupProofWithSignedUrl = pickupProof
+      ? {
+          ...pickupProof,
+          photoUrl: await this.uploadService.createSignedUrl(
+            'pickup-photos',
+            pickupProof.photoPath,
+          ),
+        }
+      : undefined;
 
     return {
       ...order,
       history: await this.history.listForOrder(order.id),
       pickupStop,
       deliveryStop,
+      pickupProof: pickupProofWithSignedUrl,
       pod: podWithSignedUrls,
       assignedRiderId: assignedBatch?.assignedRiderId,
+      orderedByName: orderedBy?.fullName,
+      orderedByContact: orderedBy?.contactNumber,
     };
   }
 
@@ -187,6 +239,7 @@ export class BookingService {
       this.getHubCoordinates(),
     );
     const referenceCode = await this.generateReferenceCode(new Date());
+    const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
     const order = await this.orders.create({
       referenceCode,
@@ -208,6 +261,10 @@ export class BookingService {
       assignedHub,
       currentStatus: 'order_placed',
       failedAttemptCount: 0,
+      paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
+      codAmount: paymentOnDelivery.codAmount,
+      deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
+      totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
     });
 
     await this.stops.create({
@@ -273,6 +330,84 @@ export class BookingService {
     );
 
     return this.getBooking(user, confirmed.id);
+  }
+
+  async createAdminBooking(admin: Profile, dto: CreateBookingDto) {
+    // Admins can book for any date including today; capacity cap still applies
+    const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
+    const dailyCapacityLimit = this.store.getSystemConfig<number>('daily_capacity_limit', 150);
+    if ((await this.orders.countForDeliveryDate(deliveryDate)) >= dailyCapacityLimit) {
+      throw new BadRequestException('Selected delivery date is at capacity');
+    }
+
+    const assignedHub = assignNearestHub(dto.dropoffLat, dto.dropoffLng, this.getHubCoordinates());
+    const referenceCode = await this.generateReferenceCode(new Date());
+    const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+
+    const order = await this.orders.create({
+      referenceCode,
+      senderId: admin.id,
+      recipientId: dto.recipientId,
+      recipientName: dto.recipientName,
+      recipientContact: dto.recipientContact,
+      pickupAddress: dto.pickupAddress,
+      pickupLatitude: dto.pickupLat,
+      pickupLongitude: dto.pickupLng,
+      dropoffAddress: dto.dropoffAddress,
+      dropoffLatitude: dto.dropoffLat,
+      dropoffLongitude: dto.dropoffLng,
+      preferredPickupDate: dto.preferredPickupDate.slice(0, 10),
+      preferredDeliveryDate: deliveryDate,
+      timeWindowPreference: dto.timeWindowPreference,
+      itemDescription: dto.itemDescription ?? 'Admin-created delivery',
+      itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
+      assignedHub,
+      currentStatus: 'order_placed',
+      failedAttemptCount: 0,
+      paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
+      codAmount: paymentOnDelivery.codAmount,
+      deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
+      totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
+    });
+
+    await this.stops.create({
+      orderId: order.id,
+      type: 'pickup',
+      scheduledDate: order.preferredPickupDate,
+      address: order.pickupAddress,
+      latitude: order.pickupLatitude,
+      longitude: order.pickupLongitude,
+      contactName: dto.senderName ?? admin.fullName,
+      contactNumber: dto.senderContact ?? admin.contactNumber,
+      assignedHub,
+      isCompleted: false,
+      timeWindowPreference: order.timeWindowPreference,
+      isPriority: false,
+    });
+
+    await this.stops.create({
+      orderId: order.id,
+      type: 'delivery',
+      scheduledDate: order.preferredDeliveryDate,
+      address: order.dropoffAddress,
+      latitude: order.dropoffLatitude,
+      longitude: order.dropoffLongitude,
+      contactName: order.recipientName,
+      contactNumber: order.recipientContact,
+      assignedHub,
+      isCompleted: false,
+      timeWindowPreference: order.timeWindowPreference,
+      isPriority: false,
+    });
+
+    const confirmed = await this.transitionOrder(order, 'confirmed', admin.id, 'Admin-created booking');
+    await this.trainingData.create({
+      orderId: order.id,
+      bookingDate: order.preferredDeliveryDate,
+      bookingCountForDate: await this.orders.countForDeliveryDate(order.preferredDeliveryDate),
+    });
+
+    return this.getBooking(admin, confirmed.id);
   }
 
   async cancelBooking(user: Profile, bookingId: string) {

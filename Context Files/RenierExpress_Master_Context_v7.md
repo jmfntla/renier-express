@@ -1,336 +1,323 @@
-# Renier Express — Master Project Context File
+# Renier Express - Master Project Context
 
 **Full Title:** Renier Express: A Mobile-Based Scheduled and Batch Delivery Management Platform for Medium-Scale Delivery Services  
 **Project Code Name:** RenRoute  
-**Date:** April 28, 2026  
-**Version:** 6.0
+**Date:** May 7, 2026  
+**Version:** 8.0  
+**Source of Truth:** The codebase is the implementation baseline. This markdown reflects the current implemented state and intentionally replaces older future-state assumptions.
 
 ---
 
-## 0. How to Use This File
+## 0. How To Use This File
 
-This file is the single source of truth for the Renier Express capstone project. Feed it into any Claude conversation to restore full project context. It covers the client, the problem, the proposed system, technical architecture, documentation status, deployment strategy, panel feedback, and open items.
+Use this file as the short, current-state restore point for the repository.
 
-When this file conflicts with any other document, this file takes precedence unless the user explicitly states otherwise.
-
-**Changes from v5.0 to v6.0:** Prophet demand forecasting is now an admin-facing capacity planning and operational analytics tool. It no longer gates the member-facing booking date picker. Date availability on the booking form is determined by comparing confirmed order counts against an admin-adjustable daily capacity limit. Prophet outputs demand trend charts and historical demand pattern analysis on the admin dashboard. The admin can adjust a specific day's order capacity based on informed decisions from the forecast data.
-
----
-
-## 1. Team and Advisers
-
-**Proponents (Section 29165, Adamson University CCIT):**
-
-- Neil Jonathan D. Cayetano
-- Jahleel Ashter Espoltero
-- Justinn Matthew T. Fontanilla
-- Janelle Sandra P. Taduran
-
-**Advisers:**
-
-- Dr. Alejandro — Class instructor
-- Dr. Tan — Technical adviser
-
-**Client/Beneficiary:**
-
-- Mr. Renier Alvarez — Owner and operator, Renier Express
+- If this file conflicts with older planning, design, or prototype markdowns, trust this file.
+- If this file conflicts with the code, trust the code.
+- Do not use older references to buyer/public-web tracking, WebSocket GPS, AI-gated booking dates, or fully surfaced AI dashboards as implementation truth.
 
 ---
 
-## 2. Academic Structure
+## 1. Project Summary
 
-**Program:** Two-semester capstone (Capstone 1 then Capstone 2)
+Renier Express is a delivery operations platform for three roles:
 
-**Capstone 1 (current semester):**
-- Deliverables: Chapters 1-3 of the capstone paper + 50% working system
-- The panel evaluates system design, methodology, literature review, and a demonstrable system with core functionality
-- AI features (Prophet, XGBoost) are fully implemented with training pipelines, model inference, and user-facing outputs integrated into the core system
+- `admin`: approves members, reviews riders, generates and edits batches, confirms assignments, reviews operational metrics
+- `member`: registers, creates bookings, tracks bookings, cancels eligible bookings, views notifications and POD details
+- `rider`: views assigned route/batches, updates statuses, accepts or declines intraday requests, submits proof of delivery, views earnings and delivery history
 
-**Capstone 2 (next semester):**
-- Continuation of Capstone 1
-- Deliverables: Complete system, results chapter, ISO 25010 evaluation, defense of the full product
-- AI features are already operational and producing outputs. Capstone 2 focuses on evaluation, model accuracy analysis, and system refinement based on accumulated operational data
+Repository layout:
 
-**Key Dates:**
-- Today: April 26, 2026
-- Documentation completion target (Ch1-2 revisions + Ch3): April 20, 2026
-- System development: April 21 - May 4, 2026
-- Defense preparation: May 5 - May 9, 2026
-- Capstone 1 final defense: May 10, 2026
+- `backend/`: NestJS API, repository layer, Supabase integration, Python clustering/optimization/AI scripts, SQL artifacts, seed scripts
+- `mobile/`: Flutter app for admin/member/rider flows
+- `Context Files/`: context and design markdowns plus screenshot references
 
-**Document Format:**
-- Capstone paper: Track 1 ACM SIG Proceedings format, IEEE numbered bracket citations
+The app is mobile-only. There is no implemented public web tracking page and no buyer/guest role in the current codebase.
 
 ---
 
-## 3. The Client and the Problem
+## 2. Current Implementation Snapshot
 
-### 3.1 Who Is Renier Express
+### 2.1 Backend
 
-Renier Express is an informal, motorcycle-based courier service that operates exclusively within the DCPH (Diecast-Car Collectors of the Philippines) community. It is run by Mr. Renier Alvarez, a DCPH member of approximately 15 years.
+Implemented NestJS modules:
 
-- **Origin:** Started during the COVID-19 pandemic when Saturday collector meetups stopped. Mr. Alvarez began doing point-to-point motorcycle deliveries for community members. Continued after restrictions lifted.
-- **Team:** 8 riders (including Mr. Alvarez), down from a peak of 10.
-- **Volume:** 25-30 deliveries per day at peak across the entire team. Volume is counted per parcel, not per sender.
-- **Coverage:** NCR (Metro Manila), Bulacan, Pampanga, Laguna, Rizal, Cavite.
-- **Items handled:** Diecast cars, Hot Wheels, Tomica, figures, and toy collectibles only. No perishable goods. No general parcels.
-- **Pricing:** Flat rate of 100 pesos per delivery. No per-kilometer calculation.
-- **Rider commission:** 50% of the delivery fee (50 pesos per completed delivery).
-- **Membership:** Exclusive to DCPH members and collectors.
-- **Client interview:** Conducted March 14, 2026 (structured interview with paraphrased transcription on file).
-- **Failed delivery protocol:** 3 consecutive failed attempts = returned to sender (confirmed by client).
+- `auth`: registration, login, forgot-password, invite codes, Supabase Auth support when `USE_IN_MEMORY_STORE=false`
+- `user`: admin member listing, pending queue, approve/reject/suspend/reactivate
+- `address`: CRUD for saved backend addresses
+- `booking`: member booking creation/list/detail/cancel and admin-created bookings
+- `booking/intraday`: same-day request creation plus rider accept/decline flows
+- `batch`: batch generation, draft discard, preview summary, detail, eligible stops, assign rider, confirm, split, merge, move stop, delete
+- `route`: route optimization plus rider route retrieval
+- `status`: 13-status transition service
+- `pod`: proof of delivery submission and training-data writeback
+- `notification`: in-app notifications, mark-read, mark-all-read, device token registration, optional FCM send
+- `gps`: rider location POST plus latest-location lookup
+- `rider`: rider admin list, rider profile, earnings, delivery history
+- `analytics`: admin dashboard summary data
+- `ai`: rule-based capacity check, forecast/status/retrain endpoints, ETA endpoint
+- `upload`: Supabase Storage upload proxy for JPEG photos and PNG signatures
+- `test-support`: reset endpoints for tagged test data
 
-### 3.2 Current Workflow (Manual, Chat-Based)
+### 2.2 Mobile
 
-1. **Booking:** Seller messages Renier to request a pickup, specifying the day.
-2. **Recording:** Renier screenshots each delivery request. At end of day, reviews all screenshots and forwards pickup/delivery details to assigned riders.
-3. **Communication:** A group chat is created for each transaction (buyer, seller, rider, Renier) for status updates.
-4. **Rider assignment:** Each rider has a permanent coverage area.
-5. **Route planning:** Riders plan their own routes based on personal area knowledge.
-6. **Sorting:** Two hubs: Bulacan (north) and Makati (south). Renier sorts everything himself at Bulacan. Finding a specific parcel can take 30-40 minutes.
-7. **Proof of delivery:** Riders send timestamped photos to the group chat with remarks ("delivered, paid" / "delivered, not paid").
-8. **Scheduling:** Future-dated deliveries stored at Bulacan with date noted. Items occasionally get overlooked.
+The Flutter app uses one entry point and role-based routing through `GoRouter`.
 
-### 3.3 Pain Points Identified
+Implemented mobile flow highlights:
 
-- No centralized booking: everything is screenshots and forwarded messages
-- No systematic batching: rider areas are fixed, not data-driven
-- No optimized routing: riders rely on gut feel
-- No structured notifications: group chats per transaction, messages get missed
-- No tracking system: timestamped photos in chat are the only record
-- Parcel locating at the Bulacan hub takes up to 30 minutes
-- Missed messages lead to customer cancellations
-- No analytics or demand visibility
+- shared login screen for all roles
+- registration requires either DCPH ID upload or invite code
+- pending/rejected/suspended account routing is implemented
+- member shell, admin shell, and rider shell are implemented
+- member booking wizard, booking detail, orders, profile, notifications, and local saved-address management are implemented
+- admin dashboard, orders/manage screen, batch-generation flow, batch detail/editor, create-order screen, profile, and notifications are implemented
+- rider home, route view, stop execution, POD capture, delivery history, earnings, profile, and notifications are implemented
+- Supabase Realtime table subscriptions are wired on mobile for orders, stops, batches, notifications, POD, and rider locations
 
----
+### 2.3 Persistence Modes
 
-## 4. The Proposed System (POST-PANEL FEEDBACK)
+The backend still supports two persistence modes:
 
-### 4.1 What Renier Express (the platform) Does
+- `USE_IN_MEMORY_STORE=true` or unset: in-memory demo/test mode backed by `AppStore`
+- `USE_IN_MEMORY_STORE=false`: Supabase-backed repositories plus Supabase Auth
 
-A **mobile-only** platform that replaces the chat-based workflow with a structured delivery management system. The system serves **three user roles** within the DCPH community.
+Repository-backed domains already migrated:
 
-**Core pipeline (ships as 50% working system for Capstone 1):**
+- profiles
+- invite links / invite codes
+- notifications
+- addresses
+- orders
+- order status history
+- stops
+- batches
+- rider profiles
+- proof of delivery
+- AI training data
 
-1. **Membership-gated registration** — Two verification pathways. Primary: registrant uploads a valid DCPH collector ID, admin reviews and approves. Secondary: admin generates a unique, expiring invite link sent via Facebook Messenger.
-2. **Digitized booking lifecycle** — Members submit delivery requests through the mobile app. Each booking gets a unique delivery reference code. The default pickup date starts at tomorrow. A same-day pickup is presented only as an **intra-day insertion request**, not a guarantee, and only when the system detects at least one rider within 30 minutes of the pickup location. The nearby rider must manually approve the insertion. If no rider is within 30 minutes, if the rider declines, or if route simulation shows that the insertion would delay the remaining stops by more than 30 minutes, the request falls back to a pickup date of tomorrow or later.
-3. **Hub-catchment pre-filter** — At the admin-configurable daily cutoff (default approximately 8:00 PM), each booking is assigned to the nearest sorting hub (Bulacan or Makati) based on drop-off coordinates.
-4. **DBSCAN geographic clustering** — Orders within each hub pool are clustered into delivery batches using **location as the primary qualifier**, with **time window preferences and delivery count as secondary qualifiers**. Each batch has admin-configurable minimum and maximum order counts. Single-order batches are not permitted. Outlier orders are folded into the nearest appropriate batch or flagged for manual admin assignment. Admin can manually create, edit, split, merge, or move orders between batches.
-5. **Zone-based rider assignment** — Each batch maps to a rider based on pre-assigned coverage zones. System suggests assignment; admin confirms or overrides.
-6. **OR-Tools VRP route optimization** — Once a batch is assigned, OR-Tools solves the Vehicle Routing Problem to determine optimal stop sequence. Riders may rearrange stops based on their own judgment.
-7. **Event-driven status tracking** — 13 delivery statuses: Order Placed, Confirmed, Batched, Assigned, Picked Up, In Transit, Arrived at Hub (optional), Out for Delivery, Delivered, Failed Attempt, Rescheduled, Returned to Sender, Cancelled. After 3 consecutive failed attempts, the order is automatically marked as Returned to Sender.
-8. **Real-time GPS rider tracking (Out for Delivery only)** — When an order reaches the Out for Delivery status, the system activates real-time GPS tracking of the assigned rider. Visible to the admin and the member who placed the booking. GPS tracking deactivates when the delivery is completed or failed.
-9. **Proof of delivery** — Rider captures a photo, written remarks, a timestamp, and a **digital signature from the receiver (e-signature)**.
-10. **Push notifications** — Members and riders receive in-app and FCM push notifications at each status change. Admin receives the same with persistent re-alerts for new bookings and rider declines. For non-member recipients, riders use a **text message shortcut** on the stop detail screen that opens the device's native messaging app with a pre-filled recipient number and status message. The rider sends manually. No automated SMS gateway is used.
-11. **Rider earnings display** — Riders view a running earnings display: completed deliveries multiplied by 50% commission of the 100-peso delivery fee (50 pesos per delivery).
-12. **Admin analytics dashboard** — Delivery volume, batch efficiency, rider activity, rider earnings, demand forecast trends, historical demand pattern analysis.
+Still effectively backed by `AppStore` state or not fully consumed end-to-end:
 
-**AI-assisted components (fully implemented):**
-
-13. **Demand forecasting (R-24)** — Facebook Prophet, trained weekly on historical booking volume via a manual retraining pipeline. Outputs: demand trend charts and projected daily booking volume on the admin dashboard for capacity planning, plus historical demand pattern analysis (peak days, weekly rhythm, volume trends) for operational analytics. The admin uses these forecasts to make informed decisions about adjusting daily capacity limits, scheduling riders, and preparing hub resources. Evaluation metric: MAPE. The model trains on accumulated booking data and produces forecasts once minimum data thresholds are met. A blended threshold transition model handles early-stage data scarcity.
-14. **Delivery time estimation (R-25)** — XGBoost, triggered when a delivery is marked as "Out for Delivery." Trained on historical delivery data including distance, time of day, day of week, area cluster, and batch size. Outputs: estimated delivery window displayed to the member on the tracking screen. Evaluation metrics: % within 30-minute margin + MAE. The model retrains weekly alongside Prophet.
-
-**Cold-start handling:**
-
-- The system uses a blended threshold transition model to handle the cold-start period when insufficient historical data exists for model training.
-- During the cold-start period, Prophet outputs are not available on the admin dashboard. The admin relies on the default daily capacity limit (configurable in system settings) to manage booking availability. XGBoost falls back to a static estimated delivery window for the tracking screen.
-- Booking date availability is always determined by comparing confirmed order counts against the admin-adjustable daily capacity limit. This is a deterministic check, not a forecast.
-- Once minimum data thresholds are met (configurable, default: 90 days of booking data for Prophet, 200 completed deliveries for XGBoost), the models begin producing outputs. Prophet forecasts appear on the admin dashboard. XGBoost predictions replace the static delivery window estimate.
-- A data collection progress indicator on the admin dashboard shows accumulation toward the training threshold.
-- Retraining is performed on a manual weekly schedule via a backend endpoint. No automated retraining pipeline is included.
-- Prophet requires several seasons of historical data [Hyndman and Athanasopoulos, 2021].
-- XGBoost stabilizes after several hundred to several thousand observations [Silvey et al., 2024].
-- Synthetic data was rejected: would reflect encoded assumptions rather than observed patterns, making outputs indefensible.
-
-### 4.2 User Roles
-
-| Role | Description | Notifications |
-|------|-------------|---------------|
-| **Admin** | Mr. Renier Alvarez. Oversees operations: rider assignment, batch adjustments, member/rider management, analytics. | In-app + FCM push + persistent re-alerts |
-| **Member** | Verified DCPH sellers/buyers. Initiate bookings, track status, view history, monitor rider GPS at Out for Delivery. | In-app + FCM push |
-| **Rider** | Delivery team. Receive batch assignments, carry out deliveries, capture POD with e-signature, view earnings, notify non-member recipients via text message shortcut. | In-app + FCM push + text message shortcut (rider-initiated, for non-member recipients) |
-
-**REMOVED:** Buyer role (non-member recipients). Panel directed all users must be registered DCPH members. Non-member recipients are notified by riders through a text message shortcut (native messaging app, not an automated SMS gateway).
-
-### 4.3 Tech Stack
-
-- **Mobile:** Flutter (sole client interface for all three roles)
-- **Backend:** Node.js with NestJS
-- **Database and Auth:** Supabase (PostgreSQL, Auth, RLS, Storage, Realtime)
-- **Clustering:** DBSCAN (Python microservice or equivalent)
-- **Route optimization:** Google OR-Tools (VRP solver)
-- **Demand forecasting:** Facebook Prophet (Python) — fully implemented with cold-start fallback
-- **Delivery time estimation:** XGBoost (Python) — fully implemented with cold-start fallback
-- **Maps:** Google Maps Platform (address lookup, geocoding, directions, distance matrix)
-- **Push notifications:** Firebase Cloud Messaging (FCM)
-- **Recipient text notification:** Flutter `url_launcher` with `sms:` URI scheme (opens native messaging app with pre-filled fields)
-- **GPS tracking:** Flutter location services, transmitted to backend at Out for Delivery
-- **E-signature:** Flutter signature capture package
-
-**REMOVED:** Next.js, Vercel, Semaphore SMS gateway, Buyer role, web tracking page.
-
-### 4.4 Limitations (POST-PANEL FEEDBACK, trimmed per A4)
-
-1. No digital payment processing. Payment acknowledgment at POD is a manual paid/unpaid field. Insurance, claims, and liability tracking are outside scope.
-2. Real-time GPS tracking is limited to Out for Delivery status only. All other lifecycle stages use manual status updates.
-3. The mobile application provides limited offline functionality. Assigned route lists and delivery details are cached locally so riders can view their stop sequence without connectivity, but status submission, address lookup, map rendering, and route updates require internet.
-4. AI components (Prophet, XGBoost) require real operational data. During the cold-start period before sufficient data accumulates, Prophet forecasts are unavailable on the admin dashboard, and XGBoost falls back to a static delivery time estimate. Booking date availability is always determined by confirmed order counts against an admin-adjustable daily capacity limit, independent of the AI components. DBSCAN and OR-Tools are classical algorithms, not machine learning.
-5. The system is designed for Mr. Alvarez's specific operational context and is not intended for generalization.
-6. All users must have smartphones with stable internet connectivity.
+- `system_config`
+- `rider_locations`
+- `device_tokens`
 
 ---
 
-## 5. Panel Feedback (Pre-Defense, April 9, 2026)
+## 3. What Is Implemented Today
 
-### Applied Changes
+### 3.1 Auth And Approval
 
-| # | Item | Source | Status |
-|---|------|--------|--------|
-| A1 | Remove "web" from title and all documentation | Written + Verbal | Applied |
-| A2 | Spell out acronyms on first appearance | Written | Applied in revisions |
-| A3 | Interconnect statements, no pure citation paragraphs | Written | Applied in revisions |
-| A4 | Trim limitations (shorter than scope) | Written + Verbal | Applied |
-| B1 | Real-time GPS tracking at Out for Delivery | Written + Verbal | Added to scope |
-| B2 | DCPH ID verification + invite link | Written + Verbal | Added to scope |
-| B3 | Geo-location as primary batch qualifier | Written + Verbal | Added to scope |
-| B4 | E-signature at proof of delivery | Written + Verbal | Added to scope |
-| B5 | Rider earnings display | Verbal | Added to scope |
-| B6 | Intra-day insertion 30-min delay constraint | Verbal | Added to scope |
-| C1 | Remove web application entirely | Written + Verbal | Applied |
-| C2 | Remove guest web tracking page | Verbal | Applied (removed entirely) |
-| D1 | Justify 3-attempt failed delivery rule | Verbal | Grounded in client protocol |
-| D2 | Corporate attire for final defense | Verbal | Noted |
+- Registration enforces DCPH ID upload or invite code.
+- Invite codes are 10-character, mixed-case, one-time codes with 20-minute expiry.
+- Standard registration creates a pending member and notifies the admin.
+- Invite-code registration auto-approves the member.
+- In Supabase mode, registration creates a Supabase Auth user and the backend returns Supabase session tokens.
 
-### Decisions Made by Justinn (April 16, 2026)
+### 3.2 Booking
 
-- C2: Remove guest web tracking page entirely (not kept as conversion funnel)
-- D1: 3 attempts = failed delivery, grounded as client operational protocol
-- B5: Rider commission is 50% of 100-peso delivery fee = 50 pesos per delivery
-- B1: GPS tracking at Out for Delivery visible to admin and booking member only
-- Buyer role removed entirely; all users must be registered DCPH members
-- B6: Intra-day insertion is a same-day pickup request shown only when a rider is within 30 minutes of the pickup location. The nearby rider must manually approve it. If unavailable, declined, or route delay exceeds 30 minutes, fallback = pickup date tomorrow or later
+- Members can create bookings with pickup/dropoff coordinates, recipient info, dates, time window, and item description.
+- Pickup date must be tomorrow or later in normal mode. Test mode can allow same-day dates.
+- Capacity is currently determined by a single rule-based `daily_capacity_limit` from `AppStore system_config`.
+- The backend assigns a hub using nearest-hub logic based on dropoff coordinates.
+- Creating a booking writes an order, pickup stop, delivery stop, order-status history, and AI training data seed row.
+- Members can cancel only while the order is still `order_placed` or `confirmed`.
+- Admins can create bookings manually through a dedicated endpoint and screen.
 
----
+### 3.3 Intraday / Same-Day Requests
 
-## 6. Documentation Status
+- The intraday endpoint exists.
+- Proximity currently uses the nearest available rider within a 15 km radius based on latest stored rider location.
+- Accept flow creates same-day pickup and delivery stops, attaches them to the rider's batch, confirms the order, and re-optimizes the route.
+- Decline flow reschedules the order to tomorrow and notifies sender/admin.
 
-### 6.1 Capstone Paper (Track 1 ACM SIG Proceedings)
+Important current limitation:
 
-**Chapter 1** — REVISION IN PROGRESS
-- Pre-defense version submitted and defended (April 9, 2026)
-- Day 1-2 revisions drafted covering all panel feedback items
-- Needs to be finalized and inserted into the docx
-- 43 references (including [42] Hyndman and Athanasopoulos 2021, [43] Silvey et al. 2024)
+- The code does **not** currently enforce the planned 30-minute route-delay simulation rule.
+- The code does **not** currently implement a server-side 10-minute auto-decline timeout.
 
-**Chapter 2** — REVISION IN PROGRESS
-- Pre-defense version submitted and defended
-- Needs targeted edits: remove "buyer" and "web" references from bridge paragraphs
-- RRL entries themselves are substantively unchanged
-- Chapter 2 intro gap statement needs "mobile platform" instead of "platform"
+### 3.4 Batch Generation And Routing
 
-**Chapter 3** — NOT YET STARTED
-- Target completion: April 20, 2026
-- Sections: SDLC (Agile/Scrum), Conceptual Diagram, Flow of Existing/Proposed System, Methods of Research, Research Instruments, Technical Background, Prototype Description, Implementation Plan, Implementation Results
+- Batch generation filters unbatched stops for a specific date and hub.
+- Python `cluster.py` is called through a subprocess. If Python is unavailable, a JS fallback clustering path is used.
+- Noise stops are merged into nearby clusters when possible.
+- Rider auto-assignment uses coverage-zone heuristics and current confirmed workload scoring.
+- Draft routes are seeded immediately after batch generation.
+- Route optimization uses Python `optimize.py` with a JS fallback if Python is unavailable.
+- Route precedence ensures pickup stops come before same-order delivery stops.
+- Admin can assign a rider, confirm, split, merge, move stops, delete draft batches, and reorder draft stop sequence in the batch editor.
 
-**Chapter 4** — Capstone 2 deliverable
+### 3.5 Status And POD
 
-### 6.2 Other Documents on File
+Canonical statuses in code:
 
-- **Interview transcription:** paraphrased_transcription.pdf (March 14, 2026 interview with Mr. Alvarez)
-- **Panel feedback:** Panel_Feedback_Consolidated.md (the authoritative record of all panel directives)
-- **Day 1-2 revisions:** Renier_Express_Day1_Day2_Revisions.md (complete revised text for Chapter 1 sections)
+- `order_placed`
+- `confirmed`
+- `batched`
+- `assigned`
+- `picked_up`
+- `in_transit`
+- `arrived_at_hub`
+- `out_for_delivery`
+- `delivered`
+- `failed_attempt`
+- `rescheduled`
+- `returned_to_sender`
+- `cancelled`
 
----
+Implemented behavior:
 
-## 7. Source Vetting Rules
+- transitions are validated against `STATUS_TRANSITIONS`
+- `picked_up` auto-advances to `in_transit`
+- `out_for_delivery` can be applied across all delivery stops in a batch
+- `rescheduled` moves the delivery stop to the next day and marks it priority
+- POD requires an `out_for_delivery` order plus uploaded photo/signature paths
+- successful POD marks the stop completed, updates payment status, transitions the order to `delivered`, notifies stakeholders, and writes AI training data
 
-- **Recency:** Sources for Section 2.4 (Foreign Studies) must be 2020 or later.
-- **Type:** Must be journal articles or conference papers (not book chapters) for Section 2.4.
-- **Implementation requirement:** Sources in 2.4 must implement the tool being validated, not merely benchmark against it.
-- **Approved Section 2.4 lineup:** (2.4.1) Leon Villalba and Gonzalez La Rotta (2022), (2.4.2) Li, Fang and Tang (2022), (2.4.3) Balikos et al. (2025), (2.4.4) Lesmana et al. (2025), (2.4.5) Guo et al. (2021).
+### 3.6 Notifications
 
----
+- Notification records are persisted through the notification repository.
+- FCM is wired through `firebase-admin` and device-token registration exists.
+- If Firebase credentials are missing, notification persistence still works and FCM silently disables itself.
+- Mobile push deep-link routing is implemented from notification payloads.
 
-## 8. 50% Working System (Capstone 1 Deliverable)
+### 3.7 GPS And Tracking
 
-### What to build (14 days: April 21 - May 4)
+- GPS is implemented as REST location writes plus latest-location reads.
+- There is no backend WebSocket gateway in the current codebase.
+- Member booking detail shows a tracking card only while the order is `out_for_delivery`.
+- Mobile subscribes to `rider_locations` table changes via Supabase Realtime and also polls the latest rider location.
 
-**Must have:**
-1. Authentication with DCPH ID upload (B2 primary) + invite link generation (B2 secondary)
-2. Admin approval queue for new members
-3. Member booking flow (pickup/drop-off, recipient, date, time window, item description)
-4. DBSCAN clustering with location-primary / time / count qualifiers (B3)
-5. OR-Tools VRP route optimization per batch
-6. Rider assignment and route display
-7. 13-status delivery lifecycle state machine
-8. Proof of delivery: photo + timestamp + e-signature (B4)
-9. Real-time GPS tracking at Out for Delivery (B1)
-10. FCM push notifications
-11. Rider earnings display (B5)
-12. Intra-day insertion request with rider proximity check, manual rider approval, and tomorrow-or-later fallback (B6)
-13. Admin analytics dashboard (basic)
-14. Prophet demand forecasting with training pipeline, model inference, admin dashboard forecast charts, and historical demand pattern analytics. Cold-start fallback shows empty forecast with data collection progress. Booking date availability uses confirmed order count vs admin-adjustable daily capacity limit (deterministic, not forecast-driven).
-15. XGBoost delivery time estimation with training pipeline, model inference triggered at Out for Delivery, and estimated delivery window on the member tracking screen. Cold-start fallback to rule-based defaults until data thresholds are met.
-16. Manual weekly retraining endpoint for both models
-17. Admin AI status dashboard showing model phase, accuracy metrics, and data collection progress
+Important current limitation:
 
-### What is NOT built for Capstone 1
-- Automated retraining pipeline (retraining is manual via backend endpoint)
+- Continuous out-for-delivery GPS streaming is not fully implemented end-to-end. The current rider app records location around POD flow and member detail reads the latest stored location.
 
----
+### 3.8 Analytics And AI
 
-## 9. Writing Style Rules
+Implemented backend AI/analytics behaviors:
 
-- Always "the proponents" in capstone voice (never "we" or "I")
-- No em dashes (restructure sentences instead)
-- No semicolons
-- No contractions
-- Spell out all acronyms on first appearance 
-- No pure citation stacking: every cited fact must be connected to surrounding sentences with logical transitions
+- `/ai/capacity/:date` is rule-based and does not depend on Prophet
+- `/admin/ai/status` reports thresholds, progress, flags, and stored metrics
+- `/admin/ai/retrain` calls Python training scripts
+- `/ai/forecast` calls Python forecast predict mode when Prophet is enabled
+- `/ai/eta/:orderId` exists and falls back to a static default until XGBoost is enabled
+- analytics dashboard endpoint aggregates totals, today summary, weekly volume, rider leaderboard, rider activity, recent activity, and batch-efficiency stats
+
+Important current limitations:
+
+- there is no separate, fully surfaced admin AI dashboard on the current admin home screen
+- the member booking detail screen does not currently show the ETA returned by `/ai/eta/:orderId`
+- capacity overrides by date are not implemented; capacity uses the single default limit in `system_config`
+- ETA feature inputs are still placeholder-style defaults in `AiService.getEta()` rather than full live route-derived features
 
 ---
 
-## 10. Approach and Working Patterns
+## 4. What Has Been Removed Or Is Not In Code
 
-- Justinn acts as the approver/decision-maker on all source selections and design choices
-- Justinn prefers structured, briefing-style outputs over iterative back-and-forth
-- The capstone document takes precedence over all other documents
-- Source vetting is strict (see Section 7)
-- When Claude produces large outputs, Justinn may request clean markdown reproductions
+Do not treat these as current features:
+
+- buyer role
+- guest/public tracking page
+- public tracking link flow
+- web dashboard / secondary web frontend
+- backend GPS WebSocket gateway
+- rider route reorder endpoint from the rider app
+- admin capacity-override CRUD
+- automated retraining pipeline
+- fully surfaced forecast charts and ETA cards across the UI
+- system-config management screens in the current mobile app
 
 ---
 
-## 11. Files to Attach for New Session Context
+## 5. Seed Data And Local Baselines
 
-To give a new Claude session full project context, attach:
+### 5.1 In-Memory Seed
 
-1. **This file** (RenierExpress_Master_Context_v6.md) — the single source of truth
-2. **Panel_Feedback_Consolidated.md** — the authoritative record of all panel directives with action items
-3. **Renier_Express_Day1_Day2_Revisions.md** — the complete revised Chapter 1 text implementing panel feedback
-4. **paraphrased_transcription.pdf** — the client interview transcription (needed for Chapter 3 writing and any scope clarifications)
-5. **IT-Capstone-Project-12-Documentation-Format-and-Contents-TRACK-1.docx** — the Track 1 template showing required Chapter 3 structure
+`AppStore` seeds demo users, rider coverage zones, example orders/stops/batches, and one delivered notification for local demo flows.
 
-**Optional but useful depending on the task:**
-- The latest capstone docx (for editing existing document XML)
-- The Figma prototype guide files (if working on prototype updates)
-- The capstone-prose-mimicry skill file at /mnt/skills/user/capstone-prose-mimicry/SKILL.md (if drafting new prose sections)
+### 5.2 Supabase Seed
 
-3. Methodology, Results, and Discussion
-    3.1 Requirement Analysis
-        3.1.1 SDLC
-        3.1.2 Conceptual Paradigm
-    3.1.3 Flow of Existing System
-        3.1.3.1 Flowchart of Existing System
-        3.1.3.2 DFD of Existing System
-    3.1.4 Flow of the Proposed System
-        3.1.4.1 Flowchart of the Proposed System
-        3.1.4.2 DFD of Proposed System
-    3.2 Requirement Documentation
-        3.2.1 Methods of Research
-        3.2.2 Research Instruments
-    3.3 Technical Background
-        3.3.1 Product Description
-        3.3.2 Economic Use of the Product
-        3.3.3 User Requirements
-        3.3.4 System Requirements
-    3.4 Development and Testing
+Run from `backend/`:
+
+```powershell
+npm run seed:supabase
+```
+
+This provisions:
+
+- 1 admin
+- 1 member
+- 6 canonical riders covering the current intended service regions
+
+Other useful scripts:
+
+```powershell
+npm run seed:demo
+npm run seed:active-delivery
+npm run seed:sandbox
+```
+
+---
+
+## 6. Current Mobile UX Contracts
+
+- unauthenticated -> `/login`
+- suspended -> `/account-status/suspended`
+- rejected -> `/account-status/rejected`
+- pending member -> `/member` shell with pending-approval content
+- approved admin -> `/admin`
+- approved rider -> `/rider`
+- approved member -> `/member`
+
+Member detail currently surfaces:
+
+- status history
+- POD section when available
+- rider tracking card during `out_for_delivery`
+
+Admin batch editing currently supports:
+
+- assign rider
+- optimize route
+- add eligible stops
+- remove stops to unassigned pool
+- move stops between draft batches
+- split batch
+- merge batches
+- delete batch
+- drag-reorder draft stop sequence
+
+Rider current-home capabilities include:
+
+- continue delivery shortcut
+- intraday insertion banner with accept/decline
+- earnings snapshot
+- route access
+
+---
+
+## 7. Documentation Rules Going Forward
+
+- The codebase is the baseline for implementation truth.
+- Use screenshot assets as visual references, not behavior contracts.
+- Treat several prototype/design markdowns as partially historical. Where they mention buyers, public web pages, AI-gated date picking, or WebSocket GPS, those parts are outdated.
+- Do not update paper `.docx` files as part of codebase-context maintenance.
+
+---
+
+## 8. Recommended Files For Future Context Restore
+
+For future coding sessions, the most useful current-state files are:
+
+- this file
+- `AGENTS.md`
+- `Context Files/RenierExpress_Technical_Specification_v3.md`
+- `Context Files/Renier_Express_Operational_Workflows_v3.md`
+- `HANDOFF.md`
+- `50-PERCENT-PLAN.md`
+- `backend/src/app.module.ts`
+- `backend/src/repositories/repositories.module.ts`
+- `backend/src/store/app.store.ts`
+- `mobile/lib/app.dart`
+- `mobile/lib/providers/session_provider.dart`
+
+If any of those disagree with the code, trust the code.

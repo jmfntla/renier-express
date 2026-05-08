@@ -9,6 +9,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../services/backend_repository.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -29,13 +30,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   late final TextEditingController _searchController;
   bool _didRegisterRealtimeListeners = false;
 
-  String _batchDateFilter = 'today';
-  String _batchHubFilter = 'all';
+  DateTime? _batchDateFilter;
   String _batchStatusFilter = 'all';
   String _memberFilter = 'all';
   String _riderFilter = 'all';
   String _orderFilter = 'all';
-  String _orderDateFilter = 'today';
+  DateTime? _orderDateFilter;
+  int _batchItemsShown = 20;
+  int _orderItemsShown = 20;
   final Map<_AdminManageTab, String> _searchQueries = {
     _AdminManageTab.batches: '',
     _AdminManageTab.members: '',
@@ -47,6 +49,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   void initState() {
     super.initState();
     _selectedTab = _tabFromKey(widget.initialTab);
+    _batchDateFilter = philippineToday();
+    _orderDateFilter = philippineToday();
     _searchController = TextEditingController(
       text: _searchQueryFor(_selectedTab),
     );
@@ -94,9 +98,10 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     await future;
   }
 
-  Future<void> _reloadBatchesForDate(String value) async {
+  Future<void> _reloadBatchesForDate(DateTime? date) async {
     setState(() {
-      _batchDateFilter = value;
+      _batchDateFilter = date;
+      _batchItemsShown = 20;
       _manageFuture = _load(forceRefresh: true);
     });
     await _manageFuture;
@@ -152,7 +157,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
           );
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Assigned ${selectedRider.fullName} to ${batch.id}.'),
+          content: Text(
+            'Assigned ${selectedRider.fullName} to ${batch.displayCode}.',
+          ),
         ),
       );
       await _refresh();
@@ -168,48 +175,40 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     }
   }
 
-  Future<void> _approveMember(AdminMemberSummary member) async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _reviewMember(AdminMemberSummary member) async {
     final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
+    if (token == null || token.isEmpty || !mounted) return;
 
-    await ref.read(backendRepositoryProvider).approveMember(token, member.id);
-    messenger.showSnackBar(
-      SnackBar(content: Text('${member.fullName} approved')),
-    );
-    await _refresh();
-  }
-
-  Future<void> _rejectMember(AdminMemberSummary member) async {
-    final confirmed = await showAppConfirmationDialog(
+    final result = await showModalBottomSheet<_MemberReviewResult>(
       context: context,
-      title: 'Reject member',
-      message: 'Reject ${member.fullName} for now?',
-      confirmLabel: 'Reject',
-      destructive: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _MemberReviewSheet(
+        member: member,
+        repository: ref.read(backendRepositoryProvider),
+        accessToken: token,
+      ),
     );
-    if (!confirmed || !mounted) {
-      return;
-    }
+
+    if (result == null || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
+
+    if (result.approved) {
+      await ref.read(backendRepositoryProvider).approveMember(token, member.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${member.fullName} approved')),
+      );
+    } else {
+      await ref
+          .read(backendRepositoryProvider)
+          .rejectMember(token, member.id, rejectionReason: result.reason);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${member.fullName} rejected')),
+      );
     }
 
-    await ref
-        .read(backendRepositoryProvider)
-        .rejectMember(
-          token,
-          member.id,
-          rejectionReason: 'Registration needs revision before approval.',
-        );
-    messenger.showSnackBar(
-      SnackBar(content: Text('${member.fullName} rejected')),
-    );
     await _refresh();
   }
 
@@ -301,51 +300,55 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
                   FloatingActionButton(
                     key: TestKeys.adminGenerateBatches,
                     onPressed: _generateBatches,
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: const Color(0xFFC5343E),
                     foregroundColor: Colors.white,
                     child: const Icon(Icons.add_rounded),
                   ),
                 )
               : null,
           body: SafeArea(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.zero,
-                children: [
-                  CenteredTitleBar(
-                    title: _titleForTab(_selectedTab),
-                    leading: IconButton(
-                      onPressed: () => context.go('/admin'),
-                      icon: const Icon(Icons.arrow_back_rounded, size: 20),
+            child: Column(
+              children: [
+                CenteredTitleBar(
+                  title: _titleForTab(_selectedTab),
+                  leading: IconButton(
+                    onPressed: () => context.go('/admin'),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                  ),
+                  trailing: IconButton(
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                  ),
+                ),
+                _ManageTabBar(
+                  selected: _selectedTab,
+                  onSelected: _handleTabSelected,
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      children: [
+                        snapshot.connectionState == ConnectionState.waiting
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 56),
+                                child: Center(
+                                    child: CircularProgressIndicator()),
+                              )
+                            : snapshot.hasError
+                            ? EmptyStateCard(
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load management data',
+                                message: '${snapshot.error}',
+                              )
+                            : _buildTabContent(data),
+                      ],
                     ),
-                    trailing: IconButton(
-                      onPressed: _refresh,
-                      icon: const Icon(Icons.refresh_rounded, size: 20),
-                    ),
                   ),
-                  _ManageTabBar(
-                    selected: _selectedTab,
-                    onSelected: _handleTabSelected,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    child: snapshot.connectionState == ConnectionState.waiting
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 56),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        : snapshot.hasError
-                        ? EmptyStateCard(
-                            icon: Icons.error_outline_rounded,
-                            title: 'Unable to load management data',
-                            message: '${snapshot.error}',
-                          )
-                        : _buildTabContent(data),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
@@ -371,6 +374,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     List<AdminRiderSummary> riders,
   ) {
     final filtered = _filteredBatches(batches);
+    final visible = filtered.take(_batchItemsShown).toList();
+    final hasMore = filtered.length > _batchItemsShown;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -382,81 +388,54 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
               setState(() => _searchQueries[_selectedTab] = value),
         ),
         const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 390;
-            final gap = compact ? 6.0 : 10.0;
-            return Row(
-              children: [
-                Expanded(
-                  child: _FilterDropdown(
-                    fieldKey: ValueKey('batch-date-$_batchDateFilter'),
-                    value: _batchDateFilter,
-                    compact: compact,
-                    items: const [
-                      ('today', 'Today'),
-                      ('tomorrow', 'Tomorrow'),
-                      ('all', 'All Dates'),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) {
-                        return;
-                      }
-                      _reloadBatchesForDate(value);
-                    },
-                  ),
-                ),
-                SizedBox(width: gap),
-                Expanded(
-                  child: _FilterDropdown(
-                    fieldKey: ValueKey('batch-hub-$_batchHubFilter'),
-                    value: _batchHubFilter,
-                    compact: compact,
-                    items: const [
-                      ('all', 'All Hubs'),
-                      ('bulacan', 'Bulacan'),
-                      ('makati', 'Makati'),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => _batchHubFilter = value);
-                      }
-                    },
-                  ),
-                ),
-                SizedBox(width: gap),
-                Expanded(
-                  child: _FilterDropdown(
-                    fieldKey: ValueKey('batch-status-$_batchStatusFilter'),
-                    value: _batchStatusFilter,
-                    compact: compact,
-                    items: const [
-                      ('all', 'All Status'),
-                      ('draft', 'Draft'),
-                      ('assigned', 'Assigned'),
-                      ('active', 'Active'),
-                      ('completed', 'Completed'),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => _batchStatusFilter = value);
-                      }
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
+        Row(
+          children: [
+            Expanded(
+              child: _DateFilterButton(
+                selectedDate: _batchDateFilter,
+                onDateChanged: _reloadBatchesForDate,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _FilterDropdown(
+                fieldKey: ValueKey('batch-status-$_batchStatusFilter'),
+                value: _batchStatusFilter,
+                items: const [
+                  ('all', 'All Status'),
+                  ('draft', 'Unassigned'),
+                  ('assigned', 'Assigned'),
+                  ('active', 'In Progress'),
+                  ('completed', 'Completed'),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _batchStatusFilter = value;
+                      _batchItemsShown = 20;
+                    });
+                  }
+                },
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
+        Text(
+          '${filtered.length} batch${filtered.length == 1 ? '' : 'es'}',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.textTertiary,
+          ),
+        ),
+        const SizedBox(height: 12),
         if (filtered.isEmpty)
           const EmptyStateCard(
             icon: Icons.grid_view_rounded,
             title: 'No batches found',
             message: 'Batches matching this view will appear here.',
           )
-        else
-          ...filtered.map(
+        else ...[
+          ...visible.map(
             (batch) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _BatchManagementCard(
@@ -466,6 +445,21 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
               ),
             ),
           ),
+          if (hasMore)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton(
+                onPressed: () =>
+                    setState(() => _batchItemsShown += 20),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: Text(
+                  'Load More (${filtered.length - _batchItemsShown} remaining)',
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -520,11 +514,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: _MemberManagementCard(
                 member: member,
-                onApprove: _isPendingMember(member)
-                    ? () => _approveMember(member)
-                    : null,
-                onReject: _isPendingMember(member)
-                    ? () => _rejectMember(member)
+                onReview: _isPendingMember(member)
+                    ? () => _reviewMember(member)
                     : null,
                 onSuspend:
                     member.registrationStatus == 'approved' && member.isActive
@@ -589,6 +580,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
 
   Widget _buildOrderTab(List<BookingSummary> orders) {
     final filtered = _filteredOrders(orders);
+    final visible = filtered.take(_orderItemsShown).toList();
+    final hasMore = filtered.length > _orderItemsShown;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -604,52 +597,54 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
         Row(
           children: [
             Expanded(
-              child: _FilterDropdown(
-                fieldKey: ValueKey('order-status-filter-$_orderFilter'),
-                value: _orderFilter,
-                items: const [
-                  ('all', 'All Status'),
-                  ('active', 'Active'),
-                  ('completed', 'Completed'),
-                  ('failed', 'Failed'),
-                  ('cancelled', 'Cancelled'),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _orderFilter = value);
-                  }
-                },
+              child: _DateFilterButton(
+                selectedDate: _orderDateFilter,
+                onDateChanged: (date) => setState(() {
+                  _orderDateFilter = date;
+                  _orderItemsShown = 20;
+                }),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _FilterDropdown(
-                fieldKey: ValueKey('order-date-filter-$_orderDateFilter'),
-                value: _orderDateFilter,
+                fieldKey: ValueKey('order-status-filter-$_orderFilter'),
+                value: _orderFilter,
                 items: const [
-                  ('today', 'Today'),
-                  ('tomorrow', 'Tomorrow'),
-                  ('this_week', 'This Week'),
-                  ('all', 'All Dates'),
+                  ('all', 'All Status'),
+                  ('active', 'Pending / In Transit'),
+                  ('completed', 'Delivered'),
+                  ('failed', 'Failed'),
+                  ('cancelled', 'Cancelled'),
                 ],
                 onChanged: (value) {
                   if (value != null) {
-                    setState(() => _orderDateFilter = value);
+                    setState(() {
+                      _orderFilter = value;
+                      _orderItemsShown = 20;
+                    });
                   }
                 },
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
+        Text(
+          '${filtered.length} order${filtered.length == 1 ? '' : 's'}',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.textTertiary,
+          ),
+        ),
+        const SizedBox(height: 12),
         if (filtered.isEmpty)
           const EmptyStateCard(
             icon: Icons.inventory_2_outlined,
             title: 'No orders found',
             message: 'Orders that match this filter will appear here.',
           )
-        else
-          ...filtered.map(
+        else ...[
+          ...visible.map(
             (order) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _AdminOrderManagementCard(
@@ -658,6 +653,21 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
               ),
             ),
           ),
+          if (hasMore)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton(
+                onPressed: () =>
+                    setState(() => _orderItemsShown += 20),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: Text(
+                  'Load More (${filtered.length - _orderItemsShown} remaining)',
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -669,16 +679,13 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       ).trim().toLowerCase();
       final matchesQuery =
           query.isEmpty ||
-          batch.id.toLowerCase().contains(query) ||
+          batch.displayCode.toLowerCase().contains(query) ||
           batch.hub.toLowerCase().contains(query) ||
           (batch.assignedRiderName ?? '').toLowerCase().contains(query);
-      final matchesHub =
-          _batchHubFilter == 'all' ||
-          _normalizeFilterValue(batch.hub) == _batchHubFilter;
       final matchesStatus =
           _batchStatusFilter == 'all' ||
           _normalizeFilterValue(batch.status) == _batchStatusFilter;
-      return matchesQuery && matchesHub && matchesStatus;
+      return matchesQuery && matchesStatus;
     }).toList();
   }
 
@@ -741,38 +748,22 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
         _ => true,
       };
 
-      final orderDate = DateTime.tryParse(order.deliveryDate);
-      final now = philippineToday();
-      final tomorrow = now.add(const Duration(days: 1));
-      final weekEnd = now.add(Duration(days: 7 - now.weekday));
-      final matchesDate = switch (_orderDateFilter) {
-        'today' => orderDate != null && DateUtils.isSameDay(orderDate, now),
-        'tomorrow' =>
-          orderDate != null && DateUtils.isSameDay(orderDate, tomorrow),
-        'this_week' =>
-          orderDate != null &&
-              !orderDate.isBefore(now) &&
-              !orderDate.isAfter(weekEnd),
-        _ => true,
-      };
+      final bool matchesDate;
+      if (_orderDateFilter == null) {
+        matchesDate = true;
+      } else {
+        final orderDate = DateTime.tryParse(order.deliveryDate);
+        matchesDate = orderDate != null &&
+            DateUtils.isSameDay(orderDate, _orderDateFilter);
+      }
 
       return matchesQuery && matchesStatus && matchesDate;
     }).toList();
   }
 
   String? _batchDateQueryValue() {
-    if (_batchDateFilter == 'all') {
-      return null;
-    }
-    return philippineDateKey(_selectedBatchDate());
-  }
-
-  DateTime _selectedBatchDate() {
-    final today = philippineToday();
-    if (_batchDateFilter == 'tomorrow') {
-      return today.add(const Duration(days: 1));
-    }
-    return today;
+    if (_batchDateFilter == null) return null;
+    return philippineDateKey(_batchDateFilter!);
   }
 
   bool _isPendingMember(AdminMemberSummary member) {
@@ -986,6 +977,90 @@ class _FilterDropdown extends StatelessWidget {
   }
 }
 
+class _DateFilterButton extends StatelessWidget {
+  const _DateFilterButton({
+    required this.selectedDate,
+    required this.onDateChanged,
+  });
+
+  final DateTime? selectedDate;
+  final ValueChanged<DateTime?> onDateChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = philippineToday();
+    final String label;
+    if (selectedDate == null) {
+      label = 'All Dates';
+    } else if (DateUtils.isSameDay(selectedDate!, now)) {
+      label = 'Today';
+    } else if (DateUtils.isSameDay(
+      selectedDate!,
+      now.add(const Duration(days: 1)),
+    )) {
+      label = 'Tomorrow';
+    } else {
+      label = formatPhilippineRaw(
+        selectedDate!.toIso8601String(),
+        'MMM d, yyyy',
+        fallback: 'Selected',
+      );
+    }
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: selectedDate ?? now,
+          firstDate: DateTime(2024),
+          lastDate: now.add(const Duration(days: 365)),
+        );
+        if (picked != null) {
+          onDateChanged(picked);
+        }
+      },
+      child: InputDecorator(
+        decoration: const InputDecoration(
+          contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.calendar_today_rounded,
+              size: 16,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            if (selectedDate != null)
+              GestureDetector(
+                onTap: () => onDateChanged(null),
+                child: const Padding(
+                  padding: EdgeInsets.only(left: 4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PendingBanner extends StatelessWidget {
   const _PendingBanner({required this.count, required this.onReviewNow});
 
@@ -1125,16 +1200,28 @@ class _BatchManagementCard extends StatelessWidget {
   final VoidCallback? onView;
   final VoidCallback? onAssign;
 
+  bool get _needsAttention =>
+      batch.status.toLowerCase() == 'draft' ||
+      batch.assignedRiderId == null;
+
+  String get _statusLabel => switch (batch.status.toLowerCase()) {
+    'draft' => 'Unassigned',
+    'active' => 'In Progress',
+    _ => formatStatusLabel(batch.status),
+  };
+
   @override
   Widget build(BuildContext context) {
-    final accent = switch (batch.status.toLowerCase()) {
+    final statusKey = batch.status.toLowerCase();
+    final accent = switch (statusKey) {
       'active' => AppColors.primary,
       'assigned' => AppColors.amber,
       'completed' => AppColors.teal,
       _ => AppColors.textTertiary,
     };
-    final statusPill = _statusPalette(batch.status.toLowerCase());
+    final statusPill = _statusPalette(statusKey);
     final hubLabel = formatStatusLabel(batch.hub);
+    final theme = Theme.of(context);
 
     return _ManagementCardFrame(
       accentColor: accent,
@@ -1144,120 +1231,227 @@ class _BatchManagementCard extends StatelessWidget {
           key: TestKeys.adminBatchCard(batch.id),
           onTap: onView,
           borderRadius: BorderRadius.circular(16),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final compact = constraints.maxWidth < 360;
-              return Column(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (compact) ...[
-                    Text(
-                      batch.id,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    InfoPill(
-                      label: hubLabel,
-                      backgroundColor: AppColors.primaryTint,
-                      foregroundColor: AppColors.primary,
-                    ),
-                  ] else
-                    Row(
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            batch.id,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                        Text(
+                          batch.displayCode,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        InfoPill(
-                          label: hubLabel,
-                          backgroundColor: AppColors.primaryTint,
-                          foregroundColor: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 14),
-                  RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${batch.stopCount}',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(
-                                color: accent,
-                                fontWeight: FontWeight.w800,
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              batch.assignedRiderName == null
+                                  ? Icons.person_off_outlined
+                                  : Icons.person_outline_rounded,
+                              size: 15,
+                              color: batch.assignedRiderName == null
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                batch.assignedRiderName ?? 'Not assigned',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: batch.assignedRiderName == null
+                                      ? AppColors.primary
+                                      : AppColors.textSecondary,
+                                  fontWeight: batch.assignedRiderName == null
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
                               ),
-                        ),
-                        TextSpan(
-                          text: ' deliveries',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    batch.assignedRiderName == null
-                        ? 'Not assigned'
-                        : 'Rider: ${batch.assignedRiderName}',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: batch.assignedRiderName == null
-                          ? AppColors.primary
-                          : AppColors.textPrimary,
-                      fontWeight: batch.assignedRiderName == null
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                    ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      InfoPill(
+                        label: hubLabel,
+                        backgroundColor: AppColors.primaryTint,
+                        foregroundColor: AppColors.primary,
+                      ),
+                      const SizedBox(height: 6),
+                      InfoPill(
+                        label: _statusLabel,
+                        backgroundColor: statusPill.$1,
+                        foregroundColor: statusPill.$2,
+                      ),
+                    ],
                   ),
-                  if (batch.totalDistanceKm != null ||
-                      batch.estimatedDurationHours != null) ...[
-                    const SizedBox(height: 8),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    _StopIndicator(
+                      icon: Icons.arrow_upward_rounded,
+                      color: AppColors.teal,
+                      label: 'Pickup',
+                      count: batch.pickupCount,
+                    ),
+                    Container(
+                      width: 1,
+                      height: 30,
+                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                      color: AppColors.border,
+                    ),
+                    _StopIndicator(
+                      icon: Icons.arrow_downward_rounded,
+                      color: AppColors.primary,
+                      label: 'Delivery',
+                      count: batch.deliveryCount,
+                    ),
+                    const Spacer(),
                     Text(
-                      '${batch.totalDistanceKm?.toStringAsFixed(1) ?? '--'} km  ~${batch.estimatedDurationHours?.toStringAsFixed(1) ?? '--'} hrs',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      '${batch.stopCount}',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'stops',
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      InfoPill(
-                        label: batch.status,
-                        backgroundColor: statusPill.$1,
-                        foregroundColor: statusPill.$2,
-                      ),
-                      if (onAssign != null)
-                        TestKeys.semantics(
-                          TestKeys.adminBatchAssign(batch.id),
-                          OutlinedButton(
-                            key: TestKeys.adminBatchAssign(batch.id),
-                            onPressed: onAssign,
-                            child: Text(
-                              batch.assignedRiderId == null
-                                  ? 'Assign Rider'
-                                  : 'Reassign Rider',
-                            ),
-                          ),
+                ),
+              ),
+              if (batch.totalDistanceKm != null ||
+                  batch.estimatedDurationHours != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (batch.totalDistanceKm != null) ...[
+                      Icon(Icons.straighten_rounded,
+                          size: 14, color: AppColors.textTertiary),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${batch.totalDistanceKm!.toStringAsFixed(1)} km',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
                         ),
+                      ),
                     ],
+                    if (batch.totalDistanceKm != null &&
+                        batch.estimatedDurationHours != null)
+                      const SizedBox(width: 14),
+                    if (batch.estimatedDurationHours != null) ...[
+                      Icon(Icons.schedule_rounded,
+                          size: 14, color: AppColors.textTertiary),
+                      const SizedBox(width: 4),
+                      Text(
+                        '~${batch.estimatedDurationHours!.toStringAsFixed(1)} hrs',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+              if (onAssign != null) ...[
+                const SizedBox(height: 12),
+                TestKeys.semantics(
+                  TestKeys.adminBatchAssign(batch.id),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      key: TestKeys.adminBatchAssign(batch.id),
+                      onPressed: onAssign,
+                      icon: Icon(
+                        batch.assignedRiderId == null
+                            ? Icons.person_add_alt_1_rounded
+                            : Icons.swap_horiz_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        batch.assignedRiderId == null
+                            ? 'Assign Rider'
+                            : 'Reassign Rider',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _needsAttention
+                            ? AppColors.primary
+                            : Color.lerp(
+                                AppColors.primary, Colors.white, 0.12),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(44),
+                      ),
+                    ),
                   ),
-                ],
-              );
-            },
+                ),
+              ],
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _StopIndicator extends StatelessWidget {
+  const _StopIndicator({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.count,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 4),
+        Text(
+          '$count',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(width: 3),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1278,7 +1472,7 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Assign rider to ${batch.id}',
+              'Assign rider to ${batch.displayCode}',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 6),
@@ -1358,15 +1552,13 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
 class _MemberManagementCard extends StatelessWidget {
   const _MemberManagementCard({
     required this.member,
-    this.onApprove,
-    this.onReject,
+    this.onReview,
     this.onSuspend,
     this.onReactivate,
   });
 
   final AdminMemberSummary member;
-  final VoidCallback? onApprove;
-  final VoidCallback? onReject;
+  final VoidCallback? onReview;
   final VoidCallback? onSuspend;
   final VoidCallback? onReactivate;
 
@@ -1377,147 +1569,153 @@ class _MemberManagementCard extends StatelessWidget {
     final dateLabel = member.lastBookingAt == null
         ? 'Registered: ${_formatDate(member.createdAt, fallback: member.createdAt)}'
         : 'Last booking: ${_formatDate(member.lastBookingAt!, fallback: member.lastBookingAt!)}';
+    final hasActions = onReview != null || onSuspend != null || onReactivate != null;
 
     return _ManagementCardFrame(
       accentColor: palette.$2,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 380;
-          final statusActions = Column(
-            crossAxisAlignment: compact
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              InfoPill(
-                label: _memberStatusLabel(status),
+              CircleAvatar(
+                radius: 22,
                 backgroundColor: palette.$1,
                 foregroundColor: palette.$2,
+                child: Text(_initials(member.fullName)),
               ),
-              if (onApprove != null ||
-                  onReject != null ||
-                  onSuspend != null ||
-                  onReactivate != null) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  alignment: compact ? WrapAlignment.start : WrapAlignment.end,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (onApprove != null)
-                      TestKeys.semantics(
-                        TestKeys.adminPendingApprove(member.id),
-                        TextButton(
-                          key: TestKeys.adminPendingApprove(member.id),
-                          onPressed: onApprove,
-                          child: const Text('Approve'),
-                        ),
+                    Text(
+                      member.fullName,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                    if (onReject != null)
-                      TestKeys.semantics(
-                        TestKeys.adminPendingReject(member.id),
-                        TextButton(
-                          key: TestKeys.adminPendingReject(member.id),
-                          onPressed: onReject,
-                          child: const Text('Reject'),
-                        ),
-                      ),
-                    if (onSuspend != null)
-                      TestKeys.semantics(
-                        TestKeys.adminMemberSuspend(member.id),
-                        TextButton(
-                          key: TestKeys.adminMemberSuspend(member.id),
-                          onPressed: onSuspend,
-                          child: const Text('Suspend'),
-                        ),
-                      ),
-                    if (onReactivate != null)
-                      TestKeys.semantics(
-                        TestKeys.adminMemberReactivate(member.id),
-                        TextButton(
-                          key: TestKeys.adminMemberReactivate(member.id),
-                          onPressed: onReactivate,
-                          child: const Text('Reactivate'),
-                        ),
-                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    InfoPill(
+                      label: _memberStatusLabel(status),
+                      backgroundColor: palette.$1,
+                      foregroundColor: palette.$2,
+                    ),
                   ],
                 ),
-              ],
+              ),
             ],
-          );
-
-          final details = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          const SizedBox(height: 12),
+          _InfoLine(icon: Icons.call_outlined, text: member.contactNumber),
+          const SizedBox(height: 6),
+          _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
+          const SizedBox(height: 10),
+          Row(
             children: [
+              const Icon(
+                Icons.inventory_2_outlined,
+                size: 14,
+                color: AppColors.textTertiary,
+              ),
+              const SizedBox(width: 4),
               Text(
-                member.fullName,
+                '${member.bookingCount} booking${member.bookingCount == 1 ? '' : 's'}',
                 style: Theme.of(
                   context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
               ),
-              const SizedBox(height: 8),
-              _InfoLine(icon: Icons.call_outlined, text: member.contactNumber),
-              const SizedBox(height: 6),
-              _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
-            ],
-          );
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (compact) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: palette.$1,
-                      foregroundColor: palette.$2,
-                      child: Text(_initials(member.fullName)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: details),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                statusActions,
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: palette.$1,
-                      foregroundColor: palette.$2,
-                      child: Text(_initials(member.fullName)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: details),
-                    const SizedBox(width: 12),
-                    Flexible(child: statusActions),
-                  ],
-                ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 6,
-                children: [
-                  Text(
-                    '${member.bookingCount} booking${member.bookingCount == 1 ? '' : 's'}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  dateLabel,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textTertiary,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          if (onReview != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.amberTint,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.badge_outlined,
+                    size: 13,
+                    color: AppColors.amber,
+                  ),
+                  const SizedBox(width: 4),
                   Text(
-                    dateLabel,
+                    'DCPH ID photo submitted',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textTertiary,
+                      color: AppColors.amber,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
-            ],
-          );
-        },
+            ),
+          ],
+          if (hasActions) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: AppColors.border),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (onReview != null) ...[
+                  Expanded(
+                    child: TestKeys.semantics(
+                      TestKeys.adminPendingApprove(member.id),
+                      FilledButton.icon(
+                        key: TestKeys.adminPendingApprove(member.id),
+                        onPressed: onReview,
+                        icon: const Icon(Icons.manage_search_rounded, size: 18),
+                        label: const Text('Review Application'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.amber,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (onSuspend != null) ...[
+                  TestKeys.semantics(
+                    TestKeys.adminMemberSuspend(member.id),
+                    TextButton(
+                      key: TestKeys.adminMemberSuspend(member.id),
+                      onPressed: onSuspend,
+                      child: const Text('Suspend'),
+                    ),
+                  ),
+                ],
+                if (onReactivate != null) ...[
+                  TestKeys.semantics(
+                    TestKeys.adminMemberReactivate(member.id),
+                    TextButton(
+                      key: TestKeys.adminMemberReactivate(member.id),
+                      onPressed: onReactivate,
+                      child: const Text('Reactivate'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1620,10 +1818,8 @@ class _AdminOrderManagementCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = _orderPalette(order.status);
     final routeLabel =
-        '${_cityLabel(order.pickupAddress)} -> ${_cityLabel(order.dropoffAddress)}';
-    final senderLabel = order.senderName?.trim().isNotEmpty == true
-        ? '${order.senderName} -> ${order.recipientName}'
-        : order.recipientName;
+        '${_cityLabel(order.pickupAddress)} → ${_cityLabel(order.dropoffAddress)}';
+    final hasSender = order.senderName?.trim().isNotEmpty == true;
 
     return InkWell(
       onTap: onTap,
@@ -1633,40 +1829,91 @@ class _AdminOrderManagementCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              order.referenceCode,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(senderLabel, style: Theme.of(context).textTheme.bodyLarge),
-            const SizedBox(height: 4),
-            Text(
-              routeLabel,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    order.referenceCode,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InfoPill(
+                  label: formatStatusLabel(order.status),
+                  backgroundColor: palette.$1,
+                  foregroundColor: palette.$2,
+                ),
+              ],
             ),
             const SizedBox(height: 10),
-            Text(
-              _formatDate(order.deliveryDate, fallback: order.deliveryDate),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
               children: [
-                if (order.batchId != null)
+                const Icon(
+                  Icons.route_outlined,
+                  size: 15,
+                  color: AppColors.textTertiary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    routeLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.person_outline_rounded,
+                  size: 15,
+                  color: AppColors.textTertiary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    hasSender
+                        ? '${order.senderName} → ${order.recipientName}'
+                        : order.recipientName,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 13,
+                  color: AppColors.textTertiary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  _formatDate(order.deliveryDate, fallback: order.deliveryDate),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+                if (order.batchId != null) ...[
+                  const SizedBox(width: 8),
                   Container(
-                    constraints: const BoxConstraints(maxWidth: 190),
+                    constraints: const BoxConstraints(maxWidth: 160),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                      horizontal: 8,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceAlt,
@@ -1682,11 +1929,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                InfoPill(
-                  label: formatStatusLabel(order.status),
-                  backgroundColor: palette.$1,
-                  foregroundColor: palette.$2,
-                ),
+                ],
               ],
             ),
           ],
@@ -1798,6 +2041,498 @@ bool _isFailedStatus(String status) {
   return status == 'failed_attempt' || status == 'returned_to_sender';
 }
 
+class _MemberReviewResult {
+  const _MemberReviewResult({required this.approved, this.reason});
+  final bool approved;
+  final String? reason;
+}
+
+class _MemberReviewSheet extends StatefulWidget {
+  const _MemberReviewSheet({
+    required this.member,
+    required this.repository,
+    required this.accessToken,
+  });
+
+  final AdminMemberSummary member;
+  final BackendRepository repository;
+  final String accessToken;
+
+  @override
+  State<_MemberReviewSheet> createState() => _MemberReviewSheetState();
+}
+
+class _MemberReviewSheetState extends State<_MemberReviewSheet> {
+  String? _photoUrl;
+  bool _loadingPhoto = true;
+  bool _photoExpanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchPhoto();
+  }
+
+  Future<void> _fetchPhoto() async {
+    if (widget.member.dcphIdPhotoPath == null ||
+        widget.member.dcphIdPhotoPath!.isEmpty) {
+      setState(() => _loadingPhoto = false);
+      return;
+    }
+    final url = await widget.repository.getMemberDcphPhotoUrl(
+      widget.accessToken,
+      widget.member.id,
+    );
+    if (mounted) {
+      setState(() {
+        _photoUrl = url;
+        _loadingPhoto = false;
+      });
+    }
+  }
+
+  Future<void> _reject() async {
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _RejectionReasonSheet(memberName: widget.member.fullName),
+    );
+    if (reason == null || !mounted) return;
+    Navigator.of(
+      context,
+    ).pop(_MemberReviewResult(approved: false, reason: reason));
+  }
+
+  void _approve() {
+    Navigator.of(context).pop(const _MemberReviewResult(approved: true));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final member = widget.member;
+    final regDate = _formatDate(member.createdAt, fallback: '—');
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.92,
+      minChildSize: 0.6,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (ctx, scrollController) => ListView(
+        controller: scrollController,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: AppColors.amberTint,
+                foregroundColor: AppColors.amber,
+                child: Text(_initials(member.fullName)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.fullName,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Registered $regDate',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.amberTint,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.badge_rounded,
+                  size: 15,
+                  color: AppColors.amber,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Verification method: DCPH ID Photo',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.amber,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'DCPH ID Photo',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          _buildPhotoSection(context),
+          const SizedBox(height: 20),
+          Text(
+            'Applicant Details',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          _InfoLine(icon: Icons.phone_outlined, text: member.contactNumber),
+          const SizedBox(height: 6),
+          _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
+          const SizedBox(height: 28),
+          FilledButton(
+            onPressed: _approve,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.teal,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: const Text('Approve Registration'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: _reject,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primary),
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: const Text('Reject Registration'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoSection(BuildContext context) {
+    if (_loadingPhoto) {
+      return Container(
+        height: 200,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceAlt,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_photoUrl == null) {
+      return Container(
+        height: 140,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceAlt,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.image_not_supported_outlined,
+                size: 32,
+                color: AppColors.textTertiary,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Photo not available',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              Text(
+                '(Only viewable in Supabase mode)',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onTap: () => setState(() => _photoExpanded = !_photoExpanded),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeInOut,
+        height: _photoExpanded ? 340 : 200,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              _photoUrl!,
+              fit: BoxFit.cover,
+              loadingBuilder: (_, child, progress) {
+                if (progress == null) return child;
+                return Container(
+                  color: AppColors.surfaceAlt,
+                  child: const Center(child: CircularProgressIndicator()),
+                );
+              },
+              errorBuilder: (context, error, stack) => Container(
+                color: AppColors.surfaceAlt,
+                child: const Center(
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    color: AppColors.textTertiary,
+                    size: 36,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _photoExpanded
+                          ? Icons.zoom_out_rounded
+                          : Icons.zoom_in_rounded,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _photoExpanded ? 'Tap to shrink' : 'Tap to expand',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RejectionReasonSheet extends StatefulWidget {
+  const _RejectionReasonSheet({required this.memberName});
+  final String memberName;
+
+  @override
+  State<_RejectionReasonSheet> createState() => _RejectionReasonSheetState();
+}
+
+class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
+  static const _presetReasons = [
+    'ID photo is blurry or unreadable',
+    'ID photo does not match registration details',
+    'ID document appears expired',
+    'Suspected fraudulent or altered document',
+    'Incomplete ID — photo cut off or partially covered',
+  ];
+
+  String? _selectedPreset;
+  final _customController = TextEditingController();
+  bool _useCustom = false;
+
+  @override
+  void dispose() {
+    _customController.dispose();
+    super.dispose();
+  }
+
+  String? get _effectiveReason {
+    if (_useCustom) {
+      final text = _customController.text.trim();
+      return text.isEmpty ? null : text;
+    }
+    return _selectedPreset;
+  }
+
+  void _submit() {
+    final reason = _effectiveReason;
+    if (reason == null) return;
+    Navigator.of(context).pop(reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canSubmit = _effectiveReason != null;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Reject ${widget.memberName}?',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Select a reason — this will be sent to the applicant.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ..._presetReasons.map(
+              (reason) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  onTap: () => setState(() {
+                    _selectedPreset = reason;
+                    _useCustom = false;
+                  }),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _selectedPreset == reason && !_useCustom
+                          ? AppColors.primaryTint
+                          : AppColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _selectedPreset == reason && !_useCustom
+                            ? AppColors.primary
+                            : AppColors.border,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _selectedPreset == reason && !_useCustom
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 18,
+                          color: _selectedPreset == reason && !_useCustom
+                              ? AppColors.primary
+                              : AppColors.textTertiary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            reason,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            InkWell(
+              onTap: () => setState(() {
+                _useCustom = true;
+                _selectedPreset = null;
+              }),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: _useCustom ? AppColors.primaryTint : AppColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: _useCustom ? AppColors.primary : AppColors.border,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _useCustom
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 18,
+                      color: _useCustom ? AppColors.primary : AppColors.textTertiary,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Other reason…',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_useCustom) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _customController,
+                maxLines: 3,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Describe the reason for rejection…',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: canSubmit ? _submit : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text('Confirm Rejection'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 String _memberStatus(AdminMemberSummary member) {
   if (member.registrationStatus == 'pending') {
     return 'pending';
@@ -1826,6 +2561,7 @@ String _memberStatusLabel(String status) {
     'verified' => (AppColors.tealTint, AppColors.teal),
     'on_route' => (AppColors.tealTint, AppColors.teal),
     'offline' => (AppColors.amberTint, AppColors.amber),
+    'available' => (AppColors.surfaceAlt, AppColors.textSecondary),
     'cancelled' => (AppColors.surfaceAlt, AppColors.textSecondary),
     'failed' => (AppColors.primaryTint, AppColors.primary),
     _ => (AppColors.surfaceAlt, AppColors.textSecondary),

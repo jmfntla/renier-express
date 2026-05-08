@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { execFileSync } from 'child_process';
-import { writeFileSync, unlinkSync } from 'fs';
+import { execFile } from 'child_process';
+import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { BatchRepository } from '../../repositories/batch.repository';
@@ -426,14 +426,17 @@ export class RouteService {
     try {
       const scriptPath = join(process.cwd(), 'python', 'optimize.py');
       const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
-      const raw = execFileSync(
-        pythonCommand,
-        [scriptPath, '--input', inputPath],
-        {
-          encoding: 'utf8',
-          shell: process.platform === 'win32',
-        },
-      );
+      const raw = await new Promise<string>((resolve, reject) => {
+        execFile(
+          pythonCommand,
+          [scriptPath, '--input', inputPath],
+          { shell: process.platform === 'win32' },
+          (error, stdout) => {
+            if (error) reject(error);
+            else resolve(stdout.toString());
+          },
+        );
+      });
       rawOutput = JSON.parse(raw) as {
         ordered_stop_ids: string[];
         total_distance_km: number;
@@ -491,11 +494,11 @@ export class RouteService {
   ): Promise<RoutePlan> {
     const plan = await this.buildRoutePlan(batchIdOrBatch);
 
-    for (let index = 0; index < plan.orderedStopIds.length; index += 1) {
-      await this.stops.update(plan.orderedStopIds[index], {
-        routeSequenceIndex: index,
-      });
-    }
+    await Promise.all(
+      plan.orderedStopIds.map((stopId, index) =>
+        this.stops.update(stopId, { routeSequenceIndex: index }),
+      ),
+    );
 
     return {
       orderedStopIds: plan.orderedStopIds,
@@ -507,11 +510,11 @@ export class RouteService {
   async optimize(batchId: string) {
     const plan = await this.buildRoutePlan(batchId);
 
-    for (let index = 0; index < plan.orderedStopIds.length; index += 1) {
-      await this.stops.update(plan.orderedStopIds[index], {
-        routeSequenceIndex: index,
-      });
-    }
+    await Promise.all(
+      plan.orderedStopIds.map((stopId, index) =>
+        this.stops.update(stopId, { routeSequenceIndex: index }),
+      ),
+    );
     await this.batches.update(batchId, {
       isRouteOptimized: true,
       totalDistanceKm: plan.totalDistanceKm,
@@ -561,15 +564,25 @@ export class RouteService {
       throw new NotFoundException('Rider profile not found');
     }
 
-    const override = process.env['DEV_DATE_OVERRIDE']?.trim();
-    const today =
-      override && /^\d{4}-\d{2}-\d{2}$/.test(override)
-        ? override
-        : philippineDateKey();
+    const fileOverride = (() => {
+      try {
+        const p = join(process.cwd(), '.sandbox-date');
+        if (existsSync(p)) return readFileSync(p, 'utf8').trim();
+      } catch { /* ignore */ }
+      return null;
+    })();
+    const envOverride = process.env['DEV_DATE_OVERRIDE']?.trim();
+    const raw = fileOverride ?? envOverride ?? '';
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : philippineDateKey();
     const batches = await this.batches.listForRider(rider.id, today);
     const allStops = await this.stops.list();
     const allOrders = await this.orders.list();
     const ordersById = new Map(allOrders.map((order) => [order.id, order]));
+    const pickupStopByOrderId = new Map(
+      allStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop] as const),
+    );
 
     return batches.map((batch) => ({
       ...batch,
@@ -582,10 +595,17 @@ export class RouteService {
         )
         .map((stop) => {
           const order = ordersById.get(stop.orderId);
+          const pickupStop = pickupStopByOrderId.get(stop.orderId);
           return {
             ...stop,
             orderStatus: order?.currentStatus,
             referenceCode: order?.referenceCode,
+            senderName: pickupStop?.contactName,
+            paymentOnDelivery: order?.paymentOnDelivery,
+            codAmount: order?.codAmount,
+            deliveryFeeAmount: order?.deliveryFeeAmount,
+            totalCollectionAmount: order?.totalCollectionAmount,
+            paymentStatus: order?.paymentStatus,
           };
         }),
     }));
