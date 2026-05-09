@@ -71,19 +71,6 @@ export class RouteService {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  private static timeWindowRank(tw?: string): number {
-    switch (tw) {
-      case 'morning':
-        return 0;
-      case 'afternoon':
-        return 1;
-      case 'evening':
-        return 2;
-      default:
-        return 1;
-    }
-  }
-
   private buildFallbackOptimization(
     stops: RouteCandidateStop[],
     depot: { latitude: number; longitude: number },
@@ -108,53 +95,46 @@ export class RouteService {
       }
     }
 
-    const windowGroups: RouteCandidateStop[][] = [[], [], []];
-    for (const stop of stops) {
-      windowGroups[RouteService.timeWindowRank(stop.timeWindow)].push(stop);
-    }
-
     const route: RouteCandidateStop[] = [];
     let currentLat = depot.latitude;
     let currentLng = depot.longitude;
 
-    for (const group of windowGroups) {
-      const remaining = [...group];
-      while (remaining.length > 0) {
-        let closestIndex = -1;
-        let closestDistance = Number.POSITIVE_INFINITY;
+    const remaining = [...stops];
+    while (remaining.length > 0) {
+      let closestIndex = -1;
+      let closestDistance = Number.POSITIVE_INFINITY;
 
-        for (let index = 0; index < remaining.length; index += 1) {
-          const stop = remaining[index];
-          const requiredPickupId = precedenceMap.get(stop.id);
-          if (
-            requiredPickupId &&
-            !route.some((r) => r.id === requiredPickupId) &&
-            remaining.some((c) => c.id === requiredPickupId)
-          ) {
-            continue;
-          }
-
-          const distance = this.haversineKm(
-            currentLat,
-            currentLng,
-            stop.latitude,
-            stop.longitude,
-          );
-          if (distance < closestDistance) {
-            closestDistance = distance;
-            closestIndex = index;
-          }
+      for (let index = 0; index < remaining.length; index += 1) {
+        const stop = remaining[index];
+        const requiredPickupId = precedenceMap.get(stop.id);
+        if (
+          requiredPickupId &&
+          !route.some((r) => r.id === requiredPickupId) &&
+          remaining.some((c) => c.id === requiredPickupId)
+        ) {
+          continue;
         }
 
-        if (closestIndex === -1) {
-          closestIndex = 0;
+        const distance = this.haversineKm(
+          currentLat,
+          currentLng,
+          stop.latitude,
+          stop.longitude,
+        );
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          closestIndex = index;
         }
-
-        const nextStop = remaining.splice(closestIndex, 1)[0];
-        route.push(nextStop);
-        currentLat = nextStop.latitude;
-        currentLng = nextStop.longitude;
       }
+
+      if (closestIndex === -1) {
+        closestIndex = 0;
+      }
+
+      const nextStop = remaining.splice(closestIndex, 1)[0];
+      route.push(nextStop);
+      currentLat = nextStop.latitude;
+      currentLng = nextStop.longitude;
     }
 
     const respectsPrecedence = (order: RouteCandidateStop[]): boolean => {
@@ -165,18 +145,6 @@ export class RouteService {
           return false;
         }
         visited.add(stop.id);
-      }
-      return true;
-    };
-
-    const respectsTimeOrder = (order: RouteCandidateStop[]): boolean => {
-      let maxRank = -1;
-      for (const stop of order) {
-        const rank = RouteService.timeWindowRank(stop.timeWindow);
-        if (rank < maxRank) {
-          return false;
-        }
-        maxRank = rank;
       }
       return true;
     };
@@ -212,7 +180,7 @@ export class RouteService {
           segment.reverse();
           candidate.splice(i, 0, ...segment);
 
-          if (!respectsPrecedence(candidate) || !respectsTimeOrder(candidate)) {
+          if (!respectsPrecedence(candidate)) {
             continue;
           }
 

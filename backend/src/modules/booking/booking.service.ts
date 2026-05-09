@@ -13,6 +13,7 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { ProofOfDeliveryRepository } from '../../repositories/proof-of-delivery.repository';
 import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repository';
+import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
@@ -36,6 +37,7 @@ export class BookingService {
     private readonly history: OrderStatusHistoryRepository,
     private readonly pods: ProofOfDeliveryRepository,
     private readonly pickupProofs: ProofOfPickupRepository,
+    private readonly riderProfiles: RiderProfileRepository,
     private readonly profiles: ProfileRepository,
     private readonly trainingData: AiTrainingDataRepository,
     private readonly configService: ConfigService,
@@ -102,12 +104,15 @@ export class BookingService {
     return Math.round(amount * 100) / 100;
   }
 
-  private normalizePaymentOnDelivery(dto: Pick<
-    CreateBookingDto,
-    'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
-  >) {
+  private normalizePaymentOnDelivery(
+    dto: Pick<
+      CreateBookingDto,
+      'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
+    >,
+  ) {
     const paymentOnDelivery = dto.paymentOnDelivery === true;
-    const codAmount = dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
+    const codAmount =
+      dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
     const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
 
     if (!paymentOnDelivery) {
@@ -169,6 +174,18 @@ export class BookingService {
       throw new NotFoundException('Booking not found');
     }
 
+    const pod = await this.pods.getForOrder(order.id);
+    const pickupProof = await this.pickupProofs.getForOrder(order.id);
+    if (user.role === 'rider') {
+      const rider = await this.riderProfiles.getByProfileId(user.id);
+      const canViewProof =
+        !!rider &&
+        (pod?.riderId === rider.id || pickupProof?.riderId === rider.id);
+      if (!canViewProof) {
+        throw new NotFoundException('Booking not found');
+      }
+    }
+
     const stops = await this.stops.listForOrder(order.id);
     const pickupStop = stops.find((stop) => stop.type === 'pickup');
     const deliveryStop = stops.find((stop) => stop.type === 'delivery');
@@ -176,8 +193,6 @@ export class BookingService {
     const assignedBatch = deliveryStop?.batchId
       ? await this.batches.getById(deliveryStop.batchId)
       : undefined;
-    const pod = await this.pods.getForOrder(order.id);
-    const pickupProof = await this.pickupProofs.getForOrder(order.id);
     const podWithSignedUrls = pod
       ? {
           ...pod,
@@ -208,7 +223,9 @@ export class BookingService {
       deliveryStop,
       pickupProof: pickupProofWithSignedUrl,
       pod: podWithSignedUrls,
-      assignedRiderId: assignedBatch?.assignedRiderId,
+      assignedRiderId: assignedBatch?.isConfirmed
+        ? assignedBatch.assignedRiderId
+        : undefined,
       orderedByName: orderedBy?.fullName,
       orderedByContact: orderedBy?.contactNumber,
     };
@@ -335,12 +352,22 @@ export class BookingService {
   async createAdminBooking(admin: Profile, dto: CreateBookingDto) {
     // Admins can book for any date including today; capacity cap still applies
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
-    const dailyCapacityLimit = this.store.getSystemConfig<number>('daily_capacity_limit', 150);
-    if ((await this.orders.countForDeliveryDate(deliveryDate)) >= dailyCapacityLimit) {
+    const dailyCapacityLimit = this.store.getSystemConfig<number>(
+      'daily_capacity_limit',
+      150,
+    );
+    if (
+      (await this.orders.countForDeliveryDate(deliveryDate)) >=
+      dailyCapacityLimit
+    ) {
       throw new BadRequestException('Selected delivery date is at capacity');
     }
 
-    const assignedHub = assignNearestHub(dto.dropoffLat, dto.dropoffLng, this.getHubCoordinates());
+    const assignedHub = assignNearestHub(
+      dto.dropoffLat,
+      dto.dropoffLng,
+      this.getHubCoordinates(),
+    );
     const referenceCode = await this.generateReferenceCode(new Date());
     const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
@@ -400,11 +427,18 @@ export class BookingService {
       isPriority: false,
     });
 
-    const confirmed = await this.transitionOrder(order, 'confirmed', admin.id, 'Admin-created booking');
+    const confirmed = await this.transitionOrder(
+      order,
+      'confirmed',
+      admin.id,
+      'Admin-created booking',
+    );
     await this.trainingData.create({
       orderId: order.id,
       bookingDate: order.preferredDeliveryDate,
-      bookingCountForDate: await this.orders.countForDeliveryDate(order.preferredDeliveryDate),
+      bookingCountForDate: await this.orders.countForDeliveryDate(
+        order.preferredDeliveryDate,
+      ),
     });
 
     return this.getBooking(admin, confirmed.id);
@@ -420,7 +454,12 @@ export class BookingService {
       throw new NotFoundException('Booking not found');
     }
 
-    const cancellableStatuses = ['order_placed', 'confirmed', 'batched', 'assigned'];
+    const cancellableStatuses = [
+      'order_placed',
+      'confirmed',
+      'batched',
+      'assigned',
+    ];
     if (!cancellableStatuses.includes(order.currentStatus)) {
       throw new BadRequestException('Booking can no longer be cancelled');
     }

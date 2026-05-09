@@ -233,6 +233,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         unawaited(_refreshDetailSilently());
       }
     });
+    ref.listen<AsyncValue<void>>(proofOfPickupChangesProvider, (_, next) {
+      if (mounted) {
+        unawaited(_refreshDetailSilently());
+      }
+    });
     ref.listen<AsyncValue<void>>(riderLocationsChangesProvider, (_, next) {
       final detail = _latestDetail;
       if (mounted && detail != null && _shouldPollTracking(detail)) {
@@ -251,10 +256,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                 title: 'Booking Details',
                 leading: IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 18,
-                  ),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
               Expanded(
@@ -264,153 +266,179 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                     padding: EdgeInsets.zero,
                     children: [
                       Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  child:
-                      snapshot.connectionState == ConnectionState.waiting &&
-                          detail == null
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      : snapshot.hasError && detail == null
-                      ? EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load booking',
-                          message: '${snapshot.error}',
-                        )
-                      : detail == null
-                      ? const EmptyStateCard(
-                          icon: Icons.inventory_2_outlined,
-                          title: 'Booking not found',
-                          message: 'The selected booking could not be loaded.',
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _FullWidthCard(child: _SummaryCard(detail: detail)),
-                            const SizedBox(height: 16),
-                            _FullWidthCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SectionHeader(title: 'Route Info'),
-                                  const SizedBox(height: 12),
-                                  _InfoLine(
-                                    label: 'Delivered To',
-                                    value: detail.recipientName,
-                                  ),
-                                  if (detail.recipientContact.trim().isNotEmpty)
-                                    _InfoLine(
-                                      label: 'Recipient Contact',
-                                      value: detail.recipientContact,
-                                    ),
-                                  if ((detail.pickupContactName ?? '')
-                                      .trim()
-                                      .isNotEmpty)
-                                    _InfoLine(
-                                      label: 'Sender',
-                                      value: detail.pickupContactName!,
-                                    ),
-                                  if ((detail.pickupContactNumber ?? '')
-                                      .trim()
-                                      .isNotEmpty)
-                                    _InfoLine(
-                                      label: 'Sender contact',
-                                      value: detail.pickupContactNumber!,
-                                    ),
-                                  _InfoLine(
-                                    label: 'Pickup address',
-                                    value: detail.pickupAddress,
-                                  ),
-                                  _InfoLine(
-                                    label: 'Dropoff address',
-                                    value: detail.dropoffAddress,
-                                  ),
-                                  _InfoLine(
-                                    label: 'Item description',
-                                    value: detail.itemDescription,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (_shouldShowTrackingCard(detail)) ...[
-                              const SizedBox(height: 16),
-                              _FullWidthCard(
-                                child: _LiveTrackingSection(
-                                  detail: detail,
-                                  latestLocation: _latestRiderLocation,
-                                  isLoading: _isTrackingLoading,
-                                  errorMessage: _trackingError,
-                                  onRefresh: _refreshLiveDeliveryState,
-                                  formatTimestamp: _formatTimestamp,
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        child:
+                            snapshot.connectionState ==
+                                    ConnectionState.waiting &&
+                                detail == null
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 48),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
                                 ),
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            _FullWidthCard(
-                              child: Column(
+                              )
+                            : snapshot.hasError && detail == null
+                            ? EmptyStateCard(
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load booking',
+                                message: '${snapshot.error}',
+                              )
+                            : detail == null
+                            ? const EmptyStateCard(
+                                icon: Icons.inventory_2_outlined,
+                                title: 'Booking not found',
+                                message:
+                                    'The selected booking could not be loaded.',
+                              )
+                            : Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const SectionHeader(title: 'Status History'),
-                                  const SizedBox(height: 12),
-                                  if (detail.history.isEmpty)
-                                    const Text('No status history yet.')
-                                  else
-                                    ...detail.history.reversed.map(
-                                      (entry) => Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: 12,
+                                  _FullWidthCard(
+                                    child: _SummaryCard(detail: detail),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _FullWidthCard(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const SectionHeader(
+                                          title: 'Route Info',
                                         ),
-                                        child: _HistoryRow(
-                                          entry: entry,
-                                          displayLabel: _resolveHistoryLabel(
-                                            entry,
-                                            detail.history,
+                                        const SizedBox(height: 12),
+                                        _InfoLine(
+                                          label: 'Delivered To',
+                                          value: detail.recipientName,
+                                        ),
+                                        if (detail.recipientContact
+                                            .trim()
+                                            .isNotEmpty)
+                                          _InfoLine(
+                                            label: 'Recipient Contact',
+                                            value: detail.recipientContact,
+                                          ),
+                                        if ((detail.pickupContactName ?? '')
+                                            .trim()
+                                            .isNotEmpty)
+                                          _InfoLine(
+                                            label: 'Sender',
+                                            value: detail.pickupContactName!,
+                                          ),
+                                        if ((detail.pickupContactNumber ?? '')
+                                            .trim()
+                                            .isNotEmpty)
+                                          _InfoLine(
+                                            label: 'Sender contact',
+                                            value: detail.pickupContactNumber!,
+                                          ),
+                                        _InfoLine(
+                                          label: 'Pickup address',
+                                          value: detail.pickupAddress,
+                                        ),
+                                        _InfoLine(
+                                          label: 'Dropoff address',
+                                          value: detail.dropoffAddress,
+                                        ),
+                                        _InfoLine(
+                                          label: 'Item description',
+                                          value: detail.itemDescription,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (_shouldShowTrackingCard(detail)) ...[
+                                    const SizedBox(height: 16),
+                                    _FullWidthCard(
+                                      child: _LiveTrackingSection(
+                                        detail: detail,
+                                        latestLocation: _latestRiderLocation,
+                                        isLoading: _isTrackingLoading,
+                                        errorMessage: _trackingError,
+                                        onRefresh: _refreshLiveDeliveryState,
+                                        formatTimestamp: _formatTimestamp,
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 16),
+                                  _FullWidthCard(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const SectionHeader(
+                                          title: 'Status History',
+                                        ),
+                                        const SizedBox(height: 12),
+                                        if (detail.history.isEmpty)
+                                          const Text('No status history yet.')
+                                        else
+                                          ...detail.history.reversed.map(
+                                            (entry) => Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: _HistoryRow(
+                                                entry: entry,
+                                                displayLabel:
+                                                    _resolveHistoryLabel(
+                                                      entry,
+                                                      detail.history,
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (detail.pickupProof != null) ...[
+                                    const SizedBox(height: 16),
+                                    _FullWidthCard(
+                                      child: _PickupProofSection(
+                                        proof: detail.pickupProof!,
+                                        capturedAt: _formatTimestamp(
+                                          detail.pickupProof!.capturedAt,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (detail.pod != null) ...[
+                                    const SizedBox(height: 16),
+                                    _FullWidthCard(
+                                      child: TestKeys.semantics(
+                                        TestKeys.bookingDetailPodSection,
+                                        _PodSection(
+                                          key: TestKeys.bookingDetailPodSection,
+                                          pod: detail.pod!,
+                                          capturedAt: _formatTimestamp(
+                                            detail.pod!.capturedAt,
                                           ),
                                         ),
                                       ),
                                     ),
+                                  ],
+                                  if (_canCancel(detail.status)) ...[
+                                    const SizedBox(height: 16),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: TestKeys.semantics(
+                                        TestKeys.bookingCancel,
+                                        ElevatedButton(
+                                          key: TestKeys.bookingCancel,
+                                          onPressed: _isCancelling
+                                              ? null
+                                              : () => _cancelBooking(detail),
+                                          child: Text(
+                                            _isCancelling
+                                                ? 'Cancelling...'
+                                                : 'Cancel Booking',
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
-                            ),
-                            if (detail.pod != null) ...[
-                              const SizedBox(height: 16),
-                              _FullWidthCard(
-                                child: TestKeys.semantics(
-                                  TestKeys.bookingDetailPodSection,
-                                  _PodSection(
-                                    key: TestKeys.bookingDetailPodSection,
-                                    pod: detail.pod!,
-                                    capturedAt: _formatTimestamp(
-                                      detail.pod!.capturedAt,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (_canCancel(detail.status)) ...[
-                              const SizedBox(height: 16),
-                              SizedBox(
-                                width: double.infinity,
-                                child: TestKeys.semantics(
-                                  TestKeys.bookingCancel,
-                                  ElevatedButton(
-                                    key: TestKeys.bookingCancel,
-                                    onPressed: _isCancelling
-                                        ? null
-                                        : () => _cancelBooking(detail),
-                                    child: Text(
-                                      _isCancelling
-                                          ? 'Cancelling...'
-                                          : 'Cancel Booking',
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                ),
+                      ),
                     ],
                   ),
                 ),
@@ -476,8 +504,7 @@ class _SummaryCard extends StatelessWidget {
     final payment = detail.paymentStatus == null
         ? 'Not yet recorded'
         : formatStatusLabel(detail.paymentStatus!);
-    final cashOnDelivery =
-        detail.paymentOnDelivery ? 'Yes' : 'No';
+    final cashOnDelivery = detail.paymentOnDelivery ? 'Yes' : 'No';
     final recipientDue = (detail.totalCollectionAmount ?? 0) > 0
         ? _formatPhp(detail.totalCollectionAmount ?? 0)
         : 'None';
@@ -744,8 +771,8 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
       (riderLatLng.latitude + widget.destination.latitude) / 2,
       (riderLatLng.longitude + widget.destination.longitude) / 2,
     );
-    final camera = _currentCameraPosition ??
-        CameraPosition(target: center, zoom: 12.5);
+    final camera =
+        _currentCameraPosition ?? CameraPosition(target: center, zoom: 12.5);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MapFullscreenPage(
@@ -785,14 +812,15 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
           Positioned(
             top: 8,
             right: 8,
-            child: Column(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 MapControlButton(
                   icon: Icons.fullscreen_rounded,
                   onTap: _openFullscreen,
                   tooltip: 'Fullscreen',
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(width: 6),
                 MapControlButton(
                   icon: Icons.open_in_new_rounded,
                   onTap: () => launchMapsLocation(
@@ -935,7 +963,19 @@ class _PodSection extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _PodThumbnail(url: pod.photoUrl),
+            _ProofThumbnail(
+              title: 'Delivery photo',
+              url: pod.photoUrl,
+              icon: Icons.local_shipping_outlined,
+            ),
+            const SizedBox(width: 10),
+            _ProofThumbnail(
+              title: 'Signature',
+              url: pod.signatureUrl,
+              icon: Icons.gesture_rounded,
+              fit: BoxFit.contain,
+              backgroundColor: Colors.white,
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -965,31 +1005,191 @@ class _PodSection extends StatelessWidget {
   }
 }
 
-class _PodThumbnail extends StatelessWidget {
-  const _PodThumbnail({this.url});
+class _PickupProofSection extends StatelessWidget {
+  const _PickupProofSection({required this.proof, required this.capturedAt});
 
-  final String? url;
+  final PickupProofSummary proof;
+  final String capturedAt;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 78,
-      height: 78,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.tealTint,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: url == null || url!.isEmpty
-          ? const Icon(Icons.image_outlined, color: AppColors.teal)
-          : Image.network(
-              url!,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.broken_image_outlined,
-                color: AppColors.teal,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader(title: 'Proof of Pickup'),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _ProofThumbnail(
+              title: 'Pickup photo',
+              url: proof.photoUrl,
+              icon: Icons.inventory_2_outlined,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _InfoLine(label: 'Captured at', value: capturedAt),
+                  _InfoLine(
+                    label: 'Remarks',
+                    value: proof.remarks ?? 'No remarks',
+                  ),
+                ],
               ),
             ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ProofThumbnail extends StatelessWidget {
+  const _ProofThumbnail({
+    required this.title,
+    required this.icon,
+    this.url,
+    this.fit = BoxFit.cover,
+    this.backgroundColor = AppColors.tealTint,
+  });
+
+  final String title;
+  final String? url;
+  final IconData icon;
+  final BoxFit fit;
+  final Color backgroundColor;
+
+  void _open(BuildContext context) {
+    final imageUrl = url;
+    if (imageUrl == null || imageUrl.isEmpty) {
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _ProofFullscreenPage(
+          title: title,
+          url: imageUrl,
+          imageBackgroundColor: backgroundColor,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasUrl = url != null && url!.isNotEmpty;
+    return Semantics(
+      button: hasUrl,
+      label: hasUrl ? 'Open $title full screen' : '$title unavailable',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: hasUrl ? () => _open(context) : null,
+        child: Container(
+          width: 78,
+          height: 78,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: !hasUrl
+              ? Icon(icon, color: AppColors.teal)
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      url!,
+                      fit: fit,
+                      errorBuilder: (context, error, stackTrace) => Icon(
+                        Icons.broken_image_outlined,
+                        color: AppColors.teal,
+                      ),
+                    ),
+                    Positioned(
+                      right: 4,
+                      bottom: 4,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.56),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Icon(
+                          Icons.fullscreen_rounded,
+                          color: Colors.white,
+                          size: 14,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProofFullscreenPage extends StatelessWidget {
+  const _ProofFullscreenPage({
+    required this.title,
+    required this.url,
+    required this.imageBackgroundColor,
+  });
+
+  final String title;
+  final String url;
+  final Color imageBackgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(title),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: InteractiveViewer(
+            minScale: 0.75,
+            maxScale: 5,
+            child: ColoredBox(
+              color: imageBackgroundColor,
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.broken_image_outlined,
+                        color: Colors.white70,
+                        size: 44,
+                      ),
+                      SizedBox(height: 10),
+                      Text(
+                        'Unable to load image',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1082,9 +1282,12 @@ String _resolveHistoryLabel(
 ) {
   if (entry.toStatus == 'batched' || entry.toStatus == 'assigned') {
     // Sort chronologically and use object identity to find this entry's position.
-    final sorted = [...history]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final sorted = [...history]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final idx = sorted.indexWhere((e) => identical(e, entry));
-    final beforeThis = idx > 0 ? sorted.sublist(0, idx) : <BookingHistoryEntry>[];
+    final beforeThis = idx > 0
+        ? sorted.sublist(0, idx)
+        : <BookingHistoryEntry>[];
     final isDeliveryPhase = beforeThis.any((e) => e.toStatus == 'picked_up');
     final phase = isDeliveryPhase ? 'Delivery' : 'Pickup';
     final label = entry.toStatus == 'batched' ? 'Batched' : 'Assigned';

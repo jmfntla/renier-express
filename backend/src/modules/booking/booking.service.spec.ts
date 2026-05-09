@@ -11,6 +11,7 @@ import {
   inMemoryProfileRepositoryProvider,
   inMemoryProofOfDeliveryRepositoryProvider,
   inMemoryProofOfPickupRepositoryProvider,
+  inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { BookingService } from './booking.service';
@@ -33,6 +34,7 @@ describe('BookingService', () => {
         inMemoryProfileRepositoryProvider,
         inMemoryProofOfDeliveryRepositoryProvider,
         inMemoryProofOfPickupRepositoryProvider,
+        inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
         {
@@ -185,7 +187,10 @@ describe('BookingService', () => {
       store.saveStop({ ...stop, batchId: batch.id, routeSequenceIndex: 0 });
     }
 
-    store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'assigned' });
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      currentStatus: 'assigned',
+    });
 
     const cancelled = await service.cancelBooking(member, order.id);
     expect(cancelled.currentStatus).toBe('cancelled');
@@ -211,7 +216,10 @@ describe('BookingService', () => {
       .find((profile) => profile.role === 'member')!;
 
     const order = await service.createBooking(member, bookingDto());
-    store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'picked_up' });
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      currentStatus: 'picked_up',
+    });
 
     await expect(service.cancelBooking(member, order.id)).rejects.toThrow(
       'Booking can no longer be cancelled',
@@ -228,11 +236,46 @@ describe('BookingService', () => {
     const cancelled = await service.cancelBooking(member, order.id);
     expect(cancelled.currentStatus).toBe('cancelled');
 
-    const stops = store
-      .listStops()
-      .filter((stop) => stop.orderId === order.id);
+    const stops = store.listStops().filter((stop) => stop.orderId === order.id);
     for (const stop of stops) {
       expect(stop.batchId).toBeUndefined();
     }
+  });
+
+  it('allows a rider to view an order they submitted pickup proof for', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const riderProfile = store.listRiderProfiles()[0];
+    const rider = store.getProfile(riderProfile.profileId)!;
+    const order = await service.createBooking(member, bookingDto());
+    const pickupStop = store
+      .listStops()
+      .find((stop) => stop.orderId === order.id && stop.type === 'pickup')!;
+
+    store.createProofOfPickup({
+      orderId: order.id,
+      stopId: pickupStop.id,
+      riderId: riderProfile.id,
+      photoPath: `${order.id}/${pickupStop.id}.jpg`,
+      capturedAt: new Date().toISOString(),
+    });
+
+    await expect(service.getBooking(rider, order.id)).resolves.toMatchObject({
+      id: order.id,
+      pickupProof: expect.objectContaining({ riderId: riderProfile.id }),
+    });
+  });
+
+  it('hides order details from riders who did not submit proof', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const rider = store.getProfile(store.listRiderProfiles()[0].profileId)!;
+    const order = await service.createBooking(member, bookingDto());
+
+    await expect(service.getBooking(rider, order.id)).rejects.toThrow(
+      'Booking not found',
+    );
   });
 });

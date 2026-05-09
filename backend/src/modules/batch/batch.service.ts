@@ -234,6 +234,11 @@ export class BatchService {
     }
 
     const allStops = await this.stops.list();
+    const confirmedBatchIds = new Set(
+      (await this.batches.listForDate(date))
+        .filter((batch) => batch.isConfirmed)
+        .map((batch) => batch.id),
+    );
     await Promise.all(
       ids.map(async (orderId) => {
         const order = await this.orders.getById(orderId);
@@ -244,15 +249,17 @@ export class BatchService {
         const scheduledStops = allStops.filter(
           (stop) => stop.orderId === orderId && stop.scheduledDate === date,
         );
-        const hasBatchedStop = scheduledStops.some((stop) => stop.batchId);
+        const hasConfirmedBatchStop = scheduledStops.some(
+          (stop) => stop.batchId && confirmedBatchIds.has(stop.batchId),
+        );
 
         if (
-          hasBatchedStop &&
+          hasConfirmedBatchStop &&
           ['confirmed', 'arrived_at_hub'].includes(order.currentStatus)
         ) {
           await this.transitionOrder(order.id, 'batched');
         } else if (
-          !hasBatchedStop &&
+          !hasConfirmedBatchStop &&
           order.currentStatus === 'batched'
         ) {
           const fallbackStatus =
@@ -370,10 +377,12 @@ export class BatchService {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  private runClusterFallback(stops: Stop[]): ClusterOutput {
+  private runClusterFallback(
+    stops: Stop[],
+    maxStopsPerBatch = this.store.getSystemConfig<number>('max_stops_per_batch', 25),
+  ): ClusterOutput {
     const eps = this.store.getSystemConfig<number>('dbscan_eps_km', 3);
     const minSamples = this.store.getSystemConfig<number>('dbscan_min_samples', 2);
-    const maxStops = this.store.getSystemConfig<number>('max_stops_per_batch', 25);
     const n = stops.length;
 
     const UNVISITED = -2;
@@ -435,8 +444,11 @@ export class BatchService {
     const clusters: Array<{ label: number; stop_ids: string[] }> = [];
     let nextLabel = 0;
     for (const stopIds of clusterMap.values()) {
-      for (let i = 0; i < stopIds.length; i += maxStops) {
-        clusters.push({ label: nextLabel++, stop_ids: stopIds.slice(i, i + maxStops) });
+      for (let i = 0; i < stopIds.length; i += maxStopsPerBatch) {
+        clusters.push({
+          label: nextLabel++,
+          stop_ids: stopIds.slice(i, i + maxStopsPerBatch),
+        });
       }
     }
 
@@ -738,6 +750,135 @@ export class BatchService {
       .sort((left, right) => left.label - right.label);
   }
 
+  private splitClusterPreservingSameDayPairs(
+    cluster: { label: number; stop_ids: string[] },
+    hubStopById: Map<string, Stop>,
+    orderById: Map<string, Order>,
+    nextLabel: number,
+  ): Array<{ label: number; stop_ids: string[] }> {
+    const groupsByKey = new Map<string, Stop[]>();
+
+    for (const stopId of cluster.stop_ids) {
+      const stop = hubStopById.get(stopId);
+      if (!stop) {
+        continue;
+      }
+      const order = orderById.get(stop.orderId);
+      const groupKey =
+        order && order.preferredPickupDate === order.preferredDeliveryDate
+          ? `order:${stop.orderId}`
+          : `stop:${stop.id}`;
+      const group = groupsByKey.get(groupKey) ?? [];
+      group.push(stop);
+      groupsByKey.set(groupKey, group);
+    }
+
+    const groups = [...groupsByKey.values()].map((stops) => ({
+      stops,
+      centroidLat:
+        stops.reduce((sum, stop) => sum + stop.latitude, 0) / stops.length,
+      centroidLng:
+        stops.reduce((sum, stop) => sum + stop.longitude, 0) / stops.length,
+    }));
+
+    if (groups.length < 2) {
+      return [cluster];
+    }
+
+    let seedA = 0;
+    let seedB = 1;
+    let farthestDistance = -1;
+    for (let left = 0; left < groups.length; left += 1) {
+      for (let right = left + 1; right < groups.length; right += 1) {
+        const distance = this.haversineKm(
+          groups[left].centroidLat,
+          groups[left].centroidLng,
+          groups[right].centroidLat,
+          groups[right].centroidLng,
+        );
+        if (distance > farthestDistance) {
+          farthestDistance = distance;
+          seedA = left;
+          seedB = right;
+        }
+      }
+    }
+
+    const leftStopIds: string[] = [];
+    const rightStopIds: string[] = [];
+    for (const group of groups) {
+      const distanceToA = this.haversineKm(
+        group.centroidLat,
+        group.centroidLng,
+        groups[seedA].centroidLat,
+        groups[seedA].centroidLng,
+      );
+      const distanceToB = this.haversineKm(
+        group.centroidLat,
+        group.centroidLng,
+        groups[seedB].centroidLat,
+        groups[seedB].centroidLng,
+      );
+      const target = distanceToA <= distanceToB ? leftStopIds : rightStopIds;
+      target.push(...group.stops.map((stop) => stop.id));
+    }
+
+    if (leftStopIds.length === 0 || rightStopIds.length === 0) {
+      return [cluster];
+    }
+
+    return [
+      { label: cluster.label, stop_ids: leftStopIds },
+      { label: nextLabel, stop_ids: rightStopIds },
+    ];
+  }
+
+  private splitCoalescedClustersToTarget(
+    clusters: Array<{ label: number; stop_ids: string[] }>,
+    hubStops: Stop[],
+    orderById: Map<string, Order>,
+    targetCount: number,
+  ): Array<{ label: number; stop_ids: string[] }> {
+    if (targetCount <= 0 || clusters.length >= targetCount) {
+      return clusters;
+    }
+
+    const hubStopById = new Map(hubStops.map((stop) => [stop.id, stop] as const));
+    let result = clusters.map((cluster) => ({
+      label: cluster.label,
+      stop_ids: [...cluster.stop_ids],
+    }));
+    let nextLabel =
+      Math.max(...result.map((cluster) => cluster.label), -1) + 1;
+
+    while (result.length < targetCount) {
+      const largestIdx = result.reduce(
+        (largest, cluster, index) =>
+          cluster.stop_ids.length > result[largest].stop_ids.length
+            ? index
+            : largest,
+        0,
+      );
+      const parts = this.splitClusterPreservingSameDayPairs(
+        result[largestIdx],
+        hubStopById,
+        orderById,
+        nextLabel,
+      );
+      if (parts.length < 2) {
+        break;
+      }
+      nextLabel += 1;
+      result = [
+        ...result.slice(0, largestIdx),
+        ...parts,
+        ...result.slice(largestIdx + 1),
+      ];
+    }
+
+    return result.sort((left, right) => left.label - right.label);
+  }
+
   private rankedAreasForCluster(
     centroidLat: number,
     centroidLng: number,
@@ -833,9 +974,25 @@ export class BatchService {
       }
       return left.label - right.label;
     });
+    const ridersWithDraftAssignments = new Set(
+      riders
+        .filter((rider) => (existingBatchCount.get(rider.id) ?? 0) > 0)
+        .map((rider) => rider.id),
+    );
 
-    for (const cluster of sortedClusters) {
-      const scored = riders.map((rider) => ({
+    for (let index = 0; index < sortedClusters.length; index += 1) {
+      const cluster = sortedClusters[index];
+      const remainingClusterCount = sortedClusters.length - index;
+      const unusedRiders = riders.filter(
+        (rider) => !ridersWithDraftAssignments.has(rider.id),
+      );
+      const candidateRiders =
+        unusedRiders.length > 0 &&
+        remainingClusterCount >= unusedRiders.length
+          ? unusedRiders
+          : riders;
+
+      const scored = candidateRiders.map((rider) => ({
         riderId: rider.id,
         score: (() => {
           const confirmedStopLoad = existingStopLoad.get(rider.id) ?? 0;
@@ -864,6 +1021,7 @@ export class BatchService {
 
       const bestRiderId = scored[0].riderId;
       result.set(cluster.label, bestRiderId);
+      ridersWithDraftAssignments.add(bestRiderId);
       projectedDraftStopLoad.set(
         bestRiderId,
         (projectedDraftStopLoad.get(bestRiderId) ?? 0) +
@@ -876,7 +1034,6 @@ export class BatchService {
 
   private applyBatchConstraints(
     plans: Array<{ hub: HubConst; plan: DraftBatchPlan }>,
-    maxBatches: number,
     minStopsPerBatch: number,
   ): Array<{ hub: HubConst; plan: DraftBatchPlan }> {
     const hubs = [...new Set(plans.map((p) => p.hub))];
@@ -887,7 +1044,7 @@ export class BatchService {
       plan: { ...p.plan, stop_ids: [...p.plan.stop_ids] },
     }));
 
-    // ── Step 1: minStopsPerBatch — applied per hub to preserve geographic coherence ──
+    // minStopsPerBatch — applied per hub to preserve geographic coherence
     if (minStopsPerBatch > 0) {
       for (const hub of hubs) {
         let hubPlans = result.filter((p) => p.hub === hub);
@@ -904,37 +1061,6 @@ export class BatchService {
           changed = true;
         }
         result = [...result.filter((p) => p.hub !== hub), ...hubPlans];
-      }
-    }
-
-    // ── Step 2: maxBatches — applied as a GLOBAL total cap ──
-    // Merges the globally smallest batch into the smallest same-hub sibling.
-    // Hub boundaries are never crossed, so the minimum achievable total equals
-    // the number of hubs that have eligible stops.
-    if (maxBatches > 0) {
-      while (result.length > maxBatches && result.length > 1) {
-        const smallestIdx = result.reduce(
-          (minIdx, p, i) =>
-            p.plan.stop_ids.length < result[minIdx].plan.stop_ids.length ? i : minIdx,
-          0,
-        );
-        const smallest = result[smallestIdx];
-
-        const sameHubCandidates = result
-          .map((p, i) => ({ p, i }))
-          .filter(({ i }) => i !== smallestIdx)
-          .filter(({ p }) => p.hub === smallest.hub);
-
-        if (sameHubCandidates.length === 0) {
-          // Cannot reduce further without crossing hub boundaries — stop here.
-          break;
-        }
-
-        // Absorb into the smallest same-hub sibling.
-        sameHubCandidates.sort((a, b) => a.p.plan.stop_ids.length - b.p.plan.stop_ids.length);
-        const targetIdx = sameHubCandidates[0].i;
-        result[targetIdx].plan.stop_ids.push(...smallest.plan.stop_ids);
-        result.splice(smallestIdx, 1);
       }
     }
 
@@ -995,9 +1121,96 @@ export class BatchService {
     return batchPlans;
   }
 
+  private computeHubTargetBatchCounts(
+    hubsWithStops: Array<{ hub: HubConst; stops: Stop[] }>,
+    availableRiderCount: number,
+  ): number[] {
+    if (hubsWithStops.length === 0) {
+      return [];
+    }
+
+    if (availableRiderCount <= 0) {
+      return hubsWithStops.map(() => 0);
+    }
+
+    const totalStopCount = hubsWithStops.reduce(
+      (sum, entry) => sum + entry.stops.length,
+      0,
+    );
+    const maxFleetBatches = Math.min(availableRiderCount, totalStopCount);
+    const exactTargets = hubsWithStops.map(
+      ({ stops }) => (stops.length / totalStopCount) * maxFleetBatches,
+    );
+    const targets = hubsWithStops.map(({ stops }, idx) =>
+      Math.min(stops.length, Math.max(1, Math.floor(exactTargets[idx]))),
+    );
+    let allocated = targets.reduce((sum, target) => sum + target, 0);
+
+    while (allocated > maxFleetBatches) {
+      const reducibleIdx = targets
+        .map((target, idx) => ({ idx, target, exactTarget: exactTargets[idx] }))
+        .filter((entry) => entry.target > 1)
+        .sort((left, right) => {
+          const leftOverage = left.target - left.exactTarget;
+          const rightOverage = right.target - right.exactTarget;
+          return rightOverage - leftOverage;
+        })[0]?.idx;
+
+      if (reducibleIdx === undefined) {
+        break;
+      }
+
+      targets[reducibleIdx] -= 1;
+      allocated -= 1;
+    }
+
+    if (allocated >= maxFleetBatches) {
+      return targets;
+    }
+
+    const remainderOrder = hubsWithStops
+      .map(({ stops }, idx) => {
+        return {
+          idx,
+          remainder: exactTargets[idx] - Math.floor(exactTargets[idx]),
+          stops: stops.length,
+        };
+      })
+      .sort((left, right) => {
+        if (right.remainder !== left.remainder) {
+          return right.remainder - left.remainder;
+        }
+        return right.stops - left.stops;
+      });
+
+    while (allocated < maxFleetBatches) {
+      let advanced = false;
+      for (const entry of remainderOrder) {
+        if (allocated >= maxFleetBatches) {
+          break;
+        }
+        const hubStopCount = hubsWithStops[entry.idx].stops.length;
+        if (targets[entry.idx] >= hubStopCount) {
+          continue;
+        }
+        targets[entry.idx] += 1;
+        allocated += 1;
+        advanced = true;
+      }
+
+      if (!advanced) {
+        break;
+      }
+    }
+
+    return targets;
+  }
+
   private async runClusterAsync(
     stops: Stop[],
     targetBatches = 0,
+    maxStopsPerBatch = this.store.getSystemConfig<number>('max_stops_per_batch', 25),
+    minStopsPerBatch = this.store.getSystemConfig<number>('min_stops_per_batch', 2),
     excludedAssignments: Array<{ stopId: string; lat: number; lng: number }> = [],
   ): Promise<ClusterOutput> {
     const inputPath = join(tmpdir(), `renier-batch-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
@@ -1015,14 +1228,8 @@ export class BatchService {
         params: {
           eps_km: this.store.getSystemConfig<number>('dbscan_eps_km', 3),
           min_samples: this.store.getSystemConfig<number>('dbscan_min_samples', 2),
-          min_stops_per_batch: this.store.getSystemConfig<number>(
-            'min_stops_per_batch',
-            2,
-          ),
-          max_stops_per_batch: this.store.getSystemConfig<number>(
-            'max_stops_per_batch',
-            25,
-          ),
+          min_stops_per_batch: minStopsPerBatch,
+          max_stops_per_batch: maxStopsPerBatch,
           target_batches: targetBatches,
           excluded_centroids: excludedAssignments.map((e) => ({
             stop_id: e.stopId,
@@ -1050,7 +1257,7 @@ export class BatchService {
       return JSON.parse(raw) as ClusterOutput;
     } catch (error) {
       this.logger.warn(`Python DBSCAN unavailable, using JS fallback: ${String(error)}`);
-      return this.runClusterFallback(stops);
+      return this.runClusterFallback(stops, maxStopsPerBatch);
     } finally {
       try { unlinkSync(inputPath); } catch { /* ignore cleanup errors */ }
     }
@@ -1084,7 +1291,10 @@ export class BatchService {
           : !stop.testRunId),
     );
 
-    const maxStopsPerBatch = this.store.getSystemConfig<number>('max_stops_per_batch', 25);
+    const maxStopsPerBatch = dto.maxStopsPerBatch
+      ?? this.store.getSystemConfig<number>('max_stops_per_batch', 25);
+    const minStopsPerBatch = dto.minStopsPerBatch
+      ?? this.store.getSystemConfig<number>('min_stops_per_batch', 2);
     const existingStopLoad = new Map<string, number>();
     const existingBatchCount = new Map<string, number>();
 
@@ -1109,11 +1319,23 @@ export class BatchService {
     const hubsWithStops = ((['bulacan', 'makati'] as const) as HubConst[])
       .map((hub) => ({ hub, stops: eligibleStops.filter((s) => s.assignedHub === hub) }))
       .filter(({ stops }) => stops.length > 0);
+    const hubTargetBatchCounts = this.computeHubTargetBatchCounts(
+      hubsWithStops,
+      availableRiders.length,
+    );
 
-    // Phase 1: Run clustering for all hubs concurrently — Python processes run in parallel
+    // Phase 1: Run clustering for all hubs concurrently — Python processes run in parallel.
+    // Batch targets come from the whole available fleet, so hub coverage is a
+    // preference rather than a cap.
     const clusterOutputs = await Promise.all(
-      hubsWithStops.map(({ stops }) =>
-        this.runClusterAsync(stops, dto.targetBatchesPerHub ?? 0, dto.excludedAssignments ?? []),
+      hubsWithStops.map(({ stops }, index) =>
+        this.runClusterAsync(
+          stops,
+          hubTargetBatchCounts[index] ?? 0,
+          maxStopsPerBatch,
+          minStopsPerBatch,
+          dto.excludedAssignments ?? [],
+        ),
       ),
     );
 
@@ -1124,21 +1346,25 @@ export class BatchService {
       const { hub, stops: hubStops } = hubsWithStops[i];
       const clusterOutput = clusterOutputs[i];
 
-      const hubRiders = availableRiders.filter((r) => this.riderHubScore(r, hub) > 0);
-      const effectiveRiders = hubRiders.length > 0 ? hubRiders : availableRiders;
-
       const normalizedClusters = this.normalizeClusters(clusterOutput, hubStops);
       const coalescedClusters = this.coalesceSameDayOrderClusters(
         normalizedClusters,
         hubStops,
         orderById,
       );
-      if (coalescedClusters.length === 0) {
+      const targetBatchCount = hubTargetBatchCounts[i] ?? 0;
+      const balancedClusters = this.splitCoalescedClustersToTarget(
+        coalescedClusters,
+        hubStops,
+        orderById,
+        targetBatchCount,
+      );
+      if (balancedClusters.length === 0) {
         continue;
       }
 
       const hubStopById = new Map(hubStops.map((s) => [s.id, s]));
-      const clustersWithCentroid = coalescedClusters.map((cluster) => {
+      const clustersWithCentroid = balancedClusters.map((cluster) => {
         const clusterStops = cluster.stop_ids
           .map((id) => hubStopById.get(id))
           .filter((s): s is Stop => s != null);
@@ -1153,7 +1379,7 @@ export class BatchService {
 
       const riderAssignments = this.assignClustersToRiders(
         clustersWithCentroid,
-        effectiveRiders,
+        availableRiders,
         existingStopLoad,
         existingBatchCount,
         maxStopsPerBatch,
@@ -1181,13 +1407,9 @@ export class BatchService {
       }
     }
 
-    // Phase 2b: Apply admin constraints (maxBatches / minStopsPerBatch) per hub
-    if (dto.maxBatches || dto.minStopsPerBatch) {
-      allBatchPlans = this.applyBatchConstraints(
-        allBatchPlans,
-        dto.maxBatches ?? 0,
-        dto.minStopsPerBatch ?? 0,
-      );
+    // Phase 2b: Absorb any batches that fall below the admin-specified minimum stop count
+    if (dto.minStopsPerBatch) {
+      allBatchPlans = this.applyBatchConstraints(allBatchPlans, dto.minStopsPerBatch);
     }
 
     // Phase 3: Create all batches and assign stops in parallel — avoids N serial DB round-trips
@@ -1695,7 +1917,7 @@ export class BatchService {
       )
     ) {
       statusLabel = 'Active';
-    } else if (batch.assignedRiderId || batch.isConfirmed) {
+    } else if (batch.isConfirmed) {
       statusLabel = 'Assigned';
     }
 

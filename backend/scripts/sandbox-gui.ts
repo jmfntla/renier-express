@@ -506,6 +506,18 @@ button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; filter: n
     </div>
   </div>
 
+  <!-- Purge Members -->
+  <div class="cmd-card">
+    <div class="cmd-card-header">
+      <span class="cmd-card-title">Purge Members</span>
+      <span class="cmd-card-subtitle">sandbox:purge</span>
+    </div>
+    <div class="cmd-card-body">
+      <div class="field-hint">Deletes all <code style="font-family:var(--mono);font-size:10.5px;background:var(--surface2);padding:1px 5px;border-radius:4px">sbx.*</code> member accounts, their orders, and addresses from the database. Runs automatically on every Start — use this for manual cleanup without a session.</div>
+      <button class="btn-ghost" id="btn-purge">Purge Stale Members</button>
+    </div>
+  </div>
+
   <!-- End Session -->
   <div class="cmd-card">
     <div class="cmd-card-header">
@@ -638,6 +650,12 @@ document.getElementById('btn-advance').addEventListener('click', () => {
 document.getElementById('btn-seed').addEventListener('click', () => {
   const d = document.getElementById('seed-date').value;
   run(d ? ['seed', '--date', d] : ['seed']);
+});
+
+document.getElementById('btn-purge').addEventListener('click', () => {
+  if (!confirm('Purge all sbx.* member accounts?\\n\\nThis deletes every sandbox member profile, their orders, and addresses. No session required.'))
+    return;
+  run(['purge']);
 });
 
 document.getElementById('btn-end').addEventListener('click', () => {

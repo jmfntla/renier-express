@@ -430,7 +430,7 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
         { address: "Valenzuela People's Park, Valenzuela", lat: 14.7004, lng: 120.983 },
         { address: 'SM City Fairview, Quezon City', lat: 14.7349, lng: 121.0563 },
         { address: 'Novaliches Bayan, Quezon City', lat: 14.7206, lng: 121.0402 },
-        { address: 'Navotas Fish Port, Navotas', lat: 14.6589, lng: 120.9414 },
+        { address: 'Navotas City Hall, Navotas', lat: 14.6667, lng: 120.9412 },
         { address: 'Malabon City Hall, Malabon', lat: 14.6685, lng: 120.9562 },
       ],
       dropoffs: [
@@ -519,11 +519,11 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
       ],
       dropoffs: [
         { address: 'Imus City Plaza, Cavite', lat: 14.4292, lng: 120.9361 },
-        { address: 'Bacoor Talaba District, Cavite', lat: 14.4581, lng: 120.9458 },
+        { address: 'Bacoor Government Center, Cavite', lat: 14.4624, lng: 120.9704 },
         { address: 'Trece Martires City Hall, Cavite', lat: 14.281, lng: 120.8685 },
         { address: 'Silang Junction, Cavite', lat: 14.2304, lng: 120.9758 },
         { address: 'Noveleta Town Center, Cavite', lat: 14.4264, lng: 120.8795 },
-        { address: 'Rosario EPZA Junction, Cavite', lat: 14.4113, lng: 120.8583 },
+        { address: 'General Trias Manggahan Crossing, Cavite', lat: 14.2919, lng: 120.9062 },
       ],
     },
   ];
@@ -538,7 +538,7 @@ function buildOrders(sandboxDate: string): SandboxOrder[] {
     deliveryDate: string,
     itemLabel: string,
   ) => {
-    const spread = 0.0014 + (slot % 5) * 0.00045;
+    const spread = 0.00035 + (slot % 5) * 0.00008;
     orders.push({
       referenceCode: `RE-SANDBOX-${tag}-${String(seq).padStart(3, '0')}`,
       lifecycle,

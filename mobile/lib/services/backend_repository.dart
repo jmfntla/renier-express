@@ -358,9 +358,8 @@ class BackendRepository {
   Future<BatchGenerationResult> generateBatches(
     String accessToken, {
     required DateTime date,
-    int? maxBatches,
+    int? maxStopsPerBatch,
     int? minStopsPerBatch,
-    int? targetBatchesPerHub,
     List<({String stopId, double lat, double lng})>? excludedAssignments,
     List<String>? availableRiderIds,
   }) async {
@@ -370,12 +369,10 @@ class BackendRepository {
               accessToken: accessToken,
               data: {
                 'date': date.toIso8601String(),
-                if (maxBatches != null && maxBatches > 0)
-                  'maxBatches': maxBatches,
+                if (maxStopsPerBatch != null && maxStopsPerBatch > 0)
+                  'maxStopsPerBatch': maxStopsPerBatch,
                 if (minStopsPerBatch != null && minStopsPerBatch > 0)
                   'minStopsPerBatch': minStopsPerBatch,
-                if (targetBatchesPerHub != null && targetBatchesPerHub > 0)
-                  'targetBatchesPerHub': targetBatchesPerHub,
                 if (excludedAssignments != null &&
                     excludedAssignments.isNotEmpty)
                   'excludedAssignments': excludedAssignments

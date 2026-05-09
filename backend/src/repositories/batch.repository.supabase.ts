@@ -111,7 +111,8 @@ export class SupabaseBatchRepository extends BatchRepository {
     let query = this.client
       .from('batches')
       .select('*')
-      .eq('assigned_rider_id', riderProfileId);
+      .eq('assigned_rider_id', riderProfileId)
+      .eq('is_confirmed', true);
     if (date) {
       query = query.eq('batch_date', date);
     }

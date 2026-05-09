@@ -47,9 +47,8 @@ class _AdminGenerateBatchesFlowScreenState
   List<BatchStopDetail> _unassignedStops = const [];
   bool _showMapView = true;
   List<_SuccessAssignment> _successAssignments = const [];
-  int _maxBatches = 0;
+  int _maxStopsPerBatch = 0;
   int _minStopsPerBatch = 0;
-  int _targetBatchesPerHub = 0;
   bool _isConsolidating = false;
   // Rider IDs explicitly confirmed as available by the admin before generation.
   List<String> _confirmedAvailableRiderIds = const [];
@@ -213,11 +212,8 @@ class _AdminGenerateBatchesFlowScreenState
       final result = await repository.generateBatches(
         token,
         date: _selectedDate,
-        maxBatches: _maxBatches > 0 ? _maxBatches : null,
+        maxStopsPerBatch: _maxStopsPerBatch > 0 ? _maxStopsPerBatch : null,
         minStopsPerBatch: _minStopsPerBatch > 0 ? _minStopsPerBatch : null,
-        targetBatchesPerHub: _targetBatchesPerHub > 0
-            ? _targetBatchesPerHub
-            : null,
         availableRiderIds: _confirmedAvailableRiderIds.isNotEmpty
             ? _confirmedAvailableRiderIds
             : null,
@@ -783,9 +779,8 @@ class _AdminGenerateBatchesFlowScreenState
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => _RegenerateBatchesSheet(
-        initialMaxBatches: _maxBatches,
+        initialMaxStops: _maxStopsPerBatch,
         initialMinStops: _minStopsPerBatch,
-        initialTargetBatchesPerHub: _targetBatchesPerHub,
       ),
     );
     if (constraints == null || !mounted) return;
@@ -799,9 +794,8 @@ class _AdminGenerateBatchesFlowScreenState
     );
 
     setState(() {
-      _maxBatches = constraints.maxBatches;
+      _maxStopsPerBatch = constraints.maxStopsPerBatch;
       _minStopsPerBatch = constraints.minStopsPerBatch;
-      _targetBatchesPerHub = constraints.targetBatchesPerHub;
       _isConsolidating = true;
     });
     try {
@@ -810,12 +804,9 @@ class _AdminGenerateBatchesFlowScreenState
       final result = await repository.generateBatches(
         token,
         date: _selectedDate,
-        maxBatches: constraints.maxBatches > 0 ? constraints.maxBatches : null,
+        maxStopsPerBatch: constraints.maxStopsPerBatch > 0 ? constraints.maxStopsPerBatch : null,
         minStopsPerBatch: constraints.minStopsPerBatch > 0
             ? constraints.minStopsPerBatch
-            : null,
-        targetBatchesPerHub: constraints.targetBatchesPerHub > 0
-            ? constraints.targetBatchesPerHub
             : null,
         excludedAssignments: exclusionSnapshot.isEmpty
             ? null
@@ -1200,14 +1191,11 @@ class _AdminGenerateBatchesFlowScreenState
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const Spacer(),
-                          if (_maxBatches > 0 ||
-                              _minStopsPerBatch > 0 ||
-                              _targetBatchesPerHub > 0)
+                          if (_maxStopsPerBatch > 0 || _minStopsPerBatch > 0)
                             TextButton(
                               onPressed: () => setState(() {
-                                _maxBatches = 0;
+                                _maxStopsPerBatch = 0;
                                 _minStopsPerBatch = 0;
-                                _targetBatchesPerHub = 0;
                               }),
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
@@ -1229,12 +1217,17 @@ class _AdminGenerateBatchesFlowScreenState
                       ),
                       const SizedBox(height: 14),
                       _ConstraintStepper(
-                        label: 'Max Batches',
-                        subtitle: 'Merge smallest batches until this limit',
-                        value: _maxBatches,
-                        onChanged: (v) => setState(() => _maxBatches = v),
+                        label: 'Max Stops per Batch',
+                        subtitle: 'Hard cap on stops in a single batch',
+                        value: _maxStopsPerBatch,
+                        onChanged: (v) => setState(() {
+                          _maxStopsPerBatch = v;
+                          if (v > 0 && _minStopsPerBatch >= v) {
+                            _minStopsPerBatch = v - 1;
+                          }
+                        }),
                         min: 0,
-                        max: 20,
+                        max: 40,
                         zeroLabel: 'Auto',
                       ),
                       const Divider(height: 22),
@@ -1242,22 +1235,18 @@ class _AdminGenerateBatchesFlowScreenState
                         label: 'Min Stops per Batch',
                         subtitle: 'Absorb batches below this threshold',
                         value: _minStopsPerBatch,
-                        onChanged: (v) => setState(() => _minStopsPerBatch = v),
+                        onChanged: (v) => setState(() {
+                          _minStopsPerBatch = v;
+                          if (_maxStopsPerBatch > 0 && v >= _maxStopsPerBatch) {
+                            _maxStopsPerBatch = v + 1;
+                          }
+                        }),
                         min: 0,
-                        max: 30,
+                        max: 39,
                         zeroLabel: 'Auto',
-                      ),
-                      const Divider(height: 22),
-                      _ConstraintStepper(
-                        label: 'Target Batches per Hub',
-                        subtitle:
-                            'DBSCAN merges toward this count during clustering',
-                        value: _targetBatchesPerHub,
-                        onChanged: (v) =>
-                            setState(() => _targetBatchesPerHub = v),
-                        min: 0,
-                        max: 15,
-                        zeroLabel: 'Auto',
+                        warningText: _maxStopsPerBatch > 0 && _minStopsPerBatch > 0 && _minStopsPerBatch >= _maxStopsPerBatch
+                            ? 'Min must be less than Max — adjusted automatically'
+                            : null,
                       ),
                     ],
                   ),
@@ -2502,6 +2491,7 @@ class _ConstraintStepper extends StatelessWidget {
     required this.min,
     required this.max,
     required this.zeroLabel,
+    this.warningText,
   });
 
   final String label;
@@ -2511,68 +2501,92 @@ class _ConstraintStepper extends StatelessWidget {
   final int min;
   final int max;
   final String zeroLabel;
+  final String? warningText;
 
   @override
   Widget build(BuildContext context) {
     final displayValue = value == 0 ? zeroLabel : '$value';
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
         Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            _StepperButton(
-              icon: Icons.remove_rounded,
-              onPressed: value > min ? () => onChanged(value - 1) : null,
-            ),
-            const SizedBox(width: 4),
-            Container(
-              width: 52,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                color: value == 0
-                    ? AppColors.surfaceAlt
-                    : AppColors.primaryTint,
-                borderRadius: BorderRadius.circular(8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+                  ),
+                ],
               ),
-              child: Text(
-                displayValue,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: value == 0
-                      ? AppColors.textSecondary
-                      : AppColors.primary,
+            ),
+            const SizedBox(width: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _StepperButton(
+                  icon: Icons.remove_rounded,
+                  onPressed: value > min ? () => onChanged(value - 1) : null,
                 ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            _StepperButton(
-              icon: Icons.add_rounded,
-              onPressed: value < max ? () => onChanged(value + 1) : null,
+                const SizedBox(width: 4),
+                Container(
+                  width: 52,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(
+                    color: value == 0
+                        ? AppColors.surfaceAlt
+                        : AppColors.primaryTint,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    displayValue,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: value == 0
+                          ? AppColors.textSecondary
+                          : AppColors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                _StepperButton(
+                  icon: Icons.add_rounded,
+                  onPressed: value < max ? () => onChanged(value + 1) : null,
+                ),
+              ],
             ),
           ],
         ),
+        if (warningText != null) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(Icons.info_outline_rounded, size: 13, color: AppColors.amber),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  warningText!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.amber,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -2709,26 +2723,22 @@ class _EconMetric extends StatelessWidget {
 
 class _BatchConstraints {
   const _BatchConstraints({
-    required this.maxBatches,
+    required this.maxStopsPerBatch,
     required this.minStopsPerBatch,
-    required this.targetBatchesPerHub,
   });
 
-  final int maxBatches;
+  final int maxStopsPerBatch;
   final int minStopsPerBatch;
-  final int targetBatchesPerHub;
 }
 
 class _RegenerateBatchesSheet extends StatefulWidget {
   const _RegenerateBatchesSheet({
-    required this.initialMaxBatches,
+    required this.initialMaxStops,
     required this.initialMinStops,
-    required this.initialTargetBatchesPerHub,
   });
 
-  final int initialMaxBatches;
+  final int initialMaxStops;
   final int initialMinStops;
-  final int initialTargetBatchesPerHub;
 
   @override
   State<_RegenerateBatchesSheet> createState() =>
@@ -2736,16 +2746,16 @@ class _RegenerateBatchesSheet extends StatefulWidget {
 }
 
 class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
-  late int _maxBatches;
+  late int _maxStops;
   late int _minStops;
-  late int _targetBatchesPerHub;
+
+  bool get _hasConflict => _maxStops > 0 && _minStops > 0 && _minStops >= _maxStops;
 
   @override
   void initState() {
     super.initState();
-    _maxBatches = widget.initialMaxBatches;
+    _maxStops = widget.initialMaxStops;
     _minStops = widget.initialMinStops;
-    _targetBatchesPerHub = widget.initialTargetBatchesPerHub;
   }
 
   @override
@@ -2776,12 +2786,15 @@ class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
           ),
           const SizedBox(height: 20),
           _ConstraintStepper(
-            label: 'Max Batches',
-            subtitle: 'Merge smallest batches until this limit',
-            value: _maxBatches,
-            onChanged: (v) => setState(() => _maxBatches = v),
+            label: 'Max Stops per Batch',
+            subtitle: 'Hard cap on stops in a single batch',
+            value: _maxStops,
+            onChanged: (v) => setState(() {
+              _maxStops = v;
+              if (v > 0 && _minStops >= v) _minStops = v - 1;
+            }),
             min: 0,
-            max: 20,
+            max: 40,
             zeroLabel: 'Auto',
           ),
           const Divider(height: 22),
@@ -2789,20 +2802,14 @@ class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
             label: 'Min Stops per Batch',
             subtitle: 'Absorb batches below this threshold',
             value: _minStops,
-            onChanged: (v) => setState(() => _minStops = v),
+            onChanged: (v) => setState(() {
+              _minStops = v;
+              if (_maxStops > 0 && v >= _maxStops) _maxStops = v + 1;
+            }),
             min: 0,
-            max: 30,
+            max: 39,
             zeroLabel: 'Auto',
-          ),
-          const Divider(height: 22),
-          _ConstraintStepper(
-            label: 'Target Batches per Hub',
-            subtitle: 'DBSCAN merges toward this count during clustering',
-            value: _targetBatchesPerHub,
-            onChanged: (v) => setState(() => _targetBatchesPerHub = v),
-            min: 0,
-            max: 15,
-            zeroLabel: 'Auto',
+            warningText: _hasConflict ? 'Min must be less than Max — adjusted automatically' : null,
           ),
           const SizedBox(height: 24),
           Row(
@@ -2818,9 +2825,8 @@ class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
                 child: ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(
                     _BatchConstraints(
-                      maxBatches: _maxBatches,
+                      maxStopsPerBatch: _maxStops,
                       minStopsPerBatch: _minStops,
-                      targetBatchesPerHub: _targetBatchesPerHub,
                     ),
                   ),
                   child: const Text('Regenerate'),

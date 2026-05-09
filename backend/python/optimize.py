@@ -11,8 +11,6 @@ from utils.distance import build_distance_matrix, haversine_km
 
 AVERAGE_SPEED_KMH = 30
 
-TIME_WINDOW_RANK = {"morning": 0, "afternoon": 1, "evening": 2}
-
 
 def solve_vrp(payload):
     hub = payload["hub"]
@@ -26,11 +24,6 @@ def solve_vrp(payload):
     stop_id_to_node = {}
     for i, s in enumerate(stops):
         stop_id_to_node[s["id"]] = i + 1
-
-    node_time_rank = {0: 0}
-    for i, s in enumerate(stops):
-        tw = s.get("time_window")
-        node_time_rank[i + 1] = TIME_WINDOW_RANK.get(tw, 1) if tw else 1
 
     points = [{"lat": hub["lat"], "lng": hub["lng"]}]
     for s in stops:
@@ -49,20 +42,8 @@ def solve_vrp(payload):
     manager = pywrapcp.RoutingIndexManager(len(distance_matrix), 1, 0)
     routing = pywrapcp.RoutingModel(manager)
 
-    # Penalty per time-window rank demotion, in meters.
-    # Calibrated to ~average inter-stop distance so violations are discouraged
-    # but the solver still has freedom to find efficient routes.
-    time_penalty_weight = int(payload.get("time_penalty_weight", 800))
-
     def cost_callback(from_index, to_index):
-        from_node = manager.IndexToNode(from_index)
-        to_node = manager.IndexToNode(to_index)
-        base = distance_matrix[from_node][to_node]
-        from_rank = node_time_rank.get(from_node, 1)
-        to_rank = node_time_rank.get(to_node, 1)
-        if to_rank < from_rank:
-            base += time_penalty_weight * (from_rank - to_rank)
-        return base
+        return distance_matrix[manager.IndexToNode(from_index)][manager.IndexToNode(to_index)]
 
     transit_callback_index = routing.RegisterTransitCallback(cost_callback)
     routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)

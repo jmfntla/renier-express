@@ -56,10 +56,10 @@ class RoutePreviewMap extends StatefulWidget {
 }
 
 class _RoutePreviewMapState extends State<RoutePreviewMap> {
-  static final Set<Factory<OneSequenceGestureRecognizer>>
-  _gestureRecognizers = <Factory<OneSequenceGestureRecognizer>>{
-    Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
-  };
+  static final Set<Factory<OneSequenceGestureRecognizer>> _gestureRecognizers =
+      <Factory<OneSequenceGestureRecognizer>>{
+        Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+      };
 
   GoogleMapController? _controller;
   Set<Marker> _markers = const {};
@@ -105,7 +105,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
           markerId: MarkerId(stop.id),
           position: LatLng(stop.latitude, stop.longitude),
           icon: markerIcon,
-          anchor: const Offset(0.5, 0.92),
+          anchor: const Offset(0.5, 1),
           infoWindow: InfoWindow(title: stop.title, snippet: stop.snippet),
         );
       }),
@@ -147,7 +147,9 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
                 icon: BitmapDescriptor.defaultMarkerWithHue(
                   BitmapDescriptor.hueAzure,
                 ),
-                infoWindow: InfoWindow(title: MapsConfig.hubLabel(widget.hubId)),
+                infoWindow: InfoWindow(
+                  title: MapsConfig.hubLabel(widget.hubId),
+                ),
               ),
             ],
     };
@@ -304,14 +306,15 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
             Positioned(
               top: 8,
               right: 8,
-              child: Column(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   MapControlButton(
                     icon: Icons.fullscreen_rounded,
                     onTap: _openFullscreen,
                     tooltip: 'Fullscreen',
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(width: 6),
                   MapControlButton(
                     icon: Icons.open_in_new_rounded,
                     onTap: () => launchMapsLocation(
@@ -325,7 +328,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
             ),
             Positioned(
               right: 8,
-              bottom: widget.showLegend ? 72 : 8,
+              bottom: widget.showLegend ? 84 : 8,
               child: Column(
                 children: [
                   MapControlButton(

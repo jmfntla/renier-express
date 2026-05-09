@@ -228,8 +228,10 @@ interface SandboxOrder {
   assignedHub: HubId;
 }
 
+
 interface SeedPoint {
   address: string;
+  city: string;
   lat: number;
   lng: number;
 }
@@ -238,8 +240,7 @@ interface SeedArea {
   code: string;
   label: string;
   hub: HubId;
-  pickups: SeedPoint[];
-  dropoffs: SeedPoint[];
+  points: SeedPoint[];
 }
 
 // ─── Sandbox members ──────────────────────────────────────────────────────────
@@ -386,18 +387,30 @@ const RECIPIENTS = [
 ];
 
 const ITEM_DESCRIPTIONS = [
-  'Documents and contracts',
-  'Clothing and accessories',
-  'Electronics — fragile',
-  'Food supplements',
-  'Home décor items',
-  'Books and stationery',
-  'Cosmetics and skincare',
-  'Baby products',
-  'Hardware tools',
-  'Kitchenware',
-  'Medicines and vitamins',
-  'Toys and collectibles',
+  '1:18 AUTOart Honda NSX Type R — Berlina Black',
+  '1:64 Hot Wheels Toyota Supra A90 — Turbulance',
+  '1:43 Kyosho Nissan Skyline GT-R R34 — Midnight Purple II',
+  '1:24 Maisto Ferrari 488 GTB — Rosso Corsa',
+  '1:64 Tomica Toyota Land Cruiser 300 — Pearl White',
+  '1:18 Bburago Lamborghini Aventador SVJ — Verde Mantis',
+  '1:64 Tarmac Works Mitsubishi Lancer Evo VI TME — Passion Red',
+  '1:43 LCD Models Isuzu D-Max Space Cab — Sapphire Blue',
+  '1:64 Hot Wheels Ford Mustang Shelby GT500 — Shadow Black',
+  '1:18 AUTOart Mazda RX-7 FD3S — Vintage Red',
+  '1:64 Matchbox Volkswagen Golf GTI Mk8 — White Silver',
+  '1:24 Bburago Porsche 911 GT3 RS — Guards Orange',
+  '1:18 Kyosho BMW M3 E46 — Individual Laguna Seca Blue',
+  '1:64 Hot Wheels Pagani Huayra Roadster BC — Bianco Benny',
+  '1:43 Tarmac Works Honda Civic Type R FK8 — Rallye Red',
+  '1:18 LCD Models Toyota Alphard Executive Lounge — Precious Silver',
+  '1:64 Tomica Subaru Impreza WRX STI — WR Blue Mica',
+  '1:24 Maisto Aston Martin DB11 V12 — Magnetic Silver',
+  '1:64 Hot Wheels Mazda RX-3 — Spectraflame Gold',
+  '1:18 Solido Alpine A110 Première Edition — Bleu Alpine',
+  '1:43 Spark Toyota GR86 — Halo White',
+  '1:64 Tarmac Works Porsche 911 GT3 R — White / ADAC',
+  '1:18 Kyosho Subaru Impreza 22B — Sonic Blue Mica',
+  '1:64 Hot Wheels Nissan 240SX — Pearl Yellow',
 ];
 
 // ─── Area / rider mapping ─────────────────────────────────────────────────────
@@ -416,135 +429,119 @@ const AREAS: SeedArea[] = [
     code: 'BUL',
     label: 'Bulacan North Corridor',
     hub: 'bulacan',
-    pickups: [
-      { address: 'SM City Marilao, Bulacan', lat: 14.7611, lng: 120.9552 },
-      { address: 'Bocaue Public Market, Bulacan', lat: 14.7975, lng: 120.9289 },
-      { address: 'Guiguinto Junction, Bulacan', lat: 14.832, lng: 120.8877 },
-      { address: 'Malolos Crossing, Bulacan', lat: 14.8434, lng: 120.8112 },
-      { address: 'Baliwag Town Center, Bulacan', lat: 14.9547, lng: 120.8985 },
-      { address: 'Meycauayan Market, Bulacan', lat: 14.7361, lng: 120.9606 },
-    ],
-    dropoffs: [
-      { address: 'Plaridel Public Market, Bulacan', lat: 14.8871, lng: 120.8551 },
-      { address: 'Balagtas Town Center, Bulacan', lat: 14.8196, lng: 120.9117 },
-      { address: 'Calumpit Junction, Bulacan', lat: 14.9153, lng: 120.7654 },
-      { address: 'Pulilan Municipal Hall, Bulacan', lat: 14.9022, lng: 120.8498 },
-      { address: 'Santa Maria Town Proper, Bulacan', lat: 14.8177, lng: 121.0014 },
-      { address: 'Malolos Capitol Complex, Bulacan', lat: 14.8467, lng: 120.8108 },
+    points: [
+      { address: 'SM City Marilao', city: 'Marilao, Bulacan', lat: 14.7584, lng: 120.9567 },
+      { address: 'Bocaue Town Center', city: 'Bocaue, Bulacan', lat: 14.7986, lng: 120.9263 },
+      { address: 'Guiguinto Municipal Hall', city: 'Guiguinto, Bulacan', lat: 14.8332, lng: 120.8837 },
+      { address: 'Malolos Capitol Complex', city: 'Malolos, Bulacan', lat: 14.8467, lng: 120.8108 },
+      { address: 'Baliwag Town Center', city: 'Baliwag, Bulacan', lat: 14.9547, lng: 120.8985 },
+      { address: 'Meycauayan Commercial Center', city: 'Meycauayan, Bulacan', lat: 14.7361, lng: 120.9606 },
+      { address: 'Plaridel Public Market', city: 'Plaridel, Bulacan', lat: 14.8871, lng: 120.8551 },
+      { address: 'Santa Maria Municipal Hall', city: 'Santa Maria, Bulacan', lat: 14.8177, lng: 121.0014 },
     ],
   },
   {
     code: 'NMET',
     label: 'North Metro Belt',
     hub: 'bulacan',
-    pickups: [
-      { address: 'Monumento Circle, Caloocan', lat: 14.657, lng: 120.9837 },
-      { address: "Valenzuela People's Park, Valenzuela", lat: 14.7004, lng: 120.983 },
-      { address: 'SM City Fairview, Quezon City', lat: 14.7349, lng: 121.0563 },
-      { address: 'Novaliches Bayan, Quezon City', lat: 14.7206, lng: 121.0402 },
-      { address: 'Navotas Fish Port, Navotas', lat: 14.6589, lng: 120.9414 },
-      { address: 'Malabon City Hall, Malabon', lat: 14.6685, lng: 120.9562 },
-    ],
-    dropoffs: [
-      { address: 'Bagumbong, Caloocan', lat: 14.7562, lng: 121.0395 },
-      { address: 'Tandang Sora, Quezon City', lat: 14.6778, lng: 121.0425 },
-      { address: 'Sangandaan, Caloocan', lat: 14.6507, lng: 120.9714 },
-      { address: 'North Caloocan City Hall, Caloocan', lat: 14.7565, lng: 121.0446 },
-      { address: 'Valenzuela Gateway Complex, Valenzuela', lat: 14.706, lng: 120.9838 },
-      { address: 'Tinajeros, Malabon', lat: 14.6693, lng: 120.9544 },
+    points: [
+      { address: 'Monumento Circle', city: 'Caloocan City', lat: 14.657, lng: 120.9837 },
+      { address: "Valenzuela People's Park", city: 'Valenzuela City', lat: 14.7004, lng: 120.983 },
+      { address: 'SM City Fairview', city: 'Quezon City', lat: 14.7349, lng: 121.0563 },
+      { address: 'Novaliches Bayan', city: 'Quezon City', lat: 14.7206, lng: 121.0402 },
+      { address: 'Navotas City Hall', city: 'Navotas City', lat: 14.6667, lng: 120.9412 },
+      { address: 'Malabon City Hall', city: 'Malabon City', lat: 14.6685, lng: 120.9562 },
+      { address: 'Tandang Sora Avenue', city: 'Quezon City', lat: 14.6778, lng: 121.0425 },
+      { address: 'North Caloocan City Hall', city: 'Caloocan City', lat: 14.7565, lng: 121.0446 },
     ],
   },
   {
     code: 'CEN',
     label: 'Central East Metro',
     hub: 'makati',
-    pickups: [
-      { address: 'Greenhills Shopping Center, San Juan', lat: 14.6045, lng: 121.0483 },
-      { address: 'Araneta City, Quezon City', lat: 14.6197, lng: 121.0538 },
-      { address: 'Eastwood City, Quezon City', lat: 14.6099, lng: 121.0794 },
-      { address: 'Bridgetowne, Quezon City', lat: 14.5921, lng: 121.0804 },
-      { address: 'SM City Marikina, Marikina', lat: 14.6352, lng: 121.1006 },
-      { address: 'Sta. Lucia East Grand Mall, Cainta', lat: 14.6181, lng: 121.1032 },
-    ],
-    dropoffs: [
-      { address: 'Ortigas Center, Pasig', lat: 14.5876, lng: 121.0613 },
-      { address: 'Robinsons Galleria, Quezon City', lat: 14.5897, lng: 121.0604 },
-      { address: 'Cubao Expo, Quezon City', lat: 14.6208, lng: 121.0519 },
-      { address: 'Tiendesitas, Pasig', lat: 14.5808, lng: 121.0786 },
-      { address: 'Santolan Town Plaza, Pasig', lat: 14.6102, lng: 121.0836 },
-      { address: 'Marikina Sports Center, Marikina', lat: 14.6367, lng: 121.1009 },
+    points: [
+      { address: 'Greenhills Shopping Center', city: 'San Juan City', lat: 14.6045, lng: 121.0483 },
+      { address: 'Araneta City', city: 'Quezon City', lat: 14.6197, lng: 121.0538 },
+      { address: 'Eastwood City', city: 'Quezon City', lat: 14.6099, lng: 121.0794 },
+      { address: 'Bridgetowne', city: 'Quezon City', lat: 14.5921, lng: 121.0804 },
+      { address: 'SM City Marikina', city: 'Marikina City', lat: 14.6352, lng: 121.1006 },
+      { address: 'Sta. Lucia East Grand Mall', city: 'Cainta, Rizal', lat: 14.6181, lng: 121.1032 },
+      { address: 'Ortigas Center', city: 'Pasig City', lat: 14.5876, lng: 121.0613 },
+      { address: 'Tiendesitas', city: 'Pasig City', lat: 14.5808, lng: 121.0786 },
     ],
   },
   {
     code: 'MKT',
     label: 'Makati BGC Corridor',
     hub: 'makati',
-    pickups: [
-      { address: 'Salcedo Village, Makati', lat: 14.5571, lng: 121.0248 },
-      { address: 'Legazpi Village, Makati', lat: 14.5532, lng: 121.0142 },
-      { address: 'Bonifacio High Street, BGC', lat: 14.5492, lng: 121.051 },
-      { address: 'SM Aura Premier, Taguig', lat: 14.5468, lng: 121.0543 },
-      { address: 'Uptown Mall, BGC', lat: 14.5537, lng: 121.0528 },
-      { address: 'McKinley Hill, Taguig', lat: 14.5335, lng: 121.0506 },
-    ],
-    dropoffs: [
-      { address: 'Circuit Makati, Makati', lat: 14.5564, lng: 121.0211 },
-      { address: 'Power Plant Mall, Makati', lat: 14.5668, lng: 121.0382 },
-      { address: 'Market! Market!, Taguig', lat: 14.5501, lng: 121.046 },
-      { address: 'Burgos Circle, BGC', lat: 14.5527, lng: 121.0497 },
-      { address: 'One Ayala, Makati', lat: 14.5498, lng: 121.0246 },
-      { address: 'World Trade Center, Pasay', lat: 14.5416, lng: 120.9822 },
+    points: [
+      { address: 'Salcedo Village', city: 'Makati City', lat: 14.5571, lng: 121.0248 },
+      { address: 'Legazpi Village', city: 'Makati City', lat: 14.5532, lng: 121.0142 },
+      { address: 'Circuit Makati', city: 'Makati City', lat: 14.5564, lng: 121.0211 },
+      { address: 'Power Plant Mall', city: 'Makati City', lat: 14.5668, lng: 121.0382 },
+      { address: 'Bonifacio High Street', city: 'Taguig City', lat: 14.5492, lng: 121.051 },
+      { address: 'SM Aura Premier', city: 'Taguig City', lat: 14.5468, lng: 121.0543 },
+      { address: 'Uptown Mall BGC', city: 'Taguig City', lat: 14.5537, lng: 121.0528 },
+      { address: 'McKinley Hill', city: 'Taguig City', lat: 14.5335, lng: 121.0506 },
     ],
   },
   {
     code: 'SLAG',
     label: 'South Metro Laguna',
     hub: 'makati',
-    pickups: [
-      { address: 'Festival Mall, Alabang', lat: 14.4199, lng: 121.0401 },
-      { address: 'Alabang Town Center, Muntinlupa', lat: 14.4177, lng: 121.0297 },
-      { address: 'SM City BF Parañaque', lat: 14.4558, lng: 121.0399 },
-      { address: 'SM Southmall, Las Piñas', lat: 14.4347, lng: 121.0107 },
-      { address: 'San Pedro Town Proper, Laguna', lat: 14.358, lng: 121.0578 },
-      { address: 'Paseo de Santa Rosa, Laguna', lat: 14.3119, lng: 121.0793 },
-    ],
-    dropoffs: [
-      { address: 'Biñan Central Mall, Laguna', lat: 14.3287, lng: 121.0828 },
-      { address: 'Cabuyao Town Plaza, Laguna', lat: 14.2763, lng: 121.1248 },
-      { address: 'SM City Calamba, Laguna', lat: 14.2116, lng: 121.164 },
-      { address: 'SM Center Muntinlupa', lat: 14.3796, lng: 121.0467 },
-      { address: 'Baclaran Heritage Corridor, Parañaque', lat: 14.5292, lng: 120.9931 },
-      { address: 'Sucat Interchange, Parañaque', lat: 14.4588, lng: 121.0461 },
+    points: [
+      { address: 'SM City BF Paranaque', city: 'Paranaque City', lat: 14.4558, lng: 121.0399 },
+      { address: 'Sucat Interchange', city: 'Paranaque City', lat: 14.4588, lng: 121.0461 },
+      { address: 'SM Southmall', city: 'Las Pinas City', lat: 14.4347, lng: 121.0107 },
+      { address: 'Festival Mall Alabang', city: 'Muntinlupa City', lat: 14.4199, lng: 121.0401 },
+      { address: 'Alabang Town Center', city: 'Muntinlupa City', lat: 14.4177, lng: 121.0297 },
+      { address: 'San Pedro Town Proper', city: 'San Pedro, Laguna', lat: 14.358, lng: 121.0578 },
+      { address: 'Paseo de Santa Rosa', city: 'Santa Rosa, Laguna', lat: 14.3119, lng: 121.0793 },
+      { address: 'SM City Calamba', city: 'Calamba, Laguna', lat: 14.2116, lng: 121.164 },
     ],
   },
   {
     code: 'CVT',
     label: 'Cavite Growth Corridor',
     hub: 'makati',
-    pickups: [
-      { address: 'SM City Bacoor, Cavite', lat: 14.4587, lng: 120.9572 },
-      { address: 'Robinsons Place Imus, Cavite', lat: 14.4297, lng: 120.9369 },
-      { address: 'SM City Dasmariñas, Cavite', lat: 14.3292, lng: 120.9381 },
-      { address: 'General Trias Public Market, Cavite', lat: 14.3869, lng: 120.8816 },
-      { address: 'Kawit Town Proper, Cavite', lat: 14.4444, lng: 120.9047 },
-      { address: 'Carmona Exit, Cavite', lat: 14.3131, lng: 121.0574 },
-    ],
-    dropoffs: [
-      { address: 'Imus City Plaza, Cavite', lat: 14.4292, lng: 120.9361 },
-      { address: 'Bacoor Talaba District, Cavite', lat: 14.4581, lng: 120.9458 },
-      { address: 'Trece Martires City Hall, Cavite', lat: 14.281, lng: 120.8685 },
-      { address: 'Silang Junction, Cavite', lat: 14.2304, lng: 120.9758 },
-      { address: 'Noveleta Town Center, Cavite', lat: 14.4264, lng: 120.8795 },
-      { address: 'Rosario EPZA Junction, Cavite', lat: 14.4113, lng: 120.8583 },
+    points: [
+      { address: 'SM City Bacoor', city: 'Bacoor, Cavite', lat: 14.4587, lng: 120.9572 },
+      { address: 'Robinsons Place Imus', city: 'Imus, Cavite', lat: 14.4297, lng: 120.9369 },
+      { address: 'SM City Dasmarinas', city: 'Dasmarinas, Cavite', lat: 14.3292, lng: 120.9381 },
+      { address: 'General Trias Public Market', city: 'General Trias, Cavite', lat: 14.3869, lng: 120.8816 },
+      { address: 'Kawit Town Proper', city: 'Kawit, Cavite', lat: 14.4444, lng: 120.9047 },
+      { address: 'Trece Martires City Hall', city: 'Trece Martires, Cavite', lat: 14.281, lng: 120.8685 },
+      { address: 'Silang Junction', city: 'Silang, Cavite', lat: 14.2304, lng: 120.9758 },
+      { address: 'Carmona Exit', city: 'Carmona, Cavite', lat: 14.3131, lng: 121.0574 },
     ],
   },
 ];
 
-// ─── Coordinate helpers ───────────────────────────────────────────────────────
+// ─── Coordinate / address helpers ────────────────────────────────────────────
 
-function jitter(base: number, seed: number, spread: number): number {
-  const wave = Math.sin(seed * 1.73) + Math.cos(seed * 0.91);
-  return Number((base + wave * spread).toFixed(6));
+function randOffset(maxDegrees: number): number {
+  return Number(((Math.random() * 2 - 1) * maxDegrees).toFixed(6));
+}
+
+const STREET_NAMES = [
+  'Rizal St', 'Mabini St', 'Bonifacio Ave', 'Del Pilar St', 'Luna St',
+  'Burgos St', 'Jacinto St', 'Quezon Ave', 'Evangelista St', 'Aguinaldo Hwy',
+  'MacArthur Hwy', 'Commonwealth Ave', 'P. Tuazon Blvd', 'Shaw Blvd',
+  'Marcos Hwy', 'Katipunan Ave', 'Zapote Rd', 'Osmena Hwy', 'Ortigas Ave',
+  'Magsaysay Blvd', 'España Blvd', 'Taft Ave', 'Roxas Blvd', 'Aurora Blvd',
+  'E. Rodriguez Sr. Ave', 'Visayas Ave', 'Mindanao Ave', 'Sucat Rd',
+  'Gen. Santos Ave', 'Alabang-Zapote Rd',
+];
+
+function randAddress(area: SeedArea): { address: string; lat: number; lng: number } {
+  const houseNum = Math.floor(Math.random() * 280) + 1;
+  const street = STREET_NAMES[Math.floor(Math.random() * STREET_NAMES.length)];
+  const point = area.points[Math.floor(Math.random() * area.points.length)];
+  return {
+    address: `${houseNum} ${street}, near ${point.address}, ${point.city}`,
+    lat: Number((point.lat + randOffset(0.00055)).toFixed(6)),
+    lng: Number((point.lng + randOffset(0.00055)).toFixed(6)),
+  };
 }
 
 function addDays(dateKey: string, n: number): string {
@@ -592,6 +589,70 @@ async function deleteAuthUserByEmail(
   if (id) await client.auth.admin.deleteUser(id);
 }
 
+// ── Purge all sandbox member accounts ────────────────────────────────────────
+// Deletes every profile whose email starts with 'sbx.' plus all dependent data
+// (orders, stops, addresses, auth users). Called at the start of every session
+// so stale accounts from failed/interrupted previous sessions never accumulate,
+// and also exposed as `sandbox:purge` for manual DB cleanup.
+
+async function purgeSandboxMembers(client: SupabaseClient): Promise<void> {
+  // Find all sandbox member profiles by email pattern
+  const { data: staleProfiles } = await client
+    .from('profiles')
+    .select('id,email')
+    .ilike('email', 'sbx.%@renierexpress.local')
+    .returns<Array<{ id: string; email: string }>>();
+
+  const profileIds = (staleProfiles ?? []).map((p) => p.id);
+
+  if (profileIds.length === 0) {
+    console.log('[purge] no stale sandbox member accounts found');
+    return;
+  }
+
+  console.log(`[purge] found ${profileIds.length} stale member profile(s): ${(staleProfiles ?? []).map((p) => p.email).join(', ')}`);
+
+  // Delete orders placed by these members (FK order: POD → AI data → history → stops → orders)
+  const { data: memberOrders } = await client
+    .from('orders')
+    .select('id')
+    .in('sender_id', profileIds)
+    .returns<Array<{ id: string }>>();
+
+  const orderIds = (memberOrders ?? []).map((o) => o.id);
+
+  if (orderIds.length > 0) {
+    await client.from('proof_of_delivery').delete().in('order_id', orderIds);
+    await client.from('ai_training_data').delete().in('order_id', orderIds);
+    await client.from('order_status_history').delete().in('order_id', orderIds);
+    // Null batch_id on stops first to avoid FK issues, then delete them
+    await client.from('stops').update({ batch_id: null }).in('order_id', orderIds);
+    await client.from('stops').delete().in('order_id', orderIds);
+    await client.from('orders').delete().in('id', orderIds);
+    console.log(`[purge] deleted ${orderIds.length} order(s) linked to stale members`);
+  }
+
+  // Delete addresses, notifications, device_tokens
+  await client.from('addresses').delete().in('profile_id', profileIds);
+  await client.from('notifications').delete().in('recipient_id', profileIds);
+  await client.from('device_tokens').delete().in('profile_id', profileIds);
+
+  // Delete the profiles themselves
+  await client.from('profiles').delete().in('id', profileIds);
+  console.log(`[purge] deleted ${profileIds.length} stale profile(s)`);
+
+  // Delete corresponding auth users by email
+  let authDeleted = 0;
+  for (const p of staleProfiles ?? []) {
+    const authId = await findAuthUserByEmail(client, p.email);
+    if (authId) {
+      await client.auth.admin.deleteUser(authId);
+      authDeleted++;
+    }
+  }
+  console.log(`[purge] deleted ${authDeleted} auth user(s)`);
+}
+
 // ─── Start ────────────────────────────────────────────────────────────────────
 
 async function start(client: SupabaseClient, sandboxDate: string): Promise<void> {
@@ -605,6 +666,11 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
   }
 
   console.log(`\nSandbox date: ${sandboxDate}`);
+
+  // ── 0. Purge any stale sandbox members from previous sessions ────────────────
+  // Runs BEFORE the snapshot so stale sbx.* accounts are never captured into
+  // the snapshot and later re-inserted by the restore step on end.
+  await purgeSandboxMembers(client);
 
   // Record start time BEFORE seeding so all seeded rows have created_at >= startedAt
   const startedAt = new Date().toISOString();
@@ -631,9 +697,6 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
   const seededProfileIds: string[] = [];
 
   for (const member of SANDBOX_MEMBERS) {
-    // Remove any leftover account from a failed previous cleanup
-    await deleteAuthUserByEmail(client, member.email);
-
     const { data: authData, error: authErr } = await client.auth.admin.createUser({
       email: member.email,
       password: member.password,
@@ -947,12 +1010,10 @@ async function seedDay(client: SupabaseClient, targetDate: string): Promise<void
   let slot = 0;
 
   for (const area of AREAS) {
-    let si = 0;
     for (const scenario of scenarioMix) {
       for (let i = 0; i < scenario.count; i++) {
-        const pickup = area.pickups[(i * 2 + si + slot) % area.pickups.length];
-        const dropoff = area.dropoffs[(i * 3 + si * 2 + slot + 1) % area.dropoffs.length];
-        const spread = 0.0016 + (slot % 5) * 0.00045;
+        const pickupPt = randAddress(area);
+        const dropoffPt = randAddress(area);
         const sender = memberProfiles[slot % memberProfiles.length];
         const recipient = RECIPIENTS[(seq + 50) % RECIPIENTS.length];
 
@@ -965,22 +1026,22 @@ async function seedDay(client: SupabaseClient, targetDate: string): Promise<void
           senderContact: sender.contact_number,
           recipientName: recipient.name,
           recipientContact: recipient.contact,
-          pickupAddress: pickup.address,
-          pickupLat: jitter(pickup.lat, slot + 2, spread),
-          pickupLng: jitter(pickup.lng, slot + 12, spread),
-          dropoffAddress: dropoff.address,
-          dropoffLat: jitter(dropoff.lat, slot + 22, spread),
-          dropoffLng: jitter(dropoff.lng, slot + 32, spread),
+          pickupAddress: pickupPt.address,
+          pickupLat: pickupPt.lat,
+          pickupLng: pickupPt.lng,
+          dropoffAddress: dropoffPt.address,
+          dropoffLat: dropoffPt.lat,
+          dropoffLng: dropoffPt.lng,
           pickupDate: scenario.pickupDate,
           deliveryDate: scenario.deliveryDate,
           timeWindow: timeWindows[slot % timeWindows.length],
-          itemDescription: ITEM_DESCRIPTIONS[(seq + 6) % ITEM_DESCRIPTIONS.length],
+          itemDescription: ITEM_DESCRIPTIONS[Math.floor(Math.random() * ITEM_DESCRIPTIONS.length)],
           assignedHub: area.hub,
         });
         seq++;
         slot++;
+        void i;
       }
-      si++;
     }
   }
 
@@ -1167,13 +1228,13 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
-type Command = 'start' | 'advance' | 'seed' | 'end';
+type Command = 'start' | 'advance' | 'seed' | 'end' | 'purge';
 
 function parseArgs(): { command: Command; targetDate: string | null; days: number | null } {
   const args = process.argv.slice(2);
   const command = args[0] as Command | undefined;
 
-  if (command !== 'start' && command !== 'advance' && command !== 'seed' && command !== 'end') {
+  if (command !== 'start' && command !== 'advance' && command !== 'seed' && command !== 'end' && command !== 'purge') {
     console.error('\nUsage:');
     console.error('  npm run sandbox:start                          # seeds for today');
     console.error('  npm run sandbox:start -- --date 2026-05-08     # seeds for a specific date');
@@ -1181,6 +1242,7 @@ function parseArgs(): { command: Command; targetDate: string | null; days: numbe
     console.error('  npm run sandbox:advance -- --date 2026-05-11   # jump to a specific date');
     console.error('  npm run sandbox:seed                           # seed orders for current virtual date');
     console.error('  npm run sandbox:seed -- --date 2026-05-11      # seed orders for a specific date');
+    console.error('  npm run sandbox:purge                          # delete all stale sbx.* accounts (no session needed)');
     console.error('  npm run sandbox:end                            # cleans up the active session\n');
     process.exit(1);
   }
@@ -1242,6 +1304,10 @@ async function main() {
     }
     const seedDate = targetDate ?? readSandboxDate() ?? session.sandboxDate;
     await seedDay(client, seedDate);
+  } else if (command === 'purge') {
+    console.log('\nPurging all stale sandbox member accounts...');
+    await purgeSandboxMembers(client);
+    console.log('\nDone.\n');
   } else {
     await end(client);
   }

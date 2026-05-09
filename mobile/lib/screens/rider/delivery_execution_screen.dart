@@ -231,10 +231,7 @@ class _DeliveryExecutionScreenState
                 title: _screenTitle(),
                 leading: IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 18,
-                  ),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
               Expanded(
@@ -244,26 +241,30 @@ class _DeliveryExecutionScreenState
                     padding: EdgeInsets.zero,
                     children: [
                       Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  child: snapshot.connectionState == ConnectionState.waiting
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      : snapshot.hasError
-                      ? EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load stop',
-                          message: '${snapshot.error}',
-                        )
-                      : detail == null
-                      ? const EmptyStateCard(
-                          icon: Icons.route_rounded,
-                          title: 'Stop not found',
-                          message: 'The selected stop could not be loaded.',
-                        )
-                      : _buildContent(context, detail),
-                ),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        child:
+                            snapshot.connectionState == ConnectionState.waiting
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 48),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            : snapshot.hasError
+                            ? EmptyStateCard(
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load stop',
+                                message: '${snapshot.error}',
+                              )
+                            : detail == null
+                            ? const EmptyStateCard(
+                                icon: Icons.route_rounded,
+                                title: 'Stop not found',
+                                message:
+                                    'The selected stop could not be loaded.',
+                              )
+                            : _buildContent(context, detail),
+                      ),
                     ],
                   ),
                 ),
@@ -458,10 +459,7 @@ class _DeliveryExecutionScreenState
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _StatusHistoryRow(
                       entry: entry,
-                      displayLabel: _resolveHistoryLabel(
-                        entry,
-                        detail.history,
-                      ),
+                      displayLabel: _resolveHistoryLabel(entry, detail.history),
                     ),
                   ),
                 ),
@@ -761,14 +759,15 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
             Positioned(
               top: 8,
               right: 8,
-              child: Column(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   MapControlButton(
                     icon: Icons.fullscreen_rounded,
                     onTap: _openFullscreen,
                     tooltip: 'Fullscreen',
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(width: 6),
                   MapControlButton(
                     icon: Icons.open_in_new_rounded,
                     onTap: () =>
@@ -912,10 +911,7 @@ class _MapGridPainter extends CustomPainter {
 }
 
 class _StatusHistoryRow extends StatelessWidget {
-  const _StatusHistoryRow({
-    required this.entry,
-    required this.displayLabel,
-  });
+  const _StatusHistoryRow({required this.entry, required this.displayLabel});
 
   final BookingHistoryEntry entry;
   final String displayLabel;
@@ -1123,9 +1119,12 @@ String _resolveHistoryLabel(
   List<BookingHistoryEntry> history,
 ) {
   if (entry.toStatus == 'batched' || entry.toStatus == 'assigned') {
-    final sorted = [...history]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final sorted = [...history]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final idx = sorted.indexWhere((e) => identical(e, entry));
-    final beforeThis = idx > 0 ? sorted.sublist(0, idx) : <BookingHistoryEntry>[];
+    final beforeThis = idx > 0
+        ? sorted.sublist(0, idx)
+        : <BookingHistoryEntry>[];
     final isDeliveryPhase = beforeThis.any((e) => e.toStatus == 'picked_up');
     final phase = isDeliveryPhase ? 'Delivery' : 'Pickup';
     final label = entry.toStatus == 'batched' ? 'Batched' : 'Assigned';

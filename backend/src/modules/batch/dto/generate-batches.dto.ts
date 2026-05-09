@@ -6,26 +6,19 @@ export class GenerateBatchesDto {
   @IsDateString()
   date!: string;
 
-  /** Maximum number of batches to create per hub. Smallest clusters are merged until satisfied. */
-  @ApiPropertyOptional({ example: 3 })
+  /** Hard cap on how many stops a single batch may contain. Overrides the system-level max_stops_per_batch config for this generation run. */
+  @ApiPropertyOptional({ example: 20 })
   @IsOptional()
   @IsInt()
   @Min(1)
-  maxBatches?: number;
+  maxStopsPerBatch?: number;
 
-  /** Batches with fewer stops than this threshold are merged into their nearest neighbour. */
+  /** Batches with fewer stops than this threshold are merged into their nearest neighbour. Must be less than maxStopsPerBatch when both are provided. */
   @ApiPropertyOptional({ example: 8 })
   @IsOptional()
   @IsInt()
   @Min(1)
   minStopsPerBatch?: number;
-
-  /** Pass this count to DBSCAN so clusters are merged toward it during clustering, before post-processing constraints. */
-  @ApiPropertyOptional({ example: 3 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  targetBatchesPerHub?: number;
 
   /** Per-stop centroid exclusions recorded when the admin manually removed stops from a batch. Prevents those stops from rejoining a geographically identical cluster on re-generation. */
   @ApiPropertyOptional({ example: [{ stopId: 'abc', lat: 14.55, lng: 121.0 }] })

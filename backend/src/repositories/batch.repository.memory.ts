@@ -31,6 +31,7 @@ export class InMemoryBatchRepository extends BatchRepository {
         .filter(
           (batch) =>
             batch.assignedRiderId === riderProfileId &&
+            batch.isConfirmed &&
             (!date || batch.batchDate === date),
         ),
     );
