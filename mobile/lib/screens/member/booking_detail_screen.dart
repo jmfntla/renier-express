@@ -299,6 +299,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                     label: 'Delivered To',
                                     value: detail.recipientName,
                                   ),
+                                  if (detail.recipientContact.trim().isNotEmpty)
+                                    _InfoLine(
+                                      label: 'Recipient Contact',
+                                      value: detail.recipientContact,
+                                    ),
                                   if ((detail.pickupContactName ?? '')
                                       .trim()
                                       .isNotEmpty)
@@ -356,7 +361,13 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                         padding: const EdgeInsets.only(
                                           bottom: 12,
                                         ),
-                                        child: _HistoryRow(entry: entry),
+                                        child: _HistoryRow(
+                                          entry: entry,
+                                          displayLabel: _resolveHistoryLabel(
+                                            entry,
+                                            detail.history,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                 ],
@@ -1005,9 +1016,10 @@ class _InfoLine extends StatelessWidget {
 }
 
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.entry});
+  const _HistoryRow({required this.entry, required this.displayLabel});
 
   final BookingHistoryEntry entry;
+  final String displayLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1037,7 +1049,7 @@ class _HistoryRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                formatStatusLabel(entry.toStatus),
+                displayLabel,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 2),
@@ -1057,4 +1069,23 @@ class _HistoryRow extends StatelessWidget {
 
 bool _hasValidCoordinates(double latitude, double longitude) {
   return latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
+}
+
+String _resolveHistoryLabel(
+  BookingHistoryEntry entry,
+  List<BookingHistoryEntry> history,
+) {
+  if (entry.toStatus == 'batched') {
+    final phase = entry.fromStatus == 'picked_up' ? 'Delivery' : 'Pickup';
+    return 'Batched ($phase)';
+  }
+  if (entry.toStatus == 'assigned') {
+    final sorted = [...history]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final idx = sorted.indexWhere((e) => e.id == entry.id);
+    final hasPickedUp = idx > 0 &&
+        sorted.sublist(0, idx).any((e) => e.toStatus == 'picked_up');
+    final phase = hasPickedUp ? 'Delivery' : 'Pickup';
+    return 'Assigned ($phase)';
+  }
+  return formatStatusLabel(entry.toStatus);
 }

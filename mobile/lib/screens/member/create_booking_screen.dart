@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,6 +104,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     _codAmountController.dispose();
     _remarksController.dispose();
     super.dispose();
+  }
+
+  Future<void> _waitForFrame() {
+    final completer = Completer<void>();
+    WidgetsBinding.instance.addPostFrameCallback((_) => completer.complete());
+    return completer.future;
   }
 
   Future<void> _pickPickupDate() async {
@@ -385,7 +393,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       ),
     );
 
-    labelController.dispose();
+    // Defer disposal so the dialog overlay fully deactivates first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      labelController.dispose();
+    });
     return saved;
   }
 
@@ -397,6 +408,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     if (!mounted || saved == null) {
       return;
     }
+
+    // Wait one frame so the dialog overlay fully deactivates.
+    await _waitForFrame();
+    if (!mounted) return;
 
     await _savedAddressStorage.addAddress(
       data.userId,
@@ -421,6 +436,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       isSender: isSender,
       address: saved,
     );
+
+    // Wait one frame so the dialog overlay fully deactivates its
+    // InheritedWidget dependencies before we trigger a rebuild.
+    await _waitForFrame();
+    if (!mounted) return;
+
     await _loadSavedAddresses();
     if (!mounted) {
       return;
