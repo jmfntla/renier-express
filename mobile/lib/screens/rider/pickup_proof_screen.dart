@@ -230,7 +230,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
           ),
         ),
       );
-      context.go('/rider/route');
+      context.pop(true);
     } catch (error) {
       if (mounted) {
         _showError(_describeError(error));

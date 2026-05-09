@@ -1,18 +1,18 @@
 {
-  "startedAt": "2026-05-09T05:33:17.072Z",
-  "sandboxDate": "2026-05-09",
+  "startedAt": "2026-05-09T15:01:17.573Z",
+  "sandboxDate": "2026-05-12",
   "seededAuthIds": [
-    "4e679d45-388f-4a52-b9fa-24fd56dbdea2",
-    "8e1ec316-bde2-4ca4-ac22-8aca2978af01",
-    "58976b03-e1d6-4849-9bd1-e739d8701db0",
-    "c375e3f6-c72d-4487-badf-7a3cf84ed381",
-    "63419db0-3eaf-48f1-83b7-7f7980694d0f"
+    "7449f625-93aa-43d9-bf20-8049c8dfd476",
+    "ba10a4c6-384f-4f1d-a82d-87c410c5d097",
+    "0addb5d7-f205-4e86-8ac5-b8a1f713a869",
+    "50e428eb-0f5b-4602-b1f0-677302c36d61",
+    "1c07d7a5-608d-4f69-97d3-b3d51e468fad"
   ],
   "seededProfileIds": [
-    "007a74d4-aeff-4c83-952e-c0cae93f0e48",
-    "8288dc99-d679-409f-9a50-a5aa5e6d99d7",
-    "bda223c9-81fb-433c-9207-c3ca67fc0af8",
-    "ee20a18e-86d9-4114-adc5-ad9c5aa7e54d",
-    "fa604468-ed40-418e-9991-3ab3e4ee1f95"
+    "6cd4458b-ef13-4017-abec-b9e39123a501",
+    "61596f87-9eb3-4bc2-ab8e-cf886785daca",
+    "7d074705-3f1c-4828-a0e0-214061c52033",
+    "cc8daa12-6236-49b3-a100-3050c7135346",
+    "f5158cde-9e4d-4333-b7f6-14aaa9a7bf5b"
   ]
 }

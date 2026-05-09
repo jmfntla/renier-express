@@ -532,8 +532,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(sessionProvider);
-
     return AppShell(
       child: Form(
         key: _formKey,

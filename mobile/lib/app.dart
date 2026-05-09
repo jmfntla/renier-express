@@ -323,6 +323,7 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
   void dispose() {
     _openedAppSubscription?.cancel();
     _foregroundMessageSubscription?.cancel();
+    _router.dispose();
     super.dispose();
   }
 

@@ -90,24 +90,30 @@ class _DeliveryExecutionScreenState
 
   Future<void> _handleAction(BookingDetail detail, String action) async {
     if (action == 'submit_pop') {
-      await context.push(
+      final didComplete = await context.push<bool>(
         '/rider/pickup-proof/${detail.id}/${widget.stopId}',
         extra: widget.routeStop,
       );
-      if (mounted) {
-        await _refresh();
+      if (!mounted) return;
+      if (didComplete == true) {
+        Navigator.of(context).pop(true);
+        return;
       }
+      await _refresh();
       return;
     }
 
     if (action == 'submit_pod') {
-      await context.push(
+      final didComplete = await context.push<bool>(
         '/rider/pod/${detail.id}/${widget.stopId}',
         extra: widget.routeStop,
       );
-      if (mounted) {
-        await _refresh();
+      if (!mounted) return;
+      if (didComplete == true) {
+        Navigator.of(context).pop(true);
+        return;
       }
+      await _refresh();
       return;
     }
 

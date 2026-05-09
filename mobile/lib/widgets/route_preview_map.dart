@@ -81,7 +81,9 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
     if (_signature(widget) != _loadedSignature) {
       unawaited(_refreshMapArtifacts());
     } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _fitCamera());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fitCamera();
+      });
     }
   }
 
@@ -160,7 +162,9 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
       _polylines = polylines;
       _isPreparing = false;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fitCamera());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _fitCamera();
+    });
   }
 
   Future<void> _fitCamera() async {

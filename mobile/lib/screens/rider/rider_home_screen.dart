@@ -190,7 +190,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Insertion accepted and route updated.')),
       );
-      await _refresh();
+      if (mounted) await _refresh();
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
@@ -251,7 +251,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Insertion declined.')),
       );
-      await _refresh();
+      if (mounted) await _refresh();
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(

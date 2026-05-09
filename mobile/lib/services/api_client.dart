@@ -8,7 +8,7 @@ class ApiClient {
     : _baseUrls = _resolveBaseUrls(),
       _dio = Dio(
         BaseOptions(
-          connectTimeout: const Duration(seconds: 8),
+          connectTimeout: const Duration(seconds: 3),
           sendTimeout: const Duration(seconds: 25),
           receiveTimeout: const Duration(seconds: 20),
           headers: const {
