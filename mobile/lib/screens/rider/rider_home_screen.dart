@@ -144,6 +144,22 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     context.go('/rider/history');
   }
 
+  String _currentStopLabel(List<RouteStop> stops) {
+    final current = stops
+        .where(
+          (s) =>
+              !s.isCompleted &&
+              s.orderStatus != 'delivered' &&
+              s.orderStatus != 'failed_attempt',
+        )
+        .toList()
+      ..sort((a, b) => a.sequence.compareTo(b.sequence));
+    if (current.isNotEmpty && current.first.type == 'PICKUP') {
+      return 'Continue Pickup';
+    }
+    return 'Continue Delivery';
+  }
+
   void _continueDelivery(List<RouteStop> stops) {
     final sortedStops = [...stops]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
@@ -471,7 +487,9 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                                         onPressed: () => _continueDelivery(
                                           activeBatch.stops,
                                         ),
-                                        child: const Text('Continue Delivery'),
+                                        child: Text(
+                                          _currentStopLabel(activeBatch.stops),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -877,11 +895,20 @@ class _AssignedBatchCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '$pickups pickups',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          '$pickups',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(color: AppColors.primary),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'pickups',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.textSecondary),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(

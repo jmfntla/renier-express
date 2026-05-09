@@ -1076,11 +1076,12 @@ String _resolveHistoryLabel(
   List<BookingHistoryEntry> history,
 ) {
   if (entry.toStatus == 'batched' || entry.toStatus == 'assigned') {
+    // Sort chronologically and use object identity to find this entry's position.
     final sorted = [...history]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final idx = sorted.indexWhere((e) => e.id == entry.id);
-    final hasPickedUp = idx > 0 &&
-        sorted.sublist(0, idx).any((e) => e.toStatus == 'picked_up');
-    final phase = hasPickedUp ? 'Delivery' : 'Pickup';
+    final idx = sorted.indexWhere((e) => identical(e, entry));
+    final beforeThis = idx > 0 ? sorted.sublist(0, idx) : <BookingHistoryEntry>[];
+    final isDeliveryPhase = beforeThis.any((e) => e.toStatus == 'picked_up');
+    final phase = isDeliveryPhase ? 'Delivery' : 'Pickup';
     final label = entry.toStatus == 'batched' ? 'Batched' : 'Assigned';
     return '$label ($phase)';
   }

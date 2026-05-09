@@ -320,6 +320,11 @@ class _DeliveryExecutionScreenState
                 label: 'Delivered To',
                 value: detail.recipientName,
               ),
+              if (detail.recipientContact.trim().isNotEmpty)
+                _ExecutionInfoLine(
+                  label: 'Recipient Contact',
+                  value: detail.recipientContact,
+                ),
               _ExecutionInfoLine(
                 label: 'Sender',
                 value: detail.pickupContactName ?? detail.orderedByName ?? '-',
@@ -447,7 +452,13 @@ class _DeliveryExecutionScreenState
                 ...detail.history.reversed.map(
                   (entry) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _StatusHistoryRow(entry: entry),
+                    child: _StatusHistoryRow(
+                      entry: entry,
+                      displayLabel: _resolveHistoryLabel(
+                        entry,
+                        detail.history,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -893,9 +904,13 @@ class _MapGridPainter extends CustomPainter {
 }
 
 class _StatusHistoryRow extends StatelessWidget {
-  const _StatusHistoryRow({required this.entry});
+  const _StatusHistoryRow({
+    required this.entry,
+    required this.displayLabel,
+  });
 
   final BookingHistoryEntry entry;
+  final String displayLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -920,7 +935,7 @@ class _StatusHistoryRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                formatStatusLabel(entry.toStatus),
+                displayLabel,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 2),
@@ -1093,6 +1108,22 @@ class _StopInfoCard extends StatelessWidget {
 
 bool _hasValidCoordinates(double latitude, double longitude) {
   return latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
+}
+
+String _resolveHistoryLabel(
+  BookingHistoryEntry entry,
+  List<BookingHistoryEntry> history,
+) {
+  if (entry.toStatus == 'batched' || entry.toStatus == 'assigned') {
+    final sorted = [...history]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final idx = sorted.indexWhere((e) => identical(e, entry));
+    final beforeThis = idx > 0 ? sorted.sublist(0, idx) : <BookingHistoryEntry>[];
+    final isDeliveryPhase = beforeThis.any((e) => e.toStatus == 'picked_up');
+    final phase = isDeliveryPhase ? 'Delivery' : 'Pickup';
+    final label = entry.toStatus == 'batched' ? 'Batched' : 'Assigned';
+    return '$label ($phase)';
+  }
+  return formatStatusLabel(entry.toStatus);
 }
 
 Color _statusForeground(String status) {
