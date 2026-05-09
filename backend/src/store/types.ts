@@ -5,6 +5,7 @@ export type OrderStatus =
   | 'confirmed'
   | 'batched'
   | 'assigned'
+  | 'out_for_pickup'
   | 'picked_up'
   | 'in_transit'
   | 'arrived_at_hub'

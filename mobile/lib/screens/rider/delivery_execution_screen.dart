@@ -180,6 +180,8 @@ class _DeliveryExecutionScreenState
 
   String _confirmationTitle(String action) {
     switch (action) {
+      case 'out_for_pickup':
+        return 'Mark Out for Pickup?';
       case 'picked_up':
         return 'Mark Pickup Complete?';
       case 'in_transit':
@@ -199,6 +201,8 @@ class _DeliveryExecutionScreenState
 
   String _confirmationMessage(String action) {
     switch (action) {
+      case 'out_for_pickup':
+        return 'This notifies the sender that you are on the way to pick up the parcel. Please have it ready.';
       case 'picked_up':
         return 'This confirms the package has been picked up from the sender and will automatically mark it as in transit.';
       case 'arrived_at_hub':
@@ -602,6 +606,8 @@ class _DeliveryExecutionScreenState
     if (stopType == 'PICKUP') {
       switch (status) {
         case 'assigned':
+          return 'out_for_pickup';
+        case 'out_for_pickup':
           return 'submit_pop';
         case 'picked_up':
         case 'in_transit':
@@ -634,6 +640,8 @@ class _DeliveryExecutionScreenState
 
   String _labelForAction(String action) {
     switch (action) {
+      case 'out_for_pickup':
+        return 'Mark Out for Pickup';
       case 'submit_pop':
         return 'Capture Proof of Pickup';
       case 'picked_up':

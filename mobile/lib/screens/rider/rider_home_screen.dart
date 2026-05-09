@@ -559,7 +559,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                               pickups: batch.pickupStops,
                               routeMeta: batch.metaLine,
                               pickupWindow: batch.dateLine,
-                              status: batch.completedStops == batch.totalStops
+                              status: batch.isBatchCompleted
                                   ? 'Completed'
                                   : 'Ready',
                               hub: batch.hubLabel,
@@ -999,6 +999,15 @@ class _RiderBatchSnapshot {
     required this.dateLine,
   });
 
+  static const _pickupDoneStatuses = {
+    'arrived_at_hub',
+    'out_for_delivery',
+    'delivered',
+    'failed_attempt',
+    'returned_to_sender',
+    'cancelled',
+  };
+
   factory _RiderBatchSnapshot.fromStops(String batchId, List<RouteStop> stops) {
     final sortedStops = [...stops]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
@@ -1052,4 +1061,11 @@ class _RiderBatchSnapshot {
   final String dateLine;
 
   int get totalStops => stops.length;
+
+  bool get isBatchCompleted => stops.every((stop) {
+    if (stop.type == 'PICKUP') {
+      return _pickupDoneStatuses.contains(stop.orderStatus);
+    }
+    return stop.isCompleted;
+  });
 }
