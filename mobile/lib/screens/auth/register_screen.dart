@@ -13,7 +13,7 @@ import '../../widgets/app_ui.dart';
 
 final _fullNameRegex = RegExp(r"^[A-Za-z]+(?:[ '-][A-Za-z]+)*$");
 final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-final _philippineMobileRegex = RegExp(r'^(?:\+63|0)9\d{9}$');
+final _philippineMobileRegex = RegExp(r'^09\d{9}$');
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key, this.initialInviteCode});
@@ -321,14 +321,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   key: TestKeys.registerContact,
                   controller: _contactController,
                   keyboardType: TextInputType.phone,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
-                    LengthLimitingTextInputFormatter(15),
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(11),
                   ],
                   validator: _validatePhilippinePhoneNumber,
                   decoration: const InputDecoration(
-                    hintText: '+63 9XX XXX XXXX',
-                    helperText: 'Use 09XXXXXXXXX or +639XXXXXXXXX',
+                    hintText: '09XXXXXXXXX',
+                    helperText: 'Philippine mobile number starting with 09',
                   ),
                 ),
               ),
@@ -461,12 +462,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   String? _validatePhilippinePhoneNumber(String? value) {
-    final normalized = _normalizePhilippinePhoneNumber(value ?? '');
-    if (normalized.isEmpty) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) {
       return 'Phone number is required';
     }
-    if (!_philippineMobileRegex.hasMatch(normalized)) {
-      return 'Enter a valid Philippine mobile number';
+    if (!_philippineMobileRegex.hasMatch(v)) {
+      if (v.length != 11) {
+        return 'Must be exactly 11 digits (e.g. 09171234567)';
+      }
+      return 'Must start with 09 and contain only numbers';
     }
     return null;
   }
@@ -498,11 +502,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   String _normalizePhilippinePhoneNumber(String value) {
-    final condensed = value.trim().replaceAll(RegExp(r'[\s-]'), '');
-    if (condensed.startsWith('+639')) {
-      return '0${condensed.substring(3)}';
-    }
-    return condensed;
+    return value.trim();
   }
 
   bool _meetsPasswordRequirements(String password) {

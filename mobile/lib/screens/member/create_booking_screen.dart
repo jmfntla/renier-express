@@ -669,11 +669,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           onChanged: (_) =>
                               _refreshSavedSelection(isSender: true),
                           keyboardType: TextInputType.phone,
-                          validator: _requiredText(
-                            'Sender contact is required',
-                          ),
+                          autovalidateMode:
+                              AutovalidateMode.onUserInteraction,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(11),
+                          ],
+                          validator: _validatePhone,
                           decoration: const InputDecoration(
-                            hintText: '+63 9XX XXX XXXX',
+                            hintText: '09XXXXXXXXX',
                             prefixIcon: Icon(
                               Icons.phone_outlined,
                               color: AppColors.teal,
@@ -769,11 +773,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             onChanged: (_) =>
                                 _refreshSavedSelection(isSender: false),
                             keyboardType: TextInputType.phone,
-                            validator: _requiredText(
-                              'Recipient contact is required',
-                            ),
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(11),
+                            ],
+                            validator: _validatePhone,
                             decoration: const InputDecoration(
-                              hintText: '+63 9XX XXX XXXX',
+                              hintText: '09XXXXXXXXX',
                               prefixIcon: Icon(
                                 Icons.phone_outlined,
                                 color: AppColors.primary,
@@ -1007,6 +1015,16 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       }
       return null;
     };
+  }
+
+  String? _validatePhone(String? value) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return 'Phone number is required';
+    if (v.length != 11) return 'Must be exactly 11 digits (e.g. 09171234567)';
+    if (!RegExp(r'^09\d{9}$').hasMatch(v)) {
+      return 'Must start with 09 and contain only numbers';
+    }
+    return null;
   }
 
   String? _validateCodAmount(String? value) {

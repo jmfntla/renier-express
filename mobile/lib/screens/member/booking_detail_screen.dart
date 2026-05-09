@@ -1075,17 +1075,14 @@ String _resolveHistoryLabel(
   BookingHistoryEntry entry,
   List<BookingHistoryEntry> history,
 ) {
-  if (entry.toStatus == 'batched') {
-    final phase = entry.fromStatus == 'picked_up' ? 'Delivery' : 'Pickup';
-    return 'Batched ($phase)';
-  }
-  if (entry.toStatus == 'assigned') {
+  if (entry.toStatus == 'batched' || entry.toStatus == 'assigned') {
     final sorted = [...history]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final idx = sorted.indexWhere((e) => e.id == entry.id);
     final hasPickedUp = idx > 0 &&
         sorted.sublist(0, idx).any((e) => e.toStatus == 'picked_up');
     final phase = hasPickedUp ? 'Delivery' : 'Pickup';
-    return 'Assigned ($phase)';
+    final label = entry.toStatus == 'batched' ? 'Batched' : 'Assigned';
+    return '$label ($phase)';
   }
   return formatStatusLabel(entry.toStatus);
 }
