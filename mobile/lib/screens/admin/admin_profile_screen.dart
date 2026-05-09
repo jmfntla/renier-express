@@ -63,7 +63,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
         setState(() => _currentCapacity = confirmed);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Daily capacity updated to $confirmed orders/day'),
+            content: Text('Daily capacity updated to $confirmed stops/day'),
           ),
         );
       }
@@ -87,8 +87,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
     final capacitySubtitle = _loadingCapacity
         ? 'Loading…'
         : _currentCapacity != null
-            ? '$_currentCapacity orders / day'
-            : '150 orders / day';
+            ? '$_currentCapacity stops / day'
+            : '150 stops / day';
 
     return Column(
       children: [
@@ -333,7 +333,7 @@ class _CapacityDialogState extends State<_CapacityDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Set the maximum number of orders accepted per day. This controls the capacity shown during booking and batch generation.',
+              'Set the maximum number of stops accepted per day. This controls the capacity shown during booking and batch generation.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -345,8 +345,8 @@ class _CapacityDialogState extends State<_CapacityDialog> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
-                labelText: 'Max orders / day',
-                suffixText: 'orders',
+                labelText: 'Max stops / day',
+                suffixText: 'stops',
               ),
               validator: (v) {
                 final n = int.tryParse(v ?? '');

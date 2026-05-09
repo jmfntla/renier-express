@@ -46,11 +46,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   late DateTime _deliveryDate;
   TimeWindowPreference? _timeWindowPreference = TimeWindowPreference.morning;
   bool _isSubmitting = false;
-  bool _isLoadingCapacity = false;
   bool _isIntraday = false;
   bool _paymentOnDelivery = false;
-  CapacitySummary? _capacity;
-  String? _capacityError;
 
   List<SavedAddress> _senderAddresses = [];
   List<SavedAddress> _recipientAddresses = [];
@@ -67,7 +64,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final today = philippineToday();
     _pickupDate = _isTestMode ? today : addPhilippineDays(today, 1);
     _deliveryDate = _isTestMode ? today : addPhilippineDays(today, 2);
-    _loadCapacity();
     _loadSavedAddresses();
     _prefillSenderFromSession();
   }
@@ -108,46 +104,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     super.dispose();
   }
 
-  Future<void> _loadCapacity() async {
-    if (_isIntraday) {
-      setState(() {
-        _capacity = null;
-        _capacityError = null;
-        _isLoadingCapacity = false;
-      });
-      return;
-    }
-
-    final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-
-    setState(() {
-      _isLoadingCapacity = true;
-      _capacityError = null;
-    });
-
-    try {
-      final result = await ref
-          .read(backendRepositoryProvider)
-          .capacity(token, _deliveryDate);
-      if (mounted) {
-        setState(() => _capacity = result);
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _capacityError = error.toString().replaceFirst('Exception: ', '');
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingCapacity = false);
-      }
-    }
-  }
-
   Future<void> _pickPickupDate() async {
     if (_isIntraday) {
       return;
@@ -171,7 +127,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _deliveryDate = _pickupDate.add(const Duration(days: 1));
       }
     });
-    await _loadCapacity();
+
   }
 
   Future<void> _pickDeliveryDate() async {
@@ -190,7 +146,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     }
 
     setState(() => _deliveryDate = picked);
-    await _loadCapacity();
+
   }
 
   Future<void> _selectAddress({required bool pickup}) async {
@@ -650,7 +606,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                                       : addPhilippineDays(now, 2);
                                 }
                               });
-                              await _loadCapacity();
+                          
                             },
                           ),
                         ),
@@ -940,36 +896,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        if (_isLoadingCapacity)
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 12),
-                            child: LinearProgressIndicator(minHeight: 4),
-                          )
-                        else if (_capacity != null)
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceAlt,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              'Capacity on ${formatPhilippineCalendarDate(_deliveryDate, 'MMM d')}: ${_capacity!.remainingCapacity}/${_capacity!.totalCapacity} remaining',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          )
-                        else if (_capacityError != null)
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryTint,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(_capacityError!),
-                          ),
                         TestKeys.semantics(
                           TestKeys.bookingTimeWindow,
                           DropdownButtonFormField<TimeWindowPreference?>(
@@ -1046,9 +972,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
                 ],
               ),
             ),

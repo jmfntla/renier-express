@@ -1818,7 +1818,7 @@ class _GeneratePreviewCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                '$totalCapacity orders / day',
+                '$totalCapacity stops / day',
                 style: Theme.of(
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
