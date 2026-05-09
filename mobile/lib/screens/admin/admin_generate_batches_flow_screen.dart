@@ -1535,7 +1535,10 @@ class _AdminGenerateBatchesFlowScreenState
                             onPressed: _reviewBatches.isNotEmpty
                                 ? () => unawaited(_openManageUnassignedSheet())
                                 : null,
-                            icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                            icon: const Icon(
+                              Icons.swap_horiz_rounded,
+                              size: 16,
+                            ),
                             label: const Text('Assign Manually'),
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
@@ -3474,18 +3477,18 @@ class _ManageUnassignedStopsSheetState
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Text(
               'Unassigned Stops (${pending.length})',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Text(
               'These stops were not clustered automatically. Assign each one to a batch.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
           ),
           const Divider(height: 1),
@@ -3508,23 +3511,32 @@ class _ManageUnassignedStopsSheetState
                       ],
                     ),
                   )
-                : ListView.separated(
+                : SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                    itemCount: pending.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final stop = pending[index];
-                      return _UnassignedStopRow(
-                        stop: stop,
-                        reviewBatches: widget.reviewBatches,
-                        selectedBatchId: _pickedBatchId[stop.id],
-                        isAssigning: _assigningIds.contains(stop.id),
-                        onBatchSelected: (batchId) => setState(
-                          () => _pickedBatchId[stop.id] = batchId,
-                        ),
-                        onAssign: () => _assign(stop),
-                      );
-                    },
+                    child: Column(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < pending.length;
+                          index++
+                        ) ...[
+                          _UnassignedStopCard(
+                            stop: pending[index],
+                            reviewBatches: widget.reviewBatches,
+                            selectedBatchId: _pickedBatchId[pending[index].id],
+                            isAssigning: _assigningIds.contains(
+                              pending[index].id,
+                            ),
+                            onBatchSelected: (batchId) => setState(
+                              () => _pickedBatchId[pending[index].id] = batchId,
+                            ),
+                            onAssign: () => _assign(pending[index]),
+                          ),
+                          if (index != pending.length - 1)
+                            const SizedBox(height: 10),
+                        ],
+                      ],
+                    ),
                   ),
           ),
           const Divider(height: 1),
@@ -3568,6 +3580,7 @@ class _ManageUnassignedStopsSheetState
   }
 }
 
+// ignore: unused_element
 class _UnassignedStopRow extends StatelessWidget {
   const _UnassignedStopRow({
     required this.stop,
@@ -3593,6 +3606,13 @@ class _UnassignedStopRow extends StatelessWidget {
     final address = isPickup
         ? (stop.pickupAddress ?? stop.address)
         : (stop.dropoffAddress ?? stop.address);
+    final displayCode =
+        (stop.referenceCode != null && stop.referenceCode!.trim().isNotEmpty)
+        ? stop.referenceCode!
+        : stop.id;
+    final displayAddress = address.trim().isNotEmpty
+        ? address
+        : 'Address unavailable';
 
     return SurfaceCard(
       child: Column(
@@ -3606,25 +3626,33 @@ class _UnassignedStopRow extends StatelessWidget {
                 foregroundColor: typeColor,
               ),
               const SizedBox(width: 8),
-              if (stop.referenceCode != null)
-                Expanded(
-                  child: Text(
-                    stop.referenceCode!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+              Expanded(
+                child: Text(
+                  displayCode,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            address,
+            displayAddress,
             style: Theme.of(context).textTheme.bodyMedium,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+          if (stop.contactName.trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              stop.contactName,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
@@ -3671,6 +3699,131 @@ class _UnassignedStopRow extends StatelessWidget {
   }
 }
 
+class _UnassignedStopCard extends StatelessWidget {
+  const _UnassignedStopCard({
+    required this.stop,
+    required this.reviewBatches,
+    required this.selectedBatchId,
+    required this.isAssigning,
+    required this.onBatchSelected,
+    required this.onAssign,
+  });
+
+  final BatchStopDetail stop;
+  final List<BatchSummary> reviewBatches;
+  final String? selectedBatchId;
+  final bool isAssigning;
+  final ValueChanged<String?> onBatchSelected;
+  final VoidCallback onAssign;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPickup = stop.type == 'pickup';
+    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeLabel = isPickup ? 'Pickup' : 'Delivery';
+    final address = isPickup
+        ? (stop.pickupAddress ?? stop.address)
+        : (stop.dropoffAddress ?? stop.address);
+    final displayCode =
+        (stop.referenceCode != null && stop.referenceCode!.trim().isNotEmpty)
+        ? stop.referenceCode!
+        : stop.id;
+    final displayAddress = address.trim().isNotEmpty
+        ? address
+        : 'Address unavailable';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              InfoPill(
+                label: typeLabel,
+                backgroundColor: typeColor.withValues(alpha: 0.12),
+                foregroundColor: typeColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  displayCode,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(displayAddress, style: Theme.of(context).textTheme.bodyMedium),
+          if (stop.contactName.trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              stop.contactName,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: selectedBatchId,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Assign to batch',
+              hintText: 'Select batch',
+            ),
+            items: reviewBatches.map((batch) {
+              return DropdownMenuItem<String>(
+                value: batch.id,
+                child: Text(
+                  '${batch.displayCode} - ${batch.stopCount} stops',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              );
+            }).toList(),
+            onChanged: onBatchSelected,
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              height: 38,
+              child: ElevatedButton(
+                onPressed: selectedBatchId != null && !isAssigning
+                    ? onAssign
+                    : null,
+                child: isAssigning
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Assign'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DrivingMotorcycle extends StatefulWidget {
   const _DrivingMotorcycle();
 
@@ -3693,9 +3846,10 @@ class _DrivingMotorcycleState extends State<_DrivingMotorcycle>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     )..repeat(reverse: true);
-    _bobAnimation = Tween<double>(begin: 0, end: -5).animate(
-      CurvedAnimation(parent: _bobController, curve: Curves.easeInOut),
-    );
+    _bobAnimation = Tween<double>(
+      begin: 0,
+      end: -5,
+    ).animate(CurvedAnimation(parent: _bobController, curve: Curves.easeInOut));
 
     _tiltController = AnimationController(
       vsync: this,

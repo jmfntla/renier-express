@@ -49,16 +49,12 @@ describe('BookingService', () => {
     service = moduleRef.get(BookingService);
   });
 
-  it('creates an order, stops, and history', async () => {
-    const member = store
-      .listProfiles()
-      .find((profile) => profile.role === 'member')!;
+  const bookingDto = () => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 2);
     const nextDay = new Date();
     nextDay.setDate(nextDay.getDate() + 3);
-
-    const result = await service.createBooking(member, {
+    return {
       pickupAddress: 'Pickup',
       pickupLat: 14.1,
       pickupLng: 121.1,
@@ -73,7 +69,15 @@ describe('BookingService', () => {
       itemPhotoPath: 'item-photos/order-1/sample.jpg',
       paymentOnDelivery: true,
       codAmount: 1500,
-    });
+    };
+  };
+
+  it('creates an order, stops, and history', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const result = await service.createBooking(member, bookingDto());
 
     expect(result.referenceCode).toContain('RE-');
     expect(result.itemPhotoPath).toBe('item-photos/order-1/sample.jpg');
@@ -87,5 +91,148 @@ describe('BookingService', () => {
     expect(store.listOrderHistory(result.id).at(-1)?.toStatus).toBe(
       'confirmed',
     );
+  });
+
+  it('cancels a batched order and removes its stops from the batch', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, bookingDto());
+
+    const batch = store.createBatch({
+      batchDate: order.preferredDeliveryDate.slice(0, 10),
+      assignedHub: 'bulacan',
+      isConfirmed: false,
+      isRouteOptimized: false,
+      stopCount: 2,
+    });
+
+    const orderStops = store
+      .listStops()
+      .filter((stop) => stop.orderId === order.id);
+    for (const stop of orderStops) {
+      store.saveStop({ ...stop, batchId: batch.id, routeSequenceIndex: 0 });
+    }
+
+    store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'batched' });
+
+    const cancelled = await service.cancelBooking(member, order.id);
+
+    expect(cancelled.currentStatus).toBe('cancelled');
+
+    const stopsAfter = store
+      .listStops()
+      .filter((stop) => stop.orderId === order.id);
+    for (const stop of stopsAfter) {
+      expect(stop.batchId).toBeUndefined();
+      expect(stop.routeSequenceIndex).toBeUndefined();
+    }
+
+    const batchAfter = store.getBatch(batch.id)!;
+    expect(batchAfter.stopCount).toBe(0);
+  });
+
+  it('cancels an assigned order and removes its stops from the batch', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, bookingDto());
+
+    const batch = store.createBatch({
+      batchDate: order.preferredDeliveryDate.slice(0, 10),
+      assignedHub: 'bulacan',
+      isConfirmed: true,
+      isRouteOptimized: true,
+      stopCount: 4,
+      assignedRiderId: 'some-rider',
+    });
+
+    const otherStop = store.createStop({
+      orderId: 'other-order-id',
+      type: 'delivery',
+      scheduledDate: order.preferredDeliveryDate.slice(0, 10),
+      address: 'Other Address',
+      latitude: 14.6,
+      longitude: 121.0,
+      contactName: 'Other',
+      contactNumber: '09170000011',
+      assignedHub: 'bulacan',
+      isCompleted: false,
+      batchId: batch.id,
+      routeSequenceIndex: 2,
+    });
+    const anotherStop = store.createStop({
+      orderId: 'other-order-id',
+      type: 'pickup',
+      scheduledDate: order.preferredDeliveryDate.slice(0, 10),
+      address: 'Other Pickup',
+      latitude: 14.6,
+      longitude: 121.1,
+      contactName: 'Other Sender',
+      contactNumber: '09170000012',
+      assignedHub: 'bulacan',
+      isCompleted: false,
+      batchId: batch.id,
+      routeSequenceIndex: 3,
+    });
+
+    const orderStops = store
+      .listStops()
+      .filter((stop) => stop.orderId === order.id);
+    for (const stop of orderStops) {
+      store.saveStop({ ...stop, batchId: batch.id, routeSequenceIndex: 0 });
+    }
+
+    store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'assigned' });
+
+    const cancelled = await service.cancelBooking(member, order.id);
+    expect(cancelled.currentStatus).toBe('cancelled');
+
+    const cancelledStops = store
+      .listStops()
+      .filter((stop) => stop.orderId === order.id);
+    for (const stop of cancelledStops) {
+      expect(stop.batchId).toBeUndefined();
+    }
+
+    expect(store.getStop(otherStop.id)!.batchId).toBe(batch.id);
+    expect(store.getStop(anotherStop.id)!.batchId).toBe(batch.id);
+
+    const batchAfter = store.getBatch(batch.id)!;
+    expect(batchAfter.stopCount).toBe(2);
+    expect(batchAfter.isRouteOptimized).toBe(false);
+  });
+
+  it('rejects cancellation after pickup', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, bookingDto());
+    store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'picked_up' });
+
+    await expect(service.cancelBooking(member, order.id)).rejects.toThrow(
+      'Booking can no longer be cancelled',
+    );
+  });
+
+  it('still cancels confirmed orders without batch side effects', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, bookingDto());
+
+    const cancelled = await service.cancelBooking(member, order.id);
+    expect(cancelled.currentStatus).toBe('cancelled');
+
+    const stops = store
+      .listStops()
+      .filter((stop) => stop.orderId === order.id);
+    for (const stop of stops) {
+      expect(stop.batchId).toBeUndefined();
+    }
   });
 });

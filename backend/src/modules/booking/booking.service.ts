@@ -420,8 +420,38 @@ export class BookingService {
       throw new NotFoundException('Booking not found');
     }
 
-    if (!['order_placed', 'confirmed'].includes(order.currentStatus)) {
+    const cancellableStatuses = ['order_placed', 'confirmed', 'batched', 'assigned'];
+    if (!cancellableStatuses.includes(order.currentStatus)) {
       throw new BadRequestException('Booking can no longer be cancelled');
+    }
+
+    // Remove stops from their batch before cancelling
+    if (['batched', 'assigned'].includes(order.currentStatus)) {
+      const orderStops = await this.stops.listForOrder(order.id);
+      const affectedBatchIds = new Set<string>();
+
+      for (const stop of orderStops) {
+        if (stop.batchId) {
+          affectedBatchIds.add(stop.batchId);
+          await this.stops.update(stop.id, {
+            batchId: null,
+            routeSequenceIndex: null,
+          });
+        }
+      }
+
+      // Recalculate stop count for each affected batch
+      for (const batchId of affectedBatchIds) {
+        const batch = await this.batches.getById(batchId);
+        if (!batch) continue;
+        const remainingStops = (await this.stops.list()).filter(
+          (s) => s.batchId === batchId,
+        );
+        await this.batches.update(batchId, {
+          stopCount: remainingStops.length,
+          isRouteOptimized: false,
+        });
+      }
     }
 
     const updated = await this.orders.update(order.id, {

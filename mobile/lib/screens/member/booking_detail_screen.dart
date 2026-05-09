@@ -412,7 +412,8 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   }
 
   bool _canCancel(String status) {
-    return status == 'order_placed' || status == 'confirmed';
+    return const {'order_placed', 'confirmed', 'batched', 'assigned'}
+        .contains(status);
   }
 
   bool _canViewTracking() {
