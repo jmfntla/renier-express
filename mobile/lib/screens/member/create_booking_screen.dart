@@ -12,6 +12,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/places_service.dart';
 import '../../services/saved_address_storage.dart';
+import '../../utils/coverage_zone.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import 'address_picker_screen.dart';
@@ -49,7 +50,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   TimeWindowPreference? _timeWindowPreference = TimeWindowPreference.morning;
   bool _isSubmitting = false;
   bool _isIntraday = false;
+  bool _isIntradayUnavailable = false;
   bool _paymentOnDelivery = false;
+  String? _pickupCoverageError;
+  String? _dropoffCoverageError;
 
   List<SavedAddress> _senderAddresses = [];
   List<SavedAddress> _recipientAddresses = [];
@@ -59,6 +63,14 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   bool get _isTestMode => RuntimeEnv.env == 'test';
 
   String? get _userId => ref.read(sessionProvider)?.id;
+
+  DateTime get _earliestPickupDate {
+    final today = philippineToday();
+    if (_isIntradayUnavailable) {
+      return addPhilippineDays(today, 1);
+    }
+    return _isTestMode ? today : addPhilippineDays(today, 1);
+  }
 
   @override
   void initState() {
@@ -120,9 +132,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _pickupDate,
-      firstDate: _isTestMode
-          ? philippineToday()
-          : addPhilippineDays(philippineToday(), 1),
+      firstDate: _earliestPickupDate,
       lastDate: addPhilippineDays(philippineToday(), 90),
     );
     if (picked == null) {
@@ -182,12 +192,29 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _pickupLat = selection.latitude;
         _pickupLng = selection.longitude;
         _selectedSenderAddress = _findMatchingSavedAddress(isSender: true);
+        _pickupCoverageError = _coverageErrorFor(
+          selection.address,
+          selection.latitude,
+          selection.longitude,
+        );
       } else {
         _dropoffLat = selection.latitude;
         _dropoffLng = selection.longitude;
         _selectedRecipientAddress = _findMatchingSavedAddress(isSender: false);
+        _dropoffCoverageError = _coverageErrorFor(
+          selection.address,
+          selection.latitude,
+          selection.longitude,
+        );
       }
     });
+
+    final coverageError = pickup ? _pickupCoverageError : _dropoffCoverageError;
+    if (coverageError != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(coverageError)));
+    }
   }
 
   void _applySavedAddress(SavedAddress address, {required bool isSender}) {
@@ -199,6 +226,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _pickupLat = address.lat;
         _pickupLng = address.lng;
         _selectedSenderAddress = address;
+        _pickupCoverageError = _coverageErrorFor(
+          address.address,
+          address.lat,
+          address.lng,
+        );
       } else {
         _recipientNameController.text = address.personName;
         _recipientContactController.text = address.contactNumber;
@@ -206,6 +238,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _dropoffLat = address.lat;
         _dropoffLng = address.lng;
         _selectedRecipientAddress = address;
+        _dropoffCoverageError = _coverageErrorFor(
+          address.address,
+          address.lat,
+          address.lng,
+        );
         if (address.remarks != null && address.remarks!.isNotEmpty) {
           _remarksController.text = address.remarks!;
         }
@@ -502,15 +539,22 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       );
 
       if (_isIntraday) {
-        await ref
+        final booking = await ref
             .read(backendRepositoryProvider)
             .createIntradayBooking(token, input);
         if (!mounted) {
           return;
         }
+
+        final todayKey = philippineDateKey(philippineToday());
+        final wasScheduledForToday = booking.pickupDate == todayKey;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Same-day pickup request sent to a nearby rider.'),
+          SnackBar(
+            content: Text(
+              wasScheduledForToday
+                  ? 'Same-day pickup request sent to a nearby rider.'
+                  : 'No nearby rider was available. Your booking was scheduled for tomorrow.',
+            ),
           ),
         );
       } else {
@@ -542,10 +586,19 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       if (!mounted) {
         return;
       }
+      final message = error.toString().replaceFirst('Exception: ', '');
+      if (_isIntraday &&
+          message.contains('No nearby rider is available for same-day pickup')) {
+        final tomorrow = addPhilippineDays(philippineToday(), 1);
+        setState(() {
+          _isIntraday = false;
+          _isIntradayUnavailable = true;
+          _pickupDate = tomorrow;
+          _deliveryDate = addPhilippineDays(tomorrow, 1);
+        });
+      }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
+        SnackBar(content: Text(message)),
       );
       setState(() => _isSubmitting = false);
     }
@@ -593,6 +646,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               ?.copyWith(color: AppColors.textTertiary),
                         ),
                         const SizedBox(height: 14),
+                        // Saved sender address button — always visible
                         TestKeys.semantics(
                           TestKeys.bookingIntradayToggle,
                           SwitchListTile(
@@ -605,11 +659,13 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             ),
                             title: const Text('Request same-day pickup'),
                             subtitle: Text(
-                              _isIntraday
+                              _isIntradayUnavailable
+                                  ? 'Same-day pickup is currently unavailable for this booking.'
+                                  : _isIntraday
                                   ? 'A nearby rider must accept within 10 minutes.'
                                   : 'Standard bookings start tomorrow.',
                             ),
-                            onChanged: (value) async {
+                            onChanged: _isIntradayUnavailable ? null : (value) async {
                               final now = philippineToday();
                               setState(() {
                                 _isIntraday = value;
@@ -617,21 +673,17 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                                   _pickupDate = now;
                                   _deliveryDate = now;
                                 } else {
-                                  _pickupDate = _isTestMode
-                                      ? now
-                                      : addPhilippineDays(now, 1);
-                                  _deliveryDate = _isTestMode
-                                      ? now
-                                      : addPhilippineDays(now, 2);
+                                  _pickupDate = _earliestPickupDate;
+                                  _deliveryDate = addPhilippineDays(
+                                    _pickupDate,
+                                    1,
+                                  );
                                 }
                               });
-                          
                             },
                           ),
                         ),
                         const SizedBox(height: 14),
-
-                        // Saved sender address button — always visible
                         _SavedAddressChip(
                           selected: _selectedSenderAddress,
                           savedCount: _senderAddresses.length,
@@ -696,8 +748,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           icon: Icons.location_on_outlined,
                           hintText: 'Select pickup address',
                           onTap: () => _selectAddress(pickup: true),
-                          validator: _requiredText(
-                            'Pickup address is required',
+                          errorText: _pickupCoverageError,
+                          validator: (value) => _validateCoverageAddress(
+                            value: value,
+                            latitude: _pickupLat,
+                            longitude: _pickupLng,
+                            requiredMessage: 'Pickup address is required',
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -801,8 +857,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           icon: Icons.location_on_outlined,
                           hintText: 'Select delivery address',
                           onTap: () => _selectAddress(pickup: false),
-                          validator: _requiredText(
-                            'Delivery address is required',
+                          errorText: _dropoffCoverageError,
+                          validator: (value) => _validateCoverageAddress(
+                            value: value,
+                            latitude: _dropoffLat,
+                            longitude: _dropoffLng,
+                            requiredMessage: 'Delivery address is required',
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -992,7 +1052,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                                   ? 'Submitting...'
                                   : _isIntraday
                                   ? 'Request Same-Day Pickup'
-                                  : 'Continue',
+                                  : 'Create Booking',
                             ),
                           ),
                         ),
@@ -1015,6 +1075,30 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       }
       return null;
     };
+  }
+
+  String? _validateCoverageAddress({
+    required String? value,
+    required double latitude,
+    required double longitude,
+    required String requiredMessage,
+  }) {
+    final address = value?.trim() ?? '';
+    if (address.isEmpty) {
+      return requiredMessage;
+    }
+    return _coverageErrorFor(address, latitude, longitude);
+  }
+
+  String? _coverageErrorFor(String? address, double latitude, double longitude) {
+    final normalized = address?.trim() ?? '';
+    if (normalized.isEmpty) {
+      return null;
+    }
+    if (isWithinRenierExpressCoverage(latitude, longitude)) {
+      return null;
+    }
+    return renierExpressCoverageMessage;
   }
 
   String? _validatePhone(String? value) {
@@ -1405,6 +1489,7 @@ class _AddressField extends StatelessWidget {
     required this.onTap,
     required this.validator,
     this.hintText,
+    this.errorText,
   });
 
   final Key fieldKey;
@@ -1413,6 +1498,7 @@ class _AddressField extends StatelessWidget {
   final VoidCallback onTap;
   final String? hintText;
   final String? Function(String?) validator;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -1422,12 +1508,14 @@ class _AddressField extends StatelessWidget {
         key: fieldKey,
         controller: controller,
         validator: validator,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         readOnly: true,
         minLines: 1,
         maxLines: 2,
         onTap: onTap,
         decoration: InputDecoration(
           hintText: hintText,
+          errorText: errorText,
           prefixIcon: Icon(icon, color: AppColors.primary),
           suffixIcon: IconButton(
             tooltip: 'Pick address',

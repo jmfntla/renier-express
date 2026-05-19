@@ -61,6 +61,11 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
   }
 
   void _openPlaceholder(String label) {
+    if (label == 'Terms of Service') {
+      context.push('/terms-of-service');
+      return;
+    }
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$label is not wired yet in the member flow.')),
     );

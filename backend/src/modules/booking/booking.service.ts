@@ -6,6 +6,10 @@ import {
 import { getCurrentTestRunId } from '../../common/request-context';
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
+import {
+  isWithinRenierExpressCoverage,
+  RENIER_EXPRESS_COVERAGE_MESSAGE,
+} from '../../common/utils/coverage-zone';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
@@ -94,6 +98,20 @@ export class BookingService {
     }
   }
 
+  private validateCoverageArea(
+    pickupLat: number,
+    pickupLng: number,
+    dropoffLat: number,
+    dropoffLng: number,
+  ): void {
+    if (
+      !isWithinRenierExpressCoverage(pickupLat, pickupLng) ||
+      !isWithinRenierExpressCoverage(dropoffLat, dropoffLng)
+    ) {
+      throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
+    }
+  }
+
   private async generateReferenceCode(date: Date): Promise<string> {
     const dateToken = philippineDateKey(date).replace(/-/g, '');
     const count = await this.orders.countCreatedOnDate(date);
@@ -174,19 +192,35 @@ export class BookingService {
       throw new NotFoundException('Booking not found');
     }
 
+    const stops = await this.stops.listForOrder(order.id);
     const pod = await this.pods.getForOrder(order.id);
     const pickupProof = await this.pickupProofs.getForOrder(order.id);
     if (user.role === 'rider') {
       const rider = await this.riderProfiles.getByProfileId(user.id);
-      const canViewProof =
-        !!rider &&
-        (pod?.riderId === rider.id || pickupProof?.riderId === rider.id);
-      if (!canViewProof) {
+      if (!rider) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      const assignedBatchIds = [
+        ...new Set(
+          stops
+            .map((stop) => stop.batchId)
+            .filter((id): id is string => !!id),
+        ),
+      ];
+      const assignedBatches = await Promise.all(
+        assignedBatchIds.map((batchId) => this.batches.getById(batchId)),
+      );
+      const isAssignedRider = assignedBatches.some(
+        (batch) => batch?.assignedRiderId === rider.id,
+      );
+      const hasSubmittedProof =
+        pod?.riderId === rider.id || pickupProof?.riderId === rider.id;
+      if (!isAssignedRider && !hasSubmittedProof) {
         throw new NotFoundException('Booking not found');
       }
     }
 
-    const stops = await this.stops.listForOrder(order.id);
     const pickupStop = stops.find((stop) => stop.type === 'pickup');
     const deliveryStop = stops.find((stop) => stop.type === 'delivery');
     const orderedBy = await this.profiles.getById(order.senderId);
@@ -236,6 +270,12 @@ export class BookingService {
     this.validateBookingDates(
       dto.preferredPickupDate,
       dto.preferredDeliveryDate,
+    );
+    this.validateCoverageArea(
+      dto.pickupLat,
+      dto.pickupLng,
+      dto.dropoffLat,
+      dto.dropoffLng,
     );
 
     const dailyCapacityLimit = this.store.getSystemConfig<number>(
@@ -351,6 +391,12 @@ export class BookingService {
 
   async createAdminBooking(admin: Profile, dto: CreateBookingDto) {
     // Admins can book for any date including today; capacity cap still applies
+    this.validateCoverageArea(
+      dto.pickupLat,
+      dto.pickupLng,
+      dto.dropoffLat,
+      dto.dropoffLng,
+    );
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
     const dailyCapacityLimit = this.store.getSystemConfig<number>(
       'daily_capacity_limit',

@@ -251,18 +251,13 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                     ),
                     const SizedBox(height: 12),
                     if (recentBookings.isEmpty)
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 340),
-                          child: TestKeys.semantics(
-                            TestKeys.memberHomeEmptyRecent,
-                            const EmptyStateCard(
-                              key: TestKeys.memberHomeEmptyRecent,
-                              icon: Icons.history_rounded,
-                              title: 'No recent orders',
-                              message: 'Delivered bookings will show up here.',
-                            ),
-                          ),
+                      TestKeys.semantics(
+                        TestKeys.memberHomeEmptyRecent,
+                        const EmptyStateCard(
+                          key: TestKeys.memberHomeEmptyRecent,
+                          icon: Icons.history_rounded,
+                          title: 'No recent orders',
+                          message: 'Delivered bookings will show up here.',
                         ),
                       )
                     else
@@ -374,8 +369,21 @@ class _MemberOrderCard extends StatelessWidget {
         key: TestKeys.memberHomeOrderItem(booking.id),
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        child: SurfaceCard(
+        child: Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+            boxShadow: const [
+              BoxShadow(
+                color: AppColors.shadow,
+                blurRadius: 10,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
           child: Row(
             children: [
               Expanded(

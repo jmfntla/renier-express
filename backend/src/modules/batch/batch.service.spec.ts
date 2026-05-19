@@ -179,6 +179,72 @@ describe('BatchService', () => {
     ]);
   });
 
+  it('confirms regular draft batches by advancing confirmed orders to assigned', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const riderUser = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const riderProfile = store.getRiderByProfileId(riderUser.id)!;
+
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-1003',
+      senderId: member.id,
+      recipientName: 'Cara',
+      recipientContact: '09170000016',
+      pickupAddress: 'Origin',
+      pickupLatitude: 14.51,
+      pickupLongitude: 121.01,
+      dropoffAddress: 'Destination',
+      dropoffLatitude: 14.62,
+      dropoffLongitude: 121.12,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Regular booking',
+      assignedHub: 'makati',
+      currentStatus: 'confirmed',
+      failedAttemptCount: 0,
+    });
+
+    const batch = store.createBatch({
+      batchDate: '2026-04-25',
+      assignedHub: 'makati',
+      clusterLabel: 3,
+      isManuallyCreated: false,
+      isConfirmed: false,
+      isRouteOptimized: false,
+      stopCount: 1,
+    });
+
+    store.createStop({
+      orderId: order.id,
+      type: 'delivery',
+      scheduledDate: order.preferredDeliveryDate,
+      address: order.dropoffAddress,
+      latitude: order.dropoffLatitude,
+      longitude: order.dropoffLongitude,
+      contactName: order.recipientName,
+      contactNumber: order.recipientContact,
+      batchId: batch.id,
+      assignedHub: order.assignedHub,
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    await service.update(batch.id, {
+      assignedRiderId: riderProfile.id,
+      isConfirmed: true,
+    });
+
+    const history = store.listOrderHistory(order.id);
+    expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');
+    expect(history.slice(-2).map((entry) => entry.toStatus)).toEqual([
+      'batched',
+      'assigned',
+    ]);
+  });
+
   it('splits a draft batch into a new manual batch', async () => {
     const member = store
       .listProfiles()

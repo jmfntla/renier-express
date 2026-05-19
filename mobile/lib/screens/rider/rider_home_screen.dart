@@ -512,7 +512,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                           final alert = _activeInsertionAlert(
                             notificationSnapshot.data ?? const [],
                           );
-                          if (alert == null || activeBatch == null) {
+                          if (alert == null) {
                             return const SizedBox.shrink();
                           }
 
@@ -522,11 +522,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                               alert: alert,
                               isBusy: _isHandlingInsertion,
                               onAccept: () => _acceptInsertion(
-                                batchId: activeBatch.batchId,
+                                batchId: alert.batchId,
                                 orderId: alert.orderId,
                               ),
                               onDecline: () => _declineInsertion(
-                                batchId: activeBatch.batchId,
+                                batchId: alert.batchId,
                                 orderId: alert.orderId,
                               ),
                             ),
@@ -612,7 +612,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       }
 
       final orderId = data['orderId'] as String?;
-      if (orderId == null || orderId.isEmpty) {
+      final batchId = data['batchId'] as String?;
+      if (orderId == null ||
+          orderId.isEmpty ||
+          batchId == null ||
+          batchId.isEmpty) {
         continue;
       }
 
@@ -623,6 +627,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
 
       return _IntradayAlert(
         orderId: orderId,
+        batchId: batchId,
         pickupAddress: data['pickupAddress'] as String? ?? 'New pickup',
         distanceKm: (data['distanceKm'] as num?)?.toDouble(),
         expiresAt: expiresAt,
@@ -635,12 +640,14 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
 class _IntradayAlert {
   const _IntradayAlert({
     required this.orderId,
+    required this.batchId,
     required this.pickupAddress,
     this.distanceKm,
     this.expiresAt,
   });
 
   final String orderId;
+  final String batchId;
   final String pickupAddress;
   final double? distanceKm;
   final DateTime? expiresAt;

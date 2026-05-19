@@ -1634,11 +1634,8 @@ export class BatchService {
       const stops = allStops.filter((stop) => stop.batchId === batch.id);
       for (const stop of stops) {
         const order = await this.orders.getById(stop.orderId);
-        if (
-          order &&
-          ['batched', 'arrived_at_hub'].includes(order.currentStatus)
-        ) {
-          if (order.currentStatus === 'arrived_at_hub') {
+        if (order && ['confirmed', 'batched', 'arrived_at_hub'].includes(order.currentStatus)) {
+          if (['confirmed', 'arrived_at_hub'].includes(order.currentStatus)) {
             await this.transitionOrder(order.id, 'batched');
           }
           await this.transitionOrder(order.id, 'assigned');

@@ -15,6 +15,7 @@ import {
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { BookingService } from './booking.service';
+import { RENIER_EXPRESS_COVERAGE_MESSAGE } from '../../common/utils/coverage-zone';
 import { UploadService } from '../upload/upload.service';
 
 describe('BookingService', () => {
@@ -93,6 +94,21 @@ describe('BookingService', () => {
     expect(store.listOrderHistory(result.id).at(-1)?.toStatus).toBe(
       'confirmed',
     );
+  });
+
+  it('rejects bookings outside the Renier Express coverage area', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    await expect(
+      service.createBooking(member, {
+        ...bookingDto(),
+        dropoffAddress: 'Baguio City',
+        dropoffLat: 16.4023,
+        dropoffLng: 120.596,
+      }),
+    ).rejects.toThrow(RENIER_EXPRESS_COVERAGE_MESSAGE);
   });
 
   it('cancels a batched order and removes its stops from the batch', async () => {
@@ -264,6 +280,40 @@ describe('BookingService', () => {
     await expect(service.getBooking(rider, order.id)).resolves.toMatchObject({
       id: order.id,
       pickupProof: expect.objectContaining({ riderId: riderProfile.id }),
+    });
+  });
+
+  it('allows the assigned rider to view an active booking before proof exists', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const riderProfile = store.listRiderProfiles()[0];
+    const rider = store.getProfile(riderProfile.profileId)!;
+    const order = await service.createBooking(member, bookingDto());
+    const batch = store.createBatch({
+      batchDate: order.preferredPickupDate.slice(0, 10),
+      assignedHub: order.assignedHub,
+      assignedRiderId: riderProfile.id,
+      clusterLabel: 0,
+      isManuallyCreated: false,
+      isConfirmed: true,
+      isRouteOptimized: true,
+      stopCount: 2,
+    });
+
+    const orderStops = store
+      .listStops()
+      .filter((stop) => stop.orderId === order.id);
+    for (const [index, stop] of orderStops.entries()) {
+      store.saveStop({
+        ...stop,
+        batchId: batch.id,
+        routeSequenceIndex: index,
+      });
+    }
+
+    await expect(service.getBooking(rider, order.id)).resolves.toMatchObject({
+      id: order.id,
     });
   });
 

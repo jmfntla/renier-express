@@ -1432,10 +1432,6 @@ class CreateBookingInput {
       'paymentOnDelivery': paymentOnDelivery,
       if (codAmount != null) 'codAmount': codAmount,
       if (deliveryFeeAmount != null) 'deliveryFeeAmount': deliveryFeeAmount,
-      if (timeWindowPreference != null)
-        'timeWindowPreference': timeWindowPreferenceToJson(
-          timeWindowPreference,
-        ),
     };
   }
 }

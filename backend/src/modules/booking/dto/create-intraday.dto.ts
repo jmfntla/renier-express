@@ -38,11 +38,6 @@ export class CreateIntradayDto {
   @IsString()
   itemDescription!: string;
 
-  @ApiPropertyOptional({ example: 'afternoon' })
-  @IsOptional()
-  @IsString()
-  timeWindowPreference?: string;
-
   @ApiPropertyOptional({
     example: true,
     description:
