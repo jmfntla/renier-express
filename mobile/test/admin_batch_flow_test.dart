@@ -60,9 +60,8 @@ class _AdminFlowStubRepository extends BackendRepository {
     List<String>? availableRiderIds,
     required DateTime date,
     List<({double lat, double lng, String stopId})>? excludedAssignments,
-    int? maxBatches,
+    int? maxStopsPerBatch,
     int? minStopsPerBatch,
-    int? targetBatchesPerHub,
   }) async {
     return generationResult;
   }

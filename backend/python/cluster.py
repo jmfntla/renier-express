@@ -79,6 +79,62 @@ def _merge_to_target(clusters_by_idx, stops, target_count):
     return clusters
 
 
+def _split_cluster(cluster_idxs, stops):
+    """
+    Split one cluster into two by finding the pair of stops with the greatest
+    distance and using each as a seed, then assigning every stop to the
+    nearest seed.  Returns a list of one or two sub-clusters.
+    """
+    if len(cluster_idxs) < 2:
+        return [cluster_idxs]
+
+    max_dist = -1.0
+    seed_a, seed_b = cluster_idxs[0], cluster_idxs[1]
+    for i in range(len(cluster_idxs)):
+        for j in range(i + 1, len(cluster_idxs)):
+            d = haversine_km(
+                stops[cluster_idxs[i]]["latitude"], stops[cluster_idxs[i]]["longitude"],
+                stops[cluster_idxs[j]]["latitude"], stops[cluster_idxs[j]]["longitude"],
+            )
+            if d > max_dist:
+                max_dist = d
+                seed_a, seed_b = cluster_idxs[i], cluster_idxs[j]
+
+    grp_a, grp_b = [], []
+    for idx in cluster_idxs:
+        da = haversine_km(
+            stops[idx]["latitude"], stops[idx]["longitude"],
+            stops[seed_a]["latitude"], stops[seed_a]["longitude"],
+        )
+        db = haversine_km(
+            stops[idx]["latitude"], stops[idx]["longitude"],
+            stops[seed_b]["latitude"], stops[seed_b]["longitude"],
+        )
+        (grp_a if da <= db else grp_b).append(idx)
+
+    return [grp_a, grp_b] if grp_a and grp_b else [cluster_idxs]
+
+
+def _split_to_target(clusters_by_idx, stops, target_count):
+    """
+    Repeatedly split the largest cluster in two until len(clusters) == target_count
+    or no cluster can be split further.
+    """
+    clusters = [list(c) for c in clusters_by_idx]
+
+    while len(clusters) < target_count:
+        largest_idx = max(range(len(clusters)), key=lambda i: len(clusters[i]))
+        if len(clusters[largest_idx]) < 2:
+            break
+        parts = _split_cluster(clusters[largest_idx], stops)
+        if len(parts) == 1:
+            break
+        clusters[largest_idx] = parts[0]
+        clusters.extend(parts[1:])
+
+    return clusters
+
+
 def _assign_to_nearest_centroid(idxs, clusters_by_idx, stops, excluded_centroids=None):
     """
     Assign each index in *idxs* to the cluster whose centroid is closest.
@@ -213,14 +269,16 @@ def cluster_stops(input_data):
             sized_clusters = [overflow_idxs]
 
     # ------------------------------------------------------------------ #
-    # Step 5: If a target batch count is provided, merge down toward it   #
-    # using geographic proximity (smallest cluster into nearest centroid). #
-    # This is the core economic intelligence: the admin (or the system)    #
-    # can say "I have N riders today, give me N batches" and the algo      #
-    # consolidates without breaking geographic cohesion.                   #
+    # Step 5: Converge toward target_batches in both directions.          #
+    # Merge down when there are too many clusters; split up when there    #
+    # are too few (the common case when stops are spread across the full  #
+    # coverage area and DBSCAN collapses everything into one blob).       #
     # ------------------------------------------------------------------ #
-    if target_batches > 0 and len(sized_clusters) > target_batches:
-        sized_clusters = _merge_to_target(sized_clusters, stops, target_batches)
+    if target_batches > 0:
+        if len(sized_clusters) > target_batches:
+            sized_clusters = _merge_to_target(sized_clusters, stops, target_batches)
+        elif len(sized_clusters) < target_batches:
+            sized_clusters = _split_to_target(sized_clusters, stops, target_batches)
 
     # ------------------------------------------------------------------ #
     # Step 6: Build output                                                #

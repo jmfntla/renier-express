@@ -26,6 +26,7 @@
     "sandbox:start": "node --env-file=.env -r ts-node/register scripts/sandbox.ts start",
     "sandbox:advance": "node --env-file=.env -r ts-node/register scripts/sandbox.ts advance",
     "sandbox:seed": "node --env-file=.env -r ts-node/register scripts/sandbox.ts seed",
+    "sandbox:purge": "node --env-file=.env -r ts-node/register scripts/sandbox.ts purge",
     "sandbox:end": "node --env-file=.env -r ts-node/register scripts/sandbox.ts end"
   },
   "dependencies": {

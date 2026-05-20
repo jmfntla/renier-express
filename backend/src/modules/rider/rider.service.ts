@@ -40,7 +40,7 @@ export class RiderService {
       .map((rider) => {
         const profile = profileById.get(rider.profileId);
         const assignedBatches = batches.filter(
-          (batch) => batch.assignedRiderId === rider.id,
+          (batch) => batch.assignedRiderId === rider.id && batch.isConfirmed,
         );
 
         const currentBatch = assignedBatches.find((batch) => {

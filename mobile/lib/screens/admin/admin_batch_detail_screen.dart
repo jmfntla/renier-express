@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../config/maps_config.dart';
 import '../../config/design_tokens.dart';
@@ -932,6 +933,7 @@ class _AdminBatchDetailScreenState
                         index: entry.key + 1,
                         editable: false,
                         onRemove: null,
+                        onTap: () => context.push('/admin/bookings/${entry.value.orderId}'),
                       ),
                     ),
                   )
@@ -1411,6 +1413,7 @@ class _StopCard extends StatelessWidget {
     this.dragIndex,
     this.onRemove,
     this.onMove,
+    this.onTap,
   });
 
   final BatchStopDetail stop;
@@ -1420,6 +1423,7 @@ class _StopCard extends StatelessWidget {
   final int? dragIndex;
   final VoidCallback? onRemove;
   final VoidCallback? onMove;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1436,7 +1440,9 @@ class _StopCard extends StatelessWidget {
     final destination = stop.dropoffAddress ?? stop.address;
     final source = stop.pickupAddress ?? stop.address;
 
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(16),
@@ -1621,6 +1627,7 @@ class _StopCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

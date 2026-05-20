@@ -3,6 +3,12 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { runWithRequestContext } from './../src/common/request-context';
+import {
+  addDaysToDateKey,
+  philippineDateKey,
+} from './../src/common/utils/philippine-time';
+import { AppStore } from './../src/store/app.store';
 
 /**
  * End-to-end integration tests.
@@ -13,6 +19,7 @@ import { AppModule } from './../src/app.module';
  */
 describe('Renier Express E2E', () => {
   let app: INestApplication<App>;
+  let store: AppStore;
 
   // Tokens and IDs populated during the auth flows and reused below.
   let memberToken: string;
@@ -28,7 +35,18 @@ describe('Renier Express E2E', () => {
       imports: [AppModule],
     }).compile();
 
+    store = moduleFixture.get(AppStore);
     app = moduleFixture.createNestApplication();
+    app.use((request: any, _response: any, next: () => void) => {
+      const raw = request.headers['x-test-run-id'];
+      const testRunId = Array.isArray(raw) ? raw[0] : raw;
+      runWithRequestContext(
+        {
+          testRunId: testRunId?.trim() || undefined,
+        },
+        next,
+      );
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -289,8 +307,8 @@ describe('Renier Express E2E', () => {
   // ─── Member — Booking ──────────────────────────────────────────────────────
 
   describe('Member — bookings', () => {
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-    const dayAfter = new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0];
+    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
+    const dayAfter = addDaysToDateKey(philippineDateKey(), 2);
 
     it('requires auth', async () => {
       await request(app.getHttpServer()).get('/bookings').expect(401);
@@ -364,7 +382,7 @@ describe('Renier Express E2E', () => {
   // ─── Admin — Batch Generation ───────────────────────────────────────────────
 
   describe('Admin — batch generation', () => {
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
 
     it('requires admin auth', async () => {
       await request(app.getHttpServer())
@@ -376,7 +394,7 @@ describe('Renier Express E2E', () => {
 
     it('generates batches for a given date', async () => {
       // Create a booking first so there is something to batch
-      const dayAfter = new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0];
+      const dayAfter = addDaysToDateKey(philippineDateKey(), 2);
       await request(app.getHttpServer())
         .post('/bookings')
         .set('Authorization', `Bearer ${memberToken}`)
@@ -406,6 +424,152 @@ describe('Renier Express E2E', () => {
         expect(res.body.batches[0].stopCount).toBeGreaterThan(0);
       }
     }, 30_000);
+
+    it('uses the full available rider fleet for 100+ random same-day stops across coverage areas', async () => {
+      const testRunId = `e2e-full-fleet-${Date.now()}`;
+      const today = philippineDateKey();
+      const now = new Date().toISOString();
+      const memberHeaders = {
+        Authorization: `Bearer ${memberToken}`,
+        'x-test-run-id': testRunId,
+      };
+      const adminHeaders = {
+        Authorization: `Bearer ${adminToken}`,
+        'x-test-run-id': testRunId,
+      };
+
+      const createExtraRider = (
+        email: string,
+        fullName: string,
+        coverageZone: string[],
+      ) => {
+        const existingProfile = store.getProfileByEmail(email);
+        if (existingProfile) {
+          const existingRider = store.getRiderByProfileId(existingProfile.id);
+          if (existingRider) {
+            existingRider.isAvailable = true;
+            return existingRider;
+          }
+        }
+
+        const profile = store.createProfile({
+          fullName,
+          role: 'rider',
+          email,
+          password: 'rider123',
+          contactNumber: '09179999999',
+          registrationStatus: 'approved',
+          isActive: true,
+        });
+        const riderProfile = {
+          id: `e2e-${email}`,
+          profileId: profile.id,
+          coverageZone,
+          isAvailable: true,
+          vehiclePlate: 'E2E-0001',
+          createdAt: now,
+          updatedAt: now,
+        };
+        (store as any).riderProfiles.push(riderProfile);
+        return riderProfile;
+      };
+
+      const riderProfiles = [
+        createExtraRider('rider.north-luzon@renierexpress.local', 'North Luzon Rider', [
+          'Bulacan',
+          'Pampanga',
+          'Malolos',
+          'Meycauayan',
+        ]),
+        store.getRiderByProfileId(
+          store.getProfileByEmail('rider.north@renierexpress.local')!.id,
+        )!,
+        store.getRiderByProfileId(
+          store.getProfileByEmail('rider@renierexpress.local')!.id,
+        )!,
+        createExtraRider('rider.makati@renierexpress.local', 'Makati BGC Rider', [
+          'Makati',
+          'BGC',
+          'Taguig',
+          'Pasay',
+        ]),
+        store.getRiderByProfileId(
+          store.getProfileByEmail('rider.south@renierexpress.local')!.id,
+        )!,
+        createExtraRider('rider.cavite@renierexpress.local', 'Cavite Rider', [
+          'Cavite',
+          'Imus',
+          'Bacoor',
+          'Dasmarinas',
+        ]),
+      ];
+      riderProfiles.forEach((rider) => {
+        rider.isAvailable = true;
+      });
+
+      const coveragePoints = [
+        { label: 'Bulacan', lat: 14.847, lng: 120.811 },
+        { label: 'North Metro', lat: 14.704, lng: 121.012 },
+        { label: 'Central East', lat: 14.604, lng: 121.031 },
+        { label: 'Makati BGC', lat: 14.555, lng: 121.045 },
+        { label: 'South Laguna', lat: 14.42, lng: 121.03 },
+        { label: 'Cavite', lat: 14.41, lng: 120.94 },
+      ];
+
+      for (let index = 0; index < 60; index += 1) {
+        const point = coveragePoints[index % coveragePoints.length];
+        const ring = Math.floor(index / coveragePoints.length);
+        const lat = point.lat + (ring % 5) * 0.006 + (index % 2) * 0.001;
+        const lng = point.lng + (ring % 4) * 0.006 + (index % 3) * 0.001;
+
+        await request(app.getHttpServer())
+          .post('/bookings')
+          .set(memberHeaders)
+          .send({
+            pickupAddress: `${point.label} pickup ${index}`,
+            pickupLat: lat,
+            pickupLng: lng,
+            dropoffAddress: `${point.label} dropoff ${index}`,
+            dropoffLat: lat + 0.001,
+            dropoffLng: lng + 0.001,
+            recipientName: `Fleet Recipient ${index}`,
+            recipientContact: `0917${String(9000000 + index).padStart(7, '0')}`,
+            preferredPickupDate: today,
+            preferredDeliveryDate: today,
+            itemDescription: `Fleet balance parcel ${index}`,
+          })
+          .expect(201);
+      }
+
+      const preview = await request(app.getHttpServer())
+        .get('/admin/batches/preview-summary')
+        .query({ date: today })
+        .set(adminHeaders)
+        .expect(200);
+
+      expect(preview.body.stopCount).toBe(120);
+
+      const res = await request(app.getHttpServer())
+        .post('/admin/batches/generate')
+        .set(adminHeaders)
+        .send({
+          date: today,
+          availableRiderIds: riderProfiles.map((rider) => rider.id),
+        })
+        .expect(201);
+
+      const assignedRiderIds = new Set(
+        res.body.batches.map((batch: { assignedRiderId?: string }) => batch.assignedRiderId),
+      );
+      const generatedStopCount = res.body.batches.reduce(
+        (sum: number, batch: { stopCount: number }) => sum + batch.stopCount,
+        0,
+      );
+
+      expect(res.body.batches).toHaveLength(6);
+      expect(assignedRiderIds.size).toBe(6);
+      expect(generatedStopCount).toBe(120);
+    }, 90_000);
 
     it('lists batches', async () => {
       const res = await request(app.getHttpServer())
@@ -495,8 +659,8 @@ describe('Renier Express E2E', () => {
 
     beforeAll(async () => {
       // Create a booking and advance it to a state the rider can act on
-      const dayAfter = new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0];
-      const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+      const dayAfter = addDaysToDateKey(philippineDateKey(), 2);
+      const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
 
       const bookingRes = await request(app.getHttpServer())
         .post('/bookings')

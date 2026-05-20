@@ -20,6 +20,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/common/notifications_screen.dart';
+import 'screens/common/terms_of_service_screen.dart';
 import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
@@ -61,11 +62,18 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
       ),
       redirect: (context, state) {
         final session = ref.read(sessionProvider);
+        final isTermsRoute = state.uri.path == '/terms-of-service';
         final authPath =
-            state.uri.path == '/login' || state.uri.path == '/register';
+            state.uri.path == '/login' ||
+            state.uri.path == '/register' ||
+            isTermsRoute;
 
         if (session == null) {
           return authPath ? null : '/login';
+        }
+
+        if (isTermsRoute) {
+          return null;
         }
 
         if (!session.isActive) {
@@ -171,6 +179,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
           path: '/member/bookings/:id',
           builder: (context, state) =>
               BookingDetailScreen(bookingId: state.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: '/terms-of-service',
+          builder: (context, state) => const TermsOfServiceScreen(),
         ),
         GoRoute(
           path: '/admin/orders/new',
@@ -323,6 +335,7 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
   void dispose() {
     _openedAppSubscription?.cancel();
     _foregroundMessageSubscription?.cancel();
+    _router.dispose();
     super.dispose();
   }
 

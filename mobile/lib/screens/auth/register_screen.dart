@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +14,7 @@ import '../../widgets/app_ui.dart';
 
 final _fullNameRegex = RegExp(r"^[A-Za-z]+(?:[ '-][A-Za-z]+)*$");
 final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-final _philippineMobileRegex = RegExp(r'^(?:\+63|0)9\d{9}$');
+final _philippineMobileRegex = RegExp(r'^09\d{9}$');
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key, this.initialInviteCode});
@@ -38,15 +39,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscureConfirmPassword = true;
   String? _error;
   XFile? _dcphIdPhoto;
+  late final TapGestureRecognizer _termsRecognizer;
 
   @override
   void initState() {
     super.initState();
     _inviteCodeController.text = widget.initialInviteCode?.trim() ?? '';
+    _termsRecognizer = TapGestureRecognizer()
+      ..onTap = () => context.push('/terms-of-service');
   }
 
   @override
   void dispose() {
+    _termsRecognizer.dispose();
     _inviteCodeController.dispose();
     _nameController.dispose();
     _emailController.dispose();
@@ -56,10 +61,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _pickDcphIdPhoto() async {
+  Future<void> _pickDcphIdPhoto(ImageSource source) async {
     final picker = ImagePicker();
     final picked = await picker.pickImage(
-      source: ImageSource.gallery,
+      source: source,
       maxWidth: 1200,
       maxHeight: 1200,
       imageQuality: 85,
@@ -67,6 +72,59 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (picked != null) {
       setState(() => _dcphIdPhoto = picked);
     }
+  }
+
+  Future<void> _chooseDcphIdPhotoSource() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Add DCPH ID Photo',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Choose how you want to upload your ID photo.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('Take a Photo'),
+                subtitle: const Text('Open the camera and capture your ID'),
+                onTap: () => Navigator.of(context).pop(ImageSource.camera),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose Existing Photo'),
+                subtitle: const Text('Pick an ID photo from your gallery'),
+                onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (source == null) {
+      return;
+    }
+
+    await _pickDcphIdPhoto(source);
   }
 
   Future<void> _submit() async {
@@ -169,7 +227,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             _LabeledField(
               label: 'DCPH ID Photo (Primary)',
               child: GestureDetector(
-                onTap: _isSubmitting ? null : _pickDcphIdPhoto,
+                onTap: _isSubmitting ? null : _chooseDcphIdPhotoSource,
                 child: Container(
                   height: 140,
                   decoration: BoxDecoration(
@@ -225,7 +283,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Tap to upload your DCPH ID photo',
+                              'Tap to take or upload your DCPH ID photo',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppColors.textSecondary),
                             ),
@@ -321,14 +379,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   key: TestKeys.registerContact,
                   controller: _contactController,
                   keyboardType: TextInputType.phone,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
-                    LengthLimitingTextInputFormatter(15),
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(11),
                   ],
                   validator: _validatePhilippinePhoneNumber,
                   decoration: const InputDecoration(
-                    hintText: '+63 9XX XXX XXXX',
-                    helperText: 'Use 09XXXXXXXXX or +639XXXXXXXXX',
+                    hintText: '09XXXXXXXXX',
+                    helperText: 'Philippine mobile number starting with 09',
                   ),
                 ),
               ),
@@ -414,6 +473,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 4),
+            Text.rich(
+              TextSpan(
+                text: 'Read the ',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                children: [
+                  TextSpan(
+                    text: 'Terms of Service',
+                    recognizer: _termsRecognizer,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const TextSpan(text: ' before creating an account.'),
+                ],
+              ),
+            ),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Container(
@@ -461,12 +540,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   String? _validatePhilippinePhoneNumber(String? value) {
-    final normalized = _normalizePhilippinePhoneNumber(value ?? '');
-    if (normalized.isEmpty) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) {
       return 'Phone number is required';
     }
-    if (!_philippineMobileRegex.hasMatch(normalized)) {
-      return 'Enter a valid Philippine mobile number';
+    if (!_philippineMobileRegex.hasMatch(v)) {
+      if (v.length != 11) {
+        return 'Must be exactly 11 digits (e.g. 09171234567)';
+      }
+      return 'Must start with 09 and contain only numbers';
     }
     return null;
   }
@@ -498,11 +580,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   String _normalizePhilippinePhoneNumber(String value) {
-    final condensed = value.trim().replaceAll(RegExp(r'[\s-]'), '');
-    if (condensed.startsWith('+639')) {
-      return '0${condensed.substring(3)}';
-    }
-    return condensed;
+    return value.trim();
   }
 
   bool _meetsPasswordRequirements(String password) {

@@ -166,6 +166,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
   }
 
   Future<void> _syncRegistrationStatus({bool forceRefresh = false}) async {
+    if (!mounted) return;
     final session = ref.read(sessionProvider);
     final token = session?.accessToken;
     if (_isChecking || session == null || token == null || token.isEmpty) {
@@ -177,6 +178,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
       final notifications = await ref
           .read(backendRepositoryProvider)
           .notifications(token, forceRefresh: forceRefresh);
+      if (!mounted) return;
       final statusUpdate = _findStatusUpdate(notifications, session.id);
       if (statusUpdate == null) {
         return;
