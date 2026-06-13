@@ -111,6 +111,7 @@ class TestKeys {
     'admin.profile.push_preferences',
   );
   static const adminProfileExport = ValueKey('admin.profile.export');
+  static const adminProfileEditProfile = ValueKey('admin.profile.edit_profile');
   static const adminProfileChangeEmail = ValueKey('admin.profile.change_email');
   static const adminProfileChangePassword = ValueKey(
     'admin.profile.change_password',
@@ -119,6 +120,7 @@ class TestKeys {
 
   static const riderProfileHeader = ValueKey('rider.profile.header');
   static const riderProfileEdit = ValueKey('rider.profile.edit');
+  static const riderProfileAvailabilityToggle = ValueKey('rider.profile.availability_toggle');
   static const riderProfileChangeEmail = ValueKey('rider.profile.change_email');
   static const riderProfileChangePassword = ValueKey(
     'rider.profile.change_password',

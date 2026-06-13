@@ -596,61 +596,126 @@ async function deleteAuthUserByEmail(
 // and also exposed as `sandbox:purge` for manual DB cleanup.
 
 async function purgeSandboxMembers(client: SupabaseClient): Promise<void> {
-  // Find all sandbox member profiles by email pattern
-  const { data: staleProfiles } = await client
+  // ── Collect sandbox member IDs via two sources ──────────────────────────────
+  // Source 1: profile rows (normal case — session was never ended)
+  const { data: staleProfiles, error: profileErr } = await client
     .from('profiles')
     .select('id,email')
     .ilike('email', 'sbx.%@renierexpress.local')
     .returns<Array<{ id: string; email: string }>>();
 
-  const profileIds = (staleProfiles ?? []).map((p) => p.id);
+  if (profileErr) console.warn(`[purge] profiles query error: ${profileErr.message}`);
 
-  if (profileIds.length === 0) {
+  // Source 2: auth users — in Supabase, profile.id === auth user id.
+  // If profile rows were already deleted but orders still reference the old UUIDs
+  // via sender_id, we need the auth UUIDs to find those orphaned orders.
+  const { data: authData, error: authErr } = await client.auth.admin.listUsers({ perPage: 1000 });
+  if (authErr) console.warn(`[purge] auth list error: ${authErr.message}`);
+
+  const sbxAuthUsers = (authErr || !authData ? [] : authData.users).filter(
+    (u) => u.email?.match(/^sbx\..+@renierexpress\.local$/i),
+  );
+
+  // Merge profile IDs and auth user IDs into one set
+  const allSandboxIds = new Set<string>([
+    ...(staleProfiles ?? []).map((p) => p.id),
+    ...sbxAuthUsers.map((u) => u.id),
+  ]);
+
+  if (allSandboxIds.size === 0) {
     console.log('[purge] no stale sandbox member accounts found');
     return;
   }
 
-  console.log(`[purge] found ${profileIds.length} stale member profile(s): ${(staleProfiles ?? []).map((p) => p.email).join(', ')}`);
+  const sandboxIdArr = Array.from(allSandboxIds);
+  const knownEmails = [
+    ...(staleProfiles ?? []).map((p) => p.email),
+    ...sbxAuthUsers.map((u) => u.email ?? u.id),
+  ];
+  console.log(`[purge] found ${allSandboxIds.size} sandbox member ID(s): ${[...new Set(knownEmails)].join(', ')}`);
 
-  // Delete orders placed by these members (FK order: POD → AI data → history → stops → orders)
-  const { data: memberOrders } = await client
+  // ── Delete orders and their children ────────────────────────────────────────
+  const { data: memberOrders, error: ordersErr } = await client
     .from('orders')
     .select('id')
-    .in('sender_id', profileIds)
+    .in('sender_id', sandboxIdArr)
     .returns<Array<{ id: string }>>();
 
+  if (ordersErr) console.warn(`[purge] orders query error: ${ordersErr.message}`);
   const orderIds = (memberOrders ?? []).map((o) => o.id);
+  console.log(`[purge] found ${orderIds.length} order(s) linked to sandbox members`);
 
   if (orderIds.length > 0) {
-    await client.from('proof_of_delivery').delete().in('order_id', orderIds);
-    await client.from('ai_training_data').delete().in('order_id', orderIds);
-    await client.from('order_status_history').delete().in('order_id', orderIds);
-    // Null batch_id on stops first to avoid FK issues, then delete them
-    await client.from('stops').update({ batch_id: null }).in('order_id', orderIds);
-    await client.from('stops').delete().in('order_id', orderIds);
-    await client.from('orders').delete().in('id', orderIds);
-    console.log(`[purge] deleted ${orderIds.length} order(s) linked to stale members`);
-  }
+    // Collect batch IDs before nulling stops so we can delete empty batches
+    const { data: memberStops } = await client
+      .from('stops')
+      .select('batch_id')
+      .in('order_id', orderIds)
+      .returns<Array<{ batch_id: string | null }>>();
+    const memberBatchIds = new Set<string>();
+    for (const s of memberStops ?? []) {
+      if (s.batch_id) memberBatchIds.add(s.batch_id);
+    }
 
-  // Delete addresses, notifications, device_tokens
-  await client.from('addresses').delete().in('profile_id', profileIds);
-  await client.from('notifications').delete().in('recipient_id', profileIds);
-  await client.from('device_tokens').delete().in('profile_id', profileIds);
+    // Delete in FK order: children first, then stops, then orders
+    const { error: podErr } = await client.from('proof_of_delivery').delete().in('order_id', orderIds);
+    if (podErr) console.warn(`[purge] proof_of_delivery delete error: ${podErr.message}`);
 
-  // Delete the profiles themselves
-  await client.from('profiles').delete().in('id', profileIds);
-  console.log(`[purge] deleted ${profileIds.length} stale profile(s)`);
+    const { error: aiErr } = await client.from('ai_training_data').delete().in('order_id', orderIds);
+    if (aiErr) console.warn(`[purge] ai_training_data delete error: ${aiErr.message}`);
 
-  // Delete corresponding auth users by email
-  let authDeleted = 0;
-  for (const p of staleProfiles ?? []) {
-    const authId = await findAuthUserByEmail(client, p.email);
-    if (authId) {
-      await client.auth.admin.deleteUser(authId);
-      authDeleted++;
+    const { error: histErr } = await client.from('order_status_history').delete().in('order_id', orderIds);
+    if (histErr) console.warn(`[purge] order_status_history delete error: ${histErr.message}`);
+
+    const { error: stopNullErr } = await client.from('stops').update({ batch_id: null }).in('order_id', orderIds);
+    if (stopNullErr) console.warn(`[purge] stops batch_id null error: ${stopNullErr.message}`);
+
+    const { error: stopDelErr } = await client.from('stops').delete().in('order_id', orderIds);
+    if (stopDelErr) console.warn(`[purge] stops delete error: ${stopDelErr.message}`);
+
+    const { error: orderDelErr } = await client.from('orders').delete().in('id', orderIds);
+    if (orderDelErr) console.warn(`[purge] orders delete error: ${orderDelErr.message}`);
+
+    console.log(`[purge] deleted ${orderIds.length} order(s) and their children`);
+
+    // Delete now-empty batches
+    if (memberBatchIds.size > 0) {
+      const batchIdArr = Array.from(memberBatchIds);
+      const { data: remainingStops } = await client
+        .from('stops')
+        .select('batch_id')
+        .in('batch_id', batchIdArr)
+        .returns<Array<{ batch_id: string }>>();
+      const batchesWithStops = new Set((remainingStops ?? []).map((s) => s.batch_id));
+      const emptyBatchIds = batchIdArr.filter((id) => !batchesWithStops.has(id));
+      if (emptyBatchIds.length > 0) {
+        const { error: batchErr } = await client.from('batches').delete().in('id', emptyBatchIds);
+        if (batchErr) console.warn(`[purge] batches delete error: ${batchErr.message}`);
+        else console.log(`[purge] deleted ${emptyBatchIds.length} now-empty batch(es)`);
+      }
     }
   }
-  console.log(`[purge] deleted ${authDeleted} auth user(s)`);
+
+  // ── Delete profile-level records ─────────────────────────────────────────────
+  if ((staleProfiles ?? []).length > 0) {
+    const profileIds = (staleProfiles ?? []).map((p) => p.id);
+    await client.from('addresses').delete().in('profile_id', profileIds);
+    await client.from('notifications').delete().in('recipient_id', profileIds);
+    await client.from('device_tokens').delete().in('profile_id', profileIds);
+
+    const { error: profileDelErr } = await client.from('profiles').delete().in('id', profileIds);
+    if (profileDelErr) console.warn(`[purge] profiles delete error: ${profileDelErr.message}`);
+    else console.log(`[purge] deleted ${profileIds.length} stale profile row(s)`);
+  }
+
+  // ── Delete auth users ────────────────────────────────────────────────────────
+  let authDeleted = 0;
+  for (const u of sbxAuthUsers) {
+    const { error } = await client.auth.admin.deleteUser(u.id);
+    if (error) console.warn(`[purge] auth delete error for ${u.email}: ${error.message}`);
+    else authDeleted++;
+  }
+  if (authDeleted > 0) console.log(`[purge] deleted ${authDeleted} auth user(s)`);
 }
 
 // ─── Start ────────────────────────────────────────────────────────────────────
@@ -1226,15 +1291,213 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
   console.log(`  Then generate batches from the admin panel.\n`);
 }
 
+// ─── Force end ───────────────────────────────────────────────────────────────
+// Cleans up sandbox data WITHOUT a session file. Uses three complementary sweeps:
+//   1. Reference-code pattern (RE-SANDBOX-%) — catches current seeded orders
+//   2. sbx.* member profile sweep — catches orders seeded by sandbox members
+//   3. Orphan pass — deletes any child records whose parent order no longer
+//      exists, and any batches that now have zero stops. This catches records
+//      left behind by older script versions or partially failed cleanups.
+
+async function forceEnd(client: SupabaseClient): Promise<void> {
+  console.log('\nForce-ending sandbox (no session file required)...\n');
+
+  // ── Sweep A: Find all sandbox orders by reference code ──────────────────────
+  const { data: sandboxOrders } = await client
+    .from('orders')
+    .select('id')
+    .ilike('reference_code', 'RE-SANDBOX-%')
+    .returns<Array<{ id: string }>>();
+
+  const refCodeOrderIds = (sandboxOrders ?? []).map((o) => o.id);
+  console.log(`[force-end] sweep A: found ${refCodeOrderIds.length} RE-SANDBOX-* order(s)`);
+
+  if (refCodeOrderIds.length > 0) {
+    // Collect batch IDs before nulling stops
+    const { data: sandboxStops } = await client
+      .from('stops')
+      .select('batch_id')
+      .in('order_id', refCodeOrderIds)
+      .returns<Array<{ batch_id: string | null }>>();
+
+    const sweepABatchIds = new Set<string>();
+    for (const s of sandboxStops ?? []) {
+      if (s.batch_id) sweepABatchIds.add(s.batch_id);
+    }
+
+    await client.from('stops').update({ batch_id: null }).in('order_id', refCodeOrderIds);
+    await client.from('proof_of_delivery').delete().in('order_id', refCodeOrderIds);
+    await client.from('ai_training_data').delete().in('order_id', refCodeOrderIds);
+    await client.from('order_status_history').delete().in('order_id', refCodeOrderIds);
+    await client.from('stops').delete().in('order_id', refCodeOrderIds);
+    await client.from('orders').delete().in('id', refCodeOrderIds);
+    console.log(`[force-end] sweep A: deleted ${refCodeOrderIds.length} order(s) and their children`);
+
+    if (sweepABatchIds.size > 0) {
+      const batchIdArr = Array.from(sweepABatchIds);
+      const { data: remaining } = await client
+        .from('stops')
+        .select('batch_id')
+        .in('batch_id', batchIdArr)
+        .returns<Array<{ batch_id: string }>>();
+      const stillUsed = new Set((remaining ?? []).map((s) => s.batch_id));
+      const emptyBatchIds = batchIdArr.filter((id) => !stillUsed.has(id));
+      if (emptyBatchIds.length > 0) {
+        await client.from('batches').delete().in('id', emptyBatchIds);
+        console.log(`[force-end] sweep A: deleted ${emptyBatchIds.length} now-empty batch(es)`);
+      }
+    }
+  }
+
+  // ── Sweep B: Purge sbx.* member accounts (catches member-owned orders) ──────
+  // purgeSandboxMembers already handles batch cleanup for member-linked stops.
+  await purgeSandboxMembers(client);
+
+  // ── Sweep C: Orphan pass ─────────────────────────────────────────────────────
+  // Delete any child records whose parent order row no longer exists. This
+  // catches leftovers from old script versions, manual partial deletions, or
+  // any scenario where the order was deleted but children weren't.
+
+  // Fetch all current order IDs as the ground-truth set
+  const { data: allOrders } = await client
+    .from('orders')
+    .select('id')
+    .returns<Array<{ id: string }>>();
+  const liveOrderIds = new Set((allOrders ?? []).map((o) => o.id));
+
+  // Helper: find orphaned rows in a child table
+  async function deleteOrphans(
+    table: string,
+    fk: string,
+  ): Promise<number> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: rows } = await (client.from(table) as any).select(fk) as { data: Array<Record<string, string>> | null };
+    const orphanIds = (rows ?? [])
+      .filter((r) => !liveOrderIds.has(r[fk]))
+      .map((r) => r[fk]);
+    if (orphanIds.length === 0) return 0;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (client.from(table) as any).delete().in(fk, orphanIds);
+    return orphanIds.length;
+  }
+
+  let orphanCount = 0;
+  orphanCount += await deleteOrphans('proof_of_delivery', 'order_id');
+  orphanCount += await deleteOrphans('ai_training_data', 'order_id');
+  orphanCount += await deleteOrphans('order_status_history', 'order_id');
+
+  // For stops: null batch_id first, then delete orphaned stops
+  const { data: allStops } = await client
+    .from('stops')
+    .select('id,order_id,batch_id')
+    .returns<Array<{ id: string; order_id: string; batch_id: string | null }>>();
+
+  const orphanedStops = (allStops ?? []).filter((s) => !liveOrderIds.has(s.order_id));
+  if (orphanedStops.length > 0) {
+    const orphanedStopIds = orphanedStops.map((s) => s.id);
+    // Collect batch IDs those stops belong to
+    const orphanedStopBatchIds = new Set<string>();
+    for (const s of orphanedStops) {
+      if (s.batch_id) orphanedStopBatchIds.add(s.batch_id);
+    }
+    await client.from('stops').update({ batch_id: null }).in('id', orphanedStopIds);
+    await client.from('stops').delete().in('id', orphanedStopIds);
+    orphanCount += orphanedStops.length;
+
+    // Delete batches that are now empty
+    if (orphanedStopBatchIds.size > 0) {
+      const batchIdArr = Array.from(orphanedStopBatchIds);
+      const { data: remaining } = await client
+        .from('stops')
+        .select('batch_id')
+        .in('batch_id', batchIdArr)
+        .returns<Array<{ batch_id: string }>>();
+      const stillUsed = new Set((remaining ?? []).map((s) => s.batch_id));
+      const emptyBatchIds = batchIdArr.filter((id) => !stillUsed.has(id));
+      if (emptyBatchIds.length > 0) {
+        await client.from('batches').delete().in('id', emptyBatchIds);
+        console.log(`[force-end] sweep C: deleted ${emptyBatchIds.length} empty batch(es)`);
+      }
+    }
+  }
+
+  if (orphanCount > 0) {
+    console.log(`[force-end] sweep C: deleted ${orphanCount} orphaned child record(s)`);
+  } else {
+    console.log('[force-end] sweep C: no orphaned records found');
+  }
+
+  // ── Step D: Reset pre-existing orders stuck at 'batched' with no batch ───────
+  const { data: stuckOrders } = await client
+    .from('orders')
+    .select('id')
+    .eq('current_status', 'batched')
+    .returns<Array<{ id: string }>>();
+
+  if ((stuckOrders ?? []).length > 0) {
+    const stuckIds = (stuckOrders ?? []).map((o) => o.id);
+    const { data: stillBatchedStops } = await client
+      .from('stops')
+      .select('order_id')
+      .in('order_id', stuckIds)
+      .not('batch_id', 'is', null)
+      .returns<Array<{ order_id: string }>>();
+
+    const ordersWithBatch = new Set((stillBatchedStops ?? []).map((s) => s.order_id));
+    const trulyOrphaned = stuckIds.filter((id) => !ordersWithBatch.has(id));
+
+    if (trulyOrphaned.length > 0) {
+      await client.from('orders').update({ current_status: 'confirmed' }).in('id', trulyOrphaned);
+      console.log(`[force-end] reset ${trulyOrphaned.length} orphaned pre-existing order(s) → confirmed`);
+    }
+  }
+
+  // ── Restore snapshot if one exists ───────────────────────────────────────────
+  const snapshot = readSnapshot();
+  if (snapshot) {
+    if (snapshot.profiles.length > 0) {
+      const CHUNK = 100;
+      for (let i = 0; i < snapshot.profiles.length; i += CHUNK) {
+        await client
+          .from('profiles')
+          .upsert(snapshot.profiles.slice(i, i + CHUNK), { onConflict: 'id' });
+      }
+      console.log(`[force-end] restored ${snapshot.profiles.length} profile(s) from snapshot`);
+    }
+    if (snapshot.riderProfiles.length > 0) {
+      await client
+        .from('rider_profiles')
+        .upsert(snapshot.riderProfiles, { onConflict: 'id' });
+      console.log(`[force-end] restored ${snapshot.riderProfiles.length} rider profile(s) from snapshot`);
+    }
+  } else {
+    console.log('[force-end] no snapshot file found — skipping profile restore');
+  }
+
+  // ── Clean up local state files ────────────────────────────────────────────────
+  clearSession();
+  clearSandboxDate();
+  clearSnapshot();
+
+  console.log('\n✓ Force-end complete.\n');
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
-type Command = 'start' | 'advance' | 'seed' | 'end' | 'purge';
+type Command = 'start' | 'advance' | 'seed' | 'end' | 'purge' | 'force-end';
 
 function parseArgs(): { command: Command; targetDate: string | null; days: number | null } {
   const args = process.argv.slice(2);
   const command = args[0] as Command | undefined;
 
-  if (command !== 'start' && command !== 'advance' && command !== 'seed' && command !== 'end' && command !== 'purge') {
+  if (
+    command !== 'start' &&
+    command !== 'advance' &&
+    command !== 'seed' &&
+    command !== 'end' &&
+    command !== 'purge' &&
+    command !== 'force-end'
+  ) {
     console.error('\nUsage:');
     console.error('  npm run sandbox:start                          # seeds for today');
     console.error('  npm run sandbox:start -- --date 2026-05-08     # seeds for a specific date');
@@ -1243,7 +1506,8 @@ function parseArgs(): { command: Command; targetDate: string | null; days: numbe
     console.error('  npm run sandbox:seed                           # seed orders for current virtual date');
     console.error('  npm run sandbox:seed -- --date 2026-05-11      # seed orders for a specific date');
     console.error('  npm run sandbox:purge                          # delete all stale sbx.* accounts (no session needed)');
-    console.error('  npm run sandbox:end                            # cleans up the active session\n');
+    console.error('  npm run sandbox:end                            # cleans up the active session');
+    console.error('  npm run sandbox:force-end                      # force cleanup without a session file (emergency use)\n');
     process.exit(1);
   }
 
@@ -1308,6 +1572,8 @@ async function main() {
     console.log('\nPurging all stale sandbox member accounts...');
     await purgeSandboxMembers(client);
     console.log('\nDone.\n');
+  } else if (command === 'force-end') {
+    await forceEnd(client);
   } else {
     await end(client);
   }

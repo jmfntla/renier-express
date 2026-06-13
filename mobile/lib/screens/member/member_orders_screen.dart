@@ -22,11 +22,30 @@ class MemberOrdersScreen extends ConsumerStatefulWidget {
 class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
   late Future<List<BookingSummary>> _ordersFuture;
   String _filter = 'all';
+  final TextEditingController _searchController = TextEditingController();
+  bool _searchOpen = false;
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _ordersFuture = _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searchOpen = !_searchOpen;
+      if (!_searchOpen) {
+        _searchController.clear();
+        _searchQuery = '';
+      }
+    });
   }
 
   Future<List<BookingSummary>> _load({bool forceRefresh = false}) {
@@ -78,8 +97,11 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
                   TestKeys.memberOrdersRefresh,
                   IconButton(
                     key: TestKeys.memberOrdersRefresh,
-                    onPressed: _refresh,
-                    icon: const Icon(Icons.search_rounded, size: 20),
+                    onPressed: _toggleSearch,
+                    icon: Icon(
+                      _searchOpen ? Icons.close_rounded : Icons.search_rounded,
+                      size: 20,
+                    ),
                   ),
                 ),
               ),
@@ -95,6 +117,30 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_searchOpen) ...[
+                      TextField(
+                        controller: _searchController,
+                        autofocus: true,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: 'Search by reference, recipient, address',
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                          suffixIcon: _searchQuery.isEmpty
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(Icons.clear_rounded, size: 18),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     _FilterRow(
                       selected: _filter,
                       onSelected: (value) => setState(() => _filter = value),
@@ -147,18 +193,29 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
   }
 
   List<BookingSummary> _filtered(List<BookingSummary> orders) {
+    final query = _searchQuery.trim().toLowerCase();
     return orders.where((order) {
       final status = order.status;
-      switch (_filter) {
-        case 'active':
-          return !['delivered', 'cancelled', 'failed_attempt'].contains(status);
-        case 'delivered':
-          return status == 'delivered';
-        case 'cancelled':
-          return status == 'cancelled';
-        default:
-          return true;
+      final matchesFilter = switch (_filter) {
+        'active' =>
+          !['delivered', 'cancelled', 'failed_attempt'].contains(status),
+        'delivered' => status == 'delivered',
+        'cancelled' => status == 'cancelled',
+        _ => true,
+      };
+      if (!matchesFilter) {
+        return false;
       }
+      if (query.isEmpty) {
+        return true;
+      }
+      final haystack = [
+        order.referenceCode,
+        order.recipientName,
+        order.dropoffAddress ?? '',
+        order.pickupAddress ?? '',
+      ].join(' ').toLowerCase();
+      return haystack.contains(query);
     }).toList();
   }
 }

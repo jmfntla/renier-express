@@ -62,6 +62,20 @@ export class SupabaseOrderStatusHistoryRepository extends OrderStatusHistoryRepo
     return (data ?? []).map(rowToHistory);
   }
 
+  async listAll(): Promise<OrderStatusHistory[]> {
+    const { data, error } = await this.client
+      .from('order_status_history')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .returns<OrderStatusHistoryRow[]>();
+    if (error) {
+      throw new InternalServerErrorException(
+        `list all order history: ${error.message}`,
+      );
+    }
+    return (data ?? []).map(rowToHistory);
+  }
+
   async create(
     input: CreateOrderStatusHistoryInput,
   ): Promise<OrderStatusHistory> {

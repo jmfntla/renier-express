@@ -80,6 +80,28 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     _ref.read(onboardingSeenProvider.notifier).state = true;
   }
 
+  Future<void> updateProfile({
+    String? email,
+    String? fullName,
+    String? contactNumber,
+    String? accessToken,
+    String? refreshToken,
+    int? expiresAt,
+  }) async {
+    final current = state;
+    if (current == null) return;
+    await _setSession(
+      current.copyWith(
+        email: email,
+        fullName: fullName,
+        contactNumber: contactNumber,
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+        expiresAt: expiresAt,
+      ),
+    );
+  }
+
   Future<void> updateRegistrationStatus(
     RegistrationStatus registrationStatus, {
     String? rejectionReason,

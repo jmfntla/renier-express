@@ -507,16 +507,6 @@ class _RiderDeliveryCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 7,
-              height: 104,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: const BorderRadius.horizontal(
-                  left: Radius.circular(16),
-                ),
-              ),
-            ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(14),

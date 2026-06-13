@@ -120,6 +120,53 @@ class BackendRepository {
     );
   }
 
+  Future<Map<String, dynamic>> changePassword(
+    String accessToken, {
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final response = await _apiClient.post(
+      '/me/change-password',
+      accessToken: accessToken,
+      data: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    ) as Map<String, dynamic>;
+    return response;
+  }
+
+  Future<void> changeEmail(
+    String accessToken, {
+    required String newEmail,
+    required String currentPassword,
+  }) async {
+    await _apiClient.post(
+      '/me/change-email',
+      accessToken: accessToken,
+      data: {
+        'newEmail': newEmail.trim(),
+        'currentPassword': currentPassword,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> updateMyProfile(
+    String accessToken, {
+    required String fullName,
+    required String contactNumber,
+  }) async {
+    final response = await _apiClient.patch(
+      '/me/profile',
+      accessToken: accessToken,
+      data: {
+        'fullName': fullName.trim(),
+        'contactNumber': contactNumber.trim(),
+      },
+    ) as Map<String, dynamic>;
+    return response;
+  }
+
   Future<List<BookingSummary>> memberBookings(
     String accessToken, {
     bool forceRefresh = false,
@@ -221,6 +268,19 @@ class BackendRepository {
       accessToken: accessToken,
     );
     _invalidatePrefixes(_bookingDataPrefixes);
+  }
+
+  Future<void> rescheduleBooking(
+    String accessToken,
+    String bookingId, {
+    required String newDate,
+  }) async {
+    await _apiClient.patch(
+      '/bookings/$bookingId/reschedule',
+      accessToken: accessToken,
+      data: {'newDate': newDate},
+    );
+    _invalidatePrefixes(_orderLifecyclePrefixes(bookingId));
   }
 
   Future<List<PendingMember>> pendingMembers(
@@ -659,6 +719,18 @@ class BackendRepository {
     );
   }
 
+  Future<void> setRiderAvailability(
+    String accessToken,
+    bool isAvailable,
+  ) async {
+    await _apiClient.patch(
+      '/rider/availability',
+      accessToken: accessToken,
+      data: {'isAvailable': isAvailable},
+    );
+    _invalidatePrefixes(['rider.profile']);
+  }
+
   Future<List<NotificationItem>> notifications(
     String accessToken, {
     bool forceRefresh = false,
@@ -745,20 +817,61 @@ class BackendRepository {
   Future<AdminDashboardSummary> adminDashboard(
     String accessToken, {
     bool forceRefresh = false,
+    String? from,
+    String? to,
   }) {
+    final cacheKey = 'admin.dashboard:${from ?? ''}:${to ?? ''}';
     return _readThroughCache(
-      'admin.dashboard',
+      cacheKey,
       forceRefresh: forceRefresh,
       loader: () async {
         final response =
             await _apiClient.get(
                   '/admin/analytics/dashboard',
                   accessToken: accessToken,
+                  queryParameters: {'from': ?from, 'to': ?to},
                 )
                 as Map<String, dynamic>;
 
         return AdminDashboardSummary.fromJson(response);
       },
+    );
+  }
+
+  Future<RiderAnalyticsSummary> riderAnalytics(
+    String accessToken,
+    String riderId, {
+    String? from,
+    String? to,
+    bool forceRefresh = false,
+  }) {
+    final cacheKey = 'admin.analytics.rider:$riderId:${from ?? ''}:${to ?? ''}';
+    return _readThroughCache(
+      cacheKey,
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/analytics/riders/$riderId',
+                  accessToken: accessToken,
+                  queryParameters: {'from': ?from, 'to': ?to},
+                )
+                as Map<String, dynamic>;
+
+        return RiderAnalyticsSummary.fromJson(response);
+      },
+    );
+  }
+
+  Future<String> exportOrdersCsv(
+    String accessToken, {
+    String? from,
+    String? to,
+  }) async {
+    return _apiClient.getText(
+      '/admin/analytics/export/orders.csv',
+      accessToken: accessToken,
+      queryParameters: {'from': ?from, 'to': ?to},
     );
   }
 
@@ -823,7 +936,84 @@ class BackendRepository {
       accessToken: accessToken,
       data: {'limit': limit},
     );
-    _invalidatePrefixes(['ai.capacity']);
+    _invalidatePrefixes(['ai.capacity', 'business.settings']);
+  }
+
+  // ── Business settings (single source of truth for pricing) ──────────────────
+
+  Future<BusinessSettings> businessSettings(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'business.settings',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/settings', accessToken: accessToken)
+                as Map<String, dynamic>;
+        return BusinessSettings.fromJson(response);
+      },
+    );
+  }
+
+  Future<BusinessSettings> updateBusinessSettings(
+    String accessToken, {
+    int? deliveryFeePhp,
+    int? riderCommissionPhp,
+    String? cutoffTime,
+    int? dailyCapacity,
+  }) async {
+    final response =
+        await _apiClient.patch(
+              '/admin/settings',
+              accessToken: accessToken,
+              data: {
+                'deliveryFeePhp': ?deliveryFeePhp,
+                'riderCommissionPhp': ?riderCommissionPhp,
+                'cutoffTime': ?cutoffTime,
+                'dailyCapacity': ?dailyCapacity,
+              },
+            )
+            as Map<String, dynamic>;
+    _invalidatePrefixes(['business.settings', 'ai.capacity']);
+    return BusinessSettings.fromJson(response);
+  }
+
+  // ── Notification preferences ────────────────────────────────────────────────
+
+  Future<NotificationPreferences> notificationPreferences(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'notification.preferences',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/me/notification-preferences',
+                  accessToken: accessToken,
+                )
+                as Map<String, dynamic>;
+        return NotificationPreferences.fromJson(response);
+      },
+    );
+  }
+
+  Future<NotificationPreferences> updateNotificationPreferences(
+    String accessToken,
+    Map<String, dynamic> patch,
+  ) async {
+    final response =
+        await _apiClient.patch(
+              '/me/notification-preferences',
+              accessToken: accessToken,
+              data: patch,
+            )
+            as Map<String, dynamic>;
+    _invalidatePrefixes(['notification.preferences']);
+    return NotificationPreferences.fromJson(response);
   }
 
   Future<void> updateOrderStatus(
@@ -993,6 +1183,107 @@ class BackendRepository {
     );
     _invalidatePrefixes(_adminBatchPrefixes);
   }
+
+  // ── Saved addresses ─────────────────────────────────────────────────────────
+
+  Future<List<SavedAddress>> savedAddresses(
+    String accessToken, {
+    required bool isSender,
+    bool forceRefresh = false,
+  }) {
+    final type = isSender ? 'sender' : 'recipient';
+    return _readThroughCache(
+      'saved.addresses.$type',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/addresses', accessToken: accessToken)
+                as List<dynamic>;
+        return response
+            .cast<Map<String, dynamic>>()
+            .where(
+              (j) =>
+                  j['addressType'] == type ||
+                  (isSender && j['addressType'] == null),
+            )
+            .map(_backendAddressToSavedAddress)
+            .toList();
+      },
+    );
+  }
+
+  Future<SavedAddress> createSavedAddress(
+    String accessToken, {
+    required SavedAddress address,
+    required bool isSender,
+  }) async {
+    final response =
+        await _apiClient.post(
+              '/addresses',
+              accessToken: accessToken,
+              data: _savedAddressToBackendData(address, isSender: isSender),
+            )
+            as Map<String, dynamic>;
+    _invalidatePrefixes(['saved.addresses']);
+    return _backendAddressToSavedAddress(response);
+  }
+
+  Future<SavedAddress> updateSavedAddress(
+    String accessToken, {
+    required String id,
+    required SavedAddress address,
+    required bool isSender,
+  }) async {
+    final response =
+        await _apiClient.patch(
+              '/addresses/$id',
+              accessToken: accessToken,
+              data: _savedAddressToBackendData(address, isSender: isSender),
+            )
+            as Map<String, dynamic>;
+    _invalidatePrefixes(['saved.addresses']);
+    return _backendAddressToSavedAddress(response);
+  }
+
+  Future<void> deleteSavedAddress(String accessToken, String id) async {
+    await _apiClient.delete('/addresses/$id', accessToken: accessToken);
+    _invalidatePrefixes(['saved.addresses']);
+  }
+
+  static SavedAddress _backendAddressToSavedAddress(
+    Map<String, dynamic> json,
+  ) {
+    return SavedAddress(
+      id: json['id'] as String,
+      label: json['label'] as String,
+      personName: (json['personName'] as String?) ?? '',
+      contactNumber: (json['contactNumber'] as String?) ?? '',
+      address: json['formattedAddress'] as String,
+      lat: (json['latitude'] as num).toDouble(),
+      lng: (json['longitude'] as num).toDouble(),
+      remarks: json['notes'] as String?,
+    );
+  }
+
+  static Map<String, dynamic> _savedAddressToBackendData(
+    SavedAddress address, {
+    required bool isSender,
+  }) {
+    return {
+      'label': address.label,
+      'formattedAddress': address.address,
+      'latitude': address.lat,
+      'longitude': address.lng,
+      'personName': address.personName,
+      'contactNumber': address.contactNumber,
+      if (address.remarks != null && address.remarks!.isNotEmpty)
+        'notes': address.remarks,
+      'isDefault': false,
+      'addressType': isSender ? 'sender' : 'recipient',
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
 
   Future<T> _readThroughCache<T>(
     String key, {

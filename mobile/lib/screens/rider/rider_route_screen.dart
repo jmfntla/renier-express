@@ -589,7 +589,6 @@ class _RouteStopCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(width: 4, color: typeColor),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(14),

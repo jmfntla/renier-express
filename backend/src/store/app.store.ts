@@ -6,6 +6,9 @@ import {
   Batch,
   DeviceToken,
   InviteLink,
+  NotificationCategory,
+  NotificationChannelPrefs,
+  NotificationPreferences,
   NotificationRecord,
   Order,
   OrderStatus,
@@ -28,6 +31,37 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
+  'booking',
+  'delivery',
+  'account',
+  'marketing',
+];
+
+function defaultNotificationPreferences(): NotificationPreferences {
+  return {
+    booking: { inApp: true, push: true },
+    delivery: { inApp: true, push: true },
+    account: { inApp: true, push: true },
+    marketing: { inApp: true, push: false },
+  };
+}
+
+function mergeNotificationPreferences(
+  stored: NotificationPreferences | undefined,
+): NotificationPreferences {
+  const base = defaultNotificationPreferences();
+  if (!stored) {
+    return base;
+  }
+  for (const category of NOTIFICATION_CATEGORIES) {
+    if (stored[category]) {
+      base[category] = { ...base[category], ...stored[category] };
+    }
+  }
+  return base;
+}
+
 @Injectable()
 export class AppStore {
   private sessions: Session[] = [];
@@ -43,6 +77,7 @@ export class AppStore {
   private proofOfDelivery: ProofOfDelivery[] = [];
   private proofOfPickup: ProofOfPickup[] = [];
   private notifications: NotificationRecord[] = [];
+  private notificationPreferences = new Map<string, NotificationPreferences>();
   private aiTrainingData: AiTrainingData[] = [];
   private riderLocations: RiderLocation[] = [];
   private deviceTokens: DeviceToken[] = [];
@@ -56,6 +91,8 @@ export class AppStore {
     intraday_max_delay_minutes: 30,
     daily_capacity_limit: 150,
     default_delivery_window_minutes: 60,
+    delivery_fee_php: 100,
+    rider_commission_php: 50,
     ai_prophet_enabled: false,
     ai_xgboost_enabled: false,
   };
@@ -713,6 +750,16 @@ export class AppStore {
     return this.riderProfiles.find((rider) => rider.id === id);
   }
 
+  updateRiderAvailability(id: string, isAvailable: boolean): RiderProfile | undefined {
+    const rider = this.riderProfiles.find((r) => r.id === id);
+    if (!rider) return undefined;
+    const now = nowIso();
+    rider.isAvailable = isAvailable;
+    rider.availabilityUpdatedAt = now;
+    rider.updatedAt = now;
+    return rider;
+  }
+
   listAddresses(profileId: string): Address[] {
     return this.addresses.filter((address) => address.profileId === profileId);
   }
@@ -783,6 +830,10 @@ export class AppStore {
 
   listOrderHistory(orderId: string): OrderStatusHistory[] {
     return this.orderStatusHistory.filter((item) => item.orderId === orderId);
+  }
+
+  listAllOrderHistory(): OrderStatusHistory[] {
+    return [...this.orderStatusHistory];
   }
 
   createStop(input: Omit<Stop, 'id' | 'createdAt'>): Stop {
@@ -872,6 +923,29 @@ export class AppStore {
       notification.isRead = true;
     }
     return notification;
+  }
+
+  getNotificationPreferences(profileId: string): NotificationPreferences {
+    const stored = this.notificationPreferences.get(profileId);
+    return mergeNotificationPreferences(stored);
+  }
+
+  setNotificationPreferences(
+    profileId: string,
+    patch: Partial<
+      Record<NotificationCategory, Partial<NotificationChannelPrefs>>
+    >,
+  ): NotificationPreferences {
+    const current = this.getNotificationPreferences(profileId);
+    const next: NotificationPreferences = { ...current };
+    for (const category of NOTIFICATION_CATEGORIES) {
+      const update = patch[category];
+      if (update) {
+        next[category] = { ...current[category], ...update };
+      }
+    }
+    this.notificationPreferences.set(profileId, next);
+    return next;
   }
 
   markAllNotificationsRead(profileId: string): number {

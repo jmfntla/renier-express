@@ -1429,11 +1429,6 @@ class _StopCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPickup = stop.type == 'pickup';
     final typeColor = isPickup ? AppColors.teal : AppColors.primary;
-    final accent = stop.isCompleted
-        ? AppColors.teal
-        : _hasMorningConflict(stop)
-        ? AppColors.amber
-        : typeColor;
     final background = stop.isCompleted
         ? AppColors.tealTint
         : AppColors.surface;
@@ -1459,16 +1454,6 @@ class _StopCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 4,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                ),
-              ),
-            ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),

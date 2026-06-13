@@ -851,14 +851,6 @@ class _AssignedBatchCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 3,
-            height: 114,
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius: BorderRadius.circular(999),
-            ),
-          ),
           Expanded(
             child: InkWell(
               onTap: onTap,

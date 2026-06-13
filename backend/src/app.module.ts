@@ -17,6 +17,8 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { GpsModule } from './modules/gps/gps.module';
 import { RiderModule } from './modules/rider/rider.module';
+import { AccountModule } from './modules/account/account.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { TestSupportModule } from './modules/test-support/test-support.module';
 import { StoreModule } from './store/store.module';
 import { SupabaseModule } from './supabase/supabase.module';
@@ -28,6 +30,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     StoreModule,
     SupabaseModule,
     RepositoriesModule,
+    SettingsModule,
     NotificationModule,
     AuthModule,
     UserModule,
@@ -43,6 +46,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     UploadModule,
     GpsModule,
     RiderModule,
+    AccountModule,
     TestSupportModule,
   ],
   controllers: [AppController],
