@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -43,4 +44,19 @@ export class AddressDto {
   @IsOptional()
   @IsBoolean()
   isDefault?: boolean;
+
+  @ApiPropertyOptional({ example: 'Juan Dela Cruz' })
+  @IsOptional()
+  @IsString()
+  personName?: string;
+
+  @ApiPropertyOptional({ example: '09171234567' })
+  @IsOptional()
+  @IsString()
+  contactNumber?: string;
+
+  @ApiPropertyOptional({ enum: ['sender', 'recipient'] })
+  @IsOptional()
+  @IsIn(['sender', 'recipient'])
+  addressType?: 'sender' | 'recipient';
 }

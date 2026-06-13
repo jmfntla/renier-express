@@ -5,7 +5,7 @@ export class UpdateStatusDto {
   @ApiProperty({
     example: 'picked_up',
     enum: [
-      'order_placed', 'confirmed', 'batched', 'assigned',
+      'order_placed', 'confirmed', 'batched', 'assigned', 'out_for_pickup',
       'picked_up', 'in_transit', 'arrived_at_hub', 'out_for_delivery',
       'delivered', 'failed_attempt', 'rescheduled', 'returned_to_sender', 'cancelled',
     ],
@@ -16,6 +16,7 @@ export class UpdateStatusDto {
     'confirmed',
     'batched',
     'assigned',
+    'out_for_pickup',
     'picked_up',
     'in_transit',
     'arrived_at_hub',
@@ -31,6 +32,7 @@ export class UpdateStatusDto {
     | 'confirmed'
     | 'batched'
     | 'assigned'
+    | 'out_for_pickup'
     | 'picked_up'
     | 'in_transit'
     | 'arrived_at_hub'

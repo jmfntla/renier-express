@@ -50,6 +50,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   String? _gpsError;
   bool _hasSignature = false;
   bool _isSubmitting = false;
+  bool _isDrawingSignature = false;
   bool _gpsActive = false;
   bool _gpsStarted = false;
   bool _isPostingGps = false;
@@ -317,6 +318,12 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     try {
       final amountCollected = _parseMoney(_amountCollectedController.text);
       if ((detail.totalCollectionAmount ?? 0) > 0 &&
+          _paymentStatus == 'unpaid') {
+        throw Exception(
+          'This is a Cash on Delivery order. Mark payment as Paid to complete delivery.',
+        );
+      }
+      if ((detail.totalCollectionAmount ?? 0) > 0 &&
           _paymentStatus == 'paid' &&
           amountCollected == null) {
         throw Exception('Enter the amount collected before completing delivery.');
@@ -409,7 +416,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('POD submitted for ${detail.referenceCode}.')),
       );
-      context.go('/rider/route');
+      context.pop(true);
     } catch (error) {
       if (mounted) {
         _showError(_describeError(error));
@@ -482,6 +489,9 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   Expanded(
                     child: ListView(
                       padding: EdgeInsets.zero,
+                      physics: _isDrawingSignature
+                          ? const NeverScrollableScrollPhysics()
+                          : const ClampingScrollPhysics(),
                       children: [
                         if (snapshot.connectionState == ConnectionState.waiting)
                     const Padding(
@@ -604,20 +614,63 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             ),
             const SizedBox(height: 10),
           ],
-          SizedBox(
-            width: double.infinity,
-            child: TestKeys.semantics(
-              TestKeys.podSubmit,
-              ElevatedButton(
-                key: TestKeys.podSubmit,
-                onPressed: _canSubmit ? () => _confirmAndSubmit(detail) : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.teal,
-                  minimumSize: const Size.fromHeight(50),
-                ),
-                child: const Text('Complete Delivery'),
-              ),
-            ),
+          Builder(
+            builder: (context) {
+              final isCodOrder = (detail.totalCollectionAmount ?? 0) > 0;
+              final codUnpaidBlocked =
+                  isCodOrder && _paymentStatus == 'unpaid';
+              final canSubmit = _canSubmit && !codUnpaidBlocked;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (codUnpaidBlocked) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.amberTint,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.amber),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            color: AppColors.amber,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'This is a Cash on Delivery order. '
+                              'Mark payment as Paid to complete delivery.',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AppColors.amber),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: TestKeys.semantics(
+                      TestKeys.podSubmit,
+                      ElevatedButton(
+                        key: TestKeys.podSubmit,
+                        onPressed:
+                            canSubmit ? () => _confirmAndSubmit(detail) : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.teal,
+                          minimumSize: const Size.fromHeight(50),
+                        ),
+                        child: const Text('Complete Delivery'),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -742,7 +795,14 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Container(
+          Listener(
+            onPointerDown: (_) =>
+                setState(() => _isDrawingSignature = true),
+            onPointerUp: (_) =>
+                setState(() => _isDrawingSignature = false),
+            onPointerCancel: (_) =>
+                setState(() => _isDrawingSignature = false),
+            child: Container(
             height: 180,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
@@ -779,6 +839,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   ),
               ],
             ),
+          ),
           ),
         ],
       ),

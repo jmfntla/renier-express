@@ -6,6 +6,10 @@ import {
 import { getCurrentTestRunId } from '../../common/request-context';
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
+import {
+  isWithinRenierExpressCoverage,
+  RENIER_EXPRESS_COVERAGE_MESSAGE,
+} from '../../common/utils/coverage-zone';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
@@ -13,18 +17,18 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { ProofOfDeliveryRepository } from '../../repositories/proof-of-delivery.repository';
 import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repository';
+import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
+import { SettingsService } from '../settings/settings.service';
 import { UploadService } from '../upload/upload.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import {
   addDaysToDateKey,
   philippineDateKey,
 } from '../../common/utils/philippine-time';
-
-const FLAT_DELIVERY_FEE_PHP = 100;
 
 @Injectable()
 export class BookingService {
@@ -36,10 +40,12 @@ export class BookingService {
     private readonly history: OrderStatusHistoryRepository,
     private readonly pods: ProofOfDeliveryRepository,
     private readonly pickupProofs: ProofOfPickupRepository,
+    private readonly riderProfiles: RiderProfileRepository,
     private readonly profiles: ProfileRepository,
     private readonly trainingData: AiTrainingDataRepository,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly settingsService: SettingsService,
     private readonly uploadService: UploadService,
   ) {}
 
@@ -92,6 +98,20 @@ export class BookingService {
     }
   }
 
+  private validateCoverageArea(
+    pickupLat: number,
+    pickupLng: number,
+    dropoffLat: number,
+    dropoffLng: number,
+  ): void {
+    if (
+      !isWithinRenierExpressCoverage(pickupLat, pickupLng) ||
+      !isWithinRenierExpressCoverage(dropoffLat, dropoffLng)
+    ) {
+      throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
+    }
+  }
+
   private async generateReferenceCode(date: Date): Promise<string> {
     const dateToken = philippineDateKey(date).replace(/-/g, '');
     const count = await this.orders.countCreatedOnDate(date);
@@ -102,13 +122,16 @@ export class BookingService {
     return Math.round(amount * 100) / 100;
   }
 
-  private normalizePaymentOnDelivery(dto: Pick<
-    CreateBookingDto,
-    'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
-  >) {
+  private normalizePaymentOnDelivery(
+    dto: Pick<
+      CreateBookingDto,
+      'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
+    >,
+  ) {
     const paymentOnDelivery = dto.paymentOnDelivery === true;
-    const codAmount = dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
-    const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
+    const codAmount =
+      dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
+    const deliveryFeeAmount = this.settingsService.getDeliveryFeePhp();
 
     if (!paymentOnDelivery) {
       return {
@@ -170,14 +193,40 @@ export class BookingService {
     }
 
     const stops = await this.stops.listForOrder(order.id);
+    const pod = await this.pods.getForOrder(order.id);
+    const pickupProof = await this.pickupProofs.getForOrder(order.id);
+    if (user.role === 'rider') {
+      const rider = await this.riderProfiles.getByProfileId(user.id);
+      if (!rider) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      const assignedBatchIds = [
+        ...new Set(
+          stops
+            .map((stop) => stop.batchId)
+            .filter((id): id is string => !!id),
+        ),
+      ];
+      const assignedBatches = await Promise.all(
+        assignedBatchIds.map((batchId) => this.batches.getById(batchId)),
+      );
+      const isAssignedRider = assignedBatches.some(
+        (batch) => batch?.assignedRiderId === rider.id,
+      );
+      const hasSubmittedProof =
+        pod?.riderId === rider.id || pickupProof?.riderId === rider.id;
+      if (!isAssignedRider && !hasSubmittedProof) {
+        throw new NotFoundException('Booking not found');
+      }
+    }
+
     const pickupStop = stops.find((stop) => stop.type === 'pickup');
     const deliveryStop = stops.find((stop) => stop.type === 'delivery');
     const orderedBy = await this.profiles.getById(order.senderId);
     const assignedBatch = deliveryStop?.batchId
       ? await this.batches.getById(deliveryStop.batchId)
       : undefined;
-    const pod = await this.pods.getForOrder(order.id);
-    const pickupProof = await this.pickupProofs.getForOrder(order.id);
     const podWithSignedUrls = pod
       ? {
           ...pod,
@@ -208,7 +257,9 @@ export class BookingService {
       deliveryStop,
       pickupProof: pickupProofWithSignedUrl,
       pod: podWithSignedUrls,
-      assignedRiderId: assignedBatch?.assignedRiderId,
+      assignedRiderId: assignedBatch?.isConfirmed
+        ? assignedBatch.assignedRiderId
+        : undefined,
       orderedByName: orderedBy?.fullName,
       orderedByContact: orderedBy?.contactNumber,
     };
@@ -220,11 +271,14 @@ export class BookingService {
       dto.preferredPickupDate,
       dto.preferredDeliveryDate,
     );
-
-    const dailyCapacityLimit = this.store.getSystemConfig<number>(
-      'daily_capacity_limit',
-      150,
+    this.validateCoverageArea(
+      dto.pickupLat,
+      dto.pickupLng,
+      dto.dropoffLat,
+      dto.dropoffLng,
     );
+
+    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
     if (
       (await this.orders.countForDeliveryDate(deliveryDate)) >=
@@ -320,6 +374,8 @@ export class BookingService {
         'New booking',
         `Booking ${order.referenceCode} was created by ${user.fullName}`,
         { orderId: order.id },
+        false,
+        'booking',
       );
     }
     this.notificationService.notify(
@@ -327,6 +383,8 @@ export class BookingService {
       'Booking confirmed',
       `Your booking ${order.referenceCode} is confirmed.`,
       { orderId: order.id },
+      false,
+      'booking',
     );
 
     return this.getBooking(user, confirmed.id);
@@ -334,13 +392,26 @@ export class BookingService {
 
   async createAdminBooking(admin: Profile, dto: CreateBookingDto) {
     // Admins can book for any date including today; capacity cap still applies
+    this.validateCoverageArea(
+      dto.pickupLat,
+      dto.pickupLng,
+      dto.dropoffLat,
+      dto.dropoffLng,
+    );
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
-    const dailyCapacityLimit = this.store.getSystemConfig<number>('daily_capacity_limit', 150);
-    if ((await this.orders.countForDeliveryDate(deliveryDate)) >= dailyCapacityLimit) {
+    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
+    if (
+      (await this.orders.countForDeliveryDate(deliveryDate)) >=
+      dailyCapacityLimit
+    ) {
       throw new BadRequestException('Selected delivery date is at capacity');
     }
 
-    const assignedHub = assignNearestHub(dto.dropoffLat, dto.dropoffLng, this.getHubCoordinates());
+    const assignedHub = assignNearestHub(
+      dto.dropoffLat,
+      dto.dropoffLng,
+      this.getHubCoordinates(),
+    );
     const referenceCode = await this.generateReferenceCode(new Date());
     const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
@@ -400,11 +471,18 @@ export class BookingService {
       isPriority: false,
     });
 
-    const confirmed = await this.transitionOrder(order, 'confirmed', admin.id, 'Admin-created booking');
+    const confirmed = await this.transitionOrder(
+      order,
+      'confirmed',
+      admin.id,
+      'Admin-created booking',
+    );
     await this.trainingData.create({
       orderId: order.id,
       bookingDate: order.preferredDeliveryDate,
-      bookingCountForDate: await this.orders.countForDeliveryDate(order.preferredDeliveryDate),
+      bookingCountForDate: await this.orders.countForDeliveryDate(
+        order.preferredDeliveryDate,
+      ),
     });
 
     return this.getBooking(admin, confirmed.id);
@@ -420,8 +498,43 @@ export class BookingService {
       throw new NotFoundException('Booking not found');
     }
 
-    if (!['order_placed', 'confirmed'].includes(order.currentStatus)) {
+    const cancellableStatuses = [
+      'order_placed',
+      'confirmed',
+      'batched',
+      'assigned',
+    ];
+    if (!cancellableStatuses.includes(order.currentStatus)) {
       throw new BadRequestException('Booking can no longer be cancelled');
+    }
+
+    // Remove stops from their batch before cancelling
+    if (['batched', 'assigned'].includes(order.currentStatus)) {
+      const orderStops = await this.stops.listForOrder(order.id);
+      const affectedBatchIds = new Set<string>();
+
+      for (const stop of orderStops) {
+        if (stop.batchId) {
+          affectedBatchIds.add(stop.batchId);
+          await this.stops.update(stop.id, {
+            batchId: null,
+            routeSequenceIndex: null,
+          });
+        }
+      }
+
+      // Recalculate stop count for each affected batch
+      for (const batchId of affectedBatchIds) {
+        const batch = await this.batches.getById(batchId);
+        if (!batch) continue;
+        const remainingStops = (await this.stops.list()).filter(
+          (s) => s.batchId === batchId,
+        );
+        await this.batches.update(batchId, {
+          stopCount: remainingStops.length,
+          isRouteOptimized: false,
+        });
+      }
     }
 
     const updated = await this.orders.update(order.id, {
@@ -437,6 +550,109 @@ export class BookingService {
       remarks: 'Booking cancelled',
     });
     return updated;
+  }
+
+  async rescheduleBooking(
+    user: Profile,
+    bookingId: string,
+    newDateRaw: string,
+  ) {
+    const order = await this.orders.getById(bookingId);
+    if (!order) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    if (user.role === 'member' && order.senderId !== user.id) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    const reschedulableStatuses = [
+      'confirmed',
+      'batched',
+      'assigned',
+      'failed_attempt',
+    ];
+    if (!reschedulableStatuses.includes(order.currentStatus)) {
+      throw new BadRequestException(
+        'This booking can no longer be rescheduled',
+      );
+    }
+
+    const newDate = newDateRaw.slice(0, 10);
+    const today = philippineDateKey();
+    if (newDate < today) {
+      throw new BadRequestException('New delivery date cannot be in the past');
+    }
+    if (newDate === order.preferredDeliveryDate) {
+      throw new BadRequestException(
+        'Select a different date to reschedule to',
+      );
+    }
+
+    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
+    if (
+      (await this.orders.countForDeliveryDate(newDate)) >= dailyCapacityLimit
+    ) {
+      throw new BadRequestException('Selected delivery date is at capacity');
+    }
+
+    // Detach stops from any batch and move them to the new date so the whole
+    // booking re-enters batching cleanly (the model enforces delivery >= pickup).
+    const orderStops = await this.stops.listForOrder(order.id);
+    const affectedBatchIds = new Set<string>();
+    for (const stop of orderStops) {
+      if (stop.batchId) {
+        affectedBatchIds.add(stop.batchId);
+      }
+      await this.stops.update(stop.id, {
+        batchId: null,
+        routeSequenceIndex: null,
+        scheduledDate: newDate,
+        isCompleted: false,
+        completedAt: null,
+      });
+    }
+
+    for (const batchId of affectedBatchIds) {
+      const batch = await this.batches.getById(batchId);
+      if (!batch) continue;
+      const remainingStops = (await this.stops.list()).filter(
+        (s) => s.batchId === batchId,
+      );
+      await this.batches.update(batchId, {
+        stopCount: remainingStops.length,
+        isRouteOptimized: false,
+      });
+    }
+
+    const updatedOrder = await this.orders.update(order.id, {
+      preferredPickupDate: newDate,
+      preferredDeliveryDate: newDate,
+      failedAttemptCount: 0,
+    });
+    const rescheduled = await this.transitionOrder(
+      updatedOrder,
+      'rescheduled',
+      user.id,
+      `Rescheduled to ${newDate}`,
+    );
+    await this.transitionOrder(
+      rescheduled,
+      'confirmed',
+      user.id,
+      'Re-entered batching after reschedule',
+    );
+
+    this.notificationService.notify(
+      order.senderId,
+      'Booking rescheduled',
+      `Your booking ${order.referenceCode} is now scheduled for ${newDate}.`,
+      { orderId: order.id },
+      false,
+      'booking',
+    );
+
+    return this.getBooking(user, order.id);
   }
 
   private async listBookings({ senderId }: { senderId?: string } = {}) {

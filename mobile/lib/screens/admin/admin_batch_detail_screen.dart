@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../config/maps_config.dart';
 import '../../config/design_tokens.dart';
@@ -932,6 +933,7 @@ class _AdminBatchDetailScreenState
                         index: entry.key + 1,
                         editable: false,
                         onRemove: null,
+                        onTap: () => context.push('/admin/bookings/${entry.value.orderId}'),
                       ),
                     ),
                   )
@@ -1411,6 +1413,7 @@ class _StopCard extends StatelessWidget {
     this.dragIndex,
     this.onRemove,
     this.onMove,
+    this.onTap,
   });
 
   final BatchStopDetail stop;
@@ -1420,23 +1423,21 @@ class _StopCard extends StatelessWidget {
   final int? dragIndex;
   final VoidCallback? onRemove;
   final VoidCallback? onMove;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final isPickup = stop.type == 'pickup';
     final typeColor = isPickup ? AppColors.teal : AppColors.primary;
-    final accent = stop.isCompleted
-        ? AppColors.teal
-        : _hasMorningConflict(stop)
-        ? AppColors.amber
-        : typeColor;
     final background = stop.isCompleted
         ? AppColors.tealTint
         : AppColors.surface;
     final destination = stop.dropoffAddress ?? stop.address;
     final source = stop.pickupAddress ?? stop.address;
 
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(16),
@@ -1453,16 +1454,6 @@ class _StopCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 4,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                ),
-              ),
-            ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -1621,6 +1612,7 @@ class _StopCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -90,24 +90,30 @@ class _DeliveryExecutionScreenState
 
   Future<void> _handleAction(BookingDetail detail, String action) async {
     if (action == 'submit_pop') {
-      await context.push(
+      final didComplete = await context.push<bool>(
         '/rider/pickup-proof/${detail.id}/${widget.stopId}',
         extra: widget.routeStop,
       );
-      if (mounted) {
-        await _refresh();
+      if (!mounted) return;
+      if (didComplete == true) {
+        Navigator.of(context).pop(true);
+        return;
       }
+      await _refresh();
       return;
     }
 
     if (action == 'submit_pod') {
-      await context.push(
+      final didComplete = await context.push<bool>(
         '/rider/pod/${detail.id}/${widget.stopId}',
         extra: widget.routeStop,
       );
-      if (mounted) {
-        await _refresh();
+      if (!mounted) return;
+      if (didComplete == true) {
+        Navigator.of(context).pop(true);
+        return;
       }
+      await _refresh();
       return;
     }
 
@@ -174,6 +180,8 @@ class _DeliveryExecutionScreenState
 
   String _confirmationTitle(String action) {
     switch (action) {
+      case 'out_for_pickup':
+        return 'Mark Out for Pickup?';
       case 'picked_up':
         return 'Mark Pickup Complete?';
       case 'in_transit':
@@ -193,6 +201,8 @@ class _DeliveryExecutionScreenState
 
   String _confirmationMessage(String action) {
     switch (action) {
+      case 'out_for_pickup':
+        return 'This notifies the sender that you are on the way to pick up the parcel. Please have it ready.';
       case 'picked_up':
         return 'This confirms the package has been picked up from the sender and will automatically mark it as in transit.';
       case 'arrived_at_hub':
@@ -221,10 +231,7 @@ class _DeliveryExecutionScreenState
                 title: _screenTitle(),
                 leading: IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 18,
-                  ),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
               Expanded(
@@ -234,26 +241,30 @@ class _DeliveryExecutionScreenState
                     padding: EdgeInsets.zero,
                     children: [
                       Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  child: snapshot.connectionState == ConnectionState.waiting
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      : snapshot.hasError
-                      ? EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load stop',
-                          message: '${snapshot.error}',
-                        )
-                      : detail == null
-                      ? const EmptyStateCard(
-                          icon: Icons.route_rounded,
-                          title: 'Stop not found',
-                          message: 'The selected stop could not be loaded.',
-                        )
-                      : _buildContent(context, detail),
-                ),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        child:
+                            snapshot.connectionState == ConnectionState.waiting
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 48),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            : snapshot.hasError
+                            ? EmptyStateCard(
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load stop',
+                                message: '${snapshot.error}',
+                              )
+                            : detail == null
+                            ? const EmptyStateCard(
+                                icon: Icons.route_rounded,
+                                title: 'Stop not found',
+                                message:
+                                    'The selected stop could not be loaded.',
+                              )
+                            : _buildContent(context, detail),
+                      ),
                     ],
                   ),
                 ),
@@ -314,6 +325,11 @@ class _DeliveryExecutionScreenState
                 label: 'Delivered To',
                 value: detail.recipientName,
               ),
+              if (detail.recipientContact.trim().isNotEmpty)
+                _ExecutionInfoLine(
+                  label: 'Recipient Contact',
+                  value: detail.recipientContact,
+                ),
               _ExecutionInfoLine(
                 label: 'Sender',
                 value: detail.pickupContactName ?? detail.orderedByName ?? '-',
@@ -441,7 +457,10 @@ class _DeliveryExecutionScreenState
                 ...detail.history.reversed.map(
                   (entry) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _StatusHistoryRow(entry: entry),
+                    child: _StatusHistoryRow(
+                      entry: entry,
+                      displayLabel: _resolveHistoryLabel(entry, detail.history),
+                    ),
                   ),
                 ),
             ],
@@ -585,6 +604,8 @@ class _DeliveryExecutionScreenState
     if (stopType == 'PICKUP') {
       switch (status) {
         case 'assigned':
+          return 'out_for_pickup';
+        case 'out_for_pickup':
           return 'submit_pop';
         case 'picked_up':
         case 'in_transit':
@@ -617,6 +638,8 @@ class _DeliveryExecutionScreenState
 
   String _labelForAction(String action) {
     switch (action) {
+      case 'out_for_pickup':
+        return 'Mark Out for Pickup';
       case 'submit_pop':
         return 'Capture Proof of Pickup';
       case 'picked_up':
@@ -736,14 +759,15 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
             Positioned(
               top: 8,
               right: 8,
-              child: Column(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   MapControlButton(
                     icon: Icons.fullscreen_rounded,
                     onTap: _openFullscreen,
                     tooltip: 'Fullscreen',
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(width: 6),
                   MapControlButton(
                     icon: Icons.open_in_new_rounded,
                     onTap: () =>
@@ -887,9 +911,10 @@ class _MapGridPainter extends CustomPainter {
 }
 
 class _StatusHistoryRow extends StatelessWidget {
-  const _StatusHistoryRow({required this.entry});
+  const _StatusHistoryRow({required this.entry, required this.displayLabel});
 
   final BookingHistoryEntry entry;
+  final String displayLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -914,7 +939,7 @@ class _StatusHistoryRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                formatStatusLabel(entry.toStatus),
+                displayLabel,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 2),
@@ -1087,6 +1112,25 @@ class _StopInfoCard extends StatelessWidget {
 
 bool _hasValidCoordinates(double latitude, double longitude) {
   return latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
+}
+
+String _resolveHistoryLabel(
+  BookingHistoryEntry entry,
+  List<BookingHistoryEntry> history,
+) {
+  if (entry.toStatus == 'batched' || entry.toStatus == 'assigned') {
+    final sorted = [...history]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final idx = sorted.indexWhere((e) => identical(e, entry));
+    final beforeThis = idx > 0
+        ? sorted.sublist(0, idx)
+        : <BookingHistoryEntry>[];
+    final isDeliveryPhase = beforeThis.any((e) => e.toStatus == 'picked_up');
+    final phase = isDeliveryPhase ? 'Delivery' : 'Pickup';
+    final label = entry.toStatus == 'batched' ? 'Batched' : 'Assigned';
+    return '$label ($phase)';
+  }
+  return formatStatusLabel(entry.toStatus);
 }
 
 Color _statusForeground(String status) {

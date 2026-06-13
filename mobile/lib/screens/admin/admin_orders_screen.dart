@@ -1145,9 +1145,8 @@ class _PendingBanner extends StatelessWidget {
 }
 
 class _ManagementCardFrame extends StatelessWidget {
-  const _ManagementCardFrame({required this.accentColor, required this.child});
+  const _ManagementCardFrame({required this.child});
 
-  final Color accentColor;
   final Widget child;
 
   @override
@@ -1166,28 +1165,9 @@ class _ManagementCardFrame extends StatelessWidget {
           ),
         ],
       ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                width: 4,
-                decoration: BoxDecoration(
-                  color: accentColor,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    bottomLeft: Radius.circular(16),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-            child: child,
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: child,
       ),
     );
   }
@@ -1224,7 +1204,6 @@ class _BatchManagementCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return _ManagementCardFrame(
-      accentColor: accent,
       child: TestKeys.semantics(
         TestKeys.adminBatchCard(batch.id),
         InkWell(
@@ -1572,7 +1551,6 @@ class _MemberManagementCard extends StatelessWidget {
     final hasActions = onReview != null || onSuspend != null || onReactivate != null;
 
     return _ManagementCardFrame(
-      accentColor: palette.$2,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1739,7 +1717,6 @@ class _RiderManagementCard extends StatelessWidget {
     };
 
     return _ManagementCardFrame(
-      accentColor: palette.$2,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1825,7 +1802,6 @@ class _AdminOrderManagementCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: _ManagementCardFrame(
-        accentColor: palette.$2,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

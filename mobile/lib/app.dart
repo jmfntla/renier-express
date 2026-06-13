@@ -8,25 +8,31 @@ import 'package:go_router/go_router.dart';
 import 'config/app_theme.dart';
 import 'models/app_models.dart';
 import 'providers/session_provider.dart';
+import 'screens/admin/admin_analytics_screen.dart';
 import 'screens/admin/admin_batch_detail_screen.dart';
 import 'screens/admin/admin_create_order_screen.dart';
 import 'screens/admin/admin_generate_batches_flow_screen.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/admin/admin_orders_screen.dart';
 import 'screens/admin/admin_profile_screen.dart';
+import 'screens/admin/admin_rider_detail_screen.dart';
 import 'screens/admin/admin_shell_screen.dart';
 import 'screens/auth/account_status_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
+import 'screens/common/notification_preferences_screen.dart';
 import 'screens/common/notifications_screen.dart';
+import 'screens/common/terms_of_service_screen.dart';
 import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
 import 'screens/member/member_notifications_screen.dart';
 import 'screens/member/member_onboarding_screen.dart';
 import 'screens/member/member_orders_screen.dart';
+import 'screens/common/support_screens.dart';
 import 'screens/member/member_profile_screen.dart';
+import 'screens/member/saved_addresses_screen.dart';
 import 'screens/member/member_shell_screen.dart';
 import 'screens/rider/delivery_execution_screen.dart';
 import 'screens/rider/delivery_pod_screen.dart';
@@ -61,11 +67,18 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
       ),
       redirect: (context, state) {
         final session = ref.read(sessionProvider);
+        final isTermsRoute = state.uri.path == '/terms-of-service';
         final authPath =
-            state.uri.path == '/login' || state.uri.path == '/register';
+            state.uri.path == '/login' ||
+            state.uri.path == '/register' ||
+            isTermsRoute;
 
         if (session == null) {
           return authPath ? null : '/login';
+        }
+
+        if (isTermsRoute) {
+          return null;
         }
 
         if (!session.isActive) {
@@ -173,6 +186,34 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
               BookingDetailScreen(bookingId: state.pathParameters['id']!),
         ),
         GoRoute(
+          path: '/terms-of-service',
+          builder: (context, state) => const TermsOfServiceScreen(),
+        ),
+        GoRoute(
+          path: '/member/saved-addresses',
+          builder: (context, state) => const SavedAddressesScreen(),
+        ),
+        GoRoute(
+          path: '/help-faqs',
+          builder: (context, state) => const HelpFaqsScreen(),
+        ),
+        GoRoute(
+          path: '/delivery-guidelines',
+          builder: (context, state) => const DeliveryGuidelinesScreen(),
+        ),
+        GoRoute(
+          path: '/privacy-policy',
+          builder: (context, state) => const PrivacyPolicyScreen(),
+        ),
+        GoRoute(
+          path: '/contact-support',
+          builder: (context, state) => const ContactSupportScreen(),
+        ),
+        GoRoute(
+          path: '/notification-preferences',
+          builder: (context, state) => const NotificationPreferencesScreen(),
+        ),
+        GoRoute(
           path: '/admin/orders/new',
           builder: (context, state) => const AdminCreateOrderScreen(),
         ),
@@ -189,6 +230,22 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
               startInEditMode: true,
             ),
           ),
+        ),
+        GoRoute(
+          path: '/admin/analytics',
+          builder: (context, state) => const AdminAnalyticsScreen(),
+        ),
+        GoRoute(
+          path: '/admin/analytics/riders/:id',
+          builder: (context, state) {
+            final extra = state.extra as Map<String, dynamic>?;
+            return AdminRiderDetailScreen(
+              riderId: state.pathParameters['id']!,
+              from: extra?['from'] as String?,
+              to: extra?['to'] as String?,
+              riderName: extra?['name'] as String?,
+            );
+          },
         ),
         ShellRoute(
           builder: (context, state, child) =>
@@ -323,6 +380,7 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
   void dispose() {
     _openedAppSubscription?.cancel();
     _foregroundMessageSubscription?.cancel();
+    _router.dispose();
     super.dispose();
   }
 

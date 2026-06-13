@@ -5,6 +5,7 @@ export type OrderStatus =
   | 'confirmed'
   | 'batched'
   | 'assigned'
+  | 'out_for_pickup'
   | 'picked_up'
   | 'in_transit'
   | 'arrived_at_hub'
@@ -52,6 +53,9 @@ export interface Address {
   placeId?: string;
   notes?: string;
   isDefault: boolean;
+  personName?: string;
+  contactNumber?: string;
+  addressType?: 'sender' | 'recipient';
   createdAt: string;
 }
 
@@ -70,6 +74,7 @@ export interface RiderProfile {
   profileId: string;
   coverageZone: string[];
   isAvailable: boolean;
+  availabilityUpdatedAt?: string;
   vehiclePlate?: string;
   createdAt: string;
   updatedAt: string;
@@ -212,6 +217,22 @@ export interface ProofOfPickup {
   longitude?: number;
   createdAt: string;
 }
+
+export type NotificationCategory =
+  | 'booking'
+  | 'delivery'
+  | 'account'
+  | 'marketing';
+
+export interface NotificationChannelPrefs {
+  inApp: boolean;
+  push: boolean;
+}
+
+export type NotificationPreferences = Record<
+  NotificationCategory,
+  NotificationChannelPrefs
+>;
 
 export interface NotificationRecord {
   id: string;

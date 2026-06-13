@@ -1,9 +1,10 @@
-import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Profile } from '../../store/types';
+import { SetAvailabilityDto } from './dto/set-availability.dto';
 import { RiderService } from './rider.service';
 
 @ApiTags('Riders')
@@ -38,5 +39,15 @@ export class RiderController {
   @ApiOperation({ summary: "Get current rider's delivery history" })
   getDeliveries(@Req() request: { user: Profile }) {
     return this.riderService.getDeliveries(request.user);
+  }
+
+  @Patch('rider/availability')
+  @Roles('rider')
+  @ApiOperation({ summary: 'Go online or offline (rejects offline if on active route)' })
+  setAvailability(
+    @Req() request: { user: Profile },
+    @Body() dto: SetAvailabilityDto,
+  ) {
+    return this.riderService.setAvailability(request.user, dto);
   }
 }

@@ -144,6 +144,22 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     context.go('/rider/history');
   }
 
+  String _currentStopLabel(List<RouteStop> stops) {
+    final current = stops
+        .where(
+          (s) =>
+              !s.isCompleted &&
+              s.orderStatus != 'delivered' &&
+              s.orderStatus != 'failed_attempt',
+        )
+        .toList()
+      ..sort((a, b) => a.sequence.compareTo(b.sequence));
+    if (current.isNotEmpty && current.first.type == 'PICKUP') {
+      return 'Continue Pickup';
+    }
+    return 'Continue Delivery';
+  }
+
   void _continueDelivery(List<RouteStop> stops) {
     final sortedStops = [...stops]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
@@ -190,7 +206,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Insertion accepted and route updated.')),
       );
-      await _refresh();
+      if (mounted) await _refresh();
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
@@ -251,7 +267,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Insertion declined.')),
       );
-      await _refresh();
+      if (mounted) await _refresh();
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
@@ -471,7 +487,9 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                                         onPressed: () => _continueDelivery(
                                           activeBatch.stops,
                                         ),
-                                        child: const Text('Continue Delivery'),
+                                        child: Text(
+                                          _currentStopLabel(activeBatch.stops),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -494,7 +512,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                           final alert = _activeInsertionAlert(
                             notificationSnapshot.data ?? const [],
                           );
-                          if (alert == null || activeBatch == null) {
+                          if (alert == null) {
                             return const SizedBox.shrink();
                           }
 
@@ -504,11 +522,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                               alert: alert,
                               isBusy: _isHandlingInsertion,
                               onAccept: () => _acceptInsertion(
-                                batchId: activeBatch.batchId,
+                                batchId: alert.batchId,
                                 orderId: alert.orderId,
                               ),
                               onDecline: () => _declineInsertion(
-                                batchId: activeBatch.batchId,
+                                batchId: alert.batchId,
                                 orderId: alert.orderId,
                               ),
                             ),
@@ -541,7 +559,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                               pickups: batch.pickupStops,
                               routeMeta: batch.metaLine,
                               pickupWindow: batch.dateLine,
-                              status: batch.completedStops == batch.totalStops
+                              status: batch.isBatchCompleted
                                   ? 'Completed'
                                   : 'Ready',
                               hub: batch.hubLabel,
@@ -594,7 +612,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       }
 
       final orderId = data['orderId'] as String?;
-      if (orderId == null || orderId.isEmpty) {
+      final batchId = data['batchId'] as String?;
+      if (orderId == null ||
+          orderId.isEmpty ||
+          batchId == null ||
+          batchId.isEmpty) {
         continue;
       }
 
@@ -605,6 +627,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
 
       return _IntradayAlert(
         orderId: orderId,
+        batchId: batchId,
         pickupAddress: data['pickupAddress'] as String? ?? 'New pickup',
         distanceKm: (data['distanceKm'] as num?)?.toDouble(),
         expiresAt: expiresAt,
@@ -617,12 +640,14 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
 class _IntradayAlert {
   const _IntradayAlert({
     required this.orderId,
+    required this.batchId,
     required this.pickupAddress,
     this.distanceKm,
     this.expiresAt,
   });
 
   final String orderId;
+  final String batchId;
   final String pickupAddress;
   final double? distanceKm;
   final DateTime? expiresAt;
@@ -826,14 +851,6 @@ class _AssignedBatchCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 3,
-            height: 114,
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius: BorderRadius.circular(999),
-            ),
-          ),
           Expanded(
             child: InkWell(
               onTap: onTap,
@@ -877,11 +894,20 @@ class _AssignedBatchCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '$pickups pickups',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          '$pickups',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(color: AppColors.primary),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'pickups',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.textSecondary),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -972,6 +998,15 @@ class _RiderBatchSnapshot {
     required this.dateLine,
   });
 
+  static const _pickupDoneStatuses = {
+    'arrived_at_hub',
+    'out_for_delivery',
+    'delivered',
+    'failed_attempt',
+    'returned_to_sender',
+    'cancelled',
+  };
+
   factory _RiderBatchSnapshot.fromStops(String batchId, List<RouteStop> stops) {
     final sortedStops = [...stops]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
@@ -1025,4 +1060,11 @@ class _RiderBatchSnapshot {
   final String dateLine;
 
   int get totalStops => stops.length;
+
+  bool get isBatchCompleted => stops.every((stop) {
+    if (stop.type == 'PICKUP') {
+      return _pickupDoneStatuses.contains(stop.orderStatus);
+    }
+    return stop.isCompleted;
+  });
 }

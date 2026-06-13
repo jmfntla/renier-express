@@ -7,6 +7,7 @@ export type CreateOrderStatusHistoryInput = Omit<
 
 export abstract class OrderStatusHistoryRepository {
   abstract listForOrder(orderId: string): Promise<OrderStatusHistory[]>;
+  abstract listAll(): Promise<OrderStatusHistory[]>;
   abstract create(
     input: CreateOrderStatusHistoryInput,
   ): Promise<OrderStatusHistory>;

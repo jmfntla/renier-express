@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
+import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/philippine_time.dart';
+import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
 
 class AdminProfileScreen extends ConsumerStatefulWidget {
@@ -18,22 +21,29 @@ class AdminProfileScreen extends ConsumerStatefulWidget {
 class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
   int? _currentCapacity;
   bool _loadingCapacity = false;
+  bool _exportingCsv = false;
+  BusinessSettings? _settings;
 
   @override
   void initState() {
     super.initState();
-    _loadCapacity();
+    _loadSettings();
   }
 
-  Future<void> _loadCapacity() async {
+  Future<void> _loadSettings() async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null) return;
     setState(() => _loadingCapacity = true);
     try {
-      final summary = await ref
+      final settings = await ref
           .read(backendRepositoryProvider)
-          .capacity(token, DateTime.now(), forceRefresh: true);
-      if (mounted) setState(() => _currentCapacity = summary.totalCapacity);
+          .businessSettings(token, forceRefresh: true);
+      if (mounted) {
+        setState(() {
+          _settings = settings;
+          _currentCapacity = settings.dailyCapacity;
+        });
+      }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingCapacity = false);
@@ -63,7 +73,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
         setState(() => _currentCapacity = confirmed);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Daily capacity updated to $confirmed orders/day'),
+            content: Text('Daily capacity updated to $confirmed stops/day'),
           ),
         );
       }
@@ -78,17 +88,67 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
     }
   }
 
+  Future<void> _exportCsv() async {
+    if (_exportingCsv) return;
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null) return;
+
+    setState(() => _exportingCsv = true);
+    try {
+      final today = philippineDateKey(philippineToday());
+      final from = _subtractDays(today, 29);
+      final csv = await ref
+          .read(backendRepositoryProvider)
+          .exportOrdersCsv(token, from: from, to: today);
+      final lines = csv.split('\n').length - 1;
+      if (!mounted) return;
+      Clipboard.setData(ClipboardData(text: csv));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$lines orders exported — CSV copied to clipboard'),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exportingCsv = false);
+    }
+  }
+
+  static String _subtractDays(String dateKey, int days) {
+    final parts = dateKey.split('-');
+    final d = DateTime.utc(
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+      int.parse(parts[2]),
+    ).subtract(Duration(days: days));
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final name = session?.fullName ?? 'Admin User';
     final email = session?.email ?? 'admin@renierexpress.com';
+    final contactNumber = session?.contactNumber ?? '';
 
     final capacitySubtitle = _loadingCapacity
         ? 'Loading…'
         : _currentCapacity != null
-            ? '$_currentCapacity orders / day'
-            : '150 orders / day';
+            ? '$_currentCapacity stops / day'
+            : '150 stops / day';
+    final cutoffSubtitle = _settings == null
+        ? (_loadingCapacity ? 'Loading…' : '8:00 PM')
+        : _formatCutoff(_settings!.cutoffTime);
+    final deliveryFeeSubtitle = _settings == null
+        ? (_loadingCapacity ? 'Loading…' : 'PHP 100 per delivery')
+        : 'PHP ${_settings!.deliveryFeePhp.toStringAsFixed(0)} per delivery';
 
     return Column(
       children: [
@@ -101,7 +161,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
         ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: _loadCapacity,
+            onRefresh: _loadSettings,
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
@@ -135,6 +195,27 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(color: AppColors.textSecondary),
                             ),
+                            if (contactNumber.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.phone_outlined,
+                                    size: 13,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    contactNumber,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -148,7 +229,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                     TestKeys.adminProfileAnalytics,
                     OutlinedButton(
                       key: TestKeys.adminProfileAnalytics,
-                      onPressed: () => context.go('/admin'),
+                      onPressed: () => context.push('/admin/analytics'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
                         foregroundColor: AppColors.teal,
@@ -168,9 +249,9 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       iconTint: AppColors.primary,
                       iconBg: AppColors.primaryTint,
                       label: 'Cutoff Time',
-                      subtitle: '8:00 PM',
+                      subtitle: cutoffSubtitle,
                       testKey: TestKeys.adminProfileCutoffTime,
-                      onTap: () => _showPlaceholder(context, 'Cutoff Time'),
+                      onTap: _editCutoffTime,
                     ),
                     _SettingsItem(
                       icon: Icons.inventory_2_outlined,
@@ -193,9 +274,9 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       iconTint: AppColors.teal,
                       iconBg: AppColors.tealTint,
                       label: 'Delivery Fee',
-                      subtitle: 'PHP 100 per delivery',
+                      subtitle: deliveryFeeSubtitle,
                       testKey: TestKeys.adminProfileDeliveryFee,
-                      onTap: () => _showPlaceholder(context, 'Delivery Fee'),
+                      onTap: _editDeliveryFee,
                     ),
                   ],
                 ),
@@ -210,8 +291,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       iconBg: AppColors.primaryTint,
                       label: 'Push Preferences',
                       testKey: TestKeys.adminProfilePushPreferences,
-                      onTap: () =>
-                          _showPlaceholder(context, 'Push Preferences'),
+                      onTap: () => context.push('/notification-preferences'),
                     ),
                   ],
                 ),
@@ -221,12 +301,15 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                 _SettingsGroup(
                   items: [
                     _SettingsItem(
-                      icon: Icons.download_rounded,
+                      icon: _exportingCsv
+                          ? Icons.hourglass_top_rounded
+                          : Icons.download_rounded,
                       iconTint: AppColors.teal,
                       iconBg: AppColors.tealTint,
                       label: 'Export All Data',
+                      subtitle: _exportingCsv ? 'Exporting…' : 'Last 30 days as CSV',
                       testKey: TestKeys.adminProfileExport,
-                      onTap: () => _showPlaceholder(context, 'Export All Data'),
+                      onTap: _exportingCsv ? () {} : _exportCsv,
                     ),
                   ],
                 ),
@@ -236,16 +319,22 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                 _SettingsGroup(
                   items: [
                     _SettingsItem(
+                      icon: Icons.person_outline_rounded,
+                      label: 'Edit Profile',
+                      testKey: TestKeys.adminProfileEditProfile,
+                      onTap: () => showEditProfileDialog(context),
+                    ),
+                    _SettingsItem(
                       icon: Icons.mail_outline_rounded,
                       label: 'Change Email',
                       testKey: TestKeys.adminProfileChangeEmail,
-                      onTap: () => _showPlaceholder(context, 'Change Email'),
+                      onTap: () => showChangeEmailDialog(context),
                     ),
                     _SettingsItem(
                       icon: Icons.lock_outline_rounded,
                       label: 'Change Password',
                       testKey: TestKeys.adminProfileChangePassword,
-                      onTap: () => _showPlaceholder(context, 'Change Password'),
+                      onTap: () => showChangePasswordDialog(context),
                     ),
                   ],
                 ),
@@ -287,10 +376,173 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
     }
   }
 
-  static void _showPlaceholder(BuildContext context, String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label is not wired yet in the admin flow.')),
+  Future<void> _editCutoffTime() async {
+    final controller = TextEditingController(
+      text: _settings?.cutoffTime ?? '20:00',
     );
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Booking Cutoff Time'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Bookings placed after the cutoff are deferred to the next available delivery day. Enter a 24-hour time (HH:mm), Philippine time.',
+                style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Cutoff time',
+                  hintText: '20:00',
+                ),
+                validator: (v) {
+                  final value = (v ?? '').trim();
+                  final match = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$')
+                      .hasMatch(value);
+                  return match ? null : 'Use 24-hour HH:mm (e.g. 20:00)';
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.of(ctx).pop(controller.text.trim());
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == null || !mounted) return;
+    await _saveSettings(cutoffTime: saved, successLabel: 'Cutoff time updated');
+  }
+
+  Future<void> _editDeliveryFee() async {
+    final controller = TextEditingController(
+      text: _settings?.deliveryFeePhp.toStringAsFixed(0) ?? '100',
+    );
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delivery Fee'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Flat delivery fee applied to every booking, regardless of distance. For COD orders this is collected from the recipient along with the item amount.',
+                style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: controller,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Delivery fee',
+                  prefixText: 'PHP ',
+                ),
+                validator: (v) {
+                  final n = int.tryParse(v ?? '');
+                  if (n == null || n < 0) return 'Enter a valid amount';
+                  if (n > 100000) return 'Value too large';
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.of(ctx).pop(int.parse(controller.text));
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == null || !mounted) return;
+    await _saveSettings(
+      deliveryFeePhp: saved,
+      successLabel: 'Delivery fee updated to PHP $saved',
+    );
+  }
+
+  Future<void> _saveSettings({
+    int? deliveryFeePhp,
+    String? cutoffTime,
+    required String successLabel,
+  }) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null) return;
+    try {
+      final updated = await ref
+          .read(backendRepositoryProvider)
+          .updateBusinessSettings(
+            token,
+            deliveryFeePhp: deliveryFeePhp,
+            cutoffTime: cutoffTime,
+          );
+      if (!mounted) return;
+      setState(() {
+        _settings = updated;
+        _currentCapacity = updated.dailyCapacity;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(successLabel)));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+    }
+  }
+
+  static String _formatCutoff(String raw) {
+    final parts = raw.split(':');
+    if (parts.length != 2) return raw;
+    final hour = int.tryParse(parts[0]);
+    final minute = parts[1];
+    if (hour == null) return raw;
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final hour12 = hour % 12 == 0 ? 12 : hour % 12;
+    return '$hour12:$minute $period';
   }
 
   static String _initials(String fullName) {
@@ -333,7 +585,7 @@ class _CapacityDialogState extends State<_CapacityDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Set the maximum number of orders accepted per day. This controls the capacity shown during booking and batch generation.',
+              'Set the maximum number of stops accepted per day. This controls the capacity shown during booking and batch generation.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -345,8 +597,8 @@ class _CapacityDialogState extends State<_CapacityDialog> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
-                labelText: 'Max orders / day',
-                suffixText: 'orders',
+                labelText: 'Max stops / day',
+                suffixText: 'stops',
               ),
               validator: (v) {
                 final n = int.tryParse(v ?? '');

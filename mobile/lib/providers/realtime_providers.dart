@@ -13,8 +13,9 @@ final ordersChangesProvider = StreamProvider.autoDispose<void>((ref) {
 });
 
 /// Emits on changes to `order_status_history`.
-final orderStatusHistoryChangesProvider =
-    StreamProvider.autoDispose<void>((ref) {
+final orderStatusHistoryChangesProvider = StreamProvider.autoDispose<void>((
+  ref,
+) {
   return _tableChangesStream(ref, table: 'order_status_history');
 });
 
@@ -38,15 +39,17 @@ final proofOfDeliveryChangesProvider = StreamProvider.autoDispose<void>((ref) {
   return _tableChangesStream(ref, table: 'proof_of_delivery');
 });
 
+/// Emits on changes to `proof_of_pickup`.
+final proofOfPickupChangesProvider = StreamProvider.autoDispose<void>((ref) {
+  return _tableChangesStream(ref, table: 'proof_of_pickup');
+});
+
 /// Emits on changes to `rider_locations`.
 final riderLocationsChangesProvider = StreamProvider.autoDispose<void>((ref) {
   return _tableChangesStream(ref, table: 'rider_locations');
 });
 
-Stream<void> _tableChangesStream(
-  Ref ref, {
-  required String table,
-}) {
+Stream<void> _tableChangesStream(Ref ref, {required String table}) {
   // Re-subscribe whenever the session changes (login/logout).
   ref.watch(sessionProvider);
 

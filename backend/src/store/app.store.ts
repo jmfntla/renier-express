@@ -6,6 +6,9 @@ import {
   Batch,
   DeviceToken,
   InviteLink,
+  NotificationCategory,
+  NotificationChannelPrefs,
+  NotificationPreferences,
   NotificationRecord,
   Order,
   OrderStatus,
@@ -28,6 +31,37 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
+  'booking',
+  'delivery',
+  'account',
+  'marketing',
+];
+
+function defaultNotificationPreferences(): NotificationPreferences {
+  return {
+    booking: { inApp: true, push: true },
+    delivery: { inApp: true, push: true },
+    account: { inApp: true, push: true },
+    marketing: { inApp: true, push: false },
+  };
+}
+
+function mergeNotificationPreferences(
+  stored: NotificationPreferences | undefined,
+): NotificationPreferences {
+  const base = defaultNotificationPreferences();
+  if (!stored) {
+    return base;
+  }
+  for (const category of NOTIFICATION_CATEGORIES) {
+    if (stored[category]) {
+      base[category] = { ...base[category], ...stored[category] };
+    }
+  }
+  return base;
+}
+
 @Injectable()
 export class AppStore {
   private sessions: Session[] = [];
@@ -43,6 +77,7 @@ export class AppStore {
   private proofOfDelivery: ProofOfDelivery[] = [];
   private proofOfPickup: ProofOfPickup[] = [];
   private notifications: NotificationRecord[] = [];
+  private notificationPreferences = new Map<string, NotificationPreferences>();
   private aiTrainingData: AiTrainingData[] = [];
   private riderLocations: RiderLocation[] = [];
   private deviceTokens: DeviceToken[] = [];
@@ -56,6 +91,8 @@ export class AppStore {
     intraday_max_delay_minutes: 30,
     daily_capacity_limit: 150,
     default_delivery_window_minutes: 60,
+    delivery_fee_php: 100,
+    rider_commission_php: 50,
     ai_prophet_enabled: false,
     ai_xgboost_enabled: false,
   };
@@ -63,9 +100,12 @@ export class AppStore {
   constructor() {
     const createdAt = nowIso();
     const adminId = randomUUID();
+    const riderNorthLuzonId = randomUUID();
     const riderId = randomUUID();
     const riderNorthId = randomUUID();
+    const riderMakatiId = randomUUID();
     const riderSouthId = randomUUID();
+    const riderCaviteId = randomUUID();
     const memberId = randomUUID();
 
     this.profiles = [
@@ -83,10 +123,23 @@ export class AppStore {
         updatedAt: createdAt,
       },
       {
+        id: riderNorthLuzonId,
+        authId: randomUUID(),
+        role: 'rider',
+        fullName: 'North Luzon Rider',
+        contactNumber: '09170000005',
+        email: 'rider.north-luzon@renierexpress.local',
+        password: 'rider123',
+        registrationStatus: 'approved',
+        isActive: true,
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
         id: riderId,
         authId: randomUUID(),
         role: 'rider',
-        fullName: 'Rider User',
+        fullName: 'Central East Rider',
         contactNumber: '09170000002',
         email: 'rider@renierexpress.local',
         password: 'rider123',
@@ -99,9 +152,22 @@ export class AppStore {
         id: riderNorthId,
         authId: randomUUID(),
         role: 'rider',
-        fullName: 'North Rider',
+        fullName: 'North Metro Rider',
         contactNumber: '09170000004',
         email: 'rider.north@renierexpress.local',
+        password: 'rider123',
+        registrationStatus: 'approved',
+        isActive: true,
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: riderMakatiId,
+        authId: randomUUID(),
+        role: 'rider',
+        fullName: 'Makati BGC Rider',
+        contactNumber: '09170000008',
+        email: 'rider.makati@renierexpress.local',
         password: 'rider123',
         registrationStatus: 'approved',
         isActive: true,
@@ -112,9 +178,22 @@ export class AppStore {
         id: riderSouthId,
         authId: randomUUID(),
         role: 'rider',
-        fullName: 'South Rider',
+        fullName: 'South Metro Laguna Rider',
         contactNumber: '09170000009',
         email: 'rider.south@renierexpress.local',
+        password: 'rider123',
+        registrationStatus: 'approved',
+        isActive: true,
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: riderCaviteId,
+        authId: randomUUID(),
+        role: 'rider',
+        fullName: 'Cavite Rider',
+        contactNumber: '09170000010',
+        email: 'rider.cavite@renierexpress.local',
         password: 'rider123',
         registrationStatus: 'approved',
         isActive: true,
@@ -139,21 +218,48 @@ export class AppStore {
       this.seedProfileIds.add(profile.id);
     }
 
+    const riderNorthLuzonProfileId = randomUUID();
     const riderProfileId = randomUUID();
     const riderNorthProfileId = randomUUID();
+    const riderMakatiProfileId = randomUUID();
     const riderSouthProfileId = randomUUID();
+    const riderCaviteProfileId = randomUUID();
     this.riderProfiles = [
+      {
+        id: riderNorthLuzonProfileId,
+        profileId: riderNorthLuzonId,
+        coverageZone: [
+          'North Luzon',
+          'Bulacan',
+          'Pampanga',
+          'Malolos',
+          'Meycauayan',
+          'San Jose del Monte',
+          'Baliwag',
+          'San Fernando',
+          'Angeles',
+        ],
+        isAvailable: true,
+        vehiclePlate: 'NLZ-1101',
+        createdAt,
+        updatedAt: createdAt,
+      },
       {
         id: riderProfileId,
         profileId: riderId,
         coverageZone: [
-          'Metro Manila Central',
+          'Central Metro Manila',
+          'East Metro Manila',
+          'Rizal',
           'Manila',
           'Quezon City',
-          'Pasig',
-          'Mandaluyong',
           'San Juan',
+          'Mandaluyong',
+          'Pasig',
           'Marikina',
+          'Cainta',
+          'Taytay',
+          'Antipolo',
         ],
         isAvailable: true,
         vehiclePlate: 'ABC-1234',
@@ -164,15 +270,34 @@ export class AppStore {
         id: riderNorthProfileId,
         profileId: riderNorthId,
         coverageZone: [
-          'Bulacan',
           'North Metro Manila',
           'Caloocan',
           'Valenzuela',
           'Malabon',
           'Navotas',
+          'Novaliches',
+          'North Quezon City',
+          'Fairview',
         ],
         isAvailable: true,
         vehiclePlate: 'NTH-2208',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: riderMakatiProfileId,
+        profileId: riderMakatiId,
+        coverageZone: [
+          'Makati BGC Corridor',
+          'Makati',
+          'BGC',
+          'Bonifacio Global City',
+          'Taguig',
+          'Pasay',
+          'Pateros',
+        ],
+        isAvailable: true,
+        vehiclePlate: 'MKT-4404',
         createdAt,
         updatedAt: createdAt,
       },
@@ -181,21 +306,41 @@ export class AppStore {
         profileId: riderSouthId,
         coverageZone: [
           'Metro Manila South',
-          'Makati',
-          'BGC',
-          'Taguig',
-          'Pasay',
+          'Laguna',
           'Paranaque',
           'Muntinlupa',
           'Las Pinas',
-          'Pateros',
-          'Cavite',
-          'Imus',
-          'Bacoor',
-          'Dasmarinas',
+          'San Pedro',
+          'Binan',
+          'Santa Rosa',
+          'Cabuyao',
+          'Calamba',
         ],
         isAvailable: true,
-        vehiclePlate: 'STH-4499',
+        vehiclePlate: 'STH-5505',
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: riderCaviteProfileId,
+        profileId: riderCaviteId,
+        coverageZone: [
+          'Cavite',
+          'Bacoor',
+          'Imus',
+          'Dasmarinas',
+          'General Trias',
+          'Kawit',
+          'Noveleta',
+          'Rosario',
+          'Tanza',
+          'Trece Martires',
+          'Silang',
+          'Carmona',
+          'Makati',
+        ],
+        isAvailable: true,
+        vehiclePlate: 'CVT-6606',
         createdAt,
         updatedAt: createdAt,
       },
@@ -605,6 +750,16 @@ export class AppStore {
     return this.riderProfiles.find((rider) => rider.id === id);
   }
 
+  updateRiderAvailability(id: string, isAvailable: boolean): RiderProfile | undefined {
+    const rider = this.riderProfiles.find((r) => r.id === id);
+    if (!rider) return undefined;
+    const now = nowIso();
+    rider.isAvailable = isAvailable;
+    rider.availabilityUpdatedAt = now;
+    rider.updatedAt = now;
+    return rider;
+  }
+
   listAddresses(profileId: string): Address[] {
     return this.addresses.filter((address) => address.profileId === profileId);
   }
@@ -675,6 +830,10 @@ export class AppStore {
 
   listOrderHistory(orderId: string): OrderStatusHistory[] {
     return this.orderStatusHistory.filter((item) => item.orderId === orderId);
+  }
+
+  listAllOrderHistory(): OrderStatusHistory[] {
+    return [...this.orderStatusHistory];
   }
 
   createStop(input: Omit<Stop, 'id' | 'createdAt'>): Stop {
@@ -764,6 +923,29 @@ export class AppStore {
       notification.isRead = true;
     }
     return notification;
+  }
+
+  getNotificationPreferences(profileId: string): NotificationPreferences {
+    const stored = this.notificationPreferences.get(profileId);
+    return mergeNotificationPreferences(stored);
+  }
+
+  setNotificationPreferences(
+    profileId: string,
+    patch: Partial<
+      Record<NotificationCategory, Partial<NotificationChannelPrefs>>
+    >,
+  ): NotificationPreferences {
+    const current = this.getNotificationPreferences(profileId);
+    const next: NotificationPreferences = { ...current };
+    for (const category of NOTIFICATION_CATEGORIES) {
+      const update = patch[category];
+      if (update) {
+        next[category] = { ...current[category], ...update };
+      }
+    }
+    this.notificationPreferences.set(profileId, next);
+    return next;
   }
 
   markAllNotificationsRead(profileId: string): number {

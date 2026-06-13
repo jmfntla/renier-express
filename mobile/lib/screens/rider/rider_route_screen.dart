@@ -153,7 +153,13 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
               CenteredTitleBar(
                 title: screenTitle,
                 leading: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/rider');
+                    }
+                  },
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
@@ -583,7 +589,6 @@ class _RouteStopCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(width: 4, color: typeColor),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(14),

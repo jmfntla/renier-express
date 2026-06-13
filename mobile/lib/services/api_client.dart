@@ -8,7 +8,7 @@ class ApiClient {
     : _baseUrls = _resolveBaseUrls(),
       _dio = Dio(
         BaseOptions(
-          connectTimeout: const Duration(seconds: 8),
+          connectTimeout: const Duration(seconds: 3),
           sendTimeout: const Duration(seconds: 25),
           receiveTimeout: const Duration(seconds: 20),
           headers: const {
@@ -58,6 +58,27 @@ class ApiClient {
         options: options,
       ),
     );
+  }
+
+  Future<String> getText(
+    String path, {
+    String? accessToken,
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    final result = await _send(
+      'GET',
+      path,
+      accessToken: accessToken,
+      request: (url, options) => _dio.get<String>(
+        url,
+        queryParameters: queryParameters,
+        options: Options(
+          headers: options.headers,
+          responseType: ResponseType.plain,
+        ),
+      ),
+    );
+    return result as String;
   }
 
   Future<dynamic> post(

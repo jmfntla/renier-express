@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +11,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/places_service.dart';
-import '../../services/saved_address_storage.dart';
+import '../../utils/coverage_zone.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import 'address_picker_screen.dart';
@@ -23,7 +25,7 @@ class CreateBookingScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
-  static const double _flatDeliveryFeePhp = 100;
+  double _flatDeliveryFeePhp = 100;
 
   final _formKey = GlobalKey<FormState>();
   final _pickupAddressController = TextEditingController();
@@ -36,8 +38,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _codAmountController = TextEditingController();
   final _remarksController = TextEditingController();
 
-  final _savedAddressStorage = SavedAddressStorage();
-
   double _pickupLat = MapsConfig.fallbackPickup.latitude;
   double _pickupLng = MapsConfig.fallbackPickup.longitude;
   double _dropoffLat = MapsConfig.fallbackDropoff.latitude;
@@ -46,11 +46,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   late DateTime _deliveryDate;
   TimeWindowPreference? _timeWindowPreference = TimeWindowPreference.morning;
   bool _isSubmitting = false;
-  bool _isLoadingCapacity = false;
   bool _isIntraday = false;
+  bool _isIntradayUnavailable = false;
   bool _paymentOnDelivery = false;
-  CapacitySummary? _capacity;
-  String? _capacityError;
+  String? _pickupCoverageError;
+  String? _dropoffCoverageError;
 
   List<SavedAddress> _senderAddresses = [];
   List<SavedAddress> _recipientAddresses = [];
@@ -60,6 +60,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   bool get _isTestMode => RuntimeEnv.env == 'test';
 
   String? get _userId => ref.read(sessionProvider)?.id;
+  String? get _token => ref.read(sessionProvider)?.accessToken;
+
+  DateTime get _earliestPickupDate {
+    final today = philippineToday();
+    if (_isIntradayUnavailable) {
+      return addPhilippineDays(today, 1);
+    }
+    return _isTestMode ? today : addPhilippineDays(today, 1);
+  }
 
   @override
   void initState() {
@@ -67,9 +76,26 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final today = philippineToday();
     _pickupDate = _isTestMode ? today : addPhilippineDays(today, 1);
     _deliveryDate = _isTestMode ? today : addPhilippineDays(today, 2);
-    _loadCapacity();
     _loadSavedAddresses();
+    _loadDeliveryFee();
     _prefillSenderFromSession();
+  }
+
+  Future<void> _loadDeliveryFee() async {
+    final token = _token;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    try {
+      final settings = await ref
+          .read(backendRepositoryProvider)
+          .businessSettings(token);
+      if (mounted) {
+        setState(() => _flatDeliveryFeePhp = settings.deliveryFeePhp);
+      }
+    } catch (_) {
+      // Fall back to the default fee if settings cannot be loaded.
+    }
   }
 
   void _prefillSenderFromSession() {
@@ -80,17 +106,30 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     }
   }
 
-  Future<void> _loadSavedAddresses() async {
-    final userId = _userId;
-    if (userId == null) return;
+  Future<void> _loadSavedAddresses({bool forceRefresh = false}) async {
+    final token = _token;
+    if (token == null || token.isEmpty) return;
 
-    final sender = await _savedAddressStorage.load(userId, isSender: true);
-    final recipient = await _savedAddressStorage.load(userId, isSender: false);
-    if (mounted) {
-      setState(() {
-        _senderAddresses = sender;
-        _recipientAddresses = recipient;
-      });
+    try {
+      final repo = ref.read(backendRepositoryProvider);
+      final sender = await repo.savedAddresses(
+        token,
+        isSender: true,
+        forceRefresh: forceRefresh,
+      );
+      final recipient = await repo.savedAddresses(
+        token,
+        isSender: false,
+        forceRefresh: forceRefresh,
+      );
+      if (mounted) {
+        setState(() {
+          _senderAddresses = sender;
+          _recipientAddresses = recipient;
+        });
+      }
+    } catch (_) {
+      // Saved addresses are optional convenience; silently ignore errors.
     }
   }
 
@@ -108,44 +147,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     super.dispose();
   }
 
-  Future<void> _loadCapacity() async {
-    if (_isIntraday) {
-      setState(() {
-        _capacity = null;
-        _capacityError = null;
-        _isLoadingCapacity = false;
-      });
-      return;
-    }
-
-    final token = ref.read(sessionProvider)?.accessToken;
-    if (token == null || token.isEmpty) {
-      return;
-    }
-
-    setState(() {
-      _isLoadingCapacity = true;
-      _capacityError = null;
-    });
-
-    try {
-      final result = await ref
-          .read(backendRepositoryProvider)
-          .capacity(token, _deliveryDate);
-      if (mounted) {
-        setState(() => _capacity = result);
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _capacityError = error.toString().replaceFirst('Exception: ', '');
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingCapacity = false);
-      }
-    }
+  Future<void> _waitForFrame() {
+    final completer = Completer<void>();
+    WidgetsBinding.instance.addPostFrameCallback((_) => completer.complete());
+    return completer.future;
   }
 
   Future<void> _pickPickupDate() async {
@@ -156,9 +161,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _pickupDate,
-      firstDate: _isTestMode
-          ? philippineToday()
-          : addPhilippineDays(philippineToday(), 1),
+      firstDate: _earliestPickupDate,
       lastDate: addPhilippineDays(philippineToday(), 90),
     );
     if (picked == null) {
@@ -171,7 +174,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _deliveryDate = _pickupDate.add(const Duration(days: 1));
       }
     });
-    await _loadCapacity();
+
   }
 
   Future<void> _pickDeliveryDate() async {
@@ -190,7 +193,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     }
 
     setState(() => _deliveryDate = picked);
-    await _loadCapacity();
+
   }
 
   Future<void> _selectAddress({required bool pickup}) async {
@@ -218,12 +221,29 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _pickupLat = selection.latitude;
         _pickupLng = selection.longitude;
         _selectedSenderAddress = _findMatchingSavedAddress(isSender: true);
+        _pickupCoverageError = _coverageErrorFor(
+          selection.address,
+          selection.latitude,
+          selection.longitude,
+        );
       } else {
         _dropoffLat = selection.latitude;
         _dropoffLng = selection.longitude;
         _selectedRecipientAddress = _findMatchingSavedAddress(isSender: false);
+        _dropoffCoverageError = _coverageErrorFor(
+          selection.address,
+          selection.latitude,
+          selection.longitude,
+        );
       }
     });
+
+    final coverageError = pickup ? _pickupCoverageError : _dropoffCoverageError;
+    if (coverageError != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(coverageError)));
+    }
   }
 
   void _applySavedAddress(SavedAddress address, {required bool isSender}) {
@@ -235,6 +255,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _pickupLat = address.lat;
         _pickupLng = address.lng;
         _selectedSenderAddress = address;
+        _pickupCoverageError = _coverageErrorFor(
+          address.address,
+          address.lat,
+          address.lng,
+        );
       } else {
         _recipientNameController.text = address.personName;
         _recipientContactController.text = address.contactNumber;
@@ -242,6 +267,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _dropoffLat = address.lat;
         _dropoffLng = address.lng;
         _selectedRecipientAddress = address;
+        _dropoffCoverageError = _coverageErrorFor(
+          address.address,
+          address.lat,
+          address.lng,
+        );
         if (address.remarks != null && address.remarks!.isNotEmpty) {
           _remarksController.text = address.remarks!;
         }
@@ -315,14 +345,16 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         addresses: addresses,
         isSender: isSender,
         onDelete: (address) async {
-          final userId = _userId;
-          if (userId == null) return;
-          await _savedAddressStorage.removeAddress(
-            userId,
-            isSender: isSender,
-            addressId: address.id,
-          );
-          await _loadSavedAddresses();
+          final token = _token;
+          if (token == null) return;
+          try {
+            await ref
+                .read(backendRepositoryProvider)
+                .deleteSavedAddress(token, address.id);
+            await _loadSavedAddresses(forceRefresh: true);
+          } catch (_) {
+            // Ignore delete errors silently in picker context.
+          }
         },
       ),
     );
@@ -429,7 +461,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       ),
     );
 
-    labelController.dispose();
+    // Defer disposal so the dialog overlay fully deactivates first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      labelController.dispose();
+    });
     return saved;
   }
 
@@ -437,17 +472,26 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     BuildContext ctx,
     _PendingSaveData data,
   ) async {
-    final saved = await _showSaveAddressDialog(
-      ctx,
-      data,
-      allowSkip: true,
-    );
-    if (saved != null) {
-      await _savedAddressStorage.addAddress(
-        data.userId,
-        isSender: data.isSender,
-        address: saved,
-      );
+    final saved = await _showSaveAddressDialog(ctx, data, allowSkip: true);
+    if (!mounted || saved == null) {
+      return;
+    }
+
+    // Wait one frame so the dialog overlay fully deactivates.
+    await _waitForFrame();
+    if (!mounted) return;
+
+    final token = _token;
+    if (token != null) {
+      try {
+        await ref.read(backendRepositoryProvider).createSavedAddress(
+          token,
+          address: saved,
+          isSender: data.isSender,
+        );
+      } catch (_) {
+        // Ignore — address save is best-effort in the booking flow.
+      }
     }
   }
 
@@ -462,12 +506,25 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       return;
     }
 
-    await _savedAddressStorage.addAddress(
-      data.userId,
-      isSender: isSender,
-      address: saved,
-    );
-    await _loadSavedAddresses();
+    final token = _token;
+    if (token != null) {
+      try {
+        await ref.read(backendRepositoryProvider).createSavedAddress(
+          token,
+          address: saved,
+          isSender: isSender,
+        );
+      } catch (_) {
+        // Best-effort; don't block the booking flow.
+      }
+    }
+
+    // Wait one frame so the dialog overlay fully deactivates its
+    // InheritedWidget dependencies before we trigger a rebuild.
+    await _waitForFrame();
+    if (!mounted) return;
+
+    await _loadSavedAddresses(forceRefresh: true);
     if (!mounted) {
       return;
     }
@@ -491,8 +548,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   }
 
   Future<void> _submit() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -523,50 +578,79 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         itemDescription: _itemDescriptionController.text,
         timeWindowPreference: _timeWindowPreference,
         paymentOnDelivery: _paymentOnDelivery,
-        codAmount: _paymentOnDelivery ? _parseMoney(_codAmountController.text) : null,
+        codAmount: _paymentOnDelivery
+            ? _parseMoney(_codAmountController.text)
+            : null,
       );
 
       if (_isIntraday) {
-        await ref
+        final booking = await ref
             .read(backendRepositoryProvider)
             .createIntradayBooking(token, input);
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Same-day pickup request sent to a nearby rider.'),
+        if (!mounted) {
+          return;
+        }
+
+        final todayKey = philippineDateKey(philippineToday());
+        final wasScheduledForToday = booking.pickupDate == todayKey;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              wasScheduledForToday
+                  ? 'Same-day pickup request sent to a nearby rider.'
+                  : 'No nearby rider was available. Your booking was scheduled for tomorrow.',
+            ),
           ),
         );
       } else {
         await ref.read(backendRepositoryProvider).createBooking(token, input);
-        messenger.showSnackBar(
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Booking created successfully.')),
         );
       }
 
       // Show save-address dialogs before popping so the context is still valid.
-      if (mounted && senderSave != null) {
+      if (senderSave != null) {
         await _promptSaveAddress(context, senderSave);
       }
-      if (mounted && recipientSave != null) {
+      if (!mounted) {
+        return;
+      }
+      if (recipientSave != null) {
         await _promptSaveAddress(context, recipientSave);
       }
-
-      navigator.pop(true);
-    } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
-      );
-      if (mounted) {
-        setState(() => _isSubmitting = false);
+      if (!mounted) {
+        return;
       }
+
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      final message = error.toString().replaceFirst('Exception: ', '');
+      if (_isIntraday &&
+          message.contains('No nearby rider is available for same-day pickup')) {
+        final tomorrow = addPhilippineDays(philippineToday(), 1);
+        setState(() {
+          _isIntraday = false;
+          _isIntradayUnavailable = true;
+          _pickupDate = tomorrow;
+          _deliveryDate = addPhilippineDays(tomorrow, 1);
+        });
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      setState(() => _isSubmitting = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(sessionProvider);
-
     return AppShell(
       child: Form(
         key: _formKey,
@@ -588,437 +672,438 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                 padding: EdgeInsets.zero,
                 children: [
                   Padding(
-              padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Center(child: _ProgressDots()),
-                  const SizedBox(height: 22),
+                    padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Center(child: _ProgressDots()),
+                        const SizedBox(height: 22),
 
-                  // ── Pickup / Sender section ─────────────────────
-                  Text(
-                    'Pickup Details',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Where should the rider pick up the parcel?',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textTertiary,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TestKeys.semantics(
-                    TestKeys.bookingIntradayToggle,
-                    SwitchListTile(
-                      key: TestKeys.bookingIntradayToggle,
-                      contentPadding: EdgeInsets.zero,
-                      value: _isIntraday,
-                      secondary: const Icon(
-                        Icons.flash_on_rounded,
-                        color: AppColors.amber,
-                      ),
-                      title: const Text('Request same-day pickup'),
-                      subtitle: Text(
-                        _isIntraday
-                            ? 'A nearby rider must accept within 10 minutes.'
-                            : 'Standard bookings start tomorrow.',
-                      ),
-                      onChanged: (value) async {
-                        final now = philippineToday();
-                        setState(() {
-                          _isIntraday = value;
-                          if (value) {
-                            _pickupDate = now;
-                            _deliveryDate = now;
-                          } else {
-                            _pickupDate = _isTestMode
-                                ? now
-                                : addPhilippineDays(now, 1);
-                            _deliveryDate = _isTestMode
-                                ? now
-                                : addPhilippineDays(now, 2);
-                          }
-                        });
-                        await _loadCapacity();
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Saved sender address button — always visible
-                  _SavedAddressChip(
-                    selected: _selectedSenderAddress,
-                    savedCount: _senderAddresses.length,
-                    isSender: true,
-                    onTap: () => _showSavedAddressPicker(isSender: true),
-                  ),
-                  const SizedBox(height: 14),
-
-                  Text(
-                    'Sender Name',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _senderNameController,
-                    onChanged: (_) => _refreshSavedSelection(isSender: true),
-                    validator: _requiredText('Sender name is required'),
-                    decoration: const InputDecoration(
-                      hintText: 'Your full name',
-                      prefixIcon: Icon(
-                        Icons.person_outline_rounded,
-                        color: AppColors.teal,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Sender Phone',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _senderContactController,
-                    onChanged: (_) => _refreshSavedSelection(isSender: true),
-                    keyboardType: TextInputType.phone,
-                    validator: _requiredText('Sender contact is required'),
-                    decoration: const InputDecoration(
-                      hintText: '+63 9XX XXX XXXX',
-                      prefixIcon: Icon(
-                        Icons.phone_outlined,
-                        color: AppColors.teal,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Pickup Address',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  _AddressField(
-                    fieldKey: TestKeys.bookingPickupAddress,
-                    controller: _pickupAddressController,
-                    icon: Icons.location_on_outlined,
-                    hintText: 'Select pickup address',
-                    onTap: () => _selectAddress(pickup: true),
-                    validator: _requiredText('Pickup address is required'),
-                  ),
-                  const SizedBox(height: 10),
-                  _ImmediateSaveAddressButton(
-                    isSender: true,
-                    canSave: _collectSaveData(isSender: true) != null,
-                    alreadySaved:
-                        _findMatchingSavedAddress(isSender: true) != null,
-                    onTap: () => _saveCurrentAddressNow(isSender: true),
-                  ),
-
-                  const SizedBox(height: 18),
-                  const Divider(height: 1),
-                  const SizedBox(height: 18),
-
-                  // ── Delivery / Recipient section ────────────────
-                  Text(
-                    'Delivery Details',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Who receives the parcel and where?',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textTertiary,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Saved recipient address button — always visible
-                  _SavedAddressChip(
-                    selected: _selectedRecipientAddress,
-                    savedCount: _recipientAddresses.length,
-                    isSender: false,
-                    onTap: () => _showSavedAddressPicker(isSender: false),
-                  ),
-                  const SizedBox(height: 14),
-
-                  Text(
-                    'Recipient Name',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TestKeys.semantics(
-                    TestKeys.bookingRecipientName,
-                    TextFormField(
-                      key: TestKeys.bookingRecipientName,
-                      controller: _recipientNameController,
-                      onChanged: (_) => _refreshSavedSelection(isSender: false),
-                      validator: _requiredText('Recipient name is required'),
-                      decoration: const InputDecoration(
-                        hintText: "Recipient's full name",
-                        prefixIcon: Icon(
-                          Icons.person_outline_rounded,
-                          color: AppColors.primary,
+                        // ── Pickup / Sender section ─────────────────────
+                        Text(
+                          'Pickup Details',
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Recipient Phone',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TestKeys.semantics(
-                    TestKeys.bookingRecipientContact,
-                    TextFormField(
-                      key: TestKeys.bookingRecipientContact,
-                      controller: _recipientContactController,
-                      onChanged: (_) => _refreshSavedSelection(isSender: false),
-                      keyboardType: TextInputType.phone,
-                      validator: _requiredText('Recipient contact is required'),
-                      decoration: const InputDecoration(
-                        hintText: '+63 9XX XXX XXXX',
-                        prefixIcon: Icon(
-                          Icons.phone_outlined,
-                          color: AppColors.primary,
+                        const SizedBox(height: 6),
+                        Text(
+                          'Where should the rider pick up the parcel?',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textTertiary),
                         ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Delivery Address',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  _AddressField(
-                    fieldKey: TestKeys.bookingDropoffAddress,
-                    controller: _dropoffAddressController,
-                    icon: Icons.location_on_outlined,
-                    hintText: 'Select delivery address',
-                    onTap: () => _selectAddress(pickup: false),
-                    validator: _requiredText('Delivery address is required'),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Remarks (optional)',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _remarksController,
-                    onChanged: (_) => _refreshSavedSelection(isSender: false),
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      hintText: 'Gate code, landmark, delivery notes...',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _ImmediateSaveAddressButton(
-                    isSender: false,
-                    canSave: _collectSaveData(isSender: false) != null,
-                    alreadySaved:
-                        _findMatchingSavedAddress(isSender: false) != null,
-                    onTap: () => _saveCurrentAddressNow(isSender: false),
-                  ),
+                        const SizedBox(height: 14),
+                        // Saved sender address button — always visible
+                        TestKeys.semantics(
+                          TestKeys.bookingIntradayToggle,
+                          SwitchListTile(
+                            key: TestKeys.bookingIntradayToggle,
+                            contentPadding: EdgeInsets.zero,
+                            value: _isIntraday,
+                            secondary: const Icon(
+                              Icons.flash_on_rounded,
+                              color: AppColors.amber,
+                            ),
+                            title: const Text('Request same-day pickup'),
+                            subtitle: Text(
+                              _isIntradayUnavailable
+                                  ? 'Same-day pickup is currently unavailable for this booking.'
+                                  : _isIntraday
+                                  ? 'A nearby rider must accept within 10 minutes.'
+                                  : 'Standard bookings start tomorrow.',
+                            ),
+                            onChanged: _isIntradayUnavailable ? null : (value) async {
+                              final now = philippineToday();
+                              setState(() {
+                                _isIntraday = value;
+                                if (value) {
+                                  _pickupDate = now;
+                                  _deliveryDate = now;
+                                } else {
+                                  _pickupDate = _earliestPickupDate;
+                                  _deliveryDate = addPhilippineDays(
+                                    _pickupDate,
+                                    1,
+                                  );
+                                }
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _SavedAddressChip(
+                          selected: _selectedSenderAddress,
+                          savedCount: _senderAddresses.length,
+                          isSender: true,
+                          onTap: () => _showSavedAddressPicker(isSender: true),
+                        ),
+                        const SizedBox(height: 14),
 
-                  const SizedBox(height: 18),
-                  const Divider(height: 1),
-                  const SizedBox(height: 18),
+                        Text(
+                          'Sender Name',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _senderNameController,
+                          onChanged: (_) =>
+                              _refreshSavedSelection(isSender: true),
+                          validator: _requiredText('Sender name is required'),
+                          decoration: const InputDecoration(
+                            hintText: 'Your full name',
+                            prefixIcon: Icon(
+                              Icons.person_outline_rounded,
+                              color: AppColors.teal,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Sender Phone',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _senderContactController,
+                          onChanged: (_) =>
+                              _refreshSavedSelection(isSender: true),
+                          keyboardType: TextInputType.phone,
+                          autovalidateMode:
+                              AutovalidateMode.onUserInteraction,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(11),
+                          ],
+                          validator: _validatePhone,
+                          decoration: const InputDecoration(
+                            hintText: '09XXXXXXXXX',
+                            prefixIcon: Icon(
+                              Icons.phone_outlined,
+                              color: AppColors.teal,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Pickup Address',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        _AddressField(
+                          fieldKey: TestKeys.bookingPickupAddress,
+                          controller: _pickupAddressController,
+                          icon: Icons.location_on_outlined,
+                          hintText: 'Select pickup address',
+                          onTap: () => _selectAddress(pickup: true),
+                          errorText: _pickupCoverageError,
+                          validator: (value) => _validateCoverageAddress(
+                            value: value,
+                            latitude: _pickupLat,
+                            longitude: _pickupLng,
+                            requiredMessage: 'Pickup address is required',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _ImmediateSaveAddressButton(
+                          isSender: true,
+                          canSave: _collectSaveData(isSender: true) != null,
+                          alreadySaved:
+                              _findMatchingSavedAddress(isSender: true) != null,
+                          onTap: () => _saveCurrentAddressNow(isSender: true),
+                        ),
 
-                  // ── Item & scheduling section ──────────────────
-                  Text(
-                    'What are you sending?',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Item Description',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TestKeys.semantics(
-                    TestKeys.bookingItemDescription,
-                    TextFormField(
-                      key: TestKeys.bookingItemDescription,
-                      controller: _itemDescriptionController,
-                      maxLines: 3,
-                      validator: _requiredText('Item description is required'),
-                      decoration: const InputDecoration(
-                        hintText:
-                            'e.g., Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _paymentOnDelivery,
-                    title: const Text('Cash on Delivery'),
-                    subtitle: const Text(
-                      'The rider will collect the item amount from the recipient.',
-                    ),
-                    onChanged: (value) {
-                      setState(() => _paymentOnDelivery = value);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  if (_paymentOnDelivery) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      'Item Amount to Collect',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _codAmountController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r'^\d*\.?\d{0,2}'),
+                        const SizedBox(height: 18),
+                        const Divider(height: 1),
+                        const SizedBox(height: 18),
+
+                        // ── Delivery / Recipient section ────────────────
+                        Text(
+                          'Delivery Details',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Who receives the parcel and where?',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textTertiary),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Saved recipient address button — always visible
+                        _SavedAddressChip(
+                          selected: _selectedRecipientAddress,
+                          savedCount: _recipientAddresses.length,
+                          isSender: false,
+                          onTap: () => _showSavedAddressPicker(isSender: false),
+                        ),
+                        const SizedBox(height: 14),
+
+                        Text(
+                          'Recipient Name',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        TestKeys.semantics(
+                          TestKeys.bookingRecipientName,
+                          TextFormField(
+                            key: TestKeys.bookingRecipientName,
+                            controller: _recipientNameController,
+                            onChanged: (_) =>
+                                _refreshSavedSelection(isSender: false),
+                            validator: _requiredText(
+                              'Recipient name is required',
+                            ),
+                            decoration: const InputDecoration(
+                              hintText: "Recipient's full name",
+                              prefixIcon: Icon(
+                                Icons.person_outline_rounded,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Recipient Phone',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        TestKeys.semantics(
+                          TestKeys.bookingRecipientContact,
+                          TextFormField(
+                            key: TestKeys.bookingRecipientContact,
+                            controller: _recipientContactController,
+                            onChanged: (_) =>
+                                _refreshSavedSelection(isSender: false),
+                            keyboardType: TextInputType.phone,
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(11),
+                            ],
+                            validator: _validatePhone,
+                            decoration: const InputDecoration(
+                              hintText: '09XXXXXXXXX',
+                              prefixIcon: Icon(
+                                Icons.phone_outlined,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Delivery Address',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        _AddressField(
+                          fieldKey: TestKeys.bookingDropoffAddress,
+                          controller: _dropoffAddressController,
+                          icon: Icons.location_on_outlined,
+                          hintText: 'Select delivery address',
+                          onTap: () => _selectAddress(pickup: false),
+                          errorText: _dropoffCoverageError,
+                          validator: (value) => _validateCoverageAddress(
+                            value: value,
+                            latitude: _dropoffLat,
+                            longitude: _dropoffLng,
+                            requiredMessage: 'Delivery address is required',
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Remarks (optional)',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _remarksController,
+                          onChanged: (_) =>
+                              _refreshSavedSelection(isSender: false),
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            hintText: 'Gate code, landmark, delivery notes...',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _ImmediateSaveAddressButton(
+                          isSender: false,
+                          canSave: _collectSaveData(isSender: false) != null,
+                          alreadySaved:
+                              _findMatchingSavedAddress(isSender: false) !=
+                              null,
+                          onTap: () => _saveCurrentAddressNow(isSender: false),
+                        ),
+
+                        const SizedBox(height: 18),
+                        const Divider(height: 1),
+                        const SizedBox(height: 18),
+
+                        // ── Item & scheduling section ──────────────────
+                        Text(
+                          'What are you sending?',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Item Description',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        TestKeys.semantics(
+                          TestKeys.bookingItemDescription,
+                          TextFormField(
+                            key: TestKeys.bookingItemDescription,
+                            controller: _itemDescriptionController,
+                            maxLines: 3,
+                            validator: _requiredText(
+                              'Item description is required',
+                            ),
+                            decoration: const InputDecoration(
+                              hintText:
+                                  'e.g., Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _paymentOnDelivery,
+                          title: const Text('Cash on Delivery'),
+                          subtitle: const Text(
+                            'The rider will collect the item amount from the recipient.',
+                          ),
+                          onChanged: (value) {
+                            setState(() => _paymentOnDelivery = value);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceAlt,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        if (_paymentOnDelivery) ...[
+                          const SizedBox(height: 14),
+                          Text(
+                            'Item Amount to Collect',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _codAmountController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'^\d*\.?\d{0,2}'),
+                              ),
+                            ],
+                            validator: _validateCodAmount,
+                            decoration: const InputDecoration(
+                              prefixText: 'PHP ',
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryTint,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        TestKeys.semantics(
+                          TestKeys.bookingTimeWindow,
+                          DropdownButtonFormField<TimeWindowPreference?>(
+                            key: TestKeys.bookingTimeWindow,
+                            initialValue: _timeWindowPreference,
+                            decoration: const InputDecoration(
+                              hintText: 'Preferred time window',
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: TimeWindowPreference.morning,
+                                child: Text('Morning'),
+                              ),
+                              DropdownMenuItem(
+                                value: TimeWindowPreference.afternoon,
+                                child: Text('Afternoon'),
+                              ),
+                              DropdownMenuItem(
+                                value: TimeWindowPreference.evening,
+                                child: Text('Evening'),
+                              ),
+                            ],
+                            onChanged: (value) =>
+                                setState(() => _timeWindowPreference = value),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _DateStub(
+                                fieldKey: TestKeys.bookingPickupDate,
+                                label: 'Pickup',
+                                value: _isIntraday
+                                    ? 'Today'
+                                    : formatPhilippineCalendarDate(
+                                        _pickupDate,
+                                        'MMM d, yyyy',
+                                      ),
+                                onTap: _pickPickupDate,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _DateStub(
+                                fieldKey: TestKeys.bookingDeliveryDate,
+                                label: 'Delivery',
+                                value: _isIntraday
+                                    ? 'Today'
+                                    : formatPhilippineCalendarDate(
+                                        _deliveryDate,
+                                        'MMM d, yyyy',
+                                      ),
+                                onTap: _pickDeliveryDate,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        TestKeys.semantics(
+                          TestKeys.bookingSubmit,
+                          ElevatedButton(
+                            key: TestKeys.bookingSubmit,
+                            onPressed: _isSubmitting ? null : _submit,
+                            child: Text(
+                              _isSubmitting
+                                  ? 'Submitting...'
+                                  : _isIntraday
+                                  ? 'Request Same-Day Pickup'
+                                  : 'Create Booking',
+                            ),
+                          ),
                         ),
                       ],
-                      validator: _validateCodAmount,
-                      decoration: const InputDecoration(
-                        prefixText: 'PHP ',
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryTint,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
-                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  if (_isLoadingCapacity)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: LinearProgressIndicator(minHeight: 4),
-                    )
-                  else if (_capacity != null)
-                    Container(
-                      width: double.infinity,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceAlt,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Capacity on ${formatPhilippineCalendarDate(_deliveryDate, 'MMM d')}: ${_capacity!.remainingCapacity}/${_capacity!.totalCapacity} remaining',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    )
-                  else if (_capacityError != null)
-                    Container(
-                      width: double.infinity,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryTint,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(_capacityError!),
-                    ),
-                  TestKeys.semantics(
-                    TestKeys.bookingTimeWindow,
-                    DropdownButtonFormField<TimeWindowPreference?>(
-                      key: TestKeys.bookingTimeWindow,
-                      initialValue: _timeWindowPreference,
-                      decoration: const InputDecoration(
-                        hintText: 'Preferred time window',
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: TimeWindowPreference.morning,
-                          child: Text('Morning'),
-                        ),
-                        DropdownMenuItem(
-                          value: TimeWindowPreference.afternoon,
-                          child: Text('Afternoon'),
-                        ),
-                        DropdownMenuItem(
-                          value: TimeWindowPreference.evening,
-                          child: Text('Evening'),
-                        ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _timeWindowPreference = value),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _DateStub(
-                          fieldKey: TestKeys.bookingPickupDate,
-                          label: 'Pickup',
-                          value: _isIntraday
-                              ? 'Today'
-                              : formatPhilippineCalendarDate(
-                                  _pickupDate,
-                                  'MMM d, yyyy',
-                                ),
-                          onTap: _pickPickupDate,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _DateStub(
-                          fieldKey: TestKeys.bookingDeliveryDate,
-                          label: 'Delivery',
-                          value: _isIntraday
-                              ? 'Today'
-                              : formatPhilippineCalendarDate(
-                                  _deliveryDate,
-                                  'MMM d, yyyy',
-                                ),
-                          onTap: _pickDeliveryDate,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  TestKeys.semantics(
-                    TestKeys.bookingSubmit,
-                    ElevatedButton(
-                      key: TestKeys.bookingSubmit,
-                      onPressed: _isSubmitting ? null : _submit,
-                      child: Text(
-                        _isSubmitting
-                            ? 'Submitting...'
-                            : _isIntraday
-                            ? 'Request Same-Day Pickup'
-                            : 'Continue',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
                 ],
               ),
             ),
@@ -1035,6 +1120,40 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       }
       return null;
     };
+  }
+
+  String? _validateCoverageAddress({
+    required String? value,
+    required double latitude,
+    required double longitude,
+    required String requiredMessage,
+  }) {
+    final address = value?.trim() ?? '';
+    if (address.isEmpty) {
+      return requiredMessage;
+    }
+    return _coverageErrorFor(address, latitude, longitude);
+  }
+
+  String? _coverageErrorFor(String? address, double latitude, double longitude) {
+    final normalized = address?.trim() ?? '';
+    if (normalized.isEmpty) {
+      return null;
+    }
+    if (isWithinRenierExpressCoverage(latitude, longitude)) {
+      return null;
+    }
+    return renierExpressCoverageMessage;
+  }
+
+  String? _validatePhone(String? value) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return 'Phone number is required';
+    if (v.length != 11) return 'Must be exactly 11 digits (e.g. 09171234567)';
+    if (!RegExp(r'^09\d{9}$').hasMatch(v)) {
+      return 'Must start with 09 and contain only numbers';
+    }
+    return null;
   }
 
   String? _validateCodAmount(String? value) {
@@ -1415,6 +1534,7 @@ class _AddressField extends StatelessWidget {
     required this.onTap,
     required this.validator,
     this.hintText,
+    this.errorText,
   });
 
   final Key fieldKey;
@@ -1423,6 +1543,7 @@ class _AddressField extends StatelessWidget {
   final VoidCallback onTap;
   final String? hintText;
   final String? Function(String?) validator;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -1432,12 +1553,14 @@ class _AddressField extends StatelessWidget {
         key: fieldKey,
         controller: controller,
         validator: validator,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         readOnly: true,
         minLines: 1,
         maxLines: 2,
         onTap: onTap,
         decoration: InputDecoration(
           hintText: hintText,
+          errorText: errorText,
           prefixIcon: Icon(icon, color: AppColors.primary),
           suffixIcon: IconButton(
             tooltip: 'Pick address',

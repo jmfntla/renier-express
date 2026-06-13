@@ -22,6 +22,10 @@ import {
   addDaysToDateKey,
   philippineDateKey,
 } from '../../common/utils/philippine-time';
+import {
+  isWithinRenierExpressCoverage,
+  RENIER_EXPRESS_COVERAGE_MESSAGE,
+} from '../../common/utils/coverage-zone';
 
 const PROXIMITY_RADIUS_KM = 15;
 const FLAT_DELIVERY_FEE_PHP = 100;
@@ -87,13 +91,35 @@ export class IntradayService {
       );
     }
 
+    if (
+      !isWithinRenierExpressCoverage(
+        dto.pickupLatitude,
+        dto.pickupLongitude,
+      ) ||
+      !isWithinRenierExpressCoverage(
+        dto.dropoffLatitude,
+        dto.dropoffLongitude,
+      )
+    ) {
+      throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
+    }
+
+    const today = philippineDateKey();
     const riders = await this.riderProfiles.list();
     let eligibleRider:
-      | { riderId: string; profileId: string; distanceKm: number }
+      | {
+          riderId: string;
+          profileId: string;
+          distanceKm: number;
+          targetBatchId: string;
+        }
       | undefined;
 
     for (const rider of riders) {
       if (!rider.isAvailable) continue;
+      const todayBatches = await this.batches.listForRider(rider.id, today);
+      if (todayBatches.length === 0) continue;
+
       const location = await this.riderLocations.getLatest(rider.id);
       if (!location) continue;
 
@@ -105,11 +131,15 @@ export class IntradayService {
       );
 
       if (distanceKm <= PROXIMITY_RADIUS_KM) {
+        const targetBatch = [...todayBatches].sort(
+          (left, right) => left.stopCount - right.stopCount,
+        )[0];
         if (!eligibleRider || distanceKm < eligibleRider.distanceKm) {
           eligibleRider = {
             riderId: rider.id,
             profileId: rider.profileId,
             distanceKm,
+            targetBatchId: targetBatch.id,
           };
         }
       }
@@ -117,11 +147,10 @@ export class IntradayService {
 
     if (!eligibleRider) {
       throw new ConflictException(
-        'No available rider is close enough. Your pickup has been scheduled for tomorrow.',
+        'No nearby rider is available for same-day pickup right now. Please schedule for tomorrow or later.',
       );
     }
 
-    const today = philippineDateKey();
     const assignedHub: HubId = dto.pickupLatitude > 14.7 ? 'bulacan' : 'makati';
     const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
@@ -159,6 +188,7 @@ export class IntradayService {
       `New same-day pickup at ${dto.pickupAddress}. Accept within 10 minutes.`,
       {
         orderId: order.id,
+        batchId: eligibleRider.targetBatchId,
         type: 'intraday_insertion',
         pickupAddress: dto.pickupAddress,
         distanceKm: Math.round(eligibleRider.distanceKm * 10) / 10,

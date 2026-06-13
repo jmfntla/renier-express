@@ -1,17 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { Profile } from '../../store/types';
+import { SettingsService } from '../settings/settings.service';
 import {
   addDaysToDateKey,
   matchesPhilippineDate,
   philippineDateKey,
 } from '../../common/utils/philippine-time';
-
-const RATE_PER_DELIVERY_PHP = 50;
 
 @Injectable()
 export class RiderService {
@@ -21,6 +20,7 @@ export class RiderService {
     private readonly stops: StopRepository,
     private readonly orders: OrderRepository,
     private readonly profiles: ProfileRepository,
+    private readonly settingsService: SettingsService,
   ) {}
 
   async adminList() {
@@ -40,7 +40,7 @@ export class RiderService {
       .map((rider) => {
         const profile = profileById.get(rider.profileId);
         const assignedBatches = batches.filter(
-          (batch) => batch.assignedRiderId === rider.id,
+          (batch) => batch.assignedRiderId === rider.id && batch.isConfirmed,
         );
 
         const currentBatch = assignedBatches.find((batch) => {
@@ -127,6 +127,43 @@ export class RiderService {
     };
   }
 
+  async setAvailability(user: Profile, dto: { isAvailable: boolean }) {
+    const rider = await this.riderProfiles.getByProfileId(user.id);
+    if (!rider) {
+      throw new NotFoundException('Rider profile not found');
+    }
+
+    if (!dto.isAvailable) {
+      const riderBatches = await this.batches.listForRider(rider.id);
+      const confirmedBatchIds = new Set(
+        riderBatches.filter((b) => b.isConfirmed).map((b) => b.id),
+      );
+      if (confirmedBatchIds.size > 0) {
+        const allStops = await this.stops.list();
+        const hasActiveRoute = allStops.some(
+          (stop) =>
+            stop.batchId != null &&
+            confirmedBatchIds.has(stop.batchId) &&
+            stop.type === 'delivery' &&
+            !stop.isCompleted,
+        );
+        if (hasActiveRoute) {
+          throw new BadRequestException(
+            'Cannot go offline while on an active route',
+          );
+        }
+      }
+    }
+
+    const updated = await this.riderProfiles.updateAvailability(rider.id, dto.isAvailable);
+    return {
+      id: updated!.id,
+      profileId: updated!.profileId,
+      isAvailable: updated!.isAvailable,
+      availabilityUpdatedAt: updated!.availabilityUpdatedAt,
+    };
+  }
+
   private batchCodeFor(batch: { batchDate: string; assignedHub: string; clusterLabel: number }) {
     const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
     const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
@@ -140,6 +177,7 @@ export class RiderService {
       throw new NotFoundException('Rider profile not found');
     }
 
+    const ratePerDeliveryPhp = this.settingsService.getRiderCommissionPhp();
     const allBatches = await this.batches.listForRider(rider.id);
     const batchIds = new Set(allBatches.map((b) => b.id));
     const allStops = await this.stops.list();
@@ -168,15 +206,15 @@ export class RiderService {
       return {
         date,
         completed: count,
-        earnings_php: count * RATE_PER_DELIVERY_PHP,
+        earnings_php: count * ratePerDeliveryPhp,
       };
     });
 
     return {
       total_completed: completedDeliveryStops.length,
-      total_earnings_php: completedDeliveryStops.length * RATE_PER_DELIVERY_PHP,
+      total_earnings_php: completedDeliveryStops.length * ratePerDeliveryPhp,
       today_completed: todayStops.length,
-      today_earnings_php: todayStops.length * RATE_PER_DELIVERY_PHP,
+      today_earnings_php: todayStops.length * ratePerDeliveryPhp,
       history,
     };
   }
@@ -187,6 +225,7 @@ export class RiderService {
       throw new NotFoundException('Rider profile not found');
     }
 
+    const ratePerDeliveryPhp = this.settingsService.getRiderCommissionPhp();
     const batches = await this.batches.listForRider(rider.id);
     const batchIds = new Set(batches.map((batch) => batch.id));
     const batchById = new Map(batches.map((batch) => [batch.id, batch]));
@@ -218,7 +257,7 @@ export class RiderService {
           isCompleted: stop.isCompleted,
           completedAt: stop.completedAt,
           scheduledDate: stop.scheduledDate,
-          earningsPhp: RATE_PER_DELIVERY_PHP,
+          earningsPhp: ratePerDeliveryPhp,
           hub: batch?.assignedHub,
           paymentOnDelivery: order?.paymentOnDelivery,
           codAmount: order?.codAmount,

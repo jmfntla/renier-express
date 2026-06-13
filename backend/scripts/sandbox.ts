@@ -4,27 +4,32 @@
  * Usage from backend/:
  *   npm run sandbox:start                          # seeds for today
  *   npm run sandbox:start -- --date 2026-05-08     # seeds for a specific date
- *   npm run sandbox:advance -- --days 3            # jump forward N days (no restart needed)
- *   npm run sandbox:advance -- --date 2026-05-11   # jump to a specific date
+ *   npm run sandbox:advance -- --days 3            # jump the virtual date forward N days (no seeding)
+ *   npm run sandbox:advance -- --date 2026-05-11   # jump to a specific date (no seeding)
+ *   npm run sandbox:seed                           # seed orders for the current virtual date
+ *   npm run sandbox:seed -- --date 2026-05-11      # seed orders for a specific date
  *   npm run sandbox:end                            # cleans up everything from the active session
  *
  * What start does:
  *   - Records a startedAt timestamp to .sandbox-session.json
+ *   - Snapshots all existing profiles and rider_profiles for restore on end
  *   - Creates 5 realistic Filipino member accounts (sbx.*@renierexpress.local / member123)
  *     each with saved addresses
- *   - Seeds 108 orders across 6 rider territories with a realistic date mix
- *   - Seeds historical batches so carry-over and delivered_history orders have
- *     a complete status timeline
  *   - Writes the date to .sandbox-date (backend reads this file on every rider route
  *     request — no restart needed when you advance)
+ *   - Does NOT seed any orders — run sandbox:seed separately
  *
  * What advance does:
- *   - Seeds a fresh batch of orders for the new virtual date (~15+ stops/rider):
- *       carry_over (4/area)      — pickup=day-1,  delivery=new date   (pickup batch pre-seeded)
- *       same_day (5/area)        — pickup=new date, delivery=new date
- *       next_day_delivery (4/area) — pickup=new date, delivery=day+1
- *   - Updates .sandbox-date so the backend immediately treats the new date as today
- *   - After running: generate batches from the admin panel for the new date, then test
+ *   - ONLY updates .sandbox-date so the backend immediately treats the new date as today
+ *   - Does NOT seed any orders — run sandbox:seed separately if you need orders for that day
+ *
+ * What seed does:
+ *   - Seeds a fresh batch of orders for the target virtual date (~18 stops/rider):
+ *       carry_over (4/area)        — pickup=day-1, delivery=target   (pickup batch pre-seeded)
+ *       same_day (5/area)          — pickup=target, delivery=target
+ *       next_day_delivery (4/area) — pickup=target, delivery=day+1
+ *   - Target date defaults to the current virtual date; pass --date to override
+ *   - After running: generate batches from the admin panel for that date, then test
  *
  * What end does:
  *   - Deletes everything created after startedAt: orders, stops, batches,
@@ -223,8 +228,10 @@ interface SandboxOrder {
   assignedHub: HubId;
 }
 
+
 interface SeedPoint {
   address: string;
+  city: string;
   lat: number;
   lng: number;
 }
@@ -233,8 +240,7 @@ interface SeedArea {
   code: string;
   label: string;
   hub: HubId;
-  pickups: SeedPoint[];
-  dropoffs: SeedPoint[];
+  points: SeedPoint[];
 }
 
 // ─── Sandbox members ──────────────────────────────────────────────────────────
@@ -381,18 +387,30 @@ const RECIPIENTS = [
 ];
 
 const ITEM_DESCRIPTIONS = [
-  'Documents and contracts',
-  'Clothing and accessories',
-  'Electronics — fragile',
-  'Food supplements',
-  'Home décor items',
-  'Books and stationery',
-  'Cosmetics and skincare',
-  'Baby products',
-  'Hardware tools',
-  'Kitchenware',
-  'Medicines and vitamins',
-  'Toys and collectibles',
+  '1:18 AUTOart Honda NSX Type R — Berlina Black',
+  '1:64 Hot Wheels Toyota Supra A90 — Turbulance',
+  '1:43 Kyosho Nissan Skyline GT-R R34 — Midnight Purple II',
+  '1:24 Maisto Ferrari 488 GTB — Rosso Corsa',
+  '1:64 Tomica Toyota Land Cruiser 300 — Pearl White',
+  '1:18 Bburago Lamborghini Aventador SVJ — Verde Mantis',
+  '1:64 Tarmac Works Mitsubishi Lancer Evo VI TME — Passion Red',
+  '1:43 LCD Models Isuzu D-Max Space Cab — Sapphire Blue',
+  '1:64 Hot Wheels Ford Mustang Shelby GT500 — Shadow Black',
+  '1:18 AUTOart Mazda RX-7 FD3S — Vintage Red',
+  '1:64 Matchbox Volkswagen Golf GTI Mk8 — White Silver',
+  '1:24 Bburago Porsche 911 GT3 RS — Guards Orange',
+  '1:18 Kyosho BMW M3 E46 — Individual Laguna Seca Blue',
+  '1:64 Hot Wheels Pagani Huayra Roadster BC — Bianco Benny',
+  '1:43 Tarmac Works Honda Civic Type R FK8 — Rallye Red',
+  '1:18 LCD Models Toyota Alphard Executive Lounge — Precious Silver',
+  '1:64 Tomica Subaru Impreza WRX STI — WR Blue Mica',
+  '1:24 Maisto Aston Martin DB11 V12 — Magnetic Silver',
+  '1:64 Hot Wheels Mazda RX-3 — Spectraflame Gold',
+  '1:18 Solido Alpine A110 Première Edition — Bleu Alpine',
+  '1:43 Spark Toyota GR86 — Halo White',
+  '1:64 Tarmac Works Porsche 911 GT3 R — White / ADAC',
+  '1:18 Kyosho Subaru Impreza 22B — Sonic Blue Mica',
+  '1:64 Hot Wheels Nissan 240SX — Pearl Yellow',
 ];
 
 // ─── Area / rider mapping ─────────────────────────────────────────────────────
@@ -411,135 +429,119 @@ const AREAS: SeedArea[] = [
     code: 'BUL',
     label: 'Bulacan North Corridor',
     hub: 'bulacan',
-    pickups: [
-      { address: 'SM City Marilao, Bulacan', lat: 14.7611, lng: 120.9552 },
-      { address: 'Bocaue Public Market, Bulacan', lat: 14.7975, lng: 120.9289 },
-      { address: 'Guiguinto Junction, Bulacan', lat: 14.832, lng: 120.8877 },
-      { address: 'Malolos Crossing, Bulacan', lat: 14.8434, lng: 120.8112 },
-      { address: 'Baliwag Town Center, Bulacan', lat: 14.9547, lng: 120.8985 },
-      { address: 'Meycauayan Market, Bulacan', lat: 14.7361, lng: 120.9606 },
-    ],
-    dropoffs: [
-      { address: 'Plaridel Public Market, Bulacan', lat: 14.8871, lng: 120.8551 },
-      { address: 'Balagtas Town Center, Bulacan', lat: 14.8196, lng: 120.9117 },
-      { address: 'Calumpit Junction, Bulacan', lat: 14.9153, lng: 120.7654 },
-      { address: 'Pulilan Municipal Hall, Bulacan', lat: 14.9022, lng: 120.8498 },
-      { address: 'Santa Maria Town Proper, Bulacan', lat: 14.8177, lng: 121.0014 },
-      { address: 'Malolos Capitol Complex, Bulacan', lat: 14.8467, lng: 120.8108 },
+    points: [
+      { address: 'SM City Marilao', city: 'Marilao, Bulacan', lat: 14.7584, lng: 120.9567 },
+      { address: 'Bocaue Town Center', city: 'Bocaue, Bulacan', lat: 14.7986, lng: 120.9263 },
+      { address: 'Guiguinto Municipal Hall', city: 'Guiguinto, Bulacan', lat: 14.8332, lng: 120.8837 },
+      { address: 'Malolos Capitol Complex', city: 'Malolos, Bulacan', lat: 14.8467, lng: 120.8108 },
+      { address: 'Baliwag Town Center', city: 'Baliwag, Bulacan', lat: 14.9547, lng: 120.8985 },
+      { address: 'Meycauayan Commercial Center', city: 'Meycauayan, Bulacan', lat: 14.7361, lng: 120.9606 },
+      { address: 'Plaridel Public Market', city: 'Plaridel, Bulacan', lat: 14.8871, lng: 120.8551 },
+      { address: 'Santa Maria Municipal Hall', city: 'Santa Maria, Bulacan', lat: 14.8177, lng: 121.0014 },
     ],
   },
   {
     code: 'NMET',
     label: 'North Metro Belt',
     hub: 'bulacan',
-    pickups: [
-      { address: 'Monumento Circle, Caloocan', lat: 14.657, lng: 120.9837 },
-      { address: "Valenzuela People's Park, Valenzuela", lat: 14.7004, lng: 120.983 },
-      { address: 'SM City Fairview, Quezon City', lat: 14.7349, lng: 121.0563 },
-      { address: 'Novaliches Bayan, Quezon City', lat: 14.7206, lng: 121.0402 },
-      { address: 'Navotas Fish Port, Navotas', lat: 14.6589, lng: 120.9414 },
-      { address: 'Malabon City Hall, Malabon', lat: 14.6685, lng: 120.9562 },
-    ],
-    dropoffs: [
-      { address: 'Bagumbong, Caloocan', lat: 14.7562, lng: 121.0395 },
-      { address: 'Tandang Sora, Quezon City', lat: 14.6778, lng: 121.0425 },
-      { address: 'Sangandaan, Caloocan', lat: 14.6507, lng: 120.9714 },
-      { address: 'North Caloocan City Hall, Caloocan', lat: 14.7565, lng: 121.0446 },
-      { address: 'Valenzuela Gateway Complex, Valenzuela', lat: 14.706, lng: 120.9838 },
-      { address: 'Tinajeros, Malabon', lat: 14.6693, lng: 120.9544 },
+    points: [
+      { address: 'Monumento Circle', city: 'Caloocan City', lat: 14.657, lng: 120.9837 },
+      { address: "Valenzuela People's Park", city: 'Valenzuela City', lat: 14.7004, lng: 120.983 },
+      { address: 'SM City Fairview', city: 'Quezon City', lat: 14.7349, lng: 121.0563 },
+      { address: 'Novaliches Bayan', city: 'Quezon City', lat: 14.7206, lng: 121.0402 },
+      { address: 'Navotas City Hall', city: 'Navotas City', lat: 14.6667, lng: 120.9412 },
+      { address: 'Malabon City Hall', city: 'Malabon City', lat: 14.6685, lng: 120.9562 },
+      { address: 'Tandang Sora Avenue', city: 'Quezon City', lat: 14.6778, lng: 121.0425 },
+      { address: 'North Caloocan City Hall', city: 'Caloocan City', lat: 14.7565, lng: 121.0446 },
     ],
   },
   {
     code: 'CEN',
     label: 'Central East Metro',
     hub: 'makati',
-    pickups: [
-      { address: 'Greenhills Shopping Center, San Juan', lat: 14.6045, lng: 121.0483 },
-      { address: 'Araneta City, Quezon City', lat: 14.6197, lng: 121.0538 },
-      { address: 'Eastwood City, Quezon City', lat: 14.6099, lng: 121.0794 },
-      { address: 'Bridgetowne, Quezon City', lat: 14.5921, lng: 121.0804 },
-      { address: 'SM City Marikina, Marikina', lat: 14.6352, lng: 121.1006 },
-      { address: 'Sta. Lucia East Grand Mall, Cainta', lat: 14.6181, lng: 121.1032 },
-    ],
-    dropoffs: [
-      { address: 'Ortigas Center, Pasig', lat: 14.5876, lng: 121.0613 },
-      { address: 'Robinsons Galleria, Quezon City', lat: 14.5897, lng: 121.0604 },
-      { address: 'Cubao Expo, Quezon City', lat: 14.6208, lng: 121.0519 },
-      { address: 'Tiendesitas, Pasig', lat: 14.5808, lng: 121.0786 },
-      { address: 'Santolan Town Plaza, Pasig', lat: 14.6102, lng: 121.0836 },
-      { address: 'Marikina Sports Center, Marikina', lat: 14.6367, lng: 121.1009 },
+    points: [
+      { address: 'Greenhills Shopping Center', city: 'San Juan City', lat: 14.6045, lng: 121.0483 },
+      { address: 'Araneta City', city: 'Quezon City', lat: 14.6197, lng: 121.0538 },
+      { address: 'Eastwood City', city: 'Quezon City', lat: 14.6099, lng: 121.0794 },
+      { address: 'Bridgetowne', city: 'Quezon City', lat: 14.5921, lng: 121.0804 },
+      { address: 'SM City Marikina', city: 'Marikina City', lat: 14.6352, lng: 121.1006 },
+      { address: 'Sta. Lucia East Grand Mall', city: 'Cainta, Rizal', lat: 14.6181, lng: 121.1032 },
+      { address: 'Ortigas Center', city: 'Pasig City', lat: 14.5876, lng: 121.0613 },
+      { address: 'Tiendesitas', city: 'Pasig City', lat: 14.5808, lng: 121.0786 },
     ],
   },
   {
     code: 'MKT',
     label: 'Makati BGC Corridor',
     hub: 'makati',
-    pickups: [
-      { address: 'Salcedo Village, Makati', lat: 14.5571, lng: 121.0248 },
-      { address: 'Legazpi Village, Makati', lat: 14.5532, lng: 121.0142 },
-      { address: 'Bonifacio High Street, BGC', lat: 14.5492, lng: 121.051 },
-      { address: 'SM Aura Premier, Taguig', lat: 14.5468, lng: 121.0543 },
-      { address: 'Uptown Mall, BGC', lat: 14.5537, lng: 121.0528 },
-      { address: 'McKinley Hill, Taguig', lat: 14.5335, lng: 121.0506 },
-    ],
-    dropoffs: [
-      { address: 'Circuit Makati, Makati', lat: 14.5564, lng: 121.0211 },
-      { address: 'Power Plant Mall, Makati', lat: 14.5668, lng: 121.0382 },
-      { address: 'Market! Market!, Taguig', lat: 14.5501, lng: 121.046 },
-      { address: 'Burgos Circle, BGC', lat: 14.5527, lng: 121.0497 },
-      { address: 'One Ayala, Makati', lat: 14.5498, lng: 121.0246 },
-      { address: 'World Trade Center, Pasay', lat: 14.5416, lng: 120.9822 },
+    points: [
+      { address: 'Salcedo Village', city: 'Makati City', lat: 14.5571, lng: 121.0248 },
+      { address: 'Legazpi Village', city: 'Makati City', lat: 14.5532, lng: 121.0142 },
+      { address: 'Circuit Makati', city: 'Makati City', lat: 14.5564, lng: 121.0211 },
+      { address: 'Power Plant Mall', city: 'Makati City', lat: 14.5668, lng: 121.0382 },
+      { address: 'Bonifacio High Street', city: 'Taguig City', lat: 14.5492, lng: 121.051 },
+      { address: 'SM Aura Premier', city: 'Taguig City', lat: 14.5468, lng: 121.0543 },
+      { address: 'Uptown Mall BGC', city: 'Taguig City', lat: 14.5537, lng: 121.0528 },
+      { address: 'McKinley Hill', city: 'Taguig City', lat: 14.5335, lng: 121.0506 },
     ],
   },
   {
     code: 'SLAG',
     label: 'South Metro Laguna',
     hub: 'makati',
-    pickups: [
-      { address: 'Festival Mall, Alabang', lat: 14.4199, lng: 121.0401 },
-      { address: 'Alabang Town Center, Muntinlupa', lat: 14.4177, lng: 121.0297 },
-      { address: 'SM City BF Parañaque', lat: 14.4558, lng: 121.0399 },
-      { address: 'SM Southmall, Las Piñas', lat: 14.4347, lng: 121.0107 },
-      { address: 'San Pedro Town Proper, Laguna', lat: 14.358, lng: 121.0578 },
-      { address: 'Paseo de Santa Rosa, Laguna', lat: 14.3119, lng: 121.0793 },
-    ],
-    dropoffs: [
-      { address: 'Biñan Central Mall, Laguna', lat: 14.3287, lng: 121.0828 },
-      { address: 'Cabuyao Town Plaza, Laguna', lat: 14.2763, lng: 121.1248 },
-      { address: 'SM City Calamba, Laguna', lat: 14.2116, lng: 121.164 },
-      { address: 'SM Center Muntinlupa', lat: 14.3796, lng: 121.0467 },
-      { address: 'Baclaran Heritage Corridor, Parañaque', lat: 14.5292, lng: 120.9931 },
-      { address: 'Sucat Interchange, Parañaque', lat: 14.4588, lng: 121.0461 },
+    points: [
+      { address: 'SM City BF Paranaque', city: 'Paranaque City', lat: 14.4558, lng: 121.0399 },
+      { address: 'Sucat Interchange', city: 'Paranaque City', lat: 14.4588, lng: 121.0461 },
+      { address: 'SM Southmall', city: 'Las Pinas City', lat: 14.4347, lng: 121.0107 },
+      { address: 'Festival Mall Alabang', city: 'Muntinlupa City', lat: 14.4199, lng: 121.0401 },
+      { address: 'Alabang Town Center', city: 'Muntinlupa City', lat: 14.4177, lng: 121.0297 },
+      { address: 'San Pedro Town Proper', city: 'San Pedro, Laguna', lat: 14.358, lng: 121.0578 },
+      { address: 'Paseo de Santa Rosa', city: 'Santa Rosa, Laguna', lat: 14.3119, lng: 121.0793 },
+      { address: 'SM City Calamba', city: 'Calamba, Laguna', lat: 14.2116, lng: 121.164 },
     ],
   },
   {
     code: 'CVT',
     label: 'Cavite Growth Corridor',
     hub: 'makati',
-    pickups: [
-      { address: 'SM City Bacoor, Cavite', lat: 14.4587, lng: 120.9572 },
-      { address: 'Robinsons Place Imus, Cavite', lat: 14.4297, lng: 120.9369 },
-      { address: 'SM City Dasmariñas, Cavite', lat: 14.3292, lng: 120.9381 },
-      { address: 'General Trias Public Market, Cavite', lat: 14.3869, lng: 120.8816 },
-      { address: 'Kawit Town Proper, Cavite', lat: 14.4444, lng: 120.9047 },
-      { address: 'Carmona Exit, Cavite', lat: 14.3131, lng: 121.0574 },
-    ],
-    dropoffs: [
-      { address: 'Imus City Plaza, Cavite', lat: 14.4292, lng: 120.9361 },
-      { address: 'Bacoor Talaba District, Cavite', lat: 14.4581, lng: 120.9458 },
-      { address: 'Trece Martires City Hall, Cavite', lat: 14.281, lng: 120.8685 },
-      { address: 'Silang Junction, Cavite', lat: 14.2304, lng: 120.9758 },
-      { address: 'Noveleta Town Center, Cavite', lat: 14.4264, lng: 120.8795 },
-      { address: 'Rosario EPZA Junction, Cavite', lat: 14.4113, lng: 120.8583 },
+    points: [
+      { address: 'SM City Bacoor', city: 'Bacoor, Cavite', lat: 14.4587, lng: 120.9572 },
+      { address: 'Robinsons Place Imus', city: 'Imus, Cavite', lat: 14.4297, lng: 120.9369 },
+      { address: 'SM City Dasmarinas', city: 'Dasmarinas, Cavite', lat: 14.3292, lng: 120.9381 },
+      { address: 'General Trias Public Market', city: 'General Trias, Cavite', lat: 14.3869, lng: 120.8816 },
+      { address: 'Kawit Town Proper', city: 'Kawit, Cavite', lat: 14.4444, lng: 120.9047 },
+      { address: 'Trece Martires City Hall', city: 'Trece Martires, Cavite', lat: 14.281, lng: 120.8685 },
+      { address: 'Silang Junction', city: 'Silang, Cavite', lat: 14.2304, lng: 120.9758 },
+      { address: 'Carmona Exit', city: 'Carmona, Cavite', lat: 14.3131, lng: 121.0574 },
     ],
   },
 ];
 
-// ─── Coordinate helpers ───────────────────────────────────────────────────────
+// ─── Coordinate / address helpers ────────────────────────────────────────────
 
-function jitter(base: number, seed: number, spread: number): number {
-  const wave = Math.sin(seed * 1.73) + Math.cos(seed * 0.91);
-  return Number((base + wave * spread).toFixed(6));
+function randOffset(maxDegrees: number): number {
+  return Number(((Math.random() * 2 - 1) * maxDegrees).toFixed(6));
+}
+
+const STREET_NAMES = [
+  'Rizal St', 'Mabini St', 'Bonifacio Ave', 'Del Pilar St', 'Luna St',
+  'Burgos St', 'Jacinto St', 'Quezon Ave', 'Evangelista St', 'Aguinaldo Hwy',
+  'MacArthur Hwy', 'Commonwealth Ave', 'P. Tuazon Blvd', 'Shaw Blvd',
+  'Marcos Hwy', 'Katipunan Ave', 'Zapote Rd', 'Osmena Hwy', 'Ortigas Ave',
+  'Magsaysay Blvd', 'España Blvd', 'Taft Ave', 'Roxas Blvd', 'Aurora Blvd',
+  'E. Rodriguez Sr. Ave', 'Visayas Ave', 'Mindanao Ave', 'Sucat Rd',
+  'Gen. Santos Ave', 'Alabang-Zapote Rd',
+];
+
+function randAddress(area: SeedArea): { address: string; lat: number; lng: number } {
+  const houseNum = Math.floor(Math.random() * 280) + 1;
+  const street = STREET_NAMES[Math.floor(Math.random() * STREET_NAMES.length)];
+  const point = area.points[Math.floor(Math.random() * area.points.length)];
+  return {
+    address: `${houseNum} ${street}, near ${point.address}, ${point.city}`,
+    lat: Number((point.lat + randOffset(0.00055)).toFixed(6)),
+    lng: Number((point.lng + randOffset(0.00055)).toFixed(6)),
+  };
 }
 
 function addDays(dateKey: string, n: number): string {
@@ -568,12 +570,13 @@ async function findAuthUserByEmail(
   email: string,
 ): Promise<string | null> {
   for (let page = 1; page <= 5; page++) {
-    const { data } = await client.auth.admin.listUsers({ page, perPage: 1000 });
-    const match = data?.users.find(
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data) return null;
+    const match = data.users.find(
       (u) => u.email?.toLowerCase() === email.toLowerCase(),
     );
     if (match) return match.id;
-    if ((data?.users.length ?? 0) < 1000) return null;
+    if (data.users.length < 1000) return null;
   }
   return null;
 }
@@ -584,6 +587,135 @@ async function deleteAuthUserByEmail(
 ): Promise<void> {
   const id = await findAuthUserByEmail(client, email);
   if (id) await client.auth.admin.deleteUser(id);
+}
+
+// ── Purge all sandbox member accounts ────────────────────────────────────────
+// Deletes every profile whose email starts with 'sbx.' plus all dependent data
+// (orders, stops, addresses, auth users). Called at the start of every session
+// so stale accounts from failed/interrupted previous sessions never accumulate,
+// and also exposed as `sandbox:purge` for manual DB cleanup.
+
+async function purgeSandboxMembers(client: SupabaseClient): Promise<void> {
+  // ── Collect sandbox member IDs via two sources ──────────────────────────────
+  // Source 1: profile rows (normal case — session was never ended)
+  const { data: staleProfiles, error: profileErr } = await client
+    .from('profiles')
+    .select('id,email')
+    .ilike('email', 'sbx.%@renierexpress.local')
+    .returns<Array<{ id: string; email: string }>>();
+
+  if (profileErr) console.warn(`[purge] profiles query error: ${profileErr.message}`);
+
+  // Source 2: auth users — in Supabase, profile.id === auth user id.
+  // If profile rows were already deleted but orders still reference the old UUIDs
+  // via sender_id, we need the auth UUIDs to find those orphaned orders.
+  const { data: authData, error: authErr } = await client.auth.admin.listUsers({ perPage: 1000 });
+  if (authErr) console.warn(`[purge] auth list error: ${authErr.message}`);
+
+  const sbxAuthUsers = (authErr || !authData ? [] : authData.users).filter(
+    (u) => u.email?.match(/^sbx\..+@renierexpress\.local$/i),
+  );
+
+  // Merge profile IDs and auth user IDs into one set
+  const allSandboxIds = new Set<string>([
+    ...(staleProfiles ?? []).map((p) => p.id),
+    ...sbxAuthUsers.map((u) => u.id),
+  ]);
+
+  if (allSandboxIds.size === 0) {
+    console.log('[purge] no stale sandbox member accounts found');
+    return;
+  }
+
+  const sandboxIdArr = Array.from(allSandboxIds);
+  const knownEmails = [
+    ...(staleProfiles ?? []).map((p) => p.email),
+    ...sbxAuthUsers.map((u) => u.email ?? u.id),
+  ];
+  console.log(`[purge] found ${allSandboxIds.size} sandbox member ID(s): ${[...new Set(knownEmails)].join(', ')}`);
+
+  // ── Delete orders and their children ────────────────────────────────────────
+  const { data: memberOrders, error: ordersErr } = await client
+    .from('orders')
+    .select('id')
+    .in('sender_id', sandboxIdArr)
+    .returns<Array<{ id: string }>>();
+
+  if (ordersErr) console.warn(`[purge] orders query error: ${ordersErr.message}`);
+  const orderIds = (memberOrders ?? []).map((o) => o.id);
+  console.log(`[purge] found ${orderIds.length} order(s) linked to sandbox members`);
+
+  if (orderIds.length > 0) {
+    // Collect batch IDs before nulling stops so we can delete empty batches
+    const { data: memberStops } = await client
+      .from('stops')
+      .select('batch_id')
+      .in('order_id', orderIds)
+      .returns<Array<{ batch_id: string | null }>>();
+    const memberBatchIds = new Set<string>();
+    for (const s of memberStops ?? []) {
+      if (s.batch_id) memberBatchIds.add(s.batch_id);
+    }
+
+    // Delete in FK order: children first, then stops, then orders
+    const { error: podErr } = await client.from('proof_of_delivery').delete().in('order_id', orderIds);
+    if (podErr) console.warn(`[purge] proof_of_delivery delete error: ${podErr.message}`);
+
+    const { error: aiErr } = await client.from('ai_training_data').delete().in('order_id', orderIds);
+    if (aiErr) console.warn(`[purge] ai_training_data delete error: ${aiErr.message}`);
+
+    const { error: histErr } = await client.from('order_status_history').delete().in('order_id', orderIds);
+    if (histErr) console.warn(`[purge] order_status_history delete error: ${histErr.message}`);
+
+    const { error: stopNullErr } = await client.from('stops').update({ batch_id: null }).in('order_id', orderIds);
+    if (stopNullErr) console.warn(`[purge] stops batch_id null error: ${stopNullErr.message}`);
+
+    const { error: stopDelErr } = await client.from('stops').delete().in('order_id', orderIds);
+    if (stopDelErr) console.warn(`[purge] stops delete error: ${stopDelErr.message}`);
+
+    const { error: orderDelErr } = await client.from('orders').delete().in('id', orderIds);
+    if (orderDelErr) console.warn(`[purge] orders delete error: ${orderDelErr.message}`);
+
+    console.log(`[purge] deleted ${orderIds.length} order(s) and their children`);
+
+    // Delete now-empty batches
+    if (memberBatchIds.size > 0) {
+      const batchIdArr = Array.from(memberBatchIds);
+      const { data: remainingStops } = await client
+        .from('stops')
+        .select('batch_id')
+        .in('batch_id', batchIdArr)
+        .returns<Array<{ batch_id: string }>>();
+      const batchesWithStops = new Set((remainingStops ?? []).map((s) => s.batch_id));
+      const emptyBatchIds = batchIdArr.filter((id) => !batchesWithStops.has(id));
+      if (emptyBatchIds.length > 0) {
+        const { error: batchErr } = await client.from('batches').delete().in('id', emptyBatchIds);
+        if (batchErr) console.warn(`[purge] batches delete error: ${batchErr.message}`);
+        else console.log(`[purge] deleted ${emptyBatchIds.length} now-empty batch(es)`);
+      }
+    }
+  }
+
+  // ── Delete profile-level records ─────────────────────────────────────────────
+  if ((staleProfiles ?? []).length > 0) {
+    const profileIds = (staleProfiles ?? []).map((p) => p.id);
+    await client.from('addresses').delete().in('profile_id', profileIds);
+    await client.from('notifications').delete().in('recipient_id', profileIds);
+    await client.from('device_tokens').delete().in('profile_id', profileIds);
+
+    const { error: profileDelErr } = await client.from('profiles').delete().in('id', profileIds);
+    if (profileDelErr) console.warn(`[purge] profiles delete error: ${profileDelErr.message}`);
+    else console.log(`[purge] deleted ${profileIds.length} stale profile row(s)`);
+  }
+
+  // ── Delete auth users ────────────────────────────────────────────────────────
+  let authDeleted = 0;
+  for (const u of sbxAuthUsers) {
+    const { error } = await client.auth.admin.deleteUser(u.id);
+    if (error) console.warn(`[purge] auth delete error for ${u.email}: ${error.message}`);
+    else authDeleted++;
+  }
+  if (authDeleted > 0) console.log(`[purge] deleted ${authDeleted} auth user(s)`);
 }
 
 // ─── Start ────────────────────────────────────────────────────────────────────
@@ -600,10 +732,15 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
 
   console.log(`\nSandbox date: ${sandboxDate}`);
 
+  // ── 0. Purge any stale sandbox members from previous sessions ────────────────
+  // Runs BEFORE the snapshot so stale sbx.* accounts are never captured into
+  // the snapshot and later re-inserted by the restore step on end.
+  await purgeSandboxMembers(client);
+
   // Record start time BEFORE seeding so all seeded rows have created_at >= startedAt
   const startedAt = new Date().toISOString();
 
-  // ── 0. Snapshot pre-existing state ───────────────────────────────────────────
+  // ── 1. Snapshot pre-existing state ───────────────────────────────────────────
   // Capture every profiles and rider_profiles row that exists right now so we
   // can revert in-place updates (approval/rejection, is_available changes, etc.)
   const { data: existingProfiles } = await client
@@ -620,41 +757,11 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
   });
   console.log(`[snapshot] captured ${(existingProfiles ?? []).length} profiles, ${(existingRiderProfiles ?? []).length} rider profiles`);
 
-  // ── 1. Look up canonical riders ──────────────────────────────────────────────
-  const riderProfilesByEmail = new Map<string, RiderProfileRow>();
-  for (const [, email] of Object.entries(AREA_RIDER_EMAIL)) {
-    const { data: p } = await client
-      .from('profiles')
-      .select('id')
-      .ilike('email', email)
-      .limit(1)
-      .maybeSingle<{ id: string }>();
-    if (!p) continue;
-    const { data: rp } = await client
-      .from('rider_profiles')
-      .select('id,profile_id')
-      .eq('profile_id', p.id)
-      .maybeSingle<RiderProfileRow>();
-    if (rp) riderProfilesByEmail.set(email, rp);
-  }
-
-  const { data: adminProfile } = await client
-    .from('profiles')
-    .select('id')
-    .ilike('email', 'admin@renierexpress.local')
-    .limit(1)
-    .maybeSingle<{ id: string }>();
-  if (!adminProfile) throw new Error('admin@renierexpress.local not found');
-
   // ── 2. Create sandbox member accounts ────────────────────────────────────────
   const seededAuthIds: string[] = [];
   const seededProfileIds: string[] = [];
-  const memberProfilesByEmail = new Map<string, ProfileRow>();
 
   for (const member of SANDBOX_MEMBERS) {
-    // Remove any leftover account from a failed previous cleanup
-    await deleteAuthUserByEmail(client, member.email);
-
     const { data: authData, error: authErr } = await client.auth.admin.createUser({
       email: member.email,
       password: member.password,
@@ -684,7 +791,6 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
       throw new Error(`Failed to create profile ${member.email}: ${profileErr?.message}`);
     }
     seededProfileIds.push(profile.id);
-    memberProfilesByEmail.set(member.email, profile);
     console.log(`[member] created  ${member.fullName} (${member.email})`);
 
     for (const addr of member.savedAddresses) {
@@ -703,306 +809,14 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
     }
   }
 
-  // ── 3. Build orders ──────────────────────────────────────────────────────────
-  const yesterday = addDays(sandboxDate, -1);
-  const tomorrow = addDays(sandboxDate, 1);
-  const twoDaysAgo = addDays(sandboxDate, -2);
-  const dayAfterTomorrow = addDays(sandboxDate, 2);
-  const tag = sandboxDate.replace(/-/g, '');
-  const timeWindows: TimeWindow[] = ['morning', 'afternoon', 'evening'];
-  const memberProfiles = [...memberProfilesByEmail.values()];
-
-  const scenarioMix = [
-    { lifecycle: 'carry_over' as SeedLifecycle, count: 4, pickupDate: yesterday, deliveryDate: sandboxDate },
-    { lifecycle: 'same_day' as SeedLifecycle, count: 5, pickupDate: sandboxDate, deliveryDate: sandboxDate },
-    { lifecycle: 'next_day_delivery' as SeedLifecycle, count: 4, pickupDate: sandboxDate, deliveryDate: tomorrow },
-    { lifecycle: 'future' as SeedLifecycle, count: 2, pickupDate: tomorrow, deliveryDate: dayAfterTomorrow },
-    { lifecycle: 'delivered_history' as SeedLifecycle, count: 3, pickupDate: twoDaysAgo, deliveryDate: yesterday },
-  ];
-
-  const orders: SandboxOrder[] = [];
-  let seq = 1;
-  let slot = 0;
-
-  for (const area of AREAS) {
-    let si = 0;
-    for (const scenario of scenarioMix) {
-      for (let i = 0; i < scenario.count; i++) {
-        const pickup = area.pickups[(i * 2 + si + slot) % area.pickups.length];
-        const dropoff = area.dropoffs[(i * 3 + si * 2 + slot + 1) % area.dropoffs.length];
-        const spread = 0.0014 + (slot % 5) * 0.00045;
-        const sender = memberProfiles[slot % memberProfiles.length];
-        const recipient = RECIPIENTS[seq % RECIPIENTS.length];
-
-        orders.push({
-          referenceCode: `RE-SANDBOX-${tag}-${String(seq).padStart(3, '0')}`,
-          lifecycle: scenario.lifecycle,
-          areaCode: area.code,
-          senderProfileId: sender.id,
-          senderFullName: sender.full_name,
-          senderContact: sender.contact_number,
-          recipientName: recipient.name,
-          recipientContact: recipient.contact,
-          pickupAddress: pickup.address,
-          pickupLat: jitter(pickup.lat, slot + 1, spread),
-          pickupLng: jitter(pickup.lng, slot + 11, spread),
-          dropoffAddress: dropoff.address,
-          dropoffLat: jitter(dropoff.lat, slot + 21, spread),
-          dropoffLng: jitter(dropoff.lng, slot + 31, spread),
-          pickupDate: scenario.pickupDate,
-          deliveryDate: scenario.deliveryDate,
-          timeWindow: timeWindows[slot % timeWindows.length],
-          itemDescription: ITEM_DESCRIPTIONS[seq % ITEM_DESCRIPTIONS.length],
-          assignedHub: area.hub,
-        });
-        seq++;
-        slot++;
-      }
-      si++;
-    }
-  }
-
-  // ── 4. Insert orders ─────────────────────────────────────────────────────────
-  const { data: insertedOrders, error: orderErr } = await client
-    .from('orders')
-    .insert(
-      orders.map((o) => ({
-        reference_code: o.referenceCode,
-        sender_id: o.senderProfileId,
-        recipient_name: o.recipientName,
-        recipient_contact: o.recipientContact,
-        pickup_address: o.pickupAddress,
-        pickup_latitude: o.pickupLat,
-        pickup_longitude: o.pickupLng,
-        dropoff_address: o.dropoffAddress,
-        dropoff_latitude: o.dropoffLat,
-        dropoff_longitude: o.dropoffLng,
-        preferred_pickup_date: o.pickupDate,
-        preferred_delivery_date: o.deliveryDate,
-        time_window_preference: o.timeWindow,
-        item_description: o.itemDescription,
-        assigned_hub: o.assignedHub,
-        current_status: 'confirmed',
-        failed_attempt_count: 0,
-        payment_status: null,
-      })),
-    )
-    .select('id,reference_code')
-    .returns<OrderRow[]>();
-  if (orderErr) throw new Error(`insert orders: ${orderErr.message}`);
-
-  const ordersByRef = new Map<string, OrderRow>();
-  for (const row of insertedOrders ?? []) ordersByRef.set(row.reference_code, row);
-  console.log(`[orders] inserted ${ordersByRef.size}`);
-
-  // ── 5. Insert stops ──────────────────────────────────────────────────────────
-  const stopRows = orders.flatMap((o) => {
-    const orderId = ordersByRef.get(o.referenceCode)!.id;
-    return [
-      {
-        order_id: orderId,
-        type: 'pickup',
-        scheduled_date: o.pickupDate,
-        address: o.pickupAddress,
-        latitude: o.pickupLat,
-        longitude: o.pickupLng,
-        contact_name: o.senderFullName,
-        contact_number: o.senderContact,
-        batch_id: null,
-        route_sequence_index: null,
-        assigned_hub: o.assignedHub,
-        is_completed: false,
-        completed_at: null,
-        rider_remarks: null,
-        time_window_preference: o.timeWindow,
-        is_priority: false,
-      },
-      {
-        order_id: orderId,
-        type: 'delivery',
-        scheduled_date: o.deliveryDate,
-        address: o.dropoffAddress,
-        latitude: o.dropoffLat,
-        longitude: o.dropoffLng,
-        contact_name: o.recipientName,
-        contact_number: o.recipientContact,
-        batch_id: null,
-        route_sequence_index: null,
-        assigned_hub: o.assignedHub,
-        is_completed: false,
-        completed_at: null,
-        rider_remarks: null,
-        time_window_preference: o.timeWindow,
-        is_priority: false,
-      },
-    ];
-  });
-
-  const { error: stopErr } = await client.from('stops').insert(stopRows);
-  if (stopErr) throw new Error(`insert stops: ${stopErr.message}`);
-  console.log(`[stops] inserted ${stopRows.length}`);
-
-  // ── 6. Order status history (confirmed) ──────────────────────────────────────
-  const historyRows = orders.map((o) => ({
-    order_id: ordersByRef.get(o.referenceCode)!.id,
-    from_status: null,
-    to_status: 'confirmed',
-    changed_by: o.senderProfileId,
-    remarks: 'Booking confirmed',
-    created_at: localTs(o.pickupDate, 8, 15),
-  }));
-  const { error: histErr } = await client.from('order_status_history').insert(historyRows);
-  if (histErr) throw new Error(`insert order_status_history: ${histErr.message}`);
-
-  // ── 7. Historical batches ────────────────────────────────────────────────────
-  const allOrderIds = orders.map((o) => ordersByRef.get(o.referenceCode)!.id);
-  const { data: allStops } = await client
-    .from('stops')
-    .select('id,order_id,type')
-    .in('order_id', allOrderIds)
-    .returns<Array<{ id: string; order_id: string; type: 'pickup' | 'delivery' }>>();
-
-  const pickupStopByOrderId = new Map<string, string>();
-  const deliveryStopByOrderId = new Map<string, string>();
-  for (const s of allStops ?? []) {
-    if (s.type === 'pickup') pickupStopByOrderId.set(s.order_id, s.id);
-    else deliveryStopByOrderId.set(s.order_id, s.id);
-  }
-
-  let clusterLabel = 860;
-
-  const createBatch = async (
-    batchDate: string,
-    hub: HubId,
-    riderId: string,
-    stopCount: number,
-  ): Promise<string> => {
-    const { data, error } = await client
-      .from('batches')
-      .insert({
-        batch_date: batchDate,
-        assigned_hub: hub,
-        assigned_rider_id: riderId,
-        cluster_label: clusterLabel++,
-        is_manually_created: false,
-        is_confirmed: true,
-        is_route_optimized: false,
-        stop_count: stopCount,
-      })
-      .select('id')
-      .single<{ id: string }>();
-    if (error || !data) throw new Error(`create batch: ${error?.message}`);
-    return data.id;
-  };
-
-  const groupBy = (lifecycle: SeedLifecycle, dateField: 'pickupDate' | 'deliveryDate') => {
-    const grouped = new Map<string, SandboxOrder[]>();
-    for (const o of orders.filter((x) => x.lifecycle === lifecycle)) {
-      const key = `${o.areaCode}:${o[dateField]}`;
-      const bucket = grouped.get(key) ?? [];
-      bucket.push(o);
-      grouped.set(key, bucket);
-    }
-    return grouped;
-  };
-
-  // carry_over pickup batches (pickup happened yesterday)
-  for (const [key, areaOrders] of groupBy('carry_over', 'pickupDate')) {
-    const [areaCode, batchDate] = key.split(':');
-    const riderProfile = riderProfilesByEmail.get(AREA_RIDER_EMAIL[areaCode]);
-    if (!riderProfile) continue;
-
-    const batchId = await createBatch(batchDate, areaOrders[0].assignedHub, riderProfile.id, areaOrders.length);
-
-    for (let i = 0; i < areaOrders.length; i++) {
-      const o = areaOrders[i];
-      const orderId = ordersByRef.get(o.referenceCode)!.id;
-      const stopId = pickupStopByOrderId.get(orderId);
-      if (!stopId) continue;
-
-      const pickedUpAt = localTs(batchDate, 9, i * 7);
-      await must(client.from('stops').update({ batch_id: batchId, is_completed: true, completed_at: pickedUpAt }).eq('id', stopId));
-      await must(client.from('order_status_history').insert([
-        { order_id: orderId, from_status: 'confirmed', to_status: 'batched', changed_by: adminProfile.id, remarks: 'Pickup batch created', created_at: localTs(batchDate, 8, 30) },
-        { order_id: orderId, from_status: 'batched', to_status: 'assigned', changed_by: adminProfile.id, remarks: 'Rider assigned', created_at: localTs(batchDate, 8, 45) },
-        { order_id: orderId, from_status: 'assigned', to_status: 'picked_up', changed_by: adminProfile.id, remarks: 'Picked up', created_at: pickedUpAt },
-        { order_id: orderId, from_status: 'picked_up', to_status: 'in_transit', changed_by: adminProfile.id, remarks: 'In transit to hub', created_at: localTs(batchDate, 9, i * 7 + 5) },
-        { order_id: orderId, from_status: 'in_transit', to_status: 'arrived_at_hub', changed_by: adminProfile.id, remarks: 'Arrived at hub', created_at: localTs(batchDate, 13, i * 4) },
-      ]));
-      await must(client.from('orders').update({ current_status: 'arrived_at_hub' }).eq('id', orderId));
-    }
-  }
-
-  // delivered_history: full pickup batch
-  for (const [key, areaOrders] of groupBy('delivered_history', 'pickupDate')) {
-    const [areaCode, batchDate] = key.split(':');
-    const riderProfile = riderProfilesByEmail.get(AREA_RIDER_EMAIL[areaCode]);
-    if (!riderProfile) continue;
-
-    const batchId = await createBatch(batchDate, areaOrders[0].assignedHub, riderProfile.id, areaOrders.length);
-
-    for (let i = 0; i < areaOrders.length; i++) {
-      const o = areaOrders[i];
-      const orderId = ordersByRef.get(o.referenceCode)!.id;
-      const stopId = pickupStopByOrderId.get(orderId);
-      if (!stopId) continue;
-
-      const pickedUpAt = localTs(batchDate, 9, i * 9);
-      await must(client.from('stops').update({ batch_id: batchId, is_completed: true, completed_at: pickedUpAt }).eq('id', stopId));
-      await must(client.from('order_status_history').insert([
-        { order_id: orderId, from_status: 'confirmed', to_status: 'batched', changed_by: adminProfile.id, remarks: 'Pickup batch created', created_at: localTs(batchDate, 8, 30) },
-        { order_id: orderId, from_status: 'batched', to_status: 'assigned', changed_by: adminProfile.id, remarks: 'Rider assigned', created_at: localTs(batchDate, 8, 45) },
-        { order_id: orderId, from_status: 'assigned', to_status: 'picked_up', changed_by: adminProfile.id, remarks: 'Picked up', created_at: pickedUpAt },
-        { order_id: orderId, from_status: 'picked_up', to_status: 'in_transit', changed_by: adminProfile.id, remarks: 'In transit', created_at: localTs(batchDate, 9, i * 9 + 5) },
-        { order_id: orderId, from_status: 'in_transit', to_status: 'arrived_at_hub', changed_by: adminProfile.id, remarks: 'Arrived at hub', created_at: localTs(batchDate, 13, i * 6) },
-      ]));
-      await must(client.from('orders').update({ current_status: 'arrived_at_hub' }).eq('id', orderId));
-    }
-  }
-
-  // delivered_history: delivery batch
-  for (const [key, areaOrders] of groupBy('delivered_history', 'deliveryDate')) {
-    const [areaCode, batchDate] = key.split(':');
-    const riderProfile = riderProfilesByEmail.get(AREA_RIDER_EMAIL[areaCode]);
-    if (!riderProfile) continue;
-
-    const batchId = await createBatch(batchDate, areaOrders[0].assignedHub, riderProfile.id, areaOrders.length);
-
-    for (let i = 0; i < areaOrders.length; i++) {
-      const o = areaOrders[i];
-      const orderId = ordersByRef.get(o.referenceCode)!.id;
-      const stopId = deliveryStopByOrderId.get(orderId);
-      if (!stopId) continue;
-
-      const ofdAt = localTs(batchDate, 10, i * 8);
-      const deliveredAt = localTs(batchDate, 11, i * 8 + 18);
-      await must(client.from('stops').update({ batch_id: batchId, is_completed: true, completed_at: deliveredAt }).eq('id', stopId));
-      await must(client.from('order_status_history').insert([
-        { order_id: orderId, from_status: 'arrived_at_hub', to_status: 'batched', changed_by: adminProfile.id, remarks: 'Delivery batch created', created_at: localTs(batchDate, 8, 20) },
-        { order_id: orderId, from_status: 'batched', to_status: 'assigned', changed_by: adminProfile.id, remarks: 'Rider assigned', created_at: localTs(batchDate, 8, 35) },
-        { order_id: orderId, from_status: 'assigned', to_status: 'out_for_delivery', changed_by: adminProfile.id, remarks: 'Out for delivery', created_at: ofdAt },
-        { order_id: orderId, from_status: 'out_for_delivery', to_status: 'delivered', changed_by: adminProfile.id, remarks: 'Delivered', created_at: deliveredAt },
-      ]));
-      await must(client.from('orders').update({ current_status: 'delivered' }).eq('id', orderId));
-    }
-  }
-
-  console.log('[batches] historical batches seeded');
-
-  // ── 8. Write session file and date override ──────────────────────────────────
+  // ── 3. Write session file and date override ──────────────────────────────────
   writeSession({ startedAt, sandboxDate, seededAuthIds, seededProfileIds });
   writeSandboxDate(sandboxDate);
 
-  const currentDayStops = orders.reduce(
-    (n, o) =>
-      n + (o.pickupDate === sandboxDate ? 1 : 0) + (o.deliveryDate === sandboxDate ? 1 : 0),
-    0,
-  );
-
   console.log('\n─────────────────────────────────────────────────────────────');
-  console.log('Sandbox started.');
+  console.log('Sandbox started. No orders seeded yet.');
   console.log(`  Date: ${sandboxDate}`);
-  console.log(`  Orders: ${orders.length}  |  Current-day stop pool: ${currentDayStops} (~${Math.round(currentDayStops / 6)}/rider)`);
+  console.log(`  .sandbox-date written → backend treats ${sandboxDate} as today immediately`);
   console.log('');
   console.log('Member accounts:');
   for (const m of SANDBOX_MEMBERS) {
@@ -1015,14 +829,8 @@ async function start(client: SupabaseClient, sandboxDate: string): Promise<void>
   }
   console.log('');
   console.log('Next steps:');
-  console.log(`  1. Generate batches: POST /admin/batches/generate  { "date": "${sandboxDate}" }`);
-  console.log(`     (or use the admin UI → Batch Management → Generate for ${sandboxDate})`);
-  console.log('');
-  console.log(`  .sandbox-date written → backend already treats ${sandboxDate} as today`);
-  console.log('     (no backend restart needed for the date override to take effect)');
-  console.log('');
-  console.log('To jump to a different day:');
-  console.log('  npm run sandbox:advance -- --days 1');
+  console.log(`  Seed orders:  npm run sandbox:seed`);
+  console.log(`  Then generate batches from the admin panel for ${sandboxDate}`);
   console.log('');
   console.log('To end the session:');
   console.log('  npm run sandbox:end');
@@ -1156,14 +964,14 @@ async function end(client: SupabaseClient): Promise<void> {
   const authUserIdsToDelete = new Set<string>(session.seededAuthIds);
 
   for (let page = 1; page <= 20; page++) {
-    const { data } = await client.auth.admin.listUsers({ page, perPage: 1000 });
-    const users = data?.users ?? [];
-    for (const u of users) {
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data) break;
+    for (const u of data.users) {
       if (u.created_at && u.created_at >= startedAt) {
         authUserIdsToDelete.add(u.id);
       }
     }
-    if (users.length < 1000) break;
+    if (data.users.length < 1000) break;
   }
 
   for (const authId of authUserIdsToDelete) {
@@ -1213,17 +1021,19 @@ async function end(client: SupabaseClient): Promise<void> {
   console.log('─────────────────────────────────────────────────────────────\n');
 }
 
-// ─── Advance ──────────────────────────────────────────────────────────────────
+// ─── Seed day ─────────────────────────────────────────────────────────────────
+// Seeds a fresh batch of orders for a given virtual date. Can be run any number
+// of times within a session (e.g. once per advance). Does not touch the date
+// file — use advance to change the virtual date first, then seed.
 
-async function advance(client: SupabaseClient, newDate: string): Promise<void> {
+async function seedDay(client: SupabaseClient, targetDate: string): Promise<void> {
   const session = readSession();
   if (!session) {
     console.error('\nNo active sandbox session. Run  npm run sandbox:start  first.\n');
     process.exit(1);
   }
 
-  const currentVirtual = readSandboxDate() ?? session.sandboxDate;
-  console.log(`\nAdvancing sandbox from ${currentVirtual} → ${newDate}`);
+  console.log(`\nSeeding orders for ${targetDate}...`);
 
   // Look up existing seeded member profiles so new orders use the same senders
   const { data: memberProfiles } = await client
@@ -1245,21 +1055,19 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
     .maybeSingle<{ id: string }>();
   if (!adminProfile) throw new Error('admin@renierexpress.local not found');
 
-  // ── Seed orders for the new virtual date ───────────────────────────────────
-  const yesterday = addDays(newDate, -1);
-  const tomorrow = addDays(newDate, 1);
-  const tag = newDate.replace(/-/g, '');
+  const yesterday = addDays(targetDate, -1);
+  const tomorrow = addDays(targetDate, 1);
+  const tag = targetDate.replace(/-/g, '');
   const timeWindows: TimeWindow[] = ['morning', 'afternoon', 'evening'];
 
-  // Per-area order mix that gives 13 stops on the new date:
-  //   carry_over  (4) — pickup=yesterday (pre-seeded batch), delivery=today  → 4 delivery stops today
-  //   same_day    (5) — pickup=today, delivery=today                          → 10 stops today
-  //   next_day    (4) — pickup=today, delivery=tomorrow                       → 4 pickup stops today
-  // Total per area: 4 + 10 + 4 = 18 stops  (~18/area, well above 15/rider minimum)
+  // Per-area order mix that gives ~18 stops on the target date:
+  //   carry_over  (4) — pickup=yesterday (pre-seeded batch), delivery=today  → 4 delivery stops
+  //   same_day    (5) — pickup=today, delivery=today                          → 10 stops
+  //   next_day    (4) — pickup=today, delivery=tomorrow                       → 4 pickup stops
   const scenarioMix = [
-    { lifecycle: 'carry_over' as SeedLifecycle, count: 4, pickupDate: yesterday, deliveryDate: newDate },
-    { lifecycle: 'same_day' as SeedLifecycle, count: 5, pickupDate: newDate, deliveryDate: newDate },
-    { lifecycle: 'next_day_delivery' as SeedLifecycle, count: 4, pickupDate: newDate, deliveryDate: tomorrow },
+    { lifecycle: 'carry_over' as SeedLifecycle, count: 4, pickupDate: yesterday, deliveryDate: targetDate },
+    { lifecycle: 'same_day' as SeedLifecycle, count: 5, pickupDate: targetDate, deliveryDate: targetDate },
+    { lifecycle: 'next_day_delivery' as SeedLifecycle, count: 4, pickupDate: targetDate, deliveryDate: tomorrow },
   ];
 
   const orders: SandboxOrder[] = [];
@@ -1267,17 +1075,15 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
   let slot = 0;
 
   for (const area of AREAS) {
-    let si = 0;
     for (const scenario of scenarioMix) {
       for (let i = 0; i < scenario.count; i++) {
-        const pickup = area.pickups[(i * 2 + si + slot) % area.pickups.length];
-        const dropoff = area.dropoffs[(i * 3 + si * 2 + slot + 1) % area.dropoffs.length];
-        const spread = 0.0016 + (slot % 5) * 0.00045;
+        const pickupPt = randAddress(area);
+        const dropoffPt = randAddress(area);
         const sender = memberProfiles[slot % memberProfiles.length];
         const recipient = RECIPIENTS[(seq + 50) % RECIPIENTS.length];
 
         orders.push({
-          referenceCode: `RE-SANDBOX-ADV-${tag}-${String(seq).padStart(3, '0')}`,
+          referenceCode: `RE-SANDBOX-SEED-${tag}-${String(seq).padStart(3, '0')}`,
           lifecycle: scenario.lifecycle,
           areaCode: area.code,
           senderProfileId: sender.id,
@@ -1285,22 +1091,22 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
           senderContact: sender.contact_number,
           recipientName: recipient.name,
           recipientContact: recipient.contact,
-          pickupAddress: pickup.address,
-          pickupLat: jitter(pickup.lat, slot + 2, spread),
-          pickupLng: jitter(pickup.lng, slot + 12, spread),
-          dropoffAddress: dropoff.address,
-          dropoffLat: jitter(dropoff.lat, slot + 22, spread),
-          dropoffLng: jitter(dropoff.lng, slot + 32, spread),
+          pickupAddress: pickupPt.address,
+          pickupLat: pickupPt.lat,
+          pickupLng: pickupPt.lng,
+          dropoffAddress: dropoffPt.address,
+          dropoffLat: dropoffPt.lat,
+          dropoffLng: dropoffPt.lng,
           pickupDate: scenario.pickupDate,
           deliveryDate: scenario.deliveryDate,
           timeWindow: timeWindows[slot % timeWindows.length],
-          itemDescription: ITEM_DESCRIPTIONS[(seq + 6) % ITEM_DESCRIPTIONS.length],
+          itemDescription: ITEM_DESCRIPTIONS[Math.floor(Math.random() * ITEM_DESCRIPTIONS.length)],
           assignedHub: area.hub,
         });
         seq++;
         slot++;
+        void i;
       }
-      si++;
     }
   }
 
@@ -1331,11 +1137,11 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
     )
     .select('id,reference_code')
     .returns<OrderRow[]>();
-  if (orderErr) throw new Error(`insert advance orders: ${orderErr.message}`);
+  if (orderErr) throw new Error(`insert seed orders: ${orderErr.message}`);
 
   const ordersByRef = new Map<string, OrderRow>();
   for (const row of insertedOrders ?? []) ordersByRef.set(row.reference_code, row);
-  console.log(`[orders] inserted ${ordersByRef.size} orders for ${newDate}`);
+  console.log(`[orders] inserted ${ordersByRef.size} orders for ${targetDate}`);
 
   // Insert stops
   const stopRows = orders.flatMap((o) => {
@@ -1361,7 +1167,7 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
   });
 
   const { error: stopErr } = await client.from('stops').insert(stopRows);
-  if (stopErr) throw new Error(`insert advance stops: ${stopErr.message}`);
+  if (stopErr) throw new Error(`insert seed stops: ${stopErr.message}`);
   console.log(`[stops] inserted ${stopRows.length}`);
 
   // Order status history
@@ -1374,7 +1180,7 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
       created_at: localTs(o.pickupDate, 8, 15),
     })),
   );
-  if (histErr) throw new Error(`insert history: ${histErr.message}`);
+  if (histErr) throw new Error(`insert seed history: ${histErr.message}`);
 
   // Seed carry_over pickup batches (simulates yesterday's rider picking them up)
   const riderProfilesByEmail = new Map<string, RiderProfileRow>();
@@ -1422,7 +1228,7 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
         stop_count: areaOrders.length,
       })
       .select('id').single<{ id: string }>();
-    if (batchErr || !batch) throw new Error(`create advance batch: ${batchErr?.message}`);
+    if (batchErr || !batch) throw new Error(`create seed carry-over batch: ${batchErr?.message}`);
 
     for (let i = 0; i < areaOrders.length; i++) {
       const o = areaOrders[i];
@@ -1444,43 +1250,264 @@ async function advance(client: SupabaseClient, newDate: string): Promise<void> {
   }
   console.log('[batches] carry-over pickup batches seeded');
 
-  // ── Update virtual date ─────────────────────────────────────────────────────
-  writeSandboxDate(newDate);
-  session.sandboxDate = newDate;
-  writeSession(session);
-
   const currentDayStops = orders.reduce(
-    (n, o) => n + (o.pickupDate === newDate ? 1 : 0) + (o.deliveryDate === newDate ? 1 : 0),
+    (n, o) => n + (o.pickupDate === targetDate ? 1 : 0) + (o.deliveryDate === targetDate ? 1 : 0),
     0,
   );
 
   console.log('\n─────────────────────────────────────────────────────────────');
-  console.log(`Sandbox advanced to ${newDate}.`);
-  console.log(`  New stop pool for today: ${currentDayStops} stops (~${Math.round(currentDayStops / 6)}/rider)`);
-  console.log(`  .sandbox-date updated → backend treats ${newDate} as today immediately`);
+  console.log(`Orders seeded for ${targetDate}.`);
+  console.log(`  Stop pool for today: ${currentDayStops} stops (~${Math.round(currentDayStops / 6)}/rider)`);
   console.log('');
   console.log('Next steps:');
-  console.log(`  1. Generate batches for ${newDate} from the admin panel`);
-  console.log(`     POST /admin/batches/generate  { "date": "${newDate}" }`);
+  console.log(`  1. Generate batches for ${targetDate} from the admin panel`);
+  console.log(`     POST /admin/batches/generate  { "date": "${targetDate}" }`);
   console.log('  2. Log in as a rider — they will see their new batches for today');
   console.log('─────────────────────────────────────────────────────────────\n');
 }
 
+// ─── Advance ──────────────────────────────────────────────────────────────────
+// Only updates the virtual date file. Does NOT seed any orders.
+// Run sandbox:seed separately if you need orders for the new date.
+
+async function advance(client: SupabaseClient, newDate: string): Promise<void> {
+  void client; // date-only change — no DB writes needed
+  const session = readSession();
+  if (!session) {
+    console.error('\nNo active sandbox session. Run  npm run sandbox:start  first.\n');
+    process.exit(1);
+  }
+
+  const currentVirtual = readSandboxDate() ?? session.sandboxDate;
+  console.log(`\nAdvancing sandbox date: ${currentVirtual} → ${newDate}`);
+
+  writeSandboxDate(newDate);
+  session.sandboxDate = newDate;
+  writeSession(session);
+
+  console.log(`\n✓ Sandbox date set to ${newDate}.`);
+  console.log(`  The backend treats ${newDate} as today immediately (no restart needed).`);
+  console.log(`  To seed orders for ${newDate}:  npm run sandbox:seed`);
+  console.log(`  Then generate batches from the admin panel.\n`);
+}
+
+// ─── Force end ───────────────────────────────────────────────────────────────
+// Cleans up sandbox data WITHOUT a session file. Uses three complementary sweeps:
+//   1. Reference-code pattern (RE-SANDBOX-%) — catches current seeded orders
+//   2. sbx.* member profile sweep — catches orders seeded by sandbox members
+//   3. Orphan pass — deletes any child records whose parent order no longer
+//      exists, and any batches that now have zero stops. This catches records
+//      left behind by older script versions or partially failed cleanups.
+
+async function forceEnd(client: SupabaseClient): Promise<void> {
+  console.log('\nForce-ending sandbox (no session file required)...\n');
+
+  // ── Sweep A: Find all sandbox orders by reference code ──────────────────────
+  const { data: sandboxOrders } = await client
+    .from('orders')
+    .select('id')
+    .ilike('reference_code', 'RE-SANDBOX-%')
+    .returns<Array<{ id: string }>>();
+
+  const refCodeOrderIds = (sandboxOrders ?? []).map((o) => o.id);
+  console.log(`[force-end] sweep A: found ${refCodeOrderIds.length} RE-SANDBOX-* order(s)`);
+
+  if (refCodeOrderIds.length > 0) {
+    // Collect batch IDs before nulling stops
+    const { data: sandboxStops } = await client
+      .from('stops')
+      .select('batch_id')
+      .in('order_id', refCodeOrderIds)
+      .returns<Array<{ batch_id: string | null }>>();
+
+    const sweepABatchIds = new Set<string>();
+    for (const s of sandboxStops ?? []) {
+      if (s.batch_id) sweepABatchIds.add(s.batch_id);
+    }
+
+    await client.from('stops').update({ batch_id: null }).in('order_id', refCodeOrderIds);
+    await client.from('proof_of_delivery').delete().in('order_id', refCodeOrderIds);
+    await client.from('ai_training_data').delete().in('order_id', refCodeOrderIds);
+    await client.from('order_status_history').delete().in('order_id', refCodeOrderIds);
+    await client.from('stops').delete().in('order_id', refCodeOrderIds);
+    await client.from('orders').delete().in('id', refCodeOrderIds);
+    console.log(`[force-end] sweep A: deleted ${refCodeOrderIds.length} order(s) and their children`);
+
+    if (sweepABatchIds.size > 0) {
+      const batchIdArr = Array.from(sweepABatchIds);
+      const { data: remaining } = await client
+        .from('stops')
+        .select('batch_id')
+        .in('batch_id', batchIdArr)
+        .returns<Array<{ batch_id: string }>>();
+      const stillUsed = new Set((remaining ?? []).map((s) => s.batch_id));
+      const emptyBatchIds = batchIdArr.filter((id) => !stillUsed.has(id));
+      if (emptyBatchIds.length > 0) {
+        await client.from('batches').delete().in('id', emptyBatchIds);
+        console.log(`[force-end] sweep A: deleted ${emptyBatchIds.length} now-empty batch(es)`);
+      }
+    }
+  }
+
+  // ── Sweep B: Purge sbx.* member accounts (catches member-owned orders) ──────
+  // purgeSandboxMembers already handles batch cleanup for member-linked stops.
+  await purgeSandboxMembers(client);
+
+  // ── Sweep C: Orphan pass ─────────────────────────────────────────────────────
+  // Delete any child records whose parent order row no longer exists. This
+  // catches leftovers from old script versions, manual partial deletions, or
+  // any scenario where the order was deleted but children weren't.
+
+  // Fetch all current order IDs as the ground-truth set
+  const { data: allOrders } = await client
+    .from('orders')
+    .select('id')
+    .returns<Array<{ id: string }>>();
+  const liveOrderIds = new Set((allOrders ?? []).map((o) => o.id));
+
+  // Helper: find orphaned rows in a child table
+  async function deleteOrphans(
+    table: string,
+    fk: string,
+  ): Promise<number> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: rows } = await (client.from(table) as any).select(fk) as { data: Array<Record<string, string>> | null };
+    const orphanIds = (rows ?? [])
+      .filter((r) => !liveOrderIds.has(r[fk]))
+      .map((r) => r[fk]);
+    if (orphanIds.length === 0) return 0;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (client.from(table) as any).delete().in(fk, orphanIds);
+    return orphanIds.length;
+  }
+
+  let orphanCount = 0;
+  orphanCount += await deleteOrphans('proof_of_delivery', 'order_id');
+  orphanCount += await deleteOrphans('ai_training_data', 'order_id');
+  orphanCount += await deleteOrphans('order_status_history', 'order_id');
+
+  // For stops: null batch_id first, then delete orphaned stops
+  const { data: allStops } = await client
+    .from('stops')
+    .select('id,order_id,batch_id')
+    .returns<Array<{ id: string; order_id: string; batch_id: string | null }>>();
+
+  const orphanedStops = (allStops ?? []).filter((s) => !liveOrderIds.has(s.order_id));
+  if (orphanedStops.length > 0) {
+    const orphanedStopIds = orphanedStops.map((s) => s.id);
+    // Collect batch IDs those stops belong to
+    const orphanedStopBatchIds = new Set<string>();
+    for (const s of orphanedStops) {
+      if (s.batch_id) orphanedStopBatchIds.add(s.batch_id);
+    }
+    await client.from('stops').update({ batch_id: null }).in('id', orphanedStopIds);
+    await client.from('stops').delete().in('id', orphanedStopIds);
+    orphanCount += orphanedStops.length;
+
+    // Delete batches that are now empty
+    if (orphanedStopBatchIds.size > 0) {
+      const batchIdArr = Array.from(orphanedStopBatchIds);
+      const { data: remaining } = await client
+        .from('stops')
+        .select('batch_id')
+        .in('batch_id', batchIdArr)
+        .returns<Array<{ batch_id: string }>>();
+      const stillUsed = new Set((remaining ?? []).map((s) => s.batch_id));
+      const emptyBatchIds = batchIdArr.filter((id) => !stillUsed.has(id));
+      if (emptyBatchIds.length > 0) {
+        await client.from('batches').delete().in('id', emptyBatchIds);
+        console.log(`[force-end] sweep C: deleted ${emptyBatchIds.length} empty batch(es)`);
+      }
+    }
+  }
+
+  if (orphanCount > 0) {
+    console.log(`[force-end] sweep C: deleted ${orphanCount} orphaned child record(s)`);
+  } else {
+    console.log('[force-end] sweep C: no orphaned records found');
+  }
+
+  // ── Step D: Reset pre-existing orders stuck at 'batched' with no batch ───────
+  const { data: stuckOrders } = await client
+    .from('orders')
+    .select('id')
+    .eq('current_status', 'batched')
+    .returns<Array<{ id: string }>>();
+
+  if ((stuckOrders ?? []).length > 0) {
+    const stuckIds = (stuckOrders ?? []).map((o) => o.id);
+    const { data: stillBatchedStops } = await client
+      .from('stops')
+      .select('order_id')
+      .in('order_id', stuckIds)
+      .not('batch_id', 'is', null)
+      .returns<Array<{ order_id: string }>>();
+
+    const ordersWithBatch = new Set((stillBatchedStops ?? []).map((s) => s.order_id));
+    const trulyOrphaned = stuckIds.filter((id) => !ordersWithBatch.has(id));
+
+    if (trulyOrphaned.length > 0) {
+      await client.from('orders').update({ current_status: 'confirmed' }).in('id', trulyOrphaned);
+      console.log(`[force-end] reset ${trulyOrphaned.length} orphaned pre-existing order(s) → confirmed`);
+    }
+  }
+
+  // ── Restore snapshot if one exists ───────────────────────────────────────────
+  const snapshot = readSnapshot();
+  if (snapshot) {
+    if (snapshot.profiles.length > 0) {
+      const CHUNK = 100;
+      for (let i = 0; i < snapshot.profiles.length; i += CHUNK) {
+        await client
+          .from('profiles')
+          .upsert(snapshot.profiles.slice(i, i + CHUNK), { onConflict: 'id' });
+      }
+      console.log(`[force-end] restored ${snapshot.profiles.length} profile(s) from snapshot`);
+    }
+    if (snapshot.riderProfiles.length > 0) {
+      await client
+        .from('rider_profiles')
+        .upsert(snapshot.riderProfiles, { onConflict: 'id' });
+      console.log(`[force-end] restored ${snapshot.riderProfiles.length} rider profile(s) from snapshot`);
+    }
+  } else {
+    console.log('[force-end] no snapshot file found — skipping profile restore');
+  }
+
+  // ── Clean up local state files ────────────────────────────────────────────────
+  clearSession();
+  clearSandboxDate();
+  clearSnapshot();
+
+  console.log('\n✓ Force-end complete.\n');
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
-type Command = 'start' | 'advance' | 'end';
+type Command = 'start' | 'advance' | 'seed' | 'end' | 'purge' | 'force-end';
 
 function parseArgs(): { command: Command; targetDate: string | null; days: number | null } {
   const args = process.argv.slice(2);
   const command = args[0] as Command | undefined;
 
-  if (command !== 'start' && command !== 'advance' && command !== 'end') {
+  if (
+    command !== 'start' &&
+    command !== 'advance' &&
+    command !== 'seed' &&
+    command !== 'end' &&
+    command !== 'purge' &&
+    command !== 'force-end'
+  ) {
     console.error('\nUsage:');
     console.error('  npm run sandbox:start                          # seeds for today');
     console.error('  npm run sandbox:start -- --date 2026-05-08     # seeds for a specific date');
-    console.error('  npm run sandbox:advance -- --days 3            # jump forward N days');
+    console.error('  npm run sandbox:advance -- --days 3            # jump virtual date forward N days');
     console.error('  npm run sandbox:advance -- --date 2026-05-11   # jump to a specific date');
-    console.error('  npm run sandbox:end                            # cleans up the active session\n');
+    console.error('  npm run sandbox:seed                           # seed orders for current virtual date');
+    console.error('  npm run sandbox:seed -- --date 2026-05-11      # seed orders for a specific date');
+    console.error('  npm run sandbox:purge                          # delete all stale sbx.* accounts (no session needed)');
+    console.error('  npm run sandbox:end                            # cleans up the active session');
+    console.error('  npm run sandbox:force-end                      # force cleanup without a session file (emergency use)\n');
     process.exit(1);
   }
 
@@ -1533,6 +1560,20 @@ async function main() {
       process.exit(1);
     }
     await advance(client, newDate);
+  } else if (command === 'seed') {
+    const session = readSession();
+    if (!session) {
+      console.error('\nNo active sandbox session. Run  npm run sandbox:start  first.\n');
+      process.exit(1);
+    }
+    const seedDate = targetDate ?? readSandboxDate() ?? session.sandboxDate;
+    await seedDay(client, seedDate);
+  } else if (command === 'purge') {
+    console.log('\nPurging all stale sandbox member accounts...');
+    await purgeSandboxMembers(client);
+    console.log('\nDone.\n');
+  } else if (command === 'force-end') {
+    await forceEnd(client);
   } else {
     await end(client);
   }

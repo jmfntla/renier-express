@@ -1172,6 +1172,40 @@ class RiderDeliveryItem {
   final String? paymentStatus;
 }
 
+class WeeklyVolumePoint {
+  const WeeklyVolumePoint({required this.date, required this.orderCount});
+
+  factory WeeklyVolumePoint.fromJson(Map<String, dynamic> json) {
+    return WeeklyVolumePoint(
+      date: json['date'] as String? ?? '',
+      orderCount: json['orderCount'] as int? ?? 0,
+    );
+  }
+
+  final String date;
+  final int orderCount;
+}
+
+class RiderLeaderboardEntry {
+  const RiderLeaderboardEntry({
+    required this.riderProfileId,
+    required this.riderName,
+    required this.completedDeliveries,
+  });
+
+  factory RiderLeaderboardEntry.fromJson(Map<String, dynamic> json) {
+    return RiderLeaderboardEntry(
+      riderProfileId: json['riderProfileId'] as String? ?? '',
+      riderName: json['riderName'] as String? ?? '',
+      completedDeliveries: json['completedDeliveries'] as int? ?? 0,
+    );
+  }
+
+  final String riderProfileId;
+  final String riderName;
+  final int completedDeliveries;
+}
+
 class AdminDashboardSummary {
   const AdminDashboardSummary({
     required this.totalDeliveriesToday,
@@ -1188,11 +1222,16 @@ class AdminDashboardSummary {
     required this.failedToday,
     required this.completionRatePercent,
     required this.trainingDataCount,
+    this.weeklyVolume = const [],
+    this.riderLeaderboard = const [],
+    this.dateRangeFrom,
+    this.dateRangeTo,
   });
 
   factory AdminDashboardSummary.fromJson(Map<String, dynamic> json) {
     final todaysSummary =
         json['todaysSummary'] as Map<String, dynamic>? ?? const {};
+    final dateRange = json['dateRange'] as Map<String, dynamic>?;
     return AdminDashboardSummary(
       totalDeliveriesToday:
           json['totalDeliveriesToday'] as int? ??
@@ -1211,6 +1250,18 @@ class AdminDashboardSummary {
       failedToday: todaysSummary['failedToday'] as int? ?? 0,
       completionRatePercent: json['completionRatePercent'] as int? ?? 0,
       trainingDataCount: json['trainingDataCount'] as int? ?? 0,
+      weeklyVolume: (json['weeklyVolume'] as List<dynamic>?)
+              ?.map((e) =>
+                  WeeklyVolumePoint.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      riderLeaderboard: (json['riderLeaderboard'] as List<dynamic>?)
+              ?.map((e) =>
+                  RiderLeaderboardEntry.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      dateRangeFrom: dateRange?['from'] as String?,
+      dateRangeTo: dateRange?['to'] as String?,
     );
   }
 
@@ -1228,6 +1279,67 @@ class AdminDashboardSummary {
   final int failedToday;
   final int completionRatePercent;
   final int trainingDataCount;
+  final List<WeeklyVolumePoint> weeklyVolume;
+  final List<RiderLeaderboardEntry> riderLeaderboard;
+  final String? dateRangeFrom;
+  final String? dateRangeTo;
+}
+
+class RiderDailyDelivery {
+  const RiderDailyDelivery({required this.date, required this.count});
+
+  factory RiderDailyDelivery.fromJson(Map<String, dynamic> json) {
+    return RiderDailyDelivery(
+      date: json['date'] as String? ?? '',
+      count: json['count'] as int? ?? 0,
+    );
+  }
+
+  final String date;
+  final int count;
+}
+
+class RiderAnalyticsSummary {
+  const RiderAnalyticsSummary({
+    required this.riderProfileId,
+    required this.riderName,
+    required this.completedDeliveries,
+    required this.failedAttempts,
+    required this.completionRate,
+    required this.batchesAssigned,
+    required this.deliveriesByDate,
+    this.dateRangeFrom,
+    this.dateRangeTo,
+  });
+
+  factory RiderAnalyticsSummary.fromJson(Map<String, dynamic> json) {
+    final dateRange = json['dateRange'] as Map<String, dynamic>?;
+    return RiderAnalyticsSummary(
+      riderProfileId: json['riderProfileId'] as String? ?? '',
+      riderName: json['riderName'] as String? ?? '',
+      completedDeliveries: json['completedDeliveries'] as int? ?? 0,
+      failedAttempts: json['failedAttempts'] as int? ?? 0,
+      completionRate: json['completionRate'] as int? ?? 0,
+      batchesAssigned: json['batchesAssigned'] as int? ?? 0,
+      deliveriesByDate: (json['deliveriesByDate'] as List<dynamic>?)
+              ?.map((e) =>
+                  RiderDailyDelivery.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      dateRangeFrom: dateRange?['from'] as String?,
+      dateRangeTo: dateRange?['to'] as String?,
+    );
+  }
+
+  final String riderProfileId;
+  final String riderName;
+  final int completedDeliveries;
+  final int failedAttempts;
+  final int completionRate;
+  final int batchesAssigned;
+  final List<RiderDailyDelivery> deliveriesByDate;
+  final String? dateRangeFrom;
+  final String? dateRangeTo;
 }
 
 class AiStatusSummary {
@@ -1432,10 +1544,6 @@ class CreateBookingInput {
       'paymentOnDelivery': paymentOnDelivery,
       if (codAmount != null) 'codAmount': codAmount,
       if (deliveryFeeAmount != null) 'deliveryFeeAmount': deliveryFeeAmount,
-      if (timeWindowPreference != null)
-        'timeWindowPreference': timeWindowPreferenceToJson(
-          timeWindowPreference,
-        ),
     };
   }
 }
@@ -1570,6 +1678,96 @@ class SavedAddress {
       lat: lat ?? this.lat,
       lng: lng ?? this.lng,
       remarks: remarks ?? this.remarks,
+    );
+  }
+}
+
+class BusinessSettings {
+  const BusinessSettings({
+    required this.deliveryFeePhp,
+    required this.riderCommissionPhp,
+    required this.cutoffTime,
+    required this.dailyCapacity,
+  });
+
+  factory BusinessSettings.fromJson(Map<String, dynamic> json) {
+    return BusinessSettings(
+      deliveryFeePhp: (json['deliveryFeePhp'] as num).toDouble(),
+      riderCommissionPhp: (json['riderCommissionPhp'] as num).toDouble(),
+      cutoffTime: json['cutoffTime'] as String,
+      dailyCapacity: (json['dailyCapacity'] as num).toInt(),
+    );
+  }
+
+  final double deliveryFeePhp;
+  final double riderCommissionPhp;
+  final String cutoffTime;
+  final int dailyCapacity;
+}
+
+class NotificationChannelPrefs {
+  const NotificationChannelPrefs({required this.inApp, required this.push});
+
+  factory NotificationChannelPrefs.fromJson(Map<String, dynamic> json) {
+    return NotificationChannelPrefs(
+      inApp: json['inApp'] as bool? ?? true,
+      push: json['push'] as bool? ?? true,
+    );
+  }
+
+  final bool inApp;
+  final bool push;
+
+  NotificationChannelPrefs copyWith({bool? inApp, bool? push}) {
+    return NotificationChannelPrefs(
+      inApp: inApp ?? this.inApp,
+      push: push ?? this.push,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {'inApp': inApp, 'push': push};
+}
+
+class NotificationPreferences {
+  const NotificationPreferences({
+    required this.booking,
+    required this.delivery,
+    required this.account,
+    required this.marketing,
+  });
+
+  factory NotificationPreferences.fromJson(Map<String, dynamic> json) {
+    NotificationChannelPrefs parse(String key) {
+      final value = json[key];
+      return value is Map<String, dynamic>
+          ? NotificationChannelPrefs.fromJson(value)
+          : const NotificationChannelPrefs(inApp: true, push: true);
+    }
+
+    return NotificationPreferences(
+      booking: parse('booking'),
+      delivery: parse('delivery'),
+      account: parse('account'),
+      marketing: parse('marketing'),
+    );
+  }
+
+  final NotificationChannelPrefs booking;
+  final NotificationChannelPrefs delivery;
+  final NotificationChannelPrefs account;
+  final NotificationChannelPrefs marketing;
+
+  NotificationPreferences copyWith({
+    NotificationChannelPrefs? booking,
+    NotificationChannelPrefs? delivery,
+    NotificationChannelPrefs? account,
+    NotificationChannelPrefs? marketing,
+  }) {
+    return NotificationPreferences(
+      booking: booking ?? this.booking,
+      delivery: delivery ?? this.delivery,
+      account: account ?? this.account,
+      marketing: marketing ?? this.marketing,
     );
   }
 }

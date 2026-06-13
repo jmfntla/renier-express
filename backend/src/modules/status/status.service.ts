@@ -47,6 +47,10 @@ export class StatusService {
         title: 'Rider assigned',
         body: `Order ${referenceCode} has been assigned to a rider.`,
       },
+      out_for_pickup: {
+        title: 'Rider heading to pickup',
+        body: `Your rider is on the way to pick up order ${referenceCode}. Please have it ready.`,
+      },
       picked_up: {
         title: 'Pickup completed',
         body: `Order ${referenceCode} has been picked up.`,

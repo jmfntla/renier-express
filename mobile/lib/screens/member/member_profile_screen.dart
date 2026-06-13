@@ -7,6 +7,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/philippine_time.dart';
+import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
 
 class MemberProfileScreen extends ConsumerStatefulWidget {
@@ -60,17 +61,12 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
     }
   }
 
-  void _openPlaceholder(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label is not wired yet in the member flow.')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final fullName = session?.fullName ?? 'Member';
     final email = session?.email ?? '';
+    final contactNumber = session?.contactNumber ?? '';
     final registrationStatus =
         session?.registrationStatus ?? RegistrationStatus.pending;
     final isApproved = registrationStatus == RegistrationStatus.approved;
@@ -151,6 +147,25 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               ],
                             ],
                           ),
+                          if (contactNumber.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.phone_outlined,
+                                  size: 13,
+                                  color: AppColors.textTertiary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  contactNumber,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: AppColors.textTertiary),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 4),
                           Text(
                             memberSince,
@@ -270,31 +285,32 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           icon: Icons.person_outline_rounded,
                           label: 'Edit Profile',
                           testKey: TestKeys.memberProfileEditProfile,
-                          onTap: () => _openPlaceholder('Edit Profile'),
+                          onTap: () => showEditProfileDialog(context),
                         ),
                         _SettingsItem(
                           icon: Icons.location_on_outlined,
                           label: 'Saved Addresses',
                           testKey: TestKeys.memberProfileSavedAddresses,
-                          onTap: () => _openPlaceholder('Saved Addresses'),
+                          onTap: () => context.push('/member/saved-addresses'),
                         ),
                         _SettingsItem(
                           icon: Icons.mail_outline_rounded,
                           label: 'Change Email',
                           testKey: TestKeys.memberProfileChangeEmail,
-                          onTap: () => _openPlaceholder('Change Email'),
+                          onTap: () => showChangeEmailDialog(context),
                         ),
                         _SettingsItem(
                           icon: Icons.lock_outline_rounded,
                           label: 'Change Password',
                           testKey: TestKeys.memberProfileChangePassword,
-                          onTap: () => _openPlaceholder('Change Password'),
+                          onTap: () => showChangePasswordDialog(context),
                         ),
                         _SettingsItem(
                           icon: Icons.notifications_none_rounded,
-                          label: 'Push Notifications',
+                          label: 'Notification Preferences',
                           testKey: TestKeys.memberProfilePushNotifications,
-                          onTap: () => context.go('/member/notifications'),
+                          onTap: () =>
+                              context.push('/notification-preferences'),
                         ),
                       ],
                     ),
@@ -313,31 +329,31 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           icon: Icons.help_outline_rounded,
                           label: 'Help & FAQs',
                           testKey: TestKeys.memberProfileHelpFaqs,
-                          onTap: () => _openPlaceholder('Help & FAQs'),
+                          onTap: () => context.push('/help-faqs'),
                         ),
                         _SettingsItem(
                           icon: Icons.content_paste_search_outlined,
                           label: 'Delivery Guidelines',
                           testKey: TestKeys.memberProfileDeliveryGuidelines,
-                          onTap: () => _openPlaceholder('Delivery Guidelines'),
+                          onTap: () => context.push('/delivery-guidelines'),
                         ),
                         _SettingsItem(
                           icon: Icons.forum_outlined,
                           label: 'Contact Support',
                           testKey: TestKeys.memberProfileContactSupport,
-                          onTap: () => _openPlaceholder('Contact Support'),
+                          onTap: () => context.push('/contact-support'),
                         ),
                         _SettingsItem(
                           icon: Icons.description_outlined,
                           label: 'Terms of Service',
                           testKey: TestKeys.memberProfileTermsOfService,
-                          onTap: () => _openPlaceholder('Terms of Service'),
+                          onTap: () => context.push('/terms-of-service'),
                         ),
                         _SettingsItem(
                           icon: Icons.shield_outlined,
                           label: 'Privacy Policy',
                           testKey: TestKeys.memberProfilePrivacyPolicy,
-                          onTap: () => _openPlaceholder('Privacy Policy'),
+                          onTap: () => context.push('/privacy-policy'),
                         ),
                       ],
                     ),
