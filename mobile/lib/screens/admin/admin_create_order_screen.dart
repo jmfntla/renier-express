@@ -105,12 +105,17 @@ class _AdminCreateOrderScreenState
       final repository = ref.read(backendRepositoryProvider);
       // Use fallback hub coordinates when free-text addresses have no geocoding.
       // The backend will assign the nearest hub based on dropoff coords.
+      // Admin orders are entered as free text without a map picker, so there
+      // are no real pickup coordinates. Derive a small deterministic offset
+      // from the pickup address text so admin-created pickups don't all stack
+      // on the exact same fallback pin in the Review Batches map preview.
+      final pickupOffset = _pickupJitter(_pickupAddrCtrl.text.trim());
       final input = AdminCreateOrderInput(
         senderName: _senderNameCtrl.text.trim(),
         senderContact: _senderContactCtrl.text.trim(),
         pickupAddress: _pickupAddrCtrl.text.trim(),
-        pickupLat: MapsConfig.fallbackPickup.latitude,
-        pickupLng: MapsConfig.fallbackPickup.longitude,
+        pickupLat: MapsConfig.fallbackPickup.latitude + pickupOffset.$1,
+        pickupLng: MapsConfig.fallbackPickup.longitude + pickupOffset.$2,
         dropoffAddress: _dropoffAddrCtrl.text.trim(),
         dropoffLat: MapsConfig.fallbackDropoff.latitude,
         dropoffLng: MapsConfig.fallbackDropoff.longitude,
@@ -369,6 +374,21 @@ class _AdminCreateOrderScreenState
       return 'Enter the item amount to collect';
     }
     return null;
+  }
+
+  /// Deterministic small lat/lng offset (roughly within ~150m) derived from
+  /// the pickup address text. Keeps repeated identical addresses consistent
+  /// while spreading distinct addresses apart on the map preview.
+  (double, double) _pickupJitter(String address) {
+    if (address.isEmpty) return (0, 0);
+    var hash = 0;
+    for (final unit in address.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    // Map the hash to two small signed offsets in the +/-0.0012 deg range.
+    final latOffset = (((hash % 241) - 120) / 100000);
+    final lngOffset = ((((hash ~/ 241) % 241) - 120) / 100000);
+    return (latOffset, lngOffset);
   }
 
   double? _parseMoney(String? value) {

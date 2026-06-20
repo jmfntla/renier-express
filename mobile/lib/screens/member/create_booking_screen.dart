@@ -127,10 +127,35 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
           _senderAddresses = sender;
           _recipientAddresses = recipient;
         });
+        _applyDefaultSenderAddress();
       }
     } catch (_) {
       // Saved addresses are optional convenience; silently ignore errors.
     }
+  }
+
+  /// Default the pickup point to the booking user's saved/default sender
+  /// address so different members produce distinct pickup coordinates.
+  ///
+  /// Only applies when no pickup address has been chosen yet (so it never
+  /// clobbers a manual selection) and the user actually has a saved address.
+  /// Falls back to [MapsConfig.fallbackPickup] otherwise.
+  void _applyDefaultSenderAddress() {
+    if (_senderAddresses.isEmpty) return;
+    // Respect any pickup address the user already picked manually.
+    if (_pickupAddressController.text.trim().isNotEmpty) return;
+
+    // Prefer an explicitly-labelled default ("Default"/"Home"), else the
+    // first saved sender address.
+    final defaultAddress = _senderAddresses.firstWhere(
+      (a) {
+        final label = a.label.toLowerCase();
+        return label.contains('default') || label.contains('home');
+      },
+      orElse: () => _senderAddresses.first,
+    );
+
+    _applySavedAddress(defaultAddress, isSender: true);
   }
 
   @override
