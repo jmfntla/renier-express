@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-13
 **Scope:** Everything required to stand up the dev → test → deploy → CI/CD workflow described in
-[`DEV-TEST-DEPLOY-WORKFLOW.md`](DEV-TEST-DEPLOY-WORKFLOW.md). This is the build order: every task,
+[`DEV-TEST-DEPLOY-WORKFLOW.md`](../workflow/DEV-TEST-DEPLOY-WORKFLOW.md). This is the build order: every task,
 who owns it (coding-agent role vs. you), what "done" means, and what it depends on.
 
 > **How to read this:** Tasks are grouped into phases. Each task has an ID, an **owner**
@@ -497,7 +497,7 @@ T3.1 ─ T3.2..T3.6 (catalog) ──────────┘ feeds T4.* and T
 
 ---
 
-> Companion docs: [`DEV-TEST-DEPLOY-WORKFLOW.md`](DEV-TEST-DEPLOY-WORKFLOW.md) (the how-to this plan
-> executes), [`APPLICATION-COMPLETENESS-ASSESSMENT.md`](APPLICATION-COMPLETENESS-ASSESSMENT.md) and
-> [`INDUSTRY-STANDARDS-GAP-ANALYSIS.md`](INDUSTRY-STANDARDS-GAP-ANALYSIS.md) (what to build next, once
+> Companion docs: [`DEV-TEST-DEPLOY-WORKFLOW.md`](../workflow/DEV-TEST-DEPLOY-WORKFLOW.md) (the how-to this plan
+> executes), [`APPLICATION-COMPLETENESS-ASSESSMENT.md`](../assessment/APPLICATION-COMPLETENESS-ASSESSMENT.md) and
+> [`INDUSTRY-STANDARDS-GAP-ANALYSIS.md`](../assessment/INDUSTRY-STANDARDS-GAP-ANALYSIS.md) (what to build next, once
 > this workflow is carrying the load).

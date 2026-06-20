@@ -51,7 +51,7 @@ renier-express/
 |- mobile/
 |  |- lib/
 |  `- test/
-|- Context Files/
+|- docs/context/
 |- README.md
 |- AGENTS.md
 |- HANDOFF.md
@@ -385,7 +385,7 @@ For everyday development:
 1. Pull latest changes.
 2. Choose whether you need memory mode or Supabase mode.
 3. Start backend and mobile.
-4. Use the screenshot references in `Context Files/screenshots/` when polishing UI.
-5. Use `HANDOFF.md`, `50-PERCENT-PLAN.md`, and the updated context markdowns for current-state reference.
+4. Use the screenshot references in `docs/design/screenshots/` when polishing UI.
+5. Use `docs/workflow/HANDOFF.md`, `docs/planning/50-PERCENT-PLAN.md`, and the updated context markdowns for current-state reference.
 
 If any markdown disagrees with the code, trust the code and update the markdown.

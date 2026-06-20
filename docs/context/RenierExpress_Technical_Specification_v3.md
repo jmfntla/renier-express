@@ -41,7 +41,7 @@ renier-express/
 |  |- lib/
 |  |- test/
 |  `- platform folders
-`- Context Files/
+`- docs/context/
 ```
 
 ---

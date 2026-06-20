@@ -419,6 +419,6 @@ These are correctness/security items that the test workflow should *enforce* bef
 
 ---
 
-> Companion docs: [`APPLICATION-COMPLETENESS-ASSESSMENT.md`](APPLICATION-COMPLETENESS-ASSESSMENT.md)
-> (where the product stands) and [`INDUSTRY-STANDARDS-GAP-ANALYSIS.md`](INDUSTRY-STANDARDS-GAP-ANALYSIS.md)
+> Companion docs: [`APPLICATION-COMPLETENESS-ASSESSMENT.md`](../assessment/APPLICATION-COMPLETENESS-ASSESSMENT.md)
+> (where the product stands) and [`INDUSTRY-STANDARDS-GAP-ANALYSIS.md`](../assessment/INDUSTRY-STANDARDS-GAP-ANALYSIS.md)
 > (per-feature build specs). This doc is *how to build/test/ship* each of those items.

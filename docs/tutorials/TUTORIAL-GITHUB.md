@@ -572,7 +572,7 @@ Do commit:
 - Python scripts under `backend/python/`.
 - Flutter source under `mobile/lib/`.
 - Tests under `backend/test/`, `backend/src/**/*.spec.ts`, and `mobile/test/`.
-- Project docs, including `Context Files/`.
+- Project docs, including `docs/context/`.
 
 Do not commit:
 

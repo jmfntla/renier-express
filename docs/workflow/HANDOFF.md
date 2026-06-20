@@ -7,7 +7,7 @@ lives in a dedicated document — **read it first.**
 
 ## 👉 Start here
 
-**[`INDUSTRY-STANDARDS-GAP-ANALYSIS.md`](INDUSTRY-STANDARDS-GAP-ANALYSIS.md)** — the single
+**[`INDUSTRY-STANDARDS-GAP-ANALYSIS.md`](../assessment/INDUSTRY-STANDARDS-GAP-ANALYSIS.md)** — the single
 source for current platform state and next work. It contains:
 
 - §1–4 — feature inventory per role (member / rider / admin) vs. industry standard, with ✅/🟡/❌ status
@@ -23,11 +23,11 @@ account endpoints), the **payout ledger** (§9.5), and **R6** (rider availabilit
 
 ## Supporting context (background, not the roadmap)
 
-- `50-PERCENT-PLAN.md` — original demo spec and build contracts
-- `Context Files/RenierExpress_Master_Context_v7.md`
-- `Context Files/RenierExpress_Technical_Specification_v3.md`
-- `Context Files/Renier_Express_Operational_Workflows_v3.md`
-- `Context Files/screenshots/` — prototype screens; compare mobile UI against these
+- `docs/planning/50-PERCENT-PLAN.md` — original demo spec and build contracts
+- `docs/context/RenierExpress_Master_Context_v7.md`
+- `docs/context/RenierExpress_Technical_Specification_v3.md`
+- `docs/context/Renier_Express_Operational_Workflows_v3.md`
+- `docs/design/screenshots/` — prototype screens; compare mobile UI against these
 
 ## Ground rules
 

@@ -87,11 +87,11 @@ If the goal is to make the markdown context match the code and to guide next wor
 
 ## 5. Files That Best Reflect Current Progress
 
-- `HANDOFF.md`
+- `docs/workflow/HANDOFF.md`
 - `AGENTS.md`
-- `Context Files/RenierExpress_Master_Context_v7.md`
-- `Context Files/RenierExpress_Technical_Specification_v3.md`
-- `Context Files/Renier_Express_Operational_Workflows_v3.md`
+- `docs/context/RenierExpress_Master_Context_v7.md`
+- `docs/context/RenierExpress_Technical_Specification_v3.md`
+- `docs/context/Renier_Express_Operational_Workflows_v3.md`
 - `backend/src/modules/`
 - `mobile/lib/screens/`
 
