@@ -21,6 +21,9 @@ export class AddressService {
       placeId: dto.placeId,
       notes: dto.notes,
       isDefault: dto.isDefault ?? false,
+      personName: dto.personName,
+      contactNumber: dto.contactNumber,
+      addressType: dto.addressType,
     });
   }
 
@@ -38,6 +41,9 @@ export class AddressService {
       placeId: dto.placeId,
       notes: dto.notes,
       isDefault: dto.isDefault ?? false,
+      personName: dto.personName,
+      contactNumber: dto.contactNumber,
+      addressType: dto.addressType,
     });
   }
 

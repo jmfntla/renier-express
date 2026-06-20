@@ -17,6 +17,7 @@ import {
 import { BookingService } from './booking.service';
 import { RENIER_EXPRESS_COVERAGE_MESSAGE } from '../../common/utils/coverage-zone';
 import { UploadService } from '../upload/upload.service';
+import { SettingsService } from '../settings/settings.service';
 
 describe('BookingService', () => {
   let store: AppStore;
@@ -38,6 +39,7 @@ describe('BookingService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        SettingsService,
         {
           provide: UploadService,
           useValue: {
@@ -96,6 +98,19 @@ describe('BookingService', () => {
     );
   });
 
+  it('derives the delivery fee from configurable settings (single source)', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    store.setSystemConfig('delivery_fee_php', 175);
+
+    const result = await service.createBooking(member, bookingDto());
+
+    expect(result.deliveryFeeAmount).toBe(175);
+    expect(result.totalCollectionAmount).toBe(1675);
+  });
+
   it('rejects bookings outside the Renier Express coverage area', async () => {
     const member = store
       .listProfiles()
@@ -149,6 +164,58 @@ describe('BookingService', () => {
 
     const batchAfter = store.getBatch(batch.id)!;
     expect(batchAfter.stopCount).toBe(0);
+  });
+
+  it('reschedules a confirmed booking to a new date and re-confirms it', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, bookingDto());
+
+    const newDate = new Date();
+    newDate.setDate(newDate.getDate() + 10);
+    const newDateKey = newDate.toISOString().slice(0, 10);
+
+    const result = await service.rescheduleBooking(
+      member,
+      order.id,
+      newDate.toISOString(),
+    );
+
+    expect(result.currentStatus).toBe('confirmed');
+    expect(result.preferredDeliveryDate).toBe(newDateKey);
+
+    const history = store.listOrderHistory(order.id).map((h) => h.toStatus);
+    expect(history).toContain('rescheduled');
+    expect(history.at(-1)).toBe('confirmed');
+
+    const stops = store
+      .listStops()
+      .filter((stop) => stop.orderId === order.id);
+    for (const stop of stops) {
+      expect(stop.scheduledDate).toBe(newDateKey);
+      expect(stop.batchId).toBeUndefined();
+    }
+  });
+
+  it('rejects rescheduling a delivered booking', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, bookingDto());
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      currentStatus: 'delivered',
+    });
+
+    const newDate = new Date();
+    newDate.setDate(newDate.getDate() + 10);
+
+    await expect(
+      service.rescheduleBooking(member, order.id, newDate.toISOString()),
+    ).rejects.toThrow('can no longer be rescheduled');
   });
 
   it('cancels an assigned order and removes its stops from the batch', async () => {

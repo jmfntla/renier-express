@@ -1,5 +1,23 @@
 import 'package:url_launcher/url_launcher.dart';
 
+Future<void> launchEmail(
+  String email, {
+  String? subject,
+  String? body,
+}) async {
+  final params = <String, String>{};
+  if (subject != null) params['subject'] = subject;
+  if (body != null) params['body'] = body;
+  final uri = Uri(
+    scheme: 'mailto',
+    path: email,
+    queryParameters: params.isEmpty ? null : params,
+  );
+  try {
+    await launchUrl(uri);
+  } catch (_) {}
+}
+
 Future<void> launchCall(String phone) async {
   final cleaned = phone.replaceAll(RegExp(r'\s'), '');
   final uri = Uri(scheme: 'tel', path: cleaned);

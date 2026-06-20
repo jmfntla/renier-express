@@ -8,6 +8,8 @@ INSERT INTO system_config (key, value) VALUES
   ('intraday_max_delay_minutes', '30'),
   ('daily_capacity_limit', '150'),
   ('default_delivery_window_minutes', '60'),
+  ('delivery_fee_php', '100'),
+  ('rider_commission_php', '50'),
   ('ai_prophet_enabled', 'false'),
   ('ai_xgboost_enabled', 'false'),
   ('ai_data_collection_count', '0')

@@ -20,4 +20,8 @@ export class InMemoryRiderProfileRepository extends RiderProfileRepository {
   getByProfileId(profileId: string): Promise<RiderProfile | undefined> {
     return Promise.resolve(this.store.getRiderByProfileId(profileId));
   }
+
+  updateAvailability(id: string, isAvailable: boolean): Promise<RiderProfile | undefined> {
+    return Promise.resolve(this.store.updateRiderAvailability(id, isAvailable));
+  }
 }

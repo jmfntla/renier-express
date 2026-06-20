@@ -28,6 +28,7 @@ class BookingDetailScreen extends ConsumerStatefulWidget {
 class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   late Future<BookingDetail> _detailFuture;
   bool _isCancelling = false;
+  bool _isRescheduling = false;
   BookingDetail? _latestDetail;
   RiderLocationSnapshot? _latestRiderLocation;
   bool _isTrackingLoading = false;
@@ -207,6 +208,61 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     } finally {
       if (mounted) {
         setState(() => _isCancelling = false);
+      }
+    }
+  }
+
+  Future<void> _rescheduleBooking(BookingDetail detail) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final current = DateTime.tryParse(detail.deliveryDate);
+    final initial = current != null && current.isAfter(today)
+        ? current
+        : today.add(const Duration(days: 1));
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 60)),
+      helpText: 'Select new delivery date',
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    final newDate =
+        '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+
+    setState(() => _isRescheduling = true);
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .rescheduleBooking(token, detail.id, newDate: newDate);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Booking rescheduled to $newDate.')),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isRescheduling = false);
       }
     }
   }
@@ -416,6 +472,26 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                       ),
                                     ),
                                   ],
+                                  if (_canReschedule(detail.status)) ...[
+                                    const SizedBox(height: 16),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: OutlinedButton.icon(
+                                        onPressed: _isRescheduling
+                                            ? null
+                                            : () => _rescheduleBooking(detail),
+                                        icon: const Icon(
+                                          Icons.event_repeat_rounded,
+                                          size: 18,
+                                        ),
+                                        label: Text(
+                                          _isRescheduling
+                                              ? 'Rescheduling...'
+                                              : 'Reschedule Delivery',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                   if (_canCancel(detail.status)) ...[
                                     const SizedBox(height: 16),
                                     SizedBox(
@@ -457,6 +533,19 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       'batched',
       'assigned',
       'out_for_pickup',
+    }.contains(status);
+  }
+
+  bool _canReschedule(String status) {
+    final role = ref.read(sessionProvider)?.role;
+    if (role != UserRole.member && role != UserRole.admin) {
+      return false;
+    }
+    return const {
+      'confirmed',
+      'batched',
+      'assigned',
+      'failed_attempt',
     }.contains(status);
   }
 

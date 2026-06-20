@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { NotificationRepository } from '../../repositories/notification.repository';
-import { NotificationRecord } from '../../store/types';
+import { AppStore } from '../../store/app.store';
+import { NotificationCategory, NotificationRecord } from '../../store/types';
 import { FcmService } from './fcm.service';
 
 @Injectable()
@@ -9,20 +10,49 @@ export class NotificationService {
 
   constructor(
     private readonly repository: NotificationRepository,
+    private readonly store: AppStore,
     @Optional() private readonly fcmService?: FcmService,
   ) {}
 
+  /**
+   * Dispatch a notification, respecting the recipient's per-category channel
+   * preferences (X5). When `category` is omitted the notification is always
+   * delivered on every channel (preserves existing behaviour for untagged
+   * call sites).
+   */
   notify(
     recipientId: string,
     title: string,
     body: string,
     data?: Record<string, unknown>,
     isPersistentAlert = false,
+    category?: NotificationCategory,
   ): void {
-    void this.repository
-      .create({ recipientId, title, body, data, isPersistentAlert })
+    const prefs = category
+      ? this.store.getNotificationPreferences(recipientId)[category]
+      : undefined;
+    const allowInApp = prefs ? prefs.inApp : true;
+    const allowPush = prefs ? prefs.push : true;
+
+    if (!allowInApp && !allowPush) {
+      return;
+    }
+
+    const persist = allowInApp
+      ? this.repository.create({
+          recipientId,
+          title,
+          body,
+          data,
+          isPersistentAlert,
+        })
+      : Promise.resolve(undefined);
+
+    void persist
       .then(() => {
-        return this.fcmService?.sendPush(recipientId, title, body, data);
+        return allowPush
+          ? this.fcmService?.sendPush(recipientId, title, body, data)
+          : undefined;
       })
       .catch((error: unknown) => {
         this.logger.error(

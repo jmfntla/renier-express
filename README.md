@@ -6,7 +6,7 @@ Renier Express is a delivery operations platform for three core roles: admin, me
 
 - `backend/`: NestJS API, Python optimization scripts, Supabase-ready SQL artifacts
 - `mobile/`: Flutter mobile shell for admin, member, and rider flows
-- `Context Files/`: source project documentation used to derive the implementation
+- `docs/`: all project documentation, organized by topic — `planning/`, `assessment/`, `architecture/`, `workflow/`, `testing/`, `tutorials/`, `fixes/`, `design/`, `context/`
 
 ## Toolchain Versions
 

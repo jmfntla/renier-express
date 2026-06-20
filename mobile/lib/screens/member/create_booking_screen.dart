@@ -11,7 +11,6 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/places_service.dart';
-import '../../services/saved_address_storage.dart';
 import '../../utils/coverage_zone.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
@@ -26,7 +25,7 @@ class CreateBookingScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
-  static const double _flatDeliveryFeePhp = 100;
+  double _flatDeliveryFeePhp = 100;
 
   final _formKey = GlobalKey<FormState>();
   final _pickupAddressController = TextEditingController();
@@ -38,8 +37,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _itemDescriptionController = TextEditingController();
   final _codAmountController = TextEditingController();
   final _remarksController = TextEditingController();
-
-  final _savedAddressStorage = SavedAddressStorage();
 
   double _pickupLat = MapsConfig.fallbackPickup.latitude;
   double _pickupLng = MapsConfig.fallbackPickup.longitude;
@@ -63,6 +60,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   bool get _isTestMode => RuntimeEnv.env == 'test';
 
   String? get _userId => ref.read(sessionProvider)?.id;
+  String? get _token => ref.read(sessionProvider)?.accessToken;
 
   DateTime get _earliestPickupDate {
     final today = philippineToday();
@@ -79,7 +77,25 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     _pickupDate = _isTestMode ? today : addPhilippineDays(today, 1);
     _deliveryDate = _isTestMode ? today : addPhilippineDays(today, 2);
     _loadSavedAddresses();
+    _loadDeliveryFee();
     _prefillSenderFromSession();
+  }
+
+  Future<void> _loadDeliveryFee() async {
+    final token = _token;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    try {
+      final settings = await ref
+          .read(backendRepositoryProvider)
+          .businessSettings(token);
+      if (mounted) {
+        setState(() => _flatDeliveryFeePhp = settings.deliveryFeePhp);
+      }
+    } catch (_) {
+      // Fall back to the default fee if settings cannot be loaded.
+    }
   }
 
   void _prefillSenderFromSession() {
@@ -90,18 +106,56 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     }
   }
 
-  Future<void> _loadSavedAddresses() async {
-    final userId = _userId;
-    if (userId == null) return;
+  Future<void> _loadSavedAddresses({bool forceRefresh = false}) async {
+    final token = _token;
+    if (token == null || token.isEmpty) return;
 
-    final sender = await _savedAddressStorage.load(userId, isSender: true);
-    final recipient = await _savedAddressStorage.load(userId, isSender: false);
-    if (mounted) {
-      setState(() {
-        _senderAddresses = sender;
-        _recipientAddresses = recipient;
-      });
+    try {
+      final repo = ref.read(backendRepositoryProvider);
+      final sender = await repo.savedAddresses(
+        token,
+        isSender: true,
+        forceRefresh: forceRefresh,
+      );
+      final recipient = await repo.savedAddresses(
+        token,
+        isSender: false,
+        forceRefresh: forceRefresh,
+      );
+      if (mounted) {
+        setState(() {
+          _senderAddresses = sender;
+          _recipientAddresses = recipient;
+        });
+        _applyDefaultSenderAddress();
+      }
+    } catch (_) {
+      // Saved addresses are optional convenience; silently ignore errors.
     }
+  }
+
+  /// Default the pickup point to the booking user's saved/default sender
+  /// address so different members produce distinct pickup coordinates.
+  ///
+  /// Only applies when no pickup address has been chosen yet (so it never
+  /// clobbers a manual selection) and the user actually has a saved address.
+  /// Falls back to [MapsConfig.fallbackPickup] otherwise.
+  void _applyDefaultSenderAddress() {
+    if (_senderAddresses.isEmpty) return;
+    // Respect any pickup address the user already picked manually.
+    if (_pickupAddressController.text.trim().isNotEmpty) return;
+
+    // Prefer an explicitly-labelled default ("Default"/"Home"), else the
+    // first saved sender address.
+    final defaultAddress = _senderAddresses.firstWhere(
+      (a) {
+        final label = a.label.toLowerCase();
+        return label.contains('default') || label.contains('home');
+      },
+      orElse: () => _senderAddresses.first,
+    );
+
+    _applySavedAddress(defaultAddress, isSender: true);
   }
 
   @override
@@ -316,14 +370,16 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         addresses: addresses,
         isSender: isSender,
         onDelete: (address) async {
-          final userId = _userId;
-          if (userId == null) return;
-          await _savedAddressStorage.removeAddress(
-            userId,
-            isSender: isSender,
-            addressId: address.id,
-          );
-          await _loadSavedAddresses();
+          final token = _token;
+          if (token == null) return;
+          try {
+            await ref
+                .read(backendRepositoryProvider)
+                .deleteSavedAddress(token, address.id);
+            await _loadSavedAddresses(forceRefresh: true);
+          } catch (_) {
+            // Ignore delete errors silently in picker context.
+          }
         },
       ),
     );
@@ -450,11 +506,18 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     await _waitForFrame();
     if (!mounted) return;
 
-    await _savedAddressStorage.addAddress(
-      data.userId,
-      isSender: data.isSender,
-      address: saved,
-    );
+    final token = _token;
+    if (token != null) {
+      try {
+        await ref.read(backendRepositoryProvider).createSavedAddress(
+          token,
+          address: saved,
+          isSender: data.isSender,
+        );
+      } catch (_) {
+        // Ignore — address save is best-effort in the booking flow.
+      }
+    }
   }
 
   Future<void> _saveCurrentAddressNow({required bool isSender}) async {
@@ -468,18 +531,25 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       return;
     }
 
-    await _savedAddressStorage.addAddress(
-      data.userId,
-      isSender: isSender,
-      address: saved,
-    );
+    final token = _token;
+    if (token != null) {
+      try {
+        await ref.read(backendRepositoryProvider).createSavedAddress(
+          token,
+          address: saved,
+          isSender: isSender,
+        );
+      } catch (_) {
+        // Best-effort; don't block the booking flow.
+      }
+    }
 
     // Wait one frame so the dialog overlay fully deactivates its
     // InheritedWidget dependencies before we trigger a rebuild.
     await _waitForFrame();
     if (!mounted) return;
 
-    await _loadSavedAddresses();
+    await _loadSavedAddresses(forceRefresh: true);
     if (!mounted) {
       return;
     }

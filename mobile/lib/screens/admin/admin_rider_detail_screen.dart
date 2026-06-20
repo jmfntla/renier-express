@@ -1,0 +1,387 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../config/design_tokens.dart';
+import '../../models/app_models.dart';
+import '../../providers/session_provider.dart';
+import '../../widgets/app_ui.dart';
+
+class AdminRiderDetailScreen extends ConsumerStatefulWidget {
+  const AdminRiderDetailScreen({
+    super.key,
+    required this.riderId,
+    this.from,
+    this.to,
+    this.riderName,
+  });
+
+  final String riderId;
+  final String? from;
+  final String? to;
+  final String? riderName;
+
+  @override
+  ConsumerState<AdminRiderDetailScreen> createState() =>
+      _AdminRiderDetailScreenState();
+}
+
+class _AdminRiderDetailScreenState
+    extends ConsumerState<AdminRiderDetailScreen> {
+  late Future<RiderAnalyticsSummary> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<RiderAnalyticsSummary> _load() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return RiderAnalyticsSummary(
+        riderProfileId: widget.riderId,
+        riderName: widget.riderName ?? '',
+        completedDeliveries: 0,
+        failedAttempts: 0,
+        completionRate: 0,
+        batchesAssigned: 0,
+        deliveriesByDate: const [],
+      );
+    }
+    return ref.read(backendRepositoryProvider).riderAnalytics(
+          token,
+          widget.riderId,
+          from: widget.from,
+          to: widget.to,
+          forceRefresh: true,
+        );
+  }
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.length < 2) return parts.first.substring(0, 1).toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  String _formatDate(String key) {
+    try {
+      final parts = key.split('-');
+      final d = DateTime(
+          int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+      const months = [
+        '',
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      return '${months[d.month]} ${d.day}';
+    } catch (_) {
+      return key;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(widget.riderName ?? 'Rider Detail'),
+      ),
+      body: FutureBuilder<RiderAnalyticsSummary>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: EmptyStateCard(
+                  icon: Icons.error_outline_rounded,
+                  title: 'Failed to load rider data',
+                  message: '${snapshot.error}'
+                      .replaceFirst('Exception: ', ''),
+                ),
+              ),
+            );
+          }
+
+          final data = snapshot.data!;
+          return RefreshIndicator(
+            onRefresh: () async {
+              setState(() => _future = _load());
+              await _future;
+            },
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              children: [
+                const SizedBox(height: 20),
+                _buildHeader(data),
+                const SizedBox(height: 20),
+                _buildStatsRow(data),
+                const SizedBox(height: 20),
+                _buildDailyChart(data),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeader(RiderAnalyticsSummary data) {
+    final rangeLabel = data.dateRangeFrom != null && data.dateRangeTo != null
+        ? '${_formatDate(data.dateRangeFrom!)} – ${_formatDate(data.dateRangeTo!)}'
+        : '';
+
+    return SurfaceCard(
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 26,
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            child: Text(
+              _initials(data.riderName),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data.riderName,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                if (rangeLabel.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 13,
+                        color: AppColors.textTertiary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        rangeLabel,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsRow(RiderAnalyticsSummary data) {
+    return GridView.count(
+      crossAxisCount: 2,
+      crossAxisSpacing: 10,
+      mainAxisSpacing: 10,
+      childAspectRatio: 1.4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        _StatCard(
+          label: 'Completed',
+          value: '${data.completedDeliveries}',
+          icon: Icons.check_circle_outline_rounded,
+          iconTint: AppColors.teal,
+          iconBg: AppColors.tealTint,
+        ),
+        _StatCard(
+          label: 'Completion Rate',
+          value: '${data.completionRate}%',
+          icon: Icons.pie_chart_outline_rounded,
+          iconTint: AppColors.primary,
+          iconBg: AppColors.primaryTint,
+        ),
+        _StatCard(
+          label: 'Failed Attempts',
+          value: '${data.failedAttempts}',
+          icon: Icons.cancel_outlined,
+          iconTint: AppColors.amber,
+          iconBg: AppColors.amberTint,
+        ),
+        _StatCard(
+          label: 'Batches Assigned',
+          value: '${data.batchesAssigned}',
+          icon: Icons.grid_view_rounded,
+          iconTint: AppColors.textSecondary,
+          iconBg: AppColors.surfaceAlt,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDailyChart(RiderAnalyticsSummary data) {
+    if (data.deliveriesByDate.isEmpty) return const SizedBox.shrink();
+
+    final maxCount = data.deliveriesByDate
+        .map((p) => p.count)
+        .fold(0, (a, b) => a > b ? a : b);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Daily Deliveries',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+        const SizedBox(height: 10),
+        SurfaceCard(
+          child: Column(
+            children: [
+              for (var i = 0; i < data.deliveriesByDate.length; i++) ...[
+                _DailyBar(
+                  date: _formatDate(data.deliveriesByDate[i].date),
+                  count: data.deliveriesByDate[i].count,
+                  maxCount: maxCount == 0 ? 1 : maxCount,
+                ),
+                if (i < data.deliveriesByDate.length - 1)
+                  const Divider(height: 1, color: AppColors.border),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.iconTint,
+    required this.iconBg,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color iconTint;
+  final Color iconBg;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+            child: Icon(icon, color: iconTint, size: 17),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const Spacer(),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DailyBar extends StatelessWidget {
+  const _DailyBar({
+    required this.date,
+    required this.count,
+    required this.maxCount,
+  });
+
+  final String date;
+  final int count;
+  final int maxCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = count / maxCount;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 52,
+            child: Text(
+              date,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Stack(
+              children: [
+                Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                FractionallySizedBox(
+                  widthFactor: fraction.clamp(0.0, 1.0),
+                  child: Container(
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: AppColors.teal,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 28,
+            child: Text(
+              '$count',
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

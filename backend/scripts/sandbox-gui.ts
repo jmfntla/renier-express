@@ -99,447 +99,352 @@ const HTML = /* html */ `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sandbox</title>
+<title>🧪 Sandbox</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg:           #0d0f17;
-  --surface:      #161923;
-  --surface2:     #1c2030;
-  --border:       #252836;
-  --border-focus: #7c8dff;
-  --text:         #dde1ef;
-  --muted:        #56607a;
-  --primary:      #7c8dff;
-  --primary-dim:  #7c8dff18;
-  --teal:         #2dd4bf;
-  --teal-dim:     #2dd4bf18;
-  --danger:       #f87171;
-  --danger-dim:   #f8717118;
-  --success:      #4ade80;
-  --success-dim:  #4ade8018;
+  --bg:       #0d0f17;
+  --surf:     #161923;
+  --surf2:    #1c2030;
+  --border:   #252836;
+  --hi:       #7c8dff;
+  --text:     #dde1ef;
+  --muted:    #5a6480;
+  --dim:      #343d58;
+  --blue:     #7c8dff;
+  --blue-bg:  rgba(124,141,255,.12);
+  --teal:     #2dd4bf;
+  --red:      #f87171;
+  --red-bg:   rgba(248,113,113,.10);
+  --green:    #4ade80;
+  --green-bg: rgba(74,222,128,.10);
   --mono: 'Fira Code', 'Cascadia Code', Consolas, monospace;
+  --r: 10px;
 }
 
-html, body {
-  height: 100%;
-}
+html { height: 100%; font-size: 15px; }
+
+/* ── ROOT LAYOUT ──────────────────────────────────────────────────────────── */
+/* Two columns: sidebar scrolls independently, terminal fills remaining height.
+   clamp() on sidebar width means it shrinks proportionally when you zoom in.  */
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--bg);
   color: var(--text);
+  height: 100%;
   display: grid;
   grid-template-rows: auto 1fr;
-  grid-template-columns: 320px 1fr;
-  grid-template-areas:
-    "topbar topbar"
-    "panel  terminal";
-  gap: 0;
-  height: 100vh;
+  grid-template-columns: clamp(260px, 28vw, 400px) 1fr;
+  grid-template-areas: "bar bar" "side main";
   overflow: hidden;
 }
 
-/* ── topbar ── */
-.topbar {
-  grid-area: topbar;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 20px 13px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+/* ── TOPBAR ── */
+.bar {
+  grid-area: bar;
+  display: flex; align-items: center; gap: 14px;
+  padding: 0 20px; height: 54px;
+  background: var(--surf); border-bottom: 1px solid var(--border);
+  flex-shrink: 0; min-width: 0;
 }
-.topbar h1 { font-size: 14px; font-weight: 700; letter-spacing: -0.2px; }
+.bar-logo { display: flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.bar-sep  { width: 1px; height: 18px; background: var(--border); flex-shrink: 0; }
 
-.badge {
-  font-size: 10px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.6px;
-  padding: 2px 8px; border-radius: 100px;
+/* status pill */
+.s-pill {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--surf2); border: 1px solid var(--border);
+  border-radius: 100px; padding: 4px 12px 4px 8px;
+  white-space: nowrap; flex-shrink: 0;
 }
-.badge.active   { background: var(--success-dim); color: var(--success); }
-.badge.inactive { background: var(--surface2);    color: var(--muted); }
+.s-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--muted); flex-shrink: 0; transition: background .3s;
+}
+.s-dot.on  { background: var(--green); box-shadow: 0 0 5px var(--green); }
+.s-label   { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.s-label.on { color: var(--green); }
 
+/* meta items */
+.bar-meta { display: flex; align-items: center; gap: 16px; overflow: hidden; }
+.meta     { font-size: 0.73rem; color: var(--muted); white-space: nowrap; }
+.meta strong { font-family: var(--mono); font-size: 0.78rem; color: var(--text); font-weight: 600; }
+
+.bar-space { flex: 1; }
+
+/* spinner */
 .spinner {
-  width: 11px; height: 11px;
-  border: 1.5px solid var(--border);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  flex-shrink: 0;
+  width: 13px; height: 13px; flex-shrink: 0;
+  border: 2px solid var(--border); border-top-color: var(--blue);
+  border-radius: 50%; animation: spin .7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-
-#running-pill {
-  display: none; align-items: center;
-  gap: 6px; font-size: 11px; color: var(--muted);
-}
+#running-pill { display: none; align-items: center; gap: 7px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
 #running-pill.on { display: flex; }
 
-/* ── left panel ── */
-.panel {
-  grid-area: panel;
-  overflow-y: auto;
-  border-right: 1px solid var(--border);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* ── SIDEBAR ──────────────────────────────────────────────────────────────── */
+/* overflow-y: auto means it scrolls its own content.
+   flex-shrink:0 on every .card means cards are NEVER squashed — this was
+   the root cause of the clipping bug in the previous version.             */
+.side {
+  grid-area: side;
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 14px; overflow-y: auto; overflow-x: hidden;
+  border-right: 1px solid var(--border); min-width: 0;
 }
 
-/* ── command cards ── */
-.cmd-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.cmd-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 13px 9px;
-  border-bottom: 1px solid var(--border);
-}
-.cmd-card-title {
-  font-size: 11px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.8px;
-  color: var(--text);
-}
-.cmd-card-subtitle {
-  font-size: 10px; color: var(--muted);
-  font-family: var(--mono);
-}
-.cmd-card-body {
-  padding: 12px 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+.sec-label {
+  padding: 6px 2px 2px;
+  font-size: 0.63rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 1px; color: var(--dim);
+  flex-shrink: 0;
 }
 
-/* ── field ── */
+/* ── CARD ── */
+.card {
+  background: var(--surf); border: 1px solid var(--border);
+  border-radius: var(--r);
+  flex-shrink: 0; /* ← KEY: never let flexbox squash a card */
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 13px; border-bottom: 1px solid var(--border);
+}
+.card-title { font-size: 0.8rem; font-weight: 700; }
+.card-cmd   {
+  font-size: 0.65rem; font-family: var(--mono); color: var(--muted);
+  background: var(--surf2); padding: 2px 7px; border-radius: 5px;
+}
+.card-body  {
+  padding: 12px 13px; display: flex; flex-direction: column; gap: 9px;
+}
+
+.card.danger { border-color: rgba(248,113,113,.35); }
+.card.danger .card-title { color: var(--red); }
+
+/* ── FIELDS ── */
 .field { display: flex; flex-direction: column; gap: 5px; }
-.field-label {
-  font-size: 10px; font-weight: 600;
-  color: var(--muted); letter-spacing: 0.3px;
-}
-.field-hint {
-  font-size: 10px; color: var(--muted); margin-top: 1px;
-}
-
-/* ── date picker ── */
-.datepicker {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.datepicker input[type=date] {
-  width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 12px;
-  padding: 8px 36px 8px 11px;
-  outline: none;
-  cursor: pointer;
-  transition: border-color 0.15s;
-  appearance: none;
-  -webkit-appearance: none;
-}
-.datepicker input[type=date]:focus,
-.datepicker input[type=date]:hover {
-  border-color: var(--border-focus);
-}
-.datepicker input[type=date]::-webkit-calendar-picker-indicator {
-  opacity: 0;
-  position: absolute;
-  right: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-}
-.datepicker-icon {
-  position: absolute;
-  right: 10px;
-  pointer-events: none;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1;
+.lbl   { font-size: 0.68rem; font-weight: 600; color: var(--muted); }
+.lbl-opt { font-weight: 400; color: var(--dim); }
+.hint  { font-size: 0.68rem; color: var(--muted); line-height: 1.55; }
+.hint code {
+  font-family: var(--mono); font-size: .85em;
+  background: var(--surf2); padding: 1px 5px; border-radius: 4px;
 }
 
-/* ── number input ── */
-input[type=number] {
-  width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 13px;
-  padding: 8px 11px;
-  outline: none;
-  transition: border-color 0.15s;
-  -moz-appearance: textfield;
+/* ── INPUTS ── */
+input[type=date], input[type=number] {
+  width: 100%; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 7px; color: var(--text); font-family: var(--mono);
+  font-size: 0.83rem; padding: 8px 11px; outline: none;
+  transition: border-color .15s; -moz-appearance: textfield;
 }
+input[type=date] { appearance: none; -webkit-appearance: none; cursor: pointer; }
+input[type=date]::-webkit-calendar-picker-indicator {
+  opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer;
+}
+input[type=date]:hover, input[type=date]:focus,
+input[type=number]:hover, input[type=number]:focus { border-color: var(--hi); }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
-input[type=number]:focus,
-input[type=number]:hover { border-color: var(--border-focus); }
+.date-wrap { position: relative; }
+.date-icon {
+  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+  pointer-events: none; font-size: 0.82rem;
+}
 
-/* ── radio toggle for advance mode ── */
-.toggle-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+/* ── TOGGLE ── */
+.toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tog {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 7px; padding: 7px 10px; cursor: pointer;
+  font-size: 0.75rem; transition: border-color .15s, background .15s; user-select: none;
 }
-.toggle-opt {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 7px 10px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-  font-size: 12px;
-}
-.toggle-opt input[type=radio] { accent-color: var(--primary); cursor: pointer; }
-.toggle-opt.selected {
-  border-color: var(--primary);
-  background: var(--primary-dim);
-}
-.toggle-opt span { user-select: none; }
+.tog input[type=radio] { accent-color: var(--blue); flex-shrink: 0; width: 13px; height: 13px; cursor: pointer; }
+.tog.sel { border-color: var(--blue); background: var(--blue-bg); }
 
-/* ── buttons ── */
+/* ── BUTTONS ── */
 button {
-  border: none; border-radius: 7px;
-  cursor: pointer; font-size: 13px; font-weight: 600;
-  padding: 9px 16px; width: 100%;
-  transition: filter 0.15s, transform 0.1s;
-  white-space: nowrap;
+  width: 100%; border: none; border-radius: 7px;
+  font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  padding: 9px 14px; transition: filter .15s, transform .1s;
+  white-space: nowrap; flex-shrink: 0;
 }
-button:hover:not(:disabled) { filter: brightness(1.1); }
-button:active:not(:disabled) { transform: scale(0.97); }
-button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; filter: none; }
+button:hover:not(:disabled) { filter: brightness(1.12); }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .35; cursor: not-allowed; transform: none; filter: none; }
+.btn-blue  { background: var(--blue); color: #fff; }
+.btn-teal  { background: var(--teal); color: #04201e; font-weight: 700; }
+.btn-red   { background: var(--red);  color: #fff; }
+.btn-ghost { background: var(--surf2); color: var(--text); border: 1px solid var(--border); }
 
-.btn-primary { background: var(--primary); color: #fff; }
-.btn-teal    { background: var(--teal);    color: #04211e; font-weight: 700; }
-.btn-danger  { background: var(--danger);  color: #fff; }
-.btn-ghost   {
-  background: var(--surface2); color: var(--text);
-  border: 1px solid var(--border);
+/* ── MAIN / TERMINAL ── */
+.main {
+  grid-area: main;
+  display: flex; flex-direction: column;
+  padding: 14px 16px 16px; gap: 10px;
+  overflow: hidden; min-width: 0;
 }
-
-/* ── status card ── */
-.status-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.status-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.status-cell {
-  padding: 10px 13px;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-.status-cell:nth-child(2n) { border-right: none; }
-.status-cell:nth-last-child(-n+2) { border-bottom: none; }
-.status-cell-label {
-  font-size: 9.5px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.6px;
-  color: var(--muted); margin-bottom: 3px;
-}
-.status-cell-val {
-  font-size: 12px; font-family: var(--mono); font-weight: 500;
-}
-.status-cell-val.active { color: var(--success); }
-
-/* ── terminal ── */
-.terminal {
-  grid-area: terminal;
-  display: flex;
-  flex-direction: column;
-  padding: 14px 16px 16px;
-  gap: 10px;
-  overflow: hidden;
-}
-.term-header {
-  display: flex; align-items: center; justify-content: space-between;
-}
-.term-label {
-  font-size: 10px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted);
-}
+.main-head { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.out-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .9px; color: var(--dim); }
+#btn-clear { width: auto; font-size: 0.7rem; padding: 5px 12px; border-radius: 6px; }
 #output {
-  flex: 1;
-  background: #070910;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
-  font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.65;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: #b8c4d8;
+  flex: 1; min-height: 0;
+  background: #070910; border: 1px solid var(--border); border-radius: var(--r);
+  padding: 14px 16px; font-family: var(--mono); font-size: 0.85rem;
+  line-height: 1.7; overflow-y: auto; white-space: pre-wrap;
+  word-break: break-word; color: #a8b8d0;
 }
-#btn-clear {
-  width: auto;
-  font-size: 11px;
-  padding: 4px 11px;
-  border-radius: 6px;
+
+/* ── RESPONSIVE: stack vertically at narrow viewports (heavy browser zoom) ─ */
+@media (max-width: 720px) {
+  body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "bar" "side" "main";
+    height: auto; min-height: 100vh; overflow-y: auto; overflow-x: hidden;
+  }
+  .side  { overflow-y: visible; border-right: none; border-bottom: 1px solid var(--border); }
+  .main  { min-height: 480px; }
+  #output { min-height: 360px; }
+  .bar-meta { display: none; }
 }
 </style>
 </head>
 <body>
 
-<!-- ── Topbar ─────────────────────────────────────────────────────── -->
-<header class="topbar">
-  <h1>🧪 Sandbox</h1>
-  <span class="badge inactive" id="badge">Inactive</span>
+<!-- TOPBAR -->
+<header class="bar">
+  <div class="bar-logo">🧪 Sandbox</div>
+  <div class="bar-sep"></div>
+  <div class="s-pill">
+    <div class="s-dot" id="s-dot"></div>
+    <span class="s-label" id="s-label">Inactive</span>
+  </div>
+  <div class="bar-meta">
+    <span class="meta" id="m-date"   style="display:none">📅 <strong id="s-date-val"></strong></span>
+    <span class="meta" id="m-started" style="display:none">🕐 <strong id="s-started-val"></strong></span>
+    <span class="meta" id="m-members" style="display:none">👥 <strong id="s-members-val"></strong></span>
+  </div>
+  <div class="bar-space"></div>
   <div id="running-pill"><div class="spinner"></div> Running…</div>
 </header>
 
-<!-- ── Left panel ────────────────────────────────────────────────── -->
-<div class="panel">
+<!-- SIDEBAR -->
+<nav class="side">
 
-  <!-- Status -->
-  <div class="status-card">
-    <div class="status-grid">
-      <div class="status-cell">
-        <div class="status-cell-label">Status</div>
-        <div class="status-cell-val" id="s-status">Inactive</div>
+  <div class="sec-label">Session</div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Start Session</span>
+      <span class="card-cmd">sandbox:start</span>
+    </div>
+    <div class="card-body">
+      <div class="field">
+        <div class="lbl">Date <span class="lbl-opt">(optional — defaults to today)</span></div>
+        <div class="date-wrap"><input type="date" id="start-date"><span class="date-icon">📅</span></div>
       </div>
-      <div class="status-cell">
-        <div class="status-cell-label">Virtual date</div>
-        <div class="status-cell-val" id="s-date">—</div>
-      </div>
-      <div class="status-cell">
-        <div class="status-cell-label">Started</div>
-        <div class="status-cell-val" id="s-started">—</div>
-      </div>
-      <div class="status-cell">
-        <div class="status-cell-label">Members</div>
-        <div class="status-cell-val" id="s-members">—</div>
-      </div>
+      <button class="btn-blue" id="btn-start">▶ Start Session</button>
     </div>
   </div>
 
-  <!-- Start Session -->
-  <div class="cmd-card">
-    <div class="cmd-card-header">
-      <span class="cmd-card-title">Start Session</span>
-      <span class="cmd-card-subtitle">sandbox:start</span>
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">End Session</span>
+      <span class="card-cmd">sandbox:end</span>
     </div>
-    <div class="cmd-card-body">
-      <div class="field">
-        <div class="field-label">Date <span style="font-weight:400;color:var(--muted)">(optional — defaults to today)</span></div>
-        <div class="datepicker">
-          <input type="date" id="start-date">
-          <span class="datepicker-icon">📅</span>
-        </div>
-      </div>
-      <button class="btn-primary" id="btn-start">Start Session</button>
+    <div class="card-body">
+      <p class="hint">Deletes all data created during the session and restores pre-existing records to their original state.</p>
+      <button class="btn-red" id="btn-end">■ End Session</button>
     </div>
   </div>
 
-  <!-- Advance Date -->
-  <div class="cmd-card">
-    <div class="cmd-card-header">
-      <span class="cmd-card-title">Advance Date</span>
-      <span class="cmd-card-subtitle">sandbox:advance</span>
+  <div class="sec-label">Data</div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Advance Date</span>
+      <span class="card-cmd">sandbox:advance</span>
     </div>
-    <div class="cmd-card-body">
+    <div class="card-body">
       <div class="field">
-        <div class="field-label">Mode</div>
+        <div class="lbl">Mode</div>
         <div class="toggle-row">
-          <label class="toggle-opt selected" id="adv-mode-days-label">
+          <label class="tog sel" id="adv-mode-days-label">
             <input type="radio" name="adv-mode" value="days" checked id="adv-mode-days">
             <span>Forward N days</span>
           </label>
-          <label class="toggle-opt" id="adv-mode-date-label">
+          <label class="tog" id="adv-mode-date-label">
             <input type="radio" name="adv-mode" value="date" id="adv-mode-date">
             <span>Jump to date</span>
           </label>
         </div>
       </div>
       <div class="field" id="adv-days-field">
-        <div class="field-label">Number of days</div>
+        <div class="lbl">Number of days</div>
         <input type="number" id="adv-days" value="1" min="1" max="365">
       </div>
       <div class="field" id="adv-date-field" style="display:none">
-        <div class="field-label">Target date</div>
-        <div class="datepicker">
-          <input type="date" id="adv-date">
-          <span class="datepicker-icon">📅</span>
-        </div>
+        <div class="lbl">Target date</div>
+        <div class="date-wrap"><input type="date" id="adv-date"><span class="date-icon">📅</span></div>
       </div>
-      <div class="field-hint">Only moves the virtual date — does not seed orders.</div>
-      <button class="btn-ghost" id="btn-advance">Advance Date</button>
+      <p class="hint">Moves the virtual clock only — does not seed orders.</p>
+      <button class="btn-ghost" id="btn-advance">⏩ Advance Date</button>
     </div>
   </div>
 
-  <!-- Seed Orders -->
-  <div class="cmd-card">
-    <div class="cmd-card-header">
-      <span class="cmd-card-title">Seed Orders</span>
-      <span class="cmd-card-subtitle">sandbox:seed</span>
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Seed Orders</span>
+      <span class="card-cmd">sandbox:seed</span>
     </div>
-    <div class="cmd-card-body">
+    <div class="card-body">
       <div class="field">
-        <div class="field-label">Date <span style="font-weight:400;color:var(--muted)">(optional — defaults to virtual date)</span></div>
-        <div class="datepicker">
-          <input type="date" id="seed-date">
-          <span class="datepicker-icon">📅</span>
-        </div>
+        <div class="lbl">Date <span class="lbl-opt">(optional — defaults to virtual date)</span></div>
+        <div class="date-wrap"><input type="date" id="seed-date"><span class="date-icon">📅</span></div>
       </div>
-      <div class="field-hint">~18 stops / rider: carry-over, same-day, next-day-delivery.</div>
-      <button class="btn-teal" id="btn-seed">Seed Orders</button>
+      <p class="hint">~18 stops / rider: carry-over, same-day, next-day delivery.</p>
+      <button class="btn-teal" id="btn-seed">🌱 Seed Orders</button>
     </div>
   </div>
 
-  <!-- Purge Members -->
-  <div class="cmd-card">
-    <div class="cmd-card-header">
-      <span class="cmd-card-title">Purge Members</span>
-      <span class="cmd-card-subtitle">sandbox:purge</span>
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Purge Members</span>
+      <span class="card-cmd">sandbox:purge</span>
     </div>
-    <div class="cmd-card-body">
-      <div class="field-hint">Deletes all <code style="font-family:var(--mono);font-size:10.5px;background:var(--surface2);padding:1px 5px;border-radius:4px">sbx.*</code> member accounts, their orders, and addresses from the database. Runs automatically on every Start — use this for manual cleanup without a session.</div>
-      <button class="btn-ghost" id="btn-purge">Purge Stale Members</button>
-    </div>
-  </div>
-
-  <!-- End Session -->
-  <div class="cmd-card">
-    <div class="cmd-card-header">
-      <span class="cmd-card-title">End Session</span>
-      <span class="cmd-card-subtitle">sandbox:end</span>
-    </div>
-    <div class="cmd-card-body">
-      <div class="field-hint">Deletes all data created during the session and restores all pre-existing records to their original state.</div>
-      <button class="btn-danger" id="btn-end">End Session</button>
+    <div class="card-body">
+      <p class="hint">Deletes all <code>sbx.*</code> member accounts, orders, and addresses. Runs automatically on Start — use this for manual cleanup without a session.</p>
+      <button class="btn-ghost" id="btn-purge">🗑 Purge Stale Members</button>
     </div>
   </div>
 
-</div>
+  <div class="sec-label">Emergency</div>
 
-<!-- ── Terminal ───────────────────────────────────────────────────── -->
-<div class="terminal">
-  <div class="term-header">
-    <span class="term-label">Output</span>
+  <div class="card danger">
+    <div class="card-head">
+      <span class="card-title">Force End</span>
+      <span class="card-cmd">sandbox:force-end</span>
+    </div>
+    <div class="card-body">
+      <p class="hint">Works without a session file. Deletes all <code>RE-SANDBOX-</code> records, purges <code>sbx.*</code> members, and restores the snapshot. Use when <code>sandbox:end</code> fails.</p>
+      <button class="btn-red" id="btn-force-end">⚡ Force End (No Session Required)</button>
+    </div>
+  </div>
+
+</nav>
+
+<!-- TERMINAL -->
+<main class="main">
+  <div class="main-head">
+    <span class="out-label">Output</span>
     <button class="btn-ghost" id="btn-clear">Clear</button>
   </div>
   <pre id="output">Ready. Use the controls on the left to run a command.</pre>
-</div>
+</main>
 
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
@@ -551,8 +456,8 @@ document.querySelectorAll('input[name=adv-mode]').forEach(radio => {
     const mode = document.querySelector('input[name=adv-mode]:checked').value;
     document.getElementById('adv-days-field').style.display = mode === 'days' ? '' : 'none';
     document.getElementById('adv-date-field').style.display = mode === 'date' ? '' : 'none';
-    document.getElementById('adv-mode-days-label').classList.toggle('selected', mode === 'days');
-    document.getElementById('adv-mode-date-label').classList.toggle('selected', mode === 'date');
+    document.getElementById('adv-mode-days-label').classList.toggle('sel', mode === 'days');
+    document.getElementById('adv-mode-date-label').classList.toggle('sel', mode === 'date');
   });
 });
 
@@ -562,15 +467,25 @@ async function refreshStatus() {
     const r = await fetch('/api/status');
     const s = await r.json();
     const active = s.active;
-    document.getElementById('badge').textContent = active ? 'Active' : 'Inactive';
-    document.getElementById('badge').className = 'badge ' + (active ? 'active' : 'inactive');
-    document.getElementById('s-status').textContent = active ? 'Active' : 'Inactive';
-    document.getElementById('s-status').className = 'status-cell-val' + (active ? ' active' : '');
-    document.getElementById('s-date').textContent = s.sandboxDate ?? '—';
-    document.getElementById('s-started').textContent = s.startedAt
-      ? new Date(s.startedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
-      : '—';
-    document.getElementById('s-members').textContent = active ? s.memberCount + ' accounts' : '—';
+
+    document.getElementById('s-dot').className   = 's-dot'   + (active ? ' on' : '');
+    document.getElementById('s-label').className = 's-label' + (active ? ' on' : '');
+    document.getElementById('s-label').textContent = active ? 'Active' : 'Inactive';
+
+    const show = (id, val) => {
+      const el = document.getElementById(id);
+      if (val) { el.style.display = ''; } else { el.style.display = 'none'; }
+    };
+    if (active) {
+      document.getElementById('s-date-val').textContent    = s.sandboxDate ?? '—';
+      document.getElementById('s-started-val').textContent = s.startedAt
+        ? new Date(s.startedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+        : '—';
+      document.getElementById('s-members-val').textContent = s.memberCount + ' accounts';
+    }
+    show('m-date',    active);
+    show('m-started', active);
+    show('m-members', active);
   } catch {}
 }
 refreshStatus();
@@ -663,13 +578,19 @@ document.getElementById('btn-end').addEventListener('click', () => {
     return;
   run(['end']);
 });
+
+document.getElementById('btn-force-end').addEventListener('click', () => {
+  if (!confirm('Force-end the sandbox?\\n\\nThis bypasses the session file and deletes ALL records with a RE-SANDBOX- reference code, purges all sbx.* members, and restores the snapshot if available.\\n\\nOnly use this when sandbox:end fails or the session file is missing.'))
+    return;
+  run(['force-end']);
+});
 </script>
 </body>
 </html>`;
 
 // ── HTTP server ───────────────────────────────────────────────────────────────
 
-const VALID_COMMANDS = new Set(['start', 'advance', 'seed', 'end']);
+const VALID_COMMANDS = new Set(['start', 'advance', 'seed', 'end', 'purge', 'force-end']);
 
 const server = createServer((req: IncomingMessage, res: ServerResponse) => {
   // Serve the page

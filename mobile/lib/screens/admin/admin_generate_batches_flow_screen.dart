@@ -2314,19 +2314,9 @@ class _ReviewBatchCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 4,
-                decoration: BoxDecoration(
-                  color: accent,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    bottomLeft: Radius.circular(16),
-                  ),
-                ),
-              ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -2380,20 +2370,18 @@ class _ReviewBatchCard extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          if (batch.pickupCount > 0)
-                            _StopTypeCountPill(
-                              label:
-                                  '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
-                              backgroundColor: AppColors.tealTint,
-                              foregroundColor: AppColors.teal,
-                            ),
-                          if (batch.deliveryCount > 0)
-                            _StopTypeCountPill(
-                              label:
-                                  '${batch.deliveryCount} ${_pluralize(batch.deliveryCount, 'delivery')}',
-                              backgroundColor: AppColors.primaryTint,
-                              foregroundColor: AppColors.primary,
-                            ),
+                          _StopTypeCountPill(
+                            label:
+                                '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
+                            backgroundColor: AppColors.tealTint,
+                            foregroundColor: AppColors.teal,
+                          ),
+                          _StopTypeCountPill(
+                            label:
+                                '${batch.deliveryCount} ${_pluralize(batch.deliveryCount, 'delivery')}',
+                            backgroundColor: AppColors.primaryTint,
+                            foregroundColor: AppColors.primary,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 10),

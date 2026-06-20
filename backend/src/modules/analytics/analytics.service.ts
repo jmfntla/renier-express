@@ -23,36 +23,33 @@ export class AnalyticsService {
     private readonly history: OrderStatusHistoryRepository,
   ) {}
 
-  async dashboard() {
-    const [
-      orders,
-      stops,
-      batches,
-      allRiders,
-      allProfiles,
-      trainingDataCount,
-      historyByOrder,
-    ] = await Promise.all([
-      this.orders.list(),
-      this.stops.list(),
-      this.batches.list(),
-      this.riderProfiles.list(),
-      this.profiles.list(),
-      this.trainingData.count(),
-      this.orders.list().then(async (items) =>
-        Promise.all(
-          items.map(async (order) => ({
-            order,
-            history: await this.history.listForOrder(order.id),
-          })),
-        ),
-      ),
-    ]);
+  async dashboard(from?: string, to?: string) {
+    const [orders, stops, batches, allRiders, allProfiles, trainingDataCount, allHistory] =
+      await Promise.all([
+        this.orders.list(),
+        this.stops.list(),
+        this.batches.list(),
+        this.riderProfiles.list(),
+        this.profiles.list(),
+        this.trainingData.count(),
+        this.history.listAll(),
+      ]);
+
     const today = philippineDateKey();
-    const sevenDaysAgoKey = addDaysToDateKey(today, -6);
+    const effectiveTo = to ?? today;
+    const effectiveFrom = from ?? addDaysToDateKey(effectiveTo, -6);
     const weeklyDates = Array.from({ length: 7 }, (_, index) =>
-      addDaysToDateKey(today, index - 6),
+      addDaysToDateKey(effectiveTo, index - 6),
     );
+
+    const scopedOrders =
+      from || to
+        ? orders.filter(
+            (order) =>
+              order.preferredDeliveryDate >= effectiveFrom &&
+              order.preferredDeliveryDate <= effectiveTo,
+          )
+        : orders;
 
     const deliveryStopByOrderId = new Map(
       stops
@@ -78,12 +75,20 @@ export class AnalyticsService {
       }
     }
 
+    // Group history by orderId once — O(1) per lookup
+    const historyByOrderId = new Map<string, typeof allHistory>();
+    for (const entry of allHistory) {
+      const existing = historyByOrderId.get(entry.orderId) ?? [];
+      existing.push(entry);
+      historyByOrderId.set(entry.orderId, existing);
+    }
+
     const leaderboard = new Map<
       string,
       { riderProfileId: string; riderName: string; completedDeliveries: number }
     >();
 
-    for (const order of orders.filter(
+    for (const order of scopedOrders.filter(
       (item) => item.currentStatus === 'delivered',
     )) {
       const deliveryStop = deliveryStopByOrderId.get(order.id);
@@ -139,22 +144,26 @@ export class AnalyticsService {
         ['confirmed', 'batched'].includes(order.currentStatus)
       );
     }).length;
-    const recentActivity = historyByOrder
-      .flatMap(({ order, history }) =>
-        history.map((entry) => ({
+
+    const recentActivity = allHistory
+      .slice()
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .slice(0, 10)
+      .map((entry) => {
+        const order = orders.find((o) => o.id === entry.orderId);
+        return {
           id: entry.id,
-          orderId: order.id,
-          referenceCode: order.referenceCode,
+          orderId: entry.orderId,
+          referenceCode: order?.referenceCode ?? '',
           fromStatus: entry.fromStatus,
           toStatus: entry.toStatus,
           remarks: entry.remarks,
           createdAt: entry.createdAt,
-        })),
-      )
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-      .slice(0, 10);
+        };
+      });
+
     const recentBatches = batches.filter(
-      (batch) => batch.batchDate >= sevenDaysAgoKey,
+      (batch) => batch.batchDate >= effectiveFrom && batch.batchDate <= effectiveTo,
     );
     const averageStopsPerBatch =
       recentBatches.length === 0
@@ -168,6 +177,7 @@ export class AnalyticsService {
               recentBatches.length) *
               10,
           ) / 10;
+
     const riderActivity = [...leaderboard.values()].map((item) => ({
       riderProfileId: item.riderProfileId,
       riderName: item.riderName,
@@ -176,7 +186,8 @@ export class AnalyticsService {
           stop.type !== 'delivery' ||
           !stop.isCompleted ||
           !stop.completedAt ||
-          stop.completedAt.slice(0, 10) < sevenDaysAgoKey ||
+          stop.completedAt.slice(0, 10) < effectiveFrom ||
+          stop.completedAt.slice(0, 10) > effectiveTo ||
           !stop.batchId
         ) {
           return false;
@@ -187,13 +198,13 @@ export class AnalyticsService {
       }).length,
     }));
 
-    const completedOrders = orders.filter(
+    const completedOrders = scopedOrders.filter(
       (order) => order.currentStatus === 'delivered',
     ).length;
-    const inTransitOrders = orders.filter((order) =>
+    const inTransitOrders = scopedOrders.filter((order) =>
       ['in_transit', 'out_for_delivery'].includes(order.currentStatus),
     ).length;
-    const failedOrders = orders.filter(
+    const failedOrders = scopedOrders.filter(
       (order) => order.currentStatus === 'failed_attempt',
     ).length;
 
@@ -208,7 +219,7 @@ export class AnalyticsService {
         batchCount: recentBatches.length,
       },
       riderActivity,
-      totalOrders: orders.length,
+      totalOrders: scopedOrders.length,
       completedOrders,
       inTransitOrders,
       failedOrders,
@@ -235,9 +246,9 @@ export class AnalyticsService {
         ).length,
       },
       completionRatePercent:
-        orders.length === 0
+        scopedOrders.length === 0
           ? 0
-          : Math.round((completedOrders / orders.length) * 100),
+          : Math.round((completedOrders / scopedOrders.length) * 100),
       weeklyVolume: weeklyDates.map((date) => ({
         date,
         orderCount: orders.filter(
@@ -247,6 +258,157 @@ export class AnalyticsService {
       riderLeaderboard: [...leaderboard.values()].sort(
         (left, right) => right.completedDeliveries - left.completedDeliveries,
       ),
+      dateRange: { from: effectiveFrom, to: effectiveTo },
     };
+  }
+
+  async riderDetail(riderId: string, from?: string, to?: string) {
+    const today = philippineDateKey();
+    const effectiveTo = to ?? today;
+    const effectiveFrom = from ?? addDaysToDateKey(effectiveTo, -6);
+
+    const [orders, stops, batches, allRiders, allProfiles] = await Promise.all([
+      this.orders.list(),
+      this.stops.list(),
+      this.batches.list(),
+      this.riderProfiles.list(),
+      this.profiles.list(),
+    ]);
+
+    const riderProfile = allRiders.find((r) => r.id === riderId);
+    if (!riderProfile) {
+      return null;
+    }
+    const riderUser = allProfiles.find((p) => p.id === riderProfile.profileId);
+
+    const riderBatches = batches.filter(
+      (b) => b.assignedRiderId === riderId,
+    );
+    const riderBatchIds = new Set(riderBatches.map((b) => b.id));
+
+    const riderDeliveryStops = stops.filter(
+      (s) =>
+        s.type === 'delivery' &&
+        s.batchId != null &&
+        riderBatchIds.has(s.batchId) &&
+        s.completedAt != null &&
+        s.completedAt.slice(0, 10) >= effectiveFrom &&
+        s.completedAt.slice(0, 10) <= effectiveTo,
+    );
+
+    const completedDeliveries = riderDeliveryStops.filter(
+      (s) => s.isCompleted,
+    ).length;
+
+    const riderOrderIds = new Set(riderDeliveryStops.map((s) => s.orderId));
+    const failedAttempts = orders.filter(
+      (o) =>
+        riderOrderIds.has(o.id) && o.currentStatus === 'failed_attempt',
+    ).length;
+
+    const totalAttempts = completedDeliveries + failedAttempts;
+    const completionRate =
+      totalAttempts === 0
+        ? 0
+        : Math.round((completedDeliveries / totalAttempts) * 100);
+
+    // Per-day breakdown for the range
+    const dateRange: string[] = [];
+    let cursor = effectiveFrom;
+    while (cursor <= effectiveTo) {
+      dateRange.push(cursor);
+      cursor = addDaysToDateKey(cursor, 1);
+    }
+
+    const deliveriesByDate = dateRange.map((date) => ({
+      date,
+      count: riderDeliveryStops.filter(
+        (s) => s.isCompleted && s.completedAt?.slice(0, 10) === date,
+      ).length,
+    }));
+
+    const batchesAssigned = riderBatches.filter(
+      (b) =>
+        b.batchDate >= effectiveFrom && b.batchDate <= effectiveTo,
+    ).length;
+
+    return {
+      riderProfileId: riderId,
+      riderName: riderUser?.fullName ?? 'Unknown Rider',
+      completedDeliveries,
+      failedAttempts,
+      completionRate,
+      deliveriesByDate,
+      batchesAssigned,
+      dateRange: { from: effectiveFrom, to: effectiveTo },
+    };
+  }
+
+  async exportOrdersCsv(from?: string, to?: string): Promise<string> {
+    const today = philippineDateKey();
+    const effectiveTo = to ?? today;
+    const effectiveFrom = from ?? addDaysToDateKey(effectiveTo, -29);
+
+    const [orders, allProfiles] = await Promise.all([
+      this.orders.list(),
+      this.profiles.list(),
+    ]);
+
+    const profileById = new Map(
+      allProfiles.map((p) => [p.id, p] as const),
+    );
+
+    const filtered = orders.filter(
+      (o) =>
+        o.preferredDeliveryDate >= effectiveFrom &&
+        o.preferredDeliveryDate <= effectiveTo,
+    );
+
+    const escape = (value: string | undefined | null): string => {
+      const str = String(value ?? '');
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const header = [
+      'Reference Code',
+      'Status',
+      'Preferred Date',
+      'Sender',
+      'Recipient Name',
+      'Recipient Contact',
+      'Pickup Address',
+      'Dropoff Address',
+      'Payment',
+      'COD Amount',
+      'Delivery Fee',
+      'Created At',
+    ].join(',');
+
+    const rows = filtered.map((order) => {
+      const sender = profileById.get(order.senderId);
+      return [
+        escape(order.referenceCode),
+        escape(order.currentStatus),
+        escape(order.preferredDeliveryDate),
+        escape(sender?.fullName),
+        escape(order.recipientName),
+        escape(order.recipientContact),
+        escape(order.pickupAddress),
+        escape(order.dropoffAddress),
+        escape(order.paymentOnDelivery ? 'COD' : 'Prepaid'),
+        escape(order.codAmount != null ? String(order.codAmount) : ''),
+        escape(
+          order.deliveryFeeAmount != null
+            ? String(order.deliveryFeeAmount)
+            : '',
+        ),
+        escape(order.createdAt),
+      ].join(',');
+    });
+
+    return [header, ...rows].join('\n');
   }
 }

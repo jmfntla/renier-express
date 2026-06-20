@@ -22,6 +22,9 @@ interface AddressRow {
   place_id: string | null;
   notes: string | null;
   is_default: boolean;
+  person_name: string | null;
+  contact_number: string | null;
+  address_type: string | null;
   created_at: string;
 }
 
@@ -36,6 +39,9 @@ function rowToAddress(row: AddressRow): Address {
     placeId: row.place_id ?? undefined,
     notes: row.notes ?? undefined,
     isDefault: row.is_default,
+    personName: row.person_name ?? undefined,
+    contactNumber: row.contact_number ?? undefined,
+    addressType: (row.address_type as 'sender' | 'recipient') ?? undefined,
     createdAt: row.created_at,
   };
 }
@@ -51,6 +57,9 @@ function patchToRow(patch: UpdateAddressInput): Record<string, unknown> {
   if (patch.placeId !== undefined) out.place_id = patch.placeId ?? null;
   if (patch.notes !== undefined) out.notes = patch.notes ?? null;
   if (patch.isDefault !== undefined) out.is_default = patch.isDefault;
+  if (patch.personName !== undefined) out.person_name = patch.personName ?? null;
+  if (patch.contactNumber !== undefined) out.contact_number = patch.contactNumber ?? null;
+  if (patch.addressType !== undefined) out.address_type = patch.addressType ?? null;
   return out;
 }
 
@@ -108,6 +117,9 @@ export class SupabaseAddressRepository extends AddressRepository {
         place_id: input.placeId ?? null,
         notes: input.notes ?? null,
         is_default: input.isDefault,
+        person_name: input.personName ?? null,
+        contact_number: input.contactNumber ?? null,
+        address_type: input.addressType ?? null,
       })
       .select('*')
       .single<AddressRow>();

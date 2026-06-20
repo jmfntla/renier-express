@@ -8,6 +8,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/philippine_time.dart';
+import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
 
 class RiderProfileScreen extends ConsumerStatefulWidget {
@@ -18,16 +19,44 @@ class RiderProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
-  static const int _commissionPerDeliveryPhp = 50;
+  int _commissionPerDeliveryPhp = 50;
   late Future<RiderDeliveryHistory> _historyFuture;
   late Future<RiderProfileSummary> _profileFuture;
   bool _zonesExpanded = false;
+  bool? _isAvailable; // null until first profile load
+  bool _availabilityUpdating = false;
 
   @override
   void initState() {
     super.initState();
     _historyFuture = _loadHistory();
     _profileFuture = _loadProfile();
+    _profileFuture.then((profile) {
+      if (mounted && _isAvailable == null) {
+        setState(() => _isAvailable = profile.isAvailable);
+      }
+    }, onError: (_) {});
+    _loadCommission();
+  }
+
+  Future<void> _loadCommission() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    try {
+      final settings = await ref
+          .read(backendRepositoryProvider)
+          .businessSettings(token);
+      if (mounted) {
+        setState(
+          () => _commissionPerDeliveryPhp =
+              settings.riderCommissionPhp.round(),
+        );
+      }
+    } catch (_) {
+      // Fall back to the default commission if settings cannot be loaded.
+    }
   }
 
   Future<RiderDeliveryHistory> _loadHistory({bool forceRefresh = false}) {
@@ -74,7 +103,42 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
       _historyFuture = historyFuture;
       _profileFuture = profileFuture;
     });
+    profileFuture.then((profile) {
+      if (mounted) setState(() => _isAvailable = profile.isAvailable);
+    }, onError: (_) {});
     await Future.wait([historyFuture, profileFuture]);
+  }
+
+  Future<void> _setAvailability(bool value) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) return;
+
+    final previous = _isAvailable;
+    setState(() {
+      _isAvailable = value;
+      _availabilityUpdating = true;
+    });
+
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .setRiderAvailability(token, value);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isAvailable = previous;
+        _availabilityUpdating = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$e'.replaceFirst('Exception: ', '')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (mounted) setState(() => _availabilityUpdating = false);
   }
 
   Future<void> _logout() async {
@@ -88,12 +152,6 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
     if (confirmed && mounted) {
       ref.read(sessionProvider.notifier).logout();
     }
-  }
-
-  void _showPlaceholder(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label is not wired yet in the rider flow.')),
-    );
   }
 
   @override
@@ -182,7 +240,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                               TestKeys.riderProfileEdit,
                               InkWell(
                                 key: TestKeys.riderProfileEdit,
-                                onTap: () => _showPlaceholder('Edit Profile'),
+                                onTap: () => showEditProfileDialog(context),
                                 borderRadius: BorderRadius.circular(999),
                                 child: const Padding(
                                   padding: EdgeInsets.all(4),
@@ -233,6 +291,14 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                       icon: Icons.mail_outline_rounded,
                                       text: email,
                                     ),
+                                    if (riderProfile.vehiclePlate != null &&
+                                        riderProfile.vehiclePlate!.isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      _InfoLine(
+                                        icon: Icons.directions_car_outlined,
+                                        text: riderProfile.vehiclePlate!,
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -241,6 +307,9 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    // ── Availability toggle ───────────────────────────────
+                    _buildAvailabilityCard(),
                     const SizedBox(height: 14),
                     // ── Coverage zones card (collapsible) ────────────────
                     SurfaceCard(
@@ -384,7 +453,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                           iconBg: AppColors.surfaceAlt,
                           label: 'Change Email',
                           testKey: TestKeys.riderProfileChangeEmail,
-                          onTap: () => _showPlaceholder('Change Email'),
+                          onTap: () => showChangeEmailDialog(context),
                         ),
                         _SettingsItem(
                           icon: Icons.lock_outline_rounded,
@@ -392,15 +461,16 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                           iconBg: AppColors.primaryTint,
                           label: 'Change Password',
                           testKey: TestKeys.riderProfileChangePassword,
-                          onTap: () => _showPlaceholder('Change Password'),
+                          onTap: () => showChangePasswordDialog(context),
                         ),
                         _SettingsItem(
                           icon: Icons.notifications_none_rounded,
                           iconTint: AppColors.amber,
                           iconBg: AppColors.amberTint,
-                          label: 'Push Notifications',
+                          label: 'Notification Preferences',
                           testKey: TestKeys.riderProfilePushNotifications,
-                          onTap: () => context.go('/rider/notifications'),
+                          onTap: () =>
+                              context.push('/notification-preferences'),
                         ),
                         _SettingsItem(
                           icon: Icons.help_outline_rounded,
@@ -408,7 +478,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                           iconBg: const Color(0xFFE8F0FF),
                           label: 'Help & Support',
                           testKey: TestKeys.riderProfileHelp,
-                          onTap: () => _showPlaceholder('Help & Support'),
+                          onTap: () => context.push('/contact-support'),
                         ),
                       ],
                     ),
@@ -438,6 +508,66 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
           },
         );
       },
+    );
+  }
+
+  Widget _buildAvailabilityCard() {
+    final isOnline = _isAvailable ?? false;
+    final statusColor = isOnline ? AppColors.teal : AppColors.textTertiary;
+    final statusLabel = isOnline ? 'Online' : 'Offline';
+
+    return TestKeys.semantics(
+      TestKeys.riderProfileAvailabilityToggle,
+      SurfaceCard(
+        child: Row(
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: statusColor,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Availability',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    statusLabel,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: statusColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_availabilityUpdating)
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Switch(
+                key: TestKeys.riderProfileAvailabilityToggle,
+                value: isOnline,
+                onChanged: _isAvailable == null ? null : _setAvailability,
+                activeThumbColor: AppColors.teal,
+                activeTrackColor: AppColors.teal.withValues(alpha: 0.4),
+              ),
+          ],
+        ),
+      ),
     );
   }
 

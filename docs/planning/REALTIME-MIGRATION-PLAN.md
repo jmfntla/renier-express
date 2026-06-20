@@ -1038,7 +1038,7 @@ Service-role bypasses RLS, so these must keep working. If any fails with an RLS 
 
 ## 13. What's deliberately out of scope
 
-Do not attempt these in this session — they are separate work items in `HANDOFF.md`:
+Do not attempt these in this session — they are separate work items in `docs/workflow/HANDOFF.md`:
 
 - **Backend WebSocket gateway / Socket.IO.** We rejected this in favor of Supabase Realtime. Don't bring it back.
 - **FCM data-message refresh hints.** Useful for background wake-up, not for foreground UI updates. Separate session.
@@ -1058,4 +1058,4 @@ When done, write a single concise summary that includes:
 3. Measured latency from each cross-role propagation test in section 12.3.
 4. Anything that surprised you during execution that the next agent should know about.
 
-Update `HANDOFF.md` to note that realtime is now wired and which polling timers were removed. Do not delete this file (`REALTIME-MIGRATION-PLAN.md`) — it documents the architecture decision and remains useful as context.
+Update `docs/workflow/HANDOFF.md` to note that realtime is now wired and which polling timers were removed. Do not delete this file (`REALTIME-MIGRATION-PLAN.md`) — it documents the architecture decision and remains useful as context.

@@ -9,6 +9,7 @@ interface RiderProfileRow {
   profile_id: string;
   coverage_zone: unknown;
   is_available: boolean;
+  availability_updated_at: string | null;
   vehicle_plate: string | null;
   created_at: string;
   updated_at: string;
@@ -29,6 +30,7 @@ function rowToRider(row: RiderProfileRow): RiderProfile {
     profileId: row.profile_id,
     coverageZone,
     isAvailable: row.is_available,
+    availabilityUpdatedAt: row.availability_updated_at ?? undefined,
     vehiclePlate: row.vehicle_plate ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -86,6 +88,22 @@ export class SupabaseRiderProfileRepository extends RiderProfileRepository {
     if (error) {
       throw new InternalServerErrorException(
         `get rider by profile id: ${error.message}`,
+      );
+    }
+    return data ? rowToRider(data) : undefined;
+  }
+
+  async updateAvailability(id: string, isAvailable: boolean): Promise<RiderProfile | undefined> {
+    const now = new Date().toISOString();
+    const { data, error } = await this.client
+      .from('rider_profiles')
+      .update({ is_available: isAvailable, availability_updated_at: now, updated_at: now })
+      .eq('id', id)
+      .select('*')
+      .maybeSingle<RiderProfileRow>();
+    if (error) {
+      throw new InternalServerErrorException(
+        `update rider availability: ${error.message}`,
       );
     }
     return data ? rowToRider(data) : undefined;

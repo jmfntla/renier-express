@@ -30,7 +30,7 @@ Repository layout:
 
 - `backend/`: NestJS API, repository layer, Supabase integration, Python clustering/optimization/AI scripts, SQL artifacts, seed scripts
 - `mobile/`: Flutter app for admin/member/rider flows
-- `Context Files/`: context and design markdowns plus screenshot references
+- `docs/context/`: context and design markdowns plus screenshot references
 
 The app is mobile-only. There is no implemented public web tracking page and no buyer/guest role in the current codebase.
 
@@ -310,10 +310,10 @@ For future coding sessions, the most useful current-state files are:
 
 - this file
 - `AGENTS.md`
-- `Context Files/RenierExpress_Technical_Specification_v3.md`
-- `Context Files/Renier_Express_Operational_Workflows_v3.md`
-- `HANDOFF.md`
-- `50-PERCENT-PLAN.md`
+- `docs/context/RenierExpress_Technical_Specification_v3.md`
+- `docs/context/Renier_Express_Operational_Workflows_v3.md`
+- `docs/workflow/HANDOFF.md`
+- `docs/planning/50-PERCENT-PLAN.md`
 - `backend/src/app.module.ts`
 - `backend/src/repositories/repositories.module.ts`
 - `backend/src/store/app.store.ts`

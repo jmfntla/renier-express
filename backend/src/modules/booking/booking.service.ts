@@ -22,14 +22,13 @@ import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
+import { SettingsService } from '../settings/settings.service';
 import { UploadService } from '../upload/upload.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import {
   addDaysToDateKey,
   philippineDateKey,
 } from '../../common/utils/philippine-time';
-
-const FLAT_DELIVERY_FEE_PHP = 100;
 
 @Injectable()
 export class BookingService {
@@ -46,6 +45,7 @@ export class BookingService {
     private readonly trainingData: AiTrainingDataRepository,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly settingsService: SettingsService,
     private readonly uploadService: UploadService,
   ) {}
 
@@ -131,7 +131,7 @@ export class BookingService {
     const paymentOnDelivery = dto.paymentOnDelivery === true;
     const codAmount =
       dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
-    const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
+    const deliveryFeeAmount = this.settingsService.getDeliveryFeePhp();
 
     if (!paymentOnDelivery) {
       return {
@@ -278,10 +278,7 @@ export class BookingService {
       dto.dropoffLng,
     );
 
-    const dailyCapacityLimit = this.store.getSystemConfig<number>(
-      'daily_capacity_limit',
-      150,
-    );
+    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
     if (
       (await this.orders.countForDeliveryDate(deliveryDate)) >=
@@ -377,6 +374,8 @@ export class BookingService {
         'New booking',
         `Booking ${order.referenceCode} was created by ${user.fullName}`,
         { orderId: order.id },
+        false,
+        'booking',
       );
     }
     this.notificationService.notify(
@@ -384,6 +383,8 @@ export class BookingService {
       'Booking confirmed',
       `Your booking ${order.referenceCode} is confirmed.`,
       { orderId: order.id },
+      false,
+      'booking',
     );
 
     return this.getBooking(user, confirmed.id);
@@ -398,10 +399,7 @@ export class BookingService {
       dto.dropoffLng,
     );
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
-    const dailyCapacityLimit = this.store.getSystemConfig<number>(
-      'daily_capacity_limit',
-      150,
-    );
+    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
     if (
       (await this.orders.countForDeliveryDate(deliveryDate)) >=
       dailyCapacityLimit
@@ -552,6 +550,109 @@ export class BookingService {
       remarks: 'Booking cancelled',
     });
     return updated;
+  }
+
+  async rescheduleBooking(
+    user: Profile,
+    bookingId: string,
+    newDateRaw: string,
+  ) {
+    const order = await this.orders.getById(bookingId);
+    if (!order) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    if (user.role === 'member' && order.senderId !== user.id) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    const reschedulableStatuses = [
+      'confirmed',
+      'batched',
+      'assigned',
+      'failed_attempt',
+    ];
+    if (!reschedulableStatuses.includes(order.currentStatus)) {
+      throw new BadRequestException(
+        'This booking can no longer be rescheduled',
+      );
+    }
+
+    const newDate = newDateRaw.slice(0, 10);
+    const today = philippineDateKey();
+    if (newDate < today) {
+      throw new BadRequestException('New delivery date cannot be in the past');
+    }
+    if (newDate === order.preferredDeliveryDate) {
+      throw new BadRequestException(
+        'Select a different date to reschedule to',
+      );
+    }
+
+    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
+    if (
+      (await this.orders.countForDeliveryDate(newDate)) >= dailyCapacityLimit
+    ) {
+      throw new BadRequestException('Selected delivery date is at capacity');
+    }
+
+    // Detach stops from any batch and move them to the new date so the whole
+    // booking re-enters batching cleanly (the model enforces delivery >= pickup).
+    const orderStops = await this.stops.listForOrder(order.id);
+    const affectedBatchIds = new Set<string>();
+    for (const stop of orderStops) {
+      if (stop.batchId) {
+        affectedBatchIds.add(stop.batchId);
+      }
+      await this.stops.update(stop.id, {
+        batchId: null,
+        routeSequenceIndex: null,
+        scheduledDate: newDate,
+        isCompleted: false,
+        completedAt: null,
+      });
+    }
+
+    for (const batchId of affectedBatchIds) {
+      const batch = await this.batches.getById(batchId);
+      if (!batch) continue;
+      const remainingStops = (await this.stops.list()).filter(
+        (s) => s.batchId === batchId,
+      );
+      await this.batches.update(batchId, {
+        stopCount: remainingStops.length,
+        isRouteOptimized: false,
+      });
+    }
+
+    const updatedOrder = await this.orders.update(order.id, {
+      preferredPickupDate: newDate,
+      preferredDeliveryDate: newDate,
+      failedAttemptCount: 0,
+    });
+    const rescheduled = await this.transitionOrder(
+      updatedOrder,
+      'rescheduled',
+      user.id,
+      `Rescheduled to ${newDate}`,
+    );
+    await this.transitionOrder(
+      rescheduled,
+      'confirmed',
+      user.id,
+      'Re-entered batching after reschedule',
+    );
+
+    this.notificationService.notify(
+      order.senderId,
+      'Booking rescheduled',
+      `Your booking ${order.referenceCode} is now scheduled for ${newDate}.`,
+      { orderId: order.id },
+      false,
+      'booking',
+    );
+
+    return this.getBooking(user, order.id);
   }
 
   private async listBookings({ senderId }: { senderId?: string } = {}) {

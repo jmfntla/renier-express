@@ -12,7 +12,7 @@ This repository is a monorepo with:
 
 - `backend/`: NestJS API, Python optimization scripts, Supabase SQL artifacts
 - `mobile/`: Flutter mobile app shell
-- `Context Files/`: project source documents and specifications
+- `docs/`: all project documentation, organized by topic — `planning/`, `assessment/`, `architecture/`, `workflow/`, `testing/`, `tutorials/`, `fixes/`, `design/`, `context/`
 
 ## Current Implementation State
 
@@ -101,7 +101,7 @@ If you change mobile navigation or shells, prioritize:
 
 ## Constraints
 
-- Do not remove `Context Files/`; they are source-of-truth project references.
+- Do not remove `docs/context/`; they are source-of-truth project references.
 - Do not replace the current in-memory store with partial Supabase integration unless the full path being introduced is coherent end-to-end.
 - Keep Python script interfaces compatible with the NestJS subprocess calls.
 - Keep changes ASCII unless the file already requires something else.

@@ -60,6 +60,27 @@ class ApiClient {
     );
   }
 
+  Future<String> getText(
+    String path, {
+    String? accessToken,
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    final result = await _send(
+      'GET',
+      path,
+      accessToken: accessToken,
+      request: (url, options) => _dio.get<String>(
+        url,
+        queryParameters: queryParameters,
+        options: Options(
+          headers: options.headers,
+          responseType: ResponseType.plain,
+        ),
+      ),
+    );
+    return result as String;
+  }
+
   Future<dynamic> post(
     String path, {
     Object? data,

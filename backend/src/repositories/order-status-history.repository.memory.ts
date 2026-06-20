@@ -17,6 +17,10 @@ export class InMemoryOrderStatusHistoryRepository extends OrderStatusHistoryRepo
     return Promise.resolve(this.store.listOrderHistory(orderId));
   }
 
+  listAll(): Promise<OrderStatusHistory[]> {
+    return Promise.resolve(this.store.listAllOrderHistory());
+  }
+
   create(input: CreateOrderStatusHistoryInput): Promise<OrderStatusHistory> {
     return Promise.resolve(
       this.store.addOrderHistory(withRequestTestRunId(input)),
