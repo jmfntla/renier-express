@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -95,19 +96,49 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
 
     final orderedStops = [...widget.stops]
       ..sort((left, right) => left.sequence.compareTo(right.sequence));
+
+    // Group stops that share the EXACT same coordinates so overlapping pins can
+    // be fanned out (spidered) and badged with their overlap count. Without this
+    // they stack pixel-for-pixel and look like a single stop.
+    final overlapGroups = <String, List<RoutePreviewStop>>{};
+    for (final stop in orderedStops) {
+      final coordKey =
+          '${stop.latitude.toStringAsFixed(6)}:${stop.longitude.toStringAsFixed(6)}';
+      overlapGroups.putIfAbsent(coordKey, () => <RoutePreviewStop>[]).add(stop);
+    }
+
     final markers = await Future.wait(
-      orderedStops.map((stop) async {
-        final markerIcon = await _NumberedMarkerFactory.descriptorFor(
-          sequence: stop.sequence,
-          isPickup: stop.isPickup,
-        );
-        return Marker(
-          markerId: MarkerId(stop.id),
-          position: LatLng(stop.latitude, stop.longitude),
-          icon: markerIcon,
-          anchor: const Offset(0.5, 1),
-          infoWindow: InfoWindow(title: stop.title, snippet: stop.snippet),
-        );
+      overlapGroups.entries.expand((entry) {
+        final group = entry.value;
+        final overlapCount = group.length;
+        return group.asMap().entries.map((indexed) async {
+          final overlapIndex = indexed.key;
+          final stop = indexed.value;
+          final markerIcon = await _NumberedMarkerFactory.descriptorFor(
+            sequence: stop.sequence,
+            isPickup: stop.isPickup,
+            overlapCount: overlapCount,
+          );
+          // Display position is fanned out for overlapping stops; the original
+          // coordinate is still used for the route polyline below, so routing
+          // stays accurate.
+          final position = _fannedPosition(
+            base: LatLng(stop.latitude, stop.longitude),
+            overlapIndex: overlapIndex,
+            overlapCount: overlapCount,
+          );
+          final overlapSnippet = overlapCount > 1
+              ? '${stop.snippet ?? ''}${(stop.snippet ?? '').isEmpty ? '' : ' • '}'
+                    '$overlapCount stops share this location'
+              : stop.snippet;
+          return Marker(
+            markerId: MarkerId(stop.id),
+            position: position,
+            icon: markerIcon,
+            anchor: const Offset(0.5, 1),
+            infoWindow: InfoWindow(title: stop.title, snippet: overlapSnippet),
+          );
+        });
       }),
     );
 
@@ -167,6 +198,30 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _fitCamera();
     });
+  }
+
+  // Deterministically offset overlapping markers in a small circular fan so each
+  // pin in a stack of exact-duplicate coordinates is individually visible. The
+  // first marker (index 0) stays on the true coordinate; the rest fan around it.
+  static LatLng _fannedPosition({
+    required LatLng base,
+    required int overlapIndex,
+    required int overlapCount,
+  }) {
+    if (overlapCount < 2 || overlapIndex == 0) {
+      return base;
+    }
+    // ~14 meters at Metro Manila latitudes; large enough to read as separate
+    // pins at preview zoom, small enough to stay over the same block.
+    const radius = 0.00012;
+    // Distribute the remaining markers evenly around the circle.
+    final angle = (2 * math.pi * (overlapIndex - 1)) / (overlapCount - 1);
+    final latCos = math.cos(base.latitude * math.pi / 180).abs();
+    final safeLatCos = latCos < 0.1 ? 0.1 : latCos;
+    return LatLng(
+      base.latitude + radius * math.sin(angle),
+      base.longitude + (radius * math.cos(angle)) / safeLatCos,
+    );
   }
 
   Future<void> _fitCamera() async {
@@ -461,17 +516,24 @@ class _NumberedMarkerFactory {
   static Future<BitmapDescriptor> descriptorFor({
     required int sequence,
     required bool isPickup,
+    int overlapCount = 1,
   }) {
-    final cacheKey = '${isPickup ? 'pickup' : 'delivery'}:$sequence';
+    final cacheKey =
+        '${isPickup ? 'pickup' : 'delivery'}:$sequence:x$overlapCount';
     return _cache.putIfAbsent(
       cacheKey,
-      () => _createDescriptor(sequence: sequence, isPickup: isPickup),
+      () => _createDescriptor(
+        sequence: sequence,
+        isPickup: isPickup,
+        overlapCount: overlapCount,
+      ),
     );
   }
 
   static Future<BitmapDescriptor> _createDescriptor({
     required int sequence,
     required bool isPickup,
+    required int overlapCount,
   }) async {
     try {
       const width = 88.0;
@@ -526,6 +588,43 @@ class _NumberedMarkerFactory {
           circleCenter.dy - textPainter.height / 2,
         ),
       );
+
+      // When several stops share the exact same coordinate, draw a count badge
+      // on the pin so the overlap is obvious instead of looking like one stop.
+      if (overlapCount > 1) {
+        final badgeCenter = Offset(circleCenter.dx + 18, circleCenter.dy - 15);
+        const badgeRadius = 13.0;
+        canvas
+          ..drawCircle(
+            badgeCenter,
+            badgeRadius + 1.5,
+            Paint()..color = Colors.white,
+          )
+          ..drawCircle(
+            badgeCenter,
+            badgeRadius,
+            Paint()..color = const Color(0xFFF59E0B),
+          );
+
+        final badgeText = TextPainter(
+          text: TextSpan(
+            text: '×$overlapCount',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          textDirection: ui.TextDirection.ltr,
+        )..layout();
+        badgeText.paint(
+          canvas,
+          Offset(
+            badgeCenter.dx - badgeText.width / 2,
+            badgeCenter.dy - badgeText.height / 2,
+          ),
+        );
+      }
 
       final picture = recorder.endRecording();
       final image = await picture.toImage(width.toInt(), height.toInt());
