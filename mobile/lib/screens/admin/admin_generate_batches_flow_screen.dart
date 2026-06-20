@@ -2370,20 +2370,18 @@ class _ReviewBatchCard extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          if (batch.pickupCount > 0)
-                            _StopTypeCountPill(
-                              label:
-                                  '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
-                              backgroundColor: AppColors.tealTint,
-                              foregroundColor: AppColors.teal,
-                            ),
-                          if (batch.deliveryCount > 0)
-                            _StopTypeCountPill(
-                              label:
-                                  '${batch.deliveryCount} ${_pluralize(batch.deliveryCount, 'delivery')}',
-                              backgroundColor: AppColors.primaryTint,
-                              foregroundColor: AppColors.primary,
-                            ),
+                          _StopTypeCountPill(
+                            label:
+                                '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
+                            backgroundColor: AppColors.tealTint,
+                            foregroundColor: AppColors.teal,
+                          ),
+                          _StopTypeCountPill(
+                            label:
+                                '${batch.deliveryCount} ${_pluralize(batch.deliveryCount, 'delivery')}',
+                            backgroundColor: AppColors.primaryTint,
+                            foregroundColor: AppColors.primary,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 10),
