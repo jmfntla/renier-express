@@ -919,11 +919,19 @@ export class AppStore {
     );
   }
 
-  markNotificationRead(id: string): NotificationRecord | undefined {
+  markNotificationRead(
+    id: string,
+    recipientId?: string,
+  ): NotificationRecord | undefined {
     const notification = this.notifications.find((item) => item.id === id);
-    if (notification) {
-      notification.isRead = true;
+    // When a recipient is supplied, only the owner may mark it read.
+    if (
+      !notification ||
+      (recipientId !== undefined && notification.recipientId !== recipientId)
+    ) {
+      return undefined;
     }
+    notification.isRead = true;
     return notification;
   }
 

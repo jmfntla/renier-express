@@ -87,11 +87,15 @@ export class SupabaseNotificationRepository extends NotificationRepository {
     return (data ?? []).map(rowToRecord);
   }
 
-  async markRead(id: string): Promise<NotificationRecord | undefined> {
+  async markRead(
+    id: string,
+    recipientId: string,
+  ): Promise<NotificationRecord | undefined> {
     const { data, error } = await this.client
       .from('notifications')
       .update({ is_read: true })
       .eq('id', id)
+      .eq('recipient_id', recipientId)
       .select('*')
       .maybeSingle<NotificationRow>();
 

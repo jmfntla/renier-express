@@ -224,7 +224,11 @@ function Invoke-NodeHelperJson {
 
 function Invoke-ApiReset {
   param([string]$RunId)
-  Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/admin/test/reset?test_run_id=$RunId" | Out-Null
+  $headers = @{}
+  if ($script:TestResetSecret) {
+    $headers['x-test-reset-secret'] = $script:TestResetSecret
+  }
+  Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/admin/test/reset?test_run_id=$RunId" -Headers $headers | Out-Null
 }
 
 function Get-ConnectedAndroidDeviceIds {
@@ -370,8 +374,18 @@ try {
     $previousUseInMemoryStore = $env:USE_IN_MEMORY_STORE
     $previousPort = $env:PORT
     $previousNodePath = $env:NODE_PATH
+    $previousTestResetSecret = $env:TEST_RESET_SECRET
+    $previousDisableRateLimit = $env:DISABLE_RATE_LIMIT
+
+    # Secret the reset endpoint requires (constant-time compared server-side).
+    # Kept in a script-scoped variable so it survives the env restore below and
+    # can be sent as the x-test-reset-secret header by Invoke-ApiReset.
+    $script:TestResetSecret = [guid]::NewGuid().ToString('N')
 
     $env:ENABLE_TEST_RESET = 'true'
+    $env:TEST_RESET_SECRET = $script:TestResetSecret
+    # Deterministic test runs must not be rate limited.
+    $env:DISABLE_RATE_LIMIT = 'true'
     $env:USE_IN_MEMORY_STORE = 'false'
     $env:PORT = "$apiPort"
     $env:NODE_PATH = $backendNodeModules
@@ -389,6 +403,8 @@ try {
     $env:USE_IN_MEMORY_STORE = $previousUseInMemoryStore
     $env:PORT = $previousPort
     $env:NODE_PATH = $previousNodePath
+    $env:TEST_RESET_SECRET = $previousTestResetSecret
+    $env:DISABLE_RATE_LIMIT = $previousDisableRateLimit
   }
   finally {
     Pop-Location
