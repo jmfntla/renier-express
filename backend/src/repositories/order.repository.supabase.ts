@@ -49,6 +49,7 @@ interface OrderRow {
   assigned_hub: HubId | null;
   current_status: OrderStatus;
   failed_attempt_count: number;
+  intraday_expires_at: string | null;
   payment_status: PaymentStatus | null;
   created_at: string;
   updated_at: string;
@@ -84,6 +85,7 @@ function rowToOrder(row: OrderRow): Order {
     assignedHub: row.assigned_hub ?? 'makati',
     currentStatus: row.current_status,
     failedAttemptCount: row.failed_attempt_count,
+    intradayExpiresAt: row.intraday_expires_at ?? undefined,
     paymentStatus: row.payment_status ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -149,6 +151,9 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
   if (patch.failedAttemptCount !== undefined) {
     out.failed_attempt_count = patch.failedAttemptCount;
   }
+  if (patch.intradayExpiresAt !== undefined) {
+    out.intraday_expires_at = patch.intradayExpiresAt;
+  }
   if (patch.paymentStatus !== undefined)
     out.payment_status = patch.paymentStatus;
   if (patch.cancelledAt !== undefined) out.cancelled_at = patch.cancelledAt;
@@ -175,6 +180,7 @@ const OPTIONAL_ORDER_COLUMNS = [
   'cod_amount',
   'delivery_fee_amount',
   'total_collection_amount',
+  'intraday_expires_at',
 ] as const;
 
 function stripMissingOptionalColumn(
@@ -290,6 +296,7 @@ export class SupabaseOrderRepository extends OrderRepository {
       assigned_hub: input.assignedHub,
       current_status: input.currentStatus,
       failed_attempt_count: input.failedAttemptCount,
+      intraday_expires_at: input.intradayExpiresAt ?? null,
       payment_status: input.paymentStatus ?? null,
       test_run_id: input.testRunId ?? getCurrentTestRunId() ?? null,
       cancelled_at: input.cancelledAt ?? null,

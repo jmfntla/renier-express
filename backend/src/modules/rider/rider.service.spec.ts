@@ -4,6 +4,7 @@ import {
   inMemoryBatchRepositoryProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryProfileRepositoryProvider,
+  inMemoryRatingRepositoryProvider,
   inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
@@ -21,6 +22,7 @@ describe('RiderService', () => {
         inMemoryBatchRepositoryProvider,
         inMemoryOrderRepositoryProvider,
         inMemoryProfileRepositoryProvider,
+        inMemoryRatingRepositoryProvider,
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         SettingsService,

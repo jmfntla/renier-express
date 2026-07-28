@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/design_tokens.dart';
 import '../providers/session_provider.dart';
+import '../utils/error_messages.dart';
 
 Future<void> showChangePasswordDialog(BuildContext context) async {
   await showDialog<void>(
@@ -85,7 +86,7 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _serverError = '$e'.replaceFirst('Exception: ', '');
+        _serverError = describeError(ref, e);
         _loading = false;
       });
     }
@@ -207,7 +208,7 @@ class _ChangePasswordDialogState
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _serverError = '$e'.replaceFirst('Exception: ', '');
+        _serverError = describeError(ref, e);
         _loading = false;
       });
     }
@@ -353,7 +354,7 @@ class _ChangeEmailDialogState extends ConsumerState<_ChangeEmailDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _serverError = '$e'.replaceFirst('Exception: ', '');
+        _serverError = describeError(ref, e);
         _loading = false;
       });
     }

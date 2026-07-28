@@ -5,6 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { haversineKm } from '../../common/utils/haversine';
+import {
+  philippineDayOfWeek,
+  philippineHourOfDay,
+} from '../../common/utils/philippine-time';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
@@ -240,8 +244,8 @@ export class PodService {
       bookingDate: order.preferredDeliveryDate,
       bookingCountForDate: 1,
       distanceKm: Math.round(distanceKm * 100) / 100,
-      dayOfWeek: ofdDate.getDay(),
-      hourOfDay: ofdDate.getHours(),
+      dayOfWeek: philippineDayOfWeek(ofdDate),
+      hourOfDay: philippineHourOfDay(ofdDate),
       areaCluster: batch?.clusterLabel,
       batchSize: allStops.length || undefined,
       stopSequencePosition: stop?.routeSequenceIndex,

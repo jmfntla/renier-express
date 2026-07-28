@@ -44,6 +44,31 @@ class RuntimeEnv {
     _dotenvValue('TEST_RUN_ID'),
   );
 
+  /// When `true`, the app unlocks a "Developer error details" toggle that lets
+  /// technical error text be shown instead of the friendly user-facing message.
+  /// Off for regular builds so end users never see raw errors.
+  static bool get developerModeAvailable => _isTruthy(
+    _coalesce(
+      const String.fromEnvironment('DEVELOPER_MODE'),
+      _dotenvValue('DEVELOPER_MODE'),
+    ),
+  );
+
+  static bool _isTruthy(String? value) {
+    if (value == null) {
+      return false;
+    }
+    switch (value.trim().toLowerCase()) {
+      case 'true':
+      case '1':
+      case 'yes':
+      case 'on':
+        return true;
+      default:
+        return false;
+    }
+  }
+
   static String? _dotenvValue(String key) {
     try {
       final value = dotenv.env[key]?.trim();

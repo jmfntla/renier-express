@@ -10,6 +10,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
@@ -141,7 +142,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
         return;
       }
       setState(() {
-        _trackingError = error.toString().replaceFirst('Exception: ', '');
+        _trackingError = describeError(ref, error);
         _isTrackingLoading = false;
       });
     } finally {
@@ -202,7 +203,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -257,13 +258,45 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
       if (mounted) {
         setState(() => _isRescheduling = false);
       }
+    }
+  }
+
+  Future<void> _submitRating(
+    BookingDetail detail,
+    int stars,
+    String? comment,
+  ) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .rateBooking(token, detail.id, stars: stars, comment: comment);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Thanks for rating your delivery!')),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(describeError(ref, error)),
+        ),
+      );
     }
   }
 
@@ -337,7 +370,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                             ? EmptyStateCard(
                                 icon: Icons.error_outline_rounded,
                                 title: 'Unable to load booking',
-                                message: '${snapshot.error}',
+                                message: describeError(ref, snapshot.error),
                               )
                             : detail == null
                             ? const EmptyStateCard(
@@ -469,6 +502,26 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                             detail.pod!.capturedAt,
                                           ),
                                         ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (detail.rating != null) ...[
+                                    const SizedBox(height: 16),
+                                    _FullWidthCard(
+                                      child: _SubmittedRatingCard(
+                                        rating: detail.rating!,
+                                      ),
+                                    ),
+                                  ] else if (detail.canRate) ...[
+                                    const SizedBox(height: 16),
+                                    _FullWidthCard(
+                                      child: _RateDeliveryCard(
+                                        onSubmit: (stars, comment) =>
+                                            _submitRating(
+                                              detail,
+                                              stars,
+                                              comment,
+                                            ),
                                       ),
                                     ),
                                   ],
@@ -1049,6 +1102,44 @@ class _PodSection extends StatelessWidget {
       children: [
         const SectionHeader(title: 'Proof of Delivery'),
         const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.tealTint,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.verified_rounded,
+                color: AppColors.teal,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Delivered successfully',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: AppColors.teal,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      capturedAt,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.teal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1070,7 +1161,6 @@ class _PodSection extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _InfoLine(label: 'Captured at', value: capturedAt),
                   _InfoLine(
                     label: 'Payment status',
                     value: formatStatusLabel(pod.paymentStatus),
@@ -1088,6 +1178,244 @@ class _PodSection extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        if (pod.hasLocation) ...[
+          const SizedBox(height: 14),
+          Text(
+            'Delivery location',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          _PodLocationPreview(
+            latitude: pod.latitude!,
+            longitude: pod.longitude!,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PodLocationPreview extends StatefulWidget {
+  const _PodLocationPreview({required this.latitude, required this.longitude});
+
+  final double latitude;
+  final double longitude;
+
+  @override
+  State<_PodLocationPreview> createState() => _PodLocationPreviewState();
+}
+
+class _PodLocationPreviewState extends State<_PodLocationPreview> {
+  GoogleMapController? _controller;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = LatLng(widget.latitude, widget.longitude);
+    final coordinates =
+        '${widget.latitude.toStringAsFixed(5)}, ${widget.longitude.toStringAsFixed(5)}';
+    final marker = Marker(
+      markerId: const MarkerId('pod'),
+      position: target,
+      infoWindow: const InfoWindow(title: 'Delivered here'),
+      icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (MapsConfig.isConfigured)
+          ClipRRect(
+            borderRadius: const BorderRadius.all(AppRadii.md),
+            child: SizedBox(
+              height: 150,
+              child: Stack(
+                children: [
+                  GoogleMap(
+                    initialCameraPosition: CameraPosition(
+                      target: target,
+                      zoom: 15.5,
+                    ),
+                    markers: {marker},
+                    myLocationButtonEnabled: false,
+                    zoomControlsEnabled: false,
+                    mapToolbarEnabled: false,
+                    liteModeEnabled: true,
+                    onMapCreated: (c) => _controller = c,
+                  ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: MapControlButton(
+                      icon: Icons.open_in_new_rounded,
+                      onTap: () => launchMapsLocation(
+                        widget.latitude,
+                        widget.longitude,
+                      ),
+                      tooltip: 'Open in Maps',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (MapsConfig.isConfigured) const SizedBox(height: 8),
+        Row(
+          children: [
+            const Icon(
+              Icons.place_outlined,
+              size: 16,
+              color: AppColors.textTertiary,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                coordinates,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () =>
+                  launchMapsLocation(widget.latitude, widget.longitude),
+              icon: const Icon(Icons.directions_outlined, size: 16),
+              label: const Text('Open in Maps'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SubmittedRatingCard extends StatelessWidget {
+  const _SubmittedRatingCard({required this.rating});
+
+  final BookingRating rating;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader(title: 'Your Rating'),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (var i = 1; i <= 5; i++)
+              Icon(
+                i <= rating.stars
+                    ? Icons.star_rounded
+                    : Icons.star_outline_rounded,
+                color: AppColors.amber,
+                size: 28,
+              ),
+          ],
+        ),
+        if ((rating.comment ?? '').trim().isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            rating.comment!,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _RateDeliveryCard extends StatefulWidget {
+  const _RateDeliveryCard({required this.onSubmit});
+
+  final Future<void> Function(int stars, String? comment) onSubmit;
+
+  @override
+  State<_RateDeliveryCard> createState() => _RateDeliveryCardState();
+}
+
+class _RateDeliveryCardState extends State<_RateDeliveryCard> {
+  int _stars = 0;
+  final TextEditingController _commentController = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_stars == 0 || _isSubmitting) {
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    try {
+      await widget.onSubmit(_stars, _commentController.text);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader(title: 'Rate your delivery'),
+        const SizedBox(height: 6),
+        Text(
+          'How was your experience with this delivery?',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (var i = 1; i <= 5; i++)
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 44,
+                  minHeight: 44,
+                ),
+                onPressed: _isSubmitting
+                    ? null
+                    : () => setState(() => _stars = i),
+                icon: Icon(
+                  i <= _stars
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  color: AppColors.amber,
+                  size: 34,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _commentController,
+          enabled: !_isSubmitting,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: 500,
+          decoration: const InputDecoration(
+            hintText: 'Add a comment (optional)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: (_stars == 0 || _isSubmitting) ? null : _submit,
+            child: Text(_isSubmitting ? 'Submitting...' : 'Submit Rating'),
+          ),
         ),
       ],
     );

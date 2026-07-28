@@ -9,7 +9,9 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/offline_banner.dart';
 import '../../widgets/route_preview_map.dart';
 
 class RiderRouteScreen extends ConsumerStatefulWidget {
@@ -103,7 +105,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -148,6 +150,9 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
           final screenTitle = batchLabels.length == 1
               ? batchLabels.first
               : 'Today\'s Route';
+          final offlineSyncedAt = ref
+              .read(backendRepositoryProvider)
+              .offlineDataTimestamp('rider.route.today');
           return Column(
             children: [
               CenteredTitleBar(
@@ -163,6 +168,8 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
+              if (offlineSyncedAt != null)
+                OfflineDataBanner(syncedAt: offlineSyncedAt),
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: _refresh,
@@ -178,7 +185,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
                           ? EmptyStateCard(
                               icon: Icons.error_outline_rounded,
                               title: 'Unable to load route',
-                              message: '${snapshot.error}',
+                              message: describeError(ref, snapshot.error),
                             )
                           : allStops.isEmpty
                           ? const EmptyStateCard(

@@ -14,6 +14,7 @@ import '../../config/runtime_env.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -462,7 +463,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   }
 
   String _describeError(Object error) {
-    return error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    return describeError(ref, error);
   }
 
   @override
@@ -504,7 +505,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                       child: EmptyStateCard(
                         icon: Icons.error_outline_rounded,
                         title: 'Unable to load delivery',
-                        message: '${snapshot.error}',
+                        message: describeError(ref, snapshot.error),
                       ),
                     )
                         else if (detail != null)

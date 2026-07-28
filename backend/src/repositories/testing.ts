@@ -21,6 +21,10 @@ import { ProofOfPickupRepository } from './proof-of-pickup.repository';
 import { InMemoryProofOfPickupRepository } from './proof-of-pickup.repository.memory';
 import { AiTrainingDataRepository } from './ai-training-data.repository';
 import { InMemoryAiTrainingDataRepository } from './ai-training-data.repository.memory';
+import { RatingRepository } from './rating.repository';
+import { InMemoryRatingRepository } from './rating.repository.memory';
+import { RiderLocationRepository } from './rider-location.repository';
+import { InMemoryRiderLocationRepository } from './rider-location.repository.memory';
 
 export const inMemoryAddressRepositoryProvider: Provider = {
   provide: AddressRepository,
@@ -75,4 +79,14 @@ export const inMemoryProofOfPickupRepositoryProvider: Provider = {
 export const inMemoryAiTrainingDataRepositoryProvider: Provider = {
   provide: AiTrainingDataRepository,
   useClass: InMemoryAiTrainingDataRepository,
+};
+
+export const inMemoryRatingRepositoryProvider: Provider = {
+  provide: RatingRepository,
+  useClass: InMemoryRatingRepository,
+};
+
+export const inMemoryRiderLocationRepositoryProvider: Provider = {
+  provide: RiderLocationRepository,
+  useClass: InMemoryRiderLocationRepository,
 };

@@ -16,6 +16,7 @@ import {
   Profile,
   ProofOfDelivery,
   ProofOfPickup,
+  Rating,
   RiderLocation,
   RiderProfile,
   Session,
@@ -76,6 +77,7 @@ export class AppStore {
   private batches: Batch[] = [];
   private proofOfDelivery: ProofOfDelivery[] = [];
   private proofOfPickup: ProofOfPickup[] = [];
+  private ratings: Rating[] = [];
   private notifications: NotificationRecord[] = [];
   private notificationPreferences = new Map<string, NotificationPreferences>();
   private aiTrainingData: AiTrainingData[] = [];
@@ -983,6 +985,20 @@ export class AppStore {
     return this.proofOfPickup.find((pop) => pop.orderId === orderId);
   }
 
+  createRating(input: Omit<Rating, 'id' | 'createdAt'>): Rating {
+    const rating = { id: randomUUID(), createdAt: nowIso(), ...input };
+    this.ratings.push(rating);
+    return rating;
+  }
+
+  getRatingForOrder(orderId: string): Rating | undefined {
+    return this.ratings.find((rating) => rating.orderId === orderId);
+  }
+
+  listRatingsForRider(riderId: string): Rating[] {
+    return this.ratings.filter((rating) => rating.riderId === riderId);
+  }
+
   addAiTrainingData(
     input: Omit<AiTrainingData, 'id' | 'createdAt'>,
   ): AiTrainingData {
@@ -1056,6 +1072,24 @@ export class AppStore {
     return this.riderLocations.filter((loc) => loc.riderId === riderId);
   }
 
+  /** Drops old GPS rows but always keeps each rider's most recent fix. */
+  pruneRiderLocations(cutoffIso: string): number {
+    const latestIds = new Set<string>();
+    const riderIds = new Set(this.riderLocations.map((loc) => loc.riderId));
+    for (const riderId of riderIds) {
+      const latest = this.getLatestRiderLocation(riderId);
+      if (latest) {
+        latestIds.add(latest.id);
+      }
+    }
+    const before = this.riderLocations.length;
+    this.riderLocations = this.riderLocations.filter(
+      (location) =>
+        location.recordedAt >= cutoffIso || latestIds.has(location.id),
+    );
+    return before - this.riderLocations.length;
+  }
+
   upsertDeviceToken(
     input: Omit<DeviceToken, 'id' | 'createdAt' | 'updatedAt'>,
   ): DeviceToken {
@@ -1101,6 +1135,7 @@ export class AppStore {
       aiTrainingData: countMatching(this.aiTrainingData),
       proofOfDelivery: countMatching(this.proofOfDelivery),
       proofOfPickup: countMatching(this.proofOfPickup),
+      ratings: countMatching(this.ratings),
       orderStatusHistory: countMatching(this.orderStatusHistory),
       notifications: countMatching(this.notifications),
       riderLocations: countMatching(this.riderLocations),
@@ -1118,6 +1153,7 @@ export class AppStore {
       (entry) => !matches(entry),
     );
     this.proofOfPickup = this.proofOfPickup.filter((entry) => !matches(entry));
+    this.ratings = this.ratings.filter((entry) => !matches(entry));
     this.orderStatusHistory = this.orderStatusHistory.filter(
       (entry) => !matches(entry),
     );

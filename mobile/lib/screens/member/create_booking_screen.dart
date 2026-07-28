@@ -12,6 +12,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/places_service.dart';
 import '../../utils/coverage_zone.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import 'address_picker_screen.dart';
@@ -26,6 +27,9 @@ class CreateBookingScreen extends ConsumerStatefulWidget {
 
 class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   double _flatDeliveryFeePhp = 100;
+  String _cutoffTime = '20:00';
+  bool _isPastCutoff = false;
+  DateTime? _serverEarliestPickupDate;
 
   final _formKey = GlobalKey<FormState>();
   final _pickupAddressController = TextEditingController();
@@ -64,10 +68,17 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
 
   DateTime get _earliestPickupDate {
     final today = philippineToday();
-    if (_isIntradayUnavailable) {
-      return addPhilippineDays(today, 1);
+    if (_isTestMode && !_isIntradayUnavailable) {
+      return today;
     }
-    return _isTestMode ? today : addPhilippineDays(today, 1);
+    // The backend computes the cutoff-aware earliest bookable pickup date
+    // (tomorrow before the daily cutoff, the day after once it has passed).
+    final fallback = addPhilippineDays(today, 1);
+    final server = _serverEarliestPickupDate;
+    if (server != null && server.isAfter(fallback)) {
+      return server;
+    }
+    return fallback;
   }
 
   @override
@@ -91,10 +102,50 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
           .read(backendRepositoryProvider)
           .businessSettings(token);
       if (mounted) {
-        setState(() => _flatDeliveryFeePhp = settings.deliveryFeePhp);
+        setState(() {
+          _flatDeliveryFeePhp = settings.deliveryFeePhp;
+          _cutoffTime = settings.cutoffTime;
+          _isPastCutoff = settings.isPastCutoff;
+          _serverEarliestPickupDate = _parseDateKey(
+            settings.earliestBookablePickupDate,
+          );
+          _applyEarliestPickupDate();
+        });
       }
     } catch (_) {
       // Fall back to the default fee if settings cannot be loaded.
+    }
+  }
+
+  static DateTime? _parseDateKey(String? dateKey) {
+    if (dateKey == null || dateKey.length < 10) {
+      return null;
+    }
+    final parts = dateKey.substring(0, 10).split('-');
+    if (parts.length != 3) {
+      return null;
+    }
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final day = int.tryParse(parts[2]);
+    if (year == null || month == null || day == null) {
+      return null;
+    }
+    return DateTime(year, month, day);
+  }
+
+  /// Bumps the selected dates forward when the cutoff pushed the earliest
+  /// bookable pickup date past the current selection.
+  void _applyEarliestPickupDate() {
+    if (_isIntraday) {
+      return;
+    }
+    final earliest = _earliestPickupDate;
+    if (_pickupDate.isBefore(earliest)) {
+      _pickupDate = earliest;
+    }
+    if (_deliveryDate.isBefore(_pickupDate)) {
+      _deliveryDate = addPhilippineDays(_pickupDate, 1);
     }
   }
 
@@ -656,7 +707,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       if (!mounted) {
         return;
       }
-      final message = error.toString().replaceFirst('Exception: ', '');
+      final message = describeError(ref, error);
       if (_isIntraday &&
           message.contains('No nearby rider is available for same-day pickup')) {
         final tomorrow = addPhilippineDays(philippineToday(), 1);
@@ -1111,6 +1162,25 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             ),
                           ],
                         ),
+                        if (_isPastCutoff && !_isIntraday) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.schedule,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.tertiary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Past the $_cutoffTime daily cutoff — next-day slots are closed. Earliest pickup: ${formatPhilippineCalendarDate(_earliestPickupDate, 'MMM d, yyyy')}.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 24),
                         TestKeys.semantics(
                           TestKeys.bookingSubmit,

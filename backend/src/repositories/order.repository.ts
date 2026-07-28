@@ -19,8 +19,10 @@ export type UpdateOrderInput = Partial<
     | 'totalCollectionAmount'
     | 'recipientId'
     | 'timeWindowPreference'
+    | 'intradayExpiresAt'
   >
 > & {
+  intradayExpiresAt?: string | null;
   cancelledAt?: string | null;
   cancelledBy?: string | null;
   cancellationReason?: string | null;

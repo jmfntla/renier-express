@@ -7,6 +7,7 @@ import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/route_preview_map.dart';
@@ -126,7 +127,7 @@ class _AdminGenerateBatchesFlowScreenState
         return;
       }
       setState(() {
-        _previewError = error.toString().replaceFirst('Exception: ', '');
+        _previewError = describeError(ref, error);
         _isPreviewLoading = false;
       });
     }
@@ -254,8 +255,8 @@ class _AdminGenerateBatchesFlowScreenState
         return;
       }
       final failureMessage = discarded
-          ? error.toString().replaceFirst('Exception: ', '')
-          : '${error.toString().replaceFirst('Exception: ', '')}\n\nDraft cleanup also failed. Re-open Generate Batches and try again before continuing.';
+          ? describeError(ref, error)
+          : '${describeError(ref, error)}\n\nDraft cleanup also failed. Re-open Generate Batches and try again before continuing.';
       final retry = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -432,7 +433,7 @@ class _AdminGenerateBatchesFlowScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Could not load batch preview: ${error.toString().replaceFirst('Exception: ', '')}',
+              'Could not load batch preview: ${describeError(ref, error)}',
             ),
           ),
         );
@@ -765,7 +766,7 @@ class _AdminGenerateBatchesFlowScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     }
@@ -829,7 +830,7 @@ class _AdminGenerateBatchesFlowScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -912,7 +913,7 @@ class _AdminGenerateBatchesFlowScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -968,7 +969,7 @@ class _AdminGenerateBatchesFlowScreenState
       if (showErrors && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
+            content: Text(describeError(ref, error)),
           ),
         );
       }
@@ -3563,7 +3564,7 @@ class _ManageUnassignedStopsSheetState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Could not assign stop: ${error.toString().replaceFirst('Exception: ', '')}',
+              'Could not assign stop: ${describeError(ref, error)}',
             ),
           ),
         );

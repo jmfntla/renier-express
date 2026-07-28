@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
 
 final _fullNameRegex = RegExp(r"^[A-Za-z]+(?:[ '-][A-Za-z]+)*$");
@@ -173,7 +174,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         context.go('/member');
       }
     } catch (error) {
-      setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      setState(() => _error = describeError(ref, error));
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);

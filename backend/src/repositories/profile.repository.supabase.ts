@@ -23,6 +23,7 @@ interface ProfileRow {
   email: string;
   registration_status: RegistrationStatus;
   dcph_id_photo_path?: string | null;
+  avatar_path?: string | null;
   rejection_reason: string | null;
   invite_link_id: string | null;
   is_active: boolean;
@@ -58,6 +59,7 @@ function rowToProfile(row: ProfileRow): Profile {
     password: '',
     registrationStatus: row.registration_status,
     dcphIdPhotoPath: row.dcph_id_photo_path ?? undefined,
+    avatarPath: row.avatar_path ?? undefined,
     rejectionReason: row.rejection_reason ?? undefined,
     inviteLinkId: row.invite_link_id ?? undefined,
     isActive: row.is_active,
@@ -77,6 +79,8 @@ function patchToRow(patch: UpdateProfileInput): Record<string, unknown> {
     out.registration_status = patch.registrationStatus;
   if (patch.dcphIdPhotoPath !== undefined)
     out.dcph_id_photo_path = patch.dcphIdPhotoPath ?? null;
+  if (patch.avatarPath !== undefined)
+    out.avatar_path = patch.avatarPath ?? null;
   if (patch.rejectionReason !== undefined)
     out.rejection_reason = patch.rejectionReason ?? null;
   if (patch.inviteLinkId !== undefined)

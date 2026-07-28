@@ -52,6 +52,10 @@ export class InMemoryOrderRepository extends OrderRepository {
         patch.timeWindowPreference === null
           ? undefined
           : (patch.timeWindowPreference ?? order.timeWindowPreference),
+      intradayExpiresAt:
+        patch.intradayExpiresAt === null
+          ? undefined
+          : (patch.intradayExpiresAt ?? order.intradayExpiresAt),
       itemPhotoPath:
         patch.itemPhotoPath === null
           ? undefined

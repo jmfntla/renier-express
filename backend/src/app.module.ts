@@ -17,6 +17,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { GpsModule } from './modules/gps/gps.module';
 import { RiderModule } from './modules/rider/rider.module';
+import { RatingModule } from './modules/rating/rating.module';
 import { AccountModule } from './modules/account/account.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { TestSupportModule } from './modules/test-support/test-support.module';
@@ -46,6 +47,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     UploadModule,
     GpsModule,
     RiderModule,
+    RatingModule,
     AccountModule,
     TestSupportModule,
   ],

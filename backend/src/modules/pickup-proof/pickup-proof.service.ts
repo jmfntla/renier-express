@@ -38,8 +38,11 @@ export class PickupProofService {
       throw new BadRequestException('Pickup proof photo is required');
     }
 
+    // Proof of pickup is captured while the order is "out for pickup".
+    // If proof already exists and the order has moved past that step, the
+    // submission is a duplicate/retry that has already taken effect.
     const existingProof = await this.pickupProofs.getForOrder(orderId);
-    if (existingProof && order.currentStatus !== 'assigned') {
+    if (existingProof && order.currentStatus !== 'out_for_pickup') {
       return { proof: existingProof, order };
     }
     const proof =

@@ -263,6 +263,8 @@ class PodSummary {
     this.amountCollected,
     this.photoUrl,
     this.signatureUrl,
+    this.latitude,
+    this.longitude,
   });
 
   factory PodSummary.fromJson(Map<String, dynamic> json) {
@@ -276,6 +278,8 @@ class PodSummary {
       amountCollected: (json['amountCollected'] as num?)?.toDouble(),
       photoUrl: json['photoUrl'] as String?,
       signatureUrl: json['signatureUrl'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 
@@ -288,6 +292,13 @@ class PodSummary {
   final double? amountCollected;
   final String? photoUrl;
   final String? signatureUrl;
+  final double? latitude;
+  final double? longitude;
+
+  bool get hasLocation =>
+      latitude != null &&
+      longitude != null &&
+      (latitude!.abs() > 0.0001 || longitude!.abs() > 0.0001);
 }
 
 class PickupProofSummary {
@@ -314,6 +325,55 @@ class PickupProofSummary {
   final String capturedAt;
   final String? remarks;
   final String? photoUrl;
+}
+
+class AccountProfile {
+  const AccountProfile({
+    required this.id,
+    required this.fullName,
+    required this.email,
+    required this.contactNumber,
+    this.avatarUrl,
+    this.avatarPath,
+  });
+
+  factory AccountProfile.fromJson(Map<String, dynamic> json) {
+    return AccountProfile(
+      id: json['id'] as String? ?? '',
+      fullName: json['fullName'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      contactNumber: json['contactNumber'] as String? ?? '',
+      avatarUrl: json['avatarUrl'] as String?,
+      avatarPath: json['avatarPath'] as String?,
+    );
+  }
+
+  final String id;
+  final String fullName;
+  final String email;
+  final String contactNumber;
+  final String? avatarUrl;
+  final String? avatarPath;
+}
+
+class BookingRating {
+  const BookingRating({
+    required this.stars,
+    this.comment,
+    this.createdAt,
+  });
+
+  factory BookingRating.fromJson(Map<String, dynamic> json) {
+    return BookingRating(
+      stars: (json['stars'] as num?)?.toInt() ?? 0,
+      comment: json['comment'] as String?,
+      createdAt: json['createdAt'] as String?,
+    );
+  }
+
+  final int stars;
+  final String? comment;
+  final String? createdAt;
 }
 
 class BookingDetail {
@@ -350,6 +410,8 @@ class BookingDetail {
     this.pickupContactNumber,
     this.deliveryContactName,
     this.deliveryContactNumber,
+    this.rating,
+    this.canRate = false,
   });
 
   factory BookingDetail.fromJson(Map<String, dynamic> json) {
@@ -408,6 +470,10 @@ class BookingDetail {
       assignedRiderId: json['assignedRiderId'] as String?,
       orderedByName: json['orderedByName'] as String?,
       orderedByContact: json['orderedByContact'] as String?,
+      rating: json['rating'] is Map<String, dynamic>
+          ? BookingRating.fromJson(json['rating'] as Map<String, dynamic>)
+          : null,
+      canRate: json['canRate'] as bool? ?? false,
     );
   }
 
@@ -443,6 +509,8 @@ class BookingDetail {
   final String? pickupContactNumber;
   final String? deliveryContactName;
   final String? deliveryContactNumber;
+  final BookingRating? rating;
+  final bool canRate;
 }
 
 class RiderLocationSnapshot {
@@ -1022,6 +1090,8 @@ class RiderProfileSummary {
     required this.coverageZone,
     required this.isAvailable,
     this.vehiclePlate,
+    this.ratingAverage = 0,
+    this.ratingCount = 0,
   });
 
   factory RiderProfileSummary.fromJson(Map<String, dynamic> json) {
@@ -1033,6 +1103,8 @@ class RiderProfileSummary {
           .toList(),
       isAvailable: json['isAvailable'] as bool? ?? true,
       vehiclePlate: json['vehiclePlate'] as String?,
+      ratingAverage: (json['ratingAverage'] as num?)?.toDouble() ?? 0,
+      ratingCount: (json['ratingCount'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -1041,6 +1113,8 @@ class RiderProfileSummary {
   final List<String> coverageZone;
   final bool isAvailable;
   final String? vehiclePlate;
+  final double ratingAverage;
+  final int ratingCount;
 }
 
 class RiderEarningsSummary {
@@ -1688,6 +1762,8 @@ class BusinessSettings {
     required this.riderCommissionPhp,
     required this.cutoffTime,
     required this.dailyCapacity,
+    this.isPastCutoff = false,
+    this.earliestBookablePickupDate,
   });
 
   factory BusinessSettings.fromJson(Map<String, dynamic> json) {
@@ -1696,6 +1772,9 @@ class BusinessSettings {
       riderCommissionPhp: (json['riderCommissionPhp'] as num).toDouble(),
       cutoffTime: json['cutoffTime'] as String,
       dailyCapacity: (json['dailyCapacity'] as num).toInt(),
+      isPastCutoff: json['isPastCutoff'] as bool? ?? false,
+      earliestBookablePickupDate:
+          json['earliestBookablePickupDate'] as String?,
     );
   }
 
@@ -1703,6 +1782,10 @@ class BusinessSettings {
   final double riderCommissionPhp;
   final String cutoffTime;
   final int dailyCapacity;
+  final bool isPastCutoff;
+
+  /// Earliest pickup date bookable right now (cutoff-aware, `YYYY-MM-DD`).
+  final String? earliestBookablePickupDate;
 }
 
 class NotificationChannelPrefs {

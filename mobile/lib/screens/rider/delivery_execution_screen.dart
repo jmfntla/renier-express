@@ -8,6 +8,7 @@ import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
@@ -168,7 +169,7 @@ class _DeliveryExecutionScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -254,7 +255,7 @@ class _DeliveryExecutionScreenState
                             ? EmptyStateCard(
                                 icon: Icons.error_outline_rounded,
                                 title: 'Unable to load stop',
-                                message: '${snapshot.error}',
+                                message: describeError(ref, snapshot.error),
                               )
                             : detail == null
                             ? const EmptyStateCard(

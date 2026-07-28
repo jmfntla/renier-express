@@ -1,23 +1,45 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { execFileSync } from 'child_process';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { writeFileSync, unlinkSync } from 'fs';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
+import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
+import { haversineKm } from '../../common/utils/haversine';
 import {
   philippineDayOfWeek,
   philippineHourOfDay,
 } from '../../common/utils/philippine-time';
+import { ImportTrainingRowDto } from './dto/import-training-data.dto';
+
+export interface ForecastDay {
+  date: string;
+  predicted_bookings: number;
+  lower: number;
+  upper: number;
+}
+
+interface StoredForecast {
+  generatedAt: string;
+  days: ForecastDay[];
+}
+
+const FORECAST_CONFIG_KEY = 'ai_demand_forecast';
+const FORECAST_STALE_MS = 12 * 60 * 60 * 1000;
 
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
+  private forecastRefreshInFlight?: Promise<void>;
 
   constructor(
     private readonly store: AppStore,
     private readonly orders: OrderRepository,
+    private readonly stops: StopRepository,
+    private readonly batches: BatchRepository,
     private readonly trainingData: AiTrainingDataRepository,
   ) {}
 
@@ -33,24 +55,180 @@ export class AiService {
     });
   }
 
-  async getCapacity(date: string) {
-    const dailyLimit = this.store.getSystemConfig<number>(
+  private isProphetEnabled(): boolean {
+    return this.store.getSystemConfig<boolean>('ai_prophet_enabled', false);
+  }
+
+  private getStoredForecast(): StoredForecast | undefined {
+    const stored = this.store.getSystemConfig<StoredForecast | undefined>(
+      FORECAST_CONFIG_KEY,
+      undefined,
+    );
+    if (!stored || !Array.isArray(stored.days)) {
+      return undefined;
+    }
+    return stored;
+  }
+
+  private persistForecast(days: ForecastDay[]): StoredForecast {
+    const stored: StoredForecast = {
+      generatedAt: new Date().toISOString(),
+      days,
+    };
+    this.store.setSystemConfig(FORECAST_CONFIG_KEY, stored);
+    return stored;
+  }
+
+  /**
+   * Regenerates the persisted 14-day demand forecast from the trained
+   * Prophet model when it is missing or stale. Failures are swallowed so
+   * capacity lookups always fall back to the static limit.
+   */
+  private refreshForecastIfStale(): Promise<void> {
+    if (!this.isProphetEnabled()) {
+      return Promise.resolve();
+    }
+    const stored = this.getStoredForecast();
+    if (
+      stored &&
+      Date.now() - new Date(stored.generatedAt).getTime() < FORECAST_STALE_MS
+    ) {
+      return Promise.resolve();
+    }
+    if (this.forecastRefreshInFlight) {
+      return this.forecastRefreshInFlight;
+    }
+
+    this.forecastRefreshInFlight = Promise.resolve()
+      .then(() => {
+        const raw = this.runPython('forecast.py', ['--mode', 'predict']);
+        const result = JSON.parse(raw) as {
+          success: boolean;
+          forecast?: ForecastDay[];
+        };
+        if (result.success && result.forecast) {
+          this.persistForecast(result.forecast);
+        }
+      })
+      .catch((error) => {
+        this.logger.warn(`Prophet forecast refresh failed: ${error}`);
+      })
+      .finally(() => {
+        this.forecastRefreshInFlight = undefined;
+      });
+    return this.forecastRefreshInFlight;
+  }
+
+  /**
+   * Cutoff for a delivery date: the static admin limit in Phase 1; once the
+   * Prophet model is active, a forecast-derived threshold (projected upper
+   * demand plus a safety buffer, never above the static fleet limit).
+   */
+  async getEffectiveDailyCapacity(date: string): Promise<{
+    limit: number;
+    source: 'rule_based' | 'prophet';
+    forecastedDemand?: number;
+  }> {
+    const staticLimit = this.store.getSystemConfig<number>(
       'daily_capacity_limit',
       150,
     );
+
+    if (!this.isProphetEnabled()) {
+      return { limit: staticLimit, source: 'rule_based' };
+    }
+
+    try {
+      await this.refreshForecastIfStale();
+      const day = this.getStoredForecast()?.days.find(
+        (entry) => entry.date === date,
+      );
+      if (!day) {
+        return { limit: staticLimit, source: 'rule_based' };
+      }
+
+      const bufferPct = this.store.getSystemConfig<number>(
+        'ai_capacity_buffer_pct',
+        1.2,
+      );
+      const minLimit = this.store.getSystemConfig<number>(
+        'ai_capacity_min_limit',
+        5,
+      );
+      const forecastLimit = Math.ceil(day.upper * bufferPct);
+      const limit = Math.min(
+        staticLimit,
+        Math.max(minLimit, forecastLimit),
+      );
+      return {
+        limit,
+        source: 'prophet',
+        forecastedDemand: day.predicted_bookings,
+      };
+    } catch (error) {
+      this.logger.warn(`Forecast capacity lookup failed: ${error}`);
+      return { limit: staticLimit, source: 'rule_based' };
+    }
+  }
+
+  async getCapacity(date: string) {
+    const capacity = await this.getEffectiveDailyCapacity(date);
     const used = await this.orders.countForDeliveryDate(date);
     return {
       date,
-      remainingCapacity: Math.max(dailyLimit - used, 0),
-      totalCapacity: dailyLimit,
+      remainingCapacity: Math.max(capacity.limit - used, 0),
+      totalCapacity: capacity.limit,
       usedCapacity: used,
-      source: 'rule_based',
+      source: capacity.source,
+      forecastedDemand: capacity.forecastedDemand,
     };
   }
 
   updateDailyCapacity(limit: number) {
     this.store.setSystemConfig('daily_capacity_limit', limit);
     return { daily_capacity_limit: limit };
+  }
+
+  /**
+   * Builds the XGBoost feature vector for an order from live route data,
+   * mirroring the semantics of the training rows written at POD time
+   * (pod.service): straight-line pickup→dropoff distance, the batch's
+   * DBSCAN cluster label, the batch stop count, and the optimized route
+   * position of the delivery stop.
+   */
+  private async extractEtaFeatures(order: {
+    id: string;
+    pickupLatitude: number;
+    pickupLongitude: number;
+    dropoffLatitude: number;
+    dropoffLongitude: number;
+  }) {
+    const orderStops = await this.stops.listForOrder(order.id);
+    const deliveryStop = orderStops.find((stop) => stop.type === 'delivery');
+    const batch = deliveryStop?.batchId
+      ? await this.batches.getById(deliveryStop.batchId)
+      : undefined;
+    const batchStops = deliveryStop?.batchId
+      ? (await this.stops.list()).filter(
+          (stop) => stop.batchId === deliveryStop.batchId,
+        )
+      : [];
+
+    const distanceKm = haversineKm(
+      order.pickupLatitude,
+      order.pickupLongitude,
+      order.dropoffLatitude,
+      order.dropoffLongitude,
+    );
+
+    return {
+      distanceKm: Math.round(distanceKm * 100) / 100,
+      dayOfWeek: philippineDayOfWeek(),
+      hourOfDay: philippineHourOfDay(),
+      areaCluster: batch?.clusterLabel ?? 0,
+      batchSize: batchStops.length || 1,
+      stopSequencePosition: deliveryStop?.routeSequenceIndex ?? 0,
+    };
   }
 
   async getEta(orderId: string) {
@@ -83,14 +261,7 @@ export class AiService {
         };
       }
 
-      const features = {
-        distanceKm: 0,
-        dayOfWeek: philippineDayOfWeek(),
-        hourOfDay: philippineHourOfDay(),
-        areaCluster: 0,
-        batchSize: 1,
-        stopSequencePosition: 0,
-      };
+      const features = await this.extractEtaFeatures(order);
 
       const inputPath = join(tmpdir(), `renier-eta-${Date.now()}.json`);
       writeFileSync(inputPath, JSON.stringify(features));
@@ -109,6 +280,7 @@ export class AiService {
             estimatedMinutes: result.estimated_minutes,
             source: 'xgboost',
             confidence: 'model',
+            features,
           };
         }
       } finally {
@@ -218,9 +390,11 @@ export class AiService {
       const raw = this.runPython('forecast.py', ['--mode', 'predict']);
       const result = JSON.parse(raw);
       if (result.success) {
+        const stored = this.persistForecast(result.forecast as ForecastDay[]);
         return {
           available: true,
-          forecast: result.forecast,
+          forecast: stored.days,
+          generatedAt: stored.generatedAt,
           days_collected: status.prophet.days_collected,
           threshold: status.prophet.threshold_days,
         };
@@ -229,10 +403,65 @@ export class AiService {
       this.logger.warn(`Prophet forecast failed: ${error}`);
     }
 
+    // Serve the last persisted forecast when the model runtime is
+    // temporarily unavailable so the dashboard chart keeps working.
+    const stored = this.getStoredForecast();
+    if (stored) {
+      return {
+        available: true,
+        forecast: stored.days,
+        generatedAt: stored.generatedAt,
+        stale: true,
+        days_collected: status.prophet.days_collected,
+        threshold: status.prophet.threshold_days,
+      };
+    }
+
     return {
       available: false,
       days_collected: status.prophet.days_collected,
       threshold: status.prophet.threshold_days,
+    };
+  }
+
+  /**
+   * Bulk-loads historical operational records (the client's dataset) into
+   * the training data store so the models can be trained before the
+   * platform has accumulated its own history.
+   */
+  async importTrainingRows(rows: ImportTrainingRowDto[]) {
+    if (!rows.length) {
+      throw new BadRequestException('No training rows provided');
+    }
+    if (rows.length > 10_000) {
+      throw new BadRequestException(
+        'Import is limited to 10,000 rows per request',
+      );
+    }
+
+    let imported = 0;
+    for (const row of rows) {
+      await this.trainingData.create({
+        orderId: row.orderId ?? `imported-${imported}`,
+        bookingDate: row.bookingDate,
+        bookingCountForDate: row.bookingCountForDate ?? 1,
+        distanceKm: row.distanceKm,
+        dayOfWeek: row.dayOfWeek,
+        hourOfDay: row.hourOfDay,
+        areaCluster: row.areaCluster,
+        batchSize: row.batchSize,
+        stopSequencePosition: row.stopSequencePosition,
+        actualDeliveryDurationMinutes: row.actualDeliveryDurationMinutes,
+      });
+      imported += 1;
+    }
+
+    const status = await this.getStatus();
+    return {
+      imported,
+      trainingDataCount: status.trainingDataCount,
+      remainingForProphet: status.remainingForProphet,
+      remainingForXgboost: status.remainingForXgboost,
     };
   }
 
@@ -261,6 +490,22 @@ export class AiService {
               'ai_last_retrain_date',
               new Date().toISOString(),
             );
+            // Refresh the persisted forecast immediately so capacity
+            // thresholds reflect the newly trained model.
+            try {
+              const forecastRaw = this.runPython('forecast.py', [
+                '--mode',
+                'predict',
+              ]);
+              const forecastResult = JSON.parse(forecastRaw);
+              if (forecastResult.success) {
+                this.persistForecast(forecastResult.forecast as ForecastDay[]);
+              }
+            } catch (error) {
+              this.logger.warn(
+                `Forecast refresh after training failed: ${error}`,
+              );
+            }
           }
         } catch (error) {
           this.logger.error(`Prophet training failed: ${error}`);

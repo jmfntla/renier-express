@@ -14,7 +14,8 @@ VALUES
   ('item-photos', 'item-photos', false),
   ('pod-photos',  'pod-photos',  false),
   ('pickup-photos', 'pickup-photos', false),
-  ('signatures',  'signatures',  false)
+  ('signatures',  'signatures',  false),
+  ('avatars',     'avatars',     false)
 ON CONFLICT (id) DO UPDATE SET public = EXCLUDED.public;
 
 -- Storage RLS: deny all client-side access. The backend uses the service-role

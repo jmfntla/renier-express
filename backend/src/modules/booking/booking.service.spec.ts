@@ -11,13 +11,19 @@ import {
   inMemoryProfileRepositoryProvider,
   inMemoryProofOfDeliveryRepositoryProvider,
   inMemoryProofOfPickupRepositoryProvider,
+  inMemoryRatingRepositoryProvider,
   inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { BookingService } from './booking.service';
+import {
+  addDaysToDateKey,
+  philippineDateKey,
+} from '../../common/utils/philippine-time';
 import { RENIER_EXPRESS_COVERAGE_MESSAGE } from '../../common/utils/coverage-zone';
 import { UploadService } from '../upload/upload.service';
 import { SettingsService } from '../settings/settings.service';
+import { AiService } from '../ai/ai.service';
 
 describe('BookingService', () => {
   let store: AppStore;
@@ -36,10 +42,12 @@ describe('BookingService', () => {
         inMemoryProfileRepositoryProvider,
         inMemoryProofOfDeliveryRepositoryProvider,
         inMemoryProofOfPickupRepositoryProvider,
+        inMemoryRatingRepositoryProvider,
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
         SettingsService,
+        AiService,
         {
           provide: UploadService,
           useValue: {
@@ -111,6 +119,44 @@ describe('BookingService', () => {
     expect(result.totalCollectionAmount).toBe(1675);
   });
 
+  it('rejects next-day pickups placed after the daily cutoff', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    // A midnight cutoff means every booking attempt is past the cutoff, so
+    // the earliest bookable pickup date is the day after tomorrow.
+    store.setSystemConfig('daily_cutoff_time', '00:00');
+
+    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
+    const dto = {
+      ...bookingDto(),
+      preferredPickupDate: tomorrow,
+      preferredDeliveryDate: tomorrow,
+    };
+
+    await expect(service.createBooking(member, dto)).rejects.toThrow(
+      /cutoff/,
+    );
+  });
+
+  it('accepts pickups on the deferred date after the cutoff', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    store.setSystemConfig('daily_cutoff_time', '00:00');
+
+    // Two days out is exactly the post-cutoff earliest bookable date.
+    const dto = {
+      ...bookingDto(),
+      preferredPickupDate: addDaysToDateKey(philippineDateKey(), 2),
+      preferredDeliveryDate: addDaysToDateKey(philippineDateKey(), 3),
+    };
+    const result = await service.createBooking(member, dto);
+    expect(result.referenceCode).toContain('RE-');
+  });
+
   it('rejects bookings outside the Renier Express coverage area', async () => {
     const member = store
       .listProfiles()
@@ -136,6 +182,8 @@ describe('BookingService', () => {
     const batch = store.createBatch({
       batchDate: order.preferredDeliveryDate.slice(0, 10),
       assignedHub: 'bulacan',
+      clusterLabel: 0,
+      isManuallyCreated: false,
       isConfirmed: false,
       isRouteOptimized: false,
       stopCount: 2,
@@ -228,6 +276,8 @@ describe('BookingService', () => {
     const batch = store.createBatch({
       batchDate: order.preferredDeliveryDate.slice(0, 10),
       assignedHub: 'bulacan',
+      clusterLabel: 0,
+      isManuallyCreated: false,
       isConfirmed: true,
       isRouteOptimized: true,
       stopCount: 4,
@@ -245,6 +295,7 @@ describe('BookingService', () => {
       contactNumber: '09170000011',
       assignedHub: 'bulacan',
       isCompleted: false,
+      isPriority: false,
       batchId: batch.id,
       routeSequenceIndex: 2,
     });
@@ -259,6 +310,7 @@ describe('BookingService', () => {
       contactNumber: '09170000012',
       assignedHub: 'bulacan',
       isCompleted: false,
+      isPriority: false,
       batchId: batch.id,
       routeSequenceIndex: 3,
     });

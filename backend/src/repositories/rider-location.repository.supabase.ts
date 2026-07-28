@@ -107,4 +107,61 @@ export class SupabaseRiderLocationRepository extends RiderLocationRepository {
     }
     return (data ?? []).map(rowToLocation);
   }
+
+  async pruneOlderThan(cutoffIso: string): Promise<number> {
+    const { data, error } = await this.client
+      .from('rider_locations')
+      .select('id, rider_id')
+      .lt('recorded_at', cutoffIso)
+      .returns<{ id: string; rider_id: string }[]>();
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `prune rider locations (select): ${error.message}`,
+      );
+    }
+    const rows = data ?? [];
+    if (rows.length === 0) {
+      return 0;
+    }
+
+    // Keep each rider's most recent fix so last-known-position lookups
+    // (intra-day proximity, live view fallback) keep working.
+    const keepIds = new Set<string>();
+    for (const riderId of new Set(rows.map((row) => row.rider_id))) {
+      const { data: latest, error: latestError } = await this.client
+        .from('rider_locations')
+        .select('id')
+        .eq('rider_id', riderId)
+        .order('recorded_at', { ascending: false })
+        .limit(1)
+        .maybeSingle<{ id: string }>();
+      if (latestError) {
+        throw new InternalServerErrorException(
+          `prune rider locations (latest): ${latestError.message}`,
+        );
+      }
+      if (latest) {
+        keepIds.add(latest.id);
+      }
+    }
+
+    const deleteIds = rows
+      .map((row) => row.id)
+      .filter((id) => !keepIds.has(id));
+    const chunkSize = 500;
+    for (let index = 0; index < deleteIds.length; index += chunkSize) {
+      const chunk = deleteIds.slice(index, index + chunkSize);
+      const { error: deleteError } = await this.client
+        .from('rider_locations')
+        .delete()
+        .in('id', chunk);
+      if (deleteError) {
+        throw new InternalServerErrorException(
+          `prune rider locations (delete): ${deleteError.message}`,
+        );
+      }
+    }
+    return deleteIds.length;
+  }
 }

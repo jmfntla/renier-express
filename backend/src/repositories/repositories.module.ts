@@ -45,6 +45,9 @@ import { SupabaseRiderLocationRepository } from './rider-location.repository.sup
 import { DeviceTokenRepository } from './device-token.repository';
 import { InMemoryDeviceTokenRepository } from './device-token.repository.memory';
 import { SupabaseDeviceTokenRepository } from './device-token.repository.supabase';
+import { RatingRepository } from './rating.repository';
+import { InMemoryRatingRepository } from './rating.repository.memory';
+import { SupabaseRatingRepository } from './rating.repository.supabase';
 
 const profileRepositoryProvider: Provider = {
   provide: ProfileRepository,
@@ -228,6 +231,19 @@ const deviceTokenRepositoryProvider: Provider = {
       : new InMemoryDeviceTokenRepository(store),
 };
 
+const ratingRepositoryProvider: Provider = {
+  provide: RatingRepository,
+  inject: [ConfigService, AppStore, SupabaseService],
+  useFactory: (
+    config: ConfigService,
+    store: AppStore,
+    supabase: SupabaseService,
+  ) =>
+    resolvePersistenceMode(config) === 'supabase'
+      ? new SupabaseRatingRepository(supabase)
+      : new InMemoryRatingRepository(store),
+};
+
 @Global()
 @Module({
   providers: [
@@ -245,6 +261,7 @@ const deviceTokenRepositoryProvider: Provider = {
     aiTrainingDataRepositoryProvider,
     riderLocationRepositoryProvider,
     deviceTokenRepositoryProvider,
+    ratingRepositoryProvider,
   ],
   exports: [
     ProfileRepository,
@@ -261,6 +278,7 @@ const deviceTokenRepositoryProvider: Provider = {
     AiTrainingDataRepository,
     RiderLocationRepository,
     DeviceTokenRepository,
+    RatingRepository,
   ],
 })
 export class RepositoriesModule {}

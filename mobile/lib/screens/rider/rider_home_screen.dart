@@ -10,8 +10,10 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/offline_banner.dart';
 
 class RiderHomeScreen extends ConsumerStatefulWidget {
   const RiderHomeScreen({super.key});
@@ -210,7 +212,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -271,7 +273,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -330,6 +332,9 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
             );
         final completedStops = activeBatch?.completedStops ?? 0;
         final remainingStops = activeBatch?.remainingStops ?? 0;
+        final offlineSyncedAt = ref
+            .read(backendRepositoryProvider)
+            .offlineDataTimestamp('rider.route.today');
 
         return Column(
           children: [
@@ -343,6 +348,8 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
+                    if (offlineSyncedAt != null)
+                      OfflineDataBanner(syncedAt: offlineSyncedAt),
                     Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
                 child: Column(
@@ -369,7 +376,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
                       EmptyStateCard(
                         icon: Icons.error_outline_rounded,
                         title: 'Failed to load route',
-                        message: '${snapshot.error}',
+                        message: describeError(ref, snapshot.error),
                       )
                     else ...[
                       if (activeBatch != null)

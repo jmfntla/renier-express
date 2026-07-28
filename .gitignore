@@ -13,6 +13,11 @@ backend/python/venv/
 backend/python/__pycache__/
 backend/python/*.pyc
 
+# Sandbox runtime state (regenerated per session, not source)
+backend/.sandbox-date
+backend/.sandbox-session.json
+backend/.sandbox-snapshot.json
+
 mobile/.dart_tool/
 mobile/.packages
 mobile/.pub-cache/
@@ -20,6 +25,7 @@ mobile/build/
 mobile/.flutter-plugins
 mobile/.flutter-plugins-dependencies
 mobile/.idea/
+mobile/devtools_options.yaml
 
 **/.vscode/
 **/.idea/

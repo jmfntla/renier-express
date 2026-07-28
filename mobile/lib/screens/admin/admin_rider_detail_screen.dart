@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
 
 class AdminRiderDetailScreen extends ConsumerStatefulWidget {
@@ -109,8 +110,7 @@ class _AdminRiderDetailScreenState
                 child: EmptyStateCard(
                   icon: Icons.error_outline_rounded,
                   title: 'Failed to load rider data',
-                  message: '${snapshot.error}'
-                      .replaceFirst('Exception: ', ''),
+                  message: describeError(ref, snapshot.error),
                 ),
               ),
             );

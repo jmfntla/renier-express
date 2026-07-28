@@ -33,7 +33,13 @@ export class UploadController {
       properties: {
         bucket: {
           type: 'string',
-          enum: ['dcph-ids', 'item-photos', 'pod-photos', 'pickup-photos'],
+          enum: [
+            'dcph-ids',
+            'item-photos',
+            'pod-photos',
+            'pickup-photos',
+            'avatars',
+          ],
           example: 'item-photos',
         },
         orderId: { type: 'string', example: 'ord-001-abc' },

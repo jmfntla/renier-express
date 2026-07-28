@@ -10,6 +10,7 @@ import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../services/backend_repository.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -169,7 +170,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       }
       messenger.showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     }
@@ -341,7 +342,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
                             ? EmptyStateCard(
                                 icon: Icons.error_outline_rounded,
                                 title: 'Unable to load management data',
-                                message: '${snapshot.error}',
+                                message: describeError(ref, snapshot.error),
                               )
                             : _buildTabContent(data),
                       ],

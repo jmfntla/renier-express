@@ -2,8 +2,12 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
+
+const SESSION_EXPIRED_MESSAGE =
+  'Your session has expired. Please sign in again.';
 import { ConfigService } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { ProfileRepository } from '../../repositories/profile.repository';
@@ -34,22 +38,24 @@ export class AuthGuard implements CanActivate {
     }>();
     const authorization = request.headers.authorization;
     if (!authorization?.startsWith('Bearer ')) {
-      throw new UnauthorizedException('Missing bearer token');
+      throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
     }
     const token = authorization.replace('Bearer ', '').trim();
 
     if (this.mode === 'supabase') {
       const client = this.supabase.authClient;
       if (!client) {
-        throw new UnauthorizedException('Supabase auth client not configured');
+        throw new InternalServerErrorException(
+          'Supabase auth client not configured',
+        );
       }
       const { data, error } = await client.auth.getUser(token);
       if (error || !data.user) {
-        throw new UnauthorizedException('Invalid token');
+        throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
       }
       const profile = await this.profiles.getByAuthId(data.user.id);
       if (!profile) {
-        throw new UnauthorizedException('Profile not found');
+        throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
       }
       request.user = profile;
       request.session = { token, profileId: profile.id };
@@ -58,11 +64,11 @@ export class AuthGuard implements CanActivate {
 
     const session = this.store.getSession(token);
     if (!session) {
-      throw new UnauthorizedException('Invalid token');
+      throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
     }
     const user = this.store.getProfile(session.profileId);
     if (!user) {
-      throw new UnauthorizedException('Profile not found');
+      throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
     }
     request.user = user;
     request.session = session;

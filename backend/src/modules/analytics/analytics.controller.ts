@@ -43,7 +43,7 @@ export class AnalyticsController {
   ) {
     const result = await this.analyticsService.riderDetail(riderId, from, to);
     if (!result) {
-      throw new NotFoundException(`Rider not found: ${riderId}`);
+      throw new NotFoundException('Rider not found');
     }
     return result;
   }

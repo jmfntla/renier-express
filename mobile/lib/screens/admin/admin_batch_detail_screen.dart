@@ -8,6 +8,7 @@ import '../../config/maps_config.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/route_preview_map.dart';
@@ -113,7 +114,7 @@ class _AdminBatchDetailScreenState
         return;
       }
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        _error = describeError(ref, error);
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -244,7 +245,7 @@ class _AdminBatchDetailScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -279,7 +280,7 @@ class _AdminBatchDetailScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -355,7 +356,7 @@ class _AdminBatchDetailScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     } finally {
@@ -418,7 +419,7 @@ class _AdminBatchDetailScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     }
@@ -461,7 +462,7 @@ class _AdminBatchDetailScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     }
@@ -513,7 +514,7 @@ class _AdminBatchDetailScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     }
@@ -565,7 +566,7 @@ class _AdminBatchDetailScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     }
@@ -640,7 +641,7 @@ class _AdminBatchDetailScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     }
@@ -681,7 +682,7 @@ class _AdminBatchDetailScreenState
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, error)),
         ),
       );
     }
@@ -1799,7 +1800,7 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
   }
 }
 
-class _MoveStopSheetLoader extends StatelessWidget {
+class _MoveStopSheetLoader extends ConsumerWidget {
   const _MoveStopSheetLoader({
     required this.stop,
     required this.candidatesFuture,
@@ -1809,7 +1810,7 @@ class _MoveStopSheetLoader extends StatelessWidget {
   final Future<List<BatchSummary>> candidatesFuture;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return FutureBuilder<List<BatchSummary>>(
       future: candidatesFuture,
       builder: (context, snapshot) {
@@ -1831,7 +1832,7 @@ class _MoveStopSheetLoader extends StatelessWidget {
             child: EmptyStateCard(
               icon: Icons.error_outline_rounded,
               title: 'Unable to load batches',
-              message: '${snapshot.error}',
+              message: describeError(ref, snapshot.error),
             ),
           );
         }
@@ -2180,14 +2181,14 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
   }
 }
 
-class _AddOrdersSheetLoader extends StatelessWidget {
+class _AddOrdersSheetLoader extends ConsumerWidget {
   const _AddOrdersSheetLoader({required this.batch, required this.stopsFuture});
 
   final BatchDetail batch;
   final Future<List<BatchStopDetail>> stopsFuture;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return FutureBuilder<List<BatchStopDetail>>(
       future: stopsFuture,
       builder: (context, snapshot) {
@@ -2209,7 +2210,7 @@ class _AddOrdersSheetLoader extends StatelessWidget {
             child: EmptyStateCard(
               icon: Icons.error_outline_rounded,
               title: 'Unable to load orders',
-              message: '${snapshot.error}',
+              message: describeError(ref, snapshot.error),
             ),
           );
         }
@@ -2784,7 +2785,7 @@ class _MergeBatchChip extends StatelessWidget {
   }
 }
 
-class _MergeBatchSheetLoader extends StatelessWidget {
+class _MergeBatchSheetLoader extends ConsumerWidget {
   const _MergeBatchSheetLoader({
     required this.currentBatch,
     required this.candidatesFuture,
@@ -2794,7 +2795,7 @@ class _MergeBatchSheetLoader extends StatelessWidget {
   final Future<List<BatchSummary>> candidatesFuture;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return FutureBuilder<List<BatchSummary>>(
       future: candidatesFuture,
       builder: (context, snapshot) {
@@ -2818,7 +2819,7 @@ class _MergeBatchSheetLoader extends StatelessWidget {
             child: EmptyStateCard(
               icon: Icons.error_outline_rounded,
               title: 'Unable to load merge targets',
-              message: '${snapshot.error}',
+              message: describeError(ref, snapshot.error),
             ),
           );
         }

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
+import { RatingRepository } from '../../repositories/rating.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { Profile } from '../../store/types';
@@ -20,8 +21,23 @@ export class RiderService {
     private readonly stops: StopRepository,
     private readonly orders: OrderRepository,
     private readonly profiles: ProfileRepository,
+    private readonly ratings: RatingRepository,
     private readonly settingsService: SettingsService,
   ) {}
+
+  private async ratingSummaryFor(
+    riderId: string,
+  ): Promise<{ ratingAverage: number; ratingCount: number }> {
+    const ratings = await this.ratings.listForRider(riderId);
+    const ratingCount = ratings.length;
+    const ratingAverage =
+      ratingCount === 0
+        ? 0
+        : Math.round(
+            (ratings.reduce((sum, r) => sum + r.stars, 0) / ratingCount) * 100,
+          ) / 100;
+    return { ratingAverage, ratingCount };
+  }
 
   async adminList() {
     const [riderProfiles, profiles, batches, stops] = await Promise.all([
@@ -118,12 +134,14 @@ export class RiderService {
       throw new NotFoundException('Rider profile not found');
     }
 
+    const ratingSummary = await this.ratingSummaryFor(rider.id);
     return {
       id: rider.id,
       profileId: rider.profileId,
       coverageZone: rider.coverageZone,
       isAvailable: rider.isAvailable,
       vehiclePlate: rider.vehiclePlate,
+      ...ratingSummary,
     };
   }
 
