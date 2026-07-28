@@ -21,6 +21,8 @@ final uploadServiceProvider = Provider(
   (ref) => UploadService(ref.watch(apiClientProvider)),
 );
 
+final unreadNotificationsProvider = StateProvider<bool>((ref) => false);
+
 /// `true` means the member has already seen onboarding (or onboarding is not
 /// applicable for their role/status). Starts optimistic so returning users are
 /// never redirected unexpectedly; updated to `false` when a freshly-approved
@@ -29,8 +31,8 @@ final onboardingSeenProvider = StateProvider<bool>((ref) => true);
 
 class SessionNotifier extends StateNotifier<SessionUser?> {
   SessionNotifier(this._repository, this._ref)
-      : _storage = SessionStorage(),
-        super(null) {
+    : _storage = SessionStorage(),
+      super(null) {
     _bindSupabaseAuth();
     unawaited(_restoreSession());
   }

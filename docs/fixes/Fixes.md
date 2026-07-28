@@ -5,7 +5,7 @@ You are being given a set of fixes to apply to this codebase. Read every fix com
 ## Rules of Engagement
 
 ### Before You Write a Single Line
-0. Read the markdown files in E:\repo\renier-express\Context Files, and if you need to make screens or any UX interactble components, open and identify the appropriate screenshot image of the equivalent prototype.
+0. Read the markdown files in E:\repo\renier-express\docs, and if you need to make screens or any UX interactble components, open and identify the appropriate screenshot image of the equivalent prototype.
 1. Read the relevant files (whether it be context, or actual files that need to be edited) thouroughly, understand the context and the problem and carefully think of a solution that is efficient and achieves the goal
 2. **Read the entire fix list first.** Understand the full scope before acting. Fixes may be interdependent — changing file A for fix #1 while ignoring that fix #3 also touches file A will create conflicts you'll have to undo.
 3. **IF THE FIX/CHANGES LISTED ARE IN CONFLICT/DIFFERENT FROM WHATS STATED IN THE CONTEXT FILES THEN IT MEANS THE CONTENT IN THE CONTEXT FILES IS OUTDATED. SO REMEMBER TO PRIORITIZE THE INDICATED CHANGES OVER THE STALE CONTENT OF THOSE FILES**

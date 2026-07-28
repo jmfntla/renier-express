@@ -37,6 +37,26 @@ function rowToRider(row: RiderProfileRow): RiderProfile {
   };
 }
 
+function isMissingAvailabilityUpdatedAtError(error: { message: string }) {
+  return (
+    error.message.includes("'availability_updated_at' column") ||
+    error.message.includes('"availability_updated_at" column') ||
+    error.message.includes(
+      "Could not find the 'availability_updated_at' column",
+    ) ||
+    error.message.includes(
+      'Could not find the "availability_updated_at" column',
+    )
+  );
+}
+
+function missingAvailabilityUpdatedAtPatchMessage() {
+  return (
+    'Rider availability timestamps require the live database rider availability patch. ' +
+    'Apply backend/supabase/patches/2026-06-09-rider-availability-updated-at.sql and reload the Supabase schema cache.'
+  );
+}
+
 @Injectable()
 export class SupabaseRiderProfileRepository extends RiderProfileRepository {
   constructor(private readonly supabase: SupabaseService) {
@@ -93,15 +113,27 @@ export class SupabaseRiderProfileRepository extends RiderProfileRepository {
     return data ? rowToRider(data) : undefined;
   }
 
-  async updateAvailability(id: string, isAvailable: boolean): Promise<RiderProfile | undefined> {
+  async updateAvailability(
+    id: string,
+    isAvailable: boolean,
+  ): Promise<RiderProfile | undefined> {
     const now = new Date().toISOString();
     const { data, error } = await this.client
       .from('rider_profiles')
-      .update({ is_available: isAvailable, availability_updated_at: now, updated_at: now })
+      .update({
+        is_available: isAvailable,
+        availability_updated_at: now,
+        updated_at: now,
+      })
       .eq('id', id)
       .select('*')
       .maybeSingle<RiderProfileRow>();
     if (error) {
+      if (isMissingAvailabilityUpdatedAtError(error)) {
+        throw new InternalServerErrorException(
+          missingAvailabilityUpdatedAtPatchMessage(),
+        );
+      }
       throw new InternalServerErrorException(
         `update rider availability: ${error.message}`,
       );

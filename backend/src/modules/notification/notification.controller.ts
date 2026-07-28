@@ -1,5 +1,18 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  DefaultValuePipe,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { Profile } from '../../store/types';
 import { FcmService } from './fcm.service';
@@ -17,8 +30,17 @@ export class NotificationController {
 
   @Get()
   @ApiOperation({ summary: 'List notifications for the current user' })
-  list(@Req() request: { user: Profile }) {
-    return this.notificationService.listForProfile(request.user.id);
+  @ApiQuery({ name: 'limit', required: false, example: 20 })
+  @ApiQuery({ name: 'offset', required: false, example: 0 })
+  list(
+    @Req() request: { user: Profile },
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
+    @Query('offset', new DefaultValuePipe(0), ParseIntPipe) offset: number,
+  ) {
+    return this.notificationService.listForProfile(request.user.id, {
+      limit,
+      offset,
+    });
   }
 
   @Patch(':id/read')
@@ -32,6 +54,19 @@ export class NotificationController {
   @ApiOperation({ summary: 'Mark all notifications as read' })
   markAllRead(@Req() request: { user: Profile }) {
     return this.notificationService.markAllRead(request.user.id);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a single notification' })
+  @ApiParam({ name: 'id', example: 'notif-001-abc' })
+  remove(@Req() request: { user: Profile }, @Param('id') id: string) {
+    return this.notificationService.deleteNotification(request.user.id, id);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Clear all notifications for the current user' })
+  clearAll(@Req() request: { user: Profile }) {
+    return this.notificationService.deleteAllForProfile(request.user.id);
   }
 
   @Post('device-token')

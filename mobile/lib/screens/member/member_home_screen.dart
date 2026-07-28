@@ -28,6 +28,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
   void initState() {
     super.initState();
     _bookingsFuture = _loadBookings();
+    unawaited(_loadNotifications());
     unawaited(_preloadMemberPages());
     _refreshTimer = Timer.periodic(
       const Duration(minutes: 2),
@@ -53,14 +54,41 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
         .memberBookings(token, forceRefresh: forceRefresh);
   }
 
+  Future<List<NotificationItem>> _loadNotifications({
+    bool forceRefresh = false,
+  }) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      _setUnreadFlag(false);
+      return const [];
+    }
+
+    try {
+      final notifications = await ref
+          .read(backendRepositoryProvider)
+          .notifications(
+            token,
+            limit: 20,
+            offset: 0,
+            forceRefresh: forceRefresh,
+          );
+      _setUnreadFlag(notifications.any((item) => !item.isRead));
+      return notifications;
+    } catch (error) {
+      debugPrint('Failed to refresh notification badge: $error');
+      return const [];
+    }
+  }
+
   Future<void> _refresh({bool silent = false, bool forceRefresh = true}) async {
     final future = _loadBookings(forceRefresh: forceRefresh);
+    final notificationsFuture = _loadNotifications(forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
         _bookingsFuture = future;
       });
     }
-    await future;
+    await Future.wait([future, notificationsFuture]);
   }
 
   Future<void> _preloadMemberPages() async {
@@ -98,6 +126,11 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
         unawaited(_refresh(silent: true, forceRefresh: true));
       }
     });
+    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
+      if (mounted) {
+        unawaited(_refresh(silent: true, forceRefresh: true));
+      }
+    });
 
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Juan').split(' ').first;
@@ -118,7 +151,10 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
         return Column(
           children: [
             DashboardBrandBar(
-              trailing: NotificationBellButton(onPressed: _openNotifications),
+              trailing: NotificationBellButton(
+                onPressed: _openNotifications,
+                hasUnread: ref.watch(unreadNotificationsProvider),
+              ),
             ),
             Expanded(
               child: RefreshIndicator(
@@ -127,153 +163,158 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Good afternoon, $firstName',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'What would you like to send today?',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    TestKeys.semantics(
-                      TestKeys.memberHomeBookDelivery,
-                      InkWell(
-                        key: TestKeys.memberHomeBookDelivery,
-                        onTap: _openNewBooking,
-                        borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(18),
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Good afternoon, $firstName',
+                            style: Theme.of(context).textTheme.headlineSmall,
                           ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 58,
-                                height: 58,
+                          const SizedBox(height: 10),
+                          Text(
+                            'What would you like to send today?',
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                          const SizedBox(height: 20),
+                          TestKeys.semantics(
+                            TestKeys.memberHomeBookDelivery,
+                            InkWell(
+                              key: TestKeys.memberHomeBookDelivery,
+                              onTap: _openNewBooking,
+                              borderRadius: BorderRadius.circular(18),
+                              child: Container(
+                                padding: const EdgeInsets.all(24),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(14),
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(18),
                                 ),
-                                child: const Icon(
-                                  Icons.inventory_2_outlined,
-                                  color: Colors.white,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              const Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Row(
                                   children: [
-                                    Text(
-                                      'Book a Delivery',
-                                      style: TextStyle(
+                                    Container(
+                                      width: 58,
+                                      height: 58,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.16,
+                                        ),
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: const Icon(
+                                        Icons.inventory_2_outlined,
                                         color: Colors.white,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w800,
+                                        size: 28,
                                       ),
                                     ),
-                                    SizedBox(height: 4),
-                                    Text(
-                                      'Send your collectibles anywhere in Metro Manila and beyond',
-                                      style: TextStyle(
-                                        color: Color(0xFFFBEDEE),
-                                        height: 1.35,
+                                    const SizedBox(width: 16),
+                                    const Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Book a Delivery',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          SizedBox(height: 4),
+                                          Text(
+                                            'Send your collectibles anywhere in Metro Manila and beyond',
+                                            style: TextStyle(
+                                              color: Color(0xFFFBEDEE),
+                                              height: 1.35,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 22),
+                          _SectionTitle(
+                            title:
+                                'Ongoing Orders (${allActiveBookings.length})',
+                            titleKey: TestKeys.memberHomeActiveSection,
+                            actionLabel: 'View All',
+                            actionKey: TestKeys.memberHomeViewAllActive,
+                            onActionTap: () => context.go('/member/orders'),
+                          ),
+                          const SizedBox(height: 12),
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (snapshot.hasError)
+                            EmptyStateCard(
+                              icon: Icons.error_outline_rounded,
+                              title: 'Failed to load bookings',
+                              message: describeError(ref, snapshot.error),
+                            )
+                          else if (activeBookings.isEmpty)
+                            TestKeys.semantics(
+                              TestKeys.memberHomeEmptyActive,
+                              const EmptyStateCard(
+                                key: TestKeys.memberHomeEmptyActive,
+                                icon: Icons.inventory_2_outlined,
+                                title: 'No active orders',
+                                message:
+                                    'Track cards will appear here once bookings are moving.',
+                              ),
+                            )
+                          else
+                            ...activeBookings.map(
+                              (booking) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _MemberOrderCard(
+                                  booking: booking,
+                                  showTrack: true,
+                                  onTrack: () => _openBookingDetail(booking.id),
+                                  onTap: () => _openBookingDetail(booking.id),
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 18),
+                          _SectionTitle(
+                            title: 'Recent Orders',
+                            titleKey: TestKeys.memberHomeRecentSection,
+                            actionLabel: 'View All',
+                            actionKey: TestKeys.memberHomeViewAllRecent,
+                            onActionTap: () => context.go('/member/orders'),
+                          ),
+                          const SizedBox(height: 12),
+                          if (recentBookings.isEmpty)
+                            TestKeys.semantics(
+                              TestKeys.memberHomeEmptyRecent,
+                              const EmptyStateCard(
+                                key: TestKeys.memberHomeEmptyRecent,
+                                icon: Icons.history_rounded,
+                                title: 'No recent orders',
+                                message:
+                                    'Delivered bookings will show up here.',
+                              ),
+                            )
+                          else
+                            ...recentBookings.map(
+                              (booking) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _MemberOrderCard(
+                                  booking: booking,
+                                  onTap: () => _openBookingDetail(booking.id),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    _SectionTitle(
-                      title: 'Ongoing Orders (${allActiveBookings.length})',
-                      titleKey: TestKeys.memberHomeActiveSection,
-                      actionLabel: 'View All',
-                      actionKey: TestKeys.memberHomeViewAllActive,
-                      onActionTap: () => context.go('/member/orders'),
-                    ),
-                    const SizedBox(height: 12),
-                    if (snapshot.connectionState == ConnectionState.waiting)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (snapshot.hasError)
-                      EmptyStateCard(
-                        icon: Icons.error_outline_rounded,
-                        title: 'Failed to load bookings',
-                        message: describeError(ref, snapshot.error),
-                      )
-                    else if (activeBookings.isEmpty)
-                      TestKeys.semantics(
-                        TestKeys.memberHomeEmptyActive,
-                        const EmptyStateCard(
-                          key: TestKeys.memberHomeEmptyActive,
-                          icon: Icons.inventory_2_outlined,
-                          title: 'No active orders',
-                          message:
-                              'Track cards will appear here once bookings are moving.',
-                        ),
-                      )
-                    else
-                      ...activeBookings.map(
-                        (booking) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _MemberOrderCard(
-                            booking: booking,
-                            showTrack: true,
-                            onTrack: () => _openBookingDetail(booking.id),
-                            onTap: () => _openBookingDetail(booking.id),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 18),
-                    _SectionTitle(
-                      title: 'Recent Orders',
-                      titleKey: TestKeys.memberHomeRecentSection,
-                      actionLabel: 'View All',
-                      actionKey: TestKeys.memberHomeViewAllRecent,
-                      onActionTap: () => context.go('/member/orders'),
-                    ),
-                    const SizedBox(height: 12),
-                    if (recentBookings.isEmpty)
-                      TestKeys.semantics(
-                        TestKeys.memberHomeEmptyRecent,
-                        const EmptyStateCard(
-                          key: TestKeys.memberHomeEmptyRecent,
-                          icon: Icons.history_rounded,
-                          title: 'No recent orders',
-                          message: 'Delivered bookings will show up here.',
-                        ),
-                      )
-                    else
-                      ...recentBookings.map(
-                        (booking) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _MemberOrderCard(
-                            booking: booking,
-                            onTap: () => _openBookingDetail(booking.id),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
                   ],
                 ),
               ),
@@ -289,6 +330,10 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
     return normalized.contains('deliver') ||
         normalized.contains('cancel') ||
         normalized.contains('fail');
+  }
+
+  void _setUnreadFlag(bool hasUnread) {
+    ref.read(unreadNotificationsProvider.notifier).state = hasUnread;
   }
 }
 
