@@ -16,6 +16,8 @@ import { OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
 
+export const MAX_FAILED_ATTEMPTS = 3;
+
 @Injectable()
 export class StatusService {
   constructor(
@@ -99,7 +101,7 @@ export class StatusService {
     const allowed = STATUS_TRANSITIONS[currentStatus] ?? [];
     if (!allowed.includes(toStatus)) {
       throw new BadRequestException(
-        `Transition ${currentStatus} -> ${toStatus} is not allowed`,
+        `This delivery can’t move from "${currentStatus}" to "${toStatus}".`,
       );
     }
   }
@@ -208,6 +210,18 @@ export class StatusService {
       return this.applyUpdate(updatedOrder, actor, {
         toStatus: 'in_transit' as OrderStatus,
         remarks: 'Auto-advanced from picked up',
+      });
+    }
+
+    // Auto-chain: after 3 failed delivery attempts the parcel is returned
+    // to the sender (client operational protocol).
+    if (
+      updatedOrder.currentStatus === 'failed_attempt' &&
+      updatedOrder.failedAttemptCount >= MAX_FAILED_ATTEMPTS
+    ) {
+      return this.applyUpdate(updatedOrder, actor, {
+        toStatus: 'returned_to_sender' as OrderStatus,
+        remarks: `Automatically returned to sender after ${MAX_FAILED_ATTEMPTS} failed delivery attempts`,
       });
     }
 

@@ -17,10 +17,12 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { ProofOfDeliveryRepository } from '../../repositories/proof-of-delivery.repository';
 import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repository';
+import { RatingRepository } from '../../repositories/rating.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
+import { AiService } from '../ai/ai.service';
 import { NotificationService } from '../notification/notification.service';
 import { SettingsService } from '../settings/settings.service';
 import { UploadService } from '../upload/upload.service';
@@ -29,6 +31,10 @@ import {
   addDaysToDateKey,
   philippineDateKey,
 } from '../../common/utils/philippine-time';
+import {
+  earliestBookablePickupDate,
+  isPastDailyCutoff,
+} from '../../common/utils/booking-cutoff';
 
 @Injectable()
 export class BookingService {
@@ -40,6 +46,7 @@ export class BookingService {
     private readonly history: OrderStatusHistoryRepository,
     private readonly pods: ProofOfDeliveryRepository,
     private readonly pickupProofs: ProofOfPickupRepository,
+    private readonly ratings: RatingRepository,
     private readonly riderProfiles: RiderProfileRepository,
     private readonly profiles: ProfileRepository,
     private readonly trainingData: AiTrainingDataRepository,
@@ -47,6 +54,7 @@ export class BookingService {
     private readonly notificationService: NotificationService,
     private readonly settingsService: SettingsService,
     private readonly uploadService: UploadService,
+    private readonly aiService: AiService,
   ) {}
 
   private getHubCoordinates(): Record<
@@ -71,12 +79,18 @@ export class BookingService {
     const pickupDateKey = pickupDate.slice(0, 10);
     const deliveryDateKey = deliveryDate.slice(0, 10);
     const today = philippineDateKey();
+    const cutoffTime = this.settingsService.getCutoffTime();
     const minimumPickupDate = getCurrentTestRunId()
       ? today
-      : addDaysToDateKey(today, 1);
+      : earliestBookablePickupDate(cutoffTime);
 
     if (pickupDateKey < minimumPickupDate) {
-      throw new BadRequestException('Pickup date must be at least tomorrow');
+      throw new BadRequestException(
+        isPastDailyCutoff(cutoffTime) &&
+        pickupDateKey >= addDaysToDateKey(today, 1)
+          ? `Bookings placed after the daily ${cutoffTime} cutoff start on ${minimumPickupDate}. Please choose a later pickup date.`
+          : 'Pickup date must be at least tomorrow',
+      );
     }
 
     if (deliveryDateKey < pickupDateKey) {
@@ -223,6 +237,7 @@ export class BookingService {
 
     const pickupStop = stops.find((stop) => stop.type === 'pickup');
     const deliveryStop = stops.find((stop) => stop.type === 'delivery');
+    const rating = await this.ratings.getForOrder(order.id);
     const orderedBy = await this.profiles.getById(order.senderId);
     const assignedBatch = deliveryStop?.batchId
       ? await this.batches.getById(deliveryStop.batchId)
@@ -257,6 +272,13 @@ export class BookingService {
       deliveryStop,
       pickupProof: pickupProofWithSignedUrl,
       pod: podWithSignedUrls,
+      rating,
+      canRate:
+        user.role === 'member' &&
+        order.senderId === user.id &&
+        order.currentStatus === 'delivered' &&
+        !rating &&
+        !!pod?.riderId,
       assignedRiderId: assignedBatch?.isConfirmed
         ? assignedBatch.assignedRiderId
         : undefined,
@@ -278,8 +300,10 @@ export class BookingService {
       dto.dropoffLng,
     );
 
-    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
+    const dailyCapacityLimit = (
+      await this.aiService.getEffectiveDailyCapacity(deliveryDate)
+    ).limit;
     if (
       (await this.orders.countForDeliveryDate(deliveryDate)) >=
       dailyCapacityLimit
@@ -399,7 +423,9 @@ export class BookingService {
       dto.dropoffLng,
     );
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
-    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
+    const dailyCapacityLimit = (
+      await this.aiService.getEffectiveDailyCapacity(deliveryDate)
+    ).limit;
     if (
       (await this.orders.countForDeliveryDate(deliveryDate)) >=
       dailyCapacityLimit
@@ -589,7 +615,9 @@ export class BookingService {
       );
     }
 
-    const dailyCapacityLimit = this.settingsService.getDailyCapacity();
+    const dailyCapacityLimit = (
+      await this.aiService.getEffectiveDailyCapacity(newDate)
+    ).limit;
     if (
       (await this.orders.countForDeliveryDate(newDate)) >= dailyCapacityLimit
     ) {

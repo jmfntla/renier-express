@@ -4,6 +4,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { AiService } from './ai.service';
+import { ImportTrainingDataDto } from './dto/import-training-data.dto';
 
 @ApiTags('AI / Forecasting')
 @Controller()
@@ -58,6 +59,16 @@ export class AiController {
   })
   retrain(@Body() body: { target?: 'all' | 'prophet' | 'xgboost' }) {
     return this.aiService.retrain(body.target ?? 'all');
+  }
+
+  @Post('admin/ai/training-data/import')
+  @Roles('admin')
+  @ApiOperation({
+    summary:
+      'Bulk-import historical operational records as AI training data',
+  })
+  importTrainingData(@Body() dto: ImportTrainingDataDto) {
+    return this.aiService.importTrainingRows(dto.rows);
   }
 
   @Patch('admin/settings/capacity')

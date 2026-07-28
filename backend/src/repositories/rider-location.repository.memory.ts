@@ -26,4 +26,8 @@ export class InMemoryRiderLocationRepository extends RiderLocationRepository {
   listForRider(riderId: string): Promise<RiderLocation[]> {
     return Promise.resolve(this.store.listRiderLocations(riderId));
   }
+
+  pruneOlderThan(cutoffIso: string): Promise<number> {
+    return Promise.resolve(this.store.pruneRiderLocations(cutoffIso));
+  }
 }

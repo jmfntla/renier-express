@@ -64,7 +64,7 @@ describe('PickupProofService', () => {
       preferredDeliveryDate: '2026-05-09',
       itemDescription: 'Documents',
       assignedHub: 'makati',
-      currentStatus: 'assigned',
+      currentStatus: 'out_for_pickup',
       failedAttemptCount: 0,
     });
 

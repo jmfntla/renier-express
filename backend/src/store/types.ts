@@ -36,6 +36,7 @@ export interface Profile {
   password: string;
   registrationStatus: RegistrationStatus;
   dcphIdPhotoPath?: string;
+  avatarPath?: string;
   rejectionReason?: string;
   inviteLinkId?: string;
   isActive: boolean;
@@ -102,6 +103,8 @@ export interface Order {
   assignedHub: HubId;
   currentStatus: OrderStatus;
   failedAttemptCount: number;
+  /** Deadline for the rider to accept a same-day (intra-day) insertion. */
+  intradayExpiresAt?: string;
   paymentOnDelivery?: boolean;
   codAmount?: number;
   deliveryFeeAmount?: number;
@@ -215,6 +218,17 @@ export interface ProofOfPickup {
   capturedAt: string;
   latitude?: number;
   longitude?: number;
+  createdAt: string;
+}
+
+export interface Rating {
+  id: string;
+  testRunId?: string;
+  orderId: string;
+  riderId: string;
+  byProfileId: string;
+  stars: number;
+  comment?: string;
   createdAt: string;
 }
 

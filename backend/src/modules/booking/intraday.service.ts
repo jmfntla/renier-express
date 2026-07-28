@@ -5,6 +5,8 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
 } from '@nestjs/common';
 import { haversineKm } from '../../common/utils/haversine';
 import { BatchRepository } from '../../repositories/batch.repository';
@@ -14,7 +16,7 @@ import { RiderLocationRepository } from '../../repositories/rider-location.repos
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
-import { Profile, HubId } from '../../store/types';
+import { Order, Profile, HubId } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { RouteService } from '../route/route.service';
 import { CreateIntradayDto } from './dto/create-intraday.dto';
@@ -29,10 +31,33 @@ import {
 
 const PROXIMITY_RADIUS_KM = 15;
 const FLAT_DELIVERY_FEE_PHP = 100;
+export const INSERTION_RESPONSE_TTL_MS = 10 * 60 * 1000;
+const EXPIRY_SWEEP_INTERVAL_MS = 60 * 1000;
 
 @Injectable()
-export class IntradayService {
+export class IntradayService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(IntradayService.name);
+  private expirySweepTimer?: NodeJS.Timeout;
+
+  onModuleInit() {
+    // Background sweep that auto-declines timed-out insertion requests.
+    // Disabled under jest; specs call expireOverdueInsertions() directly.
+    if (process.env.JEST_WORKER_ID !== undefined) {
+      return;
+    }
+    this.expirySweepTimer = setInterval(() => {
+      void this.expireOverdueInsertions().catch((error) =>
+        this.logger.warn(`Intra-day expiry sweep failed: ${error}`),
+      );
+    }, EXPIRY_SWEEP_INTERVAL_MS);
+    this.expirySweepTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.expirySweepTimer) {
+      clearInterval(this.expirySweepTimer);
+    }
+  }
 
   private roundMoney(amount: number): number {
     return Math.round(amount * 100) / 100;
@@ -153,6 +178,9 @@ export class IntradayService {
 
     const assignedHub: HubId = dto.pickupLatitude > 14.7 ? 'bulacan' : 'makati';
     const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+    const insertionExpiresAt = new Date(
+      Date.now() + INSERTION_RESPONSE_TTL_MS,
+    ).toISOString();
 
     const order = await this.orders.create({
       referenceCode: this.store.generateReferenceCode(new Date()),
@@ -171,6 +199,7 @@ export class IntradayService {
       assignedHub,
       currentStatus: 'order_placed',
       failedAttemptCount: 0,
+      intradayExpiresAt: insertionExpiresAt,
       paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
       codAmount: paymentOnDelivery.codAmount,
       deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
@@ -192,7 +221,7 @@ export class IntradayService {
         type: 'intraday_insertion',
         pickupAddress: dto.pickupAddress,
         distanceKm: Math.round(eligibleRider.distanceKm * 10) / 10,
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        expiresAt: insertionExpiresAt,
       },
       true,
     );
@@ -220,6 +249,15 @@ export class IntradayService {
     if (!order) throw new NotFoundException('Order not found');
     if (order.currentStatus !== 'order_placed') {
       throw new ConflictException('Insertion request is no longer pending');
+    }
+    if (
+      order.intradayExpiresAt &&
+      new Date(order.intradayExpiresAt).getTime() < Date.now()
+    ) {
+      await this.expireInsertion(order);
+      throw new ConflictException(
+        'Insertion request expired and has been queued for next-day batching',
+      );
     }
 
     const existingStops = await this.stops.listForOrder(order.id);
@@ -261,7 +299,10 @@ export class IntradayService {
       isPriority: false,
     });
 
-    await this.orders.update(order.id, { currentStatus: 'confirmed' });
+    await this.orders.update(order.id, {
+      currentStatus: 'confirmed',
+      intradayExpiresAt: null,
+    });
     await this.history.create({
       orderId: order.id,
       fromStatus: 'order_placed',
@@ -314,6 +355,7 @@ export class IntradayService {
       currentStatus: 'confirmed',
       preferredPickupDate: tomorrow,
       preferredDeliveryDate: tomorrow,
+      intradayExpiresAt: null,
     });
     await this.history.create({
       orderId: order.id,
@@ -343,5 +385,71 @@ export class IntradayService {
     }
 
     return { order, rescheduledTo: tomorrow };
+  }
+
+  /**
+   * Auto-declines a pending insertion whose 10-minute response window has
+   * lapsed: the order is confirmed for the next day so the regular batch
+   * generation picks it up (same outcome as a rider decline).
+   */
+  private async expireInsertion(order: Order) {
+    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
+    await this.orders.update(order.id, {
+      currentStatus: 'confirmed',
+      preferredPickupDate: tomorrow,
+      preferredDeliveryDate: tomorrow,
+      intradayExpiresAt: null,
+    });
+    await this.history.create({
+      orderId: order.id,
+      fromStatus: 'order_placed',
+      toStatus: 'confirmed',
+      remarks:
+        'Intra-day insertion timed out with no rider response; queued for next-day batching',
+    });
+
+    this.notificationService.notify(
+      order.senderId,
+      'Pickup rescheduled',
+      `No rider was able to accept your same-day pickup in time. Order ${order.referenceCode} was rescheduled for ${tomorrow}.`,
+      { orderId: order.id },
+    );
+
+    const admins = (await this.store.listProfiles()).filter(
+      (p) => p.role === 'admin',
+    );
+    for (const admin of admins) {
+      this.notificationService.notify(
+        admin.id,
+        'Intra-day insertion expired',
+        `Insertion request for order ${order.referenceCode} timed out and was queued for ${tomorrow}.`,
+        { orderId: order.id },
+      );
+    }
+
+    return { order: await this.orders.getById(order.id), rescheduledTo: tomorrow };
+  }
+
+  /** Sweeps all pending insertions past their response deadline. */
+  async expireOverdueInsertions(): Promise<number> {
+    const now = Date.now();
+    const overdue = (await this.orders.list()).filter(
+      (order) =>
+        order.currentStatus === 'order_placed' &&
+        order.intradayExpiresAt &&
+        new Date(order.intradayExpiresAt).getTime() < now,
+    );
+
+    for (const order of overdue) {
+      try {
+        await this.expireInsertion(order);
+      } catch (error) {
+        this.logger.warn(
+          `Failed to expire insertion for order ${order.id}: ${error}`,
+        );
+      }
+    }
+
+    return overdue.length;
   }
 }

@@ -59,3 +59,8 @@ export function philippineDayOfWeek(date: Date = new Date()): number {
 export function philippineHourOfDay(date: Date = new Date()): number {
   return shiftedToPhilippineWallClock(date).getUTCHours();
 }
+
+export function philippineMinutesOfDay(date: Date = new Date()): number {
+  const shifted = shiftedToPhilippineWallClock(date);
+  return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+}

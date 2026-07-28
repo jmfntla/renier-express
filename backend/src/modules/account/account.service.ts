@@ -14,6 +14,7 @@ import {
   PersistenceMode,
   resolvePersistenceMode,
 } from '../../common/utils/persistence-mode';
+import { UploadService } from '../upload/upload.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ChangeEmailDto } from './dto/change-email.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -35,8 +36,18 @@ export class AccountService {
     private readonly profiles: ProfileRepository,
     private readonly supabase: SupabaseService,
     private readonly configService: ConfigService,
+    private readonly uploadService: UploadService,
   ) {
     this.mode = resolvePersistenceMode(configService);
+  }
+
+  private async withAvatarUrl(profile: Profile) {
+    const { password, ...safe } = profile;
+    void password;
+    const avatarUrl = profile.avatarPath
+      ? await this.uploadService.createSignedUrl('avatars', profile.avatarPath)
+      : undefined;
+    return { ...safe, avatarUrl };
   }
 
   async getMe(user: Profile) {
@@ -44,9 +55,7 @@ export class AccountService {
     if (!profile) {
       throw new NotFoundException('Profile not found');
     }
-    const { password, ...safe } = profile;
-    void password;
-    return safe;
+    return this.withAvatarUrl(profile);
   }
 
   getNotificationPreferences(user: Profile) {
@@ -61,13 +70,15 @@ export class AccountService {
   }
 
   async updateMyProfile(user: Profile, dto: UpdateProfileDto) {
-    const updated = await this.profiles.update(user.id, {
-      fullName: dto.fullName.trim(),
-      contactNumber: dto.contactNumber.trim(),
-    });
-    const { password, ...safe } = updated;
-    void password;
-    return safe;
+    const patch: Record<string, string> = {};
+    if (dto.fullName !== undefined) patch.fullName = dto.fullName.trim();
+    if (dto.contactNumber !== undefined) {
+      patch.contactNumber = dto.contactNumber.trim();
+    }
+    if (dto.avatarPath !== undefined) patch.avatarPath = dto.avatarPath.trim();
+
+    const updated = await this.profiles.update(user.id, patch);
+    return this.withAvatarUrl(updated);
   }
 
   async changePassword(

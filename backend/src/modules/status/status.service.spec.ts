@@ -106,6 +106,77 @@ describe('StatusService', () => {
     );
   });
 
+  it('automatically returns the order to sender on the third failed attempt', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const rider = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-0099',
+      senderId: member.id,
+      recipientName: 'Ana',
+      recipientContact: '09170000009',
+      pickupAddress: 'A',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Box',
+      assignedHub: 'makati',
+      currentStatus: 'out_for_delivery',
+      failedAttemptCount: 2,
+    });
+
+    const updated = await service.update(order.id, rider, {
+      toStatus: 'failed_attempt',
+    });
+
+    expect(updated.currentStatus).toBe('returned_to_sender');
+    expect(updated.failedAttemptCount).toBe(3);
+    expect(store.listNotifications(member.id).at(-1)?.title).toBe(
+      'Returning to sender',
+    );
+  });
+
+  it('keeps the order in failed_attempt below the 3-attempt threshold', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const rider = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-0100',
+      senderId: member.id,
+      recipientName: 'Ana',
+      recipientContact: '09170000009',
+      pickupAddress: 'A',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Box',
+      assignedHub: 'makati',
+      currentStatus: 'out_for_delivery',
+      failedAttemptCount: 1,
+    });
+
+    const updated = await service.update(order.id, rider, {
+      toStatus: 'failed_attempt',
+    });
+
+    expect(updated.currentStatus).toBe('failed_attempt');
+    expect(updated.failedAttemptCount).toBe(2);
+  });
+
   it('marks only the selected delivery order as out for delivery', async () => {
     const member = store
       .listProfiles()
@@ -260,7 +331,7 @@ describe('StatusService', () => {
       preferredDeliveryDate: '2026-04-25',
       itemDescription: 'Parcel',
       assignedHub: 'makati',
-      currentStatus: 'assigned',
+      currentStatus: 'out_for_pickup',
       failedAttemptCount: 0,
     });
     const pickupStop = store.createStop({
@@ -317,7 +388,7 @@ describe('StatusService', () => {
       preferredDeliveryDate: '2026-04-25',
       itemDescription: 'Parcel',
       assignedHub: 'makati',
-      currentStatus: 'assigned',
+      currentStatus: 'out_for_pickup',
       failedAttemptCount: 0,
     });
     store.createStop({

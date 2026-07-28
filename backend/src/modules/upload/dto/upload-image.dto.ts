@@ -5,6 +5,7 @@ export const IMAGE_BUCKETS = [
   'item-photos',
   'pod-photos',
   'pickup-photos',
+  'avatars',
 ] as const;
 export type ImageBucket = (typeof IMAGE_BUCKETS)[number];
 

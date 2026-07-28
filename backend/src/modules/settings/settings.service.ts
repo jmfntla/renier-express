@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AppStore } from '../../store/app.store';
+import {
+  earliestBookablePickupDate,
+  isPastDailyCutoff,
+} from '../../common/utils/booking-cutoff';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 
 export interface BusinessSettings {
@@ -7,6 +11,10 @@ export interface BusinessSettings {
   riderCommissionPhp: number;
   cutoffTime: string;
   dailyCapacity: number;
+  /** True when the current PH time is past today's booking cutoff. */
+  isPastCutoff: boolean;
+  /** Earliest pickup date a member can book right now (cutoff-aware). */
+  earliestBookablePickupDate: string;
 }
 
 /**
@@ -37,11 +45,14 @@ export class SettingsService {
   }
 
   getBusinessSettings(): BusinessSettings {
+    const cutoffTime = this.getCutoffTime();
     return {
       deliveryFeePhp: this.getDeliveryFeePhp(),
       riderCommissionPhp: this.getRiderCommissionPhp(),
-      cutoffTime: this.getCutoffTime(),
+      cutoffTime,
       dailyCapacity: this.getDailyCapacity(),
+      isPastCutoff: isPastDailyCutoff(cutoffTime),
+      earliestBookablePickupDate: earliestBookablePickupDate(cutoffTime),
     };
   }
 
