@@ -7,9 +7,12 @@ import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/developer_mode_tile.dart';
+import '../../widgets/profile_avatar.dart';
 
 class RiderProfileScreen extends ConsumerStatefulWidget {
   const RiderProfileScreen({super.key});
@@ -131,7 +134,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$e'.replaceFirst('Exception: ', '')),
+          content: Text(describeError(ref, e)),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -255,17 +258,9 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                           Row(
                             children: [
                               const SizedBox(width: 22),
-                              CircleAvatar(
+                              EditableProfileAvatar(
+                                fullName: fullName,
                                 radius: 40,
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                child: Text(
-                                  _initials(fullName),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium
-                                      ?.copyWith(fontWeight: FontWeight.w800),
-                                ),
                               ),
                               const SizedBox(width: 18),
                               Expanded(
@@ -299,6 +294,15 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                         text: riderProfile.vehiclePlate!,
                                       ),
                                     ],
+                                    const SizedBox(height: 6),
+                                    _InfoLine(
+                                      icon: Icons.star_rounded,
+                                      text: riderProfile.ratingCount == 0
+                                          ? 'No ratings yet'
+                                          : '${riderProfile.ratingAverage.toStringAsFixed(1)} '
+                                                '(${riderProfile.ratingCount} '
+                                                '${riderProfile.ratingCount == 1 ? 'rating' : 'ratings'})',
+                                    ),
                                   ],
                                 ),
                               ),
@@ -482,6 +486,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 18),
+                    const DeveloperModeTile(),
                     const SizedBox(height: 26),
                     TestKeys.semantics(
                       TestKeys.riderProfileLogout,
@@ -578,21 +584,6 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
     return 'Rider since ${formatPhilippineRaw(raw, 'MMM d, yyyy')}';
   }
 
-  String _initials(String fullName) {
-    final parts = fullName
-        .split(' ')
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) {
-      return 'RD';
-    }
-    if (parts.length == 1) {
-      return parts.first.substring(0, 1).toUpperCase();
-    }
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
-        .toUpperCase();
-  }
 }
 
 // ── Earnings Overview widget ─────────────────────────────────────────────────

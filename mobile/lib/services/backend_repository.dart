@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/app_models.dart';
 import '../utils/philippine_time.dart';
 import 'api_client.dart';
+import 'offline_cache_storage.dart';
 
 class BackendRepository {
   BackendRepository(this._apiClient);
@@ -12,8 +13,35 @@ class BackendRepository {
   final ApiClient _apiClient;
   final Map<String, _CacheEntry<dynamic>> _responseCache = {};
   final Map<String, Future<dynamic>> _inflightRequests = {};
+  final OfflineCacheStorage _offlineCache = OfflineCacheStorage();
+  final Map<String, DateTime> _servedOfflineAt = {};
 
   static const Duration _defaultCacheTtl = Duration(minutes: 2);
+
+  /// When the last load for [cacheKey] was served from the persistent
+  /// offline snapshot (network unavailable), returns the snapshot time.
+  DateTime? offlineDataTimestamp(String cacheKey) =>
+      _servedOfflineAt[cacheKey];
+
+  /// Fetches [cacheKey] live, snapshotting the raw response for offline
+  /// viewing; falls back to the last snapshot when the fetch fails.
+  Future<T> _fetchWithOfflineFallback<T>(
+    String cacheKey,
+    Future<T> Function() fetch,
+  ) async {
+    try {
+      final value = await fetch();
+      _servedOfflineAt.remove(cacheKey);
+      return value;
+    } catch (_) {
+      final snapshot = await _offlineCache.read(cacheKey);
+      if (snapshot == null) {
+        rethrow;
+      }
+      _servedOfflineAt[cacheKey] = snapshot.savedAt;
+      return snapshot.data as T;
+    }
+  }
 
   void clearCache() {
     _logCache('clear all cache entries');
@@ -153,18 +181,28 @@ class BackendRepository {
 
   Future<Map<String, dynamic>> updateMyProfile(
     String accessToken, {
-    required String fullName,
-    required String contactNumber,
+    String? fullName,
+    String? contactNumber,
+    String? avatarPath,
   }) async {
     final response = await _apiClient.patch(
       '/me/profile',
       accessToken: accessToken,
       data: {
-        'fullName': fullName.trim(),
-        'contactNumber': contactNumber.trim(),
+        if (fullName != null) 'fullName': fullName.trim(),
+        if (contactNumber != null) 'contactNumber': contactNumber.trim(),
+        'avatarPath': ?avatarPath,
       },
     ) as Map<String, dynamic>;
     return response;
+  }
+
+  Future<AccountProfile> me(String accessToken) async {
+    final response = await _apiClient.get(
+      '/me',
+      accessToken: accessToken,
+    ) as Map<String, dynamic>;
+    return AccountProfile.fromJson(response);
   }
 
   Future<List<BookingSummary>> memberBookings(
@@ -218,12 +256,19 @@ class BackendRepository {
       'booking.detail:$bookingId',
       forceRefresh: forceRefresh,
       loader: () async {
-        final response =
-            await _apiClient.get(
-                  '/bookings/$bookingId',
-                  accessToken: accessToken,
-                )
-                as Map<String, dynamic>;
+        final response = await _fetchWithOfflineFallback<Map<String, dynamic>>(
+          'booking.detail:$bookingId',
+          () async {
+            final live =
+                await _apiClient.get(
+                      '/bookings/$bookingId',
+                      accessToken: accessToken,
+                    )
+                    as Map<String, dynamic>;
+            await _offlineCache.save('booking.detail:$bookingId', live);
+            return live;
+          },
+        );
 
         return BookingDetail.fromJson(response);
       },
@@ -279,6 +324,24 @@ class BackendRepository {
       '/bookings/$bookingId/reschedule',
       accessToken: accessToken,
       data: {'newDate': newDate},
+    );
+    _invalidatePrefixes(_orderLifecyclePrefixes(bookingId));
+  }
+
+  Future<void> rateBooking(
+    String accessToken,
+    String bookingId, {
+    required int stars,
+    String? comment,
+  }) async {
+    await _apiClient.post(
+      '/bookings/$bookingId/rating',
+      accessToken: accessToken,
+      data: {
+        'stars': stars,
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
+      },
     );
     _invalidatePrefixes(_orderLifecyclePrefixes(bookingId));
   }
@@ -666,9 +729,19 @@ class BackendRepository {
       'rider.route.today',
       forceRefresh: forceRefresh,
       loader: () async {
-        final response =
-            await _apiClient.get('/rider/route/today', accessToken: accessToken)
-                as List<dynamic>;
+        final response = await _fetchWithOfflineFallback<List<dynamic>>(
+          'rider.route.today',
+          () async {
+            final live =
+                await _apiClient.get(
+                      '/rider/route/today',
+                      accessToken: accessToken,
+                    )
+                    as List<dynamic>;
+            await _offlineCache.save('rider.route.today', live);
+            return live;
+          },
+        );
 
         final routeStops = <RouteStop>[];
         for (final batch in response.cast<Map<String, dynamic>>()) {

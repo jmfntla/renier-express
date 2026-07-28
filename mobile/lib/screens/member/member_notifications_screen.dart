@@ -8,6 +8,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/notification_routes.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -126,7 +127,7 @@ class _MemberNotificationsScreenState
                       EmptyStateCard(
                         icon: Icons.error_outline_rounded,
                         title: 'Failed to load notifications',
-                        message: '${snapshot.error}',
+                        message: describeError(ref, snapshot.error),
                       )
                     else if (notifications.isEmpty)
                       TestKeys.semantics(

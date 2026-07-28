@@ -9,6 +9,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -216,7 +217,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
                       EmptyStateCard(
                         icon: Icons.error_outline_rounded,
                         title: 'Failed to load bookings',
-                        message: '${snapshot.error}',
+                        message: describeError(ref, snapshot.error),
                       )
                     else if (activeBookings.isEmpty)
                       TestKeys.semantics(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
 
 class NotificationPreferencesScreen extends ConsumerStatefulWidget {
@@ -68,7 +69,7 @@ class _NotificationPreferencesScreenState
         setState(() => _prefs = previous);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
+            content: Text(describeError(ref, error)),
           ),
         );
       }
@@ -125,7 +126,7 @@ class _NotificationPreferencesScreenState
                     child: EmptyStateCard(
                       icon: Icons.error_outline_rounded,
                       title: 'Unable to load preferences',
-                      message: '${snapshot.error}',
+                      message: describeError(ref, snapshot.error),
                     ),
                   );
                 }

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../config/runtime_env.dart';
+import '../utils/api_exception.dart';
 
 class ApiClient {
   ApiClient()
@@ -182,18 +183,17 @@ class ApiClient {
           lastConnectivityError = error;
           continue;
         }
+        final apiError = _describeError(error);
         _logApi(
-          '$method $path failed in ${stopwatch.elapsedMilliseconds}ms via $baseUrl: ${_describeError(error)}',
+          '$method $path failed in ${stopwatch.elapsedMilliseconds}ms via $baseUrl: ${apiError.developerMessage ?? apiError.userMessage}',
         );
-        throw Exception(_describeError(error));
+        throw apiError;
       }
     }
 
-    throw Exception(
-      _describeConnectivityFailure(
-        lastConnectivityError,
-        attemptedUrls: _baseUrls,
-      ),
+    throw _describeConnectivityFailure(
+      lastConnectivityError,
+      attemptedUrls: _baseUrls,
     );
   }
 
@@ -233,48 +233,63 @@ class ApiClient {
         error.type == DioExceptionType.receiveTimeout;
   }
 
-  String _describeError(DioException error) {
+  ApiException _describeError(DioException error) {
     final statusCode = error.response?.statusCode;
     final payload = error.response?.data;
 
+    String? userMessage;
+    String? developerMessage;
+
     if (payload is Map<String, dynamic>) {
-      final message = payload['message'];
-      if (message is String && message.trim().isNotEmpty) {
-        return message;
-      }
-      if (message is List && message.isNotEmpty) {
-        return message.join(', ');
-      }
+      userMessage = _extractMessage(payload['message']);
       final nestedError = payload['error'];
       if (nestedError is Map<String, dynamic>) {
-        final nestedMessage = nestedError['message'];
-        if (nestedMessage is String && nestedMessage.trim().isNotEmpty) {
-          return nestedMessage;
-        }
-        if (nestedMessage is List && nestedMessage.isNotEmpty) {
-          return nestedMessage.join(', ');
-        }
-      }
-      if (nestedError is String && nestedError.trim().isNotEmpty) {
-        return nestedError;
+        userMessage ??= _extractMessage(nestedError['message']);
+        developerMessage = _extractMessage(nestedError['developerMessage']);
+      } else if (nestedError is String && nestedError.trim().isNotEmpty) {
+        userMessage ??= nestedError.trim();
       }
     }
 
-    if (statusCode == 401) {
-      return 'Invalid email or password.';
-    }
-    if (statusCode == 403) {
-      return 'Your account cannot access this action yet.';
+    if (userMessage == null) {
+      if (statusCode == 401) {
+        userMessage = 'Invalid email or password.';
+      } else if (statusCode == 403) {
+        userMessage = 'Your account cannot access this action yet.';
+      } else {
+        userMessage =
+            'Request failed${statusCode == null ? '' : ' ($statusCode)'}.';
+      }
     }
 
-    return 'Request failed${statusCode == null ? '' : ' ($statusCode)'}.';
+    // Fall back to Dio's own detail for developer mode when the backend did not
+    // provide a separate technical message.
+    developerMessage ??= error.message?.trim().isNotEmpty == true
+        ? error.message!.trim()
+        : null;
+
+    return ApiException(
+      userMessage,
+      developerMessage: developerMessage,
+      statusCode: statusCode,
+    );
   }
 
-  String _describeConnectivityFailure(
+  String? _extractMessage(dynamic value) {
+    if (value is String && value.trim().isNotEmpty) {
+      return value.trim();
+    }
+    if (value is List && value.isNotEmpty) {
+      return value.join(', ');
+    }
+    return null;
+  }
+
+  ApiException _describeConnectivityFailure(
     DioException? error, {
     required List<String> attemptedUrls,
   }) {
-    final details = [
+    final developerDetails = [
       'Unable to reach the backend server.',
       'Tried: ${attemptedUrls.join(', ')}.',
       'Make sure the Nest API is running on port 3000 and that your device can reach your computer on the selected host.',
@@ -283,10 +298,13 @@ class ApiClient {
     if (error != null &&
         error.message != null &&
         error.message!.trim().isNotEmpty) {
-      details.add(error.message!.trim());
+      developerDetails.add(error.message!.trim());
     }
 
-    return details.join(' ');
+    return ApiException(
+      "Can't reach the server. Please check your internet connection and try again.",
+      developerMessage: developerDetails.join(' '),
+    );
   }
 
   dynamic _unwrap(dynamic payload) {

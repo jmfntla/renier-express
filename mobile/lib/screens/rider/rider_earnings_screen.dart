@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -85,7 +86,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                       ? EmptyStateCard(
                           icon: Icons.error_outline_rounded,
                           title: 'Unable to load earnings',
-                          message: '${snapshot.error}',
+                          message: describeError(ref, snapshot.error),
                         )
                       : summary == null
                       ? const EmptyStateCard(

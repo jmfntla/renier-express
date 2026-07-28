@@ -9,6 +9,8 @@ import '../../providers/session_provider.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/developer_mode_tile.dart';
+import '../../widgets/profile_avatar.dart';
 
 class MemberProfileScreen extends ConsumerStatefulWidget {
   const MemberProfileScreen({super.key});
@@ -70,7 +72,6 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
     final registrationStatus =
         session?.registrationStatus ?? RegistrationStatus.pending;
     final isApproved = registrationStatus == RegistrationStatus.approved;
-    final initials = _initials(fullName);
     final memberSince = _memberSinceLabel(session?.createdAt);
 
     return FutureBuilder<List<BookingSummary>>(
@@ -109,18 +110,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                     Center(
                       child: Column(
                         children: [
-                          CircleAvatar(
-                            radius: 40,
-                            backgroundColor: AppColors.primaryTint,
-                            child: Text(
-                              initials,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          ),
+                          EditableProfileAvatar(fullName: fullName),
                           const SizedBox(height: 14),
                           Text(
                             fullName,
@@ -358,6 +348,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 18),
+                    const DeveloperModeTile(),
+                    const SizedBox(height: 18),
                     Center(
                       child: Text(
                         'Version 1.0.0',
@@ -401,22 +393,6 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
     return value.contains('deliver') ||
         value.contains('cancel') ||
         value.contains('failed');
-  }
-
-  String _initials(String fullName) {
-    final parts = fullName
-        .split(' ')
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) {
-      return 'M';
-    }
-    if (parts.length == 1) {
-      return parts.first.substring(0, 1).toUpperCase();
-    }
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
-        .toUpperCase();
   }
 
   String _memberSinceLabel(String? raw) {

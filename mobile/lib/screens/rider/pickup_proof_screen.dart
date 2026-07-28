@@ -13,6 +13,7 @@ import '../../config/runtime_env.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -260,8 +261,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
   }
 
   String _describeError(Object error) {
-    final raw = error.toString().replaceFirst('Exception: ', '').trim();
-    return raw.isEmpty ? 'Something went wrong.' : raw;
+    return describeError(ref, error, fallback: 'Something went wrong.');
   }
 
   @override
@@ -295,7 +295,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                     ? EmptyStateCard(
                         icon: Icons.error_outline_rounded,
                         title: 'Unable to load pickup',
-                        message: '${snapshot.error}',
+                        message: describeError(ref, snapshot.error),
                       )
                     : detail == null
                     ? const EmptyStateCard(

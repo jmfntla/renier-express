@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 
@@ -106,7 +107,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(content: Text(describeError(ref, e))),
       );
     } finally {
       if (mounted) setState(() => _isExporting = false);
@@ -213,8 +214,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
                   EmptyStateCard(
                     icon: Icons.error_outline_rounded,
                     title: 'Failed to load analytics',
-                    message:
-                        '${snapshot.error}'.replaceFirst('Exception: ', ''),
+                    message: describeError(ref, snapshot.error),
                   )
                 else ...[
                   _buildSummaryGrid(snapshot.data!),

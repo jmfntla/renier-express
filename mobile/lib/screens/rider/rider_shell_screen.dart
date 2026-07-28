@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../widgets/app_ui.dart';
+import '../../widgets/rider_location_broadcaster.dart';
 
 class RiderShellScreen extends StatelessWidget {
   const RiderShellScreen({
@@ -26,7 +27,12 @@ class RiderShellScreen extends StatelessWidget {
         ],
         onTap: (index) => _onTap(context, index),
       ),
-      child: child,
+      child: Stack(
+        children: [
+          child,
+          const RiderLocationBroadcaster(),
+        ],
+      ),
     );
   }
 

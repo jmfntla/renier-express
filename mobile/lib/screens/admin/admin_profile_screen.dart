@@ -7,9 +7,12 @@ import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/developer_mode_tile.dart';
+import '../../widgets/profile_avatar.dart';
 
 class AdminProfileScreen extends ConsumerStatefulWidget {
   const AdminProfileScreen({super.key});
@@ -112,7 +115,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            content: Text(describeError(ref, e)),
           ),
         );
       }
@@ -173,12 +176,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                 SurfaceCard(
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 22,
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        child: Text(_initials(name)),
-                      ),
+                      EditableProfileAvatar(fullName: name, radius: 22),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -338,6 +336,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 18),
+                const DeveloperModeTile(),
                 const SizedBox(height: 28),
                 TestKeys.semantics(
                   TestKeys.adminProfileLogout,
@@ -527,7 +527,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            content: Text(describeError(ref, e)),
           ),
         );
       }
@@ -545,21 +545,6 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
     return '$hour12:$minute $period';
   }
 
-  static String _initials(String fullName) {
-    final parts = fullName
-        .split(' ')
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) {
-      return 'AD';
-    }
-    if (parts.length == 1) {
-      return parts.first.substring(0, 1).toUpperCase();
-    }
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
-        .toUpperCase();
-  }
 }
 
 class _CapacityDialog extends StatefulWidget {

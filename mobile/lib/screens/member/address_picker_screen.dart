@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -10,9 +11,10 @@ import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../services/places_service.dart';
+import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
 
-class AddressPickerScreen extends StatefulWidget {
+class AddressPickerScreen extends ConsumerStatefulWidget {
   const AddressPickerScreen({
     required this.title,
     required this.initialAddress,
@@ -27,10 +29,11 @@ class AddressPickerScreen extends StatefulWidget {
   final double initialLongitude;
 
   @override
-  State<AddressPickerScreen> createState() => _AddressPickerScreenState();
+  ConsumerState<AddressPickerScreen> createState() =>
+      _AddressPickerScreenState();
 }
 
-class _AddressPickerScreenState extends State<AddressPickerScreen> {
+class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
   final _queryController = TextEditingController();
   final _placesService = GooglePlacesService();
 
@@ -396,7 +399,7 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
   }
 
   String _cleanError(Object error) {
-    return error.toString().replaceFirst('Exception: ', '');
+    return describeError(ref, error);
   }
 }
 
