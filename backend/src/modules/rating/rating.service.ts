@@ -24,7 +24,20 @@ export class RatingService {
     private readonly pods: ProofOfDeliveryRepository,
   ) {}
 
-  async getForOrder(orderId: string): Promise<Rating | undefined> {
+  async getForOrder(
+    user: Profile,
+    orderId: string,
+  ): Promise<Rating | undefined> {
+    // Enforce object-level authorization: a member may only read the rating of
+    // an order they sent. Admins may read any. Return 404 (not 403) on mismatch
+    // so order IDs cannot be enumerated for existence.
+    const order = await this.orders.getById(orderId);
+    if (!order) {
+      throw new NotFoundException('Booking not found');
+    }
+    if (user.role !== 'admin' && order.senderId !== user.id) {
+      throw new NotFoundException('Booking not found');
+    }
     return this.ratings.getForOrder(orderId);
   }
 

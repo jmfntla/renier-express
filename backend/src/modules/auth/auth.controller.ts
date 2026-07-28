@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -22,6 +23,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('auth/register')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
     summary:
       'Register a new member account. Optional inviteCode enables immediate approval.',
@@ -31,6 +33,7 @@ export class AuthController {
   }
 
   @Post('auth/register/invite/:token')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
     summary:
       'Legacy alias: register using an invite code/token passed in the URL',
@@ -41,12 +44,14 @@ export class AuthController {
   }
 
   @Post('auth/login')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Login and receive a JWT token' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
 
   @Post('auth/forgot-password')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Request a password reset email' })
   @ApiBody({ schema: { type: 'object', properties: { email: { type: 'string', example: 'juan.delacruz@email.com' } }, required: ['email'] } })
   async forgotPassword(@Body() body: { email: string }) {
