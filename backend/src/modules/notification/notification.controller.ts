@@ -24,8 +24,8 @@ export class NotificationController {
   @Patch(':id/read')
   @ApiOperation({ summary: 'Mark a notification as read' })
   @ApiParam({ name: 'id', example: 'notif-001-abc' })
-  markRead(@Param('id') id: string) {
-    return this.notificationService.markRead(id);
+  markRead(@Req() request: { user: Profile }, @Param('id') id: string) {
+    return this.notificationService.markRead(id, request.user.id);
   }
 
   @Patch('read/all')

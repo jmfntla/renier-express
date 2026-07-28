@@ -1,4 +1,9 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { NotificationRepository } from '../../repositories/notification.repository';
 import { AppStore } from '../../store/app.store';
 import { NotificationCategory, NotificationRecord } from '../../store/types';
@@ -67,8 +72,16 @@ export class NotificationService {
     return this.repository.listForRecipient(profileId);
   }
 
-  markRead(notificationId: string): Promise<NotificationRecord | undefined> {
-    return this.repository.markRead(notificationId);
+  async markRead(
+    notificationId: string,
+    recipientId: string,
+  ): Promise<NotificationRecord> {
+    const updated = await this.repository.markRead(notificationId, recipientId);
+    if (!updated) {
+      // Not found, or owned by another user — do not distinguish the two.
+      throw new NotFoundException('Notification not found');
+    }
+    return updated;
   }
 
   markAllRead(profileId: string): Promise<number> {

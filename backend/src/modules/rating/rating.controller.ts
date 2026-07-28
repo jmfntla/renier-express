@@ -37,8 +37,8 @@ export class RatingController {
   @Roles('member', 'admin')
   @ApiOperation({ summary: "Get a booking's rating, if any" })
   @ApiParam({ name: 'id', example: 'ord-001-abc' })
-  getForOrder(@Param('id') id: string) {
-    return this.ratingService.getForOrder(id);
+  getForOrder(@Req() request: { user: Profile }, @Param('id') id: string) {
+    return this.ratingService.getForOrder(request.user, id);
   }
 
   @Get('riders/:id/rating-summary')
