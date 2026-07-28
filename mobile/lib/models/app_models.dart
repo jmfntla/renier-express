@@ -1061,6 +1061,17 @@ class NotificationItem {
   final bool isRead;
   final String createdAt;
   final Map<String, dynamic>? data;
+
+  NotificationItem copyWith({bool? isRead}) {
+    return NotificationItem(
+      id: id,
+      title: title,
+      body: body,
+      isRead: isRead ?? this.isRead,
+      createdAt: createdAt,
+      data: data,
+    );
+  }
 }
 
 class RiderEarningsDay {

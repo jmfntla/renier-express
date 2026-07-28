@@ -356,14 +356,19 @@ Actual behavior:
 
 Routes:
 
-- `GET /notifications`
+- `GET /notifications?limit&offset`
 - `PATCH /notifications/:id/read`
 - `PATCH /notifications/read/all`
+- `DELETE /notifications/:id`
+- `DELETE /notifications`
 - `POST /notifications/device-token`
 
 Actual behavior:
 
 - in-app notifications always persist first
+- list calls default to `limit=20` and `offset=0`; paged list results are newest-first
+- the in-memory store preserves legacy unsorted insertion order when `listNotifications(profileId)` is called without pagination options, because backend specs rely on newest-last with `.at(-1)`
+- authenticated users can delete one of their own notifications or clear all notifications for their profile
 - optional FCM send follows persistence
 - FCM disables cleanly if Firebase credentials are not configured
 

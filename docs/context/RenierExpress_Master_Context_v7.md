@@ -176,9 +176,11 @@ Implemented behavior:
 ### 3.6 Notifications
 
 - Notification records are persisted through the notification repository.
+- Notification list reads are paginated/limited by default through `GET /notifications?limit&offset`.
+- Users can delete a single owned notification or clear all of their notifications.
 - FCM is wired through `firebase-admin` and device-token registration exists.
 - If Firebase credentials are missing, notification persistence still works and FCM silently disables itself.
-- Mobile push deep-link routing is implemented from notification payloads.
+- Mobile notifications support mark-read, mark-all-read, swipe-to-delete, clear-all confirmation, and push deep-link routing from notification payloads.
 
 ### 3.7 GPS And Tracking
 

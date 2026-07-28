@@ -1,10 +1,8 @@
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
-import { NotificationRepository } from '../../repositories/notification.repository';
+  ListNotificationsOptions,
+  NotificationRepository,
+} from '../../repositories/notification.repository';
 import { AppStore } from '../../store/app.store';
 import { NotificationCategory, NotificationRecord } from '../../store/types';
 import { FcmService } from './fcm.service';
@@ -68,8 +66,11 @@ export class NotificationService {
       });
   }
 
-  listForProfile(profileId: string): Promise<NotificationRecord[]> {
-    return this.repository.listForRecipient(profileId);
+  listForProfile(
+    profileId: string,
+    options?: ListNotificationsOptions,
+  ): Promise<NotificationRecord[]> {
+    return this.repository.listForRecipient(profileId, options);
   }
 
   async markRead(
@@ -86,5 +87,16 @@ export class NotificationService {
 
   markAllRead(profileId: string): Promise<number> {
     return this.repository.markAllRead(profileId);
+  }
+
+  deleteNotification(
+    profileId: string,
+    notificationId: string,
+  ): Promise<boolean> {
+    return this.repository.deleteForRecipient(profileId, notificationId);
+  }
+
+  deleteAllForProfile(profileId: string): Promise<number> {
+    return this.repository.deleteAll(profileId);
   }
 }

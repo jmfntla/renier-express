@@ -4,6 +4,7 @@ import { AppStore } from '../store/app.store';
 import { NotificationRecord } from '../store/types';
 import {
   CreateNotificationInput,
+  ListNotificationsOptions,
   NotificationRepository,
 } from './notification.repository';
 
@@ -19,8 +20,11 @@ export class InMemoryNotificationRepository extends NotificationRepository {
     );
   }
 
-  listForRecipient(profileId: string): Promise<NotificationRecord[]> {
-    return Promise.resolve(this.store.listNotifications(profileId));
+  listForRecipient(
+    profileId: string,
+    options?: ListNotificationsOptions,
+  ): Promise<NotificationRecord[]> {
+    return Promise.resolve(this.store.listNotifications(profileId, options));
   }
 
   markRead(
@@ -32,5 +36,13 @@ export class InMemoryNotificationRepository extends NotificationRepository {
 
   markAllRead(profileId: string): Promise<number> {
     return Promise.resolve(this.store.markAllNotificationsRead(profileId));
+  }
+
+  deleteForRecipient(profileId: string, id: string): Promise<boolean> {
+    return Promise.resolve(this.store.deleteNotification(profileId, id));
+  }
+
+  deleteAll(profileId: string): Promise<number> {
+    return Promise.resolve(this.store.deleteAllNotifications(profileId));
   }
 }

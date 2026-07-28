@@ -48,7 +48,8 @@ SessionUser _fakeUser(UserRole role) {
 }
 
 class _FakeSessionNotifier extends SessionNotifier {
-  _FakeSessionNotifier(SessionUser user, BackendRepository repo) : super(repo) {
+  _FakeSessionNotifier(SessionUser user, BackendRepository repo, Ref ref)
+    : super(repo, ref) {
     state = user;
   }
 }
@@ -83,7 +84,7 @@ Widget _wrap(
     overrides: [
       backendRepositoryProvider.overrideWithValue(repo),
       sessionProvider.overrideWith(
-        (ref) => _FakeSessionNotifier(_fakeUser(role), repo),
+        (ref) => _FakeSessionNotifier(_fakeUser(role), repo, ref),
       ),
     ],
     child: MaterialApp.router(routerConfig: _router(screen)),

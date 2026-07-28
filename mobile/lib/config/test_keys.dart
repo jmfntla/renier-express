@@ -173,6 +173,8 @@ class TestKeys {
   static const notificationsMarkAllRead = ValueKey(
     'notifications.mark_all_read',
   );
+  static const notificationsClearAll = ValueKey('notifications.clear_all');
+  static const notificationsLoadMore = ValueKey('notifications.load_more');
 
   static ValueKey<String> navItem(String label) =>
       ValueKey('nav.${label.toLowerCase().replaceAll(' ', '_')}');

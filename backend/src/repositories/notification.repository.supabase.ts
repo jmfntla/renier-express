@@ -5,6 +5,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { NotificationRecord } from '../store/types';
 import {
   CreateNotificationInput,
+  ListNotificationsOptions,
   NotificationRepository,
 } from './notification.repository';
 
@@ -71,13 +72,22 @@ export class SupabaseNotificationRepository extends NotificationRepository {
     return rowToRecord(data);
   }
 
-  async listForRecipient(profileId: string): Promise<NotificationRecord[]> {
-    const { data, error } = await this.client
+  async listForRecipient(
+    profileId: string,
+    options?: ListNotificationsOptions,
+  ): Promise<NotificationRecord[]> {
+    let query = this.client
       .from('notifications')
       .select('*')
       .eq('recipient_id', profileId)
-      .order('created_at', { ascending: false })
-      .returns<NotificationRow[]>();
+      .order('created_at', { ascending: false });
+
+    if (options?.limit !== undefined) {
+      const offset = options.offset ?? 0;
+      query = query.range(offset, offset + options.limit - 1);
+    }
+
+    const { data, error } = await query.returns<NotificationRow[]>();
 
     if (error) {
       throw new InternalServerErrorException(
@@ -118,6 +128,39 @@ export class SupabaseNotificationRepository extends NotificationRepository {
     if (error) {
       throw new InternalServerErrorException(
         `Failed to mark all notifications read: ${error.message}`,
+      );
+    }
+
+    return data?.length ?? 0;
+  }
+
+  async deleteForRecipient(profileId: string, id: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from('notifications')
+      .delete()
+      .eq('recipient_id', profileId)
+      .eq('id', id)
+      .select('id');
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Failed to delete notification: ${error.message}`,
+      );
+    }
+
+    return (data?.length ?? 0) > 0;
+  }
+
+  async deleteAll(profileId: string): Promise<number> {
+    const { data, error } = await this.client
+      .from('notifications')
+      .delete()
+      .eq('recipient_id', profileId)
+      .select('id');
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Failed to clear notifications: ${error.message}`,
       );
     }
 

@@ -1,7 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from '../supabase/supabase.service';
 import { Rating } from '../store/types';
@@ -31,6 +28,22 @@ function rowToRating(row: RatingRow): Rating {
   };
 }
 
+function isMissingRatingsTableError(error: { message: string }) {
+  return (
+    error.message.includes("'public.ratings'") ||
+    error.message.includes('"public.ratings"') ||
+    error.message.includes("Could not find the table 'ratings'") ||
+    error.message.includes('Could not find the table "ratings"')
+  );
+}
+
+function missingRatingsTablePatchMessage() {
+  return (
+    'Delivery ratings require the live database ratings schema patch. ' +
+    'Apply backend/supabase/patches/2026-06-20-ratings.sql and reload the Supabase schema cache.'
+  );
+}
+
 @Injectable()
 export class SupabaseRatingRepository extends RatingRepository {
   constructor(private readonly supabase: SupabaseService) {
@@ -53,6 +66,11 @@ export class SupabaseRatingRepository extends RatingRepository {
       .eq('order_id', orderId)
       .maybeSingle<RatingRow>();
     if (error) {
+      if (isMissingRatingsTableError(error)) {
+        throw new InternalServerErrorException(
+          missingRatingsTablePatchMessage(),
+        );
+      }
       throw new InternalServerErrorException(`get rating: ${error.message}`);
     }
     return data ? rowToRating(data) : undefined;
@@ -66,6 +84,11 @@ export class SupabaseRatingRepository extends RatingRepository {
       .order('created_at', { ascending: false })
       .returns<RatingRow[]>();
     if (error) {
+      if (isMissingRatingsTableError(error)) {
+        throw new InternalServerErrorException(
+          missingRatingsTablePatchMessage(),
+        );
+      }
       throw new InternalServerErrorException(`list ratings: ${error.message}`);
     }
     return (data ?? []).map(rowToRating);
@@ -85,6 +108,11 @@ export class SupabaseRatingRepository extends RatingRepository {
       .select('*')
       .single<RatingRow>();
     if (error || !data) {
+      if (error && isMissingRatingsTableError(error)) {
+        throw new InternalServerErrorException(
+          missingRatingsTablePatchMessage(),
+        );
+      }
       throw new InternalServerErrorException(
         `create rating: ${error?.message ?? 'unknown error'}`,
       );
