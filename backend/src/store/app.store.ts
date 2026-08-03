@@ -913,17 +913,57 @@ export class AppStore {
     return notification;
   }
 
-  listNotifications(profileId: string): NotificationRecord[] {
-    return this.notifications.filter(
+  listNotifications(
+    profileId: string,
+    options?: { limit?: number; offset?: number },
+  ): NotificationRecord[] {
+    const items = this.notifications.filter(
       (notification) => notification.recipientId === profileId,
     );
+    if (!options) {
+      return items;
+    }
+    const sorted = [...items].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+    const offset = options.offset ?? 0;
+    return options.limit === undefined
+      ? sorted.slice(offset)
+      : sorted.slice(offset, offset + options.limit);
   }
 
-  markNotificationRead(id: string): NotificationRecord | undefined {
-    const notification = this.notifications.find((item) => item.id === id);
-    if (notification) {
-      notification.isRead = true;
+  deleteNotification(profileId: string, id: string): boolean {
+    const index = this.notifications.findIndex(
+      (item) => item.id === id && item.recipientId === profileId,
+    );
+    if (index === -1) {
+      return false;
     }
+    this.notifications.splice(index, 1);
+    return true;
+  }
+
+  deleteAllNotifications(profileId: string): number {
+    const before = this.notifications.length;
+    this.notifications = this.notifications.filter(
+      (notification) => notification.recipientId !== profileId,
+    );
+    return before - this.notifications.length;
+  }
+
+  markNotificationRead(
+    id: string,
+    recipientId?: string,
+  ): NotificationRecord | undefined {
+    const notification = this.notifications.find((item) => item.id === id);
+    // When a recipient is supplied, only the owner may mark it read.
+    if (
+      !notification ||
+      (recipientId !== undefined && notification.recipientId !== recipientId)
+    ) {
+      return undefined;
+    }
+    notification.isRead = true;
     return notification;
   }
 

@@ -807,13 +807,23 @@ class BackendRepository {
   Future<List<NotificationItem>> notifications(
     String accessToken, {
     bool forceRefresh = false,
+    int? limit,
+    int? offset,
   }) {
+    final cacheKey = 'notifications:${limit ?? ''}:${offset ?? ''}';
     return _readThroughCache(
-      'notifications',
+      cacheKey,
       forceRefresh: forceRefresh,
       loader: () async {
         final response =
-            await _apiClient.get('/notifications', accessToken: accessToken)
+            await _apiClient.get(
+                  '/notifications',
+                  accessToken: accessToken,
+                  queryParameters: {
+                    if (limit != null) 'limit': '$limit',
+                    if (offset != null) 'offset': '$offset',
+                  },
+                )
                 as List<dynamic>;
 
         return response
@@ -884,6 +894,22 @@ class BackendRepository {
 
   Future<void> markAllNotificationsRead(String accessToken) async {
     await _apiClient.patch('/notifications/read/all', accessToken: accessToken);
+    _invalidatePrefixes(['notifications']);
+  }
+
+  Future<void> deleteNotification(
+    String accessToken,
+    String notificationId,
+  ) async {
+    await _apiClient.delete(
+      '/notifications/$notificationId',
+      accessToken: accessToken,
+    );
+    _invalidatePrefixes(['notifications']);
+  }
+
+  Future<void> clearAllNotifications(String accessToken) async {
+    await _apiClient.delete('/notifications', accessToken: accessToken);
     _invalidatePrefixes(['notifications']);
   }
 

@@ -45,3 +45,5 @@ CREATE POLICY ratings_admin_all ON ratings
   FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 COMMIT;
+
+NOTIFY pgrst, 'reload schema';
