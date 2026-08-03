@@ -77,7 +77,7 @@ The reference platforms converge on the same baseline, grouped below into:
 | A10 | Rider/fleet performance drilldown | 🟡 | Leaderboard computed server-side; no dedicated admin screen. |
 | A11 | Notification / broadcast preferences | ❌ | Push Preferences placeholder. |
 | A12 | Invite-based onboarding | ✅ | One-time invite codes with expiry. |
-| A13 | Demo/sandbox tooling | ✅ | Session-based sandbox (non-standard but a genuine project strength). |
+| A13 | Sandbox / seed tooling | ✅ | Session-based sandbox (non-standard but a genuine project strength). |
 
 ---
 
@@ -144,7 +144,7 @@ The reference platforms converge on the same baseline, grouped below into:
 - Edit own profile endpoint + shared UI (X3)
 - Saved Addresses screen (C8 — fastest win, backend exists)
 
-**Tier 2 — standard expectations & defense credibility**
+**Tier 2 — standard expectations and release credibility**
 - Ratings/reviews (C9)
 - Analytics drilldown + export, date range (A6, A7)
 - Configurable pricing as single source (A8, X4)
@@ -183,7 +183,7 @@ how production delivery platforms build them. Ordered by severity.
   N+1) ([analytics.service.ts:42-50](backend/src/modules/analytics/analytics.service.ts)).
   No caching, no pagination, no date-range scoping — every load rescans all orders/stops/batches.
 - **Rider services repeatedly `stops.list()` the entire table** then filter in memory
-  (earnings, deliveries, adminList). Fine at demo size; will not scale.
+  (earnings, deliveries, adminList). Fine at low volume; will not scale.
 
 ### GPS tracking — unbounded and unscoped
 - **Every 5s = one new row, forever.** `recordLocation` just inserts

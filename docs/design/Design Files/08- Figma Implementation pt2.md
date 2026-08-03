@@ -232,11 +232,11 @@ Tracking Results → POD Detail Modal (via "View POD" when delivered)
 - Animation: Move in (right), 300ms, ease out
 - **Note:** In real app, this would be triggered by API completion. In Figma, use "After delay" interaction (set to 6000ms = 6 seconds) to simulate
 
-**Alternative: Instant Step 2 → Step 3 for Quick Demo:**
+**Alternative: Instant Step 2 → Step 3 for Quick Preview:**
 - Add second interaction on Step 2 screen itself
 - Trigger: "On click" (tap anywhere on screen)
 - Action: Navigate to Step 3
-- This allows you to skip 6-second wait during demo
+- This allows you to skip the 6-second wait during a walkthrough
 
 **Step 3 → Confirmation Modal:**
 - Trigger: "Confirm & Assign" button
@@ -473,7 +473,7 @@ To simulate real-time status updates:
    - On "Tracking Results - Confirmed": After delay 5000ms, Navigate to "Tracking Results - Out for Delivery"
    - This simulates auto-refresh polling
 
-2. **During demo:**
+2. **During the walkthrough:**
    - Wait 5 seconds on screen and it auto-updates
    - OR tap screen to skip wait (add second "On click" interaction)
 
@@ -481,7 +481,7 @@ To simulate real-time status updates:
 
 ### 6.5 Cross-Flow: Status Progression Animation
 
-**Demonstrating End-to-End Delivery Status Updates:**
+**Reviewing End-to-End Delivery Status Updates:**
 
 **Create sequence of Order Tracking screens showing status progression:**
 
@@ -494,7 +494,7 @@ To simulate real-time status updates:
 **Connect with Smart Animate:**
 
 Each screen → Next screen:
-- Trigger: "On click" (tap anywhere) OR "After delay" (3000ms for auto-demo)
+- Trigger: "On click" (tap anywhere) OR "After delay" (3000ms for automatic preview)
 - Action: Navigate to
 - Animation: Smart animate, 600ms
 - Easing: Ease in-out
@@ -740,7 +740,7 @@ Figma can't natively rotate continuously. **Solutions:**
 - Create 8 frames with spinner at different rotation angles (0°, 45°, 90°, 135°, etc.)
 - Connect with Smart animate, 125ms each (8 × 125ms = 1000ms full rotation)
 - Loop back to first frame
-- Result: Simulates rotation (janky but demonstrates concept)
+- Result: Simulates rotation (limited, but illustrates the concept)
 
 ---
 
@@ -748,7 +748,7 @@ Figma can't natively rotate continuously. **Solutions:**
 
 **Pull-to-Refresh (Not Natively Supported):**
 
-**Create static demonstration:**
+**Create a static interaction sequence:**
 
 1. **Screen 1:** List normal state
 2. **Screen 2:** List pulled down 40px, arrow pointing down
@@ -767,7 +767,7 @@ Figma can't natively rotate continuously. **Solutions:**
 
 **Swipe-to-Delete (Not Natively Supported):**
 
-**Create static demonstration:**
+**Create a static interaction sequence:**
 
 1. **Screen 1:** Notification card normal
 2. **Screen 2:** Card swiped left 40%, red delete button visible
@@ -786,7 +786,7 @@ Figma can't natively rotate continuously. **Solutions:**
 
 **Figma supports "While hovering" but not "While dragging"**
 
-**Create static demonstration:**
+**Create a static interaction sequence:**
 
 1. **Screen 1:** Batch editor, cards in original order
 2. **Screen 2:** Card 3 lifted (shadow, scale 1.05, slight tint)
@@ -852,7 +852,7 @@ Create 4 intermediate frames:
 - Frame 3 → Frame 4: Smart animate, 150ms, ease out
 - Frame 4 → Frame 5: Smart animate, 100ms, ease out
 
-**Note:** This is very manual and only needed for high-fidelity demo. For most purposes, single 600ms Smart Animate is sufficient.
+**Note:** This is very manual and only needed for a high-fidelity prototype review. For most purposes, a single 600ms Smart Animate is sufficient.
 
 ---
 
@@ -983,12 +983,12 @@ Create 4 intermediate frames:
 6. ✅ Quick reference guide for common interactions
 
 **Ready For:**
-- Full prototype demonstration
-- Capstone defense walkthrough
+- Full prototype interaction review
+- Product readiness walkthrough
 - Developer handoff (Part 1 + Part 2 provide complete specs)
 
-**For Defense:**
-- Use "Prototype Flows" page to create streamlined demo path
+**For Product Review:**
+- Use the "Prototype Flows" page to create a streamlined walkthrough path
 - Practice navigation between key screens
 - Prepare to explain animations that are annotated (not fully implemented)
 - Show variant changes and Smart Animate in action
@@ -1005,4 +1005,4 @@ Create 4 intermediate frames:
 - All screens documented
 - Interactive prototype connections
 - Animation specifications
-- Ready for defense demonstration
+- Ready for stakeholder review

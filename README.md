@@ -1,6 +1,6 @@
 # Renier Express
 
-**Renier Express** is a delivery operations platform for a Philippine last-mile courier. It coordinates the full lifecycle of a delivery — from a member placing a booking, through automated batching and route optimization, to a rider executing the route and capturing proof of delivery — across three roles: **admin**, **member**, and **rider**.
+Renier Express is a delivery operations platform for three core roles: admin, member, and rider. This monorepo is being developed toward a complete, production-ready application for real users.
 
 The system pairs a **NestJS** API and a **Flutter** mobile app with **Python** services for geographic clustering, vehicle routing, and machine-learning forecasts. It runs today against an in-memory store for local demos and is wired end-to-end for a **Supabase** (Postgres + Auth + Realtime) production backend.
 

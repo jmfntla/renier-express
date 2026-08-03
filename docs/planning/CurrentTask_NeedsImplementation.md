@@ -28,7 +28,7 @@ The batch cards need to consistently display both pickups and deliveries. Specif
 The pickup point selection feature needs to be implemented. It should **default to the saved/default address of the user who made the booking**.
 
 ### Why this is a priority:
-Without this feature, all pickup stops default to the same address (whatever is currently set for the demo member), causing all pickup pins to stack on top of each other on the map. This makes it impossible to properly test whether the map preview is correctly fitting all stops into frame or not.
+Without this feature, all pickup stops default to the same address (whatever is currently set for the seeded member), causing all pickup pins to stack on top of each other on the map. This makes it impossible to properly test whether the map preview is correctly fitting all stops into frame or not.
 
 Once pickup point selection is working with varied addresses, the map preview can be properly evaluated.
 
@@ -38,7 +38,7 @@ Once pickup point selection is working with varied addresses, the map preview ca
 
 **Status:** Uncertain — stop pins with numbering are visible, but it is unclear whether road/route highlighting between stops is already implemented.
 
-**Problem with verifying:** Because all pickup pins are currently stacking on top of each other (same address on the demo member), it is very difficult to tell whether routing lines between stops are being drawn or not.
+**Problem with verifying:** Because all pickup pins are currently stacking on top of each other (same address on the seeded member), it is very difficult to tell whether routing lines between stops are being drawn or not.
 
 ### What is needed:
 - Visual highlight/polyline of the **road/route connecting stops** in sequence on the map preview.

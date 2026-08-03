@@ -31,8 +31,8 @@ Verification from this work:
 - Mobile changed-file analysis passes: `flutter analyze lib/models/app_models.dart lib/config/test_keys.dart lib/services/backend_repository.dart lib/screens/common/notifications_screen.dart lib/screens/member/member_notifications_screen.dart`.
 - Repo-wide `flutter analyze` and `flutter test` are blocked by pre-existing test fakes in `test/admin_batch_flow_test.dart`, `test/admin_orders_screen_test.dart`, and `test/filter_chip_test.dart`: `_FakeSessionNotifier(...): super(repo)` still passes one argument to `SessionNotifier`, whose constructor now requires two. Those test files were not changed for the notification work.
 
-The 50% demo stabilization phase is done. The active roadmap for what to build next
-lives in a dedicated document — **read it first.**
+The active objective is a complete, production-ready application for real users. The current
+roadmap for closing the remaining gaps lives in a dedicated document — **read it first.**
 
 ## 👉 Start here
 
@@ -52,7 +52,7 @@ account endpoints), the **payout ledger** (§9.5), and **R6** (rider availabilit
 
 ## Supporting context (background, not the roadmap)
 
-- `docs/planning/50-PERCENT-PLAN.md` — original demo spec and build contracts
+- `docs/planning/USER-READY-APPLICATION-PLAN.md` — product target and readiness criteria
 - `docs/context/RenierExpress_Master_Context_v7.md`
 - `docs/context/RenierExpress_Technical_Specification_v3.md`
 - `docs/context/Renier_Express_Operational_Workflows_v3.md`
@@ -83,5 +83,5 @@ cd mobile && flutter analyze
 
 ---
 
-> Previous session-by-session logs (Sessions 1–23 of the 50% demo phase) were removed
+> Previous session-by-session implementation logs (Sessions 1–23) were removed
 > to keep this handoff actionable. They are recoverable from git history if needed.

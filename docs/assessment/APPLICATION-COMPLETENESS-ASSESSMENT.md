@@ -3,6 +3,8 @@
 **Date:** 2026-06-13 (revised after a deep, function-level code read)
 **Verdict:** **~72% complete** against a true "enterprise / consumer-grade, multi-user, zero-bug, seamless end-to-end" bar.
 
+**Status:** Historical point-in-time assessment, not a delivery target. The active target is a complete, production-ready application; revalidate every gap against the current code before acting on it.
+
 > This number comes from **reading the service implementations and function bodies directly** —
 > not endpoint lists, not the planning docs. I read `settings`, `account`, `pod`, `rider`,
 > `notification`, `fcm`, `gps`, `analytics`, `auth`, `booking`, and `intraday` services line by
@@ -10,7 +12,7 @@
 > own earlier passes were too low** — a whole `settings` module and a notification-preferences
 > system were missed by surface-level greps. Function-level corrections are below.
 >
-> The bar here is a *shipping product*, not a *capstone demo*. As a capstone demo it is well
+> The bar here is a *shipping product*, not a *proof-of-concept*. As a proof-of-concept it is well
 > past passing. As a product you could hand to hundreds of real concurrent users with no
 > caveats, it is ~72% — the remaining ~28% is concentrated in **money/data integrity, scale
 > hardening, a few genuinely-absent features, and the entire ops/CI-CD/distribution layer**,
@@ -68,7 +70,7 @@ update in real time. That spine is at ~85%. What keeps the whole product at ~65%
 ring of things around that spine that every real app has and this one only partly has:
 account management, money integrity, ratings, support/chat, configurable business rules,
 multi-channel notifications, and the scale/reliability hardening (refresh tokens, bounded
-data growth, scoped realtime) that separates "works in a demo" from "works for 500 people
+data growth, scoped realtime) that separates "works at pilot scale" from "works for 500 people
 at once." Recent work (account self-service, rider availability, saved addresses, real
 legal/support content) closed several of the most embarrassing gaps and is why this sits at
 65% rather than 55%.
@@ -82,7 +84,7 @@ legal/support content) closed several of the most embarrassing gaps and is why t
 | **Core business purpose** (book → batch → route → deliver → prove) | **85%** | The happy path is complete and above-average. Routing intelligence and POD are genuinely production-quality. |
 | **Feature completeness vs. industry standard** | **78%** | Settings/pricing, notification prefs, analytics drilldown+export, account self-service all wired. Genuinely absent: ratings, chat, member reschedule, real text search, SMS/email, COD reconciliation ledger. |
 | **Polish / seamless UX** (onboarding, accounts, legal, support) | **80%** | Account self-service, legal/help/support content, saved addresses, availability toggle, notification-prefs screen all real. Remaining: initials-only avatars. |
-| **Multi-user concurrency & scale readiness** | **50%** | Analytics N+1 fixed; but full-table scans pervade rider/earnings, GPS growth is unbounded/unscoped, notification fan-out targets only the "first admin", and the default is in-memory mode. |
+| **Multi-user concurrency & scale readiness** | **Needs hardening** | Analytics N+1 fixed; but full-table scans pervade rider/earnings, GPS growth is unbounded/unscoped, notification fan-out targets only the "first admin", and the default is in-memory mode. |
 | **Reliability / "no bugs" / hardening** | **55%** | POD robust + forgot-password real; but **no session refresh-and-retry** (401 → "invalid email or password"), **no payout ledger** (rate change rewrites history), FCM unverified on device, intraday auto-decline tracked-but-not-enforced. |
 | **Distribution / install / ops** (CI/CD, store, monitoring) | **30%** | Unchanged. No app-store pipeline, no observability, no documented production deploy. |
 | **Weighted overall** | **~72%** | Weighted toward the four criteria you named. |
@@ -109,8 +111,8 @@ legal/support content) closed several of the most embarrassing gaps and is why t
   "placeholder / Lorem ipsum" embarrassments are gone.
 - **AI layer** — Prophet demand forecasting + XGBoost ETA + admin AI dashboard. Above
   standard for a courier app (but gated on Python deps being installed at runtime).
-- **Sandbox session tooling** — seed realistic demo data, then cleanly revert. Non-standard
-  but a real strength for demos and QA.
+- **Sandbox session tooling** — seed realistic sample data, then cleanly revert. Non-standard
+  but a real strength for repeatable QA.
 
 ---
 
@@ -146,8 +148,8 @@ legal/support content) closed several of the most embarrassing gaps and is why t
   The single most important correctness gap for a money-handling app.
 - **Scale: pervasive full-table scans.** The analytics N+1 is **fixed** (one `Promise.all`,
   `history.listAll()`, date-scoped). But `rider.service` still `stops.list()`s the entire table
-  and filters in memory for earnings/deliveries, and several services do the same. Fine at demo
-  size; won't scale.
+  and filters in memory for earnings/deliveries, and several services do the same. Fine at low
+  volume; won't scale.
 - **Notification fan-out targets one admin.** POD/discrepancy alerts go to
   `profiles.list().find(r => r.role === 'admin')` ([pod.service.ts:155](backend/src/modules/pod/pod.service.ts))
   — the *first* admin only, and a full profile scan each call. Breaks with multiple admins.
@@ -155,7 +157,7 @@ legal/support content) closed several of the most embarrassing gaps and is why t
   retention, TTL, or active-route scoping ([gps.service.ts:14-32](backend/src/modules/gps/gps.service.ts)).
   ~5,700 rows/rider/day, forever.
 - **Realtime is coarse** — each screen subscribes to an entire table and refetches everything
-  on any change platform-wide. Fine for a demo, a refetch-storm at scale.
+  on any change platform-wide. Fine at low volume, a refetch-storm at scale.
 - **No session-refresh UX (confirmed)** — the mobile 401 handler returns the literal string
   `'Invalid email or password.'` ([api_client.dart:263-264](mobile/lib/services/api_client.dart)).
   A refresh token is captured but never used to refresh-and-retry; a mid-session expiry dead-ends
@@ -174,19 +176,20 @@ legal/support content) closed several of the most embarrassing gaps and is why t
 
 ---
 
-## What it would take to reach each milestone
+## Work required for the user-ready release
 
-- **→ 80% (solid MVP you could pilot with real users):** payout ledger, JWT refresh-and-retry
-  interceptor, enforce the cutoff setting + wire the intraday auto-decline job, verify FCM on a
-  device, and the remaining quick wins (ratings, real order search, member reschedule). Mostly
-  known, scoped work — the roadmap in `INDUSTRY-STANDARDS-GAP-ANALYSIS.md` §9 specs most of it.
-- **→ 90% (production for hundreds of concurrent users):** the scale/hardening pass — bound
-  GPS growth, scope realtime to owned rows, replace full-table scans, notify-all-admins,
-  COD reconciliation ledger, multi-channel (SMS/email) notifications, in-app chat.
-- **→ 100% (indistinguishable from a polished commercial product):** observability + CI/CD +
-  app-store distribution, load testing under real concurrency, full automated test coverage,
-  accessibility and i18n, and the long-tail polish (avatars, branded tracking links, empty
-  states, offline handling).
+These are cumulative requirements, not optional stopping points:
+
+- **Product integrity:** payout ledger, JWT refresh-and-retry interceptor, enforced cutoff
+  settings, the intraday auto-decline job, FCM validation on a real device, ratings, real order
+  search, and member rescheduling. The roadmap in
+  `INDUSTRY-STANDARDS-GAP-ANALYSIS.md` §9 specifies most of this work.
+- **Production scale and reliability:** bounded GPS growth, realtime scoped to owned rows,
+  removal of full-table scans, notification fan-out to all admins, COD reconciliation,
+  multi-channel notifications, and in-app support or chat.
+- **Release completion and polish:** observability, CI/CD, app-store distribution, load testing
+  under real concurrency, comprehensive automated coverage, accessibility, internationalization,
+  polished empty and failure states, branded tracking, and offline behavior.
 
 ---
 
@@ -196,7 +199,7 @@ If the question is *"does it do the job a delivery dispatch platform exists to d
 and the routing/POD/batching core is better than a lot of what's on the market. If the
 question is *"could I put this in front of 500 strangers tomorrow and have it feel like
 Onfleet or Lalamove with no rough edges or data-integrity surprises?"* — not yet. **~72%**:
-a strong, demonstrably-working system with an excellent core and an account / settings /
+a strong, verifiably working system with an excellent core and an account / settings /
 notifications / analytics layer that's genuinely real and well-wired (much further along than
 the planning docs — or my own earlier passes — claimed). It's held back from a higher number by
 money-integrity (no payout ledger), scale hardening (GPS growth, full-table scans, single-admin
