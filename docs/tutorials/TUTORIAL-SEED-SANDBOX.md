@@ -1,6 +1,6 @@
 # Sandbox — Usage Guide
 
-The sandbox is a session-based testing environment. You **start** a session to seed realistic demo data, use the app normally, and **end** the session to wipe everything as if it never happened — including any orders, batches, status updates, new registrations, or profile changes you made during the session.
+The sandbox is a session-based testing environment. You **start** a session to seed realistic sample data, use the app normally, and **end** the session to wipe everything as if it never happened — including any orders, batches, status updates, new registrations, or profile changes you made during the session.
 
 All commands run from the `backend/` directory and require `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.
 
@@ -10,8 +10,8 @@ All commands run from the `backend/` directory and require `SUPABASE_URL` and `S
 
 | Command | What it does |
 |---------|-------------|
-| ` ` | Seeds demo data for today and starts a session |
-| `npm run sandbox:start -- --date 2026-05-08` | Seeds demo data for a specific date |
+| ` ` | Seeds sample data for today and starts a session |
+| `npm run sandbox:start -- --date 2026-05-08` | Seeds sample data for a specific date |
 | `npm run sandbox:advance -- --days 3` | Moves the virtual date forward by N days (date only, no seeding) |
 | `npm run sandbox:advance -- --date 2026-05-11` | Moves the virtual date to a specific date (no seeding) |
 | `npm run sandbox:seed` | Seeds orders for the current virtual date |
@@ -135,7 +135,7 @@ Everything created since `sandbox:start` is deleted and all pre-existing data is
 
 ## Time-Travel / Advancing Dates
 
-Use `sandbox:advance` and `sandbox:seed` together to simulate future days without waiting for them to arrive. This is useful for testing batches that are scheduled for tomorrow or next week, or for demoing multi-day delivery flows.
+Use `sandbox:advance` and `sandbox:seed` together to simulate future days without waiting for them to arrive. This is useful for testing batches that are scheduled for tomorrow or next week, or for previewing multi-day delivery flows.
 
 ### Move the virtual date
 
@@ -161,7 +161,7 @@ npm run sandbox:seed -- --date 2026-05-11 # or explicitly name the date
 
 After seeding, generate batches for the new date from the admin panel, then log in as a rider.
 
-### Multi-day demo example
+### Multi-day example
 
 ```bash
 # Day 0 — start session

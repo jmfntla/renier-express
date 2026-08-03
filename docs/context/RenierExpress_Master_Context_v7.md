@@ -78,7 +78,7 @@ Implemented mobile flow highlights:
 
 The backend still supports two persistence modes:
 
-- `USE_IN_MEMORY_STORE=true` or unset: in-memory demo/test mode backed by `AppStore`
+- `USE_IN_MEMORY_STORE=true` or unset: in-memory dev/test mode backed by `AppStore`
 - `USE_IN_MEMORY_STORE=false`: Supabase-backed repositories plus Supabase Auth
 
 Repository-backed domains already migrated:
@@ -232,7 +232,7 @@ Do not treat these as current features:
 
 ### 5.1 In-Memory Seed
 
-`AppStore` seeds demo users, rider coverage zones, example orders/stops/batches, and one delivered notification for local demo flows.
+`AppStore` seeds baseline users, rider coverage zones, example orders/stops/batches, and one delivered notification for local development flows.
 
 ### 5.2 Supabase Seed
 
@@ -251,7 +251,6 @@ This provisions:
 Other useful scripts:
 
 ```powershell
-npm run seed:demo
 npm run seed:active-delivery
 npm run seed:sandbox
 ```
@@ -313,7 +312,7 @@ For future coding sessions, the most useful current-state files are:
 - `docs/context/RenierExpress_Technical_Specification_v3.md`
 - `docs/context/Renier_Express_Operational_Workflows_v3.md`
 - `docs/workflow/HANDOFF.md`
-- `docs/planning/50-PERCENT-PLAN.md`
+- `docs/planning/USER-READY-APPLICATION-PLAN.md`
 - `backend/src/app.module.ts`
 - `backend/src/repositories/repositories.module.ts`
 - `backend/src/store/app.store.ts`

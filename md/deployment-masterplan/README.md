@@ -1,7 +1,7 @@
 # Renier Express — Public Launch Masterplan
 
 **Date:** 2026-07-04
-**Goal:** Take Renier Express from a capstone project running on Supabase to a
+**Goal:** Take Renier Express from its current Supabase-backed implementation to a
 publicly available product: backend on a cloud-native platform, Android app on
 the Google Play Store.
 

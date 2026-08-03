@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-06-09
 
-The 50% demo stabilization phase is done. The active roadmap for what to build next
-lives in a dedicated document — **read it first.**
+The active objective is a complete, production-ready application for real users. The current
+roadmap for closing the remaining gaps lives in a dedicated document — **read it first.**
 
 ## 👉 Start here
 
@@ -23,7 +23,7 @@ account endpoints), the **payout ledger** (§9.5), and **R6** (rider availabilit
 
 ## Supporting context (background, not the roadmap)
 
-- `docs/planning/50-PERCENT-PLAN.md` — original demo spec and build contracts
+- `docs/planning/USER-READY-APPLICATION-PLAN.md` — product target and readiness criteria
 - `docs/context/RenierExpress_Master_Context_v7.md`
 - `docs/context/RenierExpress_Technical_Specification_v3.md`
 - `docs/context/Renier_Express_Operational_Workflows_v3.md`
@@ -54,5 +54,5 @@ cd mobile && flutter analyze
 
 ---
 
-> Previous session-by-session logs (Sessions 1–23 of the 50% demo phase) were removed
+> Previous session-by-session implementation logs (Sessions 1–23) were removed
 > to keep this handoff actionable. They are recoverable from git history if needed.

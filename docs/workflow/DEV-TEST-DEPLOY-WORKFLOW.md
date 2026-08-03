@@ -14,8 +14,8 @@ Grounded in the assets that already exist in this repo, not generic advice.
 | Backend Jest unit specs (15) | ✅ exists | Service-level logic (state machine, POD, routing, auth) |
 | Backend e2e (`test:e2e`, `jest-e2e.json`, 2 specs) | 🟡 thin | Full HTTP request→response flows |
 | `POST /admin/test/reset` (test-support) | ⚠️ **ungated** | Deterministic reset between test runs — **but currently public + no auth (must gate, see §8)** |
-| Sandbox sessions (`/admin/sandbox/*`, `sandbox:*` scripts) | ✅ strong | Seed realistic demo data, then clean revert |
-| Seed scripts (`seed:demo`, `seed:active-delivery`, `seed:sandbox`) | ✅ exists | Pre-built world states for manual + automated runs |
+| Sandbox sessions (`/admin/sandbox/*`, `sandbox:*` scripts) | ✅ strong | Seed realistic sample data, then clean revert |
+| Seed scripts (`seed:active-delivery`, `seed:sandbox`) | ✅ exists | Pre-built world states for manual + automated runs |
 | Dual persistence (`USE_IN_MEMORY_STORE`, default memory) | ✅ exists | Fast deterministic tests (memory) vs. real integration (supabase) |
 | `TestKeys` system (23 files) | ✅ good scaffold | Stable selectors for Flutter widget/integration tests |
 | Flutter widget tests (5, `mobile/test/`) | 🟡 thin | Screen-level behavior |

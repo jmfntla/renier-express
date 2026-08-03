@@ -3,7 +3,7 @@
 **Audience:** A coding agent (or developer) executing this end-to-end in a future session.
 **Created:** 2026-05-01
 **Estimated effort:** ~12 files modified, 2 files created. Single focused session.
-**Defense deadline:** 2026-05-10 — finish and smoke-test with at least 3 days of buffer.
+**Original target date:** 2026-05-10 (historical). Revalidate all remaining work against the current code and release plan.
 
 ---
 

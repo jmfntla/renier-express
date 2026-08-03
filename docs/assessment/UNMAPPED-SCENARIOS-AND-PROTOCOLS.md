@@ -732,7 +732,7 @@
 |-------|------|
 | **Fallback** | In-app notification always created (current behavior — good) |
 | **Token cleanup** | If FCM returns "token not registered" error: delete that token from database |
-| **No SMS fallback** | SMS is expensive; in-app notification is sufficient for MVP |
+| **No SMS fallback** | Current baseline uses the persistent in-app notification when push delivery fails; release requirements must explicitly decide whether an SMS or email fallback is required |
 
 ### 14.4 Rider GPS Completely Unavailable
 

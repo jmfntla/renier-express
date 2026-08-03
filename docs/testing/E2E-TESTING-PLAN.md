@@ -1,6 +1,6 @@
 # End-to-End Testing Plan
 
-Live, full-stack UX testing for Renier Express. Drives the real Flutter app against the real NestJS backend against a real Supabase project — no mocks, no in-memory store, no demo data injected past the seam.
+Live, full-stack UX testing for Renier Express. Drives the real Flutter app against the real NestJS backend against a real Supabase project — no mocks, no in-memory store, and no synthetic data injected past the seam.
 
 This document is the contract for what "tested" means before a release.
 

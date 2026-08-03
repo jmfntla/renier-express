@@ -106,7 +106,7 @@ Regex: ^(09|\+639)\d{9}$
 
 ### A. Seeding Realistic Bookings
 
-The current seed script (`seed-demo-system.ts`) creates 9 hardcoded orders. For testing clustering and routing, you need **30–60+ orders** with geographically realistic coordinates.
+The current baseline seed script creates 9 hardcoded orders. For testing clustering and routing, you need **30–60+ orders** with geographically realistic coordinates.
 
 **Plan:**
 
@@ -151,7 +151,7 @@ Add a dev-only endpoint like `POST /admin/dev/set-system-date` that:
 - Broadcasts to connected clients via WebSocket/notification
 - All date checks (`isToday`, cutoff checks, rider route filtering) use this override
 
-This is the most powerful for demo/testing purposes but the most work to build.
+This provides the most control for repeatable testing but requires the most implementation work.
 
 ---
 

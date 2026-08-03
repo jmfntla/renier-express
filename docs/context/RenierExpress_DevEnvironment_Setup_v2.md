@@ -259,10 +259,9 @@ This ensures:
 - 1 member
 - 6 canonical riders
 
-### 8.2 Demo / Active Delivery / Sandbox Seeds
+### 8.2 Operational Test and Sandbox Seeds
 
 ```powershell
-npm run seed:demo
 npm run seed:active-delivery
 npm run seed:sandbox
 ```
@@ -386,6 +385,6 @@ For everyday development:
 2. Choose whether you need memory mode or Supabase mode.
 3. Start backend and mobile.
 4. Use the screenshot references in `docs/design/screenshots/` when polishing UI.
-5. Use `docs/workflow/HANDOFF.md`, `docs/planning/50-PERCENT-PLAN.md`, and the updated context markdowns for current-state reference.
+5. Use `docs/workflow/HANDOFF.md`, `docs/planning/USER-READY-APPLICATION-PLAN.md`, and the updated context markdowns for current-state reference.
 
 If any markdown disagrees with the code, trust the code and update the markdown.
