@@ -1,0 +1,61 @@
+name: Deploy staging (Railway)
+
+# Test-gated deploy to Railway's staging environment.
+# GitHub runs the tests; if green, the Railway CLI ships the code and Railway
+# builds the Dockerfile + health-checks /health before cutting traffic over.
+#
+# This is the RAILWAY alternative to deploy-staging.yml (the VPS/GHCR path).
+# Enable ONE of the two, not both, or you'll double-deploy.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-staging-railway.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-staging-railway
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest --ci
+
+  deploy:
+    name: Deploy to Railway
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Railway CLI
+        run: npm i -g @railway/cli
+      - name: Deploy staging
+        # railway up uploads the CWD (backend/) as the build context — matches
+        # the Dockerfile's relative COPYs and puts railway.json at the upload
+        # root. RAILWAY_TOKEN is a staging-scoped project token, so the deploy
+        # lands in the staging environment. No --detach: stream build + deploy.
+        working-directory: backend
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_STAGING_TOKEN }}
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "RAILWAY_STAGING_TOKEN not set — see doc 09." >&2
+            exit 1
+          fi
+          railway up --service renier-api

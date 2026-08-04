@@ -1,0 +1,67 @@
+# Renier Express — staging stack for a VPS (Dokploy / Coolify / plain compose).
+#
+# Two ways to use this file:
+#   A) Dokploy/Coolify "Docker Compose" app  → point the PaaS at this file.
+#      The PaaS supplies HTTPS (Traefik + Let's Encrypt) and the deploy webhook.
+#   B) Plain VPS  → `docker compose --env-file .env.staging -f docker-compose.staging.yml up -d`
+#
+# The backend image is BUILT IN CI and pulled here (never built on the VPS —
+# the Python ML layer is RAM-heavy). See .github/workflows/deploy-staging.yml.
+services:
+  backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/OWNER/renier-express-backend:staging}
+    restart: unless-stopped
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # --- Persistence -------------------------------------------------------
+      # LEAVE UNSET for now → in-memory store (data resets on redeploy).
+      # This is the first pipeline milestone: prove build → deploy → /health.
+      # When the Postgres repository family lands (masterplan doc 02 §1), set
+      # USE_IN_MEMORY_STORE=false and add DATABASE_URL to .env.staging.
+      # USE_IN_MEMORY_STORE: "false"
+      # DATABASE_URL: postgres://renier:${POSTGRES_PASSWORD}@postgres:5432/renier_staging
+      # --- Hub coordinates (used by hub-assignment) --------------------------
+      HUB_BULACAN_LAT: "14.7946"
+      HUB_BULACAN_LNG: "120.8799"
+      HUB_MAKATI_LAT: "14.5547"
+      HUB_MAKATI_LNG: "121.0244"
+    ports:
+      # Plain-compose access. Under Dokploy/Coolify, remove this and let the
+      # PaaS proxy route to the container's port 3000 via a domain.
+      - "3000:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Provisioned now so the Postgres flip is a config change, not new infra.
+  # The backend ignores it until USE_IN_MEMORY_STORE=false above.
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: renier
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.staging}
+      POSTGRES_DB: renier_staging
+    volumes:
+      - renier_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U renier -d renier_staging"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  renier_pgdata:
