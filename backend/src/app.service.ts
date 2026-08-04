@@ -11,10 +11,8 @@ export class AppService {
   }
 
   getHealth() {
-    const persistence =
-      resolvePersistenceMode(this.configService) === 'supabase'
-        ? 'supabase'
-        : 'in_memory';
+    const mode = resolvePersistenceMode(this.configService);
+    const persistence = mode === 'memory' ? 'in_memory' : mode;
     return {
       status: 'ok',
       timestamp: new Date().toISOString(),

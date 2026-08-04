@@ -12,6 +12,7 @@ import {
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { StatusService } from '../status/status.service';
+import { AiService } from '../ai/ai.service';
 import { PickupProofService } from './pickup-proof.service';
 
 describe('PickupProofService', () => {
@@ -31,6 +32,10 @@ describe('PickupProofService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        {
+          provide: AiService,
+          useValue: { computeAndStoreEta: jest.fn().mockResolvedValue(undefined) },
+        },
         StatusService,
         PickupProofService,
       ],

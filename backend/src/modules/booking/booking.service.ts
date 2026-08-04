@@ -388,6 +388,7 @@ export class BookingService {
         order.preferredDeliveryDate,
       ),
     });
+    void this.aiService.maybeRetrainOnDataGrowth();
 
     const admin = (await this.profiles.list()).find(
       (profile) => profile.role === 'admin',
@@ -510,6 +511,7 @@ export class BookingService {
         order.preferredDeliveryDate,
       ),
     });
+    void this.aiService.maybeRetrainOnDataGrowth();
 
     return this.getBooking(admin, confirmed.id);
   }

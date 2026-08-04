@@ -14,6 +14,7 @@ import { StopRepository } from '../../repositories/stop.repository';
 import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repository';
 import { OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
+import { AiService } from '../ai/ai.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
 
 export const MAX_FAILED_ATTEMPTS = 3;
@@ -29,6 +30,7 @@ export class StatusService {
     private readonly riderProfiles: RiderProfileRepository,
     private readonly pickupProofs: ProofOfPickupRepository,
     private readonly notificationService: NotificationService,
+    private readonly ai: AiService,
   ) {}
 
   private getStatusMessage(status: OrderStatus, referenceCode: string) {
@@ -203,6 +205,14 @@ export class StatusService {
           true,
         );
       }
+    }
+
+    // Compute and cache the delivery ETA once, at dispatch. Fire-and-forget so
+    // the status update stays fast; the member/rider screens read the stored
+    // value. Dispatch-time features (hour, batch, stop sequence) also match the
+    // XGBoost training distribution better than a wall-clock request time.
+    if (updatedOrder.currentStatus === 'out_for_delivery') {
+      void this.ai.computeAndStoreEta(updatedOrder.id);
     }
 
     // Auto-chain: picked_up automatically advances to in_transit

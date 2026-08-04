@@ -1,0 +1,20 @@
+# Keep the build context small and deterministic.
+node_modules
+dist
+coverage
+tmp
+data
+.env
+.env.*
+*.log
+npm-debug.log*
+python/__pycache__
+python/**/__pycache__
+python/models
+# tests & tooling not needed in the image
+test
+**/*.spec.ts
+.git
+.gitignore
+Dockerfile
+.dockerignore

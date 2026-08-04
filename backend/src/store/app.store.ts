@@ -97,7 +97,14 @@ export class AppStore {
     rider_commission_php: 50,
     ai_prophet_enabled: false,
     ai_xgboost_enabled: false,
+    // Auto-retrain fires once this many new training rows accumulate since the
+    // last retrain (data-volume trigger, not a schedule).
+    ai_retrain_auto_enabled: true,
+    ai_retrain_new_rows_threshold: 50,
   };
+
+  /** Optional write-through sink attached in Supabase mode (see bootstrap). */
+  private configPersistence?: (key: string, value: unknown) => void;
 
   constructor() {
     const createdAt = nowIso();
@@ -1047,6 +1054,28 @@ export class AppStore {
     return (this.systemConfig[key] as T | undefined) ?? fallback;
   }
 
+  /**
+   * Merge persisted config (from the DB) over the seeded in-memory defaults on
+   * boot. DB values win; keys absent from the DB keep their default.
+   */
+  hydrateSystemConfig(entries: Record<string, unknown>): void {
+    for (const [key, value] of Object.entries(entries)) {
+      if (value !== undefined) {
+        this.systemConfig[key] = value;
+      }
+    }
+  }
+
+  /**
+   * Attach a write-through sink so every setSystemConfig also persists. Kept as
+   * a delegate (not a repository dependency) to avoid a circular module import.
+   */
+  setConfigPersistenceDelegate(
+    delegate: (key: string, value: unknown) => void,
+  ): void {
+    this.configPersistence = delegate;
+  }
+
   countOrdersForDeliveryDate(date: string): number {
     return this.orders.filter((order) => order.preferredDeliveryDate === date)
       .length;
@@ -1151,6 +1180,8 @@ export class AppStore {
 
   setSystemConfig(key: string, value: unknown): void {
     this.systemConfig[key] = value;
+    // Write-through to the persistence backend (no-op in memory mode).
+    this.configPersistence?.(key, value);
   }
 
   resetTestRun(testRunId?: string) {

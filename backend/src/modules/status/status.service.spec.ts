@@ -11,6 +11,7 @@ import {
   inMemoryStopRepositoryProvider,
   inMemoryProofOfPickupRepositoryProvider,
 } from '../../repositories/testing';
+import { AiService } from '../ai/ai.service';
 import { StatusService } from './status.service';
 
 describe('StatusService', () => {
@@ -30,6 +31,10 @@ describe('StatusService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        {
+          provide: AiService,
+          useValue: { computeAndStoreEta: jest.fn().mockResolvedValue(undefined) },
+        },
         StatusService,
       ],
     }).compile();

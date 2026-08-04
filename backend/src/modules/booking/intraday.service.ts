@@ -13,6 +13,7 @@ import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { RiderLocationRepository } from '../../repositories/rider-location.repository';
+import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
@@ -101,9 +102,20 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     private readonly history: OrderStatusHistoryRepository,
     private readonly riderProfiles: RiderProfileRepository,
     private readonly riderLocations: RiderLocationRepository,
+    private readonly profiles: ProfileRepository,
     private readonly notificationService: NotificationService,
     private readonly routeService: RouteService,
   ) {}
+
+  /**
+   * Reference code from the repository count (works in every persistence
+   * mode); mirrors booking.service so intra-day orders get the same format.
+   */
+  private async generateReferenceCode(date: Date): Promise<string> {
+    const dateToken = philippineDateKey(date).replace(/-/g, '');
+    const count = await this.orders.countCreatedOnDate(date);
+    return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
+  }
 
   async createIntraday(user: Profile, dto: CreateIntradayDto) {
     if (
@@ -183,7 +195,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     ).toISOString();
 
     const order = await this.orders.create({
-      referenceCode: this.store.generateReferenceCode(new Date()),
+      referenceCode: await this.generateReferenceCode(new Date()),
       senderId: user.id,
       recipientName: dto.recipientName,
       recipientContact: dto.recipientContact,
@@ -372,7 +384,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       { orderId: order.id },
     );
 
-    const admins = (await this.store.listProfiles()).filter(
+    const admins = (await this.profiles.list()).filter(
       (p) => p.role === 'admin',
     );
     for (const admin of admins) {
@@ -415,7 +427,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       { orderId: order.id },
     );
 
-    const admins = (await this.store.listProfiles()).filter(
+    const admins = (await this.profiles.list()).filter(
       (p) => p.role === 'admin',
     );
     for (const admin of admins) {
