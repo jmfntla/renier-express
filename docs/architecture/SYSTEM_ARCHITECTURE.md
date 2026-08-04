@@ -79,7 +79,7 @@ This provider is responsible for:
 
 So even though the UI feels simple, there is a lot of session handling behind the scenes.
 
-The app also supports both demo/local behavior and Supabase-backed behavior. That is why the session provider tries to attach a Supabase session when tokens are available, but still works even when local/demo mode is active.
+The app also supports both local/in-memory behavior and Supabase-backed behavior. That is why the session provider tries to attach a Supabase session when tokens are available, but still works even when local/in-memory mode is active.
 
 Technical summary: `SessionNotifier` stores a `SessionUser`, persists it locally, refreshes route state through `routeRefreshStream`, and optionally binds to `Supabase.instance.client.auth`.
 
@@ -188,7 +188,7 @@ Each repository can be backed by either:
 - the in-memory `AppStore`
 - Supabase
 
-This is useful because the system can still run in local/demo mode, while also supporting the real database path.
+This is useful because the system can still run in local/in-memory mode, while also supporting the real database path.
 
 Technical summary: [repositories.module.ts](/E:/repo/renier-express/backend/src/repositories/repositories.module.ts) chooses memory or Supabase implementations through the persistence mode resolver.
 

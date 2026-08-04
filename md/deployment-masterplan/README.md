@@ -1,7 +1,7 @@
 # Renier Express — Public Launch Masterplan
 
 **Date:** 2026-07-04
-**Goal:** Take Renier Express from a capstone project running on Supabase to a
+**Goal:** Take Renier Express from its current Supabase-backed implementation to a
 publicly available product: backend on a cloud-native platform, Android app on
 the Google Play Store.
 
@@ -37,6 +37,8 @@ Azure is in each doc set.
 5. [05-backend-production-hardening.md](for-agent/05-backend-production-hardening.md) — codebase-specific hardening backlog
 6. [06-android-release-pipeline.md](for-agent/06-android-release-pipeline.md) — signing, AAB, Play tracks, store listing
 7. [07-cutover-runbook-and-ops.md](for-agent/07-cutover-runbook-and-ops.md) — data migration, go-live, monitoring, rollback
+8. [08-vps-staging-cicd.md](for-agent/08-vps-staging-cicd.md) — **VPS alternative** (Dokploy/Coolify): built & verified staging CI/CD, replaces docs 03–04 if you self-host instead of GCP
+9. [09-railway-staging-cicd.md](for-agent/09-railway-staging-cicd.md) — **Railway alternative** (managed PaaS, matches paper Ch 3.5): `railway.json` + test-gated CLI deploy, or native auto-deploy
 
 ---
 

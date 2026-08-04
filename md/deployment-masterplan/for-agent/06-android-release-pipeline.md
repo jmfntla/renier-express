@@ -131,7 +131,7 @@ release-only permissions.)
   email, addresses)=collected; all encrypted in transit; deletion available on
   request (until in-app deletion ships — doc 05 item 18). No data "shared"
   (Google processors don't count as sharing).
-- **App access for reviewers**: provide a pre-approved demo member + rider
+- **App access for reviewers**: provide pre-approved reviewer member and rider
   account on prod (seed via admin; document credentials in the Console App
   Access section). Without this, guaranteed rejection — the app is
   login-gated with admin approval.

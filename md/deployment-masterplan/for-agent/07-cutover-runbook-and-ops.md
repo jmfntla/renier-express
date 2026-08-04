@@ -2,7 +2,7 @@
 
 ## §1 Pre-cutover gates
 
-- [ ] G1: full demo flow green on staging with `PERSISTENCE_MODE=postgres`,
+- [ ] G1: full end-to-end flow green on staging with `PERSISTENCE_MODE=postgres`,
       Supabase env absent from the staging service (register → admin approve →
       book → generate batches → assign → rider run incl. intraday →
       POD w/ photo+signature → rating → notifications → live GPS at OFD →
@@ -17,7 +17,7 @@
 
 ## §2 What actually cuts over
 
-The user base is a closed community currently on a demo/dev setup. The
+The user base is a closed community currently on a pre-production dev setup. The
 realistic cutover is **small-N data migration + coordinated switch**, not a
 zero-downtime dance. Announce a maintenance window (e.g. Sunday 22:00 PH, low
 delivery activity).
@@ -97,5 +97,5 @@ backends exist, they die naturally — comms in the group chat.
 - [ ] CI (`ci.yml`) + staging deploy + prod deploy + android release workflows (docs 04, 06)
 - [ ] P0 hardening items 1–7 (doc 05)
 - [ ] `/healthz`, uptime check, alerts, budgets (docs 01, 03 §8)
-- [ ] Privacy policy page + Data Safety mapping + reviewer demo accounts (doc 06 §7)
+- [ ] Privacy policy page + Data Safety mapping + reviewer accounts (doc 06 §7)
 - [ ] Cutover executed per §3; Supabase archived; §8 deletion checklist of doc 02 done

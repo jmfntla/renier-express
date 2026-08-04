@@ -102,7 +102,7 @@ surfaces on their profile.
 
 Tappable avatar on all three profile headers → camera/gallery → upload → save. Uses the
 same Supabase-backed upload + signed-URL pipeline as every other photo in the app
-(POD/pickup/DCPH). In memory/demo mode it gracefully shows initials (uploads require
+(POD/pickup/DCPH). In memory mode it gracefully shows initials (uploads require
 Supabase mode, consistent with all existing photos).
 
 **Backend**

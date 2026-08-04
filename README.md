@@ -1,6 +1,6 @@
 # Renier Express
 
-Renier Express is a delivery operations platform for three core roles: admin, member, and rider. This repository now contains the first working monorepo baseline for the Capstone MVP kickoff sprint.
+Renier Express is a delivery operations platform for three core roles: admin, member, and rider. This monorepo is being developed toward a complete, production-ready application for real users.
 
 ## Workspace Layout
 

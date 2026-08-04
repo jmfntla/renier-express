@@ -57,11 +57,11 @@ app, you sell deliveries.
   doc has the exact mapping. Mismatches here are the #1 rejection reason.
 - **Content rating questionnaire.** Honest answers → "Everyone."
 - **App access.** Your app requires login and admin approval — you **must**
-  give Google working demo credentials (a pre-approved member account and a
+  give Google working reviewer credentials (a pre-approved member account and a
   rider account on production) or the reviewer bounces the app.
 - **Permissions declarations.** Fine location is used *while the app is open*
   during deliveries (no background location — good, because background
-  location triggers a much stricter review with a mandatory demo video).
+  location triggers a much stricter review with a mandatory permissions video).
 
 ## Step 5 — Closed testing (the 14 days)
 
