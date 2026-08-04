@@ -412,6 +412,8 @@ class BookingDetail {
     this.deliveryContactNumber,
     this.rating,
     this.canRate = false,
+    this.estimatedDeliveryMinutes,
+    this.etaSource,
   });
 
   factory BookingDetail.fromJson(Map<String, dynamic> json) {
@@ -474,6 +476,9 @@ class BookingDetail {
           ? BookingRating.fromJson(json['rating'] as Map<String, dynamic>)
           : null,
       canRate: json['canRate'] as bool? ?? false,
+      estimatedDeliveryMinutes: (json['estimatedDeliveryMinutes'] as num?)
+          ?.toDouble(),
+      etaSource: json['etaSource'] as String?,
     );
   }
 
@@ -511,6 +516,12 @@ class BookingDetail {
   final String? deliveryContactNumber;
   final BookingRating? rating;
   final bool canRate;
+
+  /// Cached XGBoost delivery ETA in minutes (set once the order is dispatched).
+  final double? estimatedDeliveryMinutes;
+
+  /// 'xgboost' when model-derived, 'rule_based' for the static fallback.
+  final String? etaSource;
 }
 
 class RiderLocationSnapshot {
@@ -1521,6 +1532,61 @@ class CapacitySummary {
   final int remainingCapacity;
   final int totalCapacity;
   final int usedCapacity;
+}
+
+class ForecastDay {
+  const ForecastDay({
+    required this.date,
+    required this.predictedBookings,
+    required this.lower,
+    required this.upper,
+  });
+
+  factory ForecastDay.fromJson(Map<String, dynamic> json) {
+    return ForecastDay(
+      date: json['date'] as String? ?? '',
+      predictedBookings: (json['predicted_bookings'] as num?)?.toDouble() ?? 0,
+      lower: (json['lower'] as num?)?.toDouble() ?? 0,
+      upper: (json['upper'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  final String date;
+  final double predictedBookings;
+  final double lower;
+  final double upper;
+}
+
+class ForecastSummary {
+  const ForecastSummary({
+    required this.available,
+    required this.days,
+    this.generatedAt,
+    this.daysCollected,
+    this.threshold,
+    this.stale = false,
+  });
+
+  factory ForecastSummary.fromJson(Map<String, dynamic> json) {
+    final rawDays = json['forecast'] as List<dynamic>? ?? const [];
+    return ForecastSummary(
+      available: json['available'] as bool? ?? false,
+      days: rawDays
+          .map((d) => ForecastDay.fromJson(d as Map<String, dynamic>))
+          .toList(),
+      generatedAt: json['generatedAt'] as String?,
+      daysCollected: json['days_collected'] as int?,
+      threshold: json['threshold'] as int?,
+      stale: json['stale'] as bool? ?? false,
+    );
+  }
+
+  final bool available;
+  final List<ForecastDay> days;
+  final String? generatedAt;
+  final int? daysCollected;
+  final int? threshold;
+  final bool stale;
 }
 
 class BatchPreviewSummary {

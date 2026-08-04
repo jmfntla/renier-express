@@ -336,6 +336,16 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             SizedBox(
                               width: double.infinity,
                               child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    context.push('/admin/ai-insights'),
+                                icon: const Icon(Icons.insights_rounded),
+                                label: const Text('AI Insights & Forecast'),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
                                 onPressed: () async {
                                   final result = await context.push<bool>(
                                     '/admin/orders/new',

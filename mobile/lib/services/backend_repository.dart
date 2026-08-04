@@ -1003,7 +1003,7 @@ class BackendRepository {
             )
             as Map<String, dynamic>;
 
-    _invalidatePrefixes(['admin.ai.status']);
+    _invalidatePrefixes(['admin.ai.status', 'admin.ai.forecast', 'ai.capacity']);
     return response;
   }
 
@@ -1025,6 +1025,23 @@ class BackendRepository {
                 as Map<String, dynamic>;
 
         return CapacitySummary.fromJson(response);
+      },
+    );
+  }
+
+  Future<ForecastSummary> forecast(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.ai.forecast',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/ai/forecast', accessToken: accessToken)
+                as Map<String, dynamic>;
+
+        return ForecastSummary.fromJson(response);
       },
     );
   }
