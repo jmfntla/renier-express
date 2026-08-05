@@ -922,19 +922,16 @@ class _FilterDropdown extends StatelessWidget {
     required this.value,
     required this.items,
     required this.onChanged,
-    this.compact = false,
   });
 
   final Key? fieldKey;
   final String value;
   final List<(String, String)> items;
   final ValueChanged<String?> onChanged;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final labelStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      fontSize: compact ? 13 : null,
       color: AppColors.textPrimary,
     );
 
@@ -943,7 +940,7 @@ class _FilterDropdown extends StatelessWidget {
       initialValue: value,
       onChanged: onChanged,
       isExpanded: true,
-      icon: Icon(Icons.keyboard_arrow_down_rounded, size: compact ? 18 : 22),
+      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 22),
       selectedItemBuilder: (context) => [
         for (final item in items)
           Align(
@@ -969,8 +966,8 @@ class _FilterDropdown extends StatelessWidget {
           ),
       ],
       decoration: InputDecoration(
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: compact ? 8 : 14,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
           vertical: 10,
         ),
       ),

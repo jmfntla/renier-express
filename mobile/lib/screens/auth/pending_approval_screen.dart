@@ -44,7 +44,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, __) {
+    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, _) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_syncRegistrationStatus(forceRefresh: true));
       });

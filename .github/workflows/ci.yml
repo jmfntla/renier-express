@@ -44,5 +44,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      # flutter_dotenv declares .env as an asset; it's gitignored (holds local
+      # secrets), so create an empty one for analyze/build. Real values come
+      # from --dart-define at build time.
+      - run: touch .env
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
