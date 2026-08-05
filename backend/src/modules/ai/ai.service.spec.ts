@@ -112,4 +112,51 @@ describe('AiService', () => {
     expect(eta.estimatedMinutes).toBe(45);
     expect(eta.source).toBe('rule_based');
   });
+
+  describe('maybeRetrainOnDataGrowth (data-volume trigger)', () => {
+    const addRows = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        store.addAiTrainingData({
+          orderId: `row-${i}`,
+          bookingDate: '2026-01-01',
+          bookingCountForDate: 1,
+        });
+      }
+    };
+
+    it('retrains once the new-row threshold is reached', async () => {
+      const spy = jest
+        .spyOn(service, 'retrain')
+        .mockResolvedValue({} as Record<string, unknown>);
+      addRows(60); // baseline 0, default threshold 50 -> delta 60
+
+      await service.maybeRetrainOnDataGrowth();
+
+      expect(spy).toHaveBeenCalledWith('all');
+    });
+
+    it('does not retrain below the threshold', async () => {
+      const spy = jest
+        .spyOn(service, 'retrain')
+        .mockResolvedValue({} as Record<string, unknown>);
+      store.setSystemConfig('ai_last_retrain_row_count', 40);
+      addRows(50); // count 50 - baseline 40 = 10 < 50
+
+      await service.maybeRetrainOnDataGrowth();
+
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('does not retrain when auto-retrain is disabled', async () => {
+      const spy = jest
+        .spyOn(service, 'retrain')
+        .mockResolvedValue({} as Record<string, unknown>);
+      store.setSystemConfig('ai_retrain_auto_enabled', false);
+      addRows(100);
+
+      await service.maybeRetrainOnDataGrowth();
+
+      expect(spy).not.toHaveBeenCalled();
+    });
+  });
 });

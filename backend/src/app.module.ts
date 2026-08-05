@@ -24,7 +24,9 @@ import { AccountModule } from './modules/account/account.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { TestSupportModule } from './modules/test-support/test-support.module';
 import { StoreModule } from './store/store.module';
+import { SystemConfigBootstrapService } from './store/system-config-bootstrap.service';
 import { SupabaseModule } from './supabase/supabase.module';
+import { PostgresModule } from './postgres/postgres.module';
 import { RepositoriesModule } from './repositories/repositories.module';
 
 @Module({
@@ -42,6 +44,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     }),
     StoreModule,
     SupabaseModule,
+    PostgresModule,
     RepositoriesModule,
     SettingsModule,
     NotificationModule,
@@ -64,10 +67,6 @@ import { RepositoriesModule } from './repositories/repositories.module';
     TestSupportModule,
   ],
   controllers: [AppController],
-  providers: [
-    AppService,
-    // Apply the throttler to every route by default.
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-  ],
+  providers: [AppService, SystemConfigBootstrapService],
 })
 export class AppModule {}

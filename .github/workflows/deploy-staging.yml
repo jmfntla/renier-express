@@ -1,0 +1,78 @@
+name: Deploy staging
+
+# Build the backend image on GitHub's runners (never on the RAM-limited VPS),
+# push it to GHCR, then tell Dokploy/Coolify to pull-and-redeploy via webhook.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-staging.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/renier-express-backend
+
+jobs:
+  test:
+    name: Test gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest --ci
+
+  build-push-deploy:
+    name: Build, push, deploy
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile
+          push: true
+          # Mutable :staging tag is what the PaaS pulls; :sha for traceability.
+          tags: |
+            ${{ env.IMAGE }}:staging
+            ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trigger Dokploy/Coolify redeploy
+        # Per-application deploy webhook copied from the PaaS UI into the secret.
+        run: |
+          if [ -z "${{ secrets.STAGING_DEPLOY_WEBHOOK }}" ]; then
+            echo "STAGING_DEPLOY_WEBHOOK not set — image pushed, skipping remote redeploy." >&2
+            exit 0
+          fi
+          curl -fsSL -X POST "${{ secrets.STAGING_DEPLOY_WEBHOOK }}"

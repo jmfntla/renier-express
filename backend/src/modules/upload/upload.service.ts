@@ -6,6 +6,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import {
   PersistenceMode,
   resolvePersistenceMode,
 } from '../../common/utils/persistence-mode';
@@ -34,15 +40,62 @@ const MAX_SIGNATURE_BYTES = 1 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/jpg']);
 const ALLOWED_SIGNATURE_TYPES = new Set(['image/png']);
 
+/**
+ * Object storage for POD/pickup photos, signatures, item photos, DCPH IDs and
+ * avatars.
+ *
+ * Provider is chosen by configuration, not just persistence mode:
+ *  - if `S3_BUCKET` is set → S3-compatible (Cloudflare R2 / Railway bucket /
+ *    MinIO). This is the postgres/Railway path.
+ *  - else if supabase mode → Supabase Storage (legacy).
+ *  - else (dev/memory, unconfigured) → uploads throw, signed URLs return
+ *    undefined (graceful degradation, unchanged).
+ *
+ * The logical `bucket` (e.g. `pod-photos`) becomes the S3 key prefix inside the
+ * single configured bucket, so stored object paths in the DB stay identical.
+ */
 @Injectable()
 export class UploadService {
   private readonly mode: PersistenceMode;
+  private _s3?: S3Client;
 
   constructor(
     private readonly supabase: SupabaseService,
     configService: ConfigService,
   ) {
     this.mode = resolvePersistenceMode(configService);
+  }
+
+  private get s3Enabled(): boolean {
+    return Boolean(process.env.S3_BUCKET);
+  }
+
+  private get s3Bucket(): string {
+    const bucket = process.env.S3_BUCKET;
+    if (!bucket) {
+      throw new InternalServerErrorException('S3_BUCKET is not configured');
+    }
+    return bucket;
+  }
+
+  private get s3(): S3Client {
+    if (!this._s3) {
+      this._s3 = new S3Client({
+        region: process.env.S3_REGION ?? 'auto',
+        endpoint: process.env.S3_ENDPOINT,
+        forcePathStyle:
+          (process.env.S3_FORCE_PATH_STYLE ?? 'true').toLowerCase() !== 'false',
+        credentials: {
+          accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
+          secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
+        },
+      });
+    }
+    return this._s3;
+  }
+
+  private s3Key(bucket: string, objectPath: string): string {
+    return `${bucket}/${objectPath}`;
   }
 
   async uploadImage(args: {
@@ -91,15 +144,32 @@ export class UploadService {
   }
 
   async createSignedUrl(bucket: string, objectPath: string) {
+    if (!objectPath.trim()) {
+      return undefined;
+    }
+
+    if (this.s3Enabled) {
+      try {
+        return await getSignedUrl(
+          this.s3,
+          new GetObjectCommand({
+            Bucket: this.s3Bucket,
+            Key: this.s3Key(bucket, objectPath),
+          }),
+          { expiresIn: SIGNED_URL_TTL_SECONDS },
+        );
+      } catch {
+        return undefined;
+      }
+    }
+
     if (this.mode !== 'supabase') {
       return undefined;
     }
-
     const client = this.supabase.adminClient;
-    if (!client || !objectPath.trim()) {
+    if (!client) {
       return undefined;
     }
-
     const { data, error } = await client.storage
       .from(bucket)
       .createSignedUrl(objectPath, SIGNED_URL_TTL_SECONDS);
@@ -134,9 +204,13 @@ export class UploadService {
       stopId: input.stopId,
     });
 
+    if (this.s3Enabled) {
+      return this.uploadS3(input, objectPath);
+    }
+
     if (this.mode !== 'supabase') {
       throw new NotImplementedException(
-        'Uploads require Supabase persistence mode',
+        'Uploads require object storage — set S3_BUCKET (R2) or use Supabase mode',
       );
     }
 
@@ -159,20 +233,39 @@ export class UploadService {
       );
     }
 
-    const { data, error: signError } = await client.storage
-      .from(input.bucket)
-      .createSignedUrl(objectPath, SIGNED_URL_TTL_SECONDS);
-    if (signError || !data?.signedUrl) {
+    const signedUrl = await this.createSignedUrl(input.bucket, objectPath);
+    if (!signedUrl) {
+      throw new InternalServerErrorException('Signed URL generation failed');
+    }
+    return { bucket: input.bucket, objectPath, signedUrl };
+  }
+
+  private async uploadS3(
+    input: UploadInput,
+    objectPath: string,
+  ): Promise<UploadResult> {
+    try {
+      await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.s3Bucket,
+          Key: this.s3Key(input.bucket, objectPath),
+          Body: input.buffer,
+          ContentType: input.contentType,
+        }),
+      );
+    } catch (error) {
       throw new InternalServerErrorException(
-        `Signed URL generation failed: ${signError?.message ?? 'unknown'}`,
+        `Object upload failed: ${
+          error instanceof Error ? error.message : 'unknown'
+        }`,
       );
     }
 
-    return {
-      bucket: input.bucket,
-      objectPath,
-      signedUrl: data.signedUrl,
-    };
+    const signedUrl = await this.createSignedUrl(input.bucket, objectPath);
+    if (!signedUrl) {
+      throw new InternalServerErrorException('Signed URL generation failed');
+    }
+    return { bucket: input.bucket, objectPath, signedUrl };
   }
 
   private requireFile(

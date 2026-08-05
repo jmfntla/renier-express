@@ -10,7 +10,22 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import { runWithRequestContext } from './common/request-context';
 import { resolvePersistenceMode } from './common/utils/persistence-mode';
 
+function assertRequiredConfig() {
+  const mode = (process.env.PERSISTENCE_MODE ?? '').trim().toLowerCase();
+  if (mode === 'postgres') {
+    const missing = ['DATABASE_URL', 'JWT_SECRET'].filter(
+      (key) => !process.env[key],
+    );
+    if (missing.length > 0) {
+      throw new Error(
+        `PERSISTENCE_MODE=postgres requires these env vars: ${missing.join(', ')}`,
+      );
+    }
+  }
+}
+
 async function bootstrap() {
+  assertRequiredConfig();
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 

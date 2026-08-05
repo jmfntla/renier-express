@@ -34,6 +34,8 @@ const FORECAST_STALE_MS = 12 * 60 * 60 * 1000;
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private forecastRefreshInFlight?: Promise<void>;
+  // Guards the data-volume auto-retrain path against concurrent triggers.
+  private autoRetrainInFlight = false;
 
   constructor(
     private readonly store: AppStore,
@@ -44,6 +46,12 @@ export class AiService {
   ) {}
 
   private get pythonCommand() {
+    // PYTHON_BIN lets deployments pin an exact interpreter (e.g. a venv that
+    // has prophet/xgboost installed). Falls back to the platform default.
+    const override = process.env.PYTHON_BIN?.trim();
+    if (override) {
+      return override;
+    }
     return process.platform === 'win32' ? 'python' : 'python3';
   }
 
@@ -302,6 +310,27 @@ export class AiService {
     };
   }
 
+  /**
+   * Compute the ETA once (at dispatch) and cache it on the order so member/rider
+   * screens read a stored value instead of spawning a Python process per view.
+   * Fire-and-forget: never throws, so it can't block a status transition.
+   */
+  async computeAndStoreEta(orderId: string): Promise<void> {
+    try {
+      const eta = await this.getEta(orderId);
+      await this.orders.update(orderId, {
+        estimatedDeliveryMinutes: eta.estimatedMinutes,
+        etaSource: eta.source,
+        etaComputedAt: new Date().toISOString(),
+      });
+      this.logger.log(
+        `Stored ETA ${eta.estimatedMinutes} min (${eta.source}) for order ${orderId}`,
+      );
+    } catch (error) {
+      this.logger.warn(`computeAndStoreEta failed for ${orderId}: ${error}`);
+    }
+  }
+
   async getStatus() {
     const trainingRows = await this.trainingData.list();
     const trainingDataCount = trainingRows.length;
@@ -554,6 +583,53 @@ export class AiService {
       }
     }
 
+    // Reset the auto-retrain baseline to the row count just trained on, so the
+    // next retrain only fires after another `threshold` rows accumulate.
+    this.store.setSystemConfig('ai_last_retrain_row_count', trainingRows.length);
+
     return result;
+  }
+
+  /**
+   * Data-volume retrain trigger: retrain once enough new training rows have
+   * accumulated since the last retrain. Called fire-and-forget after each
+   * booking/POD training write, so the models refresh on new signal rather than
+   * on a fixed schedule. Never throws.
+   */
+  async maybeRetrainOnDataGrowth(): Promise<void> {
+    if (this.autoRetrainInFlight) {
+      return;
+    }
+    if (!this.store.getSystemConfig<boolean>('ai_retrain_auto_enabled', true)) {
+      return;
+    }
+    try {
+      const count = await this.trainingData.count();
+      // Re-check the guard after the await (see class field note) so concurrent
+      // writes can't both start a retrain.
+      if (this.autoRetrainInFlight) {
+        return;
+      }
+      const baseline = this.store.getSystemConfig<number>(
+        'ai_last_retrain_row_count',
+        0,
+      );
+      const threshold = this.store.getSystemConfig<number>(
+        'ai_retrain_new_rows_threshold',
+        50,
+      );
+      if (count - baseline < threshold) {
+        return;
+      }
+      this.autoRetrainInFlight = true;
+      this.logger.log(
+        `Auto-retrain: ${count - baseline} new training rows since last retrain (threshold ${threshold}).`,
+      );
+      await this.retrain('all');
+    } catch (error) {
+      this.logger.warn(`Auto-retrain check failed: ${error}`);
+    } finally {
+      this.autoRetrainInFlight = false;
+    }
   }
 }

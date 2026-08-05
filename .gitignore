@@ -4,14 +4,19 @@ Thumbs.db
 .env
 .env.local
 .env.production
+.env.staging
+**/.env.staging
 
 backend/node_modules/
 backend/dist/
 backend/.env
 backend/coverage/
 backend/python/venv/
+backend/python/.venv/
 backend/python/__pycache__/
 backend/python/*.pyc
+# Trained model artifacts (regenerated on retrain)
+backend/python/models/
 
 # Sandbox runtime state (regenerated per session, not source)
 backend/.sandbox-date

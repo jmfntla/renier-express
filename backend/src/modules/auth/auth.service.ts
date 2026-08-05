@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomInt, randomUUID } from 'crypto';
+import * as bcrypt from 'bcryptjs';
+import { signAuthToken } from '../../common/auth/jwt';
 import { AppStore } from '../../store/app.store';
 import { InviteLink, Profile } from '../../store/types';
 import { ProfileRepository } from '../../repositories/profile.repository';
@@ -107,6 +109,8 @@ export class AuthService {
       this.mode === 'supabase'
         ? await this.createSupabaseAuthUser(dto.email, dto.password)
         : randomUUID();
+    const passwordHash =
+      this.mode === 'postgres' ? await bcrypt.hash(dto.password, 10) : undefined;
 
     let profile: Profile;
     try {
@@ -117,6 +121,7 @@ export class AuthService {
         contactNumber: dto.contactNumber,
         email: dto.email,
         password: this.mode === 'memory' ? dto.password : undefined,
+        passwordHash,
         registrationStatus: options.registrationStatus,
         dcphIdPhotoPath: dto.dcphIdPhotoPath ?? dto.dcphIdPhotoUrl,
         inviteLinkId: options.inviteLinkId,
@@ -155,7 +160,32 @@ export class AuthService {
     if (this.mode === 'supabase') {
       return this.loginSupabase(dto);
     }
+    if (this.mode === 'postgres') {
+      return this.loginPostgres(dto);
+    }
     return this.loginMemory(dto);
+  }
+
+  private async loginPostgres(dto: LoginDto): Promise<LoginResult> {
+    const found = await this.profiles.getByEmailWithHash(dto.email);
+    if (
+      !found ||
+      !found.passwordHash ||
+      !(await bcrypt.compare(dto.password, found.passwordHash))
+    ) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    if (!found.profile.isActive) {
+      throw new ForbiddenException('Your account is suspended.');
+    }
+    const { token, expiresAt } = signAuthToken(found.profile.id);
+    return {
+      accessToken: token,
+      refreshToken: null,
+      expiresAt,
+      tokenType: 'Bearer',
+      profile: found.profile,
+    };
   }
 
   async createInvite(createdBy: string): Promise<InviteCodeResult> {
@@ -294,6 +324,17 @@ export class AuthService {
         accessToken: data.session.access_token,
         refreshToken: data.session.refresh_token,
         expiresAt: data.session.expires_at ?? null,
+        tokenType: 'Bearer',
+        profile,
+      };
+    }
+
+    if (this.mode === 'postgres') {
+      const { token, expiresAt } = signAuthToken(profile.id);
+      return {
+        accessToken: token,
+        refreshToken: null,
+        expiresAt,
         tokenType: 'Bearer',
         profile,
       };

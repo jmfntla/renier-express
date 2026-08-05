@@ -1,0 +1,264 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { getCurrentTestRunId } from '../common/request-context';
+import {
+  philippineDateKey,
+  philippineDayRangeUtc,
+} from '../common/utils/philippine-time';
+import { PgService } from '../postgres/pg.service';
+import { buildSet } from '../postgres/pg-helpers';
+import { HubId, Order, OrderStatus, PaymentStatus, TimeWindow } from '../store/types';
+import {
+  CreateOrderInput,
+  OrderRepository,
+  UpdateOrderInput,
+} from './order.repository';
+
+interface OrderRow {
+  id: string;
+  test_run_id: string | null;
+  reference_code: string;
+  sender_id: string;
+  recipient_id: string | null;
+  recipient_name: string;
+  recipient_contact: string;
+  pickup_address: string;
+  pickup_latitude: number;
+  pickup_longitude: number;
+  dropoff_address: string;
+  dropoff_latitude: number;
+  dropoff_longitude: number;
+  preferred_pickup_date: string;
+  preferred_delivery_date: string;
+  time_window_preference: TimeWindow | null;
+  item_description: string;
+  item_photo_path: string | null;
+  payment_on_delivery: boolean | null;
+  cod_amount: number | null;
+  delivery_fee_amount: number | null;
+  total_collection_amount: number | null;
+  assigned_hub: HubId | null;
+  current_status: OrderStatus;
+  failed_attempt_count: number;
+  payment_status: PaymentStatus | null;
+  intraday_expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
+  cancellation_reason: string | null;
+}
+
+function rowToOrder(row: OrderRow): Order {
+  return {
+    id: row.id,
+    testRunId: row.test_run_id ?? undefined,
+    referenceCode: row.reference_code,
+    senderId: row.sender_id,
+    recipientId: row.recipient_id ?? undefined,
+    recipientName: row.recipient_name,
+    recipientContact: row.recipient_contact,
+    pickupAddress: row.pickup_address,
+    pickupLatitude: row.pickup_latitude,
+    pickupLongitude: row.pickup_longitude,
+    dropoffAddress: row.dropoff_address,
+    dropoffLatitude: row.dropoff_latitude,
+    dropoffLongitude: row.dropoff_longitude,
+    preferredPickupDate: toDateKey(row.preferred_pickup_date),
+    preferredDeliveryDate: toDateKey(row.preferred_delivery_date),
+    timeWindowPreference: row.time_window_preference ?? undefined,
+    itemDescription: row.item_description,
+    itemPhotoPath: row.item_photo_path ?? undefined,
+    paymentOnDelivery: row.payment_on_delivery ?? undefined,
+    codAmount: row.cod_amount ?? undefined,
+    deliveryFeeAmount: row.delivery_fee_amount ?? undefined,
+    totalCollectionAmount: row.total_collection_amount ?? undefined,
+    assignedHub: row.assigned_hub ?? 'makati',
+    currentStatus: row.current_status,
+    failedAttemptCount: row.failed_attempt_count,
+    paymentStatus: row.payment_status ?? undefined,
+    intradayExpiresAt: row.intraday_expires_at ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    cancelledAt: row.cancelled_at ?? undefined,
+    cancelledBy: row.cancelled_by ?? undefined,
+    cancellationReason: row.cancellation_reason ?? undefined,
+  };
+}
+
+/** DATE columns come back as a JS Date (or ISO string); normalize to YYYY-MM-DD. */
+function toDateKey(value: string | Date): string {
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+  return value.slice(0, 10);
+}
+
+function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (patch.referenceCode !== undefined) out.reference_code = patch.referenceCode;
+  if (patch.senderId !== undefined) out.sender_id = patch.senderId;
+  if (patch.recipientId !== undefined) out.recipient_id = patch.recipientId ?? null;
+  if (patch.recipientName !== undefined) out.recipient_name = patch.recipientName;
+  if (patch.recipientContact !== undefined) {
+    out.recipient_contact = patch.recipientContact;
+  }
+  if (patch.pickupAddress !== undefined) out.pickup_address = patch.pickupAddress;
+  if (patch.pickupLatitude !== undefined) out.pickup_latitude = patch.pickupLatitude;
+  if (patch.pickupLongitude !== undefined) {
+    out.pickup_longitude = patch.pickupLongitude;
+  }
+  if (patch.dropoffAddress !== undefined) out.dropoff_address = patch.dropoffAddress;
+  if (patch.dropoffLatitude !== undefined) {
+    out.dropoff_latitude = patch.dropoffLatitude;
+  }
+  if (patch.dropoffLongitude !== undefined) {
+    out.dropoff_longitude = patch.dropoffLongitude;
+  }
+  if (patch.preferredPickupDate !== undefined) {
+    out.preferred_pickup_date = patch.preferredPickupDate;
+  }
+  if (patch.preferredDeliveryDate !== undefined) {
+    out.preferred_delivery_date = patch.preferredDeliveryDate;
+  }
+  if (patch.timeWindowPreference !== undefined) {
+    out.time_window_preference = patch.timeWindowPreference ?? null;
+  }
+  if (patch.itemDescription !== undefined) {
+    out.item_description = patch.itemDescription;
+  }
+  if (patch.itemPhotoPath !== undefined) out.item_photo_path = patch.itemPhotoPath ?? null;
+  if (patch.paymentOnDelivery !== undefined) {
+    out.payment_on_delivery = patch.paymentOnDelivery ?? null;
+  }
+  if (patch.codAmount !== undefined) out.cod_amount = patch.codAmount ?? null;
+  if (patch.deliveryFeeAmount !== undefined) {
+    out.delivery_fee_amount = patch.deliveryFeeAmount ?? null;
+  }
+  if (patch.totalCollectionAmount !== undefined) {
+    out.total_collection_amount = patch.totalCollectionAmount ?? null;
+  }
+  if (patch.assignedHub !== undefined) out.assigned_hub = patch.assignedHub;
+  if (patch.currentStatus !== undefined) out.current_status = patch.currentStatus;
+  if (patch.failedAttemptCount !== undefined) {
+    out.failed_attempt_count = patch.failedAttemptCount;
+  }
+  if (patch.paymentStatus !== undefined) out.payment_status = patch.paymentStatus ?? null;
+  if (patch.intradayExpiresAt !== undefined) {
+    out.intraday_expires_at = patch.intradayExpiresAt;
+  }
+  if (patch.cancelledAt !== undefined) out.cancelled_at = patch.cancelledAt;
+  if (patch.cancelledBy !== undefined) out.cancelled_by = patch.cancelledBy;
+  if (patch.cancellationReason !== undefined) {
+    out.cancellation_reason = patch.cancellationReason;
+  }
+  out.updated_at = new Date().toISOString();
+  return out;
+}
+
+@Injectable()
+export class PostgresOrderRepository extends OrderRepository {
+  constructor(private readonly pg: PgService) {
+    super();
+  }
+
+  async list(): Promise<Order[]> {
+    const { rows } = await this.pg.query<OrderRow>(
+      'SELECT * FROM orders ORDER BY created_at DESC',
+    );
+    return rows.map(rowToOrder);
+  }
+
+  async listForSender(senderId: string): Promise<Order[]> {
+    const { rows } = await this.pg.query<OrderRow>(
+      'SELECT * FROM orders WHERE sender_id = $1 ORDER BY created_at DESC',
+      [senderId],
+    );
+    return rows.map(rowToOrder);
+  }
+
+  async getById(id: string): Promise<Order | undefined> {
+    const { rows } = await this.pg.query<OrderRow>(
+      'SELECT * FROM orders WHERE id = $1',
+      [id],
+    );
+    return rows[0] ? rowToOrder(rows[0]) : undefined;
+  }
+
+  async create(input: CreateOrderInput): Promise<Order> {
+    const { rows } = await this.pg.query<OrderRow>(
+      `INSERT INTO orders
+         (reference_code, sender_id, recipient_id, recipient_name, recipient_contact,
+          pickup_address, pickup_latitude, pickup_longitude,
+          dropoff_address, dropoff_latitude, dropoff_longitude,
+          preferred_pickup_date, preferred_delivery_date, time_window_preference,
+          item_description, item_photo_path, payment_on_delivery, cod_amount,
+          delivery_fee_amount, total_collection_amount, assigned_hub, current_status,
+          failed_attempt_count, intraday_expires_at, payment_status, test_run_id,
+          cancelled_at, cancelled_by, cancellation_reason)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
+               $21,$22,$23,$24,$25,$26,$27,$28,$29)
+       RETURNING *`,
+      [
+        input.referenceCode,
+        input.senderId,
+        input.recipientId ?? null,
+        input.recipientName,
+        input.recipientContact,
+        input.pickupAddress,
+        input.pickupLatitude,
+        input.pickupLongitude,
+        input.dropoffAddress,
+        input.dropoffLatitude,
+        input.dropoffLongitude,
+        input.preferredPickupDate,
+        input.preferredDeliveryDate,
+        input.timeWindowPreference ?? null,
+        input.itemDescription,
+        input.itemPhotoPath ?? null,
+        input.paymentOnDelivery ?? null,
+        input.codAmount ?? null,
+        input.deliveryFeeAmount ?? null,
+        input.totalCollectionAmount ?? null,
+        input.assignedHub,
+        input.currentStatus,
+        input.failedAttemptCount,
+        input.intradayExpiresAt ?? null,
+        input.paymentStatus ?? null,
+        input.testRunId ?? getCurrentTestRunId() ?? null,
+        input.cancelledAt ?? null,
+        input.cancelledBy ?? null,
+        input.cancellationReason ?? null,
+      ],
+    );
+    return rowToOrder(rows[0]);
+  }
+
+  async update(id: string, patch: UpdateOrderInput): Promise<Order> {
+    const { clause, values } = buildSet(patchToRow(patch));
+    const { rows } = await this.pg.query<OrderRow>(
+      `UPDATE orders SET ${clause} WHERE id = $${values.length + 1} RETURNING *`,
+      [...values, id],
+    );
+    if (!rows[0]) {
+      throw new NotFoundException('Order not found');
+    }
+    return rowToOrder(rows[0]);
+  }
+
+  async countForDeliveryDate(date: string): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM orders WHERE preferred_delivery_date = $1',
+      [date],
+    );
+    return rows[0]?.count ?? 0;
+  }
+
+  async countCreatedOnDate(date: Date): Promise<number> {
+    const { start, end } = philippineDayRangeUtc(philippineDateKey(date));
+    const { rows } = await this.pg.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM orders WHERE created_at >= $1 AND created_at < $2',
+      [start.toISOString(), end.toISOString()],
+    );
+    return rows[0]?.count ?? 0;
+  }
+}

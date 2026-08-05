@@ -53,8 +53,19 @@ Stream<void> _tableChangesStream(Ref ref, {required String table}) {
   // Re-subscribe whenever the session changes (login/logout).
   ref.watch(sessionProvider);
 
+  // Realtime is Supabase-backed. When the app points at a backend without
+  // Supabase configured (e.g. the Railway staging backend), Supabase.instance
+  // is never initialized — degrade gracefully to no live events. Screens fall
+  // back to their existing polling / pull-to-refresh paths, so data still
+  // updates, just not instantly.
+  final SupabaseClient client;
+  try {
+    client = Supabase.instance.client;
+  } catch (_) {
+    return Stream<void>.empty();
+  }
+
   final controller = StreamController<void>.broadcast();
-  final client = Supabase.instance.client;
 
   // Use a per-table channel so we can re-subscribe per provider.
   final channel = client.channel('public:$table');

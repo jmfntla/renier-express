@@ -102,6 +102,9 @@ CREATE TABLE orders (
   current_status order_status NOT NULL DEFAULT 'order_placed',
   failed_attempt_count INT NOT NULL DEFAULT 0,
   payment_status payment_status,
+  estimated_delivery_minutes DOUBLE PRECISION,
+  eta_source TEXT,
+  eta_computed_at TIMESTAMPTZ,
   is_intraday_insertion BOOLEAN NOT NULL DEFAULT false,
   insertion_type insertion_type,
   insertion_accepted_by_rider BOOLEAN,
@@ -249,7 +252,9 @@ CREATE TABLE system_config (
 CREATE TABLE ai_training_data (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   test_run_id TEXT,
-  order_id UUID NOT NULL REFERENCES orders(id),
+  -- Free-text label, not an FK: analytical/seeded rows are not tied to a real
+  -- order. Real POD-written rows still store their order UUID here as text.
+  order_id TEXT,
   distance_km DOUBLE PRECISION,
   day_of_week INT,
   hour_of_day INT,

@@ -6,6 +6,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcryptjs';
+import { signAuthToken } from '../../common/auth/jwt';
 import { AppStore } from '../../store/app.store';
 import { Profile } from '../../store/types';
 import { ProfileRepository } from '../../repositories/profile.repository';
@@ -94,6 +96,9 @@ export class AccountService {
     if (this.mode === 'supabase') {
       return this.changePasswordSupabase(user, dto);
     }
+    if (this.mode === 'postgres') {
+      return this.changePasswordPostgres(user, dto);
+    }
     return this.changePasswordMemory(user, dto);
   }
 
@@ -112,7 +117,56 @@ export class AccountService {
     if (this.mode === 'supabase') {
       return this.changeEmailSupabase(user, dto, normalizedEmail);
     }
+    if (this.mode === 'postgres') {
+      return this.changeEmailPostgres(user, dto, normalizedEmail);
+    }
     return this.changeEmailMemory(user, dto, normalizedEmail);
+  }
+
+  private async verifyPostgresPassword(
+    user: Profile,
+    currentPassword: string,
+  ): Promise<void> {
+    const found = await this.profiles.getByEmailWithHash(user.email);
+    if (
+      !found ||
+      !found.passwordHash ||
+      !(await bcrypt.compare(currentPassword, found.passwordHash))
+    ) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+  }
+
+  private async changePasswordPostgres(
+    user: Profile,
+    dto: ChangePasswordDto,
+  ): Promise<ChangePasswordResult> {
+    await this.verifyPostgresPassword(user, dto.currentPassword);
+    await this.profiles.setPasswordHash(
+      user.id,
+      await bcrypt.hash(dto.newPassword, 10),
+    );
+    const { token, expiresAt } = signAuthToken(user.id);
+    return {
+      message: 'Password updated successfully',
+      accessToken: token,
+      refreshToken: null,
+      expiresAt,
+    };
+  }
+
+  private async changeEmailPostgres(
+    user: Profile,
+    dto: ChangeEmailDto,
+    normalizedEmail: string,
+  ): Promise<{ message: string }> {
+    await this.verifyPostgresPassword(user, dto.currentPassword);
+    const existing = await this.profiles.getByEmail(normalizedEmail);
+    if (existing && existing.id !== user.id) {
+      throw new BadRequestException('Email is already registered');
+    }
+    await this.profiles.update(user.id, { email: normalizedEmail });
+    return { message: 'Email updated successfully' };
   }
 
   private async changePasswordMemory(

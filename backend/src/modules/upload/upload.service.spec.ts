@@ -177,6 +177,6 @@ describe('UploadService', () => {
     const service = moduleRef.get(UploadService);
     await expect(
       service.uploadImage({ bucket: 'pod-photos', file: jpegFile() }),
-    ).rejects.toThrow('Supabase persistence');
+    ).rejects.toThrow('object storage');
   });
 });
