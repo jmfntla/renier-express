@@ -75,10 +75,14 @@ export class PostgresNotificationRepository extends NotificationRepository {
     return rows.map(rowToRecord);
   }
 
-  async markRead(id: string): Promise<NotificationRecord | undefined> {
+  async markRead(
+    id: string,
+    recipientId: string,
+  ): Promise<NotificationRecord | undefined> {
+    // Scope to the owner so one member can't mark another's notification read.
     const { rows } = await this.pg.query<NotificationRow>(
-      'UPDATE notifications SET is_read = true WHERE id = $1 RETURNING *',
-      [id],
+      'UPDATE notifications SET is_read = true WHERE id = $1 AND recipient_id = $2 RETURNING *',
+      [id, recipientId],
     );
     return rows[0] ? rowToRecord(rows[0]) : undefined;
   }
