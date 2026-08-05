@@ -19,6 +19,7 @@ import { RiderProfileRepository } from '../../repositories/rider-profile.reposit
 import { StopRepository } from '../../repositories/stop.repository';
 import { Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
+import { AiService } from '../ai/ai.service';
 import { CreatePodDto } from './dto/create-pod.dto';
 
 @Injectable()
@@ -43,6 +44,7 @@ export class PodService {
     private readonly pods: ProofOfDeliveryRepository,
     private readonly trainingData: AiTrainingDataRepository,
     private readonly notificationService: NotificationService,
+    private readonly ai: AiService,
   ) {}
 
   async create(orderId: string, actor: Profile, dto: CreatePodDto) {
@@ -251,5 +253,9 @@ export class PodService {
       stopSequencePosition: stop?.routeSequenceIndex,
       actualDeliveryDurationMinutes: durationMinutes,
     });
+
+    // A completed delivery is new labeled signal — refresh models if enough
+    // has accumulated since the last retrain.
+    void this.ai.maybeRetrainOnDataGrowth();
   }
 }

@@ -330,14 +330,18 @@ Current notification flow:
 
 1. Business action happens.
 2. Notification row is persisted.
-3. Optional FCM send is attempted afterward if configured.
+3. Mobile lists notifications through `GET /notifications?limit&offset`, defaulting to 20 newest-first items.
+4. Optional FCM send is attempted afterward if configured.
 
 ### 10.2 Mobile Behavior
 
 Current mobile behavior:
 
 - shows in-app notifications per role
+- loads notifications in pages of 20 and exposes a load-more action when another page is likely available
 - supports mark-one and mark-all-read
+- supports swipe-to-delete for individual notifications
+- supports clear-all with confirmation
 - deep-links to relevant booking/batch/notifications destinations from push payloads
 
 ### 10.3 Current Limitation

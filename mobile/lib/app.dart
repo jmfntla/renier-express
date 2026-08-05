@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'config/app_theme.dart';
 import 'models/app_models.dart';
 import 'providers/session_provider.dart';
+import 'screens/admin/admin_ai_insights_screen.dart';
 import 'screens/admin/admin_analytics_screen.dart';
 import 'screens/admin/admin_batch_detail_screen.dart';
 import 'screens/admin/admin_create_order_screen.dart';
@@ -27,7 +28,6 @@ import 'screens/common/terms_of_service_screen.dart';
 import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
-import 'screens/member/member_notifications_screen.dart';
 import 'screens/member/member_onboarding_screen.dart';
 import 'screens/member/member_orders_screen.dart';
 import 'screens/common/support_screens.dart';
@@ -162,8 +162,13 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
             ),
             GoRoute(
               path: '/member/notifications',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: MemberNotificationsScreen()),
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: NotificationsScreen(
+                  title: 'Notifications',
+                  embeddedInShell: true,
+                  markAllReadLabel: 'Mark all as read',
+                ),
+              ),
             ),
             GoRoute(
               path: '/member/profile',
@@ -234,6 +239,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         GoRoute(
           path: '/admin/analytics',
           builder: (context, state) => const AdminAnalyticsScreen(),
+        ),
+        GoRoute(
+          path: '/admin/ai-insights',
+          builder: (context, state) => const AdminAiInsightsScreen(),
         ),
         GoRoute(
           path: '/admin/analytics/riders/:id',
@@ -315,7 +324,7 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
                 child: NotificationsScreen(
                   title: 'Notifications',
                   embeddedInShell: true,
-                  markAllReadLabel: 'Clear All',
+                  markAllReadLabel: 'Mark all as read',
                 ),
               ),
             ),

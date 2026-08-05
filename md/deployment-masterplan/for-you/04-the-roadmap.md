@@ -45,7 +45,7 @@ The coding agent executes docs `01`–`04` of the agent set:
 **Your role:** approvals, and clicking through the app against staging like a
 real member/rider/admin. If something feels broken, it goes on the list.
 
-**Done when:** the *entire demo flow* (register → approve → book → batch →
+**Done when:** the *entire end-to-end flow* (register → approve → book → batch →
 route → deliver → POD → rate) works on a phone talking only to Google Cloud,
 with Supabase turned off.
 
@@ -106,4 +106,4 @@ routines in [06-running-your-app.md](06-running-your-app.md).
 - **Google review rejection** → most common causes for an app like yours:
   missing privacy policy, Data Safety form not matching actual permissions
   (yours: location + camera), or login screens the reviewer can't get past —
-  the plan includes providing Google a demo account.
+  the plan includes providing Google a dedicated reviewer account.

@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { SupabaseService } from '../../supabase/supabase.service';
+import { verifyAuthToken } from '../auth/jwt';
 import {
   PersistenceMode,
   resolvePersistenceMode,
@@ -55,6 +56,23 @@ export class AuthGuard implements CanActivate {
       }
       const profile = await this.profiles.getByAuthId(data.user.id);
       if (!profile) {
+        throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
+      }
+      request.user = profile;
+      request.session = { token, profileId: profile.id };
+      return true;
+    }
+
+    if (this.mode === 'postgres') {
+      const payload = verifyAuthToken(token);
+      if (!payload) {
+        throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
+      }
+      const profile = await this.profiles.getById(payload.sub);
+      if (!profile) {
+        throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
+      }
+      if (!profile.isActive) {
         throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
       }
       request.user = profile;

@@ -15,6 +15,7 @@ interface ResetCounts {
   aiTrainingData: number;
   proofOfDelivery: number;
   proofOfPickup: number;
+  ratings: number;
   orderStatusHistory: number;
   notifications: number;
   riderLocations: number;
@@ -100,6 +101,7 @@ export class TestSupportService {
             aiTrainingData: 0,
             proofOfDelivery: 0,
             proofOfPickup: 0,
+            ratings: 0,
             orderStatusHistory: 0,
             notifications: 0,
             riderLocations: 0,
@@ -130,6 +132,7 @@ export class TestSupportService {
         testRunId,
       ),
       proofOfPickup: await this.deleteTaggedRows('proof_of_pickup', testRunId),
+      ratings: await this.deleteTaggedRows('ratings', testRunId),
       orderStatusHistory: await this.deleteTaggedRows(
         'order_status_history',
         testRunId,
@@ -283,7 +286,9 @@ export class TestSupportService {
     }
   }
 
-  private describeSupabaseError(error: SupabaseLikeError | null | undefined): string {
+  private describeSupabaseError(
+    error: SupabaseLikeError | null | undefined,
+  ): string {
     if (!error) {
       return 'unknown error';
     }

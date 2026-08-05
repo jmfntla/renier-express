@@ -1,0 +1,63 @@
+import { Injectable } from '@nestjs/common';
+import { getCurrentTestRunId } from '../common/request-context';
+import { PgService } from '../postgres/pg.service';
+import { DeviceToken } from '../store/types';
+import {
+  DeviceTokenRepository,
+  UpsertDeviceTokenInput,
+} from './device-token.repository';
+
+interface DeviceTokenRow {
+  id: string;
+  test_run_id: string | null;
+  profile_id: string;
+  token: string;
+  platform: 'android' | 'ios' | 'web';
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+function rowToDeviceToken(row: DeviceTokenRow): DeviceToken {
+  return {
+    id: row.id,
+    testRunId: row.test_run_id ?? undefined,
+    profileId: row.profile_id,
+    token: row.token,
+    platform: row.platform,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+@Injectable()
+export class PostgresDeviceTokenRepository extends DeviceTokenRepository {
+  constructor(private readonly pg: PgService) {
+    super();
+  }
+
+  async upsert(input: UpsertDeviceTokenInput): Promise<DeviceToken> {
+    const { rows } = await this.pg.query<DeviceTokenRow>(
+      `INSERT INTO device_tokens (profile_id, test_run_id, token, platform, is_active, updated_at)
+       VALUES ($1,$2,$3,$4,true, now())
+       ON CONFLICT (profile_id, token)
+       DO UPDATE SET platform = EXCLUDED.platform, is_active = true, updated_at = now()
+       RETURNING *`,
+      [
+        input.profileId,
+        input.testRunId ?? getCurrentTestRunId() ?? null,
+        input.token,
+        input.platform,
+      ],
+    );
+    return rowToDeviceToken(rows[0]);
+  }
+
+  async listForProfile(profileId: string): Promise<DeviceToken[]> {
+    const { rows } = await this.pg.query<DeviceTokenRow>(
+      'SELECT * FROM device_tokens WHERE profile_id = $1 AND is_active = true',
+      [profileId],
+    );
+    return rows.map(rowToDeviceToken);
+  }
+}

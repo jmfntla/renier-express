@@ -69,6 +69,7 @@ CREATE TABLE rider_profiles (
   profile_id UUID NOT NULL UNIQUE REFERENCES profiles(id) ON DELETE CASCADE,
   coverage_zone JSONB NOT NULL DEFAULT '{}'::jsonb,
   is_available BOOLEAN NOT NULL DEFAULT true,
+  availability_updated_at TIMESTAMPTZ,
   vehicle_plate TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -101,6 +102,9 @@ CREATE TABLE orders (
   current_status order_status NOT NULL DEFAULT 'order_placed',
   failed_attempt_count INT NOT NULL DEFAULT 0,
   payment_status payment_status,
+  estimated_delivery_minutes DOUBLE PRECISION,
+  eta_source TEXT,
+  eta_computed_at TIMESTAMPTZ,
   is_intraday_insertion BOOLEAN NOT NULL DEFAULT false,
   insertion_type insertion_type,
   insertion_accepted_by_rider BOOLEAN,
@@ -190,6 +194,17 @@ CREATE TABLE proof_of_pickup (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE ratings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_run_id TEXT,
+  order_id UUID NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+  rider_id UUID NOT NULL REFERENCES rider_profiles(id),
+  by_profile_id UUID NOT NULL REFERENCES profiles(id),
+  stars SMALLINT NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE rider_locations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   test_run_id TEXT,
@@ -237,7 +252,9 @@ CREATE TABLE system_config (
 CREATE TABLE ai_training_data (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   test_run_id TEXT,
-  order_id UUID NOT NULL REFERENCES orders(id),
+  -- Free-text label, not an FK: analytical/seeded rows are not tied to a real
+  -- order. Real POD-written rows still store their order UUID here as text.
+  order_id TEXT,
   distance_km DOUBLE PRECISION,
   day_of_week INT,
   hour_of_day INT,
@@ -264,6 +281,8 @@ CREATE INDEX notifications_test_run_id_idx ON notifications(test_run_id);
 CREATE INDEX profiles_test_run_id_idx ON profiles(test_run_id);
 CREATE INDEX proof_of_delivery_test_run_id_idx ON proof_of_delivery(test_run_id);
 CREATE INDEX proof_of_pickup_test_run_id_idx ON proof_of_pickup(test_run_id);
+CREATE INDEX ratings_rider_id_idx ON ratings(rider_id);
+CREATE INDEX ratings_test_run_id_idx ON ratings(test_run_id);
 CREATE INDEX rider_locations_test_run_id_idx ON rider_locations(test_run_id);
 CREATE INDEX device_tokens_test_run_id_idx ON device_tokens(test_run_id);
 CREATE INDEX ai_training_data_test_run_id_idx ON ai_training_data(test_run_id);

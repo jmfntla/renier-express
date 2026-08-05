@@ -51,6 +51,9 @@ interface OrderRow {
   failed_attempt_count: number;
   intraday_expires_at: string | null;
   payment_status: PaymentStatus | null;
+  estimated_delivery_minutes: number | null;
+  eta_source: string | null;
+  eta_computed_at: string | null;
   created_at: string;
   updated_at: string;
   cancelled_at: string | null;
@@ -87,6 +90,9 @@ function rowToOrder(row: OrderRow): Order {
     failedAttemptCount: row.failed_attempt_count,
     intradayExpiresAt: row.intraday_expires_at ?? undefined,
     paymentStatus: row.payment_status ?? undefined,
+    estimatedDeliveryMinutes: row.estimated_delivery_minutes ?? undefined,
+    etaSource: row.eta_source ?? undefined,
+    etaComputedAt: row.eta_computed_at ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     cancelledAt: row.cancelled_at ?? undefined,
@@ -156,6 +162,13 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
   }
   if (patch.paymentStatus !== undefined)
     out.payment_status = patch.paymentStatus;
+  if (patch.estimatedDeliveryMinutes !== undefined) {
+    out.estimated_delivery_minutes = patch.estimatedDeliveryMinutes;
+  }
+  if (patch.etaSource !== undefined) out.eta_source = patch.etaSource;
+  if (patch.etaComputedAt !== undefined) {
+    out.eta_computed_at = patch.etaComputedAt;
+  }
   if (patch.cancelledAt !== undefined) out.cancelled_at = patch.cancelledAt;
   if (patch.cancelledBy !== undefined) out.cancelled_by = patch.cancelledBy;
   if (patch.cancellationReason !== undefined) {
@@ -181,6 +194,9 @@ const OPTIONAL_ORDER_COLUMNS = [
   'delivery_fee_amount',
   'total_collection_amount',
   'intraday_expires_at',
+  'estimated_delivery_minutes',
+  'eta_source',
+  'eta_computed_at',
 ] as const;
 
 function stripMissingOptionalColumn(

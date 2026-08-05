@@ -106,6 +106,24 @@ describe('BookingService', () => {
     );
   });
 
+  it('records a Prophet demand training row on booking confirmation', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const result = await service.createBooking(member, bookingDto());
+
+    const row = store
+      .listAiTrainingData()
+      .find((entry) => entry.orderId === result.id);
+    expect(row).toBeDefined();
+    expect(row!.bookingDate).toBe(result.preferredDeliveryDate);
+    expect(row!.bookingCountForDate).toBeGreaterThanOrEqual(1);
+    // Demand-only row: no delivery features or ETA label yet.
+    expect(row!.actualDeliveryDurationMinutes).toBeUndefined();
+    expect(row!.distanceKm).toBeUndefined();
+  });
+
   it('derives the delivery fee from configurable settings (single source)', async () => {
     const member = store
       .listProfiles()

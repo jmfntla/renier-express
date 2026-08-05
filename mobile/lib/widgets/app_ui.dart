@@ -104,7 +104,7 @@ class NotificationBellButton extends StatelessWidget {
   const NotificationBellButton({
     super.key,
     this.onPressed,
-    this.hasUnread = true,
+    this.hasUnread = false,
   });
 
   final VoidCallback? onPressed;

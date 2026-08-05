@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './modules/auth/auth.module';
@@ -22,14 +24,27 @@ import { AccountModule } from './modules/account/account.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { TestSupportModule } from './modules/test-support/test-support.module';
 import { StoreModule } from './store/store.module';
+import { SystemConfigBootstrapService } from './store/system-config-bootstrap.service';
 import { SupabaseModule } from './supabase/supabase.module';
+import { PostgresModule } from './postgres/postgres.module';
 import { RepositoriesModule } from './repositories/repositories.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    // Global rate limiting. Defends every route against brute-force /
+    // credential-stuffing / DoS (auth routes add tighter per-route limits via
+    // @Throttle). Skipped under Jest and when DISABLE_RATE_LIMIT=true so
+    // deterministic test runs are not throttled.
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 300 }],
+      skipIf: () =>
+        process.env.NODE_ENV === 'test' ||
+        process.env.DISABLE_RATE_LIMIT === 'true',
+    }),
     StoreModule,
     SupabaseModule,
+    PostgresModule,
     RepositoriesModule,
     SettingsModule,
     NotificationModule,
@@ -52,6 +67,6 @@ import { RepositoriesModule } from './repositories/repositories.module';
     TestSupportModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, SystemConfigBootstrapService],
 })
 export class AppModule {}

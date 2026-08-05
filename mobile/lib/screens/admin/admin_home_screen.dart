@@ -32,6 +32,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   void initState() {
     super.initState();
     _dashboardFuture = _loadDashboard();
+    unawaited(_loadNotifications());
     _refreshTimer = Timer.periodic(
       const Duration(minutes: 2),
       (_) => _refresh(),
@@ -69,15 +70,42 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     );
   }
 
+  Future<List<NotificationItem>> _loadNotifications({
+    bool forceRefresh = false,
+  }) async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      _setUnreadFlag(false);
+      return const [];
+    }
+
+    try {
+      final notifications = await ref
+          .read(backendRepositoryProvider)
+          .notifications(
+            token,
+            limit: 20,
+            offset: 0,
+            forceRefresh: forceRefresh,
+          );
+      _setUnreadFlag(notifications.any((item) => !item.isRead));
+      return notifications;
+    } catch (error) {
+      debugPrint('Failed to refresh notification badge: $error');
+      return const [];
+    }
+  }
+
   Future<void> _refresh() async {
     final future = _loadDashboard(forceRefresh: true);
+    final notificationsFuture = _loadNotifications(forceRefresh: true);
     if (!mounted) {
       return;
     }
     setState(() {
       _dashboardFuture = future;
     });
-    await future;
+    await Future.wait([future, notificationsFuture]);
   }
 
   Future<void> _generateInviteCode() async {
@@ -108,18 +136,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           onCopy: () {
             Clipboard.setData(ClipboardData(text: inviteCode));
             messenger.showSnackBar(
-              const SnackBar(
-                content: Text('Invite code copied to clipboard'),
-              ),
+              const SnackBar(content: Text('Invite code copied to clipboard')),
             );
           },
         ),
       );
     } catch (error) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
+        SnackBar(content: Text(describeError(ref, error))),
       );
     } finally {
       if (mounted) {
@@ -178,7 +202,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         return Column(
           children: [
             DashboardBrandBar(
-              trailing: NotificationBellButton(onPressed: _openNotifications),
+              trailing: NotificationBellButton(
+                onPressed: _openNotifications,
+                hasUnread: ref.watch(unreadNotificationsProvider),
+              ),
             ),
             Expanded(
               child: RefreshIndicator(
@@ -187,228 +214,248 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Good afternoon, $firstName',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Today: ${formatPhilippineCalendarDate(_selectedDate, 'EEEE, MMMM d, yyyy')}',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    if (snapshot.connectionState == ConnectionState.waiting)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 32),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (snapshot.hasError)
-                      EmptyStateCard(
-                        icon: Icons.error_outline_rounded,
-                        title: 'Failed to load dashboard',
-                        message: describeError(ref, snapshot.error),
-                      )
-                    else ...[
-                      GridView.count(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 1.0,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _DashboardStatCard(
-                            icon: Icons.inventory_2_outlined,
-                            iconTint: AppColors.primary,
-                            iconBg: AppColors.primaryTint,
-                            title: 'Total Deliveries',
-                            value:
-                                '${dashboard.analytics.totalDeliveriesToday}',
-                            subLabel:
-                                '${dashboard.analytics.completedToday} completed',
-                            subLabelColor: AppColors.teal,
-                            onTap: () =>
-                                context.go('/admin/orders?tab=orders'),
+                          Text(
+                            'Good afternoon, $firstName',
+                            style: Theme.of(context).textTheme.headlineSmall,
                           ),
-                          _DashboardStatCard(
-                            icon: Icons.grid_view_rounded,
-                            iconTint: AppColors.amber,
-                            iconBg: AppColors.amberTint,
-                            title: 'Active Batches',
-                            value: '${dashboard.analytics.activeBatches}',
-                            subLabel: '$unassignedBatchCount unassigned',
-                            subLabelColor: AppColors.primary,
-                            onTap: () =>
-                                context.go('/admin/orders?tab=batches'),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Today: ${formatPhilippineCalendarDate(_selectedDate, 'EEEE, MMMM d, yyyy')}',
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(color: AppColors.textSecondary),
                           ),
-                          _DashboardStatCard(
-                            icon: Icons.local_shipping_outlined,
-                            iconTint: AppColors.teal,
-                            iconBg: AppColors.tealTint,
-                            title: 'Available Riders',
-                            value: '${dashboard.analytics.availableRiders}',
-                            subLabel: '$ridersOnRoute in transit today',
-                            onTap: () =>
-                                context.go('/admin/orders?tab=riders'),
-                          ),
-                          _DashboardStatCard(
-                            icon: Icons.analytics_outlined,
-                            iconTint: AppColors.textTertiary,
-                            iconBg: AppColors.surfaceAlt,
-                            title: 'Pending Bookings',
-                            value: '${dashboard.analytics.pendingBookings}',
-                            subLabel: 'Not yet batched',
-                            onTap: () =>
-                                context.go('/admin/orders?tab=orders'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        'Quick Actions',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: TestKeys.semantics(
-                          TestKeys.adminGenerateBatches,
-                          ElevatedButton.icon(
-                            key: TestKeys.adminGenerateBatches,
-                            onPressed: () async {
-                              await context.push('/admin/batches/generate');
-                              if (mounted) {
-                                await _refresh();
-                              }
-                            },
-                            icon: const Icon(Icons.grid_view_rounded),
-                            label: const Text('Generate Batches Now'),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () => context.go('/admin/orders'),
-                          icon: const Icon(Icons.inventory_2_outlined),
-                          label: const Text('View All Orders'),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () async {
-                            final result = await context.push<bool>(
-                              '/admin/orders/new',
-                            );
-                            if (result == true && mounted) {
-                              await _refresh();
-                            }
-                          },
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('New Manual Delivery'),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: _isGeneratingInviteCode
-                              ? null
-                              : _generateInviteCode,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_isGeneratingInviteCode) ...[
-                                const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                const Text('Generating Invite Code...'),
-                              ] else ...[
-                                const Icon(Icons.person_add_alt_1_rounded),
-                                const SizedBox(width: 8),
-                                const Text('Generate Invite Code'),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (dashboard.pendingMembers.isNotEmpty) ...[
-                        const SizedBox(height: 18),
-                        Text(
-                          'Pending Verifications',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        ...dashboard.pendingMembers
-                            .take(3)
-                            .map(
-                              (member) => Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: GestureDetector(
+                          const SizedBox(height: 18),
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 32),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (snapshot.hasError)
+                            EmptyStateCard(
+                              icon: Icons.error_outline_rounded,
+                              title: 'Failed to load dashboard',
+                              message: describeError(ref, snapshot.error),
+                            )
+                          else ...[
+                            GridView.count(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              childAspectRatio: 1.0,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              children: [
+                                _DashboardStatCard(
+                                  icon: Icons.inventory_2_outlined,
+                                  iconTint: AppColors.primary,
+                                  iconBg: AppColors.primaryTint,
+                                  title: 'Total Deliveries',
+                                  value:
+                                      '${dashboard.analytics.totalDeliveriesToday}',
+                                  subLabel:
+                                      '${dashboard.analytics.completedToday} completed',
+                                  subLabelColor: AppColors.teal,
                                   onTap: () =>
-                                      context.go('/admin/orders?tab=members'),
-                                  child: SurfaceCard(
-                                    child: Row(
-                                      children: [
-                                        CircleAvatar(
-                                          backgroundColor:
-                                              AppColors.primaryTint,
-                                          foregroundColor: AppColors.primary,
-                                          child: Text(
-                                            _initials(member.fullName),
-                                          ),
+                                      context.go('/admin/orders?tab=orders'),
+                                ),
+                                _DashboardStatCard(
+                                  icon: Icons.grid_view_rounded,
+                                  iconTint: AppColors.amber,
+                                  iconBg: AppColors.amberTint,
+                                  title: 'Active Batches',
+                                  value: '${dashboard.analytics.activeBatches}',
+                                  subLabel: '$unassignedBatchCount unassigned',
+                                  subLabelColor: AppColors.primary,
+                                  onTap: () =>
+                                      context.go('/admin/orders?tab=batches'),
+                                ),
+                                _DashboardStatCard(
+                                  icon: Icons.local_shipping_outlined,
+                                  iconTint: AppColors.teal,
+                                  iconBg: AppColors.tealTint,
+                                  title: 'Available Riders',
+                                  value:
+                                      '${dashboard.analytics.availableRiders}',
+                                  subLabel: '$ridersOnRoute in transit today',
+                                  onTap: () =>
+                                      context.go('/admin/orders?tab=riders'),
+                                ),
+                                _DashboardStatCard(
+                                  icon: Icons.analytics_outlined,
+                                  iconTint: AppColors.textTertiary,
+                                  iconBg: AppColors.surfaceAlt,
+                                  title: 'Pending Bookings',
+                                  value:
+                                      '${dashboard.analytics.pendingBookings}',
+                                  subLabel: 'Not yet batched',
+                                  onTap: () =>
+                                      context.go('/admin/orders?tab=orders'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              'Quick Actions',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: TestKeys.semantics(
+                                TestKeys.adminGenerateBatches,
+                                ElevatedButton.icon(
+                                  key: TestKeys.adminGenerateBatches,
+                                  onPressed: () async {
+                                    await context.push(
+                                      '/admin/batches/generate',
+                                    );
+                                    if (mounted) {
+                                      await _refresh();
+                                    }
+                                  },
+                                  icon: const Icon(Icons.grid_view_rounded),
+                                  label: const Text('Generate Batches Now'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () => context.go('/admin/orders'),
+                                icon: const Icon(Icons.inventory_2_outlined),
+                                label: const Text('View All Orders'),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    context.push('/admin/ai-insights'),
+                                icon: const Icon(Icons.insights_rounded),
+                                label: const Text('AI Insights & Forecast'),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final result = await context.push<bool>(
+                                    '/admin/orders/new',
+                                  );
+                                  if (result == true && mounted) {
+                                    await _refresh();
+                                  }
+                                },
+                                icon: const Icon(Icons.add_rounded),
+                                label: const Text('New Manual Delivery'),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: _isGeneratingInviteCode
+                                    ? null
+                                    : _generateInviteCode,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (_isGeneratingInviteCode) ...[
+                                      const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      const Text('Generating Invite Code...'),
+                                    ] else ...[
+                                      const Icon(
+                                        Icons.person_add_alt_1_rounded,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Text('Generate Invite Code'),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (dashboard.pendingMembers.isNotEmpty) ...[
+                              const SizedBox(height: 18),
+                              Text(
+                                'Pending Verifications',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 12),
+                              ...dashboard.pendingMembers
+                                  .take(3)
+                                  .map(
+                                    (member) => Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12,
+                                      ),
+                                      child: GestureDetector(
+                                        onTap: () => context.go(
+                                          '/admin/orders?tab=members',
+                                        ),
+                                        child: SurfaceCard(
+                                          child: Row(
                                             children: [
-                                              Text(
-                                                member.fullName,
-                                                style: Theme.of(
-                                                  context,
-                                                ).textTheme.titleMedium,
+                                              CircleAvatar(
+                                                backgroundColor:
+                                                    AppColors.primaryTint,
+                                                foregroundColor:
+                                                    AppColors.primary,
+                                                child: Text(
+                                                  _initials(member.fullName),
+                                                ),
                                               ),
-                                              Text(
-                                                member.email,
-                                                style: Theme.of(
-                                                  context,
-                                                ).textTheme.bodySmall,
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      member.fullName,
+                                                      style: Theme.of(
+                                                        context,
+                                                      ).textTheme.titleMedium,
+                                                    ),
+                                                    Text(
+                                                      member.email,
+                                                      style: Theme.of(
+                                                        context,
+                                                      ).textTheme.bodySmall,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const Icon(
+                                                Icons.chevron_right_rounded,
+                                                color: AppColors.textTertiary,
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const Icon(
-                                          Icons.chevron_right_rounded,
-                                          color: AppColors.textTertiary,
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
-                            ),
-                      ],
-                    ],
-                  ],
-                ),
-              ),
+                            ],
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -425,6 +472,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       return parts.first.substring(0, 1).toUpperCase();
     }
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  void _setUnreadFlag(bool hasUnread) {
+    ref.read(unreadNotificationsProvider.notifier).state = hasUnread;
   }
 }
 
@@ -454,33 +505,33 @@ class _DashboardStatCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: SurfaceCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-            child: Icon(icon, color: iconTint, size: 21),
-          ),
-          const SizedBox(height: 8),
-          Text(title, style: Theme.of(context).textTheme.bodyMedium),
-          const Spacer(),
-          Text(value, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 2),
-          Flexible(
-            child: Text(
-              subLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: subLabelColor),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+              child: Icon(icon, color: iconTint, size: 21),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 8),
+            Text(title, style: Theme.of(context).textTheme.bodyMedium),
+            const Spacer(),
+            Text(value, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 2),
+            Flexible(
+              child: Text(
+                subLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: subLabelColor),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

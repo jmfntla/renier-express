@@ -82,6 +82,7 @@ ALTER TABLE stops ENABLE ROW LEVEL SECURITY;
 ALTER TABLE batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE proof_of_delivery ENABLE ROW LEVEL SECURITY;
 ALTER TABLE proof_of_pickup ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ratings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rider_locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE device_tokens ENABLE ROW LEVEL SECURITY;
@@ -262,6 +263,27 @@ CREATE POLICY pop_rider_read ON proof_of_pickup
   FOR SELECT USING (rider_id = public.current_rider_profile_id());
 
 CREATE POLICY pop_admin_all ON proof_of_pickup
+  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+-- ---------- ratings ---------------------------------------------------------
+
+CREATE POLICY ratings_sender_read ON ratings
+  FOR SELECT USING (by_profile_id = public.current_profile_id());
+
+CREATE POLICY ratings_sender_write ON ratings
+  FOR INSERT WITH CHECK (
+    by_profile_id = public.current_profile_id()
+    AND EXISTS (
+      SELECT 1 FROM orders o
+      WHERE o.id = ratings.order_id
+        AND o.sender_id = public.current_profile_id()
+    )
+  );
+
+CREATE POLICY ratings_rider_read ON ratings
+  FOR SELECT USING (rider_id = public.current_rider_profile_id());
+
+CREATE POLICY ratings_admin_all ON ratings
   FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- ---------- rider_locations -------------------------------------------------

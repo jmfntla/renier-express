@@ -94,7 +94,8 @@ class _AdminFlowStubRepository extends BackendRepository {
 }
 
 class _FakeSessionNotifier extends SessionNotifier {
-  _FakeSessionNotifier(SessionUser user, BackendRepository repo) : super(repo) {
+  _FakeSessionNotifier(SessionUser user, BackendRepository repo, Ref ref)
+    : super(repo, ref) {
     state = user;
   }
 }
@@ -120,7 +121,7 @@ Widget _wrap(BackendRepository repo, Widget child) {
     overrides: [
       backendRepositoryProvider.overrideWithValue(repo),
       sessionProvider.overrideWith(
-        (ref) => _FakeSessionNotifier(_fakeAdmin(), repo),
+        (ref) => _FakeSessionNotifier(_fakeAdmin(), repo, ref),
       ),
     ],
     child: MaterialApp(home: child),

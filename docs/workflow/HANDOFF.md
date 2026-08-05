@@ -1,9 +1,38 @@
 # Handoff — Renier Express
 
-**Last updated:** 2026-06-09
+**Last updated:** 2026-07-28
 
-The 50% demo stabilization phase is done. The active roadmap for what to build next
-lives in a dedicated document — **read it first.**
+## 2026-07-28 Notification Tab Re-engineering
+
+The notification tab has been reworked end-to-end for bounded reads and list management.
+
+Backend changes:
+
+- `GET /notifications` now accepts optional `limit` and `offset` query params. The controller defaults to `limit=20` and `offset=0`, so existing no-query clients still receive a bounded first page.
+- Paged notification reads are newest-first.
+- `AppStore.listNotifications(profileId)` with no options intentionally preserves the old insertion-order behavior. Several backend specs call `store.listNotifications(id).at(-1)` and expect newest-last, so do not change this unless those callers are migrated.
+- `DELETE /notifications/:id` deletes a single notification owned by the authenticated profile.
+- `DELETE /notifications` clears all notifications for the authenticated profile.
+- The repository contract now includes `ListNotificationsOptions`, `deleteForRecipient(profileId, id)`, and `deleteAll(profileId)` with memory and Supabase implementations.
+
+Mobile changes:
+
+- `BackendRepository.notifications()` accepts `limit` and `offset`; cache keys include page bounds and existing `notifications` prefix invalidation still clears all pages.
+- Added `deleteNotification()` and `clearAllNotifications()` repository methods.
+- Common admin/rider notifications and member notifications now use a stateful paginated list with page size 20, pull-to-refresh, and a "Load more" action when a full page is returned.
+- Notification cards are `Dismissible` with end-to-start swipe deletion. Deletion is optimistic and refreshes the page on backend failure.
+- Clear-all opens a confirmation dialog, then clears local state after the backend succeeds.
+- Mark-one-read and mark-all-read are optimistic using `NotificationItem.copyWith(isRead: ...)`.
+- Added test keys for clear-all and load-more controls.
+
+Verification from this work:
+
+- Backend: `npx tsc --noEmit`, `npm test -- --runInBand` (20 suites / 95 tests), and `npm run build` all pass.
+- Mobile changed-file analysis passes: `flutter analyze lib/models/app_models.dart lib/config/test_keys.dart lib/services/backend_repository.dart lib/screens/common/notifications_screen.dart lib/screens/member/member_notifications_screen.dart`.
+- Repo-wide `flutter analyze` and `flutter test` are blocked by pre-existing test fakes in `test/admin_batch_flow_test.dart`, `test/admin_orders_screen_test.dart`, and `test/filter_chip_test.dart`: `_FakeSessionNotifier(...): super(repo)` still passes one argument to `SessionNotifier`, whose constructor now requires two. Those test files were not changed for the notification work.
+
+The active objective is a complete, production-ready application for real users. The current
+roadmap for closing the remaining gaps lives in a dedicated document — **read it first.**
 
 ## 👉 Start here
 
@@ -23,7 +52,7 @@ account endpoints), the **payout ledger** (§9.5), and **R6** (rider availabilit
 
 ## Supporting context (background, not the roadmap)
 
-- `docs/planning/50-PERCENT-PLAN.md` — original demo spec and build contracts
+- `docs/planning/USER-READY-APPLICATION-PLAN.md` — product target and readiness criteria
 - `docs/context/RenierExpress_Master_Context_v7.md`
 - `docs/context/RenierExpress_Technical_Specification_v3.md`
 - `docs/context/Renier_Express_Operational_Workflows_v3.md`
@@ -54,5 +83,5 @@ cd mobile && flutter analyze
 
 ---
 
-> Previous session-by-session logs (Sessions 1–23 of the 50% demo phase) were removed
+> Previous session-by-session implementation logs (Sessions 1–23) were removed
 > to keep this handoff actionable. They are recoverable from git history if needed.

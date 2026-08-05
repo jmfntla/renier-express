@@ -110,6 +110,12 @@ export interface Order {
   deliveryFeeAmount?: number;
   totalCollectionAmount?: number;
   paymentStatus?: PaymentStatus;
+  /** Cached delivery ETA (minutes) computed when the order goes out for delivery. */
+  estimatedDeliveryMinutes?: number;
+  /** How the ETA was produced: 'xgboost' or 'rule_based'. */
+  etaSource?: string;
+  /** ISO timestamp of when the ETA was computed. */
+  etaComputedAt?: string;
   createdAt: string;
   updatedAt: string;
   cancelledAt?: string;

@@ -8,6 +8,8 @@ Renier Express is a delivery operations platform with three primary roles:
 - `member`: creates and tracks bookings
 - `rider`: executes routes, updates statuses, and captures proof of delivery
 
+The active project objective is a complete, production-ready, user-ready application. Intermediate progress snapshots are not delivery targets; all implementation and planning work should close the remaining path to the full product state.
+
 This repository is a monorepo with:
 
 - `backend/`: NestJS API, Python optimization scripts, Supabase SQL artifacts
@@ -20,7 +22,7 @@ This repository is a monorepo with:
 - Persistence runs through repository interfaces under `backend/src/repositories/` (registered in `repositories.module.ts`, marked `@Global()`). Each repository has an in-memory implementation backed by `AppStore` and a Supabase implementation. The factory picks based on the `USE_IN_MEMORY_STORE` env flag (default: `true`).
 - Migrated so far: notifications, profiles (auth flow + admin approval), invite links, addresses, orders, stops, order status history, batches, rider profiles, proof of delivery, and AI training data. Remaining on `AppStore`: `system_config` (read synchronously from many call sites — needs caller reshape before migration), `rider_locations`, and `device_tokens` (not consumed by the codebase yet).
 - Authentication: when `USE_IN_MEMORY_STORE=false`, `AuthService` uses Supabase Auth (`auth.admin.createUser` + `signInWithPassword`) and `AuthGuard` validates tokens via `auth.getUser`. In memory mode it keeps the legacy custom session table.
-- Supabase seed users: run `npm run seed:supabase` from `backend/` to provision the permanent live/demo baseline accounts. This includes one admin, one member, and six canonical rider accounts covering Bulacan/Pampanga, North Metro, Central/East Metro + Rizal, Makati/BGC, South Metro + Laguna, and Cavite. Idempotent.
+- Supabase seed users: run `npm run seed:supabase` from `backend/` to provision the permanent live baseline accounts. This includes one admin, one member, and six canonical rider accounts covering Bulacan/Pampanga, North Metro, Central/East Metro + Rizal, Makati/BGC, South Metro + Laguna, and Cavite. Idempotent.
 - Supabase-ready schema, seed, and RLS SQL live under `backend/supabase/`. `schema.sql` and the rewritten `rls.sql` have been applied to the shared project.
 - Python subprocess scripts for clustering and route ordering live under `backend/python/`.
 - The mobile app is a role-based Flutter app using `BackendRepository` for the main flows, with Supabase session attachment and Realtime table subscriptions when configured.
@@ -69,7 +71,7 @@ Copy these before running locally:
 - `backend/.env.example` -> `backend/.env`
 - `mobile/.env.example` -> `mobile/.env`
 
-Current code should still run locally even if live external service credentials are not fully configured, because the thin slice defaults to local/demo behavior.
+Current code should still run locally even if live external service credentials are not fully configured, because the thin slice defaults to local/in-memory behavior.
 
 ## Implementation Guidance
 
@@ -81,7 +83,7 @@ Current code should still run locally even if live external service credentials 
   - approved admin -> admin home
   - approved rider -> rider home
   - approved member -> member home
-- When moving from demo/in-memory behavior to real services, keep the existing controller and DTO contracts stable where possible.
+- When moving from in-memory behavior to real services, keep the existing controller and DTO contracts stable where possible.
 
 ## Testing Priorities
 

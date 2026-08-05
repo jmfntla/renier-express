@@ -386,6 +386,13 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                     child: _SummaryCard(detail: detail),
                                   ),
                                   const SizedBox(height: 16),
+                                  if (detail.estimatedDeliveryMinutes != null &&
+                                      detail.status == 'out_for_delivery') ...[
+                                    _FullWidthCard(
+                                      child: _EtaCard(detail: detail),
+                                    ),
+                                    const SizedBox(height: 16),
+                                  ],
                                   _FullWidthCard(
                                     child: Column(
                                       crossAxisAlignment:
@@ -632,6 +639,61 @@ class _FullWidthCard extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: SurfaceCard(child: child),
+    );
+  }
+}
+
+class _EtaCard extends StatelessWidget {
+  const _EtaCard({required this.detail});
+
+  final BookingDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = (detail.estimatedDeliveryMinutes ?? 0).round();
+    final isModel = detail.etaSource == 'xgboost';
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: const BoxDecoration(
+            color: AppColors.tealTint,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.timer_outlined, color: AppColors.teal),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Estimated delivery time',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '~$minutes min',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                isModel
+                    ? 'Predicted from delivery history (AI)'
+                    : 'Standard delivery-window estimate',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
