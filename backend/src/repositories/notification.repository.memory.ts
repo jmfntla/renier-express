@@ -27,8 +27,11 @@ export class InMemoryNotificationRepository extends NotificationRepository {
     return Promise.resolve(this.store.listNotifications(profileId, options));
   }
 
-  markRead(id: string): Promise<NotificationRecord | undefined> {
-    return Promise.resolve(this.store.markNotificationRead(id));
+  markRead(
+    id: string,
+    recipientId: string,
+  ): Promise<NotificationRecord | undefined> {
+    return Promise.resolve(this.store.markNotificationRead(id, recipientId));
   }
 
   markAllRead(profileId: string): Promise<number> {

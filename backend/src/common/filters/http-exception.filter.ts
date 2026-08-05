@@ -55,6 +55,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
       ? GENERIC_SERVER_MESSAGE
       : this.extractUserMessage(rawResponse) ?? GENERIC_SERVER_MESSAGE;
 
+    // Only expose the raw developer-facing detail outside production, or when a
+    // trusted DEVELOPER_MODE flag is set. In production the detail stays in the
+    // server logs so internal DB/Supabase/config messages are never returned to
+    // clients hitting the API directly.
+    const exposeDeveloperDetail =
+      process.env.NODE_ENV !== 'production' ||
+      (process.env.DEVELOPER_MODE ?? '').trim().toLowerCase() === 'true';
+
     response.status(status).json({
       success: false,
       statusCode: status,
@@ -62,7 +70,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       error: {
         ...baseError,
         message: userMessage,
-        developerMessage,
+        ...(exposeDeveloperDetail ? { developerMessage } : {}),
       },
       timestamp: new Date().toISOString(),
     });
