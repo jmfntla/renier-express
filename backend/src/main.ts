@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { execFileSync } from 'child_process';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -24,8 +25,31 @@ function assertRequiredConfig() {
   }
 }
 
+/**
+ * In postgres mode, apply DB migrations before the app starts (the app runs
+ * inside Railway where the internal DATABASE_URL is reachable, so no manual
+ * step is needed). Idempotent. Disable with MIGRATE_ON_BOOT=false. Optionally
+ * seed staging accounts with SEED_ON_BOOT=true (off by default — not for prod).
+ * A failure here aborts boot on purpose: a broken migration must not serve.
+ */
+function runStartupDbTasks() {
+  const mode = (process.env.PERSISTENCE_MODE ?? '').trim().toLowerCase();
+  if (mode !== 'postgres') {
+    return;
+  }
+  if (process.env.MIGRATE_ON_BOOT !== 'false') {
+    console.log('[boot] applying database migrations...');
+    execFileSync('node', ['scripts/migrate.js'], { stdio: 'inherit' });
+  }
+  if (process.env.SEED_ON_BOOT === 'true') {
+    console.log('[boot] seeding database...');
+    execFileSync('node', ['scripts/seed-postgres.js'], { stdio: 'inherit' });
+  }
+}
+
 async function bootstrap() {
   assertRequiredConfig();
+  runStartupDbTasks();
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
