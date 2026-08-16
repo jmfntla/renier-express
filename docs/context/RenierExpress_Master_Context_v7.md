@@ -76,10 +76,18 @@ Implemented mobile flow highlights:
 
 ### 2.3 Persistence Modes
 
-The backend still supports two persistence modes:
+`PERSISTENCE_MODE` selects the backing store:
 
-- `USE_IN_MEMORY_STORE=true` or unset: in-memory dev/test mode backed by `AppStore`
-- `USE_IN_MEMORY_STORE=false`: Supabase-backed repositories plus Supabase Auth
+- `postgres` — **the supported mode.** What staging and production run, and the
+  default in `backend/.env.example`. Requires `DATABASE_URL` + `JWT_SECRET`;
+  migrations apply on boot.
+- `supabase` — legacy repositories plus Supabase Auth. Supabase Storage is still
+  used for photos/signatures in every mode.
+- `memory` — `AppStore`, retained only for tests. Plaintext passwords, data lost
+  on restart, refuses to boot when `NODE_ENV=production`. Not a run mode.
+
+The older `USE_IN_MEMORY_STORE` flag is read only as a fallback when
+`PERSISTENCE_MODE` is unset; set `PERSISTENCE_MODE` explicitly.
 
 Repository-backed domains already migrated:
 

@@ -37,9 +37,16 @@ This repository is a monorepo with:
 - `mobile/lib/app.dart`
 - `mobile/lib/providers/session_provider.dart`
 
-## Local Development
+## Development
+
+The deployed Railway API is the system of record:
+
+- `https://renier-api-staging.up.railway.app`
+- Swagger: `https://renier-api-staging.up.railway.app/docs`
 
 ### Backend
+
+Run the API locally only to write backend code — nothing else consumes it.
 
 ```powershell
 cd backend
@@ -50,9 +57,10 @@ npm run test:e2e -- --runInBand
 npm run start:dev
 ```
 
-Swagger is available at:
-
-- `http://localhost:3000/docs`
+`backend/.env.example` defaults to `PERSISTENCE_MODE=postgres` (same as staging
+and production) and needs `DATABASE_URL` + `JWT_SECRET`. `PERSISTENCE_MODE=memory`
+exists only because parts of the test suite depend on it — do not treat it as a
+supported run mode or default new work to it.
 
 ### Mobile
 
@@ -64,6 +72,12 @@ flutter test
 flutter run
 ```
 
+The mobile app resolves exactly one backend host, `API_BASE_URL` from
+`mobile/.env`, pointing at the deployed Railway service. `API_LAN_BASE_URL`,
+`API_ANDROID_EMULATOR_BASE_URL`, and the hardcoded `10.0.2.2` / `localhost`
+fallbacks were removed — do not reintroduce them. Release builds and APK
+distribution: [docs/workflow/APK-DISTRIBUTION.md](docs/workflow/APK-DISTRIBUTION.md).
+
 ## Environment Files
 
 Copy these before running locally:
@@ -71,7 +85,14 @@ Copy these before running locally:
 - `backend/.env.example` -> `backend/.env`
 - `mobile/.env.example` -> `mobile/.env`
 
-Current code should still run locally even if live external service credentials are not fully configured, because the thin slice defaults to local/in-memory behavior.
+Both templates point at deployed infrastructure by default: the backend at the
+Railway Postgres database, the mobile app at the Railway API. Neither falls back
+to a local or in-memory substitute — a missing `DATABASE_URL` aborts backend boot,
+and a missing `API_BASE_URL` throws at `ApiClient` construction. That is
+deliberate: silent fallbacks are what let a broken build look like a working one.
+
+Note `mobile/.env` is bundled into the APK as a Flutter asset, so everything in
+it is public. Keep the Google Maps key restricted by package name + signing SHA-1.
 
 ## Implementation Guidance
 

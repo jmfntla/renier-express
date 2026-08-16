@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -17,6 +19,18 @@ fun readEnvValue(key: String): String? {
         ?.substringAfter("=")
         ?.trim()
 }
+
+// Release signing credentials live in android/key.properties, which is
+// gitignored. When it is absent (fresh clone, or CI without secrets) release
+// builds fall back to the debug key so `flutter build apk` still works — but
+// such an APK must never be distributed. See docs/workflow/APK-DISTRIBUTION.md.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+val hasReleaseSigning = keystoreProperties.getProperty("storeFile") != null
 
 android {
     namespace = "com.renierexpress.renier_express"
@@ -47,11 +61,28 @@ android {
                 ?: "maps-key"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn(
+                    "WARNING: android/key.properties not found - signing release " +
+                        "with the DEBUG key. Do not distribute this APK."
+                )
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
