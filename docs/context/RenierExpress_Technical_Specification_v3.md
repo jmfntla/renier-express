@@ -572,9 +572,9 @@ Key variables currently used:
 
 Current keys:
 
-- `API_BASE_URL`
-- `API_LAN_BASE_URL`
-- `API_ANDROID_EMULATOR_BASE_URL`
+- `API_BASE_URL` — the deployed Railway backend; the only host `ApiClient`
+  resolves. `API_LAN_BASE_URL` and `API_ANDROID_EMULATOR_BASE_URL` were removed
+  along with all localhost/`10.0.2.2` fallbacks.
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 - `GOOGLE_MAPS_API_KEY`

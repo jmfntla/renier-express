@@ -2,7 +2,9 @@
 
 Renier Express is a delivery operations platform for three core roles: admin, member, and rider. This monorepo is being developed toward a complete, production-ready application for real users.
 
-The system pairs a **NestJS** API and a **Flutter** mobile app with **Python** services for geographic clustering, vehicle routing, and machine-learning forecasts. It runs today against an in-memory store for local demos and is wired end-to-end for a **Supabase** (Postgres + Auth + Realtime) production backend.
+The system pairs a **NestJS** API and a **Flutter** mobile app with **Python** services for geographic clustering, vehicle routing, and machine-learning forecasts. The API is deployed on **Railway** against **Postgres**, and the mobile app talks to that deployed API in every build — there is no local or LAN backend target.
+
+**Staging API:** `https://renier-api-staging.up.railway.app` ([Swagger](https://renier-api-staging.up.railway.app/docs))
 
 > This is a Capstone project. Business rules, algorithms, and workflows are documented in depth under [`docs/`](docs/).
 
@@ -106,20 +108,20 @@ Converge on these versions to avoid lockfile and analyzer drift:
 
 ### Backend
 
+The API is deployed on Railway and that deployment is the system of record. Browse it at [`https://renier-api-staging.up.railway.app/docs`](https://renier-api-staging.up.railway.app/docs) — you do not need to run anything locally to use the app or to point the mobile client at a working API.
+
+Running it locally is a tool for **writing backend code**, not a way to run the product:
+
 ```bash
 cd backend
-cp .env.example .env      # then edit as needed
+cp .env.example .env      # set DATABASE_URL + JWT_SECRET
 npm install
 npm run start:dev
 ```
 
-The API starts on `http://localhost:3000`. Interactive Swagger docs are available at:
+The template defaults to `PERSISTENCE_MODE=postgres`, the same mode staging and production run. Point `DATABASE_URL` at the Railway Postgres public connection string (or a local Postgres if you do not want to write to staging data). Migrations apply automatically on boot; `MIGRATE_ON_BOOT=false` disables that.
 
-```
-http://localhost:3000/docs
-```
-
-By default the backend runs on the in-memory store (`USE_IN_MEMORY_STORE=true`) and is seeded with demo accounts — no external services required.
+> `PERSISTENCE_MODE=memory` still exists because parts of the test suite depend on it, but it is not a supported way to run the app — it stores plaintext passwords and loses everything on restart, and the server refuses to boot with it when `NODE_ENV=production`.
 
 ### Python Services
 
@@ -142,19 +144,19 @@ flutter run
 
 Select a specific device with `flutter run -d <device-id>`.
 
-### Run Everything at Once (Windows)
+The app always targets the deployed Railway backend via `API_BASE_URL` — there is no LAN, localhost, or emulator (`10.0.2.2`) fallback, so no `adb reverse` tunnel or IP juggling is needed, and nothing has to be running on your machine. Override for a one-off with `flutter run --dart-define="API_BASE_URL=https://some-other-host"`.
 
-From the repo root in PowerShell:
+To build an APK for testers, see [docs/workflow/APK-DISTRIBUTION.md](docs/workflow/APK-DISTRIBUTION.md).
+
+### Backend Dev Server (Windows)
+
+Only needed when you are changing backend code — the mobile app never talks to it. From the repo root in PowerShell:
 
 ```bash
 .\start-local.ps1
 ```
 
-This creates the `.env` files from examples if missing, installs backend dependencies when needed, launches the NestJS API in a separate window, and runs the Flutter app in the current terminal. Target a device with:
-
-```bash
-.\start-local.ps1 -Device emulator-5554
-```
+This creates `backend/.env` from the example if missing, installs dependencies when needed, and launches the NestJS API.
 
 ---
 

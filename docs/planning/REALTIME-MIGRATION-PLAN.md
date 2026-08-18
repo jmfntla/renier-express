@@ -105,7 +105,7 @@ Before starting Phase 1, verify all of these:
 - [ ] You can run `flutter analyze` in `mobile/` and it passes (acceptable to have the 2 pre-existing DI test failures — not your problem).
 - [ ] You have access to the live Supabase project's SQL editor (https://app.supabase.com → project `mynnarkzlrfoetdkqacr` → SQL editor).
 - [ ] You can read the project region in Supabase dashboard. **If the region is NOT `ap-southeast-1` (Singapore), flag this to the user before continuing.** Latency will be 2–4× worse than estimates.
-- [ ] You have an Android emulator or device that can connect to the local backend (per `mobile/.env` `API_ANDROID_EMULATOR_BASE_URL=http://10.0.2.2:3000`).
+- [ ] You have an Android emulator or device with internet access. The app targets the deployed backend (`mobile/.env` `API_BASE_URL`); there is no longer a local/emulator host fallback.
 - [ ] You have at least one seeded member, one seeded rider, and one seeded admin account in Supabase Auth (per `backend/.env`-driven seed scripts).
 
 ---
