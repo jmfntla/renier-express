@@ -1,14 +1,16 @@
 name: Release Mobile APK
 
-# Builds a signed release APK and ships it to Firebase App Distribution.
+# Builds a signed release APK, ships it to Firebase App Distribution, and
+# attaches it to a GitHub Release.
 #
 # Trigger either by pushing a tag like `mobile-v1.0.0`, or manually from the
-# Actions tab (Run workflow) — the manual path lets you pick a tester group and
-# type release notes without cutting a tag.
+# Actions tab (Run workflow). Firebase distribution happens on both paths;
+# the GitHub Release is created on tag pushes only, so ad-hoc manual builds
+# do not litter the Releases page.
 #
 # Required repository secrets (Settings > Secrets and variables > Actions):
-#   ANDROID_KEYSTORE_BASE64        base64 of the release .jks
-#                                  (`base64 -w0 renier-express-release.jks`)
+#   ANDROID_KEYSTORE_BASE64        base64 of the release keystore
+#                                  (`base64 -w0 renier-express-release.p12`)
 #   ANDROID_KEYSTORE_PASSWORD      keystore password
 #   ANDROID_KEY_ALIAS              key alias, e.g. renier-express
 #   ANDROID_KEY_PASSWORD           key password
@@ -41,6 +43,10 @@ jobs:
   build:
     name: Build + distribute signed APK
     runs-on: ubuntu-latest
+    # Needed by softprops/action-gh-release to create the Release and attach the
+    # APK. Default GITHUB_TOKEN permissions are read-only on many repos.
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: mobile
@@ -94,13 +100,13 @@ jobs:
             echo "::error::ANDROID_KEYSTORE_BASE64 is empty. Refusing to ship a debug-signed APK."
             exit 1
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
           # printf, not a heredoc: an unquoted <<EOF would let the shell expand
           # a `$` or backtick inside a password before it reached the file, and
           # a quoted <<'EOF' would stop $RUNNER_TEMP expanding too. Gradle's
           # Properties.load() reads this verbatim, so what we write is what it
           # gets.
-          printf 'storeFile=%s\n' "$RUNNER_TEMP/release.jks"  > android/key.properties
+          printf 'storeFile=%s\n' "$RUNNER_TEMP/release.p12"  > android/key.properties
           printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD" >> android/key.properties
           printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"         >> android/key.properties
           printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"   >> android/key.properties
@@ -150,3 +156,32 @@ jobs:
           groups: ${{ github.event.inputs.tester_groups || 'testers' }}
           releaseNotes: ${{ github.event.inputs.release_notes || format('Build from {0}', github.ref_name) }}
           file: mobile/build/app/outputs/flutter-apk/app-release.apk
+
+      # Rename before attaching so the download is self-identifying. Everyone's
+      # Downloads folder collects files called app-release.apk; a tester
+      # reporting a bug against "the APK" is unactionable without a version.
+      - name: Stage a versioned copy for the release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "build/app/outputs/flutter-apk/renier-express-${GITHUB_REF_NAME}.apk"
+
+      # Tag pushes only. Manual workflow_dispatch runs are for ad-hoc test builds
+      # and would otherwise litter the Releases page with entries that have no
+      # tag to hang off.
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: mobile/build/app/outputs/flutter-apk/renier-express-${{ github.ref_name }}.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            Android APK for ${{ github.ref_name }}.
+
+            Testers: install from the Firebase App Distribution invite rather
+            than this page — this repo is private, so downloading here needs
+            repo access. This attachment is the durable archive of what shipped.
+
+            Backend: https://renier-api-staging.up.railway.app
+            versionCode: ${{ github.run_number }}

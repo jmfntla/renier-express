@@ -1,17 +1,17 @@
 # Copy to android/key.properties and fill in. That file is gitignored — never
-# commit it, and never commit the .jks itself.
+# commit it, and never commit the keystore itself.
 #
 # Generate the keystore first (choose your own passwords when prompted):
-#   keytool -genkey -v -keystore C:/keys/renier-express-release.jks \
-#     -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 \
+#   keytool -genkey -v -keystore C:/keys/renier-express-release.p12 \
+#     -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 \
 #     -alias renier-express
 #
-# BACK UP THE .jks FILE. If it is lost, the app can never be updated under the
+# BACK UP THE KEYSTORE FILE. If it is lost, the app can never be updated under the
 # same identity again — every tester would have to uninstall and reinstall.
 #
 # Use an absolute path with forward slashes for storeFile.
 
-storeFile=C:/keys/renier-express-release.jks
+storeFile=C:/keys/renier-express-release.p12
 storePassword=
 keyAlias=renier-express
 keyPassword=

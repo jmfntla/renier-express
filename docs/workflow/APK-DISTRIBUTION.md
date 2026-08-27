@@ -17,7 +17,8 @@ it:
 - `build.gradle.kts` signed release builds with the **debug** key.
 
 Now: one backend (`https://renier-api-staging.up.railway.app`, https so cleartext
-blocking is a feature), one signing key, one distribution channel.
+blocking is a feature), one signing key, and a release pipeline that publishes to
+Firebase App Distribution (for testers) and a GitHub Release (as the archive).
 
 ## Prerequisites (one time)
 
@@ -26,21 +27,21 @@ blocking is a feature), one signing key, one distribution channel.
 Generate it yourself — do not let a tool or a transcript see the passwords:
 
 ```bash
-keytool -genkey -v -keystore C:/keys/renier-express-release.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias renier-express
+keytool -genkey -v -keystore C:/keys/renier-express-release.p12 -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias renier-express
 ```
 
 Then copy `mobile/android/key.properties.example` to
 `mobile/android/key.properties` and fill in the paths and passwords. Both the
-`.jks` and `key.properties` are gitignored.
+keystore and `key.properties` are gitignored (`*.p12`, `*.jks`, `*.keystore`).
 
-> **Back up the `.jks` somewhere off this machine.** Lose it and the app can
+> **Back up the keystore somewhere off this machine.** Lose it and the app can
 > never be updated under the same identity again: testers would have to
 > uninstall, wiping local data, and a Play Store listing could never be updated.
 
 Read the fingerprints you will need for API key restrictions:
 
 ```bash
-keytool -list -v -keystore C:/keys/renier-express-release.jks -alias renier-express
+keytool -list -v -keystore C:/keys/renier-express-release.p12 -alias renier-express
 ```
 
 ### 2. Restrict the Google Maps key
@@ -75,7 +76,7 @@ Settings → Secrets and variables → Actions:
 
 | Secret | Value |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 renier-express-release.jks` |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 renier-express-release.p12` |
 | `ANDROID_KEYSTORE_PASSWORD` | keystore password |
 | `ANDROID_KEY_ALIAS` | `renier-express` |
 | `ANDROID_KEY_PASSWORD` | key password |
@@ -110,10 +111,20 @@ git tag mobile-v1.0.1 && git push origin mobile-v1.0.1
 the tester group and release notes.
 
 The workflow (`.github/workflows/release-mobile-apk.yml`) writes `.env`,
-`google-services.json`, and `key.properties` from secrets, builds
-`flutter build apk --release`, **fails the build if the APK turns out
-debug-signed**, uploads the APK as a workflow artifact, and pushes it to
-Firebase App Distribution.
+`google-services.json`, and `key.properties` from secrets, builds the release
+APK, **fails the build if it turns out debug-signed**, then publishes to three
+places:
+
+| Destination | When | Purpose |
+|---|---|---|
+| Firebase App Distribution | every run | How testers actually install: email invite, no repo access needed, update notifications |
+| GitHub Release, as `renier-express-<tag>.apk` | tag pushes only | Durable archive of exactly what shipped, with release notes |
+| Workflow artifact | every run | 90-day fallback. Zipped by GitHub, so not a usable tester download |
+
+The GitHub Release is skipped on manual `workflow_dispatch` runs so ad-hoc test
+builds do not litter the Releases page. Note this repo is **private**, so a
+Release asset still requires repo access to download — Firebase is the channel
+for anyone who is not a collaborator.
 
 ## Building locally
 
