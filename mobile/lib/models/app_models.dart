@@ -1,3 +1,5 @@
+import '../utils/coverage_zone.dart';
+
 enum UserRole { admin, member, rider }
 
 enum RegistrationStatus { pending, approved, rejected }
@@ -403,7 +405,7 @@ class BookingDetail {
     this.paymentStatus,
     this.pickupProof,
     this.pod,
-    this.assignedRiderId,
+    this.hasAssignedRider = false,
     this.orderedByName,
     this.orderedByContact,
     this.pickupContactName,
@@ -469,7 +471,7 @@ class BookingDetail {
       pod: json['pod'] is Map<String, dynamic>
           ? PodSummary.fromJson(json['pod'] as Map<String, dynamic>)
           : null,
-      assignedRiderId: json['assignedRiderId'] as String?,
+      hasAssignedRider: json['hasAssignedRider'] as bool? ?? false,
       orderedByName: json['orderedByName'] as String?,
       orderedByContact: json['orderedByContact'] as String?,
       rating: json['rating'] is Map<String, dynamic>
@@ -507,7 +509,9 @@ class BookingDetail {
   final PickupProofSummary? pickupProof;
   final List<BookingHistoryEntry> history;
   final PodSummary? pod;
-  final String? assignedRiderId;
+  /// Whether a rider is assigned. Their identity comes from the per-booking
+  /// tracking call, which resolves it server-side.
+  final bool hasAssignedRider;
   final String? orderedByName;
   final String? orderedByContact;
   final String? pickupContactName;
@@ -522,6 +526,117 @@ class BookingDetail {
 
   /// 'xgboost' when model-derived, 'rule_based' for the static fallback.
   final String? etaSource;
+}
+
+/// One page of a list endpoint.
+///
+/// List endpoints used to return whole tables and the admin screen paged what
+/// it had already downloaded; `total` is what makes a real "load more" and an
+/// honest remaining count possible.
+class ResultPage<T> {
+  const ResultPage({
+    required this.items,
+    required this.total,
+    required this.limit,
+    required this.offset,
+    required this.hasMore,
+  });
+
+  factory ResultPage.fromJson(
+    Map<String, dynamic> json,
+    T Function(Map<String, dynamic>) parse,
+  ) {
+    final rawItems = (json['items'] as List<dynamic>? ?? const []);
+    return ResultPage(
+      items: rawItems
+          .map((item) => parse(item as Map<String, dynamic>))
+          .toList(),
+      total: (json['total'] as num?)?.toInt() ?? rawItems.length,
+      limit: (json['limit'] as num?)?.toInt() ?? rawItems.length,
+      offset: (json['offset'] as num?)?.toInt() ?? 0,
+      hasMore: json['hasMore'] as bool? ?? false,
+    );
+  }
+
+  const ResultPage.empty()
+    : items = const [],
+      total = 0,
+      limit = 0,
+      offset = 0,
+      hasMore = false;
+
+  final List<T> items;
+  final int total;
+  final int limit;
+  final int offset;
+  final bool hasMore;
+}
+
+/// Who is delivering an order, and where they are right now.
+///
+/// Replaces the bare `assignedRiderId` the booking detail used to expose: the
+/// customer now sees a named person instead of a moving dot, and the rider id
+/// never leaves the server, so it cannot be replayed against the fleet
+/// tracking endpoint.
+class DeliveryTracking {
+  const DeliveryTracking({
+    required this.available,
+    required this.status,
+    this.rider,
+    this.location,
+  });
+
+  factory DeliveryTracking.fromJson(Map<String, dynamic> json) {
+    final rider = json['rider'];
+    final location = json['location'];
+    return DeliveryTracking(
+      available: json['available'] as bool? ?? false,
+      status: json['status'] as String? ?? '',
+      rider: rider is Map<String, dynamic>
+          ? TrackedRider.fromJson(rider)
+          : null,
+      location: location is Map<String, dynamic>
+          ? RiderLocationSnapshot.fromJson(location)
+          : null,
+    );
+  }
+
+  final bool available;
+  final String status;
+  final TrackedRider? rider;
+  final RiderLocationSnapshot? location;
+}
+
+class TrackedRider {
+  const TrackedRider({
+    required this.firstName,
+    required this.fullName,
+    this.contactNumber,
+    this.vehiclePlate,
+    this.photoUrl,
+    this.ratingAverage,
+    this.ratingCount = 0,
+  });
+
+  factory TrackedRider.fromJson(Map<String, dynamic> json) {
+    return TrackedRider(
+      firstName: json['firstName'] as String? ?? '',
+      fullName: json['fullName'] as String? ?? '',
+      contactNumber: json['contactNumber'] as String?,
+      vehiclePlate: json['vehiclePlate'] as String?,
+      photoUrl: json['photoUrl'] as String?,
+      ratingAverage: (json['ratingAverage'] as num?)?.toDouble(),
+      ratingCount: (json['ratingCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final String firstName;
+  final String fullName;
+  final String? contactNumber;
+  final String? vehiclePlate;
+  final String? photoUrl;
+  final double? ratingAverage;
+  final int ratingCount;
 }
 
 class RiderLocationSnapshot {
@@ -1841,6 +1956,7 @@ class BusinessSettings {
     required this.dailyCapacity,
     this.isPastCutoff = false,
     this.earliestBookablePickupDate,
+    this.coverageAreas = const [],
   });
 
   factory BusinessSettings.fromJson(Map<String, dynamic> json) {
@@ -1852,6 +1968,10 @@ class BusinessSettings {
       isPastCutoff: json['isPastCutoff'] as bool? ?? false,
       earliestBookablePickupDate:
           json['earliestBookablePickupDate'] as String?,
+      coverageAreas:
+          ((json['coverageAreas'] as List<dynamic>?) ?? const [])
+              .map((item) => CoverageArea.fromJson(item as Map<String, dynamic>))
+              .toList(),
     );
   }
 
@@ -1860,6 +1980,10 @@ class BusinessSettings {
   final String cutoffTime;
   final int dailyCapacity;
   final bool isPastCutoff;
+
+  /// Where the business delivers, as served by the backend. The client used to
+  /// carry its own hardcoded copy of this list.
+  final List<CoverageArea> coverageAreas;
 
   /// Earliest pickup date bookable right now (cutoff-aware, `YYYY-MM-DD`).
   final String? earliestBookablePickupDate;

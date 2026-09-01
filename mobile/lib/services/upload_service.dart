@@ -38,18 +38,64 @@ class UploadService {
     return _objectPath(response);
   }
 
+  /// Uploads the ID photo taken during registration, before an account exists.
+  ///
+  /// The endpoint cannot use the auth guard, so it requires a short-lived
+  /// ticket instead — otherwise it is an open write into object storage for
+  /// anyone on the internet.
   Future<String> uploadRegistrationDcphId({
     required XFile file,
   }) async {
+    final ticketResponse =
+        await _apiClient.post('/upload/registration/ticket')
+            as Map<String, dynamic>;
+    final ticket = ticketResponse['ticket'] as String?;
+    if (ticket == null || ticket.isEmpty) {
+      throw StateError('Could not start the ID photo upload. Try again.');
+    }
+
     final bytes = await file.readAsBytes();
     final response =
         await _apiClient.postMultipart(
               '/upload/registration/dcph-id',
               accessToken: '',
               fields: const {},
+              extraHeaders: {'x-registration-upload-ticket': ticket},
               file: () => MultipartFile.fromBytes(
                 bytes,
                 filename: _filename(file.name, fallback: 'dcph-id.jpg'),
+                contentType: DioMediaType('image', 'jpeg'),
+              ),
+            )
+            as Map<String, dynamic>;
+
+    return _objectPath(response);
+  }
+
+  /// Uploads image bytes already held in memory.
+  ///
+  /// The outbox replays a delivery from bytes it persisted at capture time,
+  /// long after the original `XFile` is gone.
+  Future<String> uploadImageBytes({
+    required String accessToken,
+    required String bucket,
+    required Uint8List bytes,
+    required String filename,
+    String? orderId,
+    String? stopId,
+  }) async {
+    final response =
+        await _apiClient.postMultipart(
+              '/upload/image',
+              accessToken: accessToken,
+              fields: {
+                'bucket': bucket,
+                if (orderId != null && orderId.isNotEmpty) 'orderId': orderId,
+                if (stopId != null && stopId.isNotEmpty) 'stopId': stopId,
+              },
+              file: () => MultipartFile.fromBytes(
+                bytes,
+                filename: filename,
                 contentType: DioMediaType('image', 'jpeg'),
               ),
             )

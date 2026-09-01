@@ -16,10 +16,13 @@ class _StubRepository extends BackendRepository {
   _StubRepository() : super(ApiClient());
 
   @override
-  Future<List<BookingSummary>> memberBookings(
+  Future<ResultPage<BookingSummary>> memberBookings(
     String accessToken, {
     bool forceRefresh = false,
-  }) async => [];
+    int? limit,
+    int? offset,
+    String? search,
+  }) async => const ResultPage.empty();
 
   @override
   Future<RiderDeliveryHistory> riderDeliveries(

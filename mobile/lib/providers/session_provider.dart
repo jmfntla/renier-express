@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/app_models.dart';
 import '../services/api_client.dart';
 import '../services/backend_repository.dart';
 import '../services/session_storage.dart';
+import '../services/pod_outbox.dart';
 import '../services/upload_service.dart';
 
 final apiClientProvider = Provider((ref) => ApiClient());
@@ -20,6 +20,9 @@ final backendRepositoryProvider = Provider(
 final uploadServiceProvider = Provider(
   (ref) => UploadService(ref.watch(apiClientProvider)),
 );
+
+/// Durable queue for proof of delivery captured without a connection.
+final podOutboxProvider = Provider((ref) => PodOutbox());
 
 final unreadNotificationsProvider = StateProvider<bool>((ref) => false);
 
@@ -33,7 +36,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   SessionNotifier(this._repository, this._ref)
     : _storage = SessionStorage(),
       super(null) {
-    _bindSupabaseAuth();
+    _bindTokenRefresh();
     unawaited(_restoreSession());
   }
 
@@ -41,14 +44,13 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   final Ref _ref;
   final SessionStorage _storage;
   final StreamController<void> _streamController = StreamController.broadcast();
-  StreamSubscription<AuthState>? _supabaseAuthSubscription;
+  StreamSubscription<String>? _fcmTokenRefreshSubscription;
 
   Stream<void> get routeRefreshStream => _streamController.stream;
 
   Future<void> login(String email, String password) async {
     _repository.clearCache();
-    var session = await _repository.login(email, password);
-    session = await _attachSupabaseSession(session) ?? session;
+    final session = await _repository.login(email, password);
     await _setSession(session, announceRouteChange: true);
     await _registerDeviceToken();
   }
@@ -70,8 +72,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
       dcphIdPhotoPath: dcphIdPhotoPath,
       inviteCode: inviteCode,
     );
-    final session = await _attachSupabaseSession(registered) ?? registered;
-    await _setSession(session, announceRouteChange: true);
+    await _setSession(registered, announceRouteChange: true);
     await _registerDeviceToken();
   }
 
@@ -130,88 +131,31 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     unawaited(_clearSession(announceRouteChange: true));
   }
 
-  Future<SessionUser?> _attachSupabaseSession(SessionUser session) async {
-    final refreshToken = session.refreshToken;
-    if (refreshToken == null || refreshToken.isEmpty) {
-      return session;
-    }
-    try {
-      final response = await Supabase.instance.client.auth.setSession(
-        refreshToken,
-      );
-      final refreshed = response.session;
-      if (refreshed == null) {
-        return session;
-      }
-      return session.copyWith(
-        accessToken: refreshed.accessToken,
-        refreshToken: refreshed.refreshToken,
-        expiresAt: refreshed.expiresAt,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _signOutSupabaseSession() async {
-    try {
-      await Supabase.instance.client.auth.signOut();
-    } catch (_) {
-      // Supabase may be unavailable in local/demo environments.
-    }
-  }
-
   Future<void> _restoreSession() async {
     final stored = await _storage.read();
     if (stored == null) {
       return;
     }
 
-    final restored = await _attachSupabaseSession(stored);
-    if (restored == null) {
-      await _clearSession(signOutSupabase: false, announceRouteChange: true);
-      return;
-    }
-
-    await _setSession(restored, announceRouteChange: true);
+    await _setSession(stored, announceRouteChange: true);
+    // The backend issues a long-lived token, so a returning user may not log
+    // in again for weeks. Re-register the device on restore, otherwise a token
+    // that rotated while they were signed in is never reported and push goes
+    // quiet for that device.
+    await _registerDeviceToken();
   }
 
-  void _bindSupabaseAuth() {
+  /// FCM rotates a device token on its own schedule (app data restore, an
+  /// instance-ID reset). Without this the backend keeps pushing to the old
+  /// token forever and the device silently stops receiving notifications.
+  void _bindTokenRefresh() {
     try {
-      _supabaseAuthSubscription = Supabase
-          .instance
-          .client
-          .auth
-          .onAuthStateChange
-          .listen((authState) {
-            final current = state;
-            if (current == null) {
-              return;
-            }
-
-            final nextSession = authState.session;
-            if (nextSession == null) {
-              unawaited(
-                _clearSession(
-                  signOutSupabase: false,
-                  announceRouteChange: true,
-                ),
-              );
-              return;
-            }
-
-            unawaited(
-              _setSession(
-                current.copyWith(
-                  accessToken: nextSession.accessToken,
-                  refreshToken: nextSession.refreshToken,
-                  expiresAt: nextSession.expiresAt,
-                ),
-              ),
-            );
+      _fcmTokenRefreshSubscription = FirebaseMessaging.instance.onTokenRefresh
+          .listen((token) {
+            unawaited(_sendDeviceToken(token));
           });
     } catch (_) {
-      // Supabase may be unavailable in local/demo environments.
+      // Firebase may be unavailable in local/demo environments.
     }
   }
 
@@ -235,14 +179,8 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     }
   }
 
-  Future<void> _clearSession({
-    bool signOutSupabase = true,
-    bool announceRouteChange = false,
-  }) async {
+  Future<void> _clearSession({bool announceRouteChange = false}) async {
     _repository.clearCache();
-    if (signOutSupabase) {
-      await _signOutSupabaseSession();
-    }
     state = null;
     await _storage.clear();
     if (announceRouteChange) {
@@ -251,12 +189,6 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   }
 
   Future<void> _registerDeviceToken() async {
-    final session = state;
-    final accessToken = session?.accessToken;
-    if (accessToken == null || accessToken.isEmpty) {
-      return;
-    }
-
     try {
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
@@ -264,14 +196,26 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
       if (token == null || token.isEmpty) {
         return;
       }
+      await _sendDeviceToken(token);
+    } catch (_) {
+      // Push registration must not block auth in demo/local environments.
+    }
+  }
 
+  Future<void> _sendDeviceToken(String token) async {
+    final accessToken = state?.accessToken;
+    if (accessToken == null || accessToken.isEmpty) {
+      return;
+    }
+
+    try {
       await _repository.registerDeviceToken(
         accessToken,
         token: token,
         platform: _platformLabel(),
       );
     } catch (_) {
-      // Push registration must not block auth in demo/local environments.
+      // Best-effort: the next login or token refresh tries again.
     }
   }
 
@@ -293,7 +237,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
 
   @override
   void dispose() {
-    _supabaseAuthSubscription?.cancel();
+    unawaited(_fcmTokenRefreshSubscription?.cancel());
     _streamController.close();
     super.dispose();
   }

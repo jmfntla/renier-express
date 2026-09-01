@@ -8,11 +8,11 @@ import 'package:go_router/go_router.dart';
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
-import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/live_refresh.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
   const AdminHomeScreen({super.key});
@@ -21,11 +21,10 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
   ConsumerState<AdminHomeScreen> createState() => _AdminHomeScreenState();
 }
 
-class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
+class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
+    with LiveRefreshMixin {
   late Future<_AdminDashboardData> _dashboardFuture;
   final DateTime _selectedDate = philippineToday();
-  Timer? _refreshTimer;
-  bool _didRegisterRealtimeListeners = false;
   bool _isGeneratingInviteCode = false;
 
   @override
@@ -33,17 +32,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     super.initState();
     _dashboardFuture = _loadDashboard();
     unawaited(_loadNotifications());
-    _refreshTimer = Timer.periodic(
-      const Duration(minutes: 2),
-      (_) => _refresh(),
-    );
+    startLiveRefresh();
   }
 
   @override
-  void dispose() {
-    _refreshTimer?.cancel();
-    super.dispose();
-  }
+  Future<void> onLiveRefresh() => _silentRefresh();
 
   Future<_AdminDashboardData> _loadDashboard({
     bool forceRefresh = false,
@@ -108,6 +101,23 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     await Future.wait([future, notificationsFuture]);
   }
 
+  /// Background refresh: swaps in already-resolved data so the dashboard does
+  /// not flash back through its loading state on every poll.
+  Future<void> _silentRefresh() async {
+    final results = await Future.wait([
+      _loadDashboard(forceRefresh: true),
+      _loadNotifications(forceRefresh: true),
+    ]);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _dashboardFuture = Future<_AdminDashboardData>.value(
+        results[0] as _AdminDashboardData,
+      );
+    });
+  }
+
   Future<void> _generateInviteCode() async {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider);
@@ -158,33 +168,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_didRegisterRealtimeListeners) {
-      _didRegisterRealtimeListeners = true;
-      ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-        if (mounted) {
-          unawaited(_refresh());
-        }
-      });
-      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (
-        _,
-        next,
-      ) {
-        if (mounted) {
-          unawaited(_refresh());
-        }
-      });
-      ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
-        if (mounted) {
-          unawaited(_refresh());
-        }
-      });
-      ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
-        if (mounted) {
-          unawaited(_refresh());
-        }
-      });
-    }
-
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Renier').split(' ').first;
 

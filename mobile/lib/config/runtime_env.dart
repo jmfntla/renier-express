@@ -18,16 +18,6 @@ class RuntimeEnv {
     _dotenvValue('API_BASE_URL'),
   );
 
-  static String? get supabaseUrl => _coalesce(
-    const String.fromEnvironment('SUPABASE_URL'),
-    _dotenvValue('SUPABASE_URL'),
-  );
-
-  static String? get supabaseAnonKey => _coalesce(
-    const String.fromEnvironment('SUPABASE_ANON_KEY'),
-    _dotenvValue('SUPABASE_ANON_KEY'),
-  );
-
   static String? get googleMapsApiKey => _coalesce(
     const String.fromEnvironment('GOOGLE_MAPS_API_KEY'),
     _dotenvValue('GOOGLE_MAPS_API_KEY'),

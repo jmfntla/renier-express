@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/app_models.dart';
+import '../utils/coverage_zone.dart';
 import '../utils/philippine_time.dart';
 import 'api_client.dart';
 import 'offline_cache_storage.dart';
@@ -205,45 +206,70 @@ class BackendRepository {
     return AccountProfile.fromJson(response);
   }
 
-  Future<List<BookingSummary>> memberBookings(
+  Future<ResultPage<BookingSummary>> _bookingsPage(
+    String path,
+    String cacheKey,
     String accessToken, {
-    bool forceRefresh = false,
+    required bool forceRefresh,
+    int? limit,
+    int? offset,
+    String? search,
   }) {
+    final search0 = search?.trim();
     return _readThroughCache(
-      'member.bookings',
+      '$cacheKey:${limit ?? ''}:${offset ?? ''}:${search0 ?? ''}',
       forceRefresh: forceRefresh,
       loader: () async {
         final response =
-            await _apiClient.get('/bookings', accessToken: accessToken)
-                as List<dynamic>;
+            await _apiClient.get(
+                  path,
+                  accessToken: accessToken,
+                  queryParameters: {
+                    if (limit != null) 'limit': '$limit',
+                    if (offset != null) 'offset': '$offset',
+                    if (search0 != null && search0.isNotEmpty) 'search': search0,
+                  },
+                )
+                as Map<String, dynamic>;
 
-        return response
-            .map(
-              (item) => BookingSummary.fromJson(item as Map<String, dynamic>),
-            )
-            .toList();
+        return ResultPage.fromJson(response, BookingSummary.fromJson);
       },
     );
   }
 
-  Future<List<BookingSummary>> adminBookings(
+  Future<ResultPage<BookingSummary>> memberBookings(
     String accessToken, {
     bool forceRefresh = false,
+    int? limit,
+    int? offset,
+    String? search,
   }) {
-    return _readThroughCache(
-      'admin.bookings',
+    return _bookingsPage(
+      '/bookings',
+      'member.bookings',
+      accessToken,
       forceRefresh: forceRefresh,
-      loader: () async {
-        final response =
-            await _apiClient.get('/admin/bookings', accessToken: accessToken)
-                as List<dynamic>;
+      limit: limit,
+      offset: offset,
+      search: search,
+    );
+  }
 
-        return response
-            .map(
-              (item) => BookingSummary.fromJson(item as Map<String, dynamic>),
-            )
-            .toList();
-      },
+  Future<ResultPage<BookingSummary>> adminBookings(
+    String accessToken, {
+    bool forceRefresh = false,
+    int? limit,
+    int? offset,
+    String? search,
+  }) {
+    return _bookingsPage(
+      '/admin/bookings',
+      'admin.bookings',
+      accessToken,
+      forceRefresh: forceRefresh,
+      limit: limit,
+      offset: offset,
+      search: search,
     );
   }
 
@@ -1068,7 +1094,11 @@ class BackendRepository {
         final response =
             await _apiClient.get('/settings', accessToken: accessToken)
                 as Map<String, dynamic>;
-        return BusinessSettings.fromJson(response);
+        final settings = BusinessSettings.fromJson(response);
+        // The backend owns the service area; adopt it so address validation
+        // here agrees with what the server will accept.
+        setCoverageAreas(settings.coverageAreas);
+        return settings;
       },
     );
   }
@@ -1169,6 +1199,7 @@ class BackendRepository {
     required String signaturePath,
     required String paymentStatus,
     double? amountCollected,
+    String? collectionShortfallReason,
     String? remarks,
     double? latitude,
     double? longitude,
@@ -1179,6 +1210,9 @@ class BackendRepository {
       'signaturePath': signaturePath,
       'paymentStatus': paymentStatus,
       ...?amountCollected == null ? null : {'amountCollected': amountCollected},
+      if (collectionShortfallReason != null &&
+          collectionShortfallReason.trim().isNotEmpty)
+        'collectionShortfallReason': collectionShortfallReason.trim(),
       if (remarks != null && remarks.trim().isNotEmpty)
         'remarks': remarks.trim(),
     };
@@ -1258,12 +1292,16 @@ class BackendRepository {
     );
   }
 
-  Future<RiderLocationSnapshot?> latestRiderLocation(
+  /// Live tracking for one booking.
+  ///
+  /// The rider is resolved server-side from the order, so the client no longer
+  /// holds a rider id it could replay against the fleet-wide GPS endpoint.
+  Future<DeliveryTracking?> bookingTracking(
     String accessToken,
-    String riderId,
+    String bookingId,
   ) async {
     final response = await _apiClient.get(
-      '/gps/rider/$riderId/latest',
+      '/bookings/$bookingId/tracking',
       accessToken: accessToken,
     );
 
@@ -1271,7 +1309,7 @@ class BackendRepository {
       return null;
     }
 
-    return RiderLocationSnapshot.fromJson(response as Map<String, dynamic>);
+    return DeliveryTracking.fromJson(response as Map<String, dynamic>);
   }
 
   Future<void> acceptIntradayInsertion(

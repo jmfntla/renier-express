@@ -7,12 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
-import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../services/backend_repository.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/live_refresh.dart';
 
 enum _AdminManageTab { batches, members, riders, orders }
 
@@ -25,11 +25,11 @@ class AdminOrdersScreen extends ConsumerStatefulWidget {
   ConsumerState<AdminOrdersScreen> createState() => _AdminOrdersScreenState();
 }
 
-class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
+class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
+    with LiveRefreshMixin {
   late Future<_AdminManageData> _manageFuture;
   late _AdminManageTab _selectedTab;
   late final TextEditingController _searchController;
-  bool _didRegisterRealtimeListeners = false;
 
   DateTime? _batchDateFilter;
   String _batchStatusFilter = 'all';
@@ -39,6 +39,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
   DateTime? _orderDateFilter;
   int _batchItemsShown = 20;
   int _orderItemsShown = 20;
+  bool _isLoadingMoreOrders = false;
   final Map<_AdminManageTab, String> _searchQueries = {
     _AdminManageTab.batches: '',
     _AdminManageTab.members: '',
@@ -56,6 +57,29 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       text: _searchQueryFor(_selectedTab),
     );
     _manageFuture = _load();
+    startLiveRefresh();
+  }
+
+  @override
+  Future<void> onLiveRefresh() => _silentRefresh();
+
+  /// Asks the server for a larger page. The button previously widened a local
+  /// `.take()` over rows that had all been downloaded already.
+  Future<void> _loadMoreOrders() async {
+    if (_isLoadingMoreOrders) {
+      return;
+    }
+    setState(() {
+      _isLoadingMoreOrders = true;
+      _orderItemsShown += 20;
+    });
+    try {
+      await _silentRefresh();
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingMoreOrders = false);
+      }
+    }
   }
 
   @override
@@ -73,15 +97,27 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     final repository = ref.read(backendRepositoryProvider);
     final batchDate = _batchDateQueryValue();
 
+    // Orders are paged and searched by the database. This screen used to pull
+    // every order in the system and slice it locally, so "Load More" moved a
+    // counter rather than fetching anything.
     final results = await Future.wait([
-      repository.adminBookings(token, forceRefresh: forceRefresh),
+      repository.adminBookings(
+        token,
+        forceRefresh: forceRefresh,
+        limit: _orderItemsShown,
+        offset: 0,
+        search: _searchQueryFor(_AdminManageTab.orders),
+      ),
       repository.adminMembers(token, forceRefresh: forceRefresh),
       repository.adminRiders(token, forceRefresh: forceRefresh),
       repository.batches(token, date: batchDate, forceRefresh: forceRefresh),
     ]);
 
+    final ordersPage = results[0] as ResultPage<BookingSummary>;
     return _AdminManageData(
-      orders: results[0] as List<BookingSummary>,
+      orders: ordersPage.items,
+      ordersTotal: ordersPage.total,
+      ordersHasMore: ordersPage.hasMore,
       members: results[1] as List<AdminMemberSummary>,
       riders: results[2] as List<AdminRiderSummary>,
       batches: results[3] as List<BatchSummary>,
@@ -97,6 +133,18 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       _manageFuture = future;
     });
     await future;
+  }
+
+  /// Background refresh: swaps in already-resolved data so the list does not
+  /// flash back through its loading state on every poll.
+  Future<void> _silentRefresh() async {
+    final data = await _load(forceRefresh: true);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _manageFuture = Future<_AdminManageData>.value(data);
+    });
   }
 
   Future<void> _reloadBatchesForDate(DateTime? date) async {
@@ -262,33 +310,6 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_didRegisterRealtimeListeners) {
-      _didRegisterRealtimeListeners = true;
-      ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-        if (mounted) {
-          unawaited(_refresh());
-        }
-      });
-      ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (
-        _,
-        next,
-      ) {
-        if (mounted) {
-          unawaited(_refresh());
-        }
-      });
-      ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
-        if (mounted) {
-          unawaited(_refresh());
-        }
-      });
-      ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
-        if (mounted) {
-          unawaited(_refresh());
-        }
-      });
-    }
-
     return FutureBuilder<_AdminManageData>(
       future: _manageFuture,
       builder: (context, snapshot) {
@@ -366,7 +387,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
       case _AdminManageTab.riders:
         return _buildRiderTab(data.riders);
       case _AdminManageTab.orders:
-        return _buildOrderTab(data.orders);
+        return _buildOrderTab(data);
     }
   }
 
@@ -429,7 +450,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (filtered.isEmpty)
+        if (visible.isEmpty)
           const EmptyStateCard(
             icon: Icons.grid_view_rounded,
             title: 'No batches found',
@@ -579,10 +600,12 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
     );
   }
 
-  Widget _buildOrderTab(List<BookingSummary> orders) {
-    final filtered = _filteredOrders(orders);
-    final visible = filtered.take(_orderItemsShown).toList();
-    final hasMore = filtered.length > _orderItemsShown;
+  Widget _buildOrderTab(_AdminManageData data) {
+    // The server already applied the text search and the page size; only the
+    // status/date chips are still narrowed here.
+    final visible = _filteredOrders(data.orders);
+    final hasMore = data.ordersHasMore;
+    final remaining = data.ordersTotal - data.orders.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -632,13 +655,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${filtered.length} order${filtered.length == 1 ? '' : 's'}',
+          // The server's total, not how many rows happen to be downloaded.
+          '${data.ordersTotal} order${data.ordersTotal == 1 ? '' : 's'}',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: AppColors.textTertiary,
           ),
         ),
         const SizedBox(height: 12),
-        if (filtered.isEmpty)
+        if (visible.isEmpty)
           const EmptyStateCard(
             icon: Icons.inventory_2_outlined,
             title: 'No orders found',
@@ -658,13 +682,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: OutlinedButton(
-                onPressed: () =>
-                    setState(() => _orderItemsShown += 20),
+                onPressed: _isLoadingMoreOrders ? null : _loadMoreOrders,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
                 child: Text(
-                  'Load More (${filtered.length - _orderItemsShown} remaining)',
+                  _isLoadingMoreOrders
+                      ? 'Loading…'
+                      : 'Load More ($remaining remaining)',
                 ),
               ),
             ),
@@ -1944,6 +1969,8 @@ class _AdminManageData {
     required this.members,
     required this.riders,
     required this.batches,
+    this.ordersTotal = 0,
+    this.ordersHasMore = false,
   });
 
   factory _AdminManageData.empty() {
@@ -1955,6 +1982,9 @@ class _AdminManageData {
     );
   }
 
+  /// How many orders match on the server, not how many were downloaded.
+  final int ordersTotal;
+  final bool ordersHasMore;
   final List<BookingSummary> orders;
   final List<AdminMemberSummary> members;
   final List<AdminRiderSummary> riders;
@@ -2235,7 +2265,8 @@ class _MemberReviewSheetState extends State<_MemberReviewSheet> {
                 ),
               ),
               Text(
-                '(Only viewable in Supabase mode)',
+                'The signed link may have expired — pull to refresh.',
+                textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: AppColors.textTertiary,
                 ),
