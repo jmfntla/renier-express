@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
+import { SettingsService } from '../settings/settings.service';
 import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryBatchRepositoryProvider,
@@ -31,9 +32,12 @@ describe('StatusService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        SettingsService,
         {
           provide: AiService,
-          useValue: { computeAndStoreEta: jest.fn().mockResolvedValue(undefined) },
+          useValue: {
+            computeAndStoreEta: jest.fn().mockResolvedValue(undefined),
+          },
         },
         StatusService,
       ],
@@ -538,6 +542,8 @@ describe('StatusService', () => {
 
     expect(result.updatedCount).toBe(2);
     expect(store.getOrder(firstOrder.id)?.currentStatus).toBe('arrived_at_hub');
-    expect(store.getOrder(secondOrder.id)?.currentStatus).toBe('arrived_at_hub');
+    expect(store.getOrder(secondOrder.id)?.currentStatus).toBe(
+      'arrived_at_hub',
+    );
   });
 });

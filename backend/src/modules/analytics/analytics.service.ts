@@ -11,6 +11,8 @@ import {
   philippineDateKey,
 } from '../../common/utils/philippine-time';
 
+const RECENT_ACTIVITY_LIMIT = 10;
+
 @Injectable()
 export class AnalyticsService {
   constructor(
@@ -24,16 +26,25 @@ export class AnalyticsService {
   ) {}
 
   async dashboard(from?: string, to?: string) {
-    const [orders, stops, batches, allRiders, allProfiles, trainingDataCount, allHistory] =
-      await Promise.all([
-        this.orders.list(),
-        this.stops.list(),
-        this.batches.list(),
-        this.riderProfiles.list(),
-        this.profiles.list(),
-        this.trainingData.count(),
-        this.history.listAll(),
-      ]);
+    const [
+      orders,
+      stops,
+      batches,
+      allRiders,
+      allProfiles,
+      trainingDataCount,
+      recentHistory,
+    ] = await Promise.all([
+      this.orders.list(),
+      this.stops.list(),
+      this.batches.list(),
+      this.riderProfiles.list(),
+      this.profiles.list(),
+      this.trainingData.count(),
+      // Ten rows, ordered by the database. This used to be the entire
+      // order_status_history table, loaded and sorted in Node.
+      this.history.listRecent(RECENT_ACTIVITY_LIMIT),
+    ]);
 
     const today = philippineDateKey();
     const effectiveTo = to ?? today;
@@ -75,14 +86,6 @@ export class AnalyticsService {
       }
     }
 
-    // Group history by orderId once — O(1) per lookup
-    const historyByOrderId = new Map<string, typeof allHistory>();
-    for (const entry of allHistory) {
-      const existing = historyByOrderId.get(entry.orderId) ?? [];
-      existing.push(entry);
-      historyByOrderId.set(entry.orderId, existing);
-    }
-
     const leaderboard = new Map<
       string,
       { riderProfileId: string; riderName: string; completedDeliveries: number }
@@ -122,12 +125,19 @@ export class AnalyticsService {
       (order) => order.preferredDeliveryDate === today,
     );
     const todaysBatches = batches.filter((batch) => batch.batchDate === today);
-    const activeBatches = todaysBatches.filter((batch) => {
-      const batchStops = stops.filter((stop) => stop.batchId === batch.id);
-      return (
-        batchStops.length > 0 && batchStops.some((stop) => !stop.isCompleted)
-      );
-    }).length;
+    // Precomputed in one pass rather than scanning every stop per batch.
+    const openStopCountByBatchId = new Map<string, number>();
+    for (const stop of stops) {
+      if (stop.batchId && !stop.isCompleted) {
+        openStopCountByBatchId.set(
+          stop.batchId,
+          (openStopCountByBatchId.get(stop.batchId) ?? 0) + 1,
+        );
+      }
+    }
+    const activeBatches = todaysBatches.filter(
+      (batch) => (openStopCountByBatchId.get(batch.id) ?? 0) > 0,
+    ).length;
     const pendingBookings = orders.filter((order) => {
       if (order.preferredDeliveryDate < today) {
         return false;
@@ -145,25 +155,25 @@ export class AnalyticsService {
       );
     }).length;
 
-    const recentActivity = allHistory
-      .slice()
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-      .slice(0, 10)
-      .map((entry) => {
-        const order = orders.find((o) => o.id === entry.orderId);
-        return {
-          id: entry.id,
-          orderId: entry.orderId,
-          referenceCode: order?.referenceCode ?? '',
-          fromStatus: entry.fromStatus,
-          toStatus: entry.toStatus,
-          remarks: entry.remarks,
-          createdAt: entry.createdAt,
-        };
-      });
+    const orderById = new Map(
+      orders.map((order) => [order.id, order] as const),
+    );
+    const recentActivity = recentHistory.map((entry) => {
+      const order = orderById.get(entry.orderId);
+      return {
+        id: entry.id,
+        orderId: entry.orderId,
+        referenceCode: order?.referenceCode ?? '',
+        fromStatus: entry.fromStatus,
+        toStatus: entry.toStatus,
+        remarks: entry.remarks,
+        createdAt: entry.createdAt,
+      };
+    });
 
     const recentBatches = batches.filter(
-      (batch) => batch.batchDate >= effectiveFrom && batch.batchDate <= effectiveTo,
+      (batch) =>
+        batch.batchDate >= effectiveFrom && batch.batchDate <= effectiveTo,
     );
     const averageStopsPerBatch =
       recentBatches.length === 0
@@ -178,24 +188,38 @@ export class AnalyticsService {
               10,
           ) / 10;
 
+    // One pass over stops, not one pass per rider: this was O(riders × stops).
+    const completionsByRider = new Map<string, number>();
+    for (const stop of stops) {
+      if (
+        stop.type !== 'delivery' ||
+        !stop.isCompleted ||
+        !stop.completedAt ||
+        stop.completedAt.slice(0, 10) < effectiveFrom ||
+        stop.completedAt.slice(0, 10) > effectiveTo
+      ) {
+        continue;
+      }
+      // Prefer the rider recorded on the stop itself; fall back to the batch
+      // assignment for rows completed before that column existed.
+      const riderId =
+        stop.completedByRiderId ??
+        (stop.batchId
+          ? batchById.get(stop.batchId)?.assignedRiderId
+          : undefined);
+      if (!riderId) {
+        continue;
+      }
+      completionsByRider.set(
+        riderId,
+        (completionsByRider.get(riderId) ?? 0) + 1,
+      );
+    }
+
     const riderActivity = [...leaderboard.values()].map((item) => ({
       riderProfileId: item.riderProfileId,
       riderName: item.riderName,
-      completedDeliveries: stops.filter((stop) => {
-        if (
-          stop.type !== 'delivery' ||
-          !stop.isCompleted ||
-          !stop.completedAt ||
-          stop.completedAt.slice(0, 10) < effectiveFrom ||
-          stop.completedAt.slice(0, 10) > effectiveTo ||
-          !stop.batchId
-        ) {
-          return false;
-        }
-        return (
-          batchById.get(stop.batchId)?.assignedRiderId === item.riderProfileId
-        );
-      }).length,
+      completedDeliveries: completionsByRider.get(item.riderProfileId) ?? 0,
     }));
 
     const completedOrders = scopedOrders.filter(
@@ -281,9 +305,7 @@ export class AnalyticsService {
     }
     const riderUser = allProfiles.find((p) => p.id === riderProfile.profileId);
 
-    const riderBatches = batches.filter(
-      (b) => b.assignedRiderId === riderId,
-    );
+    const riderBatches = batches.filter((b) => b.assignedRiderId === riderId);
     const riderBatchIds = new Set(riderBatches.map((b) => b.id));
 
     const riderDeliveryStops = stops.filter(
@@ -302,8 +324,7 @@ export class AnalyticsService {
 
     const riderOrderIds = new Set(riderDeliveryStops.map((s) => s.orderId));
     const failedAttempts = orders.filter(
-      (o) =>
-        riderOrderIds.has(o.id) && o.currentStatus === 'failed_attempt',
+      (o) => riderOrderIds.has(o.id) && o.currentStatus === 'failed_attempt',
     ).length;
 
     const totalAttempts = completedDeliveries + failedAttempts;
@@ -328,8 +349,7 @@ export class AnalyticsService {
     }));
 
     const batchesAssigned = riderBatches.filter(
-      (b) =>
-        b.batchDate >= effectiveFrom && b.batchDate <= effectiveTo,
+      (b) => b.batchDate >= effectiveFrom && b.batchDate <= effectiveTo,
     ).length;
 
     return {
@@ -354,9 +374,7 @@ export class AnalyticsService {
       this.profiles.list(),
     ]);
 
-    const profileById = new Map(
-      allProfiles.map((p) => [p.id, p] as const),
-    );
+    const profileById = new Map(allProfiles.map((p) => [p.id, p] as const));
 
     const filtered = orders.filter(
       (o) =>
