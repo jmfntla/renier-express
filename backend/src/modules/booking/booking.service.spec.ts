@@ -14,6 +14,9 @@ import {
   inMemoryRatingRepositoryProvider,
   inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
+  inMemoryRiderLocationRepositoryProvider,
+  inMemoryReferenceCodeRepositoryProvider,
+  inMemoryUnitOfWorkProvider,
 } from '../../repositories/testing';
 import { BookingService } from './booking.service';
 import {
@@ -24,6 +27,7 @@ import { RENIER_EXPRESS_COVERAGE_MESSAGE } from '../../common/utils/coverage-zon
 import { UploadService } from '../upload/upload.service';
 import { SettingsService } from '../settings/settings.service';
 import { AiService } from '../ai/ai.service';
+import { ModelStorageService } from '../ai/model-storage.service';
 
 describe('BookingService', () => {
   let store: AppStore;
@@ -45,9 +49,13 @@ describe('BookingService', () => {
         inMemoryRatingRepositoryProvider,
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
+        inMemoryRiderLocationRepositoryProvider,
+        inMemoryReferenceCodeRepositoryProvider,
+        inMemoryUnitOfWorkProvider,
         NotificationService,
         SettingsService,
         AiService,
+        ModelStorageService,
         {
           provide: UploadService,
           useValue: {
@@ -153,9 +161,7 @@ describe('BookingService', () => {
       preferredDeliveryDate: tomorrow,
     };
 
-    await expect(service.createBooking(member, dto)).rejects.toThrow(
-      /cutoff/,
-    );
+    await expect(service.createBooking(member, dto)).rejects.toThrow(/cutoff/);
   });
 
   it('accepts pickups on the deferred date after the cutoff', async () => {
@@ -256,9 +262,7 @@ describe('BookingService', () => {
     expect(history).toContain('rescheduled');
     expect(history.at(-1)).toBe('confirmed');
 
-    const stops = store
-      .listStops()
-      .filter((stop) => stop.orderId === order.id);
+    const stops = store.listStops().filter((stop) => stop.orderId === order.id);
     for (const stop of stops) {
       expect(stop.scheduledDate).toBe(newDateKey);
       expect(stop.batchId).toBeUndefined();

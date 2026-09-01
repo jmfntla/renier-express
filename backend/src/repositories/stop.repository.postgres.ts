@@ -25,6 +25,8 @@ interface StopRow {
   assigned_hub: HubId | null;
   is_completed: boolean;
   completed_at: string | null;
+  completed_by_rider_id: string | null;
+  commission_php: number | null;
   rider_remarks: string | null;
   time_window_preference: TimeWindow | null;
   is_priority: boolean;
@@ -48,6 +50,8 @@ function rowToStop(row: StopRow): Stop {
     assignedHub: row.assigned_hub ?? 'makati',
     isCompleted: row.is_completed,
     completedAt: row.completed_at ?? undefined,
+    completedByRiderId: row.completed_by_rider_id ?? undefined,
+    commissionPhp: row.commission_php ?? undefined,
     riderRemarks: row.rider_remarks ?? undefined,
     timeWindowPreference: row.time_window_preference ?? undefined,
     isPriority: row.is_priority,
@@ -58,12 +62,14 @@ function rowToStop(row: StopRow): Stop {
 function patchToRow(patch: UpdateStopInput): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (patch.type !== undefined) out.type = patch.type;
-  if (patch.scheduledDate !== undefined) out.scheduled_date = patch.scheduledDate;
+  if (patch.scheduledDate !== undefined)
+    out.scheduled_date = patch.scheduledDate;
   if (patch.address !== undefined) out.address = patch.address;
   if (patch.latitude !== undefined) out.latitude = patch.latitude;
   if (patch.longitude !== undefined) out.longitude = patch.longitude;
   if (patch.contactName !== undefined) out.contact_name = patch.contactName;
-  if (patch.contactNumber !== undefined) out.contact_number = patch.contactNumber;
+  if (patch.contactNumber !== undefined)
+    out.contact_number = patch.contactNumber;
   if (patch.batchId !== undefined) out.batch_id = patch.batchId;
   if (patch.routeSequenceIndex !== undefined) {
     out.route_sequence_index = patch.routeSequenceIndex;
@@ -71,6 +77,12 @@ function patchToRow(patch: UpdateStopInput): Record<string, unknown> {
   if (patch.assignedHub !== undefined) out.assigned_hub = patch.assignedHub;
   if (patch.isCompleted !== undefined) out.is_completed = patch.isCompleted;
   if (patch.completedAt !== undefined) out.completed_at = patch.completedAt;
+  if (patch.completedByRiderId !== undefined) {
+    out.completed_by_rider_id = patch.completedByRiderId;
+  }
+  if (patch.commissionPhp !== undefined) {
+    out.commission_php = patch.commissionPhp;
+  }
   if (patch.riderRemarks !== undefined) out.rider_remarks = patch.riderRemarks;
   if (patch.timeWindowPreference !== undefined) {
     out.time_window_preference = patch.timeWindowPreference;
@@ -96,6 +108,27 @@ export class PostgresStopRepository extends StopRepository {
     const { rows } = await this.pg.query<StopRow>(
       'SELECT * FROM stops WHERE order_id = $1 ORDER BY created_at ASC',
       [orderId],
+    );
+    return rows.map(rowToStop);
+  }
+
+  async listCompletedForRider(
+    riderId: string,
+    range?: { from?: string; to?: string },
+  ): Promise<Stop[]> {
+    const conditions = ['completed_by_rider_id = $1', 'is_completed = true'];
+    const params: unknown[] = [riderId];
+    if (range?.from) {
+      params.push(range.from);
+      conditions.push(`completed_at >= $${params.length}::date`);
+    }
+    if (range?.to) {
+      params.push(range.to);
+      conditions.push(`completed_at < ($${params.length}::date + 1)`);
+    }
+    const { rows } = await this.pg.query<StopRow>(
+      `SELECT * FROM stops WHERE ${conditions.join(' AND ')} ORDER BY completed_at DESC`,
+      params,
     );
     return rows.map(rowToStop);
   }

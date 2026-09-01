@@ -11,7 +11,9 @@ import {
   inMemoryProofOfDeliveryRepositoryProvider,
   inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
+  inMemoryUnitOfWorkProvider,
 } from '../../repositories/testing';
+import { SettingsService } from '../settings/settings.service';
 import { PodService } from './pod.service';
 import { AiService } from '../ai/ai.service';
 
@@ -37,6 +39,8 @@ describe('PodService', () => {
           provide: AiService,
           useValue: { maybeRetrainOnDataGrowth: jest.fn() },
         },
+        inMemoryUnitOfWorkProvider,
+        SettingsService,
         PodService,
       ],
     }).compile();
@@ -343,13 +347,32 @@ describe('PodService', () => {
       isPriority: false,
     });
 
-    await service.create(order.id, riderUser, {
+    const podArgs = {
       stopId: stop.id,
       photoPath: `pod-photos/${order.id}/${stop.id}.jpg`,
       signaturePath: `signatures/${order.id}/${stop.id}.png`,
       remarks: 'Delivered but recipient short-paid',
-      paymentStatus: 'paid',
+      paymentStatus: 'paid' as const,
       amountCollected: 1400,
+    };
+
+    // A shortfall now has to be explained before it is accepted — an
+    // unexplained short payment used to be recorded silently.
+    await expect(service.create(order.id, riderUser, podArgs)).rejects.toThrow(
+      /shortfall/i,
+    );
+
+    // And collecting more than the order is worth is refused outright.
+    await expect(
+      service.create(order.id, riderUser, {
+        ...podArgs,
+        amountCollected: 2100,
+      }),
+    ).rejects.toThrow(/more than/i);
+
+    await service.create(order.id, riderUser, {
+      ...podArgs,
+      collectionShortfallReason: 'Recipient short on cash, sender to settle',
     });
 
     expect(

@@ -18,6 +18,23 @@ export class InMemoryStopRepository extends StopRepository {
     return Promise.resolve(this.store.listStops());
   }
 
+  listCompletedForRider(
+    riderId: string,
+    range?: { from?: string; to?: string },
+  ): Promise<Stop[]> {
+    return Promise.resolve(
+      this.store.listStops().filter((stop) => {
+        if (!stop.isCompleted || stop.completedByRiderId !== riderId) {
+          return false;
+        }
+        const day = stop.completedAt?.slice(0, 10);
+        if (range?.from && (!day || day < range.from)) return false;
+        if (range?.to && (!day || day > range.to)) return false;
+        return true;
+      }),
+    );
+  }
+
   listForOrder(orderId: string): Promise<Stop[]> {
     return Promise.resolve(
       this.store.listStops().filter((stop) => stop.orderId === orderId),

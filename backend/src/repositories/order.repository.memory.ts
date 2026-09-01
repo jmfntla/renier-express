@@ -22,6 +22,32 @@ export class InMemoryOrderRepository extends OrderRepository {
     return Promise.resolve(this.store.listOrders());
   }
 
+  listPage(query: {
+    limit: number;
+    offset: number;
+    search?: string;
+    senderId?: string;
+  }): Promise<{ items: Order[]; total: number }> {
+    const search = query.search?.trim().toLowerCase();
+    const matches = this.store
+      .listOrders()
+      .filter((order) => {
+        if (query.senderId && order.senderId !== query.senderId) return false;
+        if (!search) return true;
+        return (
+          order.referenceCode.toLowerCase().includes(search) ||
+          order.recipientName.toLowerCase().includes(search) ||
+          order.dropoffAddress.toLowerCase().includes(search)
+        );
+      })
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+
+    return Promise.resolve({
+      items: matches.slice(query.offset, query.offset + query.limit),
+      total: matches.length,
+    });
+  }
+
   listForSender(senderId: string): Promise<Order[]> {
     return Promise.resolve(
       this.store.listOrders().filter((order) => order.senderId === senderId),
