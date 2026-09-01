@@ -53,6 +53,13 @@ export class PostgresDeviceTokenRepository extends DeviceTokenRepository {
     return rowToDeviceToken(rows[0]);
   }
 
+  async deactivate(token: string): Promise<void> {
+    await this.pg.query(
+      'UPDATE device_tokens SET is_active = false, updated_at = now() WHERE token = $1',
+      [token],
+    );
+  }
+
   async listForProfile(profileId: string): Promise<DeviceToken[]> {
     const { rows } = await this.pg.query<DeviceTokenRow>(
       'SELECT * FROM device_tokens WHERE profile_id = $1 AND is_active = true',
