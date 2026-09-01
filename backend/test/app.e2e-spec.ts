@@ -285,22 +285,28 @@ describe('Renier Express E2E', () => {
   });
 
   describe('Auth — forgot password', () => {
-    it('responds with 201 for a known email (silent — no email sent in memory mode)', async () => {
+    it('acknowledges a known email without claiming an email was sent', async () => {
       const res = await request(app.getHttpServer())
         .post('/auth/forgot-password')
         .send({ email: 'member@renierexpress.local' })
         .expect(201);
 
-      expect(res.body.message).toContain('reset link');
+      // There is no mail transport: the request raises an admin alert and the
+      // wording says so rather than promising a link that never arrives.
+      expect(res.body.message).toMatch(/team has been notified/i);
     });
 
-    it('responds with 201 for an unknown email without revealing existence', async () => {
-      const res = await request(app.getHttpServer())
+    it('answers identically for an unknown email so accounts cannot be enumerated', async () => {
+      const known = await request(app.getHttpServer())
+        .post('/auth/forgot-password')
+        .send({ email: 'member@renierexpress.local' })
+        .expect(201);
+      const unknown = await request(app.getHttpServer())
         .post('/auth/forgot-password')
         .send({ email: 'ghost@nowhere.com' })
         .expect(201);
 
-      expect(res.body.message).toContain('reset link');
+      expect(unknown.body.message).toBe(known.body.message);
     });
   });
 
@@ -341,14 +347,29 @@ describe('Renier Express E2E', () => {
       createdBookingId = res.body.id;
     });
 
-    it('lists bookings for the authenticated member', async () => {
+    it('lists bookings for the authenticated member as a page', async () => {
       const res = await request(app.getHttpServer())
         .get('/bookings')
         .set('Authorization', `Bearer ${memberToken}`)
         .expect(200);
 
-      expect(Array.isArray(res.body)).toBe(true);
-      expect(res.body.length).toBeGreaterThan(0);
+      // List endpoints return a bounded page plus the server-side total, so a
+      // client never receives the whole table and page in memory.
+      expect(Array.isArray(res.body.items)).toBe(true);
+      expect(res.body.items.length).toBeGreaterThan(0);
+      expect(res.body.total).toBeGreaterThanOrEqual(res.body.items.length);
+      expect(typeof res.body.hasMore).toBe('boolean');
+    });
+
+    it('honours limit and offset on the booking list', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/bookings?limit=1&offset=0')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200);
+
+      expect(res.body.items.length).toBeLessThanOrEqual(1);
+      expect(res.body.limit).toBe(1);
+      expect(res.body.offset).toBe(0);
     });
 
     it('returns booking detail', async () => {

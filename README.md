@@ -55,16 +55,16 @@ Key operational features include a 13-state order lifecycle, DBSCAN-based geogra
                                           ┌────────────────────────┼────────────────────────┐
                                           ▼                        ▼                         ▼
                                    ┌──────────────┐        ┌──────────────┐          ┌──────────────┐
-                                   │   Supabase    │        │    Python     │          │  In-memory    │
-                                   │  Postgres/    │        │  DBSCAN,      │          │  AppStore     │
-                                   │  Auth/Realtime │       │  OR-Tools,    │          │  (demo mode)  │
+                                   │  Postgres     │        │    Python     │          │  In-memory    │
+                                   │  + R2 object  │        │  DBSCAN,      │          │  AppStore     │
+                                   │    storage    │        │  OR-Tools,    │          │  (demo mode)  │
                                    └──────────────┘        │  Prophet,     │          └──────────────┘
                                                            │  XGBoost      │
                                                            └──────────────┘
 ```
 
 - **Frontend** is organized by role rather than by page. `app.dart` routes each user to an admin, member, or rider shell based on account role and status. Screens talk to a `BackendRepository` facade, never raw HTTP.
-- **Backend** keeps controllers thin and pushes business logic into feature services (auth, booking, batch, route, status, pod, notification, ai, gps). Persistence sits behind repository interfaces so the same logic runs against either the in-memory store or Supabase.
+- **Backend** keeps controllers thin and pushes business logic into feature services (auth, booking, batch, route, status, pod, notification, ai, gps). Persistence sits behind repository interfaces so the same logic runs against either Postgres or the in-memory store.
 - **Python** handles the heavy math — clustering, route solving, and ML — invoked as subprocesses from NestJS, with JavaScript fallbacks so the system stays functional when Python dependencies are absent.
 
 For the full walkthrough, see [`docs/architecture/SYSTEM_ARCHITECTURE.md`](docs/architecture/SYSTEM_ARCHITECTURE.md).
@@ -75,9 +75,9 @@ For the full walkthrough, see [`docs/architecture/SYSTEM_ARCHITECTURE.md`](docs/
 
 | Layer | Technology |
 |-------|------------|
-| **Mobile** | Flutter 3.35.x / Dart ^3.11.5, Riverpod, GoRouter, Dio, `supabase_flutter` |
+| **Mobile** | Flutter 3.35.x / Dart ^3.11.5, Riverpod, GoRouter, Dio, `flutter_secure_storage` |
 | **API** | NestJS 11, TypeScript, class-validator, Swagger, Helmet, Throttler, Socket.IO |
-| **Data / Auth** | Supabase (Postgres, Auth, Realtime, Storage) — with an in-memory store for local runs |
+| **Data / Auth** | Self-hosted Postgres, bcrypt + HS256 JWT auth, S3-compatible object storage (Cloudflare R2) — with an in-memory store for tests and local demos |
 | **Algorithms / ML** | Python 3.11+, scikit-learn (DBSCAN), OR-Tools (VRP), Prophet (forecasting), XGBoost (ETA) |
 | **Notifications** | Firebase Cloud Messaging (`firebase-admin`) |
 
@@ -87,7 +87,7 @@ For the full walkthrough, see [`docs/architecture/SYSTEM_ARCHITECTURE.md`](docs/
 
 | Path | Contents |
 |------|----------|
-| `backend/` | NestJS API, Python optimization/ML scripts (`backend/python/`), Supabase schema and RLS SQL (`backend/supabase/`), seed and sandbox scripts |
+| `backend/` | NestJS API, Python optimization/ML scripts (`backend/python/`), Postgres migrations (`backend/db/migrations/`), seed and sandbox scripts |
 | `mobile/` | Flutter app — role-based screens, providers, services, and models under `mobile/lib/` |
 | `docs/` | Project documentation by topic: `planning/`, `architecture/`, `assessment/`, `workflow/`, `testing/`, `tutorials/`, `fixes/`, `design/`, `context/` |
 | `e2e/`, `flows/` | End-to-end test assets and flow definitions |
@@ -171,10 +171,11 @@ Key backend settings:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `USE_IN_MEMORY_STORE` | `true` | `true` runs the seeded in-memory store; set `false` to use Supabase. |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | — | Required when `USE_IN_MEMORY_STORE=false`. |
+| `PERSISTENCE_MODE` | `memory` | `postgres` for any real deployment; `memory` is for tests and local demos only. |
+| `DATABASE_URL` / `JWT_SECRET` | — | Both required when `PERSISTENCE_MODE=postgres`; the app refuses to boot without them. |
+| `S3_BUCKET` and `S3_*` | — | S3-compatible object storage (Cloudflare R2) for photos, signatures, and trained ML models. Uploads fail cleanly when unset. |
 
-**Supabase mode setup:** apply the schema and RLS under `backend/supabase/`, then provision baseline accounts with `npm run seed:supabase` (idempotent — one admin, one member, and six canonical rider coverage zones).
+**Postgres setup:** migrations under `backend/db/migrations/` are applied forward-only and run automatically at boot (`MIGRATE_ON_BOOT`, default on). Provision baseline accounts with `npm run db:seed`.
 
 **Demo accounts** (in-memory mode):
 
@@ -222,5 +223,5 @@ When changing backend business logic, prioritize tests for booking validation, h
 
 - **Branch naming:** `feature/<area>`, `fix/<area>`, `docs/<area>`. Branch from `main`, keep changes focused, run the relevant tests, then open a PR into `main`.
 - **API-first:** controllers and DTOs are the contract of record. Prefer extending existing modules over adding parallel abstractions.
-- **Schema alongside code:** Supabase SQL is committed with application code so the runtime and schema stay aligned. Keep Python script interfaces compatible with the NestJS subprocess calls.
+- **Schema alongside code:** forward-only migrations are committed with application code and applied at boot, so the runtime and schema stay aligned. Keep Python script interfaces compatible with the NestJS subprocess calls.
 - **PRs should include:** a summary, screenshots for UI changes, test notes, and known gaps.
