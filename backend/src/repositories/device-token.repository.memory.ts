@@ -19,6 +19,11 @@ export class InMemoryDeviceTokenRepository extends DeviceTokenRepository {
     );
   }
 
+  deactivate(token: string): Promise<void> {
+    this.store.deactivateDeviceToken(token);
+    return Promise.resolve();
+  }
+
   listForProfile(profileId: string): Promise<DeviceToken[]> {
     return Promise.resolve(this.store.getDeviceTokensForProfile(profileId));
   }

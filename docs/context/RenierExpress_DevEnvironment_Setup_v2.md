@@ -101,13 +101,18 @@ Important keys in the current backend example:
 
 Current keys:
 
-- `API_BASE_URL`
-- `API_LAN_BASE_URL`
-- `API_ANDROID_EMULATOR_BASE_URL`
+- `API_BASE_URL` — always the deployed Railway backend,
+  `https://renier-api-staging.up.railway.app`
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 - `GOOGLE_MAPS_API_KEY`
 - `APP_SCHEME`
+
+> **Deprecated and removed.** `API_LAN_BASE_URL` and
+> `API_ANDROID_EMULATOR_BASE_URL` no longer exist. The mobile app talks only to
+> the deployed backend — there is no LAN, localhost, or `10.0.2.2` fallback.
+> Note that `.env` ships inside the APK as a Flutter asset, so treat everything
+> in it as public.
 
 ---
 
@@ -143,16 +148,13 @@ flutter pub get
 
 ## 5. Start The App
 
-### 5.1 Backend
+### 5.1 The API is already running
 
-```powershell
-cd backend
-npm run start:dev
-```
+The deployed Railway service is the API. Nothing needs to start on your machine
+for the app to work:
 
-Swagger is exposed at:
-
-- `http://localhost:3000/docs`
+- `https://renier-api-staging.up.railway.app`
+- Swagger: `https://renier-api-staging.up.railway.app/docs`
 
 ### 5.2 Mobile
 
@@ -161,67 +163,64 @@ cd mobile
 flutter run
 ```
 
-### 5.3 One-Command Local Start
+The app reads `API_BASE_URL` from `mobile/.env` and hits the deployed API in
+every build — debug, profile, and release alike, on emulator and physical device.
 
-From the repo root:
+### 5.3 Backend Dev Server
+
+Only when you are changing backend code. Nothing else consumes this server —
+the mobile app will not talk to it.
 
 ```powershell
 .\start-local.ps1
 ```
 
-This script currently:
-
-- copies missing `.env` files from examples
-- installs backend dependencies if needed
-- starts the Nest backend in a separate PowerShell window
-- runs `flutter pub get`
-- starts `flutter run`
-
-You can optionally pass a device id:
-
-```powershell
-.\start-local.ps1 -Device emulator-5554
-```
+The script copies `backend/.env` from the example if missing, installs
+dependencies if needed, and runs `npm run start:dev`. Set `DATABASE_URL` and
+`JWT_SECRET` first; `backend/.env.example` defaults to
+`PERSISTENCE_MODE=postgres`, matching staging and production, and migrations
+apply on boot.
 
 ---
 
 ## 6. Persistence Modes
 
-The backend supports two modes.
+`PERSISTENCE_MODE` selects the backing store — see
+`backend/src/common/utils/persistence-mode.ts`. Three values are valid.
 
-### 6.1 In-Memory Mode
+### 6.1 `postgres` — the only supported mode
 
-Default behavior:
-
-- `USE_IN_MEMORY_STORE=true`
-- or `USE_IN_MEMORY_STORE` omitted
-
-Use this when:
-
-- you want the simplest local boot
-- you do not have live Supabase credentials
-- you are working on UI or controller behavior that does not require real Supabase data
-
-### 6.2 Supabase Mode
-
-Set:
+This is what staging and production run, and what `backend/.env.example`
+defaults to.
 
 ```env
-USE_IN_MEMORY_STORE=false
+PERSISTENCE_MODE=postgres
+DATABASE_URL=postgresql://...
+JWT_SECRET=...
 ```
 
-Use this when:
+`main.ts` aborts boot if either variable is missing, and applies migrations on
+startup (`MIGRATE_ON_BOOT=false` opts out). Point `DATABASE_URL` at the Railway
+Postgres public connection string, or at a local Postgres if you would rather
+not write to staging data.
 
-- you need real Supabase Auth
-- you need repository-backed persistence
-- you need Storage uploads
-- you need mobile Realtime subscriptions against real database rows
+### 6.2 `supabase` — legacy
 
-Important notes:
+Predates the Postgres migration; the repositories still exist. Supabase remains
+in use for **Storage** (ID photos, item photos, POD photos, signatures)
+regardless of `PERSISTENCE_MODE`, so the `SUPABASE_*` variables still matter.
 
-- uploads require Supabase mode
-- in Supabase mode, auth is handled through Supabase Auth
-- some configuration-like values still come from `AppStore system_config`
+### 6.3 `memory` — not a supported run mode
+
+Kept only because parts of the test suite depend on it. It holds **plaintext
+passwords** and loses all data on restart, and `main.ts` refuses to boot with it
+when `NODE_ENV=production`. Do not develop against it and do not default new
+work to it.
+
+> The older `USE_IN_MEMORY_STORE` flag is still read as a fallback when
+> `PERSISTENCE_MODE` is unset (`false` → `supabase`, anything else → `memory`).
+> Set `PERSISTENCE_MODE` explicitly instead; relying on that fallback is how you
+> end up on the memory store without meaning to.
 
 ---
 
@@ -304,21 +303,32 @@ Use the helper scripts when you want the repository's scripted workflow instead 
 
 ## 10. Mobile Connectivity Notes
 
-The current app supports multiple API host candidates through `ApiClient`:
-
-- `API_BASE_URL`
-- `API_LAN_BASE_URL`
-- `API_ANDROID_EMULATOR_BASE_URL`
-- Android emulator fallback: `http://10.0.2.2:3000`
-- desktop/mobile localhost fallbacks where applicable
-
-For Android emulator use, this remains the normal local target:
+`ApiClient` resolves exactly one host, from `API_BASE_URL`:
 
 ```env
-API_ANDROID_EMULATOR_BASE_URL=http://10.0.2.2:3000
+API_BASE_URL=https://renier-api-staging.up.railway.app
 ```
 
-For a physical device on the same LAN, point `API_BASE_URL` or `API_LAN_BASE_URL` at your machine's local IP.
+Every build — debug, profile, and release, emulator and physical device alike —
+hits that deployed backend. If `API_BASE_URL` is missing, `ApiClient` throws a
+`StateError` at construction rather than silently failing later.
+
+The previous multi-candidate scheme (`API_LAN_BASE_URL`,
+`API_ANDROID_EMULATOR_BASE_URL`, and hardcoded `10.0.2.2` / `127.0.0.1` /
+`localhost` fallbacks) has been **removed**, along with the `update-dev-ip.ps1`
+script that rewrote the LAN IP. Two reasons it had to go:
+
+1. Those hosts do not resolve on a teammate's phone, so any distributed APK was
+   dead on arrival.
+2. They are plain `http://`, which Android blocks by default in release builds
+   on targetSdk 28+ — calls failed silently rather than erroring visibly.
+
+To point a local run at a different backend, override per-invocation instead of
+editing the fallback chain:
+
+```powershell
+flutter run --dart-define="API_BASE_URL=http://10.0.2.2:3000"
+```
 
 ---
 
@@ -369,7 +379,7 @@ If you want to validate live push:
 | Problem | Likely Cause | Current Fix |
 |---------|--------------|-------------|
 | Backend starts but uploads fail | Running in memory mode | Set `USE_IN_MEMORY_STORE=false` and configure Supabase keys |
-| Mobile cannot reach backend | Wrong host for device/emulator | Use `10.0.2.2` for Android emulator or your LAN IP for a physical device |
+| Mobile cannot reach backend | `API_BASE_URL` unset or Railway service down | Confirm `API_BASE_URL` is in `mobile/.env`, then `curl https://renier-api-staging.up.railway.app/health` |
 | Realtime subscriptions do not fire | Supabase patch / RLS not applied | Apply `2026-05-01-rls-realtime.sql` and confirm auth visibility |
 | Login works in memory mode but not Supabase mode | Missing Supabase Auth credentials | Check `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 | Python clustering/optimization fails | Python deps unavailable | Install `backend/python/requirements.txt`; JS fallbacks exist for clustering/route but not all AI workflows |

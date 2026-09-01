@@ -8,7 +8,6 @@ import {
 } from '../../repositories/testing';
 import { InviteLinkRepository } from '../../repositories/invite-link.repository';
 import { InMemoryInviteLinkRepository } from '../../repositories/invite-link.repository.memory';
-import { SupabaseService } from '../../supabase/supabase.service';
 import { AuthService } from './auth.service';
 
 const inMemoryInviteLinkRepositoryProvider = {
@@ -36,10 +35,6 @@ describe('AuthService', () => {
               return undefined;
             },
           },
-        },
-        {
-          provide: SupabaseService,
-          useValue: { adminClient: undefined, authClient: undefined },
         },
         AuthService,
       ],
@@ -101,7 +96,9 @@ describe('AuthService', () => {
     });
 
     it('auto-approves registration when a valid invite code is provided', async () => {
-      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const admin = store
+        .listProfiles()
+        .find((profile) => profile.role === 'admin')!;
       const invite = await service.createInvite(admin.id);
 
       const result = await service.register({
@@ -115,12 +112,16 @@ describe('AuthService', () => {
       expect(result.nextStep).toBe('login');
       expect(result.profile.registrationStatus).toBe('approved');
       expect(result.profile.inviteLinkId).toBe(invite.id);
-      expect(store.findInviteByToken(invite.code)?.usedBy).toBe(result.profile.id);
+      expect(store.findInviteByToken(invite.code)?.usedBy).toBe(
+        result.profile.id,
+      );
       expect(store.findInviteByToken(invite.code)?.usedAt).toBeTruthy();
     });
 
     it('rejects a used invite code', async () => {
-      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const admin = store
+        .listProfiles()
+        .find((profile) => profile.role === 'admin')!;
       const invite = await service.createInvite(admin.id);
 
       await service.register({
@@ -143,7 +144,9 @@ describe('AuthService', () => {
     });
 
     it('rejects an expired invite code', async () => {
-      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const admin = store
+        .listProfiles()
+        .find((profile) => profile.role === 'admin')!;
       const expiredInvite = store.createInviteLink({
         createdBy: admin.id,
         token: 'Ab3dE6fGh1',
@@ -164,7 +167,9 @@ describe('AuthService', () => {
 
   describe('invite codes', () => {
     it('generates a 10-character mixed-case alphanumeric invite code with a 20-minute expiry', async () => {
-      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const admin = store
+        .listProfiles()
+        .find((profile) => profile.role === 'admin')!;
 
       const start = Date.now();
       const invite = await service.createInvite(admin.id);
@@ -182,7 +187,9 @@ describe('AuthService', () => {
     });
 
     it('reports invite code validation state accurately', async () => {
-      const admin = store.listProfiles().find((profile) => profile.role === 'admin')!;
+      const admin = store
+        .listProfiles()
+        .find((profile) => profile.role === 'admin')!;
       const invite = await service.createInvite(admin.id);
       const validResult = await service.validateInvite(invite.code);
 
@@ -217,7 +224,7 @@ describe('AuthService', () => {
 
       const result = await service.login({
         email: member!.email,
-        password: member!.password!,
+        password: member!.password,
       });
 
       expect(result.accessToken).toBeTruthy();
@@ -245,18 +252,46 @@ describe('AuthService', () => {
   });
 
   describe('forgotPassword', () => {
-    it('completes silently for a known email (memory mode, no email sent)', async () => {
+    it('raises an admin alert for a known email', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const admin = store.listProfiles().find((p) => p.role === 'admin');
+
+      const before = store.listNotifications(admin!.id).length;
+      await service.forgotPassword(member!.email);
+      const raised = store
+        .listNotifications(admin!.id)
+        .slice(before)
+        .filter(
+          (notification) =>
+            notification.data?.action === 'password_reset_request',
+        );
+
+      expect(raised).toHaveLength(1);
+      expect(raised[0].isPersistentAlert).toBe(true);
+    });
+
+    it('answers identically for an unknown email and raises nothing', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const admin = store.listProfiles().find((p) => p.role === 'admin');
+
+      const known = await service.forgotPassword(member!.email);
+      const before = store.listNotifications(admin!.id).length;
+      const unknown = await service.forgotPassword('ghost@nowhere.com');
+
+      // Same wording either way: the endpoint must not leak whether an
+      // account exists.
+      expect(unknown.message).toBe(known.message);
+      expect(store.listNotifications(admin!.id)).toHaveLength(before);
+    });
+  });
+
+  describe('adminResetPassword', () => {
+    it('is rejected outside postgres mode', async () => {
       const member = store.listProfiles().find((p) => p.role === 'member');
 
       await expect(
-        service.forgotPassword(member!.email),
-      ).resolves.toBeUndefined();
-    });
-
-    it('completes silently for an unknown email without revealing existence', async () => {
-      await expect(
-        service.forgotPassword('ghost@nowhere.com'),
-      ).resolves.toBeUndefined();
+        service.adminResetPassword(member!.id, 'newpassword'),
+      ).rejects.toThrow(/postgres/i);
     });
   });
 });

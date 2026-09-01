@@ -9,7 +9,9 @@ class ApiClient {
     : _baseUrls = _resolveBaseUrls(),
       _dio = Dio(
         BaseOptions(
-          connectTimeout: const Duration(seconds: 3),
+          // 10s, not 3s: the backend is a remote Railway service now, so a
+          // connect can involve TLS setup over mobile data and a cold start.
+          connectTimeout: const Duration(seconds: 10),
           sendTimeout: const Duration(seconds: 25),
           receiveTimeout: const Duration(seconds: 20),
           headers: const {
@@ -22,26 +24,19 @@ class ApiClient {
   final Dio _dio;
   final List<String> _baseUrls;
 
+  /// Resolves the single backend URL. Kept as a list so [_send]'s retry loop and
+  /// [ApiException.attemptedUrls] keep working unchanged, but there is only ever
+  /// one entry: the deployed backend from `API_BASE_URL`.
   static List<String> _resolveBaseUrls() {
-    String? normalized(String? value) => value == null || value.isEmpty
-        ? null
-        : value.replaceFirst(RegExp(r'/$'), '');
-
-    final urls = <String>[
-      if (normalized(RuntimeEnv.apiBaseUrl) case final String baseUrl) baseUrl,
-      if (normalized(RuntimeEnv.apiLanBaseUrl) case final String baseUrl)
-        baseUrl,
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-        normalized(RuntimeEnv.apiAndroidEmulatorBaseUrl) ??
-            'http://10.0.2.2:3000',
-      if (!kIsWeb && defaultTargetPlatform != TargetPlatform.android) ...const [
-        'http://127.0.0.1:3000',
-        'http://localhost:3000',
-      ],
-      if (kIsWeb) 'http://localhost:3000',
-    ];
-
-    return urls.toSet().toList(growable: false);
+    final configured = RuntimeEnv.apiBaseUrl?.trim();
+    if (configured == null || configured.isEmpty) {
+      throw StateError(
+        'API_BASE_URL is not set. Provide it via --dart-define=API_BASE_URL=... '
+        'or in mobile/.env (see mobile/.env.example). The app no longer falls '
+        'back to localhost or a LAN address.',
+      );
+    }
+    return [configured.replaceFirst(RegExp(r'/$'), '')];
   }
 
   Future<dynamic> get(
@@ -103,12 +98,14 @@ class ApiClient {
     required Map<String, dynamic> fields,
     required MultipartFile Function() file,
     required String accessToken,
+    Map<String, String>? extraHeaders,
   }) {
     return _send(
       'POST',
       path,
       accessToken: accessToken,
       contentType: Headers.multipartFormDataContentType,
+      extraHeaders: extraHeaders,
       request: (url, options) {
         final formData = FormData.fromMap({...fields, 'file': file()});
         return _dio.post<dynamic>(url, data: formData, options: options);
@@ -154,6 +151,7 @@ class ApiClient {
     String? accessToken,
     String? contentType,
     Duration? receiveTimeout,
+    Map<String, String>? extraHeaders,
   }) async {
     DioException? lastConnectivityError;
 
@@ -167,6 +165,7 @@ class ApiClient {
             accessToken,
             contentType: contentType,
             receiveTimeout: receiveTimeout,
+            extraHeaders: extraHeaders,
           ),
         );
         stopwatch.stop();
@@ -201,8 +200,12 @@ class ApiClient {
     String? accessToken, {
     String? contentType,
     Duration? receiveTimeout,
+    Map<String, String>? extraHeaders,
   }) {
     final headers = <String, dynamic>{};
+    if (extraHeaders != null) {
+      headers.addAll(extraHeaders);
+    }
     if (accessToken != null && accessToken.isNotEmpty) {
       headers['Authorization'] = 'Bearer $accessToken';
     }

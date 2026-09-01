@@ -33,7 +33,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const developerMessage = this.extractDeveloperMessage(exception, rawResponse);
 
-    // Server errors (>= 500) must never leak internal detail (DB/Supabase errors,
+    // Server errors (>= 500) must never leak internal detail (database errors,
     // stack traces, config messages) to the client. We keep the raw detail in the
     // logs and in `developerMessage` (only surfaced when the app is in developer
     // mode) while showing a generic, friendly `message` to real users.
@@ -57,7 +57,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     // Only expose the raw developer-facing detail outside production, or when a
     // trusted DEVELOPER_MODE flag is set. In production the detail stays in the
-    // server logs so internal DB/Supabase/config messages are never returned to
+    // server logs so internal database/config messages are never returned to
     // clients hitting the API directly.
     const exposeDeveloperDetail =
       process.env.NODE_ENV !== 'production' ||

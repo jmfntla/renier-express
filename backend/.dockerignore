@@ -3,7 +3,10 @@ node_modules
 dist
 coverage
 tmp
-data
+# data/ holds the AI training seed the AiTrainingSeederService reads at boot;
+# everything else under it is scratch.
+data/*
+!data/ai-training-seed.json
 .env
 .env.*
 *.log

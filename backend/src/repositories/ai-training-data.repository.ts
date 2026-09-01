@@ -12,7 +12,7 @@ export abstract class AiTrainingDataRepository {
 
   /**
    * Bulk insert. Default is sequential creates; backends that support a native
-   * bulk insert (Supabase) override this for far fewer round-trips.
+   * bulk insert override this for far fewer round-trips.
    */
   async createMany(
     inputs: CreateAiTrainingDataInput[],

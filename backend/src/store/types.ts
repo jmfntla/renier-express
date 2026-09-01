@@ -40,6 +40,12 @@ export interface Profile {
   rejectionReason?: string;
   inviteLinkId?: string;
   isActive: boolean;
+  /**
+   * Bumped on logout-everywhere, password change, admin reset, and suspension.
+   * Tokens carrying an older value are rejected, which gives revocation
+   * without a server-side session table.
+   */
+  tokenVersion: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -150,6 +156,17 @@ export interface Stop {
   assignedHub: HubId;
   isCompleted: boolean;
   completedAt?: string;
+  /**
+   * Who actually completed this stop, captured at completion time. Earnings
+   * read this instead of walking to `batch.assignedRiderId`, which changes
+   * whenever a batch is reassigned and would move historical work with it.
+   */
+  completedByRiderId?: string;
+  /**
+   * Commission rate in force at completion. Snapshotted so changing the rate
+   * never revalues deliveries that already happened.
+   */
+  commissionPhp?: number;
   riderRemarks?: string;
   timeWindowPreference?: TimeWindow;
   isPriority: boolean;
@@ -171,6 +188,22 @@ export interface Batch {
   estimatedDurationHours?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * A cash hand-in from a rider to the office. Collected COD minus remitted
+ * cash is what a rider currently owes; before this existed the amount
+ * collected was recorded and never reconciled against anything.
+ */
+export interface Remittance {
+  id: string;
+  testRunId?: string;
+  riderId: string;
+  amountPhp: number;
+  remittedOn: string;
+  recordedBy: string;
+  note?: string;
+  createdAt: string;
 }
 
 export interface RiderLocation {
@@ -207,6 +240,8 @@ export interface ProofOfDelivery {
   remarks?: string;
   paymentStatus: PaymentStatus;
   amountCollected?: number;
+  /** Why less than the full amount was collected. Set only on a shortfall. */
+  collectionShortfallReason?: string;
   capturedAt: string;
   latitude?: number;
   longitude?: number;

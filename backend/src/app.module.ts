@@ -20,12 +20,13 @@ import { UploadModule } from './modules/upload/upload.module';
 import { GpsModule } from './modules/gps/gps.module';
 import { RiderModule } from './modules/rider/rider.module';
 import { RatingModule } from './modules/rating/rating.module';
+import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { AccountModule } from './modules/account/account.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { TestSupportModule } from './modules/test-support/test-support.module';
 import { StoreModule } from './store/store.module';
 import { SystemConfigBootstrapService } from './store/system-config-bootstrap.service';
-import { SupabaseModule } from './supabase/supabase.module';
+import { NotificationPreferencesBootstrapService } from './store/notification-preferences-bootstrap.service';
 import { PostgresModule } from './postgres/postgres.module';
 import { RepositoriesModule } from './repositories/repositories.module';
 
@@ -43,7 +44,6 @@ import { RepositoriesModule } from './repositories/repositories.module';
         process.env.DISABLE_RATE_LIMIT === 'true',
     }),
     StoreModule,
-    SupabaseModule,
     PostgresModule,
     RepositoriesModule,
     SettingsModule,
@@ -63,10 +63,15 @@ import { RepositoriesModule } from './repositories/repositories.module';
     GpsModule,
     RiderModule,
     RatingModule,
+    ReconciliationModule,
     AccountModule,
     TestSupportModule,
   ],
   controllers: [AppController],
-  providers: [AppService, SystemConfigBootstrapService],
+  providers: [
+    AppService,
+    SystemConfigBootstrapService,
+    NotificationPreferencesBootstrapService,
+  ],
 })
 export class AppModule {}

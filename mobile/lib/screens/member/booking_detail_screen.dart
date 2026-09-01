@@ -8,12 +8,12 @@ import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
-import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/live_refresh.dart';
 import '../../widgets/map_fullscreen_page.dart';
 
 class BookingDetailScreen extends ConsumerStatefulWidget {
@@ -26,12 +26,14 @@ class BookingDetailScreen extends ConsumerStatefulWidget {
       _BookingDetailScreenState();
 }
 
-class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
+class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
+    with LiveRefreshMixin {
   late Future<BookingDetail> _detailFuture;
   bool _isCancelling = false;
   bool _isRescheduling = false;
   BookingDetail? _latestDetail;
   RiderLocationSnapshot? _latestRiderLocation;
+  DeliveryTracking? _tracking;
   bool _isTrackingLoading = false;
   bool _isRefreshingDetail = false;
   bool _isRefreshingTracking = false;
@@ -41,6 +43,23 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   void initState() {
     super.initState();
     _detailFuture = _load();
+    startLiveRefresh();
+  }
+
+  /// Live tracking has to keep pace with the rider, who reports a fix every
+  /// [RiderLocationBroadcaster.broadcastInterval]. Everything else on this
+  /// screen changes at human speed, so it rides the same tick.
+  @override
+  Duration get liveRefreshInterval => kLiveTrackingRefreshInterval;
+
+  @override
+  Future<void> onLiveRefresh() async {
+    if (_isTerminalForCurrentDetail()) {
+      // Delivered/cancelled bookings never change again — stop polling.
+      stopLiveRefresh();
+      return;
+    }
+    await _refreshLiveDeliveryState(silent: true);
   }
 
   Future<BookingDetail> _load({bool forceRefresh = false}) async {
@@ -104,7 +123,10 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     }
   }
 
-  Future<void> _refreshTracking() async {
+  /// [silent] is used by the background poll: it skips the progress bar and
+  /// leaves the last good fix on screen if a single request fails, so a
+  /// 30-second refresh cycle does not flicker or flash errors at the user.
+  Future<void> _refreshTracking({bool silent = false}) async {
     final detail = _latestDetail;
     if (detail == null ||
         !_shouldPollTracking(detail) ||
@@ -113,13 +135,12 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     }
 
     final token = ref.read(sessionProvider)?.accessToken;
-    final riderId = detail.assignedRiderId;
-    if (token == null || token.isEmpty || riderId == null || riderId.isEmpty) {
+    if (token == null || token.isEmpty) {
       return;
     }
 
     _isRefreshingTracking = true;
-    if (mounted) {
+    if (mounted && !silent) {
       setState(() {
         _isTrackingLoading = true;
         _trackingError = null;
@@ -127,18 +148,20 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     }
 
     try {
-      final latest = await ref
+      final tracking = await ref
           .read(backendRepositoryProvider)
-          .latestRiderLocation(token, riderId);
+          .bookingTracking(token, widget.bookingId);
       if (!mounted) {
         return;
       }
       setState(() {
-        _latestRiderLocation = latest;
+        _tracking = tracking;
+        _latestRiderLocation = tracking?.location;
         _isTrackingLoading = false;
+        _trackingError = null;
       });
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || silent) {
         return;
       }
       setState(() {
@@ -150,11 +173,11 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     }
   }
 
-  Future<void> _refreshLiveDeliveryState() async {
+  Future<void> _refreshLiveDeliveryState({bool silent = false}) async {
     await _refreshDetailSilently();
     final detail = _latestDetail;
     if (detail != null && _shouldPollTracking(detail)) {
-      await _refreshTracking();
+      await _refreshTracking(silent: silent);
     }
   }
 
@@ -165,6 +188,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
             _isTrackingLoading)) {
       setState(() {
         _latestRiderLocation = null;
+        _tracking = null;
         _trackingError = null;
         _isTrackingLoading = false;
       });
@@ -302,38 +326,6 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted && !_isTerminalForCurrentDetail()) {
-        unawaited(_refreshDetailSilently());
-      }
-    });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
-      if (mounted && !_isTerminalForCurrentDetail()) {
-        unawaited(_refreshDetailSilently());
-      }
-    });
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
-      if (mounted && !_isTerminalForCurrentDetail()) {
-        unawaited(_refreshDetailSilently());
-      }
-    });
-    ref.listen<AsyncValue<void>>(proofOfDeliveryChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refreshDetailSilently());
-      }
-    });
-    ref.listen<AsyncValue<void>>(proofOfPickupChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refreshDetailSilently());
-      }
-    });
-    ref.listen<AsyncValue<void>>(riderLocationsChangesProvider, (_, next) {
-      final detail = _latestDetail;
-      if (mounted && detail != null && _shouldPollTracking(detail)) {
-        unawaited(_refreshTracking());
-      }
-    });
-
     return AppShell(
       child: FutureBuilder<BookingDetail>(
         future: _detailFuture,
@@ -447,6 +439,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                                     _FullWidthCard(
                                       child: _LiveTrackingSection(
                                         detail: detail,
+                                        rider: _tracking?.rider,
                                         latestLocation: _latestRiderLocation,
                                         isLoading: _isTrackingLoading,
                                         errorMessage: _trackingError,
@@ -619,9 +612,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
   }
 
   bool _shouldPollTracking(BookingDetail detail) {
-    return _shouldShowTrackingCard(detail) &&
-        detail.assignedRiderId != null &&
-        detail.assignedRiderId!.isNotEmpty;
+    return _shouldShowTrackingCard(detail) && detail.hasAssignedRider;
   }
 
   String _formatTimestamp(String raw) {
@@ -823,9 +814,11 @@ class _LiveTrackingSection extends StatelessWidget {
     required this.errorMessage,
     required this.onRefresh,
     required this.formatTimestamp,
+    this.rider,
   });
 
   final BookingDetail detail;
+  final TrackedRider? rider;
   final RiderLocationSnapshot? latestLocation;
   final bool isLoading;
   final String? errorMessage;
@@ -874,6 +867,10 @@ class _LiveTrackingSection extends StatelessWidget {
             ),
           ],
         ),
+        if (rider != null) ...[
+          const SizedBox(height: 14),
+          _RiderCard(rider: rider!),
+        ],
         if (isLoading) ...[
           const SizedBox(height: 12),
           const LinearProgressIndicator(minHeight: 4),
@@ -1773,4 +1770,81 @@ String _resolveHistoryLabel(
     return '$label ($phase)';
   }
   return formatStatusLabel(entry.toStatus);
+}
+
+/// Who is bringing the delivery.
+///
+/// The tracking card previously showed a moving marker belonging to nobody:
+/// the API returned only a rider UUID, so the customer could not tell who was
+/// coming, recognise them at the door, or call about a missed handoff.
+class _RiderCard extends StatelessWidget {
+  const _RiderCard({required this.rider});
+
+  final TrackedRider rider;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final contact = rider.contactNumber;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: AppColors.background,
+            backgroundImage: rider.photoUrl == null
+                ? null
+                : NetworkImage(rider.photoUrl!),
+            child: rider.photoUrl == null
+                ? Text(
+                    rider.firstName.isEmpty
+                        ? '?'
+                        : rider.firstName.characters.first.toUpperCase(),
+                    style: theme.textTheme.titleMedium,
+                  )
+                : null,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  rider.fullName.isEmpty ? 'Your rider' : rider.fullName,
+                  style: theme.textTheme.titleSmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (rider.ratingCount > 0 && rider.ratingAverage != null)
+                      '${rider.ratingAverage!.toStringAsFixed(1)} stars '
+                          '(${rider.ratingCount})',
+                    if (rider.vehiclePlate != null &&
+                        rider.vehiclePlate!.isNotEmpty)
+                      rider.vehiclePlate!,
+                  ].join('  ·  '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (contact != null && contact.isNotEmpty)
+            IconButton(
+              tooltip: 'Call ${rider.firstName}',
+              onPressed: () => unawaited(launchCall(contact)),
+              icon: const Icon(Icons.phone_rounded, size: 20),
+            ),
+        ],
+      ),
+    );
+  }
 }

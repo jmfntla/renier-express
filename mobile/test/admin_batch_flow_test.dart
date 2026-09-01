@@ -38,11 +38,20 @@ class _AdminFlowStubRepository extends BackendRepository {
   }
 
   @override
-  Future<List<BookingSummary>> adminBookings(
+  Future<ResultPage<BookingSummary>> adminBookings(
     String accessToken, {
     bool forceRefresh = false,
+    int? limit,
+    int? offset,
+    String? search,
   }) async {
-    return bookings;
+    return ResultPage(
+      items: bookings,
+      total: bookings.length,
+      limit: limit ?? bookings.length,
+      offset: offset ?? 0,
+      hasMore: false,
+    );
   }
 
   @override

@@ -25,6 +25,10 @@ import { RatingRepository } from './rating.repository';
 import { InMemoryRatingRepository } from './rating.repository.memory';
 import { RiderLocationRepository } from './rider-location.repository';
 import { InMemoryRiderLocationRepository } from './rider-location.repository.memory';
+import { ReferenceCodeRepository } from './reference-code.repository';
+import { InMemoryReferenceCodeRepository } from './reference-code.repository.memory';
+import { UnitOfWork } from './unit-of-work';
+import { InMemoryUnitOfWork } from './unit-of-work.memory';
 
 export const inMemoryAddressRepositoryProvider: Provider = {
   provide: AddressRepository,
@@ -89,4 +93,14 @@ export const inMemoryRatingRepositoryProvider: Provider = {
 export const inMemoryRiderLocationRepositoryProvider: Provider = {
   provide: RiderLocationRepository,
   useClass: InMemoryRiderLocationRepository,
+};
+
+export const inMemoryReferenceCodeRepositoryProvider: Provider = {
+  provide: ReferenceCodeRepository,
+  useClass: InMemoryReferenceCodeRepository,
+};
+
+export const inMemoryUnitOfWorkProvider: Provider = {
+  provide: UnitOfWork,
+  useClass: InMemoryUnitOfWork,
 };

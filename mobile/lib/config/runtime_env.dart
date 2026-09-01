@@ -9,29 +9,13 @@ class RuntimeEnv {
       ) ??
       'dev';
 
+  /// The one and only backend the app talks to. Resolved from `--dart-define`
+  /// first, then the bundled `.env` asset. LAN, localhost, and Android-emulator
+  /// host variants were removed: every build — debug included — targets the
+  /// deployed Railway backend so what developers test is what testers get.
   static String? get apiBaseUrl => _coalesce(
     const String.fromEnvironment('API_BASE_URL'),
     _dotenvValue('API_BASE_URL'),
-  );
-
-  static String? get apiLanBaseUrl => _coalesce(
-    const String.fromEnvironment('API_LAN_BASE_URL'),
-    _dotenvValue('API_LAN_BASE_URL'),
-  );
-
-  static String? get apiAndroidEmulatorBaseUrl => _coalesce(
-    const String.fromEnvironment('API_ANDROID_EMULATOR_BASE_URL'),
-    _dotenvValue('API_ANDROID_EMULATOR_BASE_URL'),
-  );
-
-  static String? get supabaseUrl => _coalesce(
-    const String.fromEnvironment('SUPABASE_URL'),
-    _dotenvValue('SUPABASE_URL'),
-  );
-
-  static String? get supabaseAnonKey => _coalesce(
-    const String.fromEnvironment('SUPABASE_ANON_KEY'),
-    _dotenvValue('SUPABASE_ANON_KEY'),
   );
 
   static String? get googleMapsApiKey => _coalesce(

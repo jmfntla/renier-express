@@ -8,6 +8,7 @@ import {
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { AiService } from './ai.service';
+import { ModelStorageService } from './model-storage.service';
 
 describe('AiService', () => {
   let store: AppStore;
@@ -22,6 +23,7 @@ describe('AiService', () => {
         inMemoryOrderRepositoryProvider,
         inMemoryStopRepositoryProvider,
         AiService,
+        ModelStorageService,
       ],
     }).compile();
 
@@ -125,9 +127,7 @@ describe('AiService', () => {
     };
 
     it('retrains once the new-row threshold is reached', async () => {
-      const spy = jest
-        .spyOn(service, 'retrain')
-        .mockResolvedValue({} as Record<string, unknown>);
+      const spy = jest.spyOn(service, 'retrain').mockResolvedValue({});
       addRows(60); // baseline 0, default threshold 50 -> delta 60
 
       await service.maybeRetrainOnDataGrowth();
@@ -136,9 +136,7 @@ describe('AiService', () => {
     });
 
     it('does not retrain below the threshold', async () => {
-      const spy = jest
-        .spyOn(service, 'retrain')
-        .mockResolvedValue({} as Record<string, unknown>);
+      const spy = jest.spyOn(service, 'retrain').mockResolvedValue({});
       store.setSystemConfig('ai_last_retrain_row_count', 40);
       addRows(50); // count 50 - baseline 40 = 10 < 50
 
@@ -148,9 +146,7 @@ describe('AiService', () => {
     });
 
     it('does not retrain when auto-retrain is disabled', async () => {
-      const spy = jest
-        .spyOn(service, 'retrain')
-        .mockResolvedValue({} as Record<string, unknown>);
+      const spy = jest.spyOn(service, 'retrain').mockResolvedValue({});
       store.setSystemConfig('ai_retrain_auto_enabled', false);
       addRows(100);
 

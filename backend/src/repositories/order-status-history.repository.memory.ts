@@ -21,6 +21,14 @@ export class InMemoryOrderStatusHistoryRepository extends OrderStatusHistoryRepo
     return Promise.resolve(this.store.listAllOrderHistory());
   }
 
+  listRecent(limit: number): Promise<OrderStatusHistory[]> {
+    return Promise.resolve(
+      [...this.store.listAllOrderHistory()]
+        .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+        .slice(0, limit),
+    );
+  }
+
   create(input: CreateOrderStatusHistoryInput): Promise<OrderStatusHistory> {
     return Promise.resolve(
       this.store.addOrderHistory(withRequestTestRunId(input)),

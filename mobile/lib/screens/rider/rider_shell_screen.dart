@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../widgets/app_ui.dart';
+import '../../widgets/pod_outbox_drainer.dart';
 import '../../widgets/rider_location_broadcaster.dart';
 
 class RiderShellScreen extends StatelessWidget {
@@ -31,6 +32,7 @@ class RiderShellScreen extends StatelessWidget {
         children: [
           child,
           const RiderLocationBroadcaster(),
+          const PodOutboxDrainer(),
         ],
       ),
     );

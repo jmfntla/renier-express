@@ -1,0 +1,187 @@
+name: Release Mobile APK
+
+# Builds a signed release APK, ships it to Firebase App Distribution, and
+# attaches it to a GitHub Release.
+#
+# Trigger either by pushing a tag like `mobile-v1.0.0`, or manually from the
+# Actions tab (Run workflow). Firebase distribution happens on both paths;
+# the GitHub Release is created on tag pushes only, so ad-hoc manual builds
+# do not litter the Releases page.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64        base64 of the release keystore
+#                                  (`base64 -w0 renier-express-release.p12`)
+#   ANDROID_KEYSTORE_PASSWORD      keystore password
+#   ANDROID_KEY_ALIAS              key alias, e.g. renier-express
+#   ANDROID_KEY_PASSWORD           key password
+#   MOBILE_ENV_FILE                full contents of mobile/.env
+#   GOOGLE_SERVICES_JSON_BASE64    base64 of mobile/android/app/google-services.json
+#                                  (optional - only if that file is gitignored)
+#   FIREBASE_APP_ID                Firebase Android app ID, e.g. 1:123:android:abc
+#   FIREBASE_SERVICE_ACCOUNT_JSON  service account JSON with the
+#                                  "Firebase App Distribution Admin" role
+
+on:
+  push:
+    tags: ['mobile-v*']
+  workflow_dispatch:
+    inputs:
+      tester_groups:
+        description: Firebase App Distribution tester group(s), comma-separated
+        required: false
+        default: testers
+      release_notes:
+        description: Release notes shown to testers
+        required: false
+        default: Manual build from the Actions tab.
+
+concurrency:
+  group: release-mobile-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build + distribute signed APK
+    runs-on: ubuntu-latest
+    # Needed by softprops/action-gh-release to create the Release and attach the
+    # APK. Default GITHUB_TOKEN permissions are read-only on many repos.
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      # Temurin 17 matches JavaVersion.VERSION_17 in
+      # mobile/android/app/build.gradle.kts.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Unlike ci.yml (which just does `touch .env`), a distributable build
+      # needs the real values: flutter_dotenv bundles .env as an app asset and
+      # it carries API_BASE_URL.
+      - name: Write .env
+        env:
+          MOBILE_ENV_FILE: ${{ secrets.MOBILE_ENV_FILE }}
+        run: |
+          if [ -z "$MOBILE_ENV_FILE" ]; then
+            echo "::error::MOBILE_ENV_FILE secret is empty. The APK would have no API_BASE_URL."
+            exit 1
+          fi
+          printf '%s\n' "$MOBILE_ENV_FILE" > .env
+          grep -q '^API_BASE_URL=' .env || { echo "::error::API_BASE_URL missing from MOBILE_ENV_FILE."; exit 1; }
+
+      - name: Restore google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+          fi
+          test -f android/app/google-services.json \
+            || { echo "::error::google-services.json missing; the google-services Gradle plugin will fail."; exit 1; }
+
+      - name: Restore signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is empty. Refusing to ship a debug-signed APK."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          # printf, not a heredoc: an unquoted <<EOF would let the shell expand
+          # a `$` or backtick inside a password before it reached the file, and
+          # a quoted <<'EOF' would stop $RUNNER_TEMP expanding too. Gradle's
+          # Properties.load() reads this verbatim, so what we write is what it
+          # gets.
+          printf 'storeFile=%s\n' "$RUNNER_TEMP/release.p12"  > android/key.properties
+          printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD" >> android/key.properties
+          printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"         >> android/key.properties
+          printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"   >> android/key.properties
+
+      - run: flutter pub get
+
+      # --build-number overrides the `+N` in pubspec.yaml's version. Without it
+      # every release ships versionCode 1 until someone remembers to bump the
+      # file by hand, and App Distribution silently treats the rebuild as the
+      # same release — the usual cause of "my testers never got the update".
+      # github.run_number only ever increases, so each run is distinguishable.
+      - run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      # Guard against a silent fallback to the debug key: build.gradle.kts warns
+      # but still succeeds if key.properties is unreadable, and a debug-signed
+      # APK cannot upgrade-install over a properly signed one.
+      #
+      # Must be apksigner, NOT `keytool -printcert -jarfile`. AGP signs with APK
+      # Signature Scheme v2/v3 and no longer adds a v1 JAR signature, so keytool
+      # reports "Not a signed jar file" and any grep over its output silently
+      # matches nothing — the check would pass a debug-signed APK.
+      - name: Verify the APK is not debug-signed
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "Using $APKSIGNER"
+          CERTS=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
+          echo "$CERTS"
+          if echo "$CERTS" | grep -q "CN=Android Debug"; then
+            echo "::error::APK is signed with the DEBUG key - key.properties was not picked up. Check the signing secrets."
+            exit 1
+          fi
+          echo "$CERTS" | grep -q "SHA-256 digest" \
+            || { echo "::error::Could not read any signing certificate from the APK."; exit 1; }
+
+      - name: Upload APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Distribute to Firebase App Distribution
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          groups: ${{ github.event.inputs.tester_groups || 'testers' }}
+          releaseNotes: ${{ github.event.inputs.release_notes || format('Build from {0}', github.ref_name) }}
+          file: mobile/build/app/outputs/flutter-apk/app-release.apk
+
+      # Rename before attaching so the download is self-identifying. Everyone's
+      # Downloads folder collects files called app-release.apk; a tester
+      # reporting a bug against "the APK" is unactionable without a version.
+      - name: Stage a versioned copy for the release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "build/app/outputs/flutter-apk/renier-express-${GITHUB_REF_NAME}.apk"
+
+      # Tag pushes only. Manual workflow_dispatch runs are for ad-hoc test builds
+      # and would otherwise litter the Releases page with entries that have no
+      # tag to hang off.
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: mobile/build/app/outputs/flutter-apk/renier-express-${{ github.ref_name }}.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            Android APK for ${{ github.ref_name }}.
+
+            Testers: install from the Firebase App Distribution invite rather
+            than this page — this repo is private, so downloading here needs
+            repo access. This attachment is the durable archive of what shipped.
+
+            Backend: https://renier-api-staging.up.railway.app
+            versionCode: ${{ github.run_number }}

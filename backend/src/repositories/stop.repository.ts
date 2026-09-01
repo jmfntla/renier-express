@@ -25,6 +25,16 @@ export type UpdateStopInput = Partial<
 export abstract class StopRepository {
   abstract list(): Promise<Stop[]>;
   abstract listForOrder(orderId: string): Promise<Stop[]>;
+
+  /**
+   * Completed stops credited to one rider, optionally bounded by completion
+   * date. Replaces loading every stop in the system to price one rider's
+   * earnings.
+   */
+  abstract listCompletedForRider(
+    riderId: string,
+    range?: { from?: string; to?: string },
+  ): Promise<Stop[]>;
   abstract getById(id: string): Promise<Stop | undefined>;
   abstract create(input: CreateStopInput): Promise<Stop>;
   abstract update(id: string, patch: UpdateStopInput): Promise<Stop>;

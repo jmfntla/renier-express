@@ -9,6 +9,8 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
 import { haversineKm } from '../../common/utils/haversine';
+import { pythonCommand } from '../../common/utils/python';
+import { ModelStorageService } from './model-storage.service';
 import {
   philippineDayOfWeek,
   philippineHourOfDay,
@@ -43,21 +45,12 @@ export class AiService {
     private readonly stops: StopRepository,
     private readonly batches: BatchRepository,
     private readonly trainingData: AiTrainingDataRepository,
+    private readonly modelStorage: ModelStorageService,
   ) {}
-
-  private get pythonCommand() {
-    // PYTHON_BIN lets deployments pin an exact interpreter (e.g. a venv that
-    // has prophet/xgboost installed). Falls back to the platform default.
-    const override = process.env.PYTHON_BIN?.trim();
-    if (override) {
-      return override;
-    }
-    return process.platform === 'win32' ? 'python' : 'python3';
-  }
 
   private runPython(script: string, args: string[]): string {
     const scriptPath = join(process.cwd(), 'python', script);
-    return execFileSync(this.pythonCommand, [scriptPath, ...args], {
+    return execFileSync(pythonCommand(), [scriptPath, ...args], {
       encoding: 'utf8',
       timeout: 120_000,
     });
@@ -164,10 +157,7 @@ export class AiService {
         5,
       );
       const forecastLimit = Math.ceil(day.upper * bufferPct);
-      const limit = Math.min(
-        staticLimit,
-        Math.max(minLimit, forecastLimit),
-      );
+      const limit = Math.min(staticLimit, Math.max(minLimit, forecastLimit));
       return {
         limit,
         source: 'prophet',
@@ -370,10 +360,24 @@ export class AiService {
       Math.round((daysCollected / prophetThreshold) * 100),
     );
 
+    // A flag saying "trained" is not proof the artifact is on disk: report
+    // whether the .pkl is actually there so a lost model is visible instead of
+    // failing silently at predict time.
+    const prophetModelAvailable =
+      this.modelStorage.hasLocalModel('prophet_model.pkl');
+    const xgboostModelAvailable =
+      this.modelStorage.hasLocalModel('xgboost_model.pkl');
+
     return {
       prophet: {
         enabled: prophetEnabled,
-        phase: prophetEnabled ? 'active' : 'cold_start',
+        model_available: prophetModelAvailable,
+        phase:
+          prophetEnabled && prophetModelAvailable
+            ? 'active'
+            : prophetEnabled
+              ? 'model_missing'
+              : 'cold_start',
         days_collected: daysCollected,
         threshold_days: prophetThreshold,
         last_retrain: lastRetrain,
@@ -381,7 +385,13 @@ export class AiService {
       },
       xgboost: {
         enabled: xgboostEnabled,
-        phase: xgboostEnabled ? 'active' : 'cold_start',
+        model_available: xgboostModelAvailable,
+        phase:
+          xgboostEnabled && xgboostModelAvailable
+            ? 'active'
+            : xgboostEnabled
+              ? 'model_missing'
+              : 'cold_start',
         deliveries_collected: trainingDataCount,
         threshold_deliveries: xgboostThreshold,
         last_retrain: lastRetrain,
@@ -513,6 +523,9 @@ export class AiService {
           const prophetResult = JSON.parse(raw);
           result.prophet = prophetResult;
           if (prophetResult.success) {
+            // Mirror the artifact to object storage first: the container's
+            // filesystem does not survive a redeploy.
+            await this.modelStorage.persist('prophet_model.pkl');
             this.store.setSystemConfig('ai_prophet_enabled', true);
             this.store.setSystemConfig('ai_prophet_mape', prophetResult.mape);
             this.store.setSystemConfig(
@@ -556,6 +569,7 @@ export class AiService {
           const xgboostResult = JSON.parse(raw);
           result.xgboost = xgboostResult;
           if (xgboostResult.success) {
+            await this.modelStorage.persist('xgboost_model.pkl');
             this.store.setSystemConfig('ai_xgboost_enabled', true);
             this.store.setSystemConfig('ai_xgboost_mae', xgboostResult.mae);
             this.store.setSystemConfig(
@@ -585,7 +599,10 @@ export class AiService {
 
     // Reset the auto-retrain baseline to the row count just trained on, so the
     // next retrain only fires after another `threshold` rows accumulate.
-    this.store.setSystemConfig('ai_last_retrain_row_count', trainingRows.length);
+    this.store.setSystemConfig(
+      'ai_last_retrain_row_count',
+      trainingRows.length,
+    );
 
     return result;
   }

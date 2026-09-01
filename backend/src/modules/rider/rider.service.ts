@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
@@ -173,7 +177,10 @@ export class RiderService {
       }
     }
 
-    const updated = await this.riderProfiles.updateAvailability(rider.id, dto.isAvailable);
+    const updated = await this.riderProfiles.updateAvailability(
+      rider.id,
+      dto.isAvailable,
+    );
     return {
       id: updated!.id,
       profileId: updated!.profileId,
@@ -182,11 +189,19 @@ export class RiderService {
     };
   }
 
-  private batchCodeFor(batch: { batchDate: string; assignedHub: string; clusterLabel: number }) {
+  private batchCodeFor(batch: {
+    batchDate: string;
+    assignedHub: string;
+    clusterLabel: number;
+  }) {
     const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
     const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
     const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
     return `RE-${datePart}-${hubPart}-${seqPart}`;
+  }
+
+  private roundMoney(amount: number): number {
+    return Math.round(amount * 100) / 100;
   }
 
   async getEarnings(user: Profile) {
@@ -195,18 +210,20 @@ export class RiderService {
       throw new NotFoundException('Rider profile not found');
     }
 
-    const ratePerDeliveryPhp = this.settingsService.getRiderCommissionPhp();
-    const allBatches = await this.batches.listForRider(rider.id);
-    const batchIds = new Set(allBatches.map((b) => b.id));
-    const allStops = await this.stops.list();
+    // Read the rate that was in force when each delivery was completed, not
+    // the rate that happens to be configured right now — otherwise every past
+    // delivery is revalued whenever the commission setting changes. Stops
+    // completed before the snapshot columns existed fall back to the current
+    // rate, which is the best available answer for them.
+    const currentRatePhp = this.settingsService.getRiderCommissionPhp();
+    const earnedOn = (stop: { commissionPhp?: number }) =>
+      stop.commissionPhp ?? currentRatePhp;
 
-    const completedDeliveryStops = allStops.filter(
-      (s) =>
-        s.type === 'delivery' &&
-        s.isCompleted &&
-        s.batchId != null &&
-        batchIds.has(s.batchId),
-    );
+    // Scoped to this rider by `completed_by_rider_id` rather than loading
+    // every stop in the system and filtering in JS.
+    const completedDeliveryStops = (
+      await this.stops.listCompletedForRider(rider.id)
+    ).filter((stop) => stop.type === 'delivery');
 
     const today = philippineDateKey();
     const todayStops = completedDeliveryStops.filter((s) =>
@@ -217,22 +234,26 @@ export class RiderService {
       addDaysToDateKey(today, i - 6),
     );
 
+    const sumEarnings = (stops: typeof completedDeliveryStops) =>
+      this.roundMoney(stops.reduce((total, stop) => total + earnedOn(stop), 0));
+
     const history = last7Days.map((date) => {
-      const count = completedDeliveryStops.filter((s) =>
+      const dayStops = completedDeliveryStops.filter((s) =>
         matchesPhilippineDate(s.completedAt, date),
-      ).length;
+      );
       return {
         date,
-        completed: count,
-        earnings_php: count * ratePerDeliveryPhp,
+        completed: dayStops.length,
+        earnings_php: sumEarnings(dayStops),
       };
     });
 
     return {
       total_completed: completedDeliveryStops.length,
-      total_earnings_php: completedDeliveryStops.length * ratePerDeliveryPhp,
+      total_earnings_php: sumEarnings(completedDeliveryStops),
       today_completed: todayStops.length,
-      today_earnings_php: todayStops.length * ratePerDeliveryPhp,
+      today_earnings_php: sumEarnings(todayStops),
+      rate_php: currentRatePhp,
       history,
     };
   }
@@ -250,9 +271,7 @@ export class RiderService {
     const orders = await this.orders.list();
     const orderById = new Map(orders.map((order) => [order.id, order]));
     const assignedStops = (await this.stops.list()).filter(
-      (stop) =>
-        stop.batchId != null &&
-        batchIds.has(stop.batchId),
+      (stop) => stop.batchId != null && batchIds.has(stop.batchId),
     );
 
     const deliveries = assignedStops

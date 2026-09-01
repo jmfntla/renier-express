@@ -36,9 +36,25 @@ export type UpdateOrderInput = Partial<
   timeWindowPreference?: Order['timeWindowPreference'] | null;
 };
 
+export interface OrderPageQuery {
+  limit: number;
+  offset: number;
+  /** Matched against reference code, recipient name, and dropoff address. */
+  search?: string;
+  senderId?: string;
+}
+
 export abstract class OrderRepository {
   abstract list(): Promise<Order[]>;
   abstract listForSender(senderId: string): Promise<Order[]>;
+
+  /**
+   * A bounded slice plus the total, so clients can page instead of receiving
+   * the entire orders table and slicing it locally.
+   */
+  abstract listPage(
+    query: OrderPageQuery,
+  ): Promise<{ items: Order[]; total: number }>;
   abstract getById(id: string): Promise<Order | undefined>;
   abstract create(input: CreateOrderInput): Promise<Order>;
   abstract update(id: string, patch: UpdateOrderInput): Promise<Order>;

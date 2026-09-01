@@ -10,6 +10,7 @@ import { StopRepository } from '../../repositories/stop.repository';
 import { Profile, Stop } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { philippineDateKey } from '../../common/utils/philippine-time';
+import { pythonCommand } from '../../common/utils/python';
 
 interface RouteCandidateStop {
   id: string;
@@ -366,7 +367,7 @@ export class RouteService {
       type: stop.type,
       latitude: stop.latitude,
       longitude: stop.longitude,
-      timeWindow: stop.timeWindowPreference as RouteCandidateStop['timeWindow'],
+      timeWindow: stop.timeWindowPreference,
     }));
     const precedencePairs = this.buildPrecedencePairs(routeStops);
     const inputPath = join(tmpdir(), `renier-route-${Date.now()}.json`);
@@ -393,10 +394,9 @@ export class RouteService {
 
     try {
       const scriptPath = join(process.cwd(), 'python', 'optimize.py');
-      const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
       const raw = await new Promise<string>((resolve, reject) => {
         execFile(
-          pythonCommand,
+          pythonCommand(),
           [scriptPath, '--input', inputPath],
           { shell: process.platform === 'win32' },
           (error, stdout) => {
@@ -536,7 +536,9 @@ export class RouteService {
       try {
         const p = join(process.cwd(), '.sandbox-date');
         if (existsSync(p)) return readFileSync(p, 'utf8').trim();
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       return null;
     })();
     const envOverride = process.env['DEV_DATE_OVERRIDE']?.trim();

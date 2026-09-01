@@ -54,15 +54,14 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
 
   // Refuse to boot in production with the in-memory (demo) store: it keeps
-  // plaintext passwords and ephemeral, non-shared state. Running against
-  // Supabase must be an explicit choice (USE_IN_MEMORY_STORE=false).
+  // plaintext passwords and ephemeral, non-shared state.
   if (
     process.env.NODE_ENV === 'production' &&
     resolvePersistenceMode(configService) === 'memory'
   ) {
     throw new Error(
       'Refusing to start in production with the in-memory store. Set ' +
-        'USE_IN_MEMORY_STORE=false and configure Supabase before deploying.',
+        'PERSISTENCE_MODE=postgres and provide DATABASE_URL and JWT_SECRET.',
     );
   }
 

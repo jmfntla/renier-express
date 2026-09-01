@@ -7,10 +7,10 @@ import 'package:go_router/go_router.dart';
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
-import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/live_refresh.dart';
 import '../../widgets/offline_banner.dart';
 import '../../widgets/route_preview_map.dart';
 
@@ -23,7 +23,8 @@ class RiderRouteScreen extends ConsumerStatefulWidget {
   ConsumerState<RiderRouteScreen> createState() => _RiderRouteScreenState();
 }
 
-class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
+class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
+    with LiveRefreshMixin {
   late Future<List<RouteStop>> _routeFuture;
   late String? _selectedBatchId;
   bool _isMarkingArrivedAtHub = false;
@@ -33,7 +34,11 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
     super.initState();
     _selectedBatchId = widget.initialBatchId;
     _routeFuture = _load();
+    startLiveRefresh();
   }
+
+  @override
+  Future<void> onLiveRefresh() => _silentRefresh();
 
   Future<List<RouteStop>> _load({bool forceRefresh = false}) {
     final token = ref.read(sessionProvider)?.accessToken;
@@ -54,6 +59,18 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
       _routeFuture = future;
     });
     await future;
+  }
+
+  /// Background refresh: swaps in already-resolved stops so the route does not
+  /// flash back through its loading state on every poll.
+  Future<void> _silentRefresh() async {
+    final stops = await _load(forceRefresh: true);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _routeFuture = Future<List<RouteStop>>.value(stops);
+    });
   }
 
   Future<void> _openActions(RouteStop stop) async {
@@ -117,22 +134,6 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(stopsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(batchesChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-
     return AppShell(
       child: FutureBuilder<List<RouteStop>>(
         future: _routeFuture,

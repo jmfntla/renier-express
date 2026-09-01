@@ -4,7 +4,7 @@
 
 ## Scope
 
-- Area: <!-- e.g. backend/booking, mobile/rider, supabase, docs -->
+- Area: <!-- e.g. backend/booking, mobile/rider, db/migrations, docs -->
 - Related context: <!-- doc section, panel item, or issue link -->
 
 ## Screenshots

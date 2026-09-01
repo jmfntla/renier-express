@@ -7,11 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
-import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/live_refresh.dart';
 
 class MemberOrdersScreen extends ConsumerStatefulWidget {
   const MemberOrdersScreen({super.key});
@@ -20,7 +20,8 @@ class MemberOrdersScreen extends ConsumerStatefulWidget {
   ConsumerState<MemberOrdersScreen> createState() => _MemberOrdersScreenState();
 }
 
-class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
+class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
+    with LiveRefreshMixin {
   late Future<List<BookingSummary>> _ordersFuture;
   String _filter = 'all';
   final TextEditingController _searchController = TextEditingController();
@@ -31,7 +32,11 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
   void initState() {
     super.initState();
     _ordersFuture = _load();
+    startLiveRefresh();
   }
+
+  @override
+  Future<void> onLiveRefresh() => _silentRefresh();
 
   @override
   void dispose() {
@@ -56,7 +61,8 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
     }
     return ref
         .read(backendRepositoryProvider)
-        .memberBookings(token, forceRefresh: forceRefresh);
+        .memberBookings(token, forceRefresh: forceRefresh)
+        .then((page) => page.items);
   }
 
   Future<void> _refresh() async {
@@ -70,19 +76,20 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen> {
     await future;
   }
 
+  /// Background refresh: swaps in already-resolved data so the list does not
+  /// flash back through its loading state on every poll.
+  Future<void> _silentRefresh() async {
+    final orders = await _load(forceRefresh: true);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _ordersFuture = Future<List<BookingSummary>>.value(orders);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh());
-      }
-    });
-
     return FutureBuilder<List<BookingSummary>>(
       future: _ordersFuture,
       builder: (context, snapshot) {

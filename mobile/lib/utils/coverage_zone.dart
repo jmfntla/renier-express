@@ -3,30 +3,96 @@ import 'dart:math' as math;
 const renierExpressCoverageMessage =
     'The address selected is not covered by Renier Express. Please select an address inside the geographic scope of Renier Express.';
 
-class _CoverageArea {
-  const _CoverageArea({
+class CoverageArea {
+  const CoverageArea({
     required this.latitude,
     required this.longitude,
     required this.radiusKm,
+    this.name = '',
   });
 
+  factory CoverageArea.fromJson(Map<String, dynamic> json) {
+    return CoverageArea(
+      name: json['name'] as String? ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      radiusKm: (json['radiusKm'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  final String name;
   final double latitude;
   final double longitude;
   final double radiusKm;
 }
 
-const _coverageAreas = <_CoverageArea>[
-  _CoverageArea(latitude: 14.7946, longitude: 120.8799, radiusKm: 34),
-  _CoverageArea(latitude: 15.0343, longitude: 120.6840, radiusKm: 38),
-  _CoverageArea(latitude: 14.7213, longitude: 120.9830, radiusKm: 22),
-  _CoverageArea(latitude: 14.6006, longitude: 121.0726, radiusKm: 26),
-  _CoverageArea(latitude: 14.5547, longitude: 121.0244, radiusKm: 16),
-  _CoverageArea(latitude: 14.3214, longitude: 121.0790, radiusKm: 38),
-  _CoverageArea(latitude: 14.3869, longitude: 120.8816, radiusKm: 34),
+/// Offline fallback, used before the first successful settings fetch.
+///
+/// The authoritative list is served by the backend through `GET /settings` and
+/// cached in [coverageAreas]. This list used to be the only definition on the
+/// client, duplicated byte-for-byte from the server's copy with nothing keeping
+/// the two in sync — so changing the service area meant editing it in two
+/// languages and shipping an app release.
+const fallbackCoverageAreas = <CoverageArea>[
+  CoverageArea(
+    name: 'Bulacan hub',
+    latitude: 14.7946,
+    longitude: 120.8799,
+    radiusKm: 34,
+  ),
+  CoverageArea(
+    name: 'Pampanga',
+    latitude: 15.0343,
+    longitude: 120.6840,
+    radiusKm: 38,
+  ),
+  CoverageArea(
+    name: 'North Metro',
+    latitude: 14.7213,
+    longitude: 120.9830,
+    radiusKm: 22,
+  ),
+  CoverageArea(
+    name: 'Central Metro',
+    latitude: 14.6006,
+    longitude: 121.0726,
+    radiusKm: 26,
+  ),
+  CoverageArea(
+    name: 'Makati / BGC',
+    latitude: 14.5547,
+    longitude: 121.0244,
+    radiusKm: 16,
+  ),
+  CoverageArea(
+    name: 'Laguna',
+    latitude: 14.3214,
+    longitude: 121.0790,
+    radiusKm: 38,
+  ),
+  CoverageArea(
+    name: 'Cavite',
+    latitude: 14.3869,
+    longitude: 120.8816,
+    radiusKm: 34,
+  ),
 ];
 
+List<CoverageArea> _activeAreas = fallbackCoverageAreas;
+
+/// The areas currently in force — whatever the backend last served.
+List<CoverageArea> get coverageAreas => _activeAreas;
+
+/// Adopts the server's definition. Called after settings load; an empty list
+/// is ignored so a bad response cannot make every address unbookable.
+void setCoverageAreas(List<CoverageArea> areas) {
+  if (areas.isNotEmpty) {
+    _activeAreas = List.unmodifiable(areas);
+  }
+}
+
 bool isWithinRenierExpressCoverage(double latitude, double longitude) {
-  return _coverageAreas.any((area) {
+  return _activeAreas.any((area) {
     final distanceKm = _haversineKm(
       latitude,
       longitude,
@@ -37,12 +103,7 @@ bool isWithinRenierExpressCoverage(double latitude, double longitude) {
   });
 }
 
-double _haversineKm(
-  double lat1,
-  double lon1,
-  double lat2,
-  double lon2,
-) {
+double _haversineKm(double lat1, double lon1, double lat2, double lon2) {
   double toRadians(double value) => value * math.pi / 180;
 
   const earthRadiusKm = 6371.0;

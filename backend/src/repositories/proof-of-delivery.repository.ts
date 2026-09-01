@@ -8,4 +8,13 @@ export type CreateProofOfDeliveryInput = Omit<
 export abstract class ProofOfDeliveryRepository {
   abstract getForOrder(orderId: string): Promise<ProofOfDelivery | undefined>;
   abstract create(input: CreateProofOfDeliveryInput): Promise<ProofOfDelivery>;
+
+  /**
+   * Cash actually collected, totalled per rider. Aggregated in the database so
+   * the cash report never loads every proof-of-delivery row.
+   */
+  abstract collectedTotalsByRider(): Promise<Record<string, number>>;
+
+  /** Deliveries where less than the order total was collected. */
+  abstract listShortfalls(): Promise<ProofOfDelivery[]>;
 }

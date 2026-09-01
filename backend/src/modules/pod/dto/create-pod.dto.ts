@@ -16,12 +16,16 @@ export class CreatePodDto {
   @IsString()
   signaturePath?: string;
 
-  @ApiPropertyOptional({ example: 'https://storage.example.com/pod-photos/delivery-001.jpg' })
+  @ApiPropertyOptional({
+    example: 'https://storage.example.com/pod-photos/delivery-001.jpg',
+  })
   @IsOptional()
   @IsString()
   photoUrl?: string;
 
-  @ApiPropertyOptional({ example: 'https://storage.example.com/pod-photos/signature-001.png' })
+  @ApiPropertyOptional({
+    example: 'https://storage.example.com/pod-photos/signature-001.png',
+  })
   @IsOptional()
   @IsString()
   signatureUrl?: string;
@@ -43,6 +47,15 @@ export class CreatePodDto {
   @IsOptional()
   @IsNumber()
   amountCollected?: number;
+
+  @ApiPropertyOptional({
+    example: 'Recipient short on cash, balance to be settled by the sender',
+    description:
+      'Required when amountCollected is below the order total. Recorded on the POD so short payments are reviewable rather than silent.',
+  })
+  @IsOptional()
+  @IsString()
+  collectionShortfallReason?: string;
 
   @ApiPropertyOptional({ example: 14.5547 })
   @IsOptional()

@@ -1,5 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Pool, PoolClient, QueryResult, QueryResultRow, types } from 'pg';
+import { Pool, QueryResult, QueryResultRow, types } from 'pg';
+import {
+  getTransactionClient,
+  runInTransactionContext,
+} from './transaction-context';
 
 // NUMERIC (OID 1700) defaults to a string in node-postgres; the app models
 // money as `number` (matching memory mode), so parse it back to a number.
@@ -11,8 +15,8 @@ types.setTypeParser(1700, (value: string | null) =>
 /**
  * Thin `pg.Pool` wrapper shared by every Postgres repository.
  *
- * The pool is created lazily on first query, so it is inert in memory/supabase
- * mode (where the Postgres repos are never instantiated and thus never query).
+ * The pool is created lazily on first query, so it is inert in memory mode
+ * (where the Postgres repos are never instantiated and thus never query).
  * Connection comes from `DATABASE_URL`; `PG_SSL=require` opts into TLS for
  * connections over a public proxy (Railway's private network needs none).
  */
@@ -46,19 +50,33 @@ export class PgService implements OnModuleDestroy {
     return this._pool;
   }
 
+  /**
+   * Runs on the active transaction's client when one is open for this request,
+   * otherwise on the pool. Repositories need no knowledge of either.
+   */
   query<T extends QueryResultRow = QueryResultRow>(
     text: string,
     params?: readonly unknown[],
   ): Promise<QueryResult<T>> {
-    return this.pool.query<T>(text, params as unknown[]);
+    const client = getTransactionClient();
+    return (client ?? this.pool).query<T>(text, params as unknown[]);
   }
 
-  /** Runs `fn` inside a single transaction, rolling back on any error. */
-  async withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+  /**
+   * Runs `fn` inside a single transaction, rolling back on any error. Every
+   * repository call made while `fn` is on the stack joins that transaction.
+   * Nesting joins the outer transaction rather than opening a second one, so a
+   * transactional method stays correct when called from another.
+   */
+  async withTransaction<T>(fn: () => Promise<T>): Promise<T> {
+    if (getTransactionClient()) {
+      return fn();
+    }
+
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await fn(client);
+      const result = await runInTransactionContext(client, fn);
       await client.query('COMMIT');
       return result;
     } catch (error) {
@@ -67,6 +85,18 @@ export class PgService implements OnModuleDestroy {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Serializes everyone working on `key` for the rest of the transaction.
+   * Used for check-then-act sequences (daily capacity) that no constraint can
+   * express. Released automatically at COMMIT or ROLLBACK.
+   */
+  async lockKey(key: string): Promise<void> {
+    if (!getTransactionClient()) {
+      throw new Error('lockKey must be called inside a transaction');
+    }
+    await this.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
   }
 
   async onModuleDestroy(): Promise<void> {

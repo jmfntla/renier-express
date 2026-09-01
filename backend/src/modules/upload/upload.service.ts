@@ -15,8 +15,8 @@ import {
   PersistenceMode,
   resolvePersistenceMode,
 } from '../../common/utils/persistence-mode';
-import { SupabaseService } from '../../supabase/supabase.service';
 import { ImageBucket } from './dto/upload-image.dto';
+import { sniffImageFormat } from './image-format';
 
 export interface UploadInput {
   bucket: string;
@@ -44,12 +44,11 @@ const ALLOWED_SIGNATURE_TYPES = new Set(['image/png']);
  * Object storage for POD/pickup photos, signatures, item photos, DCPH IDs and
  * avatars.
  *
- * Provider is chosen by configuration, not just persistence mode:
- *  - if `S3_BUCKET` is set → S3-compatible (Cloudflare R2 / Railway bucket /
- *    MinIO). This is the postgres/Railway path.
- *  - else if supabase mode → Supabase Storage (legacy).
- *  - else (dev/memory, unconfigured) → uploads throw, signed URLs return
- *    undefined (graceful degradation, unchanged).
+ * Storage is chosen by configuration:
+ *  - `S3_BUCKET` set → S3-compatible (Cloudflare R2 / Railway bucket / MinIO).
+ *    This is the deployed path.
+ *  - unset (dev/demo) → uploads throw, signed URLs return undefined, so the
+ *    app stays usable without object storage.
  *
  * The logical `bucket` (e.g. `pod-photos`) becomes the S3 key prefix inside the
  * single configured bucket, so stored object paths in the DB stay identical.
@@ -60,7 +59,6 @@ export class UploadService {
   private _s3?: S3Client;
 
   constructor(
-    private readonly supabase: SupabaseService,
     configService: ConfigService,
   ) {
     this.mode = resolvePersistenceMode(configService);
@@ -105,11 +103,16 @@ export class UploadService {
     stopId?: string;
   }): Promise<UploadResult> {
     const file = this.requireFile(args.file);
-    if (!ALLOWED_IMAGE_TYPES.has(file.mimetype.toLowerCase())) {
-      throw new BadRequestException('Image must be JPEG');
-    }
     if (file.size > MAX_IMAGE_BYTES) {
       throw new BadRequestException('Image exceeds 5 MB limit');
+    }
+    // Check the declared type first for a clear error, then the actual bytes:
+    // the header is client-supplied and proves nothing on its own.
+    if (
+      !ALLOWED_IMAGE_TYPES.has(file.mimetype.toLowerCase()) ||
+      sniffImageFormat(file.buffer) !== 'jpeg'
+    ) {
+      throw new BadRequestException('Image must be JPEG');
     }
     return this.upload({
       bucket: args.bucket,
@@ -127,11 +130,14 @@ export class UploadService {
     stopId?: string;
   }): Promise<UploadResult> {
     const file = this.requireFile(args.file);
-    if (!ALLOWED_SIGNATURE_TYPES.has(file.mimetype.toLowerCase())) {
-      throw new BadRequestException('Signature must be PNG');
-    }
     if (file.size > MAX_SIGNATURE_BYTES) {
       throw new BadRequestException('Signature exceeds 1 MB limit');
+    }
+    if (
+      !ALLOWED_SIGNATURE_TYPES.has(file.mimetype.toLowerCase()) ||
+      sniffImageFormat(file.buffer) !== 'png'
+    ) {
+      throw new BadRequestException('Signature must be PNG');
     }
     return this.upload({
       bucket: 'signatures',
@@ -163,20 +169,9 @@ export class UploadService {
       }
     }
 
-    if (this.mode !== 'supabase') {
-      return undefined;
-    }
-    const client = this.supabase.adminClient;
-    if (!client) {
-      return undefined;
-    }
-    const { data, error } = await client.storage
-      .from(bucket)
-      .createSignedUrl(objectPath, SIGNED_URL_TTL_SECONDS);
-    if (error || !data?.signedUrl) {
-      return undefined;
-    }
-    return data.signedUrl;
+    // No object storage configured (local/demo): callers treat a missing URL
+    // as "no image available" rather than an error.
+    return undefined;
   }
 
   buildObjectPath(args: {
@@ -208,36 +203,9 @@ export class UploadService {
       return this.uploadS3(input, objectPath);
     }
 
-    if (this.mode !== 'supabase') {
-      throw new NotImplementedException(
-        'Uploads require object storage — set S3_BUCKET (R2) or use Supabase mode',
-      );
-    }
-
-    const client = this.supabase.adminClient;
-    if (!client) {
-      throw new InternalServerErrorException(
-        'Supabase admin client not configured',
-      );
-    }
-
-    const { error: uploadError } = await client.storage
-      .from(input.bucket)
-      .upload(objectPath, input.buffer, {
-        contentType: input.contentType,
-        upsert: false,
-      });
-    if (uploadError) {
-      throw new InternalServerErrorException(
-        `Storage upload failed: ${uploadError.message}`,
-      );
-    }
-
-    const signedUrl = await this.createSignedUrl(input.bucket, objectPath);
-    if (!signedUrl) {
-      throw new InternalServerErrorException('Signed URL generation failed');
-    }
-    return { bucket: input.bucket, objectPath, signedUrl };
+    throw new NotImplementedException(
+      'Uploads require object storage — set S3_BUCKET (R2 or any S3-compatible bucket)',
+    );
   }
 
   private async uploadS3(

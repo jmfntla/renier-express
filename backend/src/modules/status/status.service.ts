@@ -15,8 +15,14 @@ import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repo
 import { OrderStatus, Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { AiService } from '../ai/ai.service';
+import { SettingsService } from '../settings/settings.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
 
+/**
+ * Fallback only. The live value comes from `SettingsService`, which reads the
+ * `max_failed_attempts` config key — that key existed but had no readers, so
+ * changing it in the admin settings did nothing.
+ */
 export const MAX_FAILED_ATTEMPTS = 3;
 
 @Injectable()
@@ -31,6 +37,7 @@ export class StatusService {
     private readonly pickupProofs: ProofOfPickupRepository,
     private readonly notificationService: NotificationService,
     private readonly ai: AiService,
+    private readonly settingsService: SettingsService,
   ) {}
 
   private getStatusMessage(status: OrderStatus, referenceCode: string) {
@@ -218,20 +225,21 @@ export class StatusService {
     // Auto-chain: picked_up automatically advances to in_transit
     if (updatedOrder.currentStatus === 'picked_up') {
       return this.applyUpdate(updatedOrder, actor, {
-        toStatus: 'in_transit' as OrderStatus,
+        toStatus: 'in_transit',
         remarks: 'Auto-advanced from picked up',
       });
     }
 
     // Auto-chain: after 3 failed delivery attempts the parcel is returned
     // to the sender (client operational protocol).
+    const maxFailedAttempts = this.settingsService.getMaxFailedAttempts();
     if (
       updatedOrder.currentStatus === 'failed_attempt' &&
-      updatedOrder.failedAttemptCount >= MAX_FAILED_ATTEMPTS
+      updatedOrder.failedAttemptCount >= maxFailedAttempts
     ) {
       return this.applyUpdate(updatedOrder, actor, {
-        toStatus: 'returned_to_sender' as OrderStatus,
-        remarks: `Automatically returned to sender after ${MAX_FAILED_ATTEMPTS} failed delivery attempts`,
+        toStatus: 'returned_to_sender',
+        remarks: `Automatically returned to sender after ${maxFailedAttempts} failed delivery attempts`,
       });
     }
 
@@ -254,7 +262,8 @@ export class StatusService {
     }
 
     const pickedUpStops = (await this.stops.list()).filter(
-      (stop) => stop.batchId === batch.id && stop.type === 'pickup' && stop.isCompleted,
+      (stop) =>
+        stop.batchId === batch.id && stop.type === 'pickup' && stop.isCompleted,
     );
     const orderIds = [...new Set(pickedUpStops.map((stop) => stop.orderId))];
     const updatedOrders: import('../../store/types').Order[] = [];
