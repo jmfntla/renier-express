@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
-import { Profile, RegistrationStatus } from '../store/types';
+import { Profile, RegistrationStatus, UserRole } from '../store/types';
 import {
   CreateProfileInput,
   ProfileRepository,
@@ -23,6 +23,16 @@ export class InMemoryProfileRepository extends ProfileRepository {
       this.store
         .listProfiles()
         .filter((profile) => profile.registrationStatus === status),
+    );
+  }
+
+  bumpTokenVersion(id: string): Promise<number> {
+    return Promise.resolve(this.store.bumpProfileTokenVersion(id));
+  }
+
+  listByRole(role: UserRole): Promise<Profile[]> {
+    return Promise.resolve(
+      this.store.listProfiles().filter((profile) => profile.role === role),
     );
   }
 

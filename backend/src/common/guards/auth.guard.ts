@@ -2,7 +2,6 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
-  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -11,7 +10,6 @@ const SESSION_EXPIRED_MESSAGE =
 import { ConfigService } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { ProfileRepository } from '../../repositories/profile.repository';
-import { SupabaseService } from '../../supabase/supabase.service';
 import { verifyAuthToken } from '../auth/jwt';
 import {
   PersistenceMode,
@@ -25,7 +23,6 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly store: AppStore,
     private readonly profiles: ProfileRepository,
-    private readonly supabase: SupabaseService,
     configService: ConfigService,
   ) {
     this.mode = resolvePersistenceMode(configService);
@@ -43,26 +40,6 @@ export class AuthGuard implements CanActivate {
     }
     const token = authorization.replace('Bearer ', '').trim();
 
-    if (this.mode === 'supabase') {
-      const client = this.supabase.authClient;
-      if (!client) {
-        throw new InternalServerErrorException(
-          'Supabase auth client not configured',
-        );
-      }
-      const { data, error } = await client.auth.getUser(token);
-      if (error || !data.user) {
-        throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
-      }
-      const profile = await this.profiles.getByAuthId(data.user.id);
-      if (!profile) {
-        throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
-      }
-      request.user = profile;
-      request.session = { token, profileId: profile.id };
-      return true;
-    }
-
     if (this.mode === 'postgres') {
       const payload = verifyAuthToken(token);
       if (!payload) {
@@ -73,6 +50,10 @@ export class AuthGuard implements CanActivate {
         throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
       }
       if (!profile.isActive) {
+        throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
+      }
+      // Reject tokens issued before the last revocation event for this user.
+      if (payload.tokenVersion !== (profile.tokenVersion ?? 0)) {
         throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
       }
       request.user = profile;

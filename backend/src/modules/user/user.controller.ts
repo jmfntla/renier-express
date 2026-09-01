@@ -4,6 +4,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserService } from './user.service';
+import { AuthService } from '../auth/auth.service';
+import { ResetMemberPasswordDto } from './dto/reset-member-password.dto';
 import { VerifyUserDto } from './dto/verify-user.dto';
 
 @ApiTags('Admin — Members')
@@ -11,7 +13,10 @@ import { VerifyUserDto } from './dto/verify-user.dto';
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('admin')
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(
+    private readonly userService: UserService,
+    private readonly authService: AuthService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List all members' })
@@ -26,10 +31,22 @@ export class UserController {
   }
 
   @Get(':id/dcph-photo-url')
-  @ApiOperation({ summary: 'Get a short-lived signed URL for a member DCPH ID photo' })
+  @ApiOperation({
+    summary: 'Get a short-lived signed URL for a member DCPH ID photo',
+  })
   @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   dcphPhotoUrl(@Param('id') id: string) {
     return this.userService.getDcphPhotoUrl(id);
+  }
+
+  @Post(':id/reset-password')
+  @ApiOperation({
+    summary:
+      'Set a new password for a member (fulfils a forgot-password request)',
+  })
+  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
+  resetPassword(@Param('id') id: string, @Body() dto: ResetMemberPasswordDto) {
+    return this.authService.adminResetPassword(id, dto.newPassword);
   }
 
   @Post(':id/verify')

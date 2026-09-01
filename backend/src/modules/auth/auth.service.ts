@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -14,7 +15,6 @@ import { AppStore } from '../../store/app.store';
 import { InviteLink, Profile } from '../../store/types';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { InviteLinkRepository } from '../../repositories/invite-link.repository';
-import { SupabaseService } from '../../supabase/supabase.service';
 import { NotificationService } from '../notification/notification.service';
 import {
   PersistenceMode,
@@ -54,6 +54,14 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly mode: PersistenceMode;
   private static readonly inviteCodeLength = 10;
+  /**
+   * Identical for known and unknown emails so the endpoint cannot be used to
+   * enumerate accounts.
+   */
+  private static readonly passwordResetAcknowledgement =
+    'If an account exists for that email, our team has been notified and will ' +
+    'contact you to reset your password.';
+
   private static readonly inviteCodeTtlMinutes = 20;
   private static readonly inviteAlphabet =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -62,7 +70,6 @@ export class AuthService {
     private readonly store: AppStore,
     private readonly profiles: ProfileRepository,
     private readonly invites: InviteLinkRepository,
-    private readonly supabase: SupabaseService,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
   ) {
@@ -105,16 +112,13 @@ export class AuthService {
       throw new BadRequestException('Email is already registered');
     }
 
-    const authId =
-      this.mode === 'supabase'
-        ? await this.createSupabaseAuthUser(dto.email, dto.password)
-        : randomUUID();
+    const authId = randomUUID();
     const passwordHash =
-      this.mode === 'postgres' ? await bcrypt.hash(dto.password, 10) : undefined;
+      this.mode === 'postgres'
+        ? await bcrypt.hash(dto.password, 10)
+        : undefined;
 
-    let profile: Profile;
-    try {
-      profile = await this.profiles.create({
+    const profile = await this.profiles.create({
         authId,
         role: 'member',
         fullName: dto.fullName,
@@ -125,12 +129,8 @@ export class AuthService {
         registrationStatus: options.registrationStatus,
         dcphIdPhotoPath: dto.dcphIdPhotoPath ?? dto.dcphIdPhotoUrl,
         inviteLinkId: options.inviteLinkId,
-        isActive: true,
-      });
-    } catch (error) {
-      await this.cleanupSupabaseAuthUser(authId);
-      throw error;
-    }
+      isActive: true,
+    });
 
     const session = await this.createRegistrationSession(profile, dto);
     return { profile, session };
@@ -157,9 +157,6 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<LoginResult> {
-    if (this.mode === 'supabase') {
-      return this.loginSupabase(dto);
-    }
     if (this.mode === 'postgres') {
       return this.loginPostgres(dto);
     }
@@ -178,7 +175,10 @@ export class AuthService {
     if (!found.profile.isActive) {
       throw new ForbiddenException('Your account is suspended.');
     }
-    const { token, expiresAt } = signAuthToken(found.profile.id);
+    const { token, expiresAt } = signAuthToken(
+      found.profile.id,
+      found.profile.tokenVersion ?? 0,
+    );
     return {
       accessToken: token,
       refreshToken: null,
@@ -266,71 +266,15 @@ export class AuthService {
     });
   }
 
-  private async loginSupabase(dto: LoginDto): Promise<LoginResult> {
-    const client = this.supabase.authClient;
-    if (!client) {
-      throw new InternalServerErrorException(
-        'Supabase auth client not configured',
-      );
-    }
-    const { data, error } = await client.auth.signInWithPassword({
-      email: dto.email,
-      password: dto.password,
-    });
-    if (error || !data.session || !data.user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-    const profile = await this.profiles.getByAuthId(data.user.id);
-    if (!profile) {
-      throw new UnauthorizedException(
-        'Profile not found for authenticated user',
-      );
-    }
-    if (!profile.isActive) {
-      throw new ForbiddenException('Your account is suspended.');
-    }
-    return {
-      accessToken: data.session.access_token,
-      refreshToken: data.session.refresh_token,
-      expiresAt: data.session.expires_at ?? null,
-      tokenType: 'Bearer',
-      profile,
-    };
-  }
-
   private async createRegistrationSession(
     profile: Profile,
     dto: Pick<RegisterDto, 'email' | 'password'>,
   ): Promise<LoginResult> {
-    if (this.mode === 'supabase') {
-      const client = this.supabase.authClient;
-      if (!client) {
-        throw new InternalServerErrorException(
-          'Supabase auth client not configured',
-        );
-      }
-      const { data, error } = await client.auth.signInWithPassword({
-        email: dto.email,
-        password: dto.password,
-      });
-      if (error || !data.session) {
-        throw new InternalServerErrorException(
-          `Could not sign in newly registered user: ${
-            error?.message ?? 'unknown error'
-          }`,
-        );
-      }
-      return {
-        accessToken: data.session.access_token,
-        refreshToken: data.session.refresh_token,
-        expiresAt: data.session.expires_at ?? null,
-        tokenType: 'Bearer',
-        profile,
-      };
-    }
-
     if (this.mode === 'postgres') {
-      const { token, expiresAt } = signAuthToken(profile.id);
+      const { token, expiresAt } = signAuthToken(
+        profile.id,
+        profile.tokenVersion ?? 0,
+      );
       return {
         accessToken: token,
         refreshToken: null,
@@ -350,74 +294,122 @@ export class AuthService {
     };
   }
 
-  async forgotPassword(email: string): Promise<void> {
+  /**
+   * Password reset.
+   *
+   * There is no mail or SMS transport in this deployment, and the client is a
+   * mobile app with no web page for a reset link to land on, so postgres mode
+   * routes the request to the operations team: every admin gets a persistent
+   * in-app alert and fulfils it with
+   * `POST /admin/members/:id/reset-password`.
+   *
+   * The response message is identical whether or not the account exists, so
+   * this endpoint cannot be used to enumerate registered emails.
+   */
+  /**
+   * Invalidates every token already issued for this profile. The client also
+   * drops its local copy, but this is what stops a token that has already been
+   * copied off the device.
+   */
+  async logoutEverywhere(user: Profile): Promise<{ message: string }> {
+    await this.profiles.bumpTokenVersion(user.id);
+    return { message: 'Signed out on all devices.' };
+  }
+
+  async forgotPassword(email: string): Promise<{ message: string }> {
     const profile = await this.profiles.getByEmail(email);
     if (!profile) {
-      return;
+      return { message: AuthService.passwordResetAcknowledgement };
     }
 
-    if (this.mode === 'supabase') {
-      const client = this.supabase.authClient;
-      if (client) {
-        await client.auth.resetPasswordForEmail(email);
+    await this.notifyAdminsOfPasswordResetRequest(profile);
+    return { message: AuthService.passwordResetAcknowledgement };
+  }
+
+  private async notifyAdminsOfPasswordResetRequest(
+    profile: Profile,
+  ): Promise<void> {
+    try {
+      const admins = await this.profiles.listByRole('admin');
+      if (admins.length === 0) {
+        this.logger.warn(
+          `Password reset requested by ${profile.id} but no admin exists to action it.`,
+        );
+        return;
       }
+
+      for (const admin of admins) {
+        this.notificationService.notify(
+          admin.id,
+          'Password reset requested',
+          `${profile.fullName} (${profile.email}) asked to reset their password. ` +
+            'Verify their identity, then set a new password from the member profile.',
+          { profileId: profile.id, action: 'password_reset_request' },
+          true,
+          'account',
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `Could not raise a password reset request for ${profile.id}: ${String(error)}`,
+      );
     }
   }
 
-  private async createSupabaseAuthUser(
-    email: string,
-    password: string,
-  ): Promise<string> {
-    const client = this.supabase.adminClient;
-    if (!client) {
-      throw new InternalServerErrorException(
-        'Supabase admin client not configured',
-      );
-    }
-    const { data, error } = await client.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-    });
-    if (error || !data.user) {
+  /**
+   * Admin-fulfilled password reset. Postgres-only: it writes the bcrypt hash
+   * directly, which no other auth path owns.
+   */
+  async adminResetPassword(
+    profileId: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    if (this.mode !== 'postgres') {
       throw new BadRequestException(
-        `Could not create auth user: ${error?.message ?? 'unknown error'}`,
+        'Admin password reset requires PERSISTENCE_MODE=postgres.',
       );
     }
-    return data.user.id;
-  }
 
-  private async cleanupSupabaseAuthUser(authId: string): Promise<void> {
-    if (this.mode !== 'supabase') {
-      return;
+    const profile = await this.profiles.getById(profileId);
+    if (!profile) {
+      throw new NotFoundException('Member not found');
     }
 
-    const client = this.supabase.adminClient;
-    if (!client) {
-      return;
-    }
+    await this.profiles.setPasswordHash(
+      profile.id,
+      await bcrypt.hash(newPassword, 10),
+    );
+    // Anyone holding a token for this account loses it immediately — the
+    // point of a reset is that the previous holder can no longer get in.
+    await this.profiles.bumpTokenVersion(profile.id);
 
-    const { error } = await client.auth.admin.deleteUser(authId);
-    if (error) {
-      this.logger.warn(
-        `Failed to roll back auth user ${authId}: ${error.message}`,
-      );
-    }
+    this.notificationService.notify(
+      profile.id,
+      'Password reset',
+      'An administrator set a new password for your account. Sign in with the ' +
+        'password they gave you, then change it from Account settings.',
+      { profileId: profile.id },
+      true,
+      'account',
+    );
+
+    return { message: 'Password reset. Give the new password to the member.' };
   }
 
   private async notifyAdminOfPendingRegistration(
     profile: Profile,
   ): Promise<void> {
     try {
-      const admins = await this.profiles.list();
-      const admin = admins.find((item) => item.role === 'admin');
-      if (admin) {
+      // Every admin, not just the first row returned: a pending registration
+      // going only to an admin who is on leave means it sits unapproved.
+      for (const admin of await this.profiles.listByRole('admin')) {
         this.notificationService.notify(
           admin.id,
           'New registration pending',
           `Pending member approval: ${profile.fullName}`,
           { profileId: profile.id },
           true,
+          'account',
         );
       }
     } catch (error) {
@@ -469,20 +461,12 @@ export class AuthService {
   private randomInviteCode(): string {
     while (true) {
       let code = '';
-      for (
-        let index = 0;
-        index < AuthService.inviteCodeLength;
-        index += 1
-      ) {
+      for (let index = 0; index < AuthService.inviteCodeLength; index += 1) {
         const charIndex = randomInt(AuthService.inviteAlphabet.length);
         code += AuthService.inviteAlphabet[charIndex];
       }
 
-      if (
-        /[A-Z]/.test(code) &&
-        /[a-z]/.test(code) &&
-        /\d/.test(code)
-      ) {
+      if (/[A-Z]/.test(code) && /[a-z]/.test(code) && /\d/.test(code)) {
         return code;
       }
     }

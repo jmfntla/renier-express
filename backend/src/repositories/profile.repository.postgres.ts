@@ -25,6 +25,7 @@ interface ProfileRow {
   rejection_reason: string | null;
   invite_link_id: string | null;
   is_active: boolean;
+  token_version: number;
   created_at: string;
   updated_at: string;
 }
@@ -45,6 +46,7 @@ function rowToProfile(row: ProfileRow): Profile {
     rejectionReason: row.rejection_reason ?? undefined,
     inviteLinkId: row.invite_link_id ?? undefined,
     isActive: row.is_active,
+    tokenVersion: row.token_version ?? 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -64,7 +66,8 @@ function patchToRow(patch: UpdateProfileInput): Record<string, unknown> {
   if (patch.dcphIdPhotoPath !== undefined) {
     out.dcph_id_photo_path = patch.dcphIdPhotoPath ?? null;
   }
-  if (patch.avatarPath !== undefined) out.avatar_path = patch.avatarPath ?? null;
+  if (patch.avatarPath !== undefined)
+    out.avatar_path = patch.avatarPath ?? null;
   if (patch.rejectionReason !== undefined) {
     out.rejection_reason = patch.rejectionReason ?? null;
   }
@@ -95,6 +98,14 @@ export class PostgresProfileRepository extends ProfileRepository {
     const { rows } = await this.pg.query<ProfileRow>(
       'SELECT * FROM profiles WHERE registration_status = $1 ORDER BY created_at DESC',
       [status],
+    );
+    return rows.map(rowToProfile);
+  }
+
+  async listByRole(role: UserRole): Promise<Profile[]> {
+    const { rows } = await this.pg.query<ProfileRow>(
+      'SELECT * FROM profiles WHERE role = $1 ORDER BY created_at ASC',
+      [role],
     );
     return rows.map(rowToProfile);
   }
@@ -133,7 +144,19 @@ export class PostgresProfileRepository extends ProfileRepository {
     if (!rows[0]) {
       return undefined;
     }
-    return { profile: rowToProfile(rows[0]), passwordHash: rows[0].password_hash };
+    return {
+      profile: rowToProfile(rows[0]),
+      passwordHash: rows[0].password_hash,
+    };
+  }
+
+  async bumpTokenVersion(id: string): Promise<number> {
+    const { rows } = await this.pg.query<{ token_version: number }>(
+      `UPDATE profiles SET token_version = token_version + 1, updated_at = now()
+       WHERE id = $1 RETURNING token_version`,
+      [id],
+    );
+    return rows[0]?.token_version ?? 0;
   }
 
   async setPasswordHash(id: string, passwordHash: string): Promise<void> {

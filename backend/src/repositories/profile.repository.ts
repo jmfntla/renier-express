@@ -1,8 +1,8 @@
-import { Profile, RegistrationStatus } from '../store/types';
+import { Profile, RegistrationStatus, UserRole } from '../store/types';
 
 export type CreateProfileInput = Omit<
   Profile,
-  'id' | 'authId' | 'createdAt' | 'updatedAt' | 'password'
+  'id' | 'authId' | 'createdAt' | 'updatedAt' | 'password' | 'tokenVersion'
 > & {
   authId: string;
   password?: string;
@@ -25,6 +25,12 @@ export abstract class ProfileRepository {
   abstract listByRegistrationStatus(
     status: RegistrationStatus,
   ): Promise<Profile[]>;
+
+  /**
+   * Every profile with a role. Exists so admin fan-out does not load the whole
+   * profiles table to pick one row out of it.
+   */
+  abstract listByRole(role: UserRole): Promise<Profile[]>;
   abstract getById(id: string): Promise<Profile | undefined>;
   abstract getByAuthId(authId: string): Promise<Profile | undefined>;
   abstract getByEmail(email: string): Promise<Profile | undefined>;
@@ -33,8 +39,8 @@ export abstract class ProfileRepository {
 
   /**
    * Self-hosted auth (postgres mode) only — returns the profile plus its
-   * stored bcrypt hash for login verification. Other modes return undefined
-   * (they authenticate via their own path: memory plaintext, supabase GoTrue).
+   * stored bcrypt hash for login verification. Memory mode returns undefined
+   * (it compares plaintext instead).
    */
   getByEmailWithHash(_email: string): Promise<ProfileWithHash | undefined> {
     return Promise.resolve(undefined);
@@ -44,4 +50,10 @@ export abstract class ProfileRepository {
   setPasswordHash(_id: string, _passwordHash: string): Promise<void> {
     return Promise.resolve();
   }
+
+  /**
+   * Invalidates every token already issued for this profile by advancing its
+   * version. Returns the new version.
+   */
+  abstract bumpTokenVersion(id: string): Promise<number>;
 }
