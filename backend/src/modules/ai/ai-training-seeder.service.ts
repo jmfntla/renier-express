@@ -80,7 +80,7 @@ export class AiTrainingSeederService implements OnApplicationBootstrap {
         this.logger.warn(
           'AI dataset seeding skipped: the ai_training_data.order_id column ' +
             'still rejects analytical rows. Apply ' +
-            'backend/supabase/patches/2026-07-29-ai-training-analytical-order-id.sql ' +
+            'the ai_training_data migration ' +
             'to your database, then restart to seed the dataset.',
         );
       } else {

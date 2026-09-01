@@ -8,11 +8,11 @@ import 'package:intl/intl.dart';
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
-import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/live_refresh.dart';
 import '../../widgets/offline_banner.dart';
 
 class RiderHomeScreen extends ConsumerStatefulWidget {
@@ -22,12 +22,12 @@ class RiderHomeScreen extends ConsumerStatefulWidget {
   ConsumerState<RiderHomeScreen> createState() => _RiderHomeScreenState();
 }
 
-class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
+class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
+    with LiveRefreshMixin {
   late Future<List<RouteStop>> _routeStopsFuture;
   late Future<RiderEarningsSummary> _earningsFuture;
   late Future<List<NotificationItem>> _notificationsFuture;
   Timer? _countdownTimer;
-  Timer? _refreshTimer;
   bool _isHandlingInsertion = false;
 
   @override
@@ -42,16 +42,15 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
         setState(() {});
       }
     });
-    _refreshTimer = Timer.periodic(
-      const Duration(minutes: 2),
-      (_) => _refresh(),
-    );
+    startLiveRefresh();
   }
+
+  @override
+  Future<void> onLiveRefresh() => _silentRefresh();
 
   @override
   void dispose() {
     _countdownTimer?.cancel();
-    _refreshTimer?.cancel();
     super.dispose();
   }
 
@@ -127,6 +126,30 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
       _notificationsFuture = notificationsFuture;
     });
     await Future.wait([routeFuture, earningsFuture, notificationsFuture]);
+  }
+
+  /// Background refresh: swaps in already-resolved data so the dashboard does
+  /// not flash back through its loading state on every poll.
+  Future<void> _silentRefresh() async {
+    final results = await Future.wait([
+      _loadRouteStops(forceRefresh: true),
+      _loadEarnings(forceRefresh: true),
+      _loadNotifications(forceRefresh: true),
+    ]);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _routeStopsFuture = Future<List<RouteStop>>.value(
+        results[0] as List<RouteStop>,
+      );
+      _earningsFuture = Future<RiderEarningsSummary>.value(
+        results[1] as RiderEarningsSummary,
+      );
+      _notificationsFuture = Future<List<NotificationItem>>.value(
+        results[2] as List<NotificationItem>,
+      );
+    });
   }
 
   Future<void> _preloadRiderPages() async {
@@ -293,31 +316,8 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> {
     }
   }
 
-  void _deferredRefresh() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_refresh());
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(
-      batchesChangesProvider,
-      (previous, next) => _deferredRefresh(),
-    );
-    ref.listen<AsyncValue<void>>(
-      ordersChangesProvider,
-      (previous, next) => _deferredRefresh(),
-    );
-    ref.listen<AsyncValue<void>>(
-      notificationsChangesProvider,
-      (previous, next) => _deferredRefresh(),
-    );
-    ref.listen<AsyncValue<void>>(
-      stopsChangesProvider,
-      (previous, next) => _deferredRefresh(),
-    );
-
     final user = ref.watch(sessionProvider);
     final now = philippineNow();
 

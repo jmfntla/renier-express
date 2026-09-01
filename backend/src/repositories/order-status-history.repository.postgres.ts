@@ -52,6 +52,14 @@ export class PostgresOrderStatusHistoryRepository extends OrderStatusHistoryRepo
     return rows.map(rowToHistory);
   }
 
+  async listRecent(limit: number): Promise<OrderStatusHistory[]> {
+    const { rows } = await this.pg.query<OrderStatusHistoryRow>(
+      'SELECT * FROM order_status_history ORDER BY created_at DESC LIMIT $1',
+      [limit],
+    );
+    return rows.map(rowToHistory);
+  }
+
   async create(
     input: CreateOrderStatusHistoryInput,
   ): Promise<OrderStatusHistory> {

@@ -1,0 +1,18 @@
+import { Injectable } from '@nestjs/common';
+import { NotificationPreferencesRepository } from './notification-preferences.repository';
+import { NotificationPreferences } from '../store/types';
+
+/**
+ * Memory mode keeps preferences in AppStore's map, so there is nothing
+ * external to hydrate from or persist to.
+ */
+@Injectable()
+export class InMemoryNotificationPreferencesRepository extends NotificationPreferencesRepository {
+  getAll(): Promise<Record<string, NotificationPreferences>> {
+    return Promise.resolve({});
+  }
+
+  set(): Promise<void> {
+    return Promise.resolve();
+  }
+}

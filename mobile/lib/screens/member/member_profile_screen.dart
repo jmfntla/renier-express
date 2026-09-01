@@ -36,7 +36,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
     }
     return ref
         .read(backendRepositoryProvider)
-        .memberBookings(token, forceRefresh: forceRefresh);
+        .memberBookings(token, forceRefresh: forceRefresh)
+        .then((page) => page.items);
   }
 
   Future<void> _refresh() async {

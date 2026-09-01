@@ -6,7 +6,13 @@ import {
 } from '../common/utils/philippine-time';
 import { PgService } from '../postgres/pg.service';
 import { buildSet } from '../postgres/pg-helpers';
-import { HubId, Order, OrderStatus, PaymentStatus, TimeWindow } from '../store/types';
+import {
+  HubId,
+  Order,
+  OrderStatus,
+  PaymentStatus,
+  TimeWindow,
+} from '../store/types';
 import {
   CreateOrderInput,
   OrderRepository,
@@ -95,19 +101,25 @@ function toDateKey(value: string | Date): string {
 
 function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  if (patch.referenceCode !== undefined) out.reference_code = patch.referenceCode;
+  if (patch.referenceCode !== undefined)
+    out.reference_code = patch.referenceCode;
   if (patch.senderId !== undefined) out.sender_id = patch.senderId;
-  if (patch.recipientId !== undefined) out.recipient_id = patch.recipientId ?? null;
-  if (patch.recipientName !== undefined) out.recipient_name = patch.recipientName;
+  if (patch.recipientId !== undefined)
+    out.recipient_id = patch.recipientId ?? null;
+  if (patch.recipientName !== undefined)
+    out.recipient_name = patch.recipientName;
   if (patch.recipientContact !== undefined) {
     out.recipient_contact = patch.recipientContact;
   }
-  if (patch.pickupAddress !== undefined) out.pickup_address = patch.pickupAddress;
-  if (patch.pickupLatitude !== undefined) out.pickup_latitude = patch.pickupLatitude;
+  if (patch.pickupAddress !== undefined)
+    out.pickup_address = patch.pickupAddress;
+  if (patch.pickupLatitude !== undefined)
+    out.pickup_latitude = patch.pickupLatitude;
   if (patch.pickupLongitude !== undefined) {
     out.pickup_longitude = patch.pickupLongitude;
   }
-  if (patch.dropoffAddress !== undefined) out.dropoff_address = patch.dropoffAddress;
+  if (patch.dropoffAddress !== undefined)
+    out.dropoff_address = patch.dropoffAddress;
   if (patch.dropoffLatitude !== undefined) {
     out.dropoff_latitude = patch.dropoffLatitude;
   }
@@ -126,7 +138,8 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
   if (patch.itemDescription !== undefined) {
     out.item_description = patch.itemDescription;
   }
-  if (patch.itemPhotoPath !== undefined) out.item_photo_path = patch.itemPhotoPath ?? null;
+  if (patch.itemPhotoPath !== undefined)
+    out.item_photo_path = patch.itemPhotoPath ?? null;
   if (patch.paymentOnDelivery !== undefined) {
     out.payment_on_delivery = patch.paymentOnDelivery ?? null;
   }
@@ -138,11 +151,13 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
     out.total_collection_amount = patch.totalCollectionAmount ?? null;
   }
   if (patch.assignedHub !== undefined) out.assigned_hub = patch.assignedHub;
-  if (patch.currentStatus !== undefined) out.current_status = patch.currentStatus;
+  if (patch.currentStatus !== undefined)
+    out.current_status = patch.currentStatus;
   if (patch.failedAttemptCount !== undefined) {
     out.failed_attempt_count = patch.failedAttemptCount;
   }
-  if (patch.paymentStatus !== undefined) out.payment_status = patch.paymentStatus ?? null;
+  if (patch.paymentStatus !== undefined)
+    out.payment_status = patch.paymentStatus ?? null;
   if (patch.intradayExpiresAt !== undefined) {
     out.intraday_expires_at = patch.intradayExpiresAt;
   }
@@ -166,6 +181,48 @@ export class PostgresOrderRepository extends OrderRepository {
       'SELECT * FROM orders ORDER BY created_at DESC',
     );
     return rows.map(rowToOrder);
+  }
+
+  async listPage(query: {
+    limit: number;
+    offset: number;
+    search?: string;
+    senderId?: string;
+  }): Promise<{ items: Order[]; total: number }> {
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (query.senderId) {
+      params.push(query.senderId);
+      conditions.push(`sender_id = $${params.length}`);
+    }
+    const search = query.search?.trim();
+    if (search) {
+      params.push(`%${search}%`);
+      const placeholder = `$${params.length}`;
+      conditions.push(
+        `(reference_code ILIKE ${placeholder} OR recipient_name ILIKE ${placeholder} OR dropoff_address ILIKE ${placeholder})`,
+      );
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const [page, count] = await Promise.all([
+      this.pg.query<OrderRow>(
+        `SELECT * FROM orders ${where} ORDER BY created_at DESC LIMIT $${
+          params.length + 1
+        } OFFSET $${params.length + 2}`,
+        [...params, query.limit, query.offset],
+      ),
+      this.pg.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM orders ${where}`,
+        params,
+      ),
+    ]);
+
+    return {
+      items: page.rows.map(rowToOrder),
+      total: Number(count.rows[0]?.total ?? 0),
+    };
   }
 
   async listForSender(senderId: string): Promise<Order[]> {

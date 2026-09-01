@@ -8,4 +8,10 @@ export type UpsertDeviceTokenInput = Omit<
 export abstract class DeviceTokenRepository {
   abstract upsert(input: UpsertDeviceTokenInput): Promise<DeviceToken>;
   abstract listForProfile(profileId: string): Promise<DeviceToken[]>;
+
+  /**
+   * Retires a token FCM has told us is dead (app uninstalled, token rotated).
+   * Without this, unreachable tokens are retried on every push forever.
+   */
+  abstract deactivate(token: string): Promise<void>;
 }

@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
+import { SettingsService } from '../settings/settings.service';
 import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryBatchRepositoryProvider,
@@ -32,9 +33,12 @@ describe('PickupProofService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        SettingsService,
         {
           provide: AiService,
-          useValue: { computeAndStoreEta: jest.fn().mockResolvedValue(undefined) },
+          useValue: {
+            computeAndStoreEta: jest.fn().mockResolvedValue(undefined),
+          },
         },
         StatusService,
         PickupProofService,

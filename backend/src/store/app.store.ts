@@ -17,6 +17,7 @@ import {
   ProofOfDelivery,
   ProofOfPickup,
   Rating,
+  Remittance,
   RiderLocation,
   RiderProfile,
   Session,
@@ -80,6 +81,12 @@ export class AppStore {
   private ratings: Rating[] = [];
   private notifications: NotificationRecord[] = [];
   private notificationPreferences = new Map<string, NotificationPreferences>();
+  private referenceSequences = new Map<string, number>();
+  private remittances: Remittance[] = [];
+  private notificationPreferencesPersistence?: (
+    profileId: string,
+    preferences: NotificationPreferences,
+  ) => void;
   private aiTrainingData: AiTrainingData[] = [];
   private riderLocations: RiderLocation[] = [];
   private deviceTokens: DeviceToken[] = [];
@@ -90,7 +97,6 @@ export class AppStore {
     dbscan_eps_km: 2,
     dbscan_min_samples: 2,
     max_failed_attempts: 3,
-    intraday_max_delay_minutes: 30,
     daily_capacity_limit: 150,
     default_delivery_window_minutes: 60,
     delivery_fee_php: 100,
@@ -103,7 +109,7 @@ export class AppStore {
     ai_retrain_new_rows_threshold: 50,
   };
 
-  /** Optional write-through sink attached in Supabase mode (see bootstrap). */
+  /** Optional write-through sink attached in postgres mode (see bootstrap). */
   private configPersistence?: (key: string, value: unknown) => void;
 
   constructor() {
@@ -128,6 +134,7 @@ export class AppStore {
         password: 'admin123',
         registrationStatus: 'approved',
         isActive: true,
+        tokenVersion: 0,
         createdAt,
         updatedAt: createdAt,
       },
@@ -141,6 +148,7 @@ export class AppStore {
         password: 'rider123',
         registrationStatus: 'approved',
         isActive: true,
+        tokenVersion: 0,
         createdAt,
         updatedAt: createdAt,
       },
@@ -154,6 +162,7 @@ export class AppStore {
         password: 'rider123',
         registrationStatus: 'approved',
         isActive: true,
+        tokenVersion: 0,
         createdAt,
         updatedAt: createdAt,
       },
@@ -167,6 +176,7 @@ export class AppStore {
         password: 'rider123',
         registrationStatus: 'approved',
         isActive: true,
+        tokenVersion: 0,
         createdAt,
         updatedAt: createdAt,
       },
@@ -180,6 +190,7 @@ export class AppStore {
         password: 'rider123',
         registrationStatus: 'approved',
         isActive: true,
+        tokenVersion: 0,
         createdAt,
         updatedAt: createdAt,
       },
@@ -193,6 +204,7 @@ export class AppStore {
         password: 'rider123',
         registrationStatus: 'approved',
         isActive: true,
+        tokenVersion: 0,
         createdAt,
         updatedAt: createdAt,
       },
@@ -206,6 +218,7 @@ export class AppStore {
         password: 'rider123',
         registrationStatus: 'approved',
         isActive: true,
+        tokenVersion: 0,
         createdAt,
         updatedAt: createdAt,
       },
@@ -219,6 +232,7 @@ export class AppStore {
         password: 'member123',
         registrationStatus: 'approved',
         isActive: true,
+        tokenVersion: 0,
         createdAt,
         updatedAt: createdAt,
       },
@@ -689,7 +703,11 @@ export class AppStore {
   }
 
   createProfile(
-    input: Omit<Profile, 'id' | 'authId' | 'createdAt' | 'updatedAt'>,
+    input: Omit<
+      Profile,
+      'id' | 'authId' | 'createdAt' | 'updatedAt' | 'tokenVersion'
+    > &
+      Partial<Pick<Profile, 'tokenVersion'>>,
   ): Profile {
     const createdAt = nowIso();
     const profile: Profile = {
@@ -697,10 +715,21 @@ export class AppStore {
       authId: randomUUID(),
       createdAt,
       updatedAt: createdAt,
+      tokenVersion: 0,
       ...input,
     };
     this.profiles.push(profile);
     return profile;
+  }
+
+  bumpProfileTokenVersion(id: string): number {
+    const profile = this.profiles.find((item) => item.id === id);
+    if (!profile) {
+      return 0;
+    }
+    profile.tokenVersion = (profile.tokenVersion ?? 0) + 1;
+    profile.updatedAt = nowIso();
+    return profile.tokenVersion;
   }
 
   saveProfile(profile: Profile): Profile {
@@ -759,7 +788,10 @@ export class AppStore {
     return this.riderProfiles.find((rider) => rider.id === id);
   }
 
-  updateRiderAvailability(id: string, isAvailable: boolean): RiderProfile | undefined {
+  updateRiderAvailability(
+    id: string,
+    isAvailable: boolean,
+  ): RiderProfile | undefined {
     const rider = this.riderProfiles.find((r) => r.id === id);
     if (!rider) return undefined;
     const now = nowIso();
@@ -994,7 +1026,34 @@ export class AppStore {
       }
     }
     this.notificationPreferences.set(profileId, next);
+    // Write-through to the persistence backend (no-op in memory mode) so the
+    // toggles survive a restart.
+    this.notificationPreferencesPersistence?.(profileId, next);
     return next;
+  }
+
+  hydrateNotificationPreferences(
+    entries: Record<string, NotificationPreferences>,
+  ): void {
+    for (const [profileId, preferences] of Object.entries(entries)) {
+      if (preferences) {
+        this.notificationPreferences.set(
+          profileId,
+          mergeNotificationPreferences(preferences),
+        );
+      }
+    }
+  }
+
+  /**
+   * Attach a write-through sink so every setNotificationPreferences also
+   * persists. Kept as a delegate (not a repository dependency) to avoid a
+   * circular module import, matching setConfigPersistenceDelegate.
+   */
+  setNotificationPreferencesPersistenceDelegate(
+    delegate: (profileId: string, preferences: NotificationPreferences) => void,
+  ): void {
+    this.notificationPreferencesPersistence = delegate;
   }
 
   markAllNotificationsRead(profileId: string): number {
@@ -1018,6 +1077,10 @@ export class AppStore {
 
   getProofOfDeliveryForOrder(orderId: string): ProofOfDelivery | undefined {
     return this.proofOfDelivery.find((pod) => pod.orderId === orderId);
+  }
+
+  listProofOfDelivery(): ProofOfDelivery[] {
+    return this.proofOfDelivery;
   }
 
   createProofOfPickup(
@@ -1087,6 +1150,17 @@ export class AppStore {
   countOrdersForDeliveryDate(date: string): number {
     return this.orders.filter((order) => order.preferredDeliveryDate === date)
       .length;
+  }
+
+  /**
+   * Allocates the next reference sequence for a day. Monotonic and never
+   * reused, matching the Postgres counter — memory mode is single-process so
+   * the map increment is already atomic.
+   */
+  nextReferenceSequence(dateKey: string): number {
+    const next = (this.referenceSequences.get(dateKey) ?? 0) + 1;
+    this.referenceSequences.set(dateKey, next);
+    return next;
   }
 
   generateReferenceCode(date: Date): string {
@@ -1182,8 +1256,31 @@ export class AppStore {
     return dt;
   }
 
+  createRemittance(input: Omit<Remittance, 'id' | 'createdAt'>): Remittance {
+    const record: Remittance = {
+      id: randomUUID(),
+      createdAt: nowIso(),
+      ...input,
+    };
+    this.remittances.push(record);
+    return record;
+  }
+
+  listRemittances(): Remittance[] {
+    return this.remittances;
+  }
+
+  listRemittancesForRider(riderId: string): Remittance[] {
+    return this.remittances.filter((item) => item.riderId === riderId);
+  }
+
   getDeviceTokensForProfile(profileId: string): DeviceToken[] {
     return this.deviceTokens.filter((dt) => dt.profileId === profileId);
+  }
+
+  /** Drops a token FCM reported as unreachable; memory mode has no is_active. */
+  deactivateDeviceToken(token: string): void {
+    this.deviceTokens = this.deviceTokens.filter((dt) => dt.token !== token);
   }
 
   setSystemConfig(key: string, value: unknown): void {

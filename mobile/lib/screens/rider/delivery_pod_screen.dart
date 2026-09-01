@@ -14,6 +14,7 @@ import '../../config/runtime_env.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../services/pod_outbox.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
@@ -38,6 +39,8 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   final _receivedByController = TextEditingController();
   final _remarksController = TextEditingController();
   final _amountCollectedController = TextEditingController();
+  final _shortfallReasonController = TextEditingController();
+  Uint8List? _pendingSignatureBytes;
   final _imagePicker = ImagePicker();
   late final HandSignatureControl _signatureControl;
   late Future<BookingDetail> _detailFuture;
@@ -79,6 +82,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     _remarksController.removeListener(_syncFormState);
     _remarksController.dispose();
     _amountCollectedController.dispose();
+    _shortfallReasonController.dispose();
     _receivedByController.dispose();
     super.dispose();
   }
@@ -330,6 +334,25 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
         throw Exception('Enter the amount collected before completing delivery.');
       }
 
+      final expected = detail.totalCollectionAmount ?? 0;
+      final shortfallReason = _shortfallReasonController.text.trim();
+      if (expected > 0 && _paymentStatus == 'paid' && amountCollected != null) {
+        if (amountCollected > expected) {
+          throw Exception(
+            'Amount collected is more than the ${_formatPhp(expected)} due on '
+            'this order. Check the figure and try again.',
+          );
+        }
+        // A short payment is allowed, but it has to be explained: the office
+        // reconciles this against the cash the rider hands in.
+        if (amountCollected < expected && shortfallReason.isEmpty) {
+          throw Exception(
+            'Only ${_formatPhp(amountCollected)} of ${_formatPhp(expected)} was '
+            'collected. Give a reason for the shortfall to continue.',
+          );
+        }
+      }
+
       Uint8List? signatureBytes;
       if (_useTestSignature) {
         signatureBytes = base64Decode(_testSignaturePngBase64);
@@ -355,6 +378,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
         throw Exception('Unable to export the signature image.');
       }
       final exportedSignatureBytes = signatureBytes;
+      _pendingSignatureBytes = exportedSignatureBytes;
 
       late final String photoPath;
       try {
@@ -403,6 +427,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               signaturePath: signaturePath,
               paymentStatus: _paymentStatus,
               amountCollected: amountCollected,
+              collectionShortfallReason: shortfallReason,
               remarks: _combinedRemarks,
               latitude: _position?.latitude,
               longitude: _position?.longitude,
@@ -419,6 +444,15 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       );
       context.pop(true);
     } catch (error) {
+      // Losing signal mid-delivery must not lose the delivery. Queue the whole
+      // capture — photo and signature bytes included — and let it send when
+      // the rider is back in coverage.
+      if (_isConnectivityFailure(error) && _photo != null) {
+        final queued = await _queueForLater(detail, error);
+        if (queued) {
+          return;
+        }
+      }
       if (mounted) {
         _showError(_describeError(error));
         setState(() => _lastSubmitStep = _describeError(error));
@@ -427,6 +461,71 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       if (mounted) {
         setState(() => _isSubmitting = false);
       }
+    }
+  }
+
+  bool _isConnectivityFailure(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains('socket') ||
+        text.contains('timeout') ||
+        text.contains('timed out') ||
+        text.contains('connection') ||
+        text.contains('network') ||
+        text.contains('failed host lookup');
+  }
+
+  /// Persists the capture so it survives the app being closed, then leaves the
+  /// screen as if the delivery is done — because from the rider's side it is.
+  Future<bool> _queueForLater(BookingDetail detail, Object error) async {
+    try {
+      final photoBytes = await _photo!.readAsBytes();
+      final signatureBytes = _pendingSignatureBytes;
+      if (signatureBytes == null || signatureBytes.isEmpty) {
+        return false;
+      }
+
+      await ref
+          .read(podOutboxProvider)
+          .enqueue(
+            PendingPod(
+              clientId:
+                  '${widget.stopId}-${DateTime.now().millisecondsSinceEpoch}',
+              orderId: detail.id,
+              stopId: widget.stopId,
+              photoBytes: photoBytes,
+              signatureBytes: signatureBytes,
+              paymentStatus: _paymentStatus,
+              capturedAt: DateTime.now().toIso8601String(),
+              amountCollected: _parseMoney(_amountCollectedController.text),
+              collectionShortfallReason:
+                  _shortfallReasonController.text.trim().isEmpty
+                  ? null
+                  : _shortfallReasonController.text.trim(),
+              remarks: _combinedRemarks,
+              latitude: _position?.latitude,
+              longitude: _position?.longitude,
+            ),
+          );
+
+      if (!mounted) {
+        return true;
+      }
+      _stopGpsTracking();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saved offline. ${detail.referenceCode} will be submitted '
+            'automatically once you have signal.',
+          ),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+      context.pop(true);
+      return true;
+    } catch (_) {
+      // If even saving fails, fall through to the normal error path so the
+      // rider is told rather than silently losing the capture.
+      return false;
     }
   }
 
@@ -954,11 +1053,38 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                     : 'Optional if no payment was collected.',
               ),
             ),
+            if (_hasCollectionShortfall(detail)) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _shortfallReasonController,
+                minLines: 2,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: 'Reason for short payment',
+                  hintText: 'e.g. Recipient short on cash, sender to settle',
+                  helperText:
+                      'Short of ${_formatPhp(_collectionShortfall(detail))}. '
+                      'This is reviewed against your cash remittance.',
+                ),
+              ),
+            ],
           ],
         ],
       ),
     );
   }
+
+  double _collectionShortfall(BookingDetail detail) {
+    final expected = detail.totalCollectionAmount ?? 0;
+    final collected = _parseMoney(_amountCollectedController.text);
+    if (expected <= 0 || collected == null) {
+      return 0;
+    }
+    return expected - collected;
+  }
+
+  bool _hasCollectionShortfall(BookingDetail detail) =>
+      _paymentStatus == 'paid' && _collectionShortfall(detail) > 0;
 
   double? _parseMoney(String? value) {
     final normalized = (value ?? '').replaceAll(',', '').trim();

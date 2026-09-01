@@ -18,6 +18,7 @@ interface ProofOfDeliveryRow {
   remarks: string | null;
   payment_status: PaymentStatus;
   amount_collected: number | null;
+  collection_shortfall_reason: string | null;
   captured_at: string;
   latitude: number | null;
   longitude: number | null;
@@ -36,6 +37,7 @@ function rowToPod(row: ProofOfDeliveryRow): ProofOfDelivery {
     remarks: row.remarks ?? undefined,
     paymentStatus: row.payment_status,
     amountCollected: row.amount_collected ?? undefined,
+    collectionShortfallReason: row.collection_shortfall_reason ?? undefined,
     capturedAt: row.captured_at,
     latitude: row.latitude ?? undefined,
     longitude: row.longitude ?? undefined,
@@ -57,12 +59,35 @@ export class PostgresProofOfDeliveryRepository extends ProofOfDeliveryRepository
     return rows[0] ? rowToPod(rows[0]) : undefined;
   }
 
+  async collectedTotalsByRider(): Promise<Record<string, number>> {
+    const { rows } = await this.pg.query<{ rider_id: string; total: number }>(
+      `SELECT rider_id, COALESCE(SUM(amount_collected), 0)::numeric AS total
+       FROM proof_of_delivery
+       WHERE payment_status = 'paid' AND amount_collected IS NOT NULL
+       GROUP BY rider_id`,
+    );
+    return Object.fromEntries(rows.map((row) => [row.rider_id, row.total]));
+  }
+
+  async listShortfalls(): Promise<ProofOfDelivery[]> {
+    const { rows } = await this.pg.query<ProofOfDeliveryRow>(
+      `SELECT pod.* FROM proof_of_delivery pod
+       JOIN orders o ON o.id = pod.order_id
+       WHERE pod.amount_collected IS NOT NULL
+         AND o.total_collection_amount IS NOT NULL
+         AND pod.amount_collected < o.total_collection_amount
+       ORDER BY pod.captured_at DESC`,
+    );
+    return rows.map(rowToPod);
+  }
+
   async create(input: CreateProofOfDeliveryInput): Promise<ProofOfDelivery> {
     const { rows } = await this.pg.query<ProofOfDeliveryRow>(
       `INSERT INTO proof_of_delivery
          (order_id, stop_id, rider_id, test_run_id, photo_path, signature_path,
-          remarks, payment_status, amount_collected, captured_at, latitude, longitude)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+          remarks, payment_status, amount_collected, collection_shortfall_reason,
+          captured_at, latitude, longitude)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
       [
         input.orderId,
         input.stopId,
@@ -73,6 +98,7 @@ export class PostgresProofOfDeliveryRepository extends ProofOfDeliveryRepository
         input.remarks ?? null,
         input.paymentStatus,
         input.amountCollected ?? null,
+        input.collectionShortfallReason ?? null,
         input.capturedAt,
         input.latitude ?? null,
         input.longitude ?? null,

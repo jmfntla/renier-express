@@ -98,12 +98,14 @@ class ApiClient {
     required Map<String, dynamic> fields,
     required MultipartFile Function() file,
     required String accessToken,
+    Map<String, String>? extraHeaders,
   }) {
     return _send(
       'POST',
       path,
       accessToken: accessToken,
       contentType: Headers.multipartFormDataContentType,
+      extraHeaders: extraHeaders,
       request: (url, options) {
         final formData = FormData.fromMap({...fields, 'file': file()});
         return _dio.post<dynamic>(url, data: formData, options: options);
@@ -149,6 +151,7 @@ class ApiClient {
     String? accessToken,
     String? contentType,
     Duration? receiveTimeout,
+    Map<String, String>? extraHeaders,
   }) async {
     DioException? lastConnectivityError;
 
@@ -162,6 +165,7 @@ class ApiClient {
             accessToken,
             contentType: contentType,
             receiveTimeout: receiveTimeout,
+            extraHeaders: extraHeaders,
           ),
         );
         stopwatch.stop();
@@ -196,8 +200,12 @@ class ApiClient {
     String? accessToken, {
     String? contentType,
     Duration? receiveTimeout,
+    Map<String, String>? extraHeaders,
   }) {
     final headers = <String, dynamic>{};
+    if (extraHeaders != null) {
+      headers.addAll(extraHeaders);
+    }
     if (accessToken != null && accessToken.isNotEmpty) {
       headers['Authorization'] = 'Bearer $accessToken';
     }

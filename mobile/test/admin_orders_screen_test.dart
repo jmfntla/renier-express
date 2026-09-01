@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
-import 'package:renier_express/providers/realtime_providers.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
 import 'package:renier_express/services/api_client.dart';
@@ -32,12 +29,21 @@ class _StubRepository extends BackendRepository {
   final List<({String? date, bool forceRefresh})> batchRequests = [];
 
   @override
-  Future<List<BookingSummary>> adminBookings(
+  Future<ResultPage<BookingSummary>> adminBookings(
     String accessToken, {
     bool forceRefresh = false,
+    int? limit,
+    int? offset,
+    String? search,
   }) async {
     adminBookingsForceRefresh.add(forceRefresh);
-    return stubOrders;
+    return ResultPage(
+      items: stubOrders,
+      total: stubOrders.length,
+      limit: limit ?? stubOrders.length,
+      offset: offset ?? 0,
+      hasMore: false,
+    );
   }
 
   @override
@@ -222,19 +228,12 @@ Widget _wrap(
   _StubRepository repo, {
   String initialLocation = '/admin/orders?tab=members',
 }) {
-  Stream<void> emptyStream(Ref<Object?> _) => const Stream<void>.empty();
-
   return ProviderScope(
     overrides: [
       backendRepositoryProvider.overrideWithValue(repo),
       sessionProvider.overrideWith(
         (ref) => _FakeSessionNotifier(_fakeAdmin(), repo, ref),
       ),
-      ordersChangesProvider.overrideWith(emptyStream),
-      orderStatusHistoryChangesProvider.overrideWith(emptyStream),
-      stopsChangesProvider.overrideWith(emptyStream),
-      batchesChangesProvider.overrideWith(emptyStream),
-      notificationsChangesProvider.overrideWith(emptyStream),
     ],
     child: MaterialApp.router(
       routerConfig: _router(initialLocation: initialLocation),

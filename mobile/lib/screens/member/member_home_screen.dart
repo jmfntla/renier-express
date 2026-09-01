@@ -7,11 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
-import '../../providers/realtime_providers.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/live_refresh.dart';
 
 class MemberHomeScreen extends ConsumerStatefulWidget {
   const MemberHomeScreen({super.key});
@@ -20,27 +20,21 @@ class MemberHomeScreen extends ConsumerStatefulWidget {
   ConsumerState<MemberHomeScreen> createState() => _MemberHomeScreenState();
 }
 
-class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
+class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
+    with LiveRefreshMixin {
   late Future<List<BookingSummary>> _bookingsFuture;
-  Timer? _refreshTimer;
-
   @override
   void initState() {
     super.initState();
     _bookingsFuture = _loadBookings();
     unawaited(_loadNotifications());
     unawaited(_preloadMemberPages());
-    _refreshTimer = Timer.periodic(
-      const Duration(minutes: 2),
-      (_) => _refresh(silent: true, forceRefresh: true),
-    );
+    startLiveRefresh();
   }
 
   @override
-  void dispose() {
-    _refreshTimer?.cancel();
-    super.dispose();
-  }
+  Future<void> onLiveRefresh() =>
+      _refresh(silent: true, forceRefresh: true);
 
   Future<List<BookingSummary>> _loadBookings({bool forceRefresh = false}) {
     final session = ref.read(sessionProvider);
@@ -51,7 +45,8 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
 
     return ref
         .read(backendRepositoryProvider)
-        .memberBookings(token, forceRefresh: forceRefresh);
+        .memberBookings(token, forceRefresh: forceRefresh)
+        .then((page) => page.items);
   }
 
   Future<List<NotificationItem>> _loadNotifications({
@@ -116,22 +111,6 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<void>>(ordersChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh(silent: true, forceRefresh: true));
-      }
-    });
-    ref.listen<AsyncValue<void>>(orderStatusHistoryChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh(silent: true, forceRefresh: true));
-      }
-    });
-    ref.listen<AsyncValue<void>>(notificationsChangesProvider, (_, next) {
-      if (mounted) {
-        unawaited(_refresh(silent: true, forceRefresh: true));
-      }
-    });
-
     final user = ref.watch(sessionProvider);
     final firstName = (user?.fullName ?? 'Juan').split(' ').first;
 

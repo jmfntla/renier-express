@@ -3,7 +3,7 @@ import { AppStore } from './app.store';
 import { SystemConfigRepository } from '../repositories/system-config.repository';
 
 /**
- * Makes the system_config store durable in Supabase mode:
+ * Makes the system_config store durable in postgres mode:
  *  - on boot, hydrates AppStore with the persisted config (DB overrides the
  *    seeded defaults), so trained-model state (enabled flags, metrics, the
  *    forecast) and business settings survive restarts;

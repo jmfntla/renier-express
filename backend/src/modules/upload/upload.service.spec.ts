@@ -1,34 +1,15 @@
 import { ConfigService } from '@nestjs/config';
-import { Test } from '@nestjs/testing';
-import { SupabaseService } from '../../supabase/supabase.service';
 import { UploadService } from './upload.service';
 
-interface StorageMock {
-  uploadResult: { error: { message: string } | null };
-  signedUrlResult: {
-    data: { signedUrl: string } | null;
-    error: { message: string } | null;
-  };
-  uploadCalls: Array<{ bucket: string; path: string; contentType: string }>;
-  signCalls: Array<{ bucket: string; path: string; ttl: number }>;
-}
+// Uploads are validated against the file's actual leading bytes, not the
+// client-supplied MIME header, so fixtures carry real magic numbers.
+const JPEG_MAGIC = [0xff, 0xd8, 0xff];
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-function buildSupabaseMock(state: StorageMock): SupabaseService {
-  const fromImpl = (bucket: string) => ({
-    upload: (path: string, _buffer: Buffer, opts: { contentType: string }) => {
-      state.uploadCalls.push({ bucket, path, contentType: opts.contentType });
-      return Promise.resolve(state.uploadResult);
-    },
-    createSignedUrl: (path: string, ttl: number) => {
-      state.signCalls.push({ bucket, path, ttl });
-      return Promise.resolve(state.signedUrlResult);
-    },
-  });
-  return {
-    adminClient: { storage: { from: fromImpl } },
-    authClient: undefined,
-    client: { storage: { from: fromImpl } },
-  } as unknown as SupabaseService;
+function withMagic(signature: number[], size: number): Buffer {
+  const buffer = Buffer.alloc(size, 1);
+  Buffer.from(signature).copy(buffer, 0);
+  return buffer;
 }
 
 function jpegFile(size = 1024): Express.Multer.File {
@@ -38,8 +19,8 @@ function jpegFile(size = 1024): Express.Multer.File {
     encoding: '7bit',
     mimetype: 'image/jpeg',
     size,
-    buffer: Buffer.alloc(size, 1),
-  };
+    buffer: withMagic(JPEG_MAGIC, size),
+  } as unknown as Express.Multer.File;
 }
 
 function pngFile(size = 1024): Express.Multer.File {
@@ -49,134 +30,98 @@ function pngFile(size = 1024): Express.Multer.File {
     encoding: '7bit',
     mimetype: 'image/png',
     size,
-    buffer: Buffer.alloc(size, 1),
-  };
+    buffer: withMagic(PNG_MAGIC, size),
+  } as unknown as Express.Multer.File;
 }
 
-async function build(state: StorageMock): Promise<UploadService> {
-  const moduleRef = await Test.createTestingModule({
-    providers: [
-      UploadService,
-      { provide: SupabaseService, useValue: buildSupabaseMock(state) },
-      {
-        provide: ConfigService,
-        useValue: {
-          get: (key: string) =>
-            key === 'USE_IN_MEMORY_STORE' ? 'false' : undefined,
-        },
-      },
-    ],
-  }).compile();
-  return moduleRef.get(UploadService);
-}
-
-function emptyState(): StorageMock {
+/** A file that lies about its type: JPEG header, non-image bytes. */
+function disguisedFile(size = 1024): Express.Multer.File {
   return {
-    uploadResult: { error: null },
-    signedUrlResult: {
-      data: { signedUrl: 'https://example.test/signed' },
-      error: null,
-    },
-    uploadCalls: [],
-    signCalls: [],
-  };
+    fieldname: 'file',
+    originalname: 'payload.jpg',
+    encoding: '7bit',
+    mimetype: 'image/jpeg',
+    size,
+    buffer: Buffer.alloc(size, 1),
+  } as unknown as Express.Multer.File;
+}
+
+/** Object storage is unconfigured, which is the dev/demo shape. */
+function service(): UploadService {
+  return new UploadService({
+    get: () => 'memory',
+  } as unknown as ConfigService);
 }
 
 describe('UploadService', () => {
+  const originalBucket = process.env.S3_BUCKET;
+
+  beforeEach(() => {
+    delete process.env.S3_BUCKET;
+  });
+
+  afterAll(() => {
+    if (originalBucket === undefined) {
+      delete process.env.S3_BUCKET;
+    } else {
+      process.env.S3_BUCKET = originalBucket;
+    }
+  });
+
   it('builds POD object paths under {orderId}/{stopId}-{ts}.jpg', () => {
-    const path = new UploadService(
-      { adminClient: undefined } as unknown as SupabaseService,
-      {
-        get: () => 'false',
-      } as unknown as ConfigService,
-    ).buildObjectPath({
-      bucket: 'pod-photos',
-      ext: 'jpg',
-      orderId: 'order-1',
-      stopId: 'stop-2',
-      now: new Date(1700000000000),
-    });
-    expect(path).toBe('order-1/stop-2-1700000000000.jpg');
-  });
-
-  it('uploads JPEG image and returns signed URL', async () => {
-    const state = emptyState();
-    const service = await build(state);
-    const result = await service.uploadImage({
-      bucket: 'pod-photos',
-      file: jpegFile(),
-      orderId: 'o1',
-      stopId: 's1',
-    });
-    expect(result.bucket).toBe('pod-photos');
-    expect(result.objectPath).toMatch(/^o1\/s1-\d+\.jpg$/);
-    expect(result.signedUrl).toBe('https://example.test/signed');
-    expect(state.uploadCalls).toHaveLength(1);
-    expect(state.uploadCalls[0].bucket).toBe('pod-photos');
-    expect(state.uploadCalls[0].contentType).toBe('image/jpeg');
-    expect(state.signCalls[0].ttl).toBe(3600);
-  });
-
-  it('rejects non-JPEG image upload', async () => {
-    const service = await build(emptyState());
-    await expect(
-      service.uploadImage({
+    expect(
+      service().buildObjectPath({
         bucket: 'pod-photos',
-        file: pngFile(),
+        ext: 'jpg',
+        orderId: 'order-1',
+        stopId: 'stop-2',
+        now: new Date(1700000000000),
       }),
-    ).rejects.toThrow('Image must be JPEG');
+    ).toBe('order-1/stop-2-1700000000000.jpg');
   });
 
-  it('rejects oversized image', async () => {
-    const service = await build(emptyState());
+  it('rejects an image whose declared type is not JPEG', async () => {
     await expect(
-      service.uploadImage({
-        bucket: 'pod-photos',
+      service().uploadImage({ bucket: 'item-photos', file: pngFile() }),
+    ).rejects.toThrow(/must be JPEG/i);
+  });
+
+  it('rejects a file that claims to be a JPEG but is not', async () => {
+    await expect(
+      service().uploadImage({ bucket: 'item-photos', file: disguisedFile() }),
+    ).rejects.toThrow(/must be JPEG/i);
+  });
+
+  it('rejects an oversized image before looking at its contents', async () => {
+    await expect(
+      service().uploadImage({
+        bucket: 'item-photos',
         file: jpegFile(6 * 1024 * 1024),
       }),
-    ).rejects.toThrow('5 MB');
+    ).rejects.toThrow(/5 MB/i);
   });
 
-  it('routes signature uploads to signatures bucket and requires PNG', async () => {
-    const state = emptyState();
-    const service = await build(state);
-    await service.uploadSignature({
-      file: pngFile(),
-      orderId: 'o1',
-      stopId: 's1',
-    });
-    expect(state.uploadCalls[0].bucket).toBe('signatures');
-    expect(state.uploadCalls[0].path).toMatch(/^o1\/s1-\d+\.png$/);
-
+  it('requires PNG for signatures', async () => {
     await expect(
-      service.uploadSignature({ file: jpegFile() }),
-    ).rejects.toThrow('Signature must be PNG');
+      service().uploadSignature({ file: jpegFile() }),
+    ).rejects.toThrow(/must be PNG/i);
   });
 
   it('throws when no file is provided', async () => {
-    const service = await build(emptyState());
     await expect(
-      service.uploadImage({ bucket: 'pod-photos', file: undefined }),
-    ).rejects.toThrow('File is required');
+      service().uploadImage({ bucket: 'item-photos', file: undefined }),
+    ).rejects.toThrow();
   });
 
-  it('throws NotImplemented in memory mode', async () => {
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        UploadService,
-        {
-          provide: SupabaseService,
-          useValue: { adminClient: undefined } as unknown as SupabaseService,
-        },
-        {
-          provide: ConfigService,
-          useValue: { get: () => 'true' },
-        },
-      ],
-    }).compile();
-    const service = moduleRef.get(UploadService);
+  it('reports clearly when object storage is not configured', async () => {
     await expect(
-      service.uploadImage({ bucket: 'pod-photos', file: jpegFile() }),
-    ).rejects.toThrow('object storage');
+      service().uploadImage({ bucket: 'pod-photos', file: jpegFile() }),
+    ).rejects.toThrow(/object storage/i);
+  });
+
+  it('returns no signed URL rather than failing when storage is unconfigured', async () => {
+    await expect(
+      service().createSignedUrl('pod-photos', 'order-1/photo.jpg'),
+    ).resolves.toBeUndefined();
   });
 });

@@ -5,6 +5,7 @@ jest.mock('child_process', () => ({
 import { Test } from '@nestjs/testing';
 import { execFile } from 'child_process';
 import { AppStore } from '../../store/app.store';
+import { SettingsService } from '../settings/settings.service';
 import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryBatchRepositoryProvider,
@@ -34,6 +35,7 @@ describe('BatchService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        SettingsService,
         RouteService,
         BatchService,
       ],
@@ -452,11 +454,17 @@ describe('BatchService', () => {
 
   it('keeps carry-over orders at arrived_at_hub while a batch is still in draft review', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
-      return {} as any;
-    });
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
 
     const member = store
       .listProfiles()
@@ -498,9 +506,9 @@ describe('BatchService', () => {
     await service.generate({ date: '2026-04-25' });
 
     expect(store.getOrder(order.id)?.currentStatus).toBe('arrived_at_hub');
-    expect(store.listOrderHistory(order.id).map((entry) => entry.toStatus)).not.toContain(
-      'batched',
-    );
+    expect(
+      store.listOrderHistory(order.id).map((entry) => entry.toStatus),
+    ).not.toContain('batched');
 
     const batch = store
       .listBatches()
@@ -508,18 +516,24 @@ describe('BatchService', () => {
     await service.delete(batch.id);
 
     expect(store.getOrder(order.id)?.currentStatus).toBe('arrived_at_hub');
-    expect(store.listOrderHistory(order.id).map((entry) => entry.toStatus)).not.toContain(
-      'batched',
-    );
+    expect(
+      store.listOrderHistory(order.id).map((entry) => entry.toStatus),
+    ).not.toContain('batched');
   });
 
   it('assigns generated north, central, and south clusters to their matching riders', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
-      return {} as any;
-    });
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
 
     const member = store
       .listProfiles()
@@ -635,11 +649,17 @@ describe('BatchService', () => {
 
   it('creates separate batches for isolated stops instead of collapsing all noise into one cross-city batch', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
-      return {} as any;
-    });
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
 
     const member = store
       .listProfiles()
@@ -711,7 +731,9 @@ describe('BatchService', () => {
     )!;
     const southBatch = store.getBatch(store.getStop(southStop.id)!.batchId!)!;
 
-    expect(new Set([northBatch.id, centralBatch.id, southBatch.id]).size).toBe(3);
+    expect(new Set([northBatch.id, centralBatch.id, southBatch.id]).size).toBe(
+      3,
+    );
     expect(northBatch.stopCount).toBe(1);
     expect(centralBatch.stopCount).toBe(1);
     expect(southBatch.stopCount).toBe(1);
@@ -782,22 +804,32 @@ describe('BatchService', () => {
       isPriority: false,
     });
 
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      const scriptPath = String((args[1] as string[])?.[0] ?? '');
-      if (scriptPath.endsWith('cluster.py')) {
-        callback(null, JSON.stringify({
-          clusters: [
-            { label: 0, cluster_id: 0, stop_ids: [pickupStop.id] },
-            { label: 1, cluster_id: 1, stop_ids: [deliveryStop.id] },
-          ],
-          noise: [],
-        }), '');
-      } else {
-        callback(new Error(`Unexpected script ${String(args[0])} ${scriptPath}`), '', '');
-      }
-      return {} as any;
-    });
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        const scriptPath = String((args[1] as string[])?.[0] ?? '');
+        if (scriptPath.endsWith('cluster.py')) {
+          callback(
+            null,
+            JSON.stringify({
+              clusters: [
+                { label: 0, cluster_id: 0, stop_ids: [pickupStop.id] },
+                { label: 1, cluster_id: 1, stop_ids: [deliveryStop.id] },
+              ],
+              noise: [],
+            }),
+            '',
+          );
+        } else {
+          callback(
+            new Error(`Unexpected script ${String(args[0])} ${scriptPath}`),
+            '',
+            '',
+          );
+        }
+        return {} as any;
+      },
+    );
 
     await service.generate({
       date: '2026-05-20',
@@ -816,11 +848,17 @@ describe('BatchService', () => {
 
   it('packs separate clusters into one rider batch when the same rider can absorb both clusters', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
-      return {} as any;
-    });
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
 
     const member = store
       .listProfiles()
@@ -890,7 +928,9 @@ describe('BatchService', () => {
       availableRiderIds: [southRider.id],
     });
 
-    const makatiBatch = store.getBatch(store.getStop(makatiStopA.id)!.batchId!)!;
+    const makatiBatch = store.getBatch(
+      store.getStop(makatiStopA.id)!.batchId!,
+    )!;
     const imusBatch = store.getBatch(store.getStop(imusStopA.id)!.batchId!)!;
 
     expect(store.getStop(makatiStopB.id)!.batchId).toBe(makatiBatch.id);
@@ -979,23 +1019,45 @@ describe('BatchService', () => {
       createOrderAndStop('RE-20260512-5006', 14.5305, 121.0505),
     ];
 
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      const scriptPath = String((args[1] as string[])?.[0] ?? '');
-      if (scriptPath.endsWith('cluster.py')) {
-        callback(null, JSON.stringify({
-          clusters: [
-            { label: 0, cluster_id: 0, stop_ids: clusterA.map((stop) => stop.id) },
-            { label: 1, cluster_id: 1, stop_ids: clusterB.map((stop) => stop.id) },
-            { label: 2, cluster_id: 2, stop_ids: clusterC.map((stop) => stop.id) },
-          ],
-          noise: [],
-        }), '');
-      } else {
-        callback(new Error(`Unexpected script ${String(args[0])} ${scriptPath}`), '', '');
-      }
-      return {} as any;
-    });
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        const scriptPath = String((args[1] as string[])?.[0] ?? '');
+        if (scriptPath.endsWith('cluster.py')) {
+          callback(
+            null,
+            JSON.stringify({
+              clusters: [
+                {
+                  label: 0,
+                  cluster_id: 0,
+                  stop_ids: clusterA.map((stop) => stop.id),
+                },
+                {
+                  label: 1,
+                  cluster_id: 1,
+                  stop_ids: clusterB.map((stop) => stop.id),
+                },
+                {
+                  label: 2,
+                  cluster_id: 2,
+                  stop_ids: clusterC.map((stop) => stop.id),
+                },
+              ],
+              noise: [],
+            }),
+            '',
+          );
+        } else {
+          callback(
+            new Error(`Unexpected script ${String(args[0])} ${scriptPath}`),
+            '',
+            '',
+          );
+        }
+        return {} as any;
+      },
+    );
 
     await service.generate({
       date: '2026-05-12',
@@ -1158,37 +1220,51 @@ describe('BatchService', () => {
     );
 
     let clusterCallCount = 0;
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      const scriptPath = String((args[1] as string[])?.[0] ?? '');
-      if (!scriptPath.endsWith('cluster.py')) {
-        callback(new Error(`Unexpected script ${String(args[0])} ${scriptPath}`), '', '');
-        return {} as any;
-      }
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        const scriptPath = String((args[1] as string[])?.[0] ?? '');
+        if (!scriptPath.endsWith('cluster.py')) {
+          callback(
+            new Error(`Unexpected script ${String(args[0])} ${scriptPath}`),
+            '',
+            '',
+          );
+          return {} as any;
+        }
 
-      clusterCallCount += 1;
-      if (clusterCallCount === 1) {
-        callback(null, JSON.stringify({
-          clusters: [
-            { label: 0, cluster_id: 0, stop_ids: [bulacanStop.id] },
-          ],
-          noise: [],
-        }), '');
-        return {} as any;
-      }
+        clusterCallCount += 1;
+        if (clusterCallCount === 1) {
+          callback(
+            null,
+            JSON.stringify({
+              clusters: [
+                { label: 0, cluster_id: 0, stop_ids: [bulacanStop.id] },
+              ],
+              noise: [],
+            }),
+            '',
+          );
+          return {} as any;
+        }
 
-      callback(null, JSON.stringify({
-        clusters: [
-          { label: 0, cluster_id: 0, stop_ids: [northStop.id] },
-          { label: 1, cluster_id: 1, stop_ids: [centralStop.id] },
-          { label: 2, cluster_id: 2, stop_ids: [makatiStop.id] },
-          { label: 3, cluster_id: 3, stop_ids: [southStop.id] },
-          { label: 4, cluster_id: 4, stop_ids: [caviteStop.id] },
-        ],
-        noise: [],
-      }), '');
-      return {} as any;
-    });
+        callback(
+          null,
+          JSON.stringify({
+            clusters: [
+              { label: 0, cluster_id: 0, stop_ids: [northStop.id] },
+              { label: 1, cluster_id: 1, stop_ids: [centralStop.id] },
+              { label: 2, cluster_id: 2, stop_ids: [makatiStop.id] },
+              { label: 3, cluster_id: 3, stop_ids: [southStop.id] },
+              { label: 4, cluster_id: 4, stop_ids: [caviteStop.id] },
+            ],
+            noise: [],
+          }),
+          '',
+        );
+        return {} as any;
+      },
+    );
 
     await service.generate({
       date: '2026-05-13',
@@ -1207,7 +1283,9 @@ describe('BatchService', () => {
       .filter((batch) => batch.batchDate === '2026-05-13');
 
     expect(generatedBatches).toHaveLength(6);
-    expect(new Set(generatedBatches.map((batch) => batch.assignedRiderId)).size).toBe(6);
+    expect(
+      new Set(generatedBatches.map((batch) => batch.assignedRiderId)).size,
+    ).toBe(6);
   });
 
   it('can borrow riders outside the hub-matched coverage set when one hub needs the full fleet', async () => {
@@ -1320,24 +1398,34 @@ describe('BatchService', () => {
       createOrderAndStop('RE-20260514-7006', 14.955, 120.898),
     ];
 
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      const scriptPath = String((args[1] as string[])?.[0] ?? '');
-      if (!scriptPath.endsWith('cluster.py')) {
-        callback(new Error(`Unexpected script ${String(args[0])} ${scriptPath}`), '', '');
-        return {} as any;
-      }
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        const scriptPath = String((args[1] as string[])?.[0] ?? '');
+        if (!scriptPath.endsWith('cluster.py')) {
+          callback(
+            new Error(`Unexpected script ${String(args[0])} ${scriptPath}`),
+            '',
+            '',
+          );
+          return {} as any;
+        }
 
-      callback(null, JSON.stringify({
-        clusters: bulacanStops.map((stop, index) => ({
-          label: index,
-          cluster_id: index,
-          stop_ids: [stop.id],
-        })),
-        noise: [],
-      }), '');
-      return {} as any;
-    });
+        callback(
+          null,
+          JSON.stringify({
+            clusters: bulacanStops.map((stop, index) => ({
+              label: index,
+              cluster_id: index,
+              stop_ids: [stop.id],
+            })),
+            noise: [],
+          }),
+          '',
+        );
+        return {} as any;
+      },
+    );
 
     await service.generate({
       date: '2026-05-14',
@@ -1356,16 +1444,24 @@ describe('BatchService', () => {
       .filter((batch) => batch.batchDate === '2026-05-14');
 
     expect(generatedBatches).toHaveLength(6);
-    expect(new Set(generatedBatches.map((batch) => batch.assignedRiderId)).size).toBe(6);
+    expect(
+      new Set(generatedBatches.map((batch) => batch.assignedRiderId)).size,
+    ).toBe(6);
   });
 
   it('spills a new south-adjacent cluster to a lower-load nearby rider when the exact rider is overloaded', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
-    (mockedExecFile as jest.MockedFunction<any>).mockImplementation((...args: any[]) => {
-      const callback = args[args.length - 1] as (...a: any[]) => void;
-      callback(new Error('ModuleNotFoundError: No module named sklearn'), '', '');
-      return {} as any;
-    });
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
 
     const member = store
       .listProfiles()

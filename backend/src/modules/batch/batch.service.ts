@@ -9,6 +9,7 @@ import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { getCurrentTestRunId } from '../../common/request-context';
+import { pythonCommand } from '../../common/utils/python';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
@@ -16,9 +17,23 @@ import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
-import { Batch, HubId, Order, OrderStatus, Profile, RiderProfile, Stop } from '../../store/types';
+import {
+  Batch,
+  HubId,
+  Order,
+  OrderStatus,
+  Profile,
+  RiderProfile,
+  Stop,
+} from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { RouteService } from '../route/route.service';
+import { SettingsService } from '../settings/settings.service';
+import {
+  inferRiderAreas,
+  RiderAreaBucket,
+  riderHubScore,
+} from './rider-area-matching';
 import { GenerateBatchesDto } from './dto/generate-batches.dto';
 import { MergeBatchesDto } from './dto/merge-batches.dto';
 import { MoveStopDto } from './dto/move-stop.dto';
@@ -31,13 +46,6 @@ interface ClusterOutput {
   clusters: Array<{ label?: number; cluster_id?: number; stop_ids: string[] }>;
   noise?: string[];
 }
-
-type RiderAreaBucket =
-  | 'bulacan'
-  | 'north_metro'
-  | 'central_metro'
-  | 'makati_bgc'
-  | 'south_metro';
 
 interface ClusterAssignmentCandidate {
   label: number;
@@ -55,26 +63,23 @@ interface DraftBatchPlan {
 @Injectable()
 export class BatchService {
   private readonly logger = new Logger(BatchService.name);
-  private static readonly areaAnchors: Record<
+  /**
+   * Read through SettingsService so the service map can change without a
+   * redeploy. These were static class members holding the metro's geography.
+   */
+  private get areaAnchors(): Record<
     RiderAreaBucket,
     { latitude: number; longitude: number }
-  > = {
-    bulacan: { latitude: 14.812, longitude: 120.967 },
-    north_metro: { latitude: 14.695, longitude: 120.99 },
-    central_metro: { latitude: 14.604, longitude: 121.032 },
-    makati_bgc: { latitude: 14.554, longitude: 121.045 },
-    south_metro: { latitude: 14.49, longitude: 121.02 },
-  };
-  private static readonly adjacentAreas: Record<
-    RiderAreaBucket,
-    RiderAreaBucket[]
-  > = {
-    bulacan: ['north_metro'],
-    north_metro: ['bulacan', 'central_metro'],
-    central_metro: ['north_metro', 'makati_bgc', 'south_metro'],
-    makati_bgc: ['central_metro', 'south_metro'],
-    south_metro: ['makati_bgc', 'central_metro'],
-  };
+  > {
+    return this.settingsService.getAreaAnchors();
+  }
+
+  private get adjacentAreas(): Record<RiderAreaBucket, RiderAreaBucket[]> {
+    return this.settingsService.getAdjacentAreas() as Record<
+      RiderAreaBucket,
+      RiderAreaBucket[]
+    >;
+  }
 
   private static batchCodeFor(batch: Batch): string {
     const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
@@ -93,6 +98,7 @@ export class BatchService {
     private readonly profiles: ProfileRepository,
     private readonly notificationService: NotificationService,
     private readonly routeService: RouteService,
+    private readonly settingsService: SettingsService,
   ) {}
 
   private async transitionOrder(
@@ -114,7 +120,9 @@ export class BatchService {
       return;
     }
 
-    const riderProfile = await this.riderProfiles.getById(batch.assignedRiderId);
+    const riderProfile = await this.riderProfiles.getById(
+      batch.assignedRiderId,
+    );
     if (!riderProfile) {
       return;
     }
@@ -169,7 +177,9 @@ export class BatchService {
       return;
     }
 
-    const riderProfile = await this.riderProfiles.getById(batch.assignedRiderId);
+    const riderProfile = await this.riderProfiles.getById(
+      batch.assignedRiderId,
+    );
     if (!riderProfile) {
       return;
     }
@@ -289,7 +299,10 @@ export class BatchService {
         }
         await Promise.all(
           batchStops.map((stop) =>
-            this.stops.update(stop.id, { batchId: null, routeSequenceIndex: null }),
+            this.stops.update(stop.id, {
+              batchId: null,
+              routeSequenceIndex: null,
+            }),
           ),
         );
         await this.batches.delete(batch.id);
@@ -307,7 +320,9 @@ export class BatchService {
       this.profiles.list(),
     ]);
 
-    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const orderById = new Map(
+      allOrders.map((order) => [order.id, order] as const),
+    );
     const pickupStopByOrderId = new Map(
       allStops
         .filter((stop) => stop.type === 'pickup')
@@ -343,7 +358,9 @@ export class BatchService {
           recipientName: order?.recipientName,
           senderName: pickupStop?.contactName,
           senderContact: pickupStop?.contactNumber,
-          orderedByName: order ? profileById.get(order.senderId)?.fullName : undefined,
+          orderedByName: order
+            ? profileById.get(order.senderId)?.fullName
+            : undefined,
           currentStatus: order?.currentStatus,
           pickupAddress: order?.pickupAddress,
           dropoffAddress: order?.dropoffAddress,
@@ -365,7 +382,12 @@ export class BatchService {
     };
   }
 
-  private haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  private haversineKm(
+    lat1: number,
+    lng1: number,
+    lat2: number,
+    lng2: number,
+  ): number {
     const R = 6371;
     const dLat = ((lat2 - lat1) * Math.PI) / 180;
     const dLng = ((lng2 - lng1) * Math.PI) / 180;
@@ -379,10 +401,16 @@ export class BatchService {
 
   private runClusterFallback(
     stops: Stop[],
-    maxStopsPerBatch = this.store.getSystemConfig<number>('max_stops_per_batch', 25),
+    maxStopsPerBatch = this.store.getSystemConfig<number>(
+      'max_stops_per_batch',
+      25,
+    ),
   ): ClusterOutput {
     const eps = this.store.getSystemConfig<number>('dbscan_eps_km', 3);
-    const minSamples = this.store.getSystemConfig<number>('dbscan_min_samples', 2);
+    const minSamples = this.store.getSystemConfig<number>(
+      'dbscan_min_samples',
+      2,
+    );
     const n = stops.length;
 
     const UNVISITED = -2;
@@ -455,119 +483,14 @@ export class BatchService {
     return { clusters, noise: noiseIds };
   }
 
-  private riderHubScore(rider: RiderProfile, hub: HubId): number {
-    const areas = this.inferRiderAreas(rider);
-    if (hub === 'makati') {
-      if (areas.has('makati_bgc') || areas.has('south_metro')) {
-        return 3;
-      }
-      if (areas.has('central_metro')) {
-        return 2;
-      }
-      if (areas.has('north_metro')) {
-        return 1;
-      }
-      return 0;
-    }
-
-    if (areas.has('bulacan')) {
-      return 3;
-    }
-    if (areas.has('north_metro')) {
-      return 2;
-    }
-    if (areas.has('central_metro')) {
-      return 1;
-    }
-    return 0;
-  }
-
-  private inferRiderAreas(rider: RiderProfile): Set<RiderAreaBucket> {
-    const areas = new Set<RiderAreaBucket>();
-
-    for (const rawZone of rider.coverageZone) {
-      const zone = rawZone.toLowerCase();
-
-      if (
-        zone.includes('bulacan') ||
-        zone.includes('pampanga') ||
-        zone.includes('nueva ecija')
-      ) {
-        areas.add('bulacan');
-      }
-
-      if (
-        zone.includes('north metro') ||
-        zone.includes('north') ||
-        zone.includes('caloocan') ||
-        zone.includes('valenzuela') ||
-        zone.includes('malabon') ||
-        zone.includes('navotas')
-      ) {
-        areas.add('north_metro');
-      }
-
-      if (
-        zone.includes('central') ||
-        zone.includes('rizal') ||
-        zone.includes('manila') ||
-        zone.includes('quezon') ||
-        zone.includes('pasig') ||
-        zone.includes('mandaluyong') ||
-        zone.includes('san juan') ||
-        zone.includes('marikina') ||
-        zone.includes('cainta') ||
-        zone.includes('taytay') ||
-        zone.includes('antipolo')
-      ) {
-        areas.add('central_metro');
-      }
-
-      if (
-        zone.includes('makati') ||
-        zone.includes('bgc') ||
-        zone.includes('taguig') ||
-        zone.includes('bonifacio')
-      ) {
-        areas.add('makati_bgc');
-      }
-
-      if (
-        zone.includes('south metro') ||
-        zone.includes('south') ||
-        zone.includes('laguna') ||
-        zone.includes('pasay') ||
-        zone.includes('paranaque') ||
-        zone.includes('muntinlupa') ||
-        zone.includes('las pinas') ||
-        zone.includes('pateros') ||
-        zone.includes('san pedro') ||
-        zone.includes('binan') ||
-        zone.includes('santa rosa') ||
-        zone.includes('cabuyao') ||
-        zone.includes('calamba') ||
-        zone.includes('cavite') ||
-        zone.includes('imus') ||
-        zone.includes('bacoor') ||
-        zone.includes('dasmar')
-      ) {
-        areas.add('south_metro');
-      }
-    }
-
-    if (areas.size === 0) {
-      areas.add('central_metro');
-    }
-
-    return areas;
-  }
-
   private normalizeClusters(
     clusterOutput: ClusterOutput,
     hubStops: Stop[],
   ): Array<{ label: number; stop_ids: string[] }> {
     const validClusters = clusterOutput.clusters
-      .filter((c) => (c.label ?? c.cluster_id ?? -1) !== -1 && c.stop_ids.length > 0)
+      .filter(
+        (c) => (c.label ?? c.cluster_id ?? -1) !== -1 && c.stop_ids.length > 0,
+      )
       .map((c, idx) => ({
         label: c.label ?? c.cluster_id ?? idx,
         stop_ids: [...c.stop_ids],
@@ -675,7 +598,9 @@ export class BatchService {
 
     const clusterIndexByStopId = new Map<string, number>();
     clusters.forEach((cluster, idx) => {
-      cluster.stop_ids.forEach((stopId) => clusterIndexByStopId.set(stopId, idx));
+      cluster.stop_ids.forEach((stopId) =>
+        clusterIndexByStopId.set(stopId, idx),
+      );
     });
 
     const parents = clusters.map((_, idx) => idx);
@@ -843,13 +768,14 @@ export class BatchService {
       return clusters;
     }
 
-    const hubStopById = new Map(hubStops.map((stop) => [stop.id, stop] as const));
+    const hubStopById = new Map(
+      hubStops.map((stop) => [stop.id, stop] as const),
+    );
     let result = clusters.map((cluster) => ({
       label: cluster.label,
       stop_ids: [...cluster.stop_ids],
     }));
-    let nextLabel =
-      Math.max(...result.map((cluster) => cluster.label), -1) + 1;
+    let nextLabel = Math.max(...result.map((cluster) => cluster.label), -1) + 1;
 
     while (result.length < targetCount) {
       const largestIdx = result.reduce(
@@ -886,12 +812,17 @@ export class BatchService {
   ): RiderAreaBucket[] {
     const compatibleAreas =
       hub === 'makati'
-        ? (['north_metro', 'central_metro', 'makati_bgc', 'south_metro'] as const)
+        ? ([
+            'north_metro',
+            'central_metro',
+            'makati_bgc',
+            'south_metro',
+          ] as const)
         : (['bulacan', 'north_metro', 'central_metro'] as const);
 
     return compatibleAreas
       .map((area) => {
-        const anchor = BatchService.areaAnchors[area];
+        const anchor = this.areaAnchors[area];
         let distance = this.haversineKm(
           centroidLat,
           centroidLng,
@@ -916,7 +847,7 @@ export class BatchService {
     rider: RiderProfile,
     cluster: ClusterAssignmentCandidate,
   ): number {
-    const riderAreas = this.inferRiderAreas(rider);
+    const riderAreas = inferRiderAreas(rider);
     const rankedAreas = this.rankedAreasForCluster(
       cluster.centroidLat,
       cluster.centroidLng,
@@ -924,7 +855,7 @@ export class BatchService {
     );
     const primaryArea = rankedAreas[0];
     const secondaryArea = rankedAreas[1];
-    const hasHubCoverage = this.riderHubScore(rider, cluster.assignedHub) > 0;
+    const hasHubCoverage = riderHubScore(rider, cluster.assignedHub) > 0;
 
     if (primaryArea && riderAreas.has(primaryArea)) {
       return 100;
@@ -934,13 +865,17 @@ export class BatchService {
     }
     if (
       primaryArea &&
-      BatchService.adjacentAreas[primaryArea].some((area) => riderAreas.has(area))
+      (this.adjacentAreas[primaryArea] ?? []).some((area) =>
+        riderAreas.has(area),
+      )
     ) {
       return 64;
     }
     if (
       secondaryArea &&
-      BatchService.adjacentAreas[secondaryArea].some((area) => riderAreas.has(area))
+      (this.adjacentAreas[secondaryArea] ?? []).some((area) =>
+        riderAreas.has(area),
+      )
     ) {
       return 48;
     }
@@ -987,8 +922,7 @@ export class BatchService {
         (rider) => !ridersWithDraftAssignments.has(rider.id),
       );
       const candidateRiders =
-        unusedRiders.length > 0 &&
-        remainingClusterCount >= unusedRiders.length
+        unusedRiders.length > 0 && remainingClusterCount >= unusedRiders.length
           ? unusedRiders
           : riders;
 
@@ -997,12 +931,14 @@ export class BatchService {
         score: (() => {
           const confirmedStopLoad = existingStopLoad.get(rider.id) ?? 0;
           const confirmedBatchCount = existingBatchCount.get(rider.id) ?? 0;
-          const currentDraftStopLoad = projectedDraftStopLoad.get(rider.id) ?? 0;
+          const currentDraftStopLoad =
+            projectedDraftStopLoad.get(rider.id) ?? 0;
           const currentDraftBatchCount =
             currentDraftStopLoad === 0
               ? 0
               : Math.ceil(currentDraftStopLoad / maxStopsPerBatch);
-          const nextDraftStopLoad = currentDraftStopLoad + cluster.stop_ids.length;
+          const nextDraftStopLoad =
+            currentDraftStopLoad + cluster.stop_ids.length;
           const nextDraftBatchCount = Math.ceil(
             nextDraftStopLoad / maxStopsPerBatch,
           );
@@ -1047,7 +983,7 @@ export class BatchService {
     // minStopsPerBatch — applied per hub to preserve geographic coherence
     if (minStopsPerBatch > 0) {
       for (const hub of hubs) {
-        let hubPlans = result.filter((p) => p.hub === hub);
+        const hubPlans = result.filter((p) => p.hub === hub);
         let changed = true;
         while (changed) {
           changed = false;
@@ -1056,7 +992,9 @@ export class BatchService {
           );
           if (smallIdx === -1 || hubPlans.length === 1) break;
           const [small] = hubPlans.splice(smallIdx, 1);
-          hubPlans.sort((a, b) => a.plan.stop_ids.length - b.plan.stop_ids.length);
+          hubPlans.sort(
+            (a, b) => a.plan.stop_ids.length - b.plan.stop_ids.length,
+          );
           hubPlans[0].plan.stop_ids.push(...small.plan.stop_ids);
           changed = true;
         }
@@ -1209,11 +1147,24 @@ export class BatchService {
   private async runClusterAsync(
     stops: Stop[],
     targetBatches = 0,
-    maxStopsPerBatch = this.store.getSystemConfig<number>('max_stops_per_batch', 25),
-    minStopsPerBatch = this.store.getSystemConfig<number>('min_stops_per_batch', 2),
-    excludedAssignments: Array<{ stopId: string; lat: number; lng: number }> = [],
+    maxStopsPerBatch = this.store.getSystemConfig<number>(
+      'max_stops_per_batch',
+      25,
+    ),
+    minStopsPerBatch = this.store.getSystemConfig<number>(
+      'min_stops_per_batch',
+      2,
+    ),
+    excludedAssignments: Array<{
+      stopId: string;
+      lat: number;
+      lng: number;
+    }> = [],
   ): Promise<ClusterOutput> {
-    const inputPath = join(tmpdir(), `renier-batch-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
+    const inputPath = join(
+      tmpdir(),
+      `renier-batch-${Date.now()}-${Math.random().toString(36).slice(2)}.json`,
+    );
     writeFileSync(
       inputPath,
       JSON.stringify({
@@ -1227,7 +1178,10 @@ export class BatchService {
         })),
         params: {
           eps_km: this.store.getSystemConfig<number>('dbscan_eps_km', 3),
-          min_samples: this.store.getSystemConfig<number>('dbscan_min_samples', 2),
+          min_samples: this.store.getSystemConfig<number>(
+            'dbscan_min_samples',
+            2,
+          ),
           min_stops_per_batch: minStopsPerBatch,
           max_stops_per_batch: maxStopsPerBatch,
           target_batches: targetBatches,
@@ -1242,10 +1196,9 @@ export class BatchService {
 
     try {
       const scriptPath = join(process.cwd(), 'python', 'cluster.py');
-      const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
       const raw = await new Promise<string>((resolve, reject) => {
         execFile(
-          pythonCommand,
+          pythonCommand(),
           [scriptPath, '--input', inputPath],
           { timeout: 30_000, shell: process.platform === 'win32' },
           (error, stdout) => {
@@ -1256,10 +1209,16 @@ export class BatchService {
       });
       return JSON.parse(raw) as ClusterOutput;
     } catch (error) {
-      this.logger.warn(`Python DBSCAN unavailable, using JS fallback: ${String(error)}`);
+      this.logger.warn(
+        `Python DBSCAN unavailable, using JS fallback: ${String(error)}`,
+      );
       return this.runClusterFallback(stops, maxStopsPerBatch);
     } finally {
-      try { unlinkSync(inputPath); } catch { /* ignore cleanup errors */ }
+      try {
+        unlinkSync(inputPath);
+      } catch {
+        /* ignore cleanup errors */
+      }
     }
   }
 
@@ -1268,14 +1227,17 @@ export class BatchService {
     await this.clearDraftBatchesForDate(date);
 
     const currentTestRunId = getCurrentTestRunId();
-    const [allStops, allOrders, allRiderProfiles, allBatches] = await Promise.all([
-      this.stops.list(),
-      this.orders.list(),
-      this.riderProfiles.list(),
-      this.batches.list(),
-    ]);
+    const [allStops, allOrders, allRiderProfiles, allBatches] =
+      await Promise.all([
+        this.stops.list(),
+        this.orders.list(),
+        this.riderProfiles.list(),
+        this.batches.list(),
+      ]);
 
-    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const orderById = new Map(
+      allOrders.map((order) => [order.id, order] as const),
+    );
     const stopById = new Map(allStops.map((s) => [s.id, s]));
     const availableRiders =
       dto.availableRiderIds && dto.availableRiderIds.length > 0
@@ -1291,15 +1253,21 @@ export class BatchService {
           : !stop.testRunId),
     );
 
-    const maxStopsPerBatch = dto.maxStopsPerBatch
-      ?? this.store.getSystemConfig<number>('max_stops_per_batch', 25);
-    const minStopsPerBatch = dto.minStopsPerBatch
-      ?? this.store.getSystemConfig<number>('min_stops_per_batch', 2);
+    const maxStopsPerBatch =
+      dto.maxStopsPerBatch ??
+      this.store.getSystemConfig<number>('max_stops_per_batch', 25);
+    const minStopsPerBatch =
+      dto.minStopsPerBatch ??
+      this.store.getSystemConfig<number>('min_stops_per_batch', 2);
     const existingStopLoad = new Map<string, number>();
     const existingBatchCount = new Map<string, number>();
 
     for (const batch of allBatches) {
-      if (batch.batchDate !== date || !batch.assignedRiderId || !batch.isConfirmed) {
+      if (
+        batch.batchDate !== date ||
+        !batch.assignedRiderId ||
+        !batch.isConfirmed
+      ) {
         continue;
       }
       const stopCount =
@@ -1316,8 +1284,11 @@ export class BatchService {
     }
 
     // Identify hubs that have eligible stops
-    const hubsWithStops = ((['bulacan', 'makati'] as const) as HubConst[])
-      .map((hub) => ({ hub, stops: eligibleStops.filter((s) => s.assignedHub === hub) }))
+    const hubsWithStops = (['bulacan', 'makati'] as const as HubConst[])
+      .map((hub) => ({
+        hub,
+        stops: eligibleStops.filter((s) => s.assignedHub === hub),
+      }))
       .filter(({ stops }) => stops.length > 0);
     const hubTargetBatchCounts = this.computeHubTargetBatchCounts(
       hubsWithStops,
@@ -1346,7 +1317,10 @@ export class BatchService {
       const { hub, stops: hubStops } = hubsWithStops[i];
       const clusterOutput = clusterOutputs[i];
 
-      const normalizedClusters = this.normalizeClusters(clusterOutput, hubStops);
+      const normalizedClusters = this.normalizeClusters(
+        clusterOutput,
+        hubStops,
+      );
       const coalescedClusters = this.coalesceSameDayOrderClusters(
         normalizedClusters,
         hubStops,
@@ -1368,12 +1342,18 @@ export class BatchService {
         const clusterStops = cluster.stop_ids
           .map((id) => hubStopById.get(id))
           .filter((s): s is Stop => s != null);
-        const centroidLat = clusterStops.length > 0
-          ? clusterStops.reduce((sum, s) => sum + s.latitude, 0) / clusterStops.length
-          : hubStops.reduce((sum, s) => sum + s.latitude, 0) / hubStops.length;
-        const centroidLng = clusterStops.length > 0
-          ? clusterStops.reduce((sum, s) => sum + s.longitude, 0) / clusterStops.length
-          : hubStops.reduce((sum, s) => sum + s.longitude, 0) / hubStops.length;
+        const centroidLat =
+          clusterStops.length > 0
+            ? clusterStops.reduce((sum, s) => sum + s.latitude, 0) /
+              clusterStops.length
+            : hubStops.reduce((sum, s) => sum + s.latitude, 0) /
+              hubStops.length;
+        const centroidLng =
+          clusterStops.length > 0
+            ? clusterStops.reduce((sum, s) => sum + s.longitude, 0) /
+              clusterStops.length
+            : hubStops.reduce((sum, s) => sum + s.longitude, 0) /
+              hubStops.length;
         return { ...cluster, centroidLat, centroidLng, assignedHub: hub };
       });
 
@@ -1397,7 +1377,8 @@ export class BatchService {
         if (plan.assignedRiderId) {
           existingStopLoad.set(
             plan.assignedRiderId,
-            (existingStopLoad.get(plan.assignedRiderId) ?? 0) + plan.stop_ids.length,
+            (existingStopLoad.get(plan.assignedRiderId) ?? 0) +
+              plan.stop_ids.length,
           );
           existingBatchCount.set(
             plan.assignedRiderId,
@@ -1409,7 +1390,10 @@ export class BatchService {
 
     // Phase 2b: Absorb any batches that fall below the admin-specified minimum stop count
     if (dto.minStopsPerBatch) {
-      allBatchPlans = this.applyBatchConstraints(allBatchPlans, dto.minStopsPerBatch);
+      allBatchPlans = this.applyBatchConstraints(
+        allBatchPlans,
+        dto.minStopsPerBatch,
+      );
     }
 
     // Phase 3: Create all batches and assign stops in parallel — avoids N serial DB round-trips
@@ -1424,7 +1408,9 @@ export class BatchService {
           isConfirmed: false,
           isRouteOptimized: false,
           stopCount: plan.stop_ids.length,
-          ...(plan.assignedRiderId ? { assignedRiderId: plan.assignedRiderId } : {}),
+          ...(plan.assignedRiderId
+            ? { assignedRiderId: plan.assignedRiderId }
+            : {}),
         });
 
         await Promise.all(
@@ -1463,7 +1449,9 @@ export class BatchService {
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
-        (currentTestRunId ? stop.testRunId === currentTestRunId : !stop.testRunId),
+        (currentTestRunId
+          ? stop.testRunId === currentTestRunId
+          : !stop.testRunId),
     );
 
     // Enrich unassigned stops with order data so the admin can identify and manually assign them
@@ -1481,7 +1469,10 @@ export class BatchService {
 
     return {
       date,
-      batches: createdBatches.map((b) => ({ ...b, batchCode: BatchService.batchCodeFor(b) })),
+      batches: createdBatches.map((b) => ({
+        ...b,
+        batchCode: BatchService.batchCodeFor(b),
+      })),
       unassignedStops: enrichedUnassigned,
     };
   }
@@ -1533,7 +1524,9 @@ export class BatchService {
       this.riderProfiles.list(),
       this.profiles.list(),
     ]);
-    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const orderById = new Map(
+      allOrders.map((order) => [order.id, order] as const),
+    );
     const riderById = new Map(
       riderProfiles.map((rider) => [rider.id, rider] as const),
     );
@@ -1563,7 +1556,9 @@ export class BatchService {
       this.orders.list(),
       this.profiles.list(),
     ]);
-    const orderById = new Map(allOrders.map((order) => [order.id, order] as const));
+    const orderById = new Map(
+      allOrders.map((order) => [order.id, order] as const),
+    );
     const pickupStopByOrderId = new Map(
       allStops
         .filter((stop) => stop.type === 'pickup')
@@ -1589,7 +1584,9 @@ export class BatchService {
           recipientName: order?.recipientName,
           senderName: pickupStop?.contactName,
           senderContact: pickupStop?.contactNumber,
-          orderedByName: order ? profileById.get(order.senderId)?.fullName : undefined,
+          orderedByName: order
+            ? profileById.get(order.senderId)?.fullName
+            : undefined,
           currentStatus: order?.currentStatus,
           pickupAddress: order?.pickupAddress,
           dropoffAddress: order?.dropoffAddress,
@@ -1634,7 +1631,12 @@ export class BatchService {
       const stops = allStops.filter((stop) => stop.batchId === batch.id);
       for (const stop of stops) {
         const order = await this.orders.getById(stop.orderId);
-        if (order && ['confirmed', 'batched', 'arrived_at_hub'].includes(order.currentStatus)) {
+        if (
+          order &&
+          ['confirmed', 'batched', 'arrived_at_hub'].includes(
+            order.currentStatus,
+          )
+        ) {
           if (['confirmed', 'arrived_at_hub'].includes(order.currentStatus)) {
             await this.transitionOrder(order.id, 'batched');
           }
@@ -1737,7 +1739,8 @@ export class BatchService {
     }
 
     await this.batches.update(targetBatch.id, {
-      assignedRiderId: targetBatch.assignedRiderId ?? sourceBatch.assignedRiderId,
+      assignedRiderId:
+        targetBatch.assignedRiderId ?? sourceBatch.assignedRiderId,
       isConfirmed: false,
       isRouteOptimized: false,
     });
@@ -1792,8 +1795,13 @@ export class BatchService {
       );
     }
 
-    if (dto.targetBatchId === undefined && dto.routeSequenceIndex === undefined) {
-      throw new BadRequestException('No batch move or sequence update was provided.');
+    if (
+      dto.targetBatchId === undefined &&
+      dto.routeSequenceIndex === undefined
+    ) {
+      throw new BadRequestException(
+        'No batch move or sequence update was provided.',
+      );
     }
 
     // Same-day order: delivery cannot be added to a batch that does not already
@@ -1814,7 +1822,8 @@ export class BatchService {
     }
 
     const updatedStop = await this.stops.update(stop.id, {
-      batchId: dto.targetBatchId === undefined ? stop.batchId : dto.targetBatchId,
+      batchId:
+        dto.targetBatchId === undefined ? stop.batchId : dto.targetBatchId,
       routeSequenceIndex:
         dto.routeSequenceIndex ??
         (dto.targetBatchId === undefined ? stop.routeSequenceIndex : null),
@@ -1894,7 +1903,9 @@ export class BatchService {
     profileById: Map<string, Profile>,
   ) {
     const pickupCount = stops.filter((stop) => stop.type === 'pickup').length;
-    const deliveryCount = stops.filter((stop) => stop.type === 'delivery').length;
+    const deliveryCount = stops.filter(
+      (stop) => stop.type === 'delivery',
+    ).length;
     const relatedOrders = stops
       .map((stop) => orderById.get(stop.orderId))
       .filter((order): order is Order => order != null);
@@ -1908,9 +1919,12 @@ export class BatchService {
       statusLabel = 'Completed';
     } else if (
       relatedOrders.some((order) =>
-        ['picked_up', 'in_transit', 'arrived_at_hub', 'out_for_delivery'].includes(
-          order.currentStatus,
-        ),
+        [
+          'picked_up',
+          'in_transit',
+          'arrived_at_hub',
+          'out_for_delivery',
+        ].includes(order.currentStatus),
       )
     ) {
       statusLabel = 'Active';
@@ -1918,12 +1932,14 @@ export class BatchService {
       statusLabel = 'Assigned';
     }
 
-    const centroidLat = stops.length > 0
-      ? stops.reduce((sum, s) => sum + s.latitude, 0) / stops.length
-      : undefined;
-    const centroidLng = stops.length > 0
-      ? stops.reduce((sum, s) => sum + s.longitude, 0) / stops.length
-      : undefined;
+    const centroidLat =
+      stops.length > 0
+        ? stops.reduce((sum, s) => sum + s.latitude, 0) / stops.length
+        : undefined;
+    const centroidLng =
+      stops.length > 0
+        ? stops.reduce((sum, s) => sum + s.longitude, 0) / stops.length
+        : undefined;
 
     return {
       ...batch,

@@ -29,7 +29,7 @@ The remaining Node helpers are now read-only assertions and context lookups, not
 
 Recently added app support that these flows can lean on:
 
-- persisted mobile sessions with Supabase token refresh hookup
+- persisted mobile sessions stored in the platform keystore
 - suspended/rejected account handling screens
 - notification deep-link routing from push payload data
 - bulk `mark all read` notification action

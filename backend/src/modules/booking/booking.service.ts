@@ -7,7 +7,7 @@ import { getCurrentTestRunId } from '../../common/request-context';
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
 import {
-  isWithinRenierExpressCoverage,
+  isWithinCoverage,
   RENIER_EXPRESS_COVERAGE_MESSAGE,
 } from '../../common/utils/coverage-zone';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
@@ -20,12 +20,20 @@ import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repo
 import { RatingRepository } from '../../repositories/rating.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
+import { ReferenceCodeRepository } from '../../repositories/reference-code.repository';
+import { RiderLocationRepository } from '../../repositories/rider-location.repository';
+import { UnitOfWork } from '../../repositories/unit-of-work';
 import { AppStore } from '../../store/app.store';
 import { HubId, Order, OrderStatus, Profile } from '../../store/types';
 import { AiService } from '../ai/ai.service';
 import { NotificationService } from '../notification/notification.service';
 import { SettingsService } from '../settings/settings.service';
 import { UploadService } from '../upload/upload.service';
+import {
+  buildPage,
+  DEFAULT_PAGE_LIMIT,
+  PaginationQueryDto,
+} from '../../common/dto/pagination.dto';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import {
   addDaysToDateKey,
@@ -55,6 +63,9 @@ export class BookingService {
     private readonly settingsService: SettingsService,
     private readonly uploadService: UploadService,
     private readonly aiService: AiService,
+    private readonly referenceCodes: ReferenceCodeRepository,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly riderLocations: RiderLocationRepository,
   ) {}
 
   private getHubCoordinates(): Record<
@@ -87,7 +98,7 @@ export class BookingService {
     if (pickupDateKey < minimumPickupDate) {
       throw new BadRequestException(
         isPastDailyCutoff(cutoffTime) &&
-        pickupDateKey >= addDaysToDateKey(today, 1)
+          pickupDateKey >= addDaysToDateKey(today, 1)
           ? `Bookings placed after the daily ${cutoffTime} cutoff start on ${minimumPickupDate}. Please choose a later pickup date.`
           : 'Pickup date must be at least tomorrow',
       );
@@ -118,18 +129,35 @@ export class BookingService {
     dropoffLat: number,
     dropoffLng: number,
   ): void {
+    const areas = this.settingsService.getCoverageAreas();
     if (
-      !isWithinRenierExpressCoverage(pickupLat, pickupLng) ||
-      !isWithinRenierExpressCoverage(dropoffLat, dropoffLng)
+      !isWithinCoverage(pickupLat, pickupLng, areas) ||
+      !isWithinCoverage(dropoffLat, dropoffLng, areas)
     ) {
       throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
     }
   }
 
   private async generateReferenceCode(date: Date): Promise<string> {
-    const dateToken = philippineDateKey(date).replace(/-/g, '');
-    const count = await this.orders.countCreatedOnDate(date);
-    return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
+    const dateKey = philippineDateKey(date);
+    const sequence = await this.referenceCodes.nextSequence(
+      dateKey.replace(/-/g, ''),
+    );
+    return `RE-${dateKey.replace(/-/g, '')}-${String(sequence).padStart(4, '0')}`;
+  }
+
+  /**
+   * Serializes bookings for one delivery date so the capacity check and the
+   * insert cannot interleave. Without it two concurrent bookings at the limit
+   * both read a passing count and both commit, putting the day over capacity.
+   */
+  private async reserveCapacity(deliveryDate: string): Promise<void> {
+    await this.unitOfWork.lock(`booking-capacity:${deliveryDate}`);
+    const limit = (await this.aiService.getEffectiveDailyCapacity(deliveryDate))
+      .limit;
+    if ((await this.orders.countForDeliveryDate(deliveryDate)) >= limit) {
+      throw new BadRequestException('Selected delivery date is at capacity');
+    }
   }
 
   private roundMoney(amount: number): number {
@@ -188,12 +216,12 @@ export class BookingService {
     return updated;
   }
 
-  listOwnBookings(user: Profile) {
-    return this.listBookings({ senderId: user.id });
+  listOwnBookings(user: Profile, query: PaginationQueryDto = {}) {
+    return this.listBookingsPage(query, user.id);
   }
 
-  listAllBookings() {
-    return this.listBookings();
+  listAllBookings(query: PaginationQueryDto = {}) {
+    return this.listBookingsPage(query);
   }
 
   async getBooking(user: Profile, bookingId: string) {
@@ -217,9 +245,7 @@ export class BookingService {
 
       const assignedBatchIds = [
         ...new Set(
-          stops
-            .map((stop) => stop.batchId)
-            .filter((id): id is string => !!id),
+          stops.map((stop) => stop.batchId).filter((id): id is string => !!id),
         ),
       ];
       const assignedBatches = await Promise.all(
@@ -279,11 +305,107 @@ export class BookingService {
         order.currentStatus === 'delivered' &&
         !rating &&
         !!pod?.riderId,
-      assignedRiderId: assignedBatch?.isConfirmed
-        ? assignedBatch.assignedRiderId
-        : undefined,
+      // Whether a rider is assigned is useful to the client; which rider is
+      // not, and handing out the id is what made rider tracking enumerable.
+      // Identity now comes from GET /bookings/:id/tracking, scoped per order.
+      hasAssignedRider: Boolean(
+        assignedBatch?.isConfirmed && assignedBatch.assignedRiderId,
+      ),
       orderedByName: orderedBy?.fullName,
       orderedByContact: orderedBy?.contactNumber,
+    };
+  }
+
+  /**
+   * Live tracking for one booking.
+   *
+   * The rider is resolved server-side from the booking, so the client never
+   * receives a rider id and cannot ask about a rider it has no relationship
+   * with. The previous `GET /gps/rider/:riderId/latest` route accepted any id
+   * from any member, which let anyone who had ever been delivered to follow
+   * that rider indefinitely.
+   *
+   * Tracking is available only while the order is out for delivery — the same
+   * window in which the rider app is permitted to report a position.
+   */
+  async getTracking(user: Profile, bookingId: string) {
+    // Reuses the booking's own authorization: members see only their own
+    // orders, riders only ones they are assigned to.
+    const detail = await this.getBooking(user, bookingId);
+
+    const unavailable = {
+      available: false as const,
+      status: detail.currentStatus,
+      rider: null,
+      location: null,
+    };
+
+    if (detail.currentStatus !== 'out_for_delivery') {
+      return unavailable;
+    }
+
+    const deliveryStop = (await this.stops.listForOrder(bookingId)).find(
+      (stop) => stop.type === 'delivery',
+    );
+    const batch = deliveryStop?.batchId
+      ? await this.batches.getById(deliveryStop.batchId)
+      : undefined;
+    if (!batch?.isConfirmed || !batch.assignedRiderId) {
+      return unavailable;
+    }
+
+    const riderProfile = await this.riderProfiles.getById(
+      batch.assignedRiderId,
+    );
+    const riderUser = riderProfile
+      ? await this.profiles.getById(riderProfile.profileId)
+      : undefined;
+    if (!riderProfile || !riderUser) {
+      return unavailable;
+    }
+
+    const [ratings, location, photoUrl] = await Promise.all([
+      this.ratings.listForRider(riderProfile.id),
+      this.riderLocations.getLatest(riderProfile.id),
+      riderUser.avatarPath
+        ? this.uploadService.createSignedUrl('avatars', riderUser.avatarPath)
+        : Promise.resolve(undefined),
+    ]);
+
+    const ratingCount = ratings.length;
+    const ratingAverage =
+      ratingCount === 0
+        ? null
+        : Math.round(
+            (ratings.reduce((sum, rating) => sum + rating.stars, 0) /
+              ratingCount) *
+              100,
+          ) / 100;
+
+    return {
+      available: true as const,
+      status: detail.currentStatus,
+      rider: {
+        // A customer needs to recognise who is at the door and be able to
+        // reach them; a bare UUID told them nothing.
+        firstName: riderUser.fullName.split(' ')[0],
+        fullName: riderUser.fullName,
+        contactNumber: riderUser.contactNumber,
+        vehiclePlate: riderProfile.vehiclePlate ?? null,
+        photoUrl: photoUrl ?? null,
+        ratingAverage,
+        ratingCount,
+      },
+      location: location
+        ? {
+            latitude: location.latitude,
+            longitude: location.longitude,
+            accuracy: location.accuracy ?? null,
+            heading: location.heading ?? null,
+            speed: location.speed ?? null,
+            recordedAt: location.recordedAt,
+          }
+        : null,
     };
   }
 
@@ -301,99 +423,100 @@ export class BookingService {
     );
 
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
-    const dailyCapacityLimit = (
-      await this.aiService.getEffectiveDailyCapacity(deliveryDate)
-    ).limit;
-    if (
-      (await this.orders.countForDeliveryDate(deliveryDate)) >=
-      dailyCapacityLimit
-    ) {
-      throw new BadRequestException('Selected delivery date is at capacity');
-    }
 
-    const assignedHub = assignNearestHub(
-      dto.dropoffLat,
-      dto.dropoffLng,
-      this.getHubCoordinates(),
-    );
-    const referenceCode = await this.generateReferenceCode(new Date());
-    const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+    // Everything from here to the training-data write is one unit: an order
+    // that reaches the database without both of its stops is invisible to
+    // routing and can never be batched.
+    const { order, confirmed } = await this.unitOfWork.run(async () => {
+      await this.reserveCapacity(deliveryDate);
 
-    const order = await this.orders.create({
-      referenceCode,
-      senderId: user.id,
-      recipientId: dto.recipientId,
-      recipientName: dto.recipientName,
-      recipientContact: dto.recipientContact,
-      pickupAddress: dto.pickupAddress,
-      pickupLatitude: dto.pickupLat,
-      pickupLongitude: dto.pickupLng,
-      dropoffAddress: dto.dropoffAddress,
-      dropoffLatitude: dto.dropoffLat,
-      dropoffLongitude: dto.dropoffLng,
-      preferredPickupDate: dto.preferredPickupDate.slice(0, 10),
-      preferredDeliveryDate: dto.preferredDeliveryDate.slice(0, 10),
-      timeWindowPreference: dto.timeWindowPreference,
-      itemDescription: dto.itemDescription,
-      itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
-      assignedHub,
-      currentStatus: 'order_placed',
-      failedAttemptCount: 0,
-      paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
-      codAmount: paymentOnDelivery.codAmount,
-      deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
-      totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
+      const assignedHub = assignNearestHub(
+        dto.dropoffLat,
+        dto.dropoffLng,
+        this.getHubCoordinates(),
+      );
+      const referenceCode = await this.generateReferenceCode(new Date());
+      const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+
+      const order = await this.orders.create({
+        referenceCode,
+        senderId: user.id,
+        recipientId: dto.recipientId,
+        recipientName: dto.recipientName,
+        recipientContact: dto.recipientContact,
+        pickupAddress: dto.pickupAddress,
+        pickupLatitude: dto.pickupLat,
+        pickupLongitude: dto.pickupLng,
+        dropoffAddress: dto.dropoffAddress,
+        dropoffLatitude: dto.dropoffLat,
+        dropoffLongitude: dto.dropoffLng,
+        preferredPickupDate: dto.preferredPickupDate.slice(0, 10),
+        preferredDeliveryDate: dto.preferredDeliveryDate.slice(0, 10),
+        timeWindowPreference: dto.timeWindowPreference,
+        itemDescription: dto.itemDescription,
+        itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
+        assignedHub,
+        currentStatus: 'order_placed',
+        failedAttemptCount: 0,
+        paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
+        codAmount: paymentOnDelivery.codAmount,
+        deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
+        totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
+      });
+
+      await this.stops.create({
+        orderId: order.id,
+        type: 'pickup',
+        scheduledDate: order.preferredPickupDate,
+        address: order.pickupAddress,
+        latitude: order.pickupLatitude,
+        longitude: order.pickupLongitude,
+        contactName: user.fullName,
+        contactNumber: user.contactNumber,
+        assignedHub,
+        isCompleted: false,
+        timeWindowPreference: order.timeWindowPreference,
+        isPriority: false,
+      });
+
+      await this.stops.create({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: order.preferredDeliveryDate,
+        address: order.dropoffAddress,
+        latitude: order.dropoffLatitude,
+        longitude: order.dropoffLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub,
+        isCompleted: false,
+        timeWindowPreference: order.timeWindowPreference,
+        isPriority: false,
+      });
+
+      const confirmed = await this.transitionOrder(
+        order,
+        'confirmed',
+        user.id,
+        'Booking confirmed',
+      );
+      await this.trainingData.create({
+        orderId: order.id,
+        bookingDate: order.preferredDeliveryDate,
+        bookingCountForDate: await this.orders.countForDeliveryDate(
+          order.preferredDeliveryDate,
+        ),
+      });
+
+      return { order, confirmed };
     });
 
-    await this.stops.create({
-      orderId: order.id,
-      type: 'pickup',
-      scheduledDate: order.preferredPickupDate,
-      address: order.pickupAddress,
-      latitude: order.pickupLatitude,
-      longitude: order.pickupLongitude,
-      contactName: user.fullName,
-      contactNumber: user.contactNumber,
-      assignedHub,
-      isCompleted: false,
-      timeWindowPreference: order.timeWindowPreference,
-      isPriority: false,
-    });
-
-    await this.stops.create({
-      orderId: order.id,
-      type: 'delivery',
-      scheduledDate: order.preferredDeliveryDate,
-      address: order.dropoffAddress,
-      latitude: order.dropoffLatitude,
-      longitude: order.dropoffLongitude,
-      contactName: order.recipientName,
-      contactNumber: order.recipientContact,
-      assignedHub,
-      isCompleted: false,
-      timeWindowPreference: order.timeWindowPreference,
-      isPriority: false,
-    });
-
-    const confirmed = await this.transitionOrder(
-      order,
-      'confirmed',
-      user.id,
-      'Booking confirmed',
-    );
-    await this.trainingData.create({
-      orderId: order.id,
-      bookingDate: order.preferredDeliveryDate,
-      bookingCountForDate: await this.orders.countForDeliveryDate(
-        order.preferredDeliveryDate,
-      ),
-    });
+    // Side effects run only once the booking is durably committed, so a
+    // rolled-back attempt can never leave a notification behind for an order
+    // that does not exist.
     void this.aiService.maybeRetrainOnDataGrowth();
 
-    const admin = (await this.profiles.list()).find(
-      (profile) => profile.role === 'admin',
-    );
-    if (admin) {
+    for (const admin of await this.profiles.listByRole('admin')) {
       this.notificationService.notify(
         admin.id,
         'New booking',
@@ -424,93 +547,91 @@ export class BookingService {
       dto.dropoffLng,
     );
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
-    const dailyCapacityLimit = (
-      await this.aiService.getEffectiveDailyCapacity(deliveryDate)
-    ).limit;
-    if (
-      (await this.orders.countForDeliveryDate(deliveryDate)) >=
-      dailyCapacityLimit
-    ) {
-      throw new BadRequestException('Selected delivery date is at capacity');
-    }
 
-    const assignedHub = assignNearestHub(
-      dto.dropoffLat,
-      dto.dropoffLng,
-      this.getHubCoordinates(),
-    );
-    const referenceCode = await this.generateReferenceCode(new Date());
-    const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+    const confirmed = await this.unitOfWork.run(async () => {
+      await this.reserveCapacity(deliveryDate);
 
-    const order = await this.orders.create({
-      referenceCode,
-      senderId: admin.id,
-      recipientId: dto.recipientId,
-      recipientName: dto.recipientName,
-      recipientContact: dto.recipientContact,
-      pickupAddress: dto.pickupAddress,
-      pickupLatitude: dto.pickupLat,
-      pickupLongitude: dto.pickupLng,
-      dropoffAddress: dto.dropoffAddress,
-      dropoffLatitude: dto.dropoffLat,
-      dropoffLongitude: dto.dropoffLng,
-      preferredPickupDate: dto.preferredPickupDate.slice(0, 10),
-      preferredDeliveryDate: deliveryDate,
-      timeWindowPreference: dto.timeWindowPreference,
-      itemDescription: dto.itemDescription ?? 'Admin-created delivery',
-      itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
-      assignedHub,
-      currentStatus: 'order_placed',
-      failedAttemptCount: 0,
-      paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
-      codAmount: paymentOnDelivery.codAmount,
-      deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
-      totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
+      const assignedHub = assignNearestHub(
+        dto.dropoffLat,
+        dto.dropoffLng,
+        this.getHubCoordinates(),
+      );
+      const referenceCode = await this.generateReferenceCode(new Date());
+      const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+
+      const order = await this.orders.create({
+        referenceCode,
+        senderId: admin.id,
+        recipientId: dto.recipientId,
+        recipientName: dto.recipientName,
+        recipientContact: dto.recipientContact,
+        pickupAddress: dto.pickupAddress,
+        pickupLatitude: dto.pickupLat,
+        pickupLongitude: dto.pickupLng,
+        dropoffAddress: dto.dropoffAddress,
+        dropoffLatitude: dto.dropoffLat,
+        dropoffLongitude: dto.dropoffLng,
+        preferredPickupDate: dto.preferredPickupDate.slice(0, 10),
+        preferredDeliveryDate: deliveryDate,
+        timeWindowPreference: dto.timeWindowPreference,
+        itemDescription: dto.itemDescription ?? 'Admin-created delivery',
+        itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
+        assignedHub,
+        currentStatus: 'order_placed',
+        failedAttemptCount: 0,
+        paymentOnDelivery: paymentOnDelivery.paymentOnDelivery,
+        codAmount: paymentOnDelivery.codAmount,
+        deliveryFeeAmount: paymentOnDelivery.deliveryFeeAmount,
+        totalCollectionAmount: paymentOnDelivery.totalCollectionAmount,
+      });
+
+      await this.stops.create({
+        orderId: order.id,
+        type: 'pickup',
+        scheduledDate: order.preferredPickupDate,
+        address: order.pickupAddress,
+        latitude: order.pickupLatitude,
+        longitude: order.pickupLongitude,
+        contactName: dto.senderName ?? admin.fullName,
+        contactNumber: dto.senderContact ?? admin.contactNumber,
+        assignedHub,
+        isCompleted: false,
+        timeWindowPreference: order.timeWindowPreference,
+        isPriority: false,
+      });
+
+      await this.stops.create({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: order.preferredDeliveryDate,
+        address: order.dropoffAddress,
+        latitude: order.dropoffLatitude,
+        longitude: order.dropoffLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub,
+        isCompleted: false,
+        timeWindowPreference: order.timeWindowPreference,
+        isPriority: false,
+      });
+
+      const created = await this.transitionOrder(
+        order,
+        'confirmed',
+        admin.id,
+        'Admin-created booking',
+      );
+      await this.trainingData.create({
+        orderId: order.id,
+        bookingDate: order.preferredDeliveryDate,
+        bookingCountForDate: await this.orders.countForDeliveryDate(
+          order.preferredDeliveryDate,
+        ),
+      });
+
+      return created;
     });
 
-    await this.stops.create({
-      orderId: order.id,
-      type: 'pickup',
-      scheduledDate: order.preferredPickupDate,
-      address: order.pickupAddress,
-      latitude: order.pickupLatitude,
-      longitude: order.pickupLongitude,
-      contactName: dto.senderName ?? admin.fullName,
-      contactNumber: dto.senderContact ?? admin.contactNumber,
-      assignedHub,
-      isCompleted: false,
-      timeWindowPreference: order.timeWindowPreference,
-      isPriority: false,
-    });
-
-    await this.stops.create({
-      orderId: order.id,
-      type: 'delivery',
-      scheduledDate: order.preferredDeliveryDate,
-      address: order.dropoffAddress,
-      latitude: order.dropoffLatitude,
-      longitude: order.dropoffLongitude,
-      contactName: order.recipientName,
-      contactNumber: order.recipientContact,
-      assignedHub,
-      isCompleted: false,
-      timeWindowPreference: order.timeWindowPreference,
-      isPriority: false,
-    });
-
-    const confirmed = await this.transitionOrder(
-      order,
-      'confirmed',
-      admin.id,
-      'Admin-created booking',
-    );
-    await this.trainingData.create({
-      orderId: order.id,
-      bookingDate: order.preferredDeliveryDate,
-      bookingCountForDate: await this.orders.countForDeliveryDate(
-        order.preferredDeliveryDate,
-      ),
-    });
     void this.aiService.maybeRetrainOnDataGrowth();
 
     return this.getBooking(admin, confirmed.id);
@@ -612,9 +733,7 @@ export class BookingService {
       throw new BadRequestException('New delivery date cannot be in the past');
     }
     if (newDate === order.preferredDeliveryDate) {
-      throw new BadRequestException(
-        'Select a different date to reschedule to',
-      );
+      throw new BadRequestException('Select a different date to reschedule to');
     }
 
     const dailyCapacityLimit = (
@@ -685,30 +804,53 @@ export class BookingService {
     return this.getBooking(user, order.id);
   }
 
-  private async listBookings({ senderId }: { senderId?: string } = {}) {
-    const [orders, profiles, stops] = await Promise.all([
-      senderId ? this.orders.listForSender(senderId) : this.orders.list(),
-      this.profiles.list(),
-      this.stops.list(),
+  /**
+   * One bounded page of bookings, with the search applied in the database.
+   * The list endpoints previously returned every order and the admin screen
+   * paged and searched what it had already downloaded.
+   */
+  private async listBookingsPage(query: PaginationQueryDto, senderId?: string) {
+    const limit = query.limit ?? DEFAULT_PAGE_LIMIT;
+    const offset = query.offset ?? 0;
+
+    const { items: orders, total } = await this.orders.listPage({
+      limit,
+      offset,
+      search: query.search,
+      senderId,
+    });
+
+    // Only the senders and stops for this page, not every profile and stop
+    // in the system.
+    const [senders, stopLists] = await Promise.all([
+      Promise.all(
+        [...new Set(orders.map((order) => order.senderId))].map((id) =>
+          this.profiles.getById(id),
+        ),
+      ),
+      Promise.all(orders.map((order) => this.stops.listForOrder(order.id))),
     ]);
 
-    const profileById = new Map(
-      profiles.map((profile) => [profile.id, profile] as const),
+    const senderById = new Map(
+      senders
+        .filter((profile): profile is Profile => Boolean(profile))
+        .map((profile) => [profile.id, profile] as const),
     );
-    const deliveryStopByOrderId = new Map(
-      stops
-        .filter((stop) => stop.type === 'delivery')
-        .map((stop) => [stop.orderId, stop] as const),
+    const deliveryBatchByOrderId = new Map(
+      orders.map((order, index) => [
+        order.id,
+        stopLists[index].find((stop) => stop.type === 'delivery')?.batchId,
+      ]),
     );
 
-    return [...orders]
-      .sort((left, right) =>
-        right.preferredDeliveryDate.localeCompare(left.preferredDeliveryDate),
-      )
-      .map((order) => ({
+    return buildPage(
+      orders.map((order) => ({
         ...order,
-        senderName: profileById.get(order.senderId)?.fullName,
-        batchId: deliveryStopByOrderId.get(order.id)?.batchId,
-      }));
+        senderName: senderById.get(order.senderId)?.fullName,
+        batchId: deliveryBatchByOrderId.get(order.id),
+      })),
+      total,
+      { limit, offset },
+    );
   }
 }

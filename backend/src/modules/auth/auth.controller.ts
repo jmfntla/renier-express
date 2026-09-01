@@ -52,11 +52,30 @@ export class AuthController {
 
   @Post('auth/forgot-password')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Request a password reset email' })
-  @ApiBody({ schema: { type: 'object', properties: { email: { type: 'string', example: 'juan.delacruz@email.com' } }, required: ['email'] } })
-  async forgotPassword(@Body() body: { email: string }) {
-    await this.authService.forgotPassword(body.email);
-    return { message: 'If an account exists, a reset link has been sent.' };
+  @ApiOperation({ summary: 'Request a password reset (raises an admin alert)' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        email: { type: 'string', example: 'juan.delacruz@email.com' },
+      },
+      required: ['email'],
+    },
+  })
+  forgotPassword(@Body() body: { email: string }) {
+    // The service owns the wording: it is deliberately identical for known and
+    // unknown emails, and describes what actually happens (the ops team is
+    // alerted) rather than promising an email this deployment cannot send.
+    return this.authService.forgotPassword(body.email);
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('auth/logout-all')
+  @ApiOperation({
+    summary: 'Sign out on every device by revoking issued tokens',
+  })
+  logoutEverywhere(@Req() request: { user: Profile }) {
+    return this.authService.logoutEverywhere(request.user);
   }
 
   @UseGuards(AuthGuard, RolesGuard)

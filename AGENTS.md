@@ -12,26 +12,26 @@ The active project objective is a complete, production-ready, user-ready applica
 
 This repository is a monorepo with:
 
-- `backend/`: NestJS API, Python optimization scripts, Supabase SQL artifacts
+- `backend/`: NestJS API, Python optimization scripts, Postgres migrations (`db/migrations/`)
 - `mobile/`: Flutter mobile app shell
 - `docs/`: all project documentation, organized by topic — `planning/`, `assessment/`, `architecture/`, `workflow/`, `testing/`, `tutorials/`, `fixes/`, `design/`, `context/`
 
 ## Current Implementation State
 
 - The backend has active modules for auth, user approval, addresses, bookings, intraday booking requests, batches, routes, status transitions, POD, notifications, analytics, GPS, uploads, rider data, AI status/retrain/forecast/ETA endpoints, and test-support helpers.
-- Persistence runs through repository interfaces under `backend/src/repositories/` (registered in `repositories.module.ts`, marked `@Global()`). Each repository has an in-memory implementation backed by `AppStore` and a Supabase implementation. The factory picks based on the `USE_IN_MEMORY_STORE` env flag (default: `true`).
-- Migrated so far: notifications, profiles (auth flow + admin approval), invite links, addresses, orders, stops, order status history, batches, rider profiles, proof of delivery, and AI training data. Remaining on `AppStore`: `system_config` (read synchronously from many call sites — needs caller reshape before migration), `rider_locations`, and `device_tokens` (not consumed by the codebase yet).
-- Authentication: when `USE_IN_MEMORY_STORE=false`, `AuthService` uses Supabase Auth (`auth.admin.createUser` + `signInWithPassword`) and `AuthGuard` validates tokens via `auth.getUser`. In memory mode it keeps the legacy custom session table.
-- Supabase seed users: run `npm run seed:supabase` from `backend/` to provision the permanent live baseline accounts. This includes one admin, one member, and six canonical rider accounts covering Bulacan/Pampanga, North Metro, Central/East Metro + Rizal, Makati/BGC, South Metro + Laguna, and Cavite. Idempotent.
-- Supabase-ready schema, seed, and RLS SQL live under `backend/supabase/`. `schema.sql` and the rewritten `rls.sql` have been applied to the shared project.
+- Persistence runs through repository interfaces under `backend/src/repositories/` (registered in `repositories.module.ts`, marked `@Global()`). Each repository has a Postgres implementation and an in-memory one backed by `AppStore`. The factory picks on `PERSISTENCE_MODE` (`postgres` | `memory`). The Supabase mode was removed; setting it now fails at boot rather than silently falling back to the in-memory store.
+- Multi-step writes go through `UnitOfWork` (`repositories/unit-of-work.ts`), which opens a real transaction in postgres mode and is a pass-through in memory mode. `UnitOfWork.lock(key)` takes a Postgres advisory lock for check-then-act sequences such as the daily capacity cap.
+- Authentication is self-hosted: bcrypt hashes in `profiles.password_hash`, HS256 JWTs signed with `JWT_SECRET` (`common/auth/jwt.ts`). `profiles.token_version` is carried in the `tv` claim so logout-everywhere, password changes, admin resets, and suspensions revoke issued tokens immediately.
+- Schema lives in `backend/db/migrations/*.sql`, applied forward-only by `scripts/migrate.js` and run automatically at boot in postgres mode (`MIGRATE_ON_BOOT`, default on). Seed baseline accounts with `npm run db:seed`.
+- The sandbox and demo seed scripts under `backend/scripts/` (`sandbox.ts`, `seed-sandbox.ts`, `seed-demo-system.ts`, `seed-active-delivery.ts`) still talk to Supabase directly and have not been ported to Postgres. `@supabase/supabase-js` is kept as a devDependency for them only; it is pruned from the production image.
 - Python subprocess scripts for clustering and route ordering live under `backend/python/`.
-- The mobile app is a role-based Flutter app using `BackendRepository` for the main flows, with Supabase session attachment and Realtime table subscriptions when configured.
+- The mobile app is a role-based Flutter app using `BackendRepository` for every flow. It has no Supabase dependency: live updates come from polling via `LiveRefreshMixin` (`mobile/lib/widgets/live_refresh.dart`), and the session token is stored in the platform keystore through `flutter_secure_storage`.
 
 ## Key Files
 
 - `backend/src/app.module.ts`
 - `backend/src/store/app.store.ts`
-- `backend/supabase/schema.sql`
+- `backend/db/migrations/`
 - `backend/python/cluster.py`
 - `backend/python/optimize.py`
 - `mobile/lib/app.dart`
@@ -125,7 +125,7 @@ If you change mobile navigation or shells, prioritize:
 ## Constraints
 
 - Do not remove `docs/context/`; they are source-of-truth project references.
-- Do not replace the current in-memory store with partial Supabase integration unless the full path being introduced is coherent end-to-end.
+- Postgres is the only supported backing store. The in-memory store exists for tests and local demos; do not add a third persistence mode.
 - Keep Python script interfaces compatible with the NestJS subprocess calls.
 - Keep changes ASCII unless the file already requires something else.
 
@@ -148,6 +148,6 @@ Preferred flow:
 
 High-value follow-up work includes:
 
-- replace in-memory backend persistence with Supabase-backed repositories
+- port the sandbox and demo seed scripts off Supabase onto Postgres
 - add richer admin and rider screens
 - deepen AI/GPS/live-push surfacing in the mobile UI

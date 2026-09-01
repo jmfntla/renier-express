@@ -27,7 +27,9 @@ export class UserService {
     return profiles
       .filter((profile) => profile.role === 'member')
       .map((profile) => {
-        const memberOrders = orders.filter((order) => order.senderId === profile.id);
+        const memberOrders = orders.filter(
+          (order) => order.senderId === profile.id,
+        );
         const lastBookingAt = memberOrders
           .map((order) => order.createdAt)
           .sort((left, right) => right.localeCompare(left))[0];
@@ -53,7 +55,10 @@ export class UserService {
         };
       })
       .sort((left, right) => {
-        const leftRank = this.memberSortRank(left.registrationStatus, left.isActive);
+        const leftRank = this.memberSortRank(
+          left.registrationStatus,
+          left.isActive,
+        );
         const rightRank = this.memberSortRank(
           right.registrationStatus,
           right.isActive,
@@ -137,6 +142,8 @@ export class UserService {
       isActive: false,
       rejectionReason: reason ?? profile.rejectionReason,
     });
+    // Without this the suspended user keeps working until their token expires.
+    await this.profiles.bumpTokenVersion(profileId);
     this.notificationService.notify(
       updated.id,
       'Account suspended',

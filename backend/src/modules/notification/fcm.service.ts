@@ -50,11 +50,52 @@ export class FcmService {
           data: this.stringifyData(data),
         });
       } catch (error) {
+        if (FcmService.isDeadTokenError(error)) {
+          // The app was uninstalled or the token rotated. Retire it so every
+          // later push stops paying for a delivery that can never land.
+          this.logger.log(
+            `Retiring unreachable FCM token ${deviceToken.id} for ${profileId}`,
+          );
+          await this.deviceTokens
+            .deactivate(deviceToken.token)
+            .catch((deactivateError: unknown) => {
+              this.logger.warn(
+                `Could not deactivate token ${deviceToken.id}: ${String(deactivateError)}`,
+              );
+            });
+          continue;
+        }
+
         this.logger.error(
           `FCM send failed for token ${deviceToken.id}: ${error}`,
         );
       }
     }
+  }
+
+  /**
+   * firebase-admin reports a permanently undeliverable token either on the
+   * error itself or nested under `errorInfo`, depending on the failure path.
+   */
+  private static isDeadTokenError(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null) {
+      return false;
+    }
+    const candidate = error as {
+      code?: unknown;
+      errorInfo?: { code?: unknown };
+    };
+    const code =
+      typeof candidate.code === 'string'
+        ? candidate.code
+        : typeof candidate.errorInfo?.code === 'string'
+          ? candidate.errorInfo.code
+          : undefined;
+
+    return (
+      code === 'messaging/registration-token-not-registered' ||
+      code === 'messaging/invalid-registration-token'
+    );
   }
 
   private createMessagingClient(): Messaging | undefined {
@@ -71,7 +112,9 @@ export class FcmService {
       !privateKey ||
       privateKey.includes('...')
     ) {
-      this.logger.log('Firebase Admin credentials not configured; FCM disabled.');
+      this.logger.log(
+        'Firebase Admin credentials not configured; FCM disabled.',
+      );
       return undefined;
     }
 
