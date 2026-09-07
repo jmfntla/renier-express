@@ -308,7 +308,9 @@ void main() {
       expect(find.text('Pending Member'), findsNothing);
     });
 
-    testWidgets('filters batches by hub and status labels', (tester) async {
+    // The hub dropdown was replaced by a date filter; status is the only
+    // dropdown left on the batches tab.
+    testWidgets('filters batches by status label', (tester) async {
       final repo = _demoRepository();
 
       await tester.pumpWidget(
@@ -317,14 +319,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('BATCH-001'), findsOneWidget);
-      expect(find.text('BATCH-002'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('batch-hub-all')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Bulacan').last);
-      await tester.pumpAndSettle();
-
-      expect(find.text('BATCH-001'), findsNothing);
       expect(find.text('BATCH-002'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('batch-status-all')));
@@ -384,6 +378,11 @@ void main() {
       expect(find.text('RE-2026-001'), findsOneWidget);
       expect(find.text('Delivered'), findsOneWidget);
       expect(find.text('BATCH-002'), findsOneWidget);
+
+      // This is the point of the test: a batch card used to overflow its row
+      // by 92px at this width. Assert it explicitly so a regression reads as a
+      // layout failure rather than a mystery finder miss.
+      expect(tester.takeException(), isNull);
     });
   });
 }
