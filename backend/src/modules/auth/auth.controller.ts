@@ -88,6 +88,17 @@ export class AuthController {
 
   @UseGuards(AuthGuard, RolesGuard)
   @Roles('admin')
+  @Get('admin/invite-codes')
+  @ApiOperation({
+    summary:
+      'List every invite code with its status: active, used, or expired (admin only)',
+  })
+  listInviteCodes() {
+    return this.authService.listInvites();
+  }
+
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('admin')
   @Post('admin/invites')
   @ApiOperation({ summary: 'Legacy alias: create a one-time invite code' })
   createInvite(@Req() request: { user: Profile }) {

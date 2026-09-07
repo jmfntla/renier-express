@@ -49,6 +49,26 @@ export interface InviteCodeResult extends InviteLink {
   expiresInMinutes: number;
 }
 
+export type InviteCodeStatus = 'active' | 'used' | 'expired';
+
+/**
+ * One row of the admin invite-code list. `status` is derived at read time
+ * rather than stored, so a code that simply ran out its 20 minutes flips to
+ * `expired` without anything having to write to it.
+ */
+export interface InviteCodeSummary {
+  id: string;
+  code: string;
+  status: InviteCodeStatus;
+  createdAt: string;
+  expiresAt: string;
+  usedAt?: string;
+  createdBy: string;
+  createdByName?: string;
+  usedBy?: string;
+  usedByName?: string;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -195,6 +215,32 @@ export class AuthService {
     ).toISOString();
     const invite = await this.invites.create({ createdBy, token, expiresAt });
     return this.enrichInvite(invite);
+  }
+
+  /**
+   * Every invite code ever generated, newest first, tagged with the state an
+   * admin cares about: still usable, already redeemed, or timed out. Used codes
+   * carry the name of the account that redeemed them.
+   */
+  async listInvites(): Promise<InviteCodeSummary[]> {
+    const invites = await this.invites.list();
+    const names = await this.resolveProfileNames(
+      invites.flatMap((invite) => [invite.createdBy, invite.usedBy]),
+    );
+    const now = Date.now();
+
+    return invites.map((invite) => ({
+      id: invite.id,
+      code: invite.token,
+      status: AuthService.inviteStatus(invite, now),
+      createdAt: invite.createdAt,
+      expiresAt: invite.expiresAt,
+      usedAt: invite.usedAt,
+      createdBy: invite.createdBy,
+      createdByName: names.get(invite.createdBy),
+      usedBy: invite.usedBy,
+      usedByName: invite.usedBy ? names.get(invite.usedBy) : undefined,
+    }));
   }
 
   async validateInvite(token: string): Promise<InviteValidationResult> {
@@ -434,6 +480,37 @@ export class AuthService {
       throw new BadRequestException('Invite code has expired');
     }
     return invite;
+  }
+
+  private static inviteStatus(
+    invite: InviteLink,
+    now: number,
+  ): InviteCodeStatus {
+    if (invite.usedAt) {
+      return 'used';
+    }
+    return new Date(invite.expiresAt).getTime() < now ? 'expired' : 'active';
+  }
+
+  /**
+   * Resolves the given profile ids to display names in one pass. Missing ids
+   * (a deleted account, or an invite with no creator recorded) are simply left
+   * out, so callers fall back to showing the raw id or nothing at all.
+   */
+  private async resolveProfileNames(
+    ids: readonly (string | undefined)[],
+  ): Promise<Map<string, string>> {
+    const unique = [...new Set(ids.filter((id): id is string => !!id))];
+    const names = new Map<string, string>();
+    await Promise.all(
+      unique.map(async (id) => {
+        const profile = await this.profiles.getById(id);
+        if (profile?.fullName) {
+          names.set(id, profile.fullName);
+        }
+      }),
+    );
+    return names;
   }
 
   private enrichInvite(invite: InviteLink): InviteCodeResult {

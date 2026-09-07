@@ -373,6 +373,20 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                 ),
                               ),
                             ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: TestKeys.semantics(
+                                TestKeys.adminHomeInviteCodes,
+                                OutlinedButton.icon(
+                                  key: TestKeys.adminHomeInviteCodes,
+                                  onPressed: () =>
+                                      context.push('/admin/invite-codes'),
+                                  icon: const Icon(Icons.list_alt_rounded),
+                                  label: const Text('View Invite Codes'),
+                                ),
+                              ),
+                            ),
                             if (dashboard.pendingMembers.isNotEmpty) ...[
                               const SizedBox(height: 18),
                               Text(

@@ -49,6 +49,13 @@ export class PostgresInviteLinkRepository extends InviteLinkRepository {
     return rowToInvite(rows[0]);
   }
 
+  async list(): Promise<InviteLink[]> {
+    const { rows } = await this.pg.query<InviteLinkRow>(
+      'SELECT * FROM invite_links ORDER BY created_at DESC',
+    );
+    return rows.map(rowToInvite);
+  }
+
   async findByToken(token: string): Promise<InviteLink | undefined> {
     const { rows } = await this.pg.query<InviteLinkRow>(
       'SELECT * FROM invite_links WHERE token = $1',

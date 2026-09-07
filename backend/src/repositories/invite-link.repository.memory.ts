@@ -16,6 +16,10 @@ export class InMemoryInviteLinkRepository extends InviteLinkRepository {
     return Promise.resolve(this.store.createInviteLink(input));
   }
 
+  list(): Promise<InviteLink[]> {
+    return Promise.resolve(this.store.listInviteLinks());
+  }
+
   findByToken(token: string): Promise<InviteLink | undefined> {
     return Promise.resolve(this.store.findInviteByToken(token));
   }

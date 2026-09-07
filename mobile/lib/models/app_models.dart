@@ -1008,6 +1008,49 @@ class AdminMemberSummary {
   final String? verificationMethod;
 }
 
+/// One generated invite code as the admin list shows it. `status` is decided
+/// by the backend at read time ('active' | 'used' | 'expired'), so a code that
+/// simply ran out its 20 minutes reports as expired without anything having
+/// been written to it.
+class InviteCodeSummary {
+  const InviteCodeSummary({
+    required this.id,
+    required this.code,
+    required this.status,
+    required this.createdAt,
+    required this.expiresAt,
+    this.usedAt,
+    this.createdByName,
+    this.usedByName,
+  });
+
+  factory InviteCodeSummary.fromJson(Map<String, dynamic> json) {
+    return InviteCodeSummary(
+      id: json['id'] as String? ?? '',
+      code: json['code'] as String? ?? json['token'] as String? ?? '',
+      status: json['status'] as String? ?? 'active',
+      createdAt: json['createdAt'] as String? ?? '',
+      expiresAt: json['expiresAt'] as String? ?? '',
+      usedAt: json['usedAt'] as String?,
+      createdByName: json['createdByName'] as String?,
+      usedByName: json['usedByName'] as String?,
+    );
+  }
+
+  final String id;
+  final String code;
+  final String status;
+  final String createdAt;
+  final String expiresAt;
+  final String? usedAt;
+  final String? createdByName;
+  final String? usedByName;
+
+  bool get isUsed => status == 'used';
+  bool get isExpired => status == 'expired';
+  bool get isActive => status == 'active';
+}
+
 class AdminRiderSummary {
   const AdminRiderSummary({
     required this.id,
