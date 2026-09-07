@@ -1308,27 +1308,41 @@ class _BatchManagementCard extends StatelessWidget {
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(10),
                 ),
+                // The two indicators share whatever the total is not using, so
+                // a phone-width card ellipsises "Pickup"/"Delivery" instead of
+                // overflowing the row. The stop total keeps its full width —
+                // it is the number that matters most here.
                 child: Row(
                   children: [
-                    _StopIndicator(
-                      icon: Icons.arrow_upward_rounded,
-                      color: AppColors.teal,
-                      label: 'Pickup',
-                      count: batch.pickupCount,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: _StopIndicator(
+                              icon: Icons.arrow_upward_rounded,
+                              color: AppColors.teal,
+                              label: 'Pickup',
+                              count: batch.pickupCount,
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 30,
+                            margin: const EdgeInsets.symmetric(horizontal: 12),
+                            color: AppColors.border,
+                          ),
+                          Flexible(
+                            child: _StopIndicator(
+                              icon: Icons.arrow_downward_rounded,
+                              color: AppColors.primary,
+                              label: 'Delivery',
+                              count: batch.deliveryCount,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    Container(
-                      width: 1,
-                      height: 30,
-                      margin: const EdgeInsets.symmetric(horizontal: 12),
-                      color: AppColors.border,
-                    ),
-                    _StopIndicator(
-                      icon: Icons.arrow_downward_rounded,
-                      color: AppColors.primary,
-                      label: 'Delivery',
-                      count: batch.deliveryCount,
-                    ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Text(
                       '${batch.stopCount}',
                       style: theme.textTheme.headlineSmall?.copyWith(
@@ -1447,10 +1461,15 @@ class _StopIndicator extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 3),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppColors.textSecondary,
+        // The icon and count stay legible at any width; only the word gives.
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
       ],

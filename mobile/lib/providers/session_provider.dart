@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/backend_repository.dart';
 import '../services/session_storage.dart';
 import '../services/pod_outbox.dart';
+import '../services/push_notifications.dart';
 import '../services/upload_service.dart';
 
 final apiClientProvider = Provider((ref) => ApiClient());
@@ -191,7 +192,10 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   Future<void> _registerDeviceToken() async {
     try {
       final messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission();
+      // Creates the notification channel and asks for POST_NOTIFICATIONS,
+      // which Android 13+ requires before anything can reach the tray.
+      await PushNotifications.initialise();
+      await PushNotifications.requestPermissions();
       final token = await messaging.getToken();
       if (token == null || token.isEmpty) {
         return;

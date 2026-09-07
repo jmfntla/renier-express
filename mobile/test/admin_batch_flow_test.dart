@@ -163,6 +163,19 @@ BatchStopDetail _stop({
   );
 }
 
+/// Drives the generate flow from the date step into review. Tapping Continue
+/// now opens a rider-availability sheet that has to be confirmed before
+/// generation starts; riders marked available are pre-selected.
+Future<void> _startGeneration(WidgetTester tester) async {
+  await tester.tap(find.text('Continue'));
+  await tester.pumpAndSettle();
+
+  expect(find.text('Confirm Rider Availability'), findsOneWidget);
+  await tester.tap(find.textContaining('Continue with '));
+  await tester.pump();
+  await tester.pumpAndSettle();
+}
+
 void main() {
   final batchDate = _isoDate();
   final draftBatch = BatchSummary(
@@ -332,9 +345,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Continue'));
-    await tester.pump();
-    await tester.pumpAndSettle();
+    await _startGeneration(tester);
 
     expect(find.text('Review Batches'), findsOneWidget);
     expect(find.textContaining('Generated 2 batches'), findsOneWidget);
@@ -346,12 +357,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('B-2026-0407-001'), findsOneWidget);
+    // The selected batch's code shows on its card and again in the preview
+    // panel, so the first batch legitimately appears more than once.
+    expect(find.text('B-2026-0407-001'), findsWidgets);
     expect(find.text('B-2026-0407-002'), findsOneWidget);
-    expect(find.text('View and Edit'), findsNWidgets(2));
+    expect(find.text('Edit'), findsNWidgets(2));
     expect(find.text('Carlos M.'), findsWidgets);
-    expect(find.textContaining('pickup'), findsWidgets);
-    expect(find.textContaining('delivery'), findsWidgets);
+    expect(find.textContaining('Pickup'), findsWidgets);
+    expect(find.textContaining('Deliver'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -365,9 +378,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Continue'));
-    await tester.pump();
-    await tester.pumpAndSettle();
+    await _startGeneration(tester);
+
     await tester.scrollUntilVisible(
       find.text('B-2026-0407-002'),
       220,
@@ -380,10 +392,11 @@ void main() {
     await tester.tap(find.text('B-2026-0407-002').first);
     await tester.pumpAndSettle();
 
+    // The preview panel follows the selected card, so it now sits under 002.
     expect(find.text('Batch stop preview'), findsOneWidget);
     expect(find.text('B-2026-0407-002'), findsWidgets);
-    expect(find.text('2 pickups'), findsWidgets);
-    expect(find.text('1 delivery'), findsWidgets);
+    expect(find.text('2 Pickups'), findsWidgets);
+    expect(find.text('1 Delivery'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -406,7 +419,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Change Rider'), findsOneWidget);
-    expect(find.text('Run VRP Optimization'), findsOneWidget);
+    expect(find.text('Optimize Now'), findsOneWidget);
     expect(find.text('Carlos M.'), findsWidgets);
     expect(find.text('B-2026-0407-001'), findsWidgets);
     expect(tester.takeException(), isNull);

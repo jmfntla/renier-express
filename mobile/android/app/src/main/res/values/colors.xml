@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tints the small icon and app name on a pushed notification. Matches
+         AppColors.primary in lib/config/design_tokens.dart. -->
+    <color name="notification_accent">#D33F49</color>
+</resources>

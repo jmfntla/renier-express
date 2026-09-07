@@ -132,6 +132,11 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
   Widget build(BuildContext context) {
     final url = _avatarUrl;
     final hasImage = url != null && url.isNotEmpty;
+    // Scale the badge and initials with the circle. At a fixed size the camera
+    // badge covered the initials on the smaller avatars.
+    final badgeIconSize = (widget.radius * 0.42).clamp(11.0, 16.0);
+    final badgePadding = (widget.radius * 0.13).clamp(3.5, 5.0);
+    final initialsSize = widget.radius * 0.62;
     return Semantics(
       button: true,
       label: 'Change profile photo',
@@ -147,9 +152,11 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
                   ? null
                   : Text(
                       _initials(widget.fullName),
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w700,
+                            fontSize: initialsSize,
                           ),
                     ),
             ),
@@ -172,15 +179,15 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
               right: 0,
               bottom: 0,
               child: Container(
-                padding: const EdgeInsets.all(5),
+                padding: EdgeInsets.all(badgePadding),
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                   border: Border.all(color: AppColors.surface, width: 2),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.photo_camera_rounded,
-                  size: 14,
+                  size: badgeIconSize,
                   color: Colors.white,
                 ),
               ),

@@ -9,8 +9,8 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
-import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/app_version_label.dart';
 import '../../widgets/developer_mode_tile.dart';
 import '../../widgets/profile_avatar.dart';
 
@@ -53,8 +53,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
           .businessSettings(token);
       if (mounted) {
         setState(
-          () => _commissionPerDeliveryPhp =
-              settings.riderCommissionPhp.round(),
+          () => _commissionPerDeliveryPhp = settings.riderCommissionPhp.round(),
         );
       }
     } catch (_) {
@@ -194,12 +193,11 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
             final isLoading =
                 profileSnapshot.connectionState == ConnectionState.waiting ||
                 historySnapshot.connectionState == ConnectionState.waiting;
-            final errorMessage =
-                profileSnapshot.hasError
-                    ? '${profileSnapshot.error}'
-                    : historySnapshot.hasError
-                    ? '${historySnapshot.error}'
-                    : null;
+            final errorMessage = profileSnapshot.hasError
+                ? '${profileSnapshot.error}'
+                : historySnapshot.hasError
+                ? '${historySnapshot.error}'
+                : null;
 
             return Column(
               children: [
@@ -217,294 +215,381 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                       padding: EdgeInsets.zero,
                       children: [
                         Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                    child: isLoading
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 48),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        : errorMessage != null
-                        ? EmptyStateCard(
-                            icon: Icons.error_outline_rounded,
-                            title: 'Unable to load rider profile',
-                            message: errorMessage,
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                    // ── Profile header card ──────────────────────────────
-                    SurfaceCard(
-                      child: Stack(
-                        children: [
-                          Positioned(
-                            left: 0,
-                            top: 0,
-                            child: TestKeys.semantics(
-                              TestKeys.riderProfileEdit,
-                              InkWell(
-                                key: TestKeys.riderProfileEdit,
-                                onTap: () => showEditProfileDialog(context),
-                                borderRadius: BorderRadius.circular(999),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(4),
-                                  child: Icon(
-                                    Icons.edit_outlined,
-                                    color: AppColors.textSecondary,
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                          child: isLoading
+                              ? const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 48),
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
                                   ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              const SizedBox(width: 22),
-                              EditableProfileAvatar(
-                                fullName: fullName,
-                                radius: 40,
-                              ),
-                              const SizedBox(width: 18),
-                              Expanded(
-                                child: Column(
+                                )
+                              : errorMessage != null
+                              ? EmptyStateCard(
+                                  icon: Icons.error_outline_rounded,
+                                  title: 'Unable to load rider profile',
+                                  message: errorMessage,
+                                )
+                              : Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      fullName,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    _InfoLine(
-                                      icon: Icons.call_outlined,
-                                      text: contactNumber,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    _InfoLine(
-                                      icon: Icons.mail_outline_rounded,
-                                      text: email,
-                                    ),
-                                    if (riderProfile.vehiclePlate != null &&
-                                        riderProfile.vehiclePlate!.isNotEmpty) ...[
-                                      const SizedBox(height: 6),
-                                      _InfoLine(
-                                        icon: Icons.directions_car_outlined,
-                                        text: riderProfile.vehiclePlate!,
+                                    // ── Profile header card ──────────────────────────────
+                                    // Identity on top, contact details full width underneath:
+                                    // squeezing the email into the column beside the avatar
+                                    // wrapped it mid-address on a 1080px-wide phone.
+                                    SurfaceCard(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        16,
+                                        8,
+                                        18,
                                       ),
-                                    ],
-                                    const SizedBox(height: 6),
-                                    _InfoLine(
-                                      icon: Icons.star_rounded,
-                                      text: riderProfile.ratingCount == 0
-                                          ? 'No ratings yet'
-                                          : '${riderProfile.ratingAverage.toStringAsFixed(1)} '
-                                                '(${riderProfile.ratingCount} '
-                                                '${riderProfile.ratingCount == 1 ? 'rating' : 'ratings'})',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    // ── Availability toggle ───────────────────────────────
-                    _buildAvailabilityCard(),
-                    const SizedBox(height: 14),
-                    // ── Coverage zones card (collapsible) ────────────────
-                    SurfaceCard(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Coverage Zones',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
-                                      ?.copyWith(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                ),
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    ...(_zonesExpanded
-                                            ? coverageZones
-                                            : coverageZones.take(3))
-                                        .map(
-                                          (zone) => Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 6,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.primaryTint,
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                            child: Text(
-                                              zone,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodyMedium
-                                                  ?.copyWith(
-                                                    color: AppColors.primary,
-                                                    fontWeight: FontWeight.w600,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              EditableProfileAvatar(
+                                                fullName: fullName,
+                                                radius: 32,
+                                              ),
+                                              const SizedBox(width: 14),
+                                              Expanded(
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        top: 4,
+                                                      ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        fullName,
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .titleLarge
+                                                            ?.copyWith(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(height: 4),
+                                                      Text(
+                                                        riderSince,
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .bodySmall
+                                                            ?.copyWith(
+                                                              color: AppColors
+                                                                  .textTertiary,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(
+                                                        height: 10,
+                                                      ),
+                                                      _RatingPill(
+                                                        profile: riderProfile,
+                                                      ),
+                                                    ],
                                                   ),
+                                                ),
+                                              ),
+                                              // The pen sits with the name it edits instead of
+                                              // floating loose in the card's top-left corner.
+                                              TestKeys.semantics(
+                                                TestKeys.riderProfileEdit,
+                                                IconButton(
+                                                  key:
+                                                      TestKeys.riderProfileEdit,
+                                                  onPressed: () => context.push(
+                                                    '/account/edit-profile',
+                                                  ),
+                                                  tooltip: 'Edit profile',
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  icon: const Icon(
+                                                    Icons.edit_outlined,
+                                                    size: 20,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 16),
+                                          const Padding(
+                                            padding: EdgeInsets.only(right: 8),
+                                            child: Divider(
+                                              height: 1,
+                                              color: AppColors.border,
                                             ),
                                           ),
-                                        ),
-                                    if (!_zonesExpanded &&
-                                        coverageZones.length > 3)
-                                      GestureDetector(
-                                        onTap: () => setState(
-                                          () => _zonesExpanded = true,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.surfaceAlt,
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                            border: Border.all(
-                                              color: AppColors.borderStrong,
+                                          const SizedBox(height: 14),
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                _InfoLine(
+                                                  icon: Icons.call_outlined,
+                                                  text: contactNumber,
+                                                ),
+                                                const SizedBox(height: 12),
+                                                _InfoLine(
+                                                  icon: Icons
+                                                      .mail_outline_rounded,
+                                                  text: email,
+                                                ),
+                                                if (riderProfile.vehiclePlate !=
+                                                        null &&
+                                                    riderProfile
+                                                        .vehiclePlate!
+                                                        .isNotEmpty) ...[
+                                                  const SizedBox(height: 12),
+                                                  _InfoLine(
+                                                    icon: Icons
+                                                        .directions_car_outlined,
+                                                    text: riderProfile
+                                                        .vehiclePlate!,
+                                                  ),
+                                                ],
+                                              ],
                                             ),
                                           ),
-                                          child: Text(
-                                            '+${coverageZones.length - 3} more',
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    // ── Availability toggle ───────────────────────────────
+                                    _buildAvailabilityCard(),
+                                    const SizedBox(height: 14),
+                                    // ── Coverage zones card (collapsible) ────────────────
+                                    SurfaceCard(
+                                      child: Column(
+                                        // Stretch so the card spans the same
+                                        // width as the cards above rather than
+                                        // shrinking to fit its chips.
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Text(
+                                            'Coverage Zones',
                                             style: Theme.of(context)
                                                 .textTheme
-                                                .bodyMedium
+                                                .titleSmall
                                                 ?.copyWith(
-                                                  color: AppColors.primary,
-                                                  fontWeight: FontWeight.w600,
+                                                  color:
+                                                      AppColors.textSecondary,
                                                 ),
                                           ),
-                                        ),
-                                      ),
-                                    if (_zonesExpanded &&
-                                        coverageZones.length > 3)
-                                      GestureDetector(
-                                        onTap: () => setState(
-                                          () => _zonesExpanded = false,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.surfaceAlt,
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                            border: Border.all(
-                                              color: AppColors.borderStrong,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            'Show less',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.copyWith(
-                                                  color: AppColors.primary,
-                                                  fontWeight: FontWeight.w600,
+                                          const SizedBox(height: 10),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            children: [
+                                              ...(_zonesExpanded
+                                                      ? coverageZones
+                                                      : coverageZones.take(3))
+                                                  .map(
+                                                    (zone) => Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 12,
+                                                            vertical: 6,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: AppColors
+                                                            .primaryTint,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              999,
+                                                            ),
+                                                      ),
+                                                      child: Text(
+                                                        zone,
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .bodyMedium
+                                                            ?.copyWith(
+                                                              color: AppColors
+                                                                  .primary,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                              if (!_zonesExpanded &&
+                                                  coverageZones.length > 3)
+                                                GestureDetector(
+                                                  onTap: () => setState(
+                                                    () => _zonesExpanded = true,
+                                                  ),
+                                                  child: Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 12,
+                                                          vertical: 6,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          AppColors.surfaceAlt,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            999,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: AppColors
+                                                            .borderStrong,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      '+${coverageZones.length - 3} more',
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodyMedium
+                                                          ?.copyWith(
+                                                            color: AppColors
+                                                                .primary,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
                                                 ),
+                                              if (_zonesExpanded &&
+                                                  coverageZones.length > 3)
+                                                GestureDetector(
+                                                  onTap: () => setState(
+                                                    () =>
+                                                        _zonesExpanded = false,
+                                                  ),
+                                                  child: Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 12,
+                                                          vertical: 6,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          AppColors.surfaceAlt,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            999,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: AppColors
+                                                            .borderStrong,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      'Show less',
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodyMedium
+                                                          ?.copyWith(
+                                                            color: AppColors
+                                                                .primary,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 18),
+                                    // ── Earnings overview (calendar redesign) ────────────
+                                    _EarningsOverview(
+                                      deliveries: history.deliveries,
+                                      commissionPerDelivery:
+                                          _commissionPerDeliveryPhp,
+                                    ),
+                                    const SizedBox(height: 18),
+                                    // ── Settings ─────────────────────────────────────────
+                                    _SettingsGroup(
+                                      items: [
+                                        _SettingsItem(
+                                          icon: Icons.mail_outline_rounded,
+                                          iconTint: AppColors.textTertiary,
+                                          iconBg: AppColors.surfaceAlt,
+                                          label: 'Change Email',
+                                          testKey:
+                                              TestKeys.riderProfileChangeEmail,
+                                          onTap: () => context.push(
+                                            '/account/change-email',
                                           ),
                                         ),
+                                        _SettingsItem(
+                                          icon: Icons.lock_outline_rounded,
+                                          iconTint: AppColors.primary,
+                                          iconBg: AppColors.primaryTint,
+                                          label: 'Change Password',
+                                          testKey: TestKeys
+                                              .riderProfileChangePassword,
+                                          onTap: () => context.push(
+                                            '/account/change-password',
+                                          ),
+                                        ),
+                                        _SettingsItem(
+                                          icon:
+                                              Icons.notifications_none_rounded,
+                                          iconTint: AppColors.amber,
+                                          iconBg: AppColors.amberTint,
+                                          label: 'Notification Preferences',
+                                          testKey: TestKeys
+                                              .riderProfilePushNotifications,
+                                          onTap: () => context.push(
+                                            '/notification-preferences',
+                                          ),
+                                        ),
+                                        _SettingsItem(
+                                          icon: Icons.help_outline_rounded,
+                                          iconTint: Colors.blue,
+                                          iconBg: const Color(0xFFE8F0FF),
+                                          label: 'Help & Support',
+                                          testKey: TestKeys.riderProfileHelp,
+                                          onTap: () =>
+                                              context.push('/contact-support'),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 18),
+                                    const DeveloperModeTile(),
+                                    const SizedBox(height: 18),
+                                    const AppVersionLabel(),
+                                    const SizedBox(height: 18),
+                                    TestKeys.semantics(
+                                      TestKeys.riderProfileLogout,
+                                      OutlinedButton(
+                                        key: TestKeys.riderProfileLogout,
+                                        onPressed: _logout,
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size.fromHeight(
+                                            54,
+                                          ),
+                                          foregroundColor: AppColors.primary,
+                                          side: const BorderSide(
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        child: const Text('Logout'),
                                       ),
+                                    ),
                                   ],
                                 ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            riderSince,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(color: AppColors.textSecondary),
-                            textAlign: TextAlign.right,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    // ── Earnings overview (calendar redesign) ────────────
-                    _EarningsOverview(
-                      deliveries: history.deliveries,
-                      commissionPerDelivery: _commissionPerDeliveryPhp,
-                    ),
-                    const SizedBox(height: 18),
-                    // ── Settings ─────────────────────────────────────────
-                    _SettingsGroup(
-                      items: [
-                        _SettingsItem(
-                          icon: Icons.mail_outline_rounded,
-                          iconTint: AppColors.textTertiary,
-                          iconBg: AppColors.surfaceAlt,
-                          label: 'Change Email',
-                          testKey: TestKeys.riderProfileChangeEmail,
-                          onTap: () => showChangeEmailDialog(context),
                         ),
-                        _SettingsItem(
-                          icon: Icons.lock_outline_rounded,
-                          iconTint: AppColors.primary,
-                          iconBg: AppColors.primaryTint,
-                          label: 'Change Password',
-                          testKey: TestKeys.riderProfileChangePassword,
-                          onTap: () => showChangePasswordDialog(context),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.notifications_none_rounded,
-                          iconTint: AppColors.amber,
-                          iconBg: AppColors.amberTint,
-                          label: 'Notification Preferences',
-                          testKey: TestKeys.riderProfilePushNotifications,
-                          onTap: () =>
-                              context.push('/notification-preferences'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.help_outline_rounded,
-                          iconTint: Colors.blue,
-                          iconBg: const Color(0xFFE8F0FF),
-                          label: 'Help & Support',
-                          testKey: TestKeys.riderProfileHelp,
-                          onTap: () => context.push('/contact-support'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    const DeveloperModeTile(),
-                    const SizedBox(height: 26),
-                    TestKeys.semantics(
-                      TestKeys.riderProfileLogout,
-                      OutlinedButton(
-                        key: TestKeys.riderProfileLogout,
-                        onPressed: _logout,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(54),
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.primary),
-                        ),
-                        child: const Text('Logout'),
-                      ),
-                    ),
-                            ],
-                          ),
-                  ),
                       ],
                     ),
                   ),
@@ -583,7 +668,6 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
     }
     return 'Rider since ${formatPhilippineRaw(raw, 'MMM d, yyyy')}';
   }
-
 }
 
 // ── Earnings Overview widget ─────────────────────────────────────────────────
@@ -674,8 +758,11 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
       case 'weekly':
         final mon = _viewDate.subtract(Duration(days: _viewDate.weekday - 1));
         final nowMon = now.subtract(Duration(days: now.weekday - 1));
-        return DateTime(mon.year, mon.month, mon.day)
-            .isBefore(DateTime(nowMon.year, nowMon.month, nowMon.day));
+        return DateTime(
+          mon.year,
+          mon.month,
+          mon.day,
+        ).isBefore(DateTime(nowMon.year, nowMon.month, nowMon.day));
       case 'monthly':
         return !(_viewDate.year == now.year && _viewDate.month == now.month);
       case 'yearly':
@@ -843,11 +930,8 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                       children: [
                         Text(
                           '$count',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -865,12 +949,11 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                       children: [
                         Text(
                           currency.format(earnings),
-                          style: Theme.of(
-                            context,
-                          ).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.teal,
-                          ),
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.teal,
+                              ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -958,7 +1041,8 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                 return const Expanded(child: SizedBox(height: 34));
               }
               final hasDeliveries = deliveryDays.contains(day);
-              final isToday = today.year == _viewDate.year &&
+              final isToday =
+                  today.year == _viewDate.year &&
                   today.month == _viewDate.month &&
                   today.day == day;
               return Expanded(
@@ -1060,8 +1144,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                 style: TextStyle(
                   fontSize: 11,
                   color: isToday ? AppColors.primary : AppColors.textSecondary,
-                  fontWeight:
-                      isToday ? FontWeight.bold : FontWeight.normal,
+                  fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
               Text(
@@ -1094,7 +1177,20 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
 
     final maxCount = monthCounts.fold(0, (a, b) => a > b ? a : b);
     const barMaxHeight = 44.0;
-    const monthLabels = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    const monthLabels = [
+      'J',
+      'F',
+      'M',
+      'A',
+      'M',
+      'J',
+      'J',
+      'A',
+      'S',
+      'O',
+      'N',
+      'D',
+    ];
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -1127,8 +1223,8 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                   decoration: BoxDecoration(
                     color: count > 0
                         ? (isCurrentMonth
-                            ? AppColors.teal
-                            : AppColors.teal.withValues(alpha: 0.45))
+                              ? AppColors.teal
+                              : AppColors.teal.withValues(alpha: 0.45))
                         : AppColors.border,
                     borderRadius: BorderRadius.circular(3),
                   ),
@@ -1142,7 +1238,9 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                   color: isCurrentMonth
                       ? AppColors.primary
                       : AppColors.textTertiary,
-                  fontWeight: isCurrentMonth ? FontWeight.bold : FontWeight.normal,
+                  fontWeight: isCurrentMonth
+                      ? FontWeight.bold
+                      : FontWeight.normal,
                 ),
               ),
             ],
@@ -1154,6 +1252,51 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
 }
 
 // ── Shared sub-widgets ────────────────────────────────────────────────────────
+
+/// Rating shown as a tinted pill so an unrated rider reads as a neutral state
+/// rather than as another grey contact line.
+class _RatingPill extends StatelessWidget {
+  const _RatingPill({required this.profile});
+
+  final RiderProfileSummary profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final unrated = profile.ratingCount == 0;
+    final color = unrated ? AppColors.textTertiary : AppColors.amber;
+    final label = unrated
+        ? 'No ratings yet'
+        : '${profile.ratingAverage.toStringAsFixed(1)} · '
+              '${profile.ratingCount} '
+              '${profile.ratingCount == 1 ? 'rating' : 'ratings'}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: unrated ? AppColors.surfaceAlt : AppColors.amberTint,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            unrated ? Icons.star_outline_rounded : Icons.star_rounded,
+            size: 15,
+            color: color,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: unrated ? AppColors.textSecondary : AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _InfoLine extends StatelessWidget {
   const _InfoLine({required this.icon, required this.text});

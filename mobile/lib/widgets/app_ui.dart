@@ -792,19 +792,26 @@ class EmptyStateCard extends StatelessWidget {
     return SurfaceCard(
       tint: AppColors.surfaceAlt,
       child: Column(
+        // Fill the parent's width. Inside a Column that aligns its children to
+        // the start, the card would otherwise shrink to the width of its own
+        // text and sit narrower than the cards stacked above it.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AppColors.primaryTint,
-              borderRadius: BorderRadius.circular(18),
+          Center(
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: AppColors.primaryTint,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(icon, color: AppColors.primary),
             ),
-            child: Icon(icon, color: AppColors.primary),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             title,
+            textAlign: TextAlign.center,
             style: GoogleFonts.plusJakartaSans(
               fontSize: 18,
               fontWeight: FontWeight.w700,
