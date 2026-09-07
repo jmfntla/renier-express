@@ -1,0 +1,28 @@
+# Throwaway Postgres for the integration suite (npm run test:pg).
+#
+#   npm run test:pg:up
+#   DATABASE_URL=postgresql://renier:renier@localhost:55432/renier_test npm run test:pg
+#   npm run test:pg:down
+#
+# Any disposable Postgres works instead — a local install, a scratch cloud
+# database. The name must contain "test": the suite truncates every table.
+#
+# Port 55432 so it never collides with a local Postgres on 5432. Data lives in
+# a tmpfs — the suite truncates between tests and nothing here is worth keeping.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: renier-test-postgres
+    environment:
+      POSTGRES_USER: renier
+      POSTGRES_PASSWORD: renier
+      POSTGRES_DB: renier_test
+    ports:
+      - '55432:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U renier -d renier_test']
+      interval: 2s
+      timeout: 3s
+      retries: 20

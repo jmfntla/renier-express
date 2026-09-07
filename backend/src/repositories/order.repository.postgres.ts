@@ -141,7 +141,9 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
   if (patch.itemPhotoPath !== undefined)
     out.item_photo_path = patch.itemPhotoPath ?? null;
   if (patch.paymentOnDelivery !== undefined) {
-    out.payment_on_delivery = patch.paymentOnDelivery ?? null;
+    // NOT NULL, so a null here means "clear it", which the column cannot
+    // express. Fall back to the column default rather than failing the write.
+    out.payment_on_delivery = patch.paymentOnDelivery ?? false;
   }
   if (patch.codAmount !== undefined) out.cod_amount = patch.codAmount ?? null;
   if (patch.deliveryFeeAmount !== undefined) {
@@ -272,7 +274,10 @@ export class PostgresOrderRepository extends OrderRepository {
         input.timeWindowPreference ?? null,
         input.itemDescription,
         input.itemPhotoPath ?? null,
-        input.paymentOnDelivery ?? null,
+        // payment_on_delivery is NOT NULL DEFAULT false, but the field is
+        // optional on CreateOrderInput. Passing null violated the constraint;
+        // memory mode simply left it falsy, so postgres mode disagreed.
+        input.paymentOnDelivery ?? false,
         input.codAmount ?? null,
         input.deliveryFeeAmount ?? null,
         input.totalCollectionAmount ?? null,

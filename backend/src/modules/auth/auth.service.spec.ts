@@ -186,6 +186,44 @@ describe('AuthService', () => {
       expect(expiresInMs).toBeLessThanOrEqual(20 * 60 * 1000 + 5_000);
     });
 
+    it('lists every code newest first with its live status', async () => {
+      const admin = store
+        .listProfiles()
+        .find((profile) => profile.role === 'admin')!;
+
+      const active = await service.createInvite(admin.id);
+      const redeemed = await service.createInvite(admin.id);
+      const expired = store.createInviteLink({
+        createdBy: admin.id,
+        token: 'Zz9yX8wV7u',
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+      });
+
+      const registration = await service.register({
+        fullName: 'Listed Invite User',
+        email: 'listed.invite@example.com',
+        contactNumber: '09170000011',
+        password: 'Password123!',
+        inviteCode: redeemed.code,
+      });
+
+      const listed = await service.listInvites();
+      const byCode = new Map(listed.map((item) => [item.code, item]));
+
+      expect(listed).toHaveLength(3);
+      expect(byCode.get(active.code)?.status).toBe('active');
+      expect(byCode.get(expired.token)?.status).toBe('expired');
+      expect(byCode.get(redeemed.code)?.status).toBe('used');
+      expect(byCode.get(redeemed.code)?.usedAt).toBeTruthy();
+      expect(byCode.get(redeemed.code)?.usedBy).toBe(registration.profile.id);
+      expect(byCode.get(redeemed.code)?.usedByName).toBe('Listed Invite User');
+      expect(byCode.get(active.code)?.createdByName).toBe(admin.fullName);
+      expect(byCode.get(active.code)?.usedBy).toBeUndefined();
+
+      const createdAts = listed.map((item) => item.createdAt);
+      expect([...createdAts].sort().reverse()).toEqual(createdAts);
+    });
+
     it('reports invite code validation state accurately', async () => {
       const admin = store
         .listProfiles()
