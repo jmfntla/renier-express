@@ -839,8 +839,14 @@ class AppNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The app draws edge to edge, so the bar's own 12px of breathing room has to
+    // clear the gesture/navigation bar as well or the labels sit underneath it.
+    // `padding` (not `viewPadding`) so the inset drops to zero when the keyboard
+    // covers the system bar.
+    final systemBottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+      padding: EdgeInsets.fromLTRB(8, 8, 8, 12 + systemBottomInset),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),

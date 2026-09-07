@@ -66,6 +66,7 @@ ThemeData buildAppTheme() {
       backgroundColor: Colors.transparent,
       foregroundColor: AppColors.textPrimary,
       elevation: 0,
+      systemOverlayStyle: appSystemUiOverlayStyle,
     ),
     dividerColor: AppColors.border,
     inputDecorationTheme: InputDecorationTheme(

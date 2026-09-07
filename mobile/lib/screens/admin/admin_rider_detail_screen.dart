@@ -123,7 +123,12 @@ class _AdminRiderDetailScreenState
               await _future;
             },
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                32 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
                 const SizedBox(height: 20),
                 _buildHeader(data),

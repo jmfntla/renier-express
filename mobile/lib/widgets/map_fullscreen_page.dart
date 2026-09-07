@@ -75,7 +75,9 @@ class _MapFullscreenPageState extends State<MapFullscreenPage> {
           ),
           Positioned(
             right: 12,
-            bottom: 40,
+            // Keep the zoom controls above the gesture bar without letterboxing
+            // the map itself, which is meant to run edge to edge.
+            bottom: 40 + MediaQuery.paddingOf(context).bottom,
             child: Column(
               children: [
                 MapControlButton(
