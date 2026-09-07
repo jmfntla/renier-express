@@ -12,6 +12,22 @@ types.setTypeParser(1700, (value: string | null) =>
   value === null ? null : Number(value),
 );
 
+// TIMESTAMPTZ (1184) and TIMESTAMP (1114) default to a JS `Date`, but every
+// timestamp in `store/types` is declared as an ISO `string` (matching memory
+// mode) and callers sort them with `localeCompare` — which throws on a `Date`.
+// Parse straight to the ISO string the domain types promise. The wire format is
+// unchanged: this is exactly what `JSON.stringify` produced from those `Date`s.
+const toIsoTimestamp = (value: string | null) =>
+  value === null ? null : new Date(value).toISOString();
+types.setTypeParser(1184, toIsoTimestamp);
+types.setTypeParser(1114, toIsoTimestamp);
+
+// DATE (1082) is modelled as a plain `YYYY-MM-DD` key. node-postgres turns it
+// into a `Date` at *local* midnight, which slides to the previous day once
+// re-serialized as UTC from any positive-offset zone (e.g. Asia/Manila). Keep
+// the raw string the server already sent.
+types.setTypeParser(1082, (value: string | null) => value);
+
 /**
  * Thin `pg.Pool` wrapper shared by every Postgres repository.
  *
