@@ -63,16 +63,10 @@ the ordinary sense:
 | Maps key | `mobile/.env` (gitignored, never committed) | Ships inside the APK as an asset. Not in git history — restrict it, no rotation needed unless a build has already left your hands |
 | Firebase Android API key | `mobile/android/app/google-services.json` (**committed**) | Public by design; Firebase security rules are the real control. Still worth restricting by package + SHA-1 |
 
-### 3. Firebase App Distribution
+### 3. GitHub secrets
 
-The Firebase project already exists (`firebase_core` in pubspec,
-`android/app/google-services.json` committed). Enable App Distribution, create a
-tester group named `testers`, and add teammate emails. Create a service account
-with the **Firebase App Distribution Admin** role and download its JSON.
-
-### 4. GitHub secrets
-
-Settings → Secrets and variables → Actions:
+Settings → Secrets and variables → Actions. These five are what a GitHub
+Release needs — nothing else is required:
 
 | Secret | Value |
 |---|---|
@@ -81,9 +75,27 @@ Settings → Secrets and variables → Actions:
 | `ANDROID_KEY_ALIAS` | `renier-express` |
 | `ANDROID_KEY_PASSWORD` | key password |
 | `MOBILE_ENV_FILE` | full contents of `mobile/.env` |
-| `GOOGLE_SERVICES_JSON_BASE64` | base64 of `google-services.json` (only if gitignored) |
+
+### 4. Firebase App Distribution (optional)
+
+Skip this section unless you want Firebase as well; the workflow detects the
+absence of `FIREBASE_APP_ID` and skips App Distribution, and the GitHub Release
+is published either way.
+
+The Firebase project already exists (`firebase_core` in pubspec,
+`android/app/google-services.json` committed). Enable App Distribution, create a
+tester group named `testers`, and add teammate emails. Create a service account
+with the **Firebase App Distribution Admin** role and download its JSON. Then
+add both of these — setting only one fails the build on purpose:
+
+| Secret | Value |
+|---|---|
 | `FIREBASE_APP_ID` | e.g. `1:123456789:android:abc123` |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | the service account JSON, whole file |
+
+`GOOGLE_SERVICES_JSON_BASE64` is listed in the workflow header but is **not**
+needed today: `mobile/android/app/google-services.json` is committed. It only
+becomes relevant if that file is ever gitignored.
 
 ## Cutting a release
 
@@ -112,19 +124,76 @@ the tester group and release notes.
 
 The workflow (`.github/workflows/release-mobile-apk.yml`) writes `.env`,
 `google-services.json`, and `key.properties` from secrets, builds the release
-APK, **fails the build if it turns out debug-signed**, then publishes to three
-places:
+APK, **fails the build if it turns out debug-signed**, then publishes to:
 
 | Destination | When | Purpose |
 |---|---|---|
-| Firebase App Distribution | every run | How testers actually install: email invite, no repo access needed, update notifications |
-| GitHub Release, as `renier-express-<tag>.apk` | tag pushes only | Durable archive of exactly what shipped, with release notes |
-| Workflow artifact | every run | 90-day fallback. Zipped by GitHub, so not a usable tester download |
+| GitHub Release, as `renier-express-<tag>.apk` | tag pushes only | The tester download, and the durable archive of exactly what shipped |
+| Workflow artifact | every run | Fallback for manual runs. Zipped by GitHub, so not a usable tester download |
+| Firebase App Distribution | every run, **if configured** | Optional. Email invite, no repo access needed, update notifications |
 
 The GitHub Release is skipped on manual `workflow_dispatch` runs so ad-hoc test
-builds do not litter the Releases page. Note this repo is **private**, so a
-Release asset still requires repo access to download — Firebase is the channel
-for anyone who is not a collaborator.
+builds do not litter the Releases page.
+
+> **This repo is private, so the Release asset URL requires a GitHub account
+> with repo access.** A logged-out tester following that link gets a 404, not a
+> download. Testers therefore do not get the GitHub link — they get the backend
+> download page below.
+
+## How testers actually get the APK
+
+Testers go to **<https://renier-api-staging.up.railway.app/download>**. No
+GitHub account, no Firebase, no tester group — just a link.
+
+The backend does not store the APK. Railway's container filesystem is
+ephemeral: anything written to it is gone on the next deploy or restart, and
+the release workflow has no way to write into a running container anyway. So
+the GitHub Release stays the single source of truth, and the backend is a thin
+public gateway in front of it:
+
+1. `GET /download` renders a small install page naming the current version.
+2. `GET /download/android` asks the GitHub API for the newest non-draft release
+   tagged `mobile-v*`, requests its `.apk` asset with
+   `Accept: application/octet-stream`, and **302s the tester to the pre-signed
+   URL GitHub answers with**.
+3. `GET /download/android/latest.json` returns the same metadata as JSON.
+
+The backend holds the token; the tester holds nothing. Cutting a new release is
+all it takes for the link to start serving the new build — there is nothing to
+re-upload.
+
+Two details in `download.service.ts` are load-bearing and easy to undo by
+accident:
+
+- The asset fetch uses `redirect: 'manual'`. Following the redirect in-process
+  would re-send the `Authorization` header to the object host, which rejects a
+  request carrying both its own signature and a bearer token.
+- It redirects instead of streaming. Proxying a ~50MB APK would occupy a Node
+  worker for the length of every download and risk the platform response
+  timeout.
+
+Release *metadata* is cached for 5 minutes; the pre-signed URL is minted per
+request, because it expires in minutes. That is also why `/download/android`
+sends `Cache-Control: no-store` — a cached redirect would point testers at a
+dead URL.
+
+### Backend environment variables
+
+Set these on the Railway service (Variables tab):
+
+| Variable | Value |
+|---|---|
+| `GITHUB_RELEASE_TOKEN` | fine-grained PAT, **Contents: Read-only**, scoped to this repo |
+| `GITHUB_RELEASE_REPO` | `jmfntla/renier-express` (default, set it only if the repo moves) |
+| `GITHUB_RELEASE_TAG_PREFIX` | `mobile-v` (default) |
+
+Without `GITHUB_RELEASE_TOKEN` the page renders and says downloads are not
+configured, rather than erroring — so a missing variable is visible instead of
+silent.
+
+> Fine-grained PATs expire. Note the expiry date somewhere; when it lapses the
+> download page starts reporting that no build is available, which looks like a
+> release problem rather than a token problem.
 
 ## Building locally
 
@@ -169,10 +238,14 @@ row and re-seed.
 
 ## What testers do
 
-They get an email from Firebase, install the **App Tester** app once, and every
-subsequent build arrives as a notification. If you instead hand them the `.apk`
-directly, they must enable "Install unknown apps" for whichever app opens the
-file.
+Open <https://renier-api-staging.up.railway.app/download> on the Android phone,
+tap Download, then open the downloaded file. Android asks them to allow
+"Install unknown apps" for their browser — that prompt is expected, looks
+alarming, and only has to be granted once. The download page says so, because
+testers who were not warned tend to stop there.
+
+Via Firebase, if you configured it: they get an email, install the **App
+Tester** app once, and every subsequent build arrives as a notification.
 
 ## Troubleshooting
 
@@ -180,6 +253,8 @@ file.
 |---|---|---|
 | "App not installed" on an update | New APK signed with a different key | Uninstall first. Then find out why the key changed — this should never happen after the keystore is fixed |
 | App opens, every screen empty | `API_BASE_URL` wrong or backend down | `curl https://renier-api-staging.up.railway.app/health` |
+| `/download` says downloads are not configured | `GITHUB_RELEASE_TOKEN` unset on Railway | Add it in the Variables tab and redeploy |
+| `/download` says no build is available | No `mobile-v*` release yet, or the PAT expired / lost repo access | `gh release list`; then check the PAT's expiry and repo scope |
 | App crashes at startup with `StateError` | `API_BASE_URL` missing from the bundled `.env` | Check the `MOBILE_ENV_FILE` secret, or your local `mobile/.env` |
 | `keytool` says "Not a signed jar file" | Expected — the APK has no v1 signature | Use `apksigner verify --print-certs` instead |
 | Maps tiles blank | Maps key restricted to a SHA-1 the build does not use | Add the build's signing SHA-1 to the key restrictions |
