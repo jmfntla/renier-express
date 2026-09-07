@@ -52,7 +52,12 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
   }
 
   Future<void> _refresh() async {
-    setState(() => _future = _load(forceRefresh: true));
+    // Block body, not `=> _future = ...`: an arrow closure returns
+    // the assignment's value, and setState rejects a callback that
+    // returns a Future.
+    setState(() {
+      _future = _load(forceRefresh: true);
+    });
     await _future;
   }
 

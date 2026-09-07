@@ -119,7 +119,12 @@ class _AdminRiderDetailScreenState
           final data = snapshot.data!;
           return RefreshIndicator(
             onRefresh: () async {
-              setState(() => _future = _load());
+              // Block body, not `=> _future = ...`: an arrow closure
+              // returns the assignment's value, and setState rejects a
+              // callback that returns a Future.
+              setState(() {
+                _future = _load();
+              });
               await _future;
             },
             child: ListView(
