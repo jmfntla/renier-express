@@ -1,0 +1,9 @@
+# Just enough for CI to run the backend e2e suite: batch generation shells out
+# to DBSCAN clustering (scikit-learn/numpy) and OR-Tools routing.
+#
+# Deliberately excludes prophet and xgboost from requirements.txt — no e2e test
+# asserts on the forecast or ETA models, and the app degrades without them.
+# Keep these pins in step with requirements.txt.
+numpy==2.4.4
+scikit-learn==1.8.0
+ortools==9.15.6755

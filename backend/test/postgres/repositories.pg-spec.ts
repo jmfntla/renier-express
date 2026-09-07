@@ -1,0 +1,205 @@
+import { PgService } from '../../src/postgres/pg.service';
+import { PostgresProfileRepository } from '../../src/repositories/profile.repository.postgres';
+import { PostgresOrderRepository } from '../../src/repositories/order.repository.postgres';
+import {
+  closePg,
+  createPgService,
+  memberInput,
+  orderInput,
+  truncateAll,
+} from './harness';
+
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Round-trips the Postgres repositories against a real database.
+ *
+ * The point is the *runtime* types. `store/types` declares every timestamp as
+ * an ISO `string`, and callers sort them with `localeCompare` — but
+ * node-postgres hands TIMESTAMPTZ back as a `Date` unless a type parser says
+ * otherwise. A hand-written row fixture cannot catch that (the fixture author
+ * writes whatever the interface claims); only the driver can.
+ */
+describe('Postgres repositories (integration)', () => {
+  let pg: PgService;
+  let profiles: PostgresProfileRepository;
+  let orders: PostgresOrderRepository;
+
+  beforeAll(() => {
+    pg = createPgService();
+    profiles = new PostgresProfileRepository(pg);
+    orders = new PostgresOrderRepository(pg);
+  });
+
+  beforeEach(async () => {
+    await truncateAll(pg);
+  });
+
+  afterAll(async () => {
+    await closePg(pg);
+  });
+
+  describe('timestamps', () => {
+    it('returns createdAt/updatedAt as ISO strings, not Date objects', async () => {
+      const profile = await profiles.create(memberInput());
+
+      expect(typeof profile.createdAt).toBe('string');
+      expect(typeof profile.updatedAt).toBe('string');
+      expect(profile.createdAt).toMatch(ISO);
+    });
+
+    it('survives the string sort that broke GET /admin/members', async () => {
+      await profiles.create(memberInput());
+      await profiles.create(memberInput());
+
+      const all = await profiles.list();
+
+      expect(all).toHaveLength(2);
+      expect(() =>
+        [...all].sort((left, right) =>
+          right.createdAt.localeCompare(left.createdAt),
+        ),
+      ).not.toThrow();
+    });
+
+    it('returns a nullable timestamp as an ISO string when present', async () => {
+      const member = await profiles.create(memberInput());
+      const order = await orders.create(
+        orderInput(member.id, {
+          intradayExpiresAt: '2026-09-07T10:30:00.000Z',
+        }),
+      );
+
+      expect(typeof order.intradayExpiresAt).toBe('string');
+      expect(order.intradayExpiresAt).toBe('2026-09-07T10:30:00.000Z');
+    });
+
+    it('leaves a nullable timestamp undefined when absent', async () => {
+      const member = await profiles.create(memberInput());
+      const order = await orders.create(orderInput(member.id));
+
+      expect(order.intradayExpiresAt).toBeUndefined();
+      expect(order.cancelledAt).toBeUndefined();
+    });
+  });
+
+  describe('date keys', () => {
+    // globalSetup pins TZ=Asia/Manila. Parsing a DATE into a local-midnight
+    // Date and re-serializing it as UTC slides it to the previous day from any
+    // positive-offset zone, so this assertion is only meaningful under a
+    // non-UTC TZ — which is exactly why the suite pins one.
+    it('round-trips a DATE column with no timezone shift', async () => {
+      const member = await profiles.create(memberInput());
+      const order = await orders.create(
+        orderInput(member.id, {
+          preferredPickupDate: '2026-09-07',
+          preferredDeliveryDate: '2026-09-08',
+        }),
+      );
+
+      expect(order.preferredPickupDate).toBe('2026-09-07');
+      expect(order.preferredDeliveryDate).toBe('2026-09-08');
+      expect(order.preferredPickupDate).toMatch(DATE_KEY);
+    });
+
+    it('reads the same date key back out of a query', async () => {
+      const member = await profiles.create(memberInput());
+      await orders.create(
+        orderInput(member.id, { preferredDeliveryDate: '2026-09-08' }),
+      );
+
+      const [found] = await orders.list();
+
+      expect(found.preferredDeliveryDate).toBe('2026-09-08');
+      expect(await orders.countForDeliveryDate('2026-09-08')).toBe(1);
+    });
+  });
+
+  describe('numerics', () => {
+    it('returns NUMERIC money columns as numbers', async () => {
+      const member = await profiles.create(memberInput());
+      const order = await orders.create(
+        orderInput(member.id, {
+          paymentOnDelivery: true,
+          codAmount: 250.5,
+          deliveryFeeAmount: 100,
+          totalCollectionAmount: 350.5,
+        }),
+      );
+
+      expect(typeof order.codAmount).toBe('number');
+      expect(order.codAmount).toBe(250.5);
+      expect(order.totalCollectionAmount).toBe(350.5);
+    });
+
+    it('defaults an omitted paymentOnDelivery instead of writing null', async () => {
+      // payment_on_delivery is NOT NULL DEFAULT false while the field is
+      // optional on CreateOrderInput. Memory mode just left it falsy, so
+      // omitting it only ever failed against a real database.
+      const member = await profiles.create(memberInput());
+      const input = orderInput(member.id);
+      delete (input as { paymentOnDelivery?: boolean }).paymentOnDelivery;
+
+      const order = await orders.create(input);
+
+      expect(order.paymentOnDelivery).toBe(false);
+    });
+
+    it('returns counts as numbers, not bigint strings', async () => {
+      const member = await profiles.create(memberInput());
+      await orders.create(orderInput(member.id));
+
+      const page = await orders.listPage({ limit: 10, offset: 0 });
+
+      expect(typeof page.total).toBe('number');
+      expect(page.total).toBe(1);
+      expect(typeof (await orders.countForDeliveryDate('2026-09-08'))).toBe(
+        'number',
+      );
+    });
+  });
+
+  describe('updates', () => {
+    it('builds valid SQL for a patch that touches no mapped column', async () => {
+      const member = await profiles.create(memberInput());
+      const order = await orders.create(orderInput(member.id));
+
+      // An empty SET clause would render `UPDATE orders SET  WHERE id = $1`
+      // and fail as a syntax error rather than a no-op.
+      await expect(orders.update(order.id, {})).resolves.toMatchObject({
+        id: order.id,
+      });
+      await expect(profiles.update(member.id, {})).resolves.toMatchObject({
+        id: member.id,
+      });
+    });
+
+    it('keeps timestamps as strings after an update', async () => {
+      const member = await profiles.create(memberInput());
+      const updated = await profiles.update(member.id, {
+        registrationStatus: 'approved',
+        isActive: false,
+      });
+
+      expect(typeof updated.updatedAt).toBe('string');
+      expect(updated.updatedAt).toMatch(ISO);
+      expect(updated.isActive).toBe(false);
+    });
+  });
+
+  describe('booleans and enums', () => {
+    it('maps them to their domain representations', async () => {
+      const member = await profiles.create(memberInput());
+      const order = await orders.create(
+        orderInput(member.id, { timeWindowPreference: 'morning' }),
+      );
+
+      expect(typeof member.isActive).toBe('boolean');
+      expect(member.role).toBe('member');
+      expect(order.currentStatus).toBe('confirmed');
+      expect(order.timeWindowPreference).toBe('morning');
+      expect(order.assignedHub).toBe('makati');
+    });
+  });
+});
