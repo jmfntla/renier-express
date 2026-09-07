@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
-        android:label="renier_express"
+        android:label="Renier Express"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <meta-data
