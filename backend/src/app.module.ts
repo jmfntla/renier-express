@@ -71,6 +71,10 @@ import { RepositoriesModule } from './repositories/repositories.module';
   ],
   controllers: [AppController],
   providers: [
+    // Registered globally so ThrottlerModule's limits actually apply. Without
+    // this the module's config is inert and only controllers that declare
+    // @UseGuards(ThrottlerGuard) themselves are ever rate limited.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     AppService,
     SystemConfigBootstrapService,
     NotificationPreferencesBootstrapService,

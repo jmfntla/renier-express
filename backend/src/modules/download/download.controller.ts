@@ -1,5 +1,5 @@
-import { Controller, Get, Res, UseGuards } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Controller, Get, Res } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { DownloadService } from './download.service';
@@ -8,10 +8,12 @@ import { DownloadService } from './download.service';
  * Deliberately unauthenticated: testers have no account here, and the point of
  * the endpoint is that they need no GitHub account either. Guards are opt-in
  * per controller in this codebase, so simply not applying AuthGuard is enough —
- * but throttle it, since this is the one route strangers can reach.
+ * but throttle it tighter than the global default, since this is the one route
+ * strangers can reach. ThrottlerGuard is registered globally in AppModule; a
+ * second @UseGuards(ThrottlerGuard) here would run it twice per request and
+ * count every request as two hits, halving the limit below.
  */
 @ApiTags('Downloads')
-@UseGuards(ThrottlerGuard)
 @Throttle({ default: { limit: 30, ttl: 60_000 } })
 @Controller('download')
 export class DownloadController {
