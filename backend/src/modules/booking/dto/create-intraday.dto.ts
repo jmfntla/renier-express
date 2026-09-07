@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+} from 'class-validator';
 
 export class CreateIntradayDto {
   @ApiProperty({ example: 'Maria Santos' })
@@ -37,6 +44,15 @@ export class CreateIntradayDto {
   @ApiProperty({ example: 'Urgent envelope — legal documents' })
   @IsString()
   itemDescription!: string;
+
+  @ApiPropertyOptional({
+    example: '2026-05-06T00:00:00.000Z',
+    description:
+      'Requested delivery date. May be today or a later date even though pickup is today. Defaults to today for older clients.',
+  })
+  @IsOptional()
+  @IsDateString()
+  preferredDeliveryDate?: string;
 
   @ApiPropertyOptional({
     example: true,
