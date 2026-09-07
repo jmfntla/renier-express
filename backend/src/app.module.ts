@@ -16,6 +16,7 @@ import { PickupProofModule } from './modules/pickup-proof/pickup-proof.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { DownloadModule } from './modules/download/download.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { GpsModule } from './modules/gps/gps.module';
 import { RiderModule } from './modules/rider/rider.module';
@@ -59,6 +60,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     PickupProofModule,
     AiModule,
     AnalyticsModule,
+    DownloadModule,
     UploadModule,
     GpsModule,
     RiderModule,

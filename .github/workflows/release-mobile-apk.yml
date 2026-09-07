@@ -1,12 +1,12 @@
 name: Release Mobile APK
 
-# Builds a signed release APK, ships it to Firebase App Distribution, and
-# attaches it to a GitHub Release.
+# Builds a signed release APK and attaches it to a GitHub Release. Optionally
+# also ships it to Firebase App Distribution, if those secrets are set.
 #
 # Trigger either by pushing a tag like `mobile-v1.0.0`, or manually from the
-# Actions tab (Run workflow). Firebase distribution happens on both paths;
-# the GitHub Release is created on tag pushes only, so ad-hoc manual builds
-# do not litter the Releases page.
+# Actions tab (Run workflow). The GitHub Release is created on tag pushes only,
+# so ad-hoc manual builds do not litter the Releases page - a manual run still
+# leaves the APK as a downloadable workflow artifact.
 #
 # Required repository secrets (Settings > Secrets and variables > Actions):
 #   ANDROID_KEYSTORE_BASE64        base64 of the release keystore
@@ -15,11 +15,18 @@ name: Release Mobile APK
 #   ANDROID_KEY_ALIAS              key alias, e.g. renier-express
 #   ANDROID_KEY_PASSWORD           key password
 #   MOBILE_ENV_FILE                full contents of mobile/.env
+#
+# Optional secrets:
 #   GOOGLE_SERVICES_JSON_BASE64    base64 of mobile/android/app/google-services.json
-#                                  (optional - only if that file is gitignored)
+#                                  (only needed if that file becomes gitignored;
+#                                  it is committed today, so leave this unset)
 #   FIREBASE_APP_ID                Firebase Android app ID, e.g. 1:123:android:abc
 #   FIREBASE_SERVICE_ACCOUNT_JSON  service account JSON with the
 #                                  "Firebase App Distribution Admin" role
+#
+# Firebase is skipped entirely when FIREBASE_APP_ID is unset, so the GitHub
+# Release path works on its own. Leaving it unguarded made a missing Firebase
+# secret fail the job *before* the release step, and no APK was ever published.
 
 on:
   push:
@@ -148,7 +155,26 @@ jobs:
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
+      # `secrets` cannot be referenced from a step-level `if:`, so reduce the
+      # secret to a boolean output first and branch on that.
+      - name: Detect whether Firebase App Distribution is configured
+        id: firebase
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$FIREBASE_APP_ID" ] && [ -n "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          elif [ -n "$FIREBASE_APP_ID" ] || [ -n "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Firebase is half-configured. Set BOTH FIREBASE_APP_ID and FIREBASE_SERVICE_ACCOUNT_JSON, or neither."
+            exit 1
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+            echo "::notice::Firebase secrets not set - skipping App Distribution. The APK still goes to the GitHub Release."
+          fi
+
       - name: Distribute to Firebase App Distribution
+        if: steps.firebase.outputs.enabled == 'true'
         uses: wzieba/Firebase-Distribution-Github-Action@v1
         with:
           appId: ${{ secrets.FIREBASE_APP_ID }}
@@ -179,9 +205,12 @@ jobs:
           body: |
             Android APK for ${{ github.ref_name }}.
 
-            Testers: install from the Firebase App Distribution invite rather
-            than this page — this repo is private, so downloading here needs
-            repo access. This attachment is the durable archive of what shipped.
+            Download `renier-express-${{ github.ref_name }}.apk` below and open
+            it on the device. Android will ask you to allow "Install unknown
+            apps" for whichever app opened the file — that prompt is expected.
+
+            Note: while this repository is private, downloading this asset
+            requires a GitHub account with access to the repo.
 
             Backend: https://renier-api-staging.up.railway.app
             versionCode: ${{ github.run_number }}
