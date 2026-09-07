@@ -71,6 +71,7 @@ export function orderInput(
     preferredPickupDate: '2026-09-07',
     preferredDeliveryDate: '2026-09-08',
     itemDescription: 'Integration parcel',
+    paymentOnDelivery: false,
     assignedHub: 'makati' as const,
     currentStatus: 'confirmed' as const,
     failedAttemptCount: 0,

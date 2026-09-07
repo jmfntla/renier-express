@@ -133,6 +133,19 @@ describe('Postgres repositories (integration)', () => {
       expect(order.totalCollectionAmount).toBe(350.5);
     });
 
+    it('defaults an omitted paymentOnDelivery instead of writing null', async () => {
+      // payment_on_delivery is NOT NULL DEFAULT false while the field is
+      // optional on CreateOrderInput. Memory mode just left it falsy, so
+      // omitting it only ever failed against a real database.
+      const member = await profiles.create(memberInput());
+      const input = orderInput(member.id);
+      delete (input as { paymentOnDelivery?: boolean }).paymentOnDelivery;
+
+      const order = await orders.create(input);
+
+      expect(order.paymentOnDelivery).toBe(false);
+    });
+
     it('returns counts as numbers, not bigint strings', async () => {
       const member = await profiles.create(memberInput());
       await orders.create(orderInput(member.id));
