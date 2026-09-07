@@ -1,0 +1,10 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "testEnvironment": "node",
+  "testRegex": ".pg-spec\\.ts$",
+  "globalSetup": "<rootDir>/test/postgres/global-setup.js",
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  }
+}

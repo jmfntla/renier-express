@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (type-check + tests)
+    name: Backend (type-check + unit tests)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,6 +28,79 @@ jobs:
         run: npx tsc --noEmit
       - name: Unit tests
         run: npx jest --ci
+
+  backend-postgres:
+    name: Backend (Postgres integration)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    # Every suite under src/ runs against the in-memory repositories, so the
+    # Postgres mappers — where the driver's runtime types meet the domain types
+    # — were shipped untested. This job is the only thing that exercises them.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: renier
+          POSTGRES_PASSWORD: renier
+          POSTGRES_DB: renier_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U renier -d renier_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://renier:renier@localhost:5432/renier_test
+      PERSISTENCE_MODE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # Explicit so a broken migration reports as itself rather than as a
+      # test-setup failure. The suite's globalSetup re-runs this as a no-op.
+      - name: Apply migrations
+        run: npm run db:migrate
+      - name: Integration tests
+        run: npm run test:pg
+
+  backend-e2e:
+    name: Backend (end-to-end)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      # Batch generation shells out to Python for DBSCAN clustering and OR-Tools
+      # routing. Prophet and XGBoost are deliberately left out: nothing in the
+      # e2e suite asserts on them, and the app degrades without them.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/python/requirements-ci.txt
+      - run: pip install -r python/requirements-ci.txt
+      # Warm the import cache so first-use bytecode compilation does not eat
+      # into the 120-stop fleet test's timeout.
+      - name: Warm Python imports
+        run: python -c "import numpy, sklearn.cluster, ortools.constraint_solver.pywrapcp"
+      - run: npm ci
+      # Only app.e2e-spec: directions-api.e2e-spec is a manual diagnostic that
+      # calls the live OSRM and Google Directions endpoints.
+      - name: E2E tests
+        run: npm run test:e2e:ci
 
   mobile:
     name: Mobile (analyze)

@@ -8,6 +8,7 @@ import {
   addDaysToDateKey,
   philippineDateKey,
 } from './../src/common/utils/philippine-time';
+import { earliestBookablePickupDate } from './../src/common/utils/booking-cutoff';
 import { AppStore } from './../src/store/app.store';
 
 /**
@@ -27,8 +28,23 @@ describe('Renier Express E2E', () => {
   let adminToken: string;
   let createdBookingId: string;
   let createdBatchId: string;
+  let previousPersistenceMode: string | undefined;
+
+  // Bookings are refused for a pickup date earlier than the cutoff allows, so
+  // hardcoding "tomorrow" made every booking test fail after 20:00 PH time.
+  // Pin the cutoff (below, in beforeAll) and derive the dates from the same
+  // rule the app applies, leaving no window where the suite disagrees with it.
+  const CUTOFF_TIME = '23:59';
+  const pickupDate = earliestBookablePickupDate(CUTOFF_TIME);
+  const deliveryDate = addDaysToDateKey(pickupDate, 1);
 
   beforeAll(async () => {
+    // PERSISTENCE_MODE wins over the legacy USE_IN_MEMORY_STORE flag, so a
+    // developer's backend/.env (which sets postgres) silently pointed this
+    // suite at a database it could not reach and every assertion became a 500.
+    // Pin the mode instead of relying on the fallback.
+    previousPersistenceMode = process.env.PERSISTENCE_MODE;
+    process.env.PERSISTENCE_MODE = 'memory';
     process.env.USE_IN_MEMORY_STORE = 'true';
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -36,6 +52,7 @@ describe('Renier Express E2E', () => {
     }).compile();
 
     store = moduleFixture.get(AppStore);
+    store.setSystemConfig('daily_cutoff_time', CUTOFF_TIME);
     app = moduleFixture.createNestApplication();
     app.use((request: any, _response: any, next: () => void) => {
       const raw = request.headers['x-test-run-id'];
@@ -60,6 +77,11 @@ describe('Renier Express E2E', () => {
   afterAll(async () => {
     await app.close();
     delete process.env.USE_IN_MEMORY_STORE;
+    if (previousPersistenceMode === undefined) {
+      delete process.env.PERSISTENCE_MODE;
+    } else {
+      process.env.PERSISTENCE_MODE = previousPersistenceMode;
+    }
   });
 
   // ─── Health ────────────────────────────────────────────────────────────────
@@ -313,9 +335,6 @@ describe('Renier Express E2E', () => {
   // ─── Member — Booking ──────────────────────────────────────────────────────
 
   describe('Member — bookings', () => {
-    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
-    const dayAfter = addDaysToDateKey(philippineDateKey(), 2);
-
     it('requires auth', async () => {
       await request(app.getHttpServer()).get('/bookings').expect(401);
     });
@@ -333,8 +352,8 @@ describe('Renier Express E2E', () => {
           dropoffLng: 121.0244,
           recipientName: 'Test Recipient',
           recipientContact: '09170000099',
-          preferredPickupDate: tomorrow,
-          preferredDeliveryDate: dayAfter,
+          preferredPickupDate: pickupDate,
+          preferredDeliveryDate: deliveryDate,
           itemDescription: 'Hot Wheels diecast x5',
           timeWindowPreference: 'morning',
         })
@@ -403,19 +422,16 @@ describe('Renier Express E2E', () => {
   // ─── Admin — Batch Generation ───────────────────────────────────────────────
 
   describe('Admin — batch generation', () => {
-    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
-
     it('requires admin auth', async () => {
       await request(app.getHttpServer())
         .post('/admin/batches/generate')
         .set('Authorization', `Bearer ${memberToken}`)
-        .send({ date: tomorrow })
+        .send({ date: pickupDate })
         .expect(403);
     });
 
     it('generates batches for a given date', async () => {
       // Create a booking first so there is something to batch
-      const dayAfter = addDaysToDateKey(philippineDateKey(), 2);
       await request(app.getHttpServer())
         .post('/bookings')
         .set('Authorization', `Bearer ${memberToken}`)
@@ -428,15 +444,15 @@ describe('Renier Express E2E', () => {
           dropoffLng: 120.8900,
           recipientName: 'Batch Test Recipient',
           recipientContact: '09170000088',
-          preferredPickupDate: tomorrow,
-          preferredDeliveryDate: dayAfter,
+          preferredPickupDate: pickupDate,
+          preferredDeliveryDate: deliveryDate,
           itemDescription: 'Tomica diecast x3',
         });
 
       const res = await request(app.getHttpServer())
         .post('/admin/batches/generate')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ date: dayAfter })
+        .send({ date: deliveryDate })
         .expect(201);
 
       expect(Array.isArray(res.body.batches)).toBe(true);
@@ -680,10 +696,7 @@ describe('Renier Express E2E', () => {
 
     beforeAll(async () => {
       // Create a booking and advance it to a state the rider can act on
-      const dayAfter = addDaysToDateKey(philippineDateKey(), 2);
-      const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
-
-      const bookingRes = await request(app.getHttpServer())
+        const bookingRes = await request(app.getHttpServer())
         .post('/bookings')
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
@@ -695,8 +708,8 @@ describe('Renier Express E2E', () => {
           dropoffLng: 121.1,
           recipientName: 'Status Test Recipient',
           recipientContact: '09170000077',
-          preferredPickupDate: tomorrow,
-          preferredDeliveryDate: dayAfter,
+          preferredPickupDate: pickupDate,
+          preferredDeliveryDate: deliveryDate,
           itemDescription: 'Status test item',
         });
 
