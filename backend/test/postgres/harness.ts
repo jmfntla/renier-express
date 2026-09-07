@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { PgService } from '../../src/postgres/pg.service';
 import { CreateProfileInput } from '../../src/repositories/profile.repository';
 import { CreateOrderInput } from '../../src/repositories/order.repository';
@@ -35,9 +36,11 @@ export async function closePg(pg: PgService): Promise<void> {
 export function memberInput(
   overrides: Partial<CreateProfileInput> = {},
 ): CreateProfileInput {
-  const unique = Math.random().toString(36).slice(2, 10);
+  // profiles.auth_id is UUID, so it has to be real hex — a base36 string is
+  // not, and Postgres rejects it outright.
+  const unique = randomUUID();
   return {
-    authId: `00000000-0000-4000-8000-${unique.padEnd(12, '0').slice(0, 12)}`,
+    authId: unique,
     role: 'member' as const,
     fullName: 'Integration Member',
     contactNumber: '09170000001',
