@@ -7,8 +7,8 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/philippine_time.dart';
-import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/app_version_label.dart';
 import '../../widgets/developer_mode_tile.dart';
 import '../../widgets/profile_avatar.dart';
 
@@ -276,7 +276,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           icon: Icons.person_outline_rounded,
                           label: 'Edit Profile',
                           testKey: TestKeys.memberProfileEditProfile,
-                          onTap: () => showEditProfileDialog(context),
+                          onTap: () => context.push('/account/edit-profile'),
                         ),
                         _SettingsItem(
                           icon: Icons.location_on_outlined,
@@ -288,13 +288,13 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           icon: Icons.mail_outline_rounded,
                           label: 'Change Email',
                           testKey: TestKeys.memberProfileChangeEmail,
-                          onTap: () => showChangeEmailDialog(context),
+                          onTap: () => context.push('/account/change-email'),
                         ),
                         _SettingsItem(
                           icon: Icons.lock_outline_rounded,
                           label: 'Change Password',
                           testKey: TestKeys.memberProfileChangePassword,
-                          onTap: () => showChangePasswordDialog(context),
+                          onTap: () => context.push('/account/change-password'),
                         ),
                         _SettingsItem(
                           icon: Icons.notifications_none_rounded,
@@ -351,14 +351,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                     const SizedBox(height: 18),
                     const DeveloperModeTile(),
                     const SizedBox(height: 18),
-                    Center(
-                      child: Text(
-                        'Version 1.0.0',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ),
+                    const AppVersionLabel(),
                     const SizedBox(height: 18),
                     TestKeys.semantics(
                       TestKeys.memberProfileLogout,

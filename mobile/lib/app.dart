@@ -23,6 +23,7 @@ import 'screens/auth/account_status_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
+import 'screens/common/account_settings_screens.dart';
 import 'screens/common/notification_preferences_screen.dart';
 import 'screens/common/notifications_screen.dart';
 import 'screens/common/terms_of_service_screen.dart';
@@ -45,6 +46,24 @@ import 'screens/rider/rider_profile_screen.dart';
 import 'screens/rider/rider_route_screen.dart';
 import 'screens/rider/rider_shell_screen.dart';
 import 'services/notification_routes.dart';
+import 'services/push_notifications.dart';
+
+/// Routes any signed-in member, rider or admin may open from their profile.
+/// They intentionally have no role prefix, so the role guard in the router's
+/// redirect has to let them through explicitly.
+const sharedAuthenticatedRoutes = <String>{
+  '/account/edit-profile',
+  '/account/change-email',
+  '/account/change-password',
+  '/notification-preferences',
+  '/help-faqs',
+  '/delivery-guidelines',
+  '/contact-support',
+  '/privacy-policy',
+};
+
+bool isSharedAuthenticatedRoute(String path) =>
+    sharedAuthenticatedRoutes.contains(path);
 
 class RenierExpressApp extends ConsumerStatefulWidget {
   const RenierExpressApp({super.key});
@@ -86,6 +105,14 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
           return state.uri.path == '/account-status/suspended'
               ? null
               : '/account-status/suspended';
+        }
+
+        // Account and support pages are reachable from every role's profile,
+        // so they sit outside the /member, /rider and /admin prefixes the role
+        // guard below matches on. Without this they redirect straight back to
+        // the role's home and the profile links look broken.
+        if (isSharedAuthenticatedRoute(state.uri.path)) {
+          return null;
         }
 
         if (session.registrationStatus == RegistrationStatus.pending) {
@@ -218,6 +245,18 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         GoRoute(
           path: '/notification-preferences',
           builder: (context, state) => const NotificationPreferencesScreen(),
+        ),
+        GoRoute(
+          path: '/account/edit-profile',
+          builder: (context, state) => const EditProfileScreen(),
+        ),
+        GoRoute(
+          path: '/account/change-email',
+          builder: (context, state) => const ChangeEmailScreen(),
+        ),
+        GoRoute(
+          path: '/account/change-password',
+          builder: (context, state) => const ChangePasswordScreen(),
         ),
         GoRoute(
           path: '/admin/orders/new',
@@ -410,6 +449,8 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
   }
 
   void _bindNotificationRouting() {
+    PushNotifications.onSelected = _openLocalNotification;
+    unawaited(PushNotifications.initialise());
     try {
       _openedAppSubscription = FirebaseMessaging.onMessageOpenedApp.listen(
         _openMessage,
@@ -451,6 +492,11 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
       return;
     }
 
+    // Post it to the phone's notification shade too. Android suppresses the
+    // tray entry for messages that arrive while the app is in the foreground,
+    // so without this the update only ever existed inside the app.
+    unawaited(PushNotifications.showForeground(message));
+
     final route = resolveNotificationRoute(
       session,
       Map<String, dynamic>.from(message.data),
@@ -463,6 +509,15 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
             : SnackBarAction(label: 'Open', onPressed: () => _router.go(route)),
       ),
     );
+  }
+
+  /// Routes a tap on a notification this app posted itself, matching what
+  /// [FirebaseMessaging.onMessageOpenedApp] does for tray messages.
+  void _openLocalNotification(Map<String, dynamic> data) {
+    final route = resolveNotificationRoute(ref.read(sessionProvider), data);
+    if (route != null && route.isNotEmpty) {
+      _router.go(route);
+    }
   }
 }
 
