@@ -758,6 +758,12 @@ export class AppStore {
     return invite;
   }
 
+  listInviteLinks(): InviteLink[] {
+    return [...this.inviteLinks].sort((left, right) =>
+      right.createdAt.localeCompare(left.createdAt),
+    );
+  }
+
   findInviteByToken(token: string): InviteLink | undefined {
     return this.inviteLinks.find((invite) => invite.token === token);
   }

@@ -1,4 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// Android draws the app edge to edge from Android 15 on, so the bars are made
+/// transparent and their icons dark to stay legible over the app's light
+/// background. Set once at boot and repeated on [AppBarTheme] so pushing a
+/// screen with an app bar cannot reset it to the platform default.
+const SystemUiOverlayStyle appSystemUiOverlayStyle = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  systemNavigationBarColor: Colors.transparent,
+  systemNavigationBarDividerColor: Colors.transparent,
+  systemNavigationBarIconBrightness: Brightness.dark,
+  systemNavigationBarContrastEnforced: false,
+);
 
 class AppColors {
   static const primary = Color(0xFFD33F49);

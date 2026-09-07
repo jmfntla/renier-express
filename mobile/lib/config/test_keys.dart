@@ -102,6 +102,7 @@ class TestKeys {
   );
   static const memberProfileLogout = ValueKey('member.profile.logout');
 
+  static const adminHomeInviteCodes = ValueKey('admin.home.invite_codes');
   static const adminProfileHeader = ValueKey('admin.profile.header');
   static const adminProfileAnalytics = ValueKey('admin.profile.analytics');
   static const adminProfileCutoffTime = ValueKey('admin.profile.cutoff_time');

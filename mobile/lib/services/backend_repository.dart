@@ -135,7 +135,33 @@ class BackendRepository {
         await _apiClient.post('/admin/invite-codes', accessToken: accessToken)
             as Map<String, dynamic>;
 
+    _invalidatePrefixes(['admin.invite-codes']);
     return response;
+  }
+
+  Future<List<InviteCodeSummary>> inviteCodes(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.invite-codes.all',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/invite-codes',
+                  accessToken: accessToken,
+                )
+                as List<dynamic>;
+
+        return response
+            .map(
+              (item) =>
+                  InviteCodeSummary.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
+      },
+    );
   }
 
   Future<Map<String, dynamic>> generateInviteLink(String accessToken) async {
