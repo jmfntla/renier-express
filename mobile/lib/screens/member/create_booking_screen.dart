@@ -254,10 +254,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   }
 
   Future<void> _pickDeliveryDate() async {
-    if (_isIntraday) {
-      return;
-    }
-
     final picked = await showDatePicker(
       context: context,
       initialDate: _deliveryDate,
@@ -715,7 +711,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
           _isIntraday = false;
           _isIntradayUnavailable = true;
           _pickupDate = tomorrow;
-          _deliveryDate = addPhilippineDays(tomorrow, 1);
+          if (_deliveryDate.isBefore(tomorrow)) {
+            _deliveryDate = tomorrow;
+          }
         });
       }
       ScaffoldMessenger.of(context).showSnackBar(
@@ -783,7 +781,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               _isIntradayUnavailable
                                   ? 'Same-day pickup is currently unavailable for this booking.'
                                   : _isIntraday
-                                  ? 'A nearby rider must accept within 10 minutes.'
+                                  ? 'Pickup is today. Choose the delivery date below while a nearby rider accepts within 10 minutes.'
                                   : 'Standard bookings start tomorrow.',
                             ),
                             onChanged: _isIntradayUnavailable ? null : (value) async {
@@ -792,13 +790,14 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                                 _isIntraday = value;
                                 if (value) {
                                   _pickupDate = now;
-                                  _deliveryDate = now;
                                 } else {
                                   _pickupDate = _earliestPickupDate;
-                                  _deliveryDate = addPhilippineDays(
-                                    _pickupDate,
-                                    1,
-                                  );
+                                  if (_deliveryDate.isBefore(_pickupDate)) {
+                                    _deliveryDate = addPhilippineDays(
+                                      _pickupDate,
+                                      1,
+                                    );
+                                  }
                                 }
                               });
                             },
@@ -1151,12 +1150,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               child: _DateStub(
                                 fieldKey: TestKeys.bookingDeliveryDate,
                                 label: 'Delivery',
-                                value: _isIntraday
-                                    ? 'Today'
-                                    : formatPhilippineCalendarDate(
-                                        _deliveryDate,
-                                        'MMM d, yyyy',
-                                      ),
+                                value: formatPhilippineCalendarDate(
+                                  _deliveryDate,
+                                  'MMM d, yyyy',
+                                ),
                                 onTap: _pickDeliveryDate,
                               ),
                             ),

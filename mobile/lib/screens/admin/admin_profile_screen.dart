@@ -9,8 +9,8 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
-import '../../widgets/account_action_dialogs.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/app_version_label.dart';
 import '../../widgets/developer_mode_tile.dart';
 import '../../widgets/profile_avatar.dart';
 
@@ -320,25 +320,27 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       icon: Icons.person_outline_rounded,
                       label: 'Edit Profile',
                       testKey: TestKeys.adminProfileEditProfile,
-                      onTap: () => showEditProfileDialog(context),
+                      onTap: () => context.push('/account/edit-profile'),
                     ),
                     _SettingsItem(
                       icon: Icons.mail_outline_rounded,
                       label: 'Change Email',
                       testKey: TestKeys.adminProfileChangeEmail,
-                      onTap: () => showChangeEmailDialog(context),
+                      onTap: () => context.push('/account/change-email'),
                     ),
                     _SettingsItem(
                       icon: Icons.lock_outline_rounded,
                       label: 'Change Password',
                       testKey: TestKeys.adminProfileChangePassword,
-                      onTap: () => showChangePasswordDialog(context),
+                      onTap: () => context.push('/account/change-password'),
                     ),
                   ],
                 ),
                 const SizedBox(height: 18),
                 const DeveloperModeTile(),
-                const SizedBox(height: 28),
+                const SizedBox(height: 18),
+                const AppVersionLabel(),
+                const SizedBox(height: 18),
                 TestKeys.semantics(
                   TestKeys.adminProfileLogout,
                   OutlinedButton(

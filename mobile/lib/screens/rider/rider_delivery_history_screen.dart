@@ -298,33 +298,71 @@ class _RiderDeliveryHistoryScreenState
                                 failed: failedCount,
                               ),
                               const SizedBox(height: 16),
-                              Row(
+                              // One Wrap rather than hand-packed Rows: the
+                              // labels change with the selection, so a fixed
+                              // two-then-one split left a chip stranded on its
+                              // own line.
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
                                 children: [
                                   _FilterChip(
-                                    label: _batchFilterLabel(history.deliveries),
+                                    icon: Icons.inventory_2_outlined,
+                                    label: _batchFilterLabel(
+                                      history.deliveries,
+                                    ),
+                                    active: _batchFilter != 'all',
                                     onPressed: () =>
                                         _selectBatchFilter(history.deliveries),
                                   ),
-                                  const SizedBox(width: 10),
                                   _FilterChip(
+                                    icon: Icons.flag_outlined,
                                     label: _statusFilterLabel(),
+                                    active: _statusFilter != 'all',
                                     onPressed: _selectStatusFilter,
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
                                   _FilterChip(
+                                    icon: Icons.swap_vert_rounded,
                                     label: _assignmentFilterLabel(),
+                                    active: _assignmentFilter != 'all',
                                     onPressed: _selectAssignmentFilter,
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 18),
-                              Text(
-                                'Assigned Orders (${filtered.length})',
-                                style: Theme.of(context).textTheme.titleLarge,
+                              const SizedBox(height: 20),
+                              Row(
+                                children: [
+                                  Text(
+                                    'Assigned Orders',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceAlt,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: AppColors.border,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${filtered.length}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 12),
                               if (filtered.isEmpty)
@@ -461,21 +499,51 @@ class _StatNumber extends StatelessWidget {
   }
 }
 
+/// Cycles one filter. Only a filter that is actually narrowing the list gets
+/// the brand colour, so a default screen reads calm and the chips that are
+/// hiding rows stand out.
 class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.onPressed});
+  const _FilterChip({
+    required this.label,
+    required this.onPressed,
+    required this.active,
+    required this.icon,
+  });
 
   final String label;
   final VoidCallback onPressed;
+  final bool active;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
+    final foreground = active ? AppColors.primary : AppColors.textSecondary;
+
     return OutlinedButton.icon(
       onPressed: onPressed,
-      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
-      label: Text(label),
+      icon: Icon(icon, size: 16, color: foreground),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: foreground,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+          const SizedBox(width: 2),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: foreground),
+        ],
+      ),
       style: OutlinedButton.styleFrom(
+        backgroundColor: active ? AppColors.primaryTint : AppColors.surface,
+        side: BorderSide(
+          color: active ? AppColors.primary : AppColors.borderStrong,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        minimumSize: const Size(0, 36),
+        minimumSize: const Size(0, 38),
+        shape: const StadiumBorder(),
       ),
     );
   }
