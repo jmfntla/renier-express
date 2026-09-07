@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
@@ -70,6 +70,89 @@ describe('IntradayService', () => {
       intradayExpiresAt: expiresAt,
     });
   }
+
+  function createEligibleRider() {
+    const rider = store.listRiderProfiles()[0];
+    const riderUser = store
+      .listProfiles()
+      .find((profile) => profile.id === rider.profileId)!;
+    const batch = store.createBatch({
+      batchDate: philippineDateKey(),
+      assignedHub: 'makati',
+      assignedRiderId: rider.id,
+      clusterLabel: 0,
+      isManuallyCreated: true,
+      isConfirmed: true,
+      isRouteOptimized: true,
+      stopCount: 0,
+    });
+    store.addRiderLocation({
+      riderId: rider.id,
+      latitude: 14.55,
+      longitude: 121.045,
+      recordedAt: new Date().toISOString(),
+    });
+    return { riderUser, batch };
+  }
+
+  it('keeps a future delivery separate from an accepted same-day pickup', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const { riderUser, batch } = createEligibleRider();
+    const deliveryDate = addDaysToDateKey(philippineDateKey(), 2);
+
+    const result = await service.createIntraday(member, {
+      recipientName: 'Ana',
+      recipientContact: '09170000009',
+      pickupAddress: 'Makati pickup',
+      pickupLatitude: 14.55,
+      pickupLongitude: 121.045,
+      dropoffAddress: 'Makati delivery',
+      dropoffLatitude: 14.56,
+      dropoffLongitude: 121.05,
+      preferredDeliveryDate: `${deliveryDate}T00:00:00.000Z`,
+      itemDescription: 'Box',
+    });
+
+    expect(result.order.preferredPickupDate).toBe(philippineDateKey());
+    expect(result.order.preferredDeliveryDate).toBe(deliveryDate);
+
+    await service.acceptInsertion(batch.id, result.order.id, riderUser);
+
+    const stops = store
+      .listStops()
+      .filter((stop) => stop.orderId === result.order.id);
+    const pickup = stops.find((stop) => stop.type === 'pickup')!;
+    const delivery = stops.find((stop) => stop.type === 'delivery')!;
+    expect(pickup.scheduledDate).toBe(philippineDateKey());
+    expect(pickup.batchId).toBe(batch.id);
+    expect(delivery.scheduledDate).toBe(deliveryDate);
+    expect(delivery.batchId).toBeUndefined();
+    expect(store.getBatch(batch.id)!.stopCount).toBe(1);
+  });
+
+  it('rejects an intraday delivery date in the past', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const yesterday = addDaysToDateKey(philippineDateKey(), -1);
+
+    await expect(
+      service.createIntraday(member, {
+        recipientName: 'Ana',
+        recipientContact: '09170000009',
+        pickupAddress: 'Makati pickup',
+        pickupLatitude: 14.55,
+        pickupLongitude: 121.045,
+        dropoffAddress: 'Makati delivery',
+        dropoffLatitude: 14.56,
+        dropoffLongitude: 121.05,
+        preferredDeliveryDate: `${yesterday}T00:00:00.000Z`,
+        itemDescription: 'Box',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
 
   it('auto-declines overdue insertions and queues them for the next day', async () => {
     const order = createPendingInsertion(

@@ -142,6 +142,12 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     }
 
     const today = philippineDateKey();
+    const deliveryDate = dto.preferredDeliveryDate?.slice(0, 10) ?? today;
+    if (deliveryDate < today) {
+      throw new BadRequestException(
+        'Delivery date must be today or a future date',
+      );
+    }
     const riders = await this.riderProfiles.list();
     let eligibleRider:
       | {
@@ -206,7 +212,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       dropoffLatitude: dto.dropoffLatitude,
       dropoffLongitude: dto.dropoffLongitude,
       preferredPickupDate: today,
-      preferredDeliveryDate: today,
+      preferredDeliveryDate: deliveryDate,
       itemDescription: dto.itemDescription,
       assignedHub,
       currentStatus: 'order_placed',
@@ -296,16 +302,17 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       isPriority: false,
     });
 
+    const isSameDayDelivery = order.preferredDeliveryDate === today;
     const deliveryStop = await this.stops.create({
       orderId: order.id,
       type: 'delivery',
-      scheduledDate: today,
+      scheduledDate: order.preferredDeliveryDate,
       address: order.dropoffAddress,
       latitude: order.dropoffLatitude,
       longitude: order.dropoffLongitude,
       contactName: order.recipientName,
       contactNumber: order.recipientContact,
-      batchId: batch.id,
+      batchId: isSameDayDelivery ? batch.id : undefined,
       assignedHub: order.assignedHub,
       isCompleted: false,
       isPriority: false,
@@ -323,7 +330,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       remarks: 'Intra-day insertion accepted by rider',
     });
     await this.batches.update(batch.id, {
-      stopCount: batch.stopCount + 2,
+      stopCount: batch.stopCount + (isSameDayDelivery ? 2 : 1),
       isRouteOptimized: false,
     });
 
@@ -363,10 +370,14 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     }
 
     const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
+    const deliveryDate =
+      order.preferredDeliveryDate < tomorrow
+        ? tomorrow
+        : order.preferredDeliveryDate;
     await this.orders.update(order.id, {
       currentStatus: 'confirmed',
       preferredPickupDate: tomorrow,
-      preferredDeliveryDate: tomorrow,
+      preferredDeliveryDate: deliveryDate,
       intradayExpiresAt: null,
     });
     await this.history.create({
@@ -406,10 +417,14 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
    */
   private async expireInsertion(order: Order) {
     const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
+    const deliveryDate =
+      order.preferredDeliveryDate < tomorrow
+        ? tomorrow
+        : order.preferredDeliveryDate;
     await this.orders.update(order.id, {
       currentStatus: 'confirmed',
       preferredPickupDate: tomorrow,
-      preferredDeliveryDate: tomorrow,
+      preferredDeliveryDate: deliveryDate,
       intradayExpiresAt: null,
     });
     await this.history.create({

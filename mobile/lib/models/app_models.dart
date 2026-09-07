@@ -1849,6 +1849,7 @@ class CreateBookingInput {
       'dropoffLongitude': dropoffLng,
       'recipientName': recipientName,
       'recipientContact': recipientContact,
+      'preferredDeliveryDate': preferredDeliveryDate.toIso8601String(),
       'itemDescription': itemDescription,
       'paymentOnDelivery': paymentOnDelivery,
       if (codAmount != null) 'codAmount': codAmount,
