@@ -1,10 +1,19 @@
-import { Body, Controller, Get, Patch, Req, UseGuards } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Profile } from '../../store/types';
 import { SetAvailabilityDto } from './dto/set-availability.dto';
+import { SetCoverageZoneDto } from './dto/set-coverage-zone.dto';
 import { RiderService } from './rider.service';
 
 @ApiTags('Riders')
@@ -18,6 +27,20 @@ export class RiderController {
   @ApiOperation({ summary: 'List all riders (admin)' })
   adminList() {
     return this.riderService.adminList();
+  }
+
+  @Patch('admin/riders/:id/coverage-zone')
+  @Roles('admin')
+  @ApiOperation({
+    summary: "Set a rider's coverage zones (admin)",
+    description:
+      'Coverage zones decide which hub a rider is matched to during batch ' +
+      'generation. They were readable everywhere and writable nowhere, so a ' +
+      'rider kept whatever zones they were created with forever.',
+  })
+  @ApiParam({ name: 'id', description: 'rider_profiles.id' })
+  setCoverageZone(@Param('id') id: string, @Body() dto: SetCoverageZoneDto) {
+    return this.riderService.setCoverageZone(id, dto);
   }
 
   @Get('rider/earnings')
@@ -43,7 +66,9 @@ export class RiderController {
 
   @Patch('rider/availability')
   @Roles('rider')
-  @ApiOperation({ summary: 'Go online or offline (rejects offline if on active route)' })
+  @ApiOperation({
+    summary: 'Go online or offline (rejects offline if on active route)',
+  })
   setAvailability(
     @Req() request: { user: Profile },
     @Body() dto: SetAvailabilityDto,

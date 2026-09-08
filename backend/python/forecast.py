@@ -54,17 +54,32 @@ def train(data_path):
     predicted = model.predict(df)
     y_true = df["y"].values
     y_pred = predicted["yhat"].values
-    mape = float((abs(y_true - y_pred) / y_true.clip(min=1)).mean())
+
+    # MAE in bookings/day is the headline number: it stays meaningful on the
+    # closure days (Sundays and holidays) that carry a true demand of zero.
+    mae = float(abs(y_true - y_pred).mean())
+
+    # A percentage error is undefined against zero demand -- including those
+    # days made the ratio explode and read as a much worse model than it is --
+    # so MAPE is measured only over the days the business actually operated.
+    operating = y_true > 0
+    mape = (
+        float((abs(y_true[operating] - y_pred[operating]) / y_true[operating]).mean())
+        if operating.any()
+        else 0.0
+    )
 
     print(json.dumps({
         "success": True,
         "mape": round(mape, 4),
+        "mae": round(mae, 2),
         "training_days": len(date_counts),
+        "operating_days": int(operating.sum()),
         "model_path": model_path,
     }))
 
 
-def predict(data_path=None):
+def predict(data_path=None, start_date=None):
     import pandas as pd
     import joblib
 
@@ -77,12 +92,25 @@ def predict(data_path=None):
 
     model = joblib.load(model_path)
 
-    future = model.make_future_dataframe(periods=14, freq="D")
+    # Forecast the 14 days from `start_date` (the caller's today), NOT the 14
+    # days after the last training row. The bundled dataset ends mid-2026, so
+    # extending from the training data alone produced a window that had already
+    # passed and every capacity lookup fell back to the static limit.
+    last_trained = pd.Timestamp(model.history_dates.max()).normalize()
+    start = (
+        pd.Timestamp(start_date).normalize()
+        if start_date
+        else pd.Timestamp.today().normalize()
+    )
+    start = max(start, last_trained + pd.Timedelta(days=1))
+    periods = int((start - last_trained).days) + 13
+
+    future = model.make_future_dataframe(periods=periods, freq="D")
     forecast = model.predict(future)
-    last_14 = forecast.tail(14)
+    window = forecast[forecast["ds"] >= start].head(14)
 
     result = []
-    for _, row in last_14.iterrows():
+    for _, row in window.iterrows():
         result.append({
             "date": row["ds"].strftime("%Y-%m-%d"),
             "predicted_bookings": round(max(row["yhat"], 0), 1),
@@ -97,6 +125,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", required=True, choices=["train", "predict"])
     parser.add_argument("--input", required=False)
+    # The backend runs on a clock that a simulation can shift, so it passes its
+    # own "today" rather than letting this process read the system date.
+    parser.add_argument("--from", dest="start_date", required=False)
     args = parser.parse_args()
 
     if args.mode == "train":
@@ -105,4 +136,4 @@ if __name__ == "__main__":
             sys.exit(1)
         train(args.input)
     else:
-        predict(args.input)
+        predict(args.input, args.start_date)

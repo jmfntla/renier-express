@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ClockService } from '../../common/clock/clock.service';
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
@@ -26,6 +27,7 @@ describe('IntradayService', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
+        ClockService,
         AppStore,
         inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,

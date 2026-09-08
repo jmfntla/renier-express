@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { getCurrentTestRunId } from '../../common/request-context';
+import { ClockService } from '../../common/clock/clock.service';
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
 import {
@@ -47,6 +48,7 @@ import {
 @Injectable()
 export class BookingService {
   constructor(
+    private readonly clock: ClockService,
     private readonly store: AppStore,
     private readonly batches: BatchRepository,
     private readonly orders: OrderRepository,
@@ -89,15 +91,15 @@ export class BookingService {
   private validateBookingDates(pickupDate: string, deliveryDate: string): void {
     const pickupDateKey = pickupDate.slice(0, 10);
     const deliveryDateKey = deliveryDate.slice(0, 10);
-    const today = philippineDateKey();
+    const today = philippineDateKey(this.clock.now());
     const cutoffTime = this.settingsService.getCutoffTime();
     const minimumPickupDate = getCurrentTestRunId()
       ? today
-      : earliestBookablePickupDate(cutoffTime);
+      : earliestBookablePickupDate(cutoffTime, this.clock.now());
 
     if (pickupDateKey < minimumPickupDate) {
       throw new BadRequestException(
-        isPastDailyCutoff(cutoffTime) &&
+        isPastDailyCutoff(cutoffTime, this.clock.now()) &&
           pickupDateKey >= addDaysToDateKey(today, 1)
           ? `Bookings placed after the daily ${cutoffTime} cutoff start on ${minimumPickupDate}. Please choose a later pickup date.`
           : 'Pickup date must be at least tomorrow',
@@ -435,7 +437,7 @@ export class BookingService {
         dto.dropoffLng,
         this.getHubCoordinates(),
       );
-      const referenceCode = await this.generateReferenceCode(new Date());
+      const referenceCode = await this.generateReferenceCode(this.clock.now());
       const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
       const order = await this.orders.create({
@@ -556,7 +558,7 @@ export class BookingService {
         dto.dropoffLng,
         this.getHubCoordinates(),
       );
-      const referenceCode = await this.generateReferenceCode(new Date());
+      const referenceCode = await this.generateReferenceCode(this.clock.now());
       const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
 
       const order = await this.orders.create({
@@ -688,7 +690,7 @@ export class BookingService {
 
     const updated = await this.orders.update(order.id, {
       currentStatus: 'cancelled',
-      cancelledAt: new Date().toISOString(),
+      cancelledAt: this.clock.now().toISOString(),
       cancelledBy: user.id,
     });
     await this.history.create({
@@ -728,7 +730,7 @@ export class BookingService {
     }
 
     const newDate = newDateRaw.slice(0, 10);
-    const today = philippineDateKey();
+    const today = philippineDateKey(this.clock.now());
     if (newDate < today) {
       throw new BadRequestException('New delivery date cannot be in the past');
     }

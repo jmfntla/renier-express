@@ -1,4 +1,20 @@
 /**
+ * DEPRECATED — superseded by the simulation harness (SIMULATION_ENABLED=true,
+ * control panel at GET /simulation, CLI at `npm run sim`).
+ *
+ * Two things are now false in the documentation below:
+ *   - It talks to Supabase, which this deployment no longer runs on, so none
+ *     of these commands work against the Postgres staging database.
+ *   - `advance` wrote a `.sandbox-date` file that RouteService read to fake
+ *     "today" for rider routes and nothing else. That reader is gone, replaced
+ *     by ClockService, so writing the file now changes nothing anywhere.
+ *
+ * `end` also deletes everything created after the session started, including
+ * work done by other people during it. The replacement deletes strictly by run
+ * tag instead. Kept only for reference until it is removed.
+ */
+
+/**
  * Sandbox session manager for manual system testing.
  *
  * Usage from backend/:

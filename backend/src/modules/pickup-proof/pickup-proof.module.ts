@@ -7,5 +7,6 @@ import { PickupProofService } from './pickup-proof.service';
   imports: [StatusModule],
   controllers: [PickupProofController],
   providers: [PickupProofService],
+  exports: [PickupProofService],
 })
 export class PickupProofModule {}

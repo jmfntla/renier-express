@@ -101,8 +101,11 @@ export class AppStore {
     default_delivery_window_minutes: 60,
     delivery_fee_php: 100,
     rider_commission_php: 50,
-    ai_prophet_enabled: false,
-    ai_xgboost_enabled: false,
+    // Admin kill-switches, not readiness flags. Both models are trained from
+    // the bundled dataset on first boot, so the default is on; effective
+    // availability is `flag && the .pkl exists` (see AiService).
+    ai_prophet_enabled: true,
+    ai_xgboost_enabled: true,
     // Auto-retrain fires once this many new training rows accumulate since the
     // last retrain (data-volume trigger, not a schedule).
     ai_retrain_auto_enabled: true,
@@ -111,6 +114,7 @@ export class AppStore {
 
   /** Optional write-through sink attached in postgres mode (see bootstrap). */
   private configPersistence?: (key: string, value: unknown) => void;
+  private configHydration?: { promise: Promise<void>; resolve: () => void };
 
   constructor() {
     const createdAt = nowIso();
@@ -794,6 +798,47 @@ export class AppStore {
     return this.riderProfiles.find((rider) => rider.id === id);
   }
 
+  createRiderProfile(input: {
+    profileId: string;
+    coverageZone: string[];
+    isAvailable?: boolean;
+    vehiclePlate?: string;
+  }): RiderProfile {
+    const now = nowIso();
+    const existing = this.riderProfiles.find(
+      (rider) => rider.profileId === input.profileId,
+    );
+    if (existing) {
+      existing.coverageZone = input.coverageZone;
+      existing.isAvailable = input.isAvailable ?? true;
+      existing.vehiclePlate = input.vehiclePlate;
+      existing.updatedAt = now;
+      return existing;
+    }
+    const rider: RiderProfile = {
+      id: randomUUID(),
+      profileId: input.profileId,
+      coverageZone: input.coverageZone,
+      isAvailable: input.isAvailable ?? true,
+      vehiclePlate: input.vehiclePlate,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.riderProfiles.push(rider);
+    return rider;
+  }
+
+  updateRiderCoverageZone(
+    id: string,
+    coverageZone: string[],
+  ): RiderProfile | undefined {
+    const rider = this.riderProfiles.find((r) => r.id === id);
+    if (!rider) return undefined;
+    rider.coverageZone = coverageZone;
+    rider.updatedAt = nowIso();
+    return rider;
+  }
+
   updateRiderAvailability(
     id: string,
     isAvailable: boolean,
@@ -1141,6 +1186,36 @@ export class AppStore {
         this.systemConfig[key] = value;
       }
     }
+  }
+
+  /**
+   * Boot-time gate for anything that must not read or write config before the
+   * database copy has been loaded. SystemConfigBootstrapService calls
+   * `beginConfigHydration` from its constructor — constructors run before any
+   * lifecycle hook — and `completeConfigHydration` once hydration and the
+   * write-through delegate are in place. Callers that run before hydration
+   * would otherwise see seeded defaults and have their writes dropped.
+   *
+   * In memory mode (and in unit tests) nothing arms the gate, so this resolves
+   * immediately.
+   */
+  whenConfigReady(): Promise<void> {
+    return this.configHydration?.promise ?? Promise.resolve();
+  }
+
+  beginConfigHydration(): void {
+    if (this.configHydration) {
+      return;
+    }
+    let resolve!: () => void;
+    const promise = new Promise<void>((r) => {
+      resolve = r;
+    });
+    this.configHydration = { promise, resolve };
+  }
+
+  completeConfigHydration(): void {
+    this.configHydration?.resolve();
   }
 
   /**

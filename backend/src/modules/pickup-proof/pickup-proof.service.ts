@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ClockService } from '../../common/clock/clock.service';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProofOfPickupRepository } from '../../repositories/proof-of-pickup.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
@@ -10,6 +15,7 @@ import { CreatePickupProofDto } from './dto/create-pickup-proof.dto';
 @Injectable()
 export class PickupProofService {
   constructor(
+    private readonly clock: ClockService,
     private readonly orders: OrderRepository,
     private readonly riderProfiles: RiderProfileRepository,
     private readonly stops: StopRepository,
@@ -53,7 +59,7 @@ export class PickupProofService {
         riderId: rider.id,
         photoPath,
         remarks: dto.remarks,
-        capturedAt: new Date().toISOString(),
+        capturedAt: this.clock.now().toISOString(),
         latitude: dto.latitude,
         longitude: dto.longitude,
       }));

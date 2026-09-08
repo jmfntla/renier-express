@@ -134,24 +134,22 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
     return _ModelCard(
       icon: Icons.trending_up_rounded,
       title: 'Prophet — Demand Forecast',
-      enabled: s.prophetEnabled,
+      phase: s.prophetPhase,
       metrics: [
         _MetricTile(
-          label: 'Forecast error (MAPE)',
-          value: s.prophetMape == null
+          label: 'Avg error',
+          value: s.prophetMae == null
               ? '—'
-              : '${(s.prophetMape! * 100).toStringAsFixed(0)}%',
+              : '${s.prophetMae!.toStringAsFixed(1)} bookings/day',
         ),
         _MetricTile(
-          label: 'Days of data',
-          value: '${s.prophetDaysCollected}',
+          label: 'On operating days',
+          value: s.prophetMape == null
+              ? '—'
+              : '±${(s.prophetMape! * 100).toStringAsFixed(0)}%',
         ),
       ],
-      progressLabel:
-          '${s.prophetDaysCollected} / ${s.prophetThreshold} days to train',
-      progress: s.prophetThreshold == 0
-          ? 0
-          : s.prophetDaysCollected / s.prophetThreshold,
+      dataLabel: 'Trained on ${_count(s.prophetDaysCollected)} days of history',
       lastRetrain: s.prophetLastRetrain,
     );
   }
@@ -160,7 +158,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
     return _ModelCard(
       icon: Icons.schedule_rounded,
       title: 'XGBoost — Delivery ETA',
-      enabled: s.xgboostEnabled,
+      phase: s.xgboostPhase,
       metrics: [
         _MetricTile(
           label: 'Avg error (MAE)',
@@ -175,11 +173,8 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
               : '${(s.xgboostWithin30! * 100).toStringAsFixed(0)}%',
         ),
       ],
-      progressLabel:
-          '${s.xgboostDeliveriesCollected} / ${s.xgboostThreshold} deliveries to train',
-      progress: s.xgboostThreshold == 0
-          ? 0
-          : s.xgboostDeliveriesCollected / s.xgboostThreshold,
+      dataLabel:
+          'Trained on ${_count(s.xgboostDeliveriesCollected)} deliveries',
       lastRetrain: s.xgboostLastRetrain,
     );
   }
@@ -205,14 +200,17 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
   }
 }
 
+/// Models ship trained, so there is no "collecting data" state to show: a
+/// model is serving, briefly warming up after a deploy, or switched off.
 class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.enabled});
-  final bool enabled;
+  const _StatusPill({required this.phase});
+  final String phase;
 
   @override
   Widget build(BuildContext context) {
-    final bg = enabled ? AppColors.tealTint : AppColors.surfaceAlt;
-    final fg = enabled ? AppColors.teal : AppColors.textTertiary;
+    final active = phase == 'active';
+    final bg = active ? AppColors.tealTint : AppColors.surfaceAlt;
+    final fg = active ? AppColors.teal : AppColors.textTertiary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -220,7 +218,11 @@ class _StatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        enabled ? 'Active' : 'Collecting data',
+        switch (phase) {
+          'active' => 'Active',
+          'disabled' => 'Turned off',
+          _ => 'Training…',
+        },
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: fg,
               fontWeight: FontWeight.w700,
@@ -240,19 +242,17 @@ class _ModelCard extends StatelessWidget {
   const _ModelCard({
     required this.icon,
     required this.title,
-    required this.enabled,
+    required this.phase,
     required this.metrics,
-    required this.progressLabel,
-    required this.progress,
+    required this.dataLabel,
     required this.lastRetrain,
   });
 
   final IconData icon;
   final String title;
-  final bool enabled;
+  final String phase;
   final List<_MetricTile> metrics;
-  final String progressLabel;
-  final double progress;
+  final String dataLabel;
   final String? lastRetrain;
 
   @override
@@ -281,7 +281,7 @@ class _ModelCard extends StatelessWidget {
                       ),
                 ),
               ),
-              _StatusPill(enabled: enabled),
+              _StatusPill(phase: phase),
             ],
           ),
           const SizedBox(height: 14),
@@ -313,23 +313,23 @@ class _ModelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: LinearProgressIndicator(
-              value: progress.clamp(0.0, 1.0),
-              minHeight: 8,
-              backgroundColor: AppColors.surfaceAlt,
-              valueColor: AlwaysStoppedAnimation(
-                enabled ? AppColors.teal : AppColors.primary,
+          Row(
+            children: [
+              const Icon(
+                Icons.dataset_rounded,
+                size: 14,
+                color: AppColors.textTertiary,
               ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            progressLabel,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  dataLabel,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                 ),
+              ),
+            ],
           ),
           if (lastRetrain != null) ...[
             const SizedBox(height: 6),
@@ -355,9 +355,10 @@ class _ForecastChart extends StatelessWidget {
     if (!forecast.available || forecast.days.isEmpty) {
       return const EmptyStateCard(
         icon: Icons.query_stats_rounded,
-        title: 'Forecast not ready',
+        title: 'Forecast warming up',
         message:
-            'Train the Prophet model to see a 14-day demand forecast here.',
+            'The demand model is being rebuilt. The 14-day forecast appears '
+            'here as soon as it finishes — pull down to refresh.',
       );
     }
 
@@ -476,6 +477,17 @@ class _ForecastBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 6806 -> "6,806".
+String _count(int value) {
+  final digits = value.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
+  }
+  return buffer.toString();
 }
 
 const _months = [

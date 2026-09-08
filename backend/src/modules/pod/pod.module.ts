@@ -8,5 +8,6 @@ import { PodService } from './pod.service';
   imports: [NotificationModule, AiModule],
   controllers: [PodController],
   providers: [PodService],
+  exports: [PodService],
 })
 export class PodModule {}
