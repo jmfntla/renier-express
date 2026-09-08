@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { ClockService } from '../../common/clock/clock.service';
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import {
@@ -18,6 +19,7 @@ describe('GpsService', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
+        ClockService,
         AppStore,
         inMemoryBatchRepositoryProvider,
         inMemoryOrderRepositoryProvider,

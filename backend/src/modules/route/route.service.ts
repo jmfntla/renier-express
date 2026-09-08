@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { execFile } from 'child_process';
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'fs';
+import { ClockService } from '../../common/clock/clock.service';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { BatchRepository } from '../../repositories/batch.repository';
@@ -48,6 +49,7 @@ export class RouteService {
   }
 
   constructor(
+    private readonly clock: ClockService,
     private readonly batches: BatchRepository,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
@@ -532,18 +534,12 @@ export class RouteService {
       throw new NotFoundException('Rider profile not found');
     }
 
-    const fileOverride = (() => {
-      try {
-        const p = join(process.cwd(), '.sandbox-date');
-        if (existsSync(p)) return readFileSync(p, 'utf8').trim();
-      } catch {
-        /* ignore */
-      }
-      return null;
-    })();
-    const envOverride = process.env['DEV_DATE_OVERRIDE']?.trim();
-    const raw = fileOverride ?? envOverride ?? '';
-    const today = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : philippineDateKey();
+    // "Today" for a rider follows the simulated clock, so fast-forwarding the
+    // system rolls their route over the same way a real day change would.
+    // This replaced a `.sandbox-date` file override that moved the date here
+    // and nowhere else, which made the rider's route disagree with every
+    // other date-aware surface in the system.
+    const today = philippineDateKey(this.clock.now());
     const batches = await this.batches.listForRider(rider.id, today);
     const allStops = await this.stops.list();
     const allOrders = await this.orders.list();

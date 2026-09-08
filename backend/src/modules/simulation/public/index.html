@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Renier Express — Simulation Control</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171c22; --edge: #262e37; --ink: #e6edf3;
+    --muted: #8b98a5; --accent: #4c9aff; --warn: #f0a839; --danger: #f2545b;
+    --ok: #3fb950;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
+  header {
+    padding: 14px 20px; border-bottom: 1px solid var(--edge);
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .rail {
+    margin-left: auto; display: flex; gap: 8px; align-items: center;
+    font-size: 12px; color: var(--muted); flex-wrap: wrap;
+  }
+  .chip {
+    padding: 3px 9px; border-radius: 999px; border: 1px solid var(--edge);
+    background: #11161b; font-variant-numeric: tabular-nums;
+  }
+  .chip.hot { border-color: var(--danger); color: var(--danger); font-weight: 650; }
+  .chip.ok { border-color: #23402c; color: var(--ok); }
+  main { padding: 20px; display: grid; gap: 16px; max-width: 1180px; }
+  @media (min-width: 940px) { main { grid-template-columns: 1fr 1fr; } }
+  section {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 10px;
+    padding: 16px;
+  }
+  section.wide { grid-column: 1 / -1; }
+  h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .8px;
+    color: var(--muted); margin: 0 0 12px; font-weight: 600;
+  }
+  .clock-grid { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 14px; }
+  .clock-grid div span { display: block; font-size: 11px; color: var(--muted); }
+  .clock-grid div strong {
+    font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  #drift { color: var(--warn); }
+  button {
+    background: #1f2732; color: var(--ink); border: 1px solid var(--edge);
+    border-radius: 7px; padding: 7px 12px; cursor: pointer; font-size: 13px;
+    font-family: inherit;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: #1d4ed8; border-color: #1d4ed8; }
+  button.danger { border-color: #5a2226; color: var(--danger); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row + .row { margin-top: 10px; }
+  input, select {
+    background: #11161b; border: 1px solid var(--edge); color: var(--ink);
+    border-radius: 7px; padding: 7px 9px; font-size: 13px; font-family: inherit;
+  }
+  input { min-width: 0; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .field { display: flex; flex-direction: column; }
+  pre {
+    background: #0b0e12; border: 1px solid var(--edge); border-radius: 8px;
+    padding: 11px; max-height: 300px; overflow: auto; font-size: 12px;
+    line-height: 1.55; margin: 0; white-space: pre-wrap; word-break: break-word;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--edge); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .statuses { display: flex; flex-wrap: wrap; gap: 6px; }
+  .statuses span {
+    border: 1px solid var(--edge); border-radius: 6px; padding: 4px 8px;
+    font-size: 12px; background: #11161b;
+  }
+  .statuses b { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .note { color: var(--muted); font-size: 12px; margin: 10px 0 0; line-height: 1.5; }
+  #login { max-width: 340px; margin: 60px auto; }
+  #app { display: none; }
+  .err { color: var(--danger); font-size: 12.5px; margin-top: 8px; }
+  code { background: #0b0e12; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <section>
+    <h2>Simulation control — admin sign in</h2>
+    <div class="field" style="margin-bottom:10px">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" />
+    </div>
+    <div class="field" style="margin-bottom:12px">
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" />
+    </div>
+    <button class="primary" id="loginBtn">Sign in</button>
+    <div class="err" id="loginErr"></div>
+    <p class="note">
+      The token is held in memory only — it is not written to storage, because
+      this panel runs on a shared staging host.
+    </p>
+  </section>
+</div>
+
+<div id="app">
+  <header>
+    <h1>Simulation Control</h1>
+    <div class="rail">
+      <span class="chip" id="railMode">store: ?</span>
+      <span class="chip" id="railDb">db: ?</span>
+      <span class="chip" id="railTag">tag: none</span>
+      <span class="chip ok" id="railClock">clock: real time</span>
+      <button id="signOut">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="wide">
+      <h2>Clock</h2>
+      <div class="clock-grid">
+        <div><span>Real now</span><strong id="realNow">—</strong></div>
+        <div><span>Simulated now</span><strong id="simNow">—</strong></div>
+        <div><span>Drift</span><strong id="drift">—</strong></div>
+        <div><span>Simulated business date</span><strong id="simDate">—</strong></div>
+      </div>
+      <div class="row">
+        <button data-adv='{"hours":1}'>+1 hour</button>
+        <button data-adv='{"hours":6}'>+6 hours</button>
+        <button data-adv='{"days":1}'>+1 day</button>
+        <button data-adv='{"days":3}'>+3 days</button>
+        <button data-adv='{"days":7}'>+7 days</button>
+        <button data-adv='{"hours":-1}'>−1 hour</button>
+        <button id="tickBtn">Tick only</button>
+        <button class="danger" id="resetBtn">Reset to real time</button>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="absTarget">Jump to an absolute time (PH)</label>
+          <input id="absTarget" type="datetime-local" />
+        </div>
+        <button id="setBtn" style="align-self:end">Jump</button>
+      </div>
+      <p class="note" id="clockWho"></p>
+      <pre id="catchUp" style="margin-top:10px">No catch-up work run yet.</pre>
+    </section>
+
+    <section>
+      <h2>Seed a scenario</h2>
+      <div class="row">
+        <div class="field" style="flex:1">
+          <label for="tag">Run tag (every row written carries it)</label>
+          <input id="tag" placeholder="sim-2026-09-08-a" />
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="daysBack">Days back</label><input id="daysBack" type="number" value="14" style="width:90px" /></div>
+        <div class="field"><label for="daysForward">Days ahead</label><input id="daysForward" type="number" value="3" style="width:90px" /></div>
+        <div class="field"><label for="members">Members</label><input id="members" type="number" value="15" style="width:90px" /></div>
+        <div class="field"><label for="perDay">Orders/day</label><input id="perDay" type="number" value="12" style="width:90px" /></div>
+        <div class="field"><label for="seed">PRNG seed</label><input id="seed" type="number" value="20260908" style="width:120px" /></div>
+      </div>
+      <div class="row">
+        <label style="display:flex;gap:6px;align-items:center;margin:0">
+          <input type="checkbox" id="dryRun" checked style="min-width:auto" /> Dry run
+        </label>
+        <button class="primary" id="runBtn">Start run</button>
+        <button class="danger" id="teardownBtn">Tear down this tag</button>
+      </div>
+      <p class="note">
+        Dry run writes nothing and reports the planned row counts. Teardown
+        deletes only rows carrying the tag, in foreign-key order, in one
+        transaction.
+      </p>
+    </section>
+
+    <section>
+      <h2>Run log</h2>
+      <pre id="runLog">No run started in this session.</pre>
+    </section>
+
+    <section class="wide">
+      <h2>State</h2>
+      <div class="statuses" id="statuses"></div>
+      <table style="margin-top:14px">
+        <thead>
+          <tr><th>Rider</th><th>Coverage zones</th><th>Available</th><th class="num">Batches today</th></tr>
+        </thead>
+        <tbody id="riders"></tbody>
+      </table>
+      <p class="note" id="stateSummary"></p>
+    </section>
+
+    <section class="wide">
+      <h2>Seeded accounts</h2>
+      <table>
+        <thead>
+          <tr><th>Role</th><th>Name</th><th>Email</th><th>Password</th><th>Status</th><th>Tag</th></tr>
+        </thead>
+        <tbody id="actors"></tbody>
+      </table>
+    </section>
+  </main>
+</div>
+
+<script src="/simulation/app.js"></script>
+</body>
+</html>

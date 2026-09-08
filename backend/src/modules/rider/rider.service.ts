@@ -11,6 +11,7 @@ import { RiderProfileRepository } from '../../repositories/rider-profile.reposit
 import { StopRepository } from '../../repositories/stop.repository';
 import { Profile } from '../../store/types';
 import { SettingsService } from '../settings/settings.service';
+import { SetCoverageZoneDto } from './dto/set-coverage-zone.dto';
 import {
   addDaysToDateKey,
   matchesPhilippineDate,
@@ -28,6 +29,20 @@ export class RiderService {
     private readonly ratings: RatingRepository,
     private readonly settingsService: SettingsService,
   ) {}
+
+  async setCoverageZone(riderId: string, dto: SetCoverageZoneDto) {
+    const zones = dto.coverageZone
+      .map((zone) => zone.trim())
+      .filter((zone) => zone.length > 0);
+    if (zones.length === 0) {
+      throw new BadRequestException('Provide at least one coverage zone');
+    }
+    const updated = await this.riderProfiles.updateCoverageZone(riderId, zones);
+    if (!updated) {
+      throw new NotFoundException('Rider not found');
+    }
+    return updated;
+  }
 
   private async ratingSummaryFor(
     riderId: string,

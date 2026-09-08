@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
+import { ClockService } from '../../common/clock/clock.service';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { OrderRepository } from '../../repositories/order.repository';
@@ -28,6 +29,7 @@ export const MAX_FAILED_ATTEMPTS = 3;
 @Injectable()
 export class StatusService {
   constructor(
+    private readonly clock: ClockService,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
     private readonly history: OrderStatusHistoryRepository,
@@ -128,7 +130,7 @@ export class StatusService {
 
     await this.stops.update(pickupStop.id, {
       isCompleted: true,
-      completedAt: new Date().toISOString(),
+      completedAt: this.clock.now().toISOString(),
       riderRemarks: remarks,
     });
   }

@@ -1,5 +1,5 @@
-import { ClockService } from '../../common/clock/clock.service';
 import { Test } from '@nestjs/testing';
+import { ClockService } from '../../common/clock/clock.service';
 import { ConfigModule } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';

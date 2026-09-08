@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { ClockService } from '../../common/clock/clock.service';
 import { AppStore } from '../../store/app.store';
 import {
   inMemoryBatchRepositoryProvider,
@@ -18,6 +19,7 @@ describe('RiderService', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
+        ClockService,
         AppStore,
         inMemoryBatchRepositoryProvider,
         inMemoryOrderRepositoryProvider,
@@ -135,7 +137,8 @@ describe('RiderService', () => {
     const matchingOrderIds = deliveries.deliveries
       .filter(
         (delivery) =>
-          delivery.orderId === confirmedOrder.id || delivery.orderId === draftOrder.id,
+          delivery.orderId === confirmedOrder.id ||
+          delivery.orderId === draftOrder.id,
       )
       .map((delivery) => delivery.orderId);
 

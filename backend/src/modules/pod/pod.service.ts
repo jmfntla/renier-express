@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { haversineKm } from '../../common/utils/haversine';
+import { ClockService } from '../../common/clock/clock.service';
 import {
   philippineDayOfWeek,
   philippineHourOfDay,
@@ -37,6 +38,7 @@ export class PodService {
   }
 
   constructor(
+    private readonly clock: ClockService,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
     private readonly batches: BatchRepository,
@@ -144,14 +146,14 @@ export class PodService {
             amountCollected < expectedCollectionAmount
               ? shortfallReason
               : undefined,
-          capturedAt: new Date().toISOString(),
+          capturedAt: this.clock.now().toISOString(),
           latitude: dto.latitude,
           longitude: dto.longitude,
         }));
 
       await this.stops.update(stop.id, {
         isCompleted: true,
-        completedAt: new Date().toISOString(),
+        completedAt: this.clock.now().toISOString(),
         riderRemarks: dto.remarks,
         // Snapshot who delivered it and what the work was worth. Both were
         // previously derived at read time from the batch assignment and the

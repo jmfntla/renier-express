@@ -798,6 +798,47 @@ export class AppStore {
     return this.riderProfiles.find((rider) => rider.id === id);
   }
 
+  createRiderProfile(input: {
+    profileId: string;
+    coverageZone: string[];
+    isAvailable?: boolean;
+    vehiclePlate?: string;
+  }): RiderProfile {
+    const now = nowIso();
+    const existing = this.riderProfiles.find(
+      (rider) => rider.profileId === input.profileId,
+    );
+    if (existing) {
+      existing.coverageZone = input.coverageZone;
+      existing.isAvailable = input.isAvailable ?? true;
+      existing.vehiclePlate = input.vehiclePlate;
+      existing.updatedAt = now;
+      return existing;
+    }
+    const rider: RiderProfile = {
+      id: randomUUID(),
+      profileId: input.profileId,
+      coverageZone: input.coverageZone,
+      isAvailable: input.isAvailable ?? true,
+      vehiclePlate: input.vehiclePlate,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.riderProfiles.push(rider);
+    return rider;
+  }
+
+  updateRiderCoverageZone(
+    id: string,
+    coverageZone: string[],
+  ): RiderProfile | undefined {
+    const rider = this.riderProfiles.find((r) => r.id === id);
+    if (!rider) return undefined;
+    rider.coverageZone = coverageZone;
+    rider.updatedAt = nowIso();
+    return rider;
+  }
+
   updateRiderAvailability(
     id: string,
     isAvailable: boolean,

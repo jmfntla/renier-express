@@ -33,7 +33,12 @@
     "sandbox:seed": "node --env-file=.env -r ts-node/register scripts/sandbox.ts seed",
     "sandbox:purge": "node --env-file=.env -r ts-node/register scripts/sandbox.ts purge",
     "sandbox:end": "node --env-file=.env -r ts-node/register scripts/sandbox.ts end",
-    "sandbox:force-end": "node --env-file=.env -r ts-node/register scripts/sandbox.ts force-end"
+    "sandbox:force-end": "node --env-file=.env -r ts-node/register scripts/sandbox.ts force-end",
+    "sim": "node scripts/simulate.js",
+    "sim:clock": "node scripts/simulate.js clock",
+    "sim:state": "node scripts/simulate.js state",
+    "sim:seed": "node scripts/simulate.js seed",
+    "sim:teardown": "node scripts/simulate.js teardown"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.716.0",

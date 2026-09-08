@@ -7,6 +7,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { BatchRepository } from '../../repositories/batch.repository';
+import { ClockService } from '../../common/clock/clock.service';
 import { OrderRepository } from '../../repositories/order.repository';
 import { RiderLocationRepository } from '../../repositories/rider-location.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
@@ -29,6 +30,7 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
   >();
 
   constructor(
+    private readonly clock: ClockService,
     private readonly store: AppStore,
     private readonly locations: RiderLocationRepository,
     private readonly riderProfiles: RiderProfileRepository,
@@ -38,6 +40,13 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    // Fast-forwarding the clock skips however many hourly ticks the jump
+    // covered, so the sweep is also registered as catch-up work.
+    this.clock.onAdvance('gps.pruneOldLocations', async () => {
+      const removed = await this.pruneOldLocations();
+      return `pruned ${removed} location rows`;
+    });
+
     // Hourly retention sweep; live tracking only needs recent history.
     // Disabled under jest; specs call pruneOldLocations() directly.
     if (process.env.JEST_WORKER_ID !== undefined) {
@@ -71,7 +80,7 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
     let active = false;
     const todayBatches = await this.batches.listForRider(
       riderId,
-      philippineDateKey(),
+      philippineDateKey(this.clock.now()),
     );
     if (todayBatches.length > 0) {
       const batchIds = new Set(todayBatches.map((batch) => batch.id));
@@ -122,7 +131,7 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
       accuracy: dto.accuracy,
       heading: dto.heading,
       speed: dto.speed,
-      recordedAt: dto.recordedAt ?? new Date().toISOString(),
+      recordedAt: dto.recordedAt ?? this.clock.now().toISOString(),
     });
   }
 
@@ -137,7 +146,7 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
       48,
     );
     const cutoffIso = new Date(
-      Date.now() - retentionHours * 60 * 60 * 1000,
+      this.clock.now().getTime() - retentionHours * 60 * 60 * 1000,
     ).toISOString();
     const removed = await this.locations.pruneOlderThan(cutoffIso);
     if (removed > 0) {

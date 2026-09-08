@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { AppStore } from '../store/app.store';
 import { RiderProfile } from '../store/types';
-import { RiderProfileRepository } from './rider-profile.repository';
+import {
+  CreateRiderProfileInput,
+  RiderProfileRepository,
+} from './rider-profile.repository';
 
 @Injectable()
 export class InMemoryRiderProfileRepository extends RiderProfileRepository {
@@ -21,7 +24,23 @@ export class InMemoryRiderProfileRepository extends RiderProfileRepository {
     return Promise.resolve(this.store.getRiderByProfileId(profileId));
   }
 
-  updateAvailability(id: string, isAvailable: boolean): Promise<RiderProfile | undefined> {
+  updateAvailability(
+    id: string,
+    isAvailable: boolean,
+  ): Promise<RiderProfile | undefined> {
     return Promise.resolve(this.store.updateRiderAvailability(id, isAvailable));
+  }
+
+  create(input: CreateRiderProfileInput): Promise<RiderProfile> {
+    return Promise.resolve(this.store.createRiderProfile(input));
+  }
+
+  updateCoverageZone(
+    id: string,
+    coverageZone: string[],
+  ): Promise<RiderProfile | undefined> {
+    return Promise.resolve(
+      this.store.updateRiderCoverageZone(id, coverageZone),
+    );
   }
 }
