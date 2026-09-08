@@ -53,6 +53,13 @@ describe('Renier Express E2E', () => {
 
     store = moduleFixture.get(AppStore);
     store.setSystemConfig('daily_cutoff_time', CUTOFF_TIME);
+    // Keep capacity rule-based for the whole suite. Predictions activate when
+    // a trained artifact is present in python/models/, which is true on a
+    // developer machine and false in CI — so leaving these on made the suite
+    // pass or fail depending on the box: the forecast-derived limit (~58 for a
+    // weekday) rejects the 60 same-day bookings the fleet test creates.
+    store.setSystemConfig('ai_prophet_enabled', false);
+    store.setSystemConfig('ai_xgboost_enabled', false);
     app = moduleFixture.createNestApplication();
     app.use((request: any, _response: any, next: () => void) => {
       const raw = request.headers['x-test-run-id'];
