@@ -769,7 +769,17 @@ describe('Renier Express E2E', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(res.body).toHaveProperty('phase');
+      // Phase moved under each model when the data-collection phase was
+      // dropped; there is no top-level `phase` any more. These are the exact
+      // fields AiStatusSummary.fromJson reads in
+      // mobile/lib/models/app_models.dart, so this pins the contract the app
+      // depends on rather than any one key.
+      const phases = ['disabled', 'active', 'training'];
+      expect(phases).toContain(res.body.forecastStatus);
+      expect(phases).toContain(res.body.prophet.phase);
+      expect(phases).toContain(res.body.xgboost.phase);
+      expect(typeof res.body.prophetEnabled).toBe('boolean');
+      expect(typeof res.body.xgboostEnabled).toBe('boolean');
     });
   });
 });
