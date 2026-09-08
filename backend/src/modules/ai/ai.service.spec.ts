@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { ClockService } from '../../common/clock/clock.service';
 import { Test } from '@nestjs/testing';
 import { AppStore } from '../../store/app.store';
 import {
@@ -10,20 +11,43 @@ import {
 import { AiService } from './ai.service';
 import { ModelStorageService } from './model-storage.service';
 
+/**
+ * Stands in for the real service so a model's availability is a fact of the
+ * test, not of whatever happens to be in `python/models/` on the machine
+ * running it. A model on disk now enables predictions, so the genuine
+ * service would make these tests pass or fail depending on the developer's
+ * last retrain.
+ */
+class FakeModelStorage {
+  available = new Set<string>();
+  hasLocalModel(file: string): boolean {
+    return this.available.has(file);
+  }
+  persist(): Promise<void> {
+    return Promise.resolve();
+  }
+  restoreAll(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
 describe('AiService', () => {
   let store: AppStore;
   let service: AiService;
+  let models: FakeModelStorage;
 
   beforeEach(async () => {
+    models = new FakeModelStorage();
     const moduleRef = await Test.createTestingModule({
       providers: [
+        ClockService,
         AppStore,
         inMemoryAiTrainingDataRepositoryProvider,
         inMemoryBatchRepositoryProvider,
         inMemoryOrderRepositoryProvider,
         inMemoryStopRepositoryProvider,
         AiService,
-        ModelStorageService,
+        { provide: ModelStorageService, useValue: models },
       ],
     }).compile();
 
@@ -38,7 +62,7 @@ describe('AiService', () => {
     });
   }
 
-  it('uses the static capacity limit while Prophet is cold-starting', async () => {
+  it('uses the static capacity limit when the Prophet model is unavailable', async () => {
     store.setSystemConfig('daily_capacity_limit', 40);
 
     const capacity = await service.getCapacity('2026-08-01');
@@ -49,7 +73,7 @@ describe('AiService', () => {
 
   it('derives the capacity threshold from the persisted forecast when Prophet is active', async () => {
     store.setSystemConfig('daily_capacity_limit', 150);
-    store.setSystemConfig('ai_prophet_enabled', true);
+    models.available.add('prophet_model.pkl');
     seedFreshForecast('2026-08-01', 20, 17);
 
     const capacity = await service.getCapacity('2026-08-01');
@@ -62,7 +86,7 @@ describe('AiService', () => {
 
   it('never exceeds the static fleet limit even for high forecasts', async () => {
     store.setSystemConfig('daily_capacity_limit', 30);
-    store.setSystemConfig('ai_prophet_enabled', true);
+    models.available.add('prophet_model.pkl');
     seedFreshForecast('2026-08-02', 500, 480);
 
     const capacity = await service.getCapacity('2026-08-02');
@@ -73,7 +97,7 @@ describe('AiService', () => {
 
   it('falls back to the static limit for dates outside the forecast window', async () => {
     store.setSystemConfig('daily_capacity_limit', 60);
-    store.setSystemConfig('ai_prophet_enabled', true);
+    models.available.add('prophet_model.pkl');
     seedFreshForecast('2026-08-01', 20, 17);
 
     const capacity = await service.getCapacity('2026-09-15');
@@ -106,13 +130,55 @@ describe('AiService', () => {
     );
   });
 
-  it('returns the rule-based ETA while XGBoost is cold-starting', async () => {
+  it('returns the rule-based ETA when the XGBoost model is unavailable', async () => {
     store.setSystemConfig('default_delivery_window_minutes', 45);
 
     const eta = await service.getEta('missing-order');
 
     expect(eta.estimatedMinutes).toBe(45);
     expect(eta.source).toBe('rule_based');
+  });
+
+  it('ignores the enabled flag when the model artifact is missing', async () => {
+    // The flag is an admin kill-switch, not proof of a trained model: a
+    // deploy that lost `python/models/` must read as unavailable rather than
+    // firing a prediction that can only fail.
+    store.setSystemConfig('ai_prophet_enabled', true);
+    store.setSystemConfig('daily_capacity_limit', 40);
+    seedFreshForecast('2026-08-01', 20, 17);
+
+    const capacity = await service.getCapacity('2026-08-01');
+
+    expect(capacity.source).toBe('rule_based');
+    expect(capacity.totalCapacity).toBe(40);
+
+    const status = await service.getStatus();
+    expect(status.prophet.phase).toBe('training');
+    expect(status.prophet.enabled).toBe(false);
+  });
+
+  it('reports a model an admin turned off as disabled, not as collecting data', async () => {
+    models.available.add('xgboost_model.pkl');
+    store.setSystemConfig('ai_xgboost_enabled', false);
+
+    const status = await service.getStatus();
+
+    expect(status.xgboost.phase).toBe('disabled');
+    expect(status.xgboost.model_available).toBe(true);
+    expect(status.forecastStatus).not.toBe('collecting_data');
+  });
+
+  it('counts distinct booking dates for the status summary', async () => {
+    await service.importTrainingRows([
+      { bookingDate: '2026-05-01', bookingCountForDate: 12 },
+      { bookingDate: '2026-05-01', bookingCountForDate: 12 },
+      { bookingDate: '2026-05-02', bookingCountForDate: 18 },
+    ]);
+
+    const status = await service.getStatus();
+
+    expect(status.trainingDataCount).toBe(3);
+    expect(status.daysCollected).toBe(2);
   });
 
   describe('maybeRetrainOnDataGrowth (data-volume trigger)', () => {

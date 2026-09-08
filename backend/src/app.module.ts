@@ -25,6 +25,7 @@ import { ReconciliationModule } from './modules/reconciliation/reconciliation.mo
 import { AccountModule } from './modules/account/account.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { TestSupportModule } from './modules/test-support/test-support.module';
+import { ClockModule } from './common/clock/clock.module';
 import { StoreModule } from './store/store.module';
 import { SystemConfigBootstrapService } from './store/system-config-bootstrap.service';
 import { NotificationPreferencesBootstrapService } from './store/notification-preferences-bootstrap.service';
@@ -45,6 +46,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
         process.env.DISABLE_RATE_LIMIT === 'true',
     }),
     StoreModule,
+    ClockModule,
     PostgresModule,
     RepositoriesModule,
     SettingsModule,

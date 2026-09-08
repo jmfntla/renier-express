@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   GetObjectCommand,
   PutObjectCommand,
@@ -31,7 +31,7 @@ const MODEL_KEY_PREFIX = 'ml-models';
  * back to local-disk-only, as before.
  */
 @Injectable()
-export class ModelStorageService implements OnApplicationBootstrap {
+export class ModelStorageService {
   private readonly logger = new Logger(ModelStorageService.name);
   private _s3?: S3Client;
 
@@ -69,10 +69,6 @@ export class ModelStorageService implements OnApplicationBootstrap {
       });
     }
     return this._s3;
-  }
-
-  async onApplicationBootstrap(): Promise<void> {
-    await this.restoreAll();
   }
 
   /** Pulls any model that is missing locally back down from object storage. */

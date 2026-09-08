@@ -1598,19 +1598,17 @@ class RiderAnalyticsSummary {
 
 class AiStatusSummary {
   const AiStatusSummary({
-    required this.phase,
     required this.trainingDataCount,
-    required this.prophetThreshold,
-    required this.xgboostThreshold,
-    required this.progressPercentage,
+    required this.daysCollected,
     required this.forecastStatus,
     this.prophetEnabled = false,
-    this.prophetPhase = 'cold_start',
+    this.prophetPhase = 'training',
     this.prophetDaysCollected = 0,
     this.prophetLastRetrain,
     this.prophetMape,
+    this.prophetMae,
     this.xgboostEnabled = false,
-    this.xgboostPhase = 'cold_start',
+    this.xgboostPhase = 'training',
     this.xgboostDeliveriesCollected = 0,
     this.xgboostLastRetrain,
     this.xgboostMae,
@@ -1621,28 +1619,23 @@ class AiStatusSummary {
     final prophet = json['prophet'] as Map<String, dynamic>? ?? {};
     final xgboost = json['xgboost'] as Map<String, dynamic>? ?? {};
     return AiStatusSummary(
-      phase: json['phase'] as int? ?? 1,
       trainingDataCount:
           json['trainingDataCount'] as int? ??
           xgboost['deliveries_collected'] as int? ??
           0,
-      prophetThreshold:
-          json['prophetThreshold'] as int? ??
-          prophet['threshold_days'] as int? ??
-          90,
-      xgboostThreshold:
-          json['xgboostThreshold'] as int? ??
-          xgboost['threshold_deliveries'] as int? ??
-          200,
-      progressPercentage: json['progressPercentage'] as int? ?? 0,
-      forecastStatus: json['forecastStatus'] as String? ?? 'collecting_data',
+      daysCollected:
+          json['daysCollected'] as int? ??
+          prophet['days_collected'] as int? ??
+          0,
+      forecastStatus: json['forecastStatus'] as String? ?? 'training',
       prophetEnabled: prophet['enabled'] as bool? ?? false,
-      prophetPhase: prophet['phase'] as String? ?? 'cold_start',
+      prophetPhase: prophet['phase'] as String? ?? 'training',
       prophetDaysCollected: prophet['days_collected'] as int? ?? 0,
       prophetLastRetrain: prophet['last_retrain'] as String?,
       prophetMape: (prophet['mape'] as num?)?.toDouble(),
+      prophetMae: (prophet['mae'] as num?)?.toDouble(),
       xgboostEnabled: xgboost['enabled'] as bool? ?? false,
-      xgboostPhase: xgboost['phase'] as String? ?? 'cold_start',
+      xgboostPhase: xgboost['phase'] as String? ?? 'training',
       xgboostDeliveriesCollected: xgboost['deliveries_collected'] as int? ?? 0,
       xgboostLastRetrain: xgboost['last_retrain'] as String?,
       xgboostMae: (xgboost['mae'] as num?)?.toDouble(),
@@ -1650,17 +1643,20 @@ class AiStatusSummary {
     );
   }
 
-  final int phase;
   final int trainingDataCount;
-  final int prophetThreshold;
-  final int xgboostThreshold;
-  final int progressPercentage;
+  final int daysCollected;
+
+  /// 'active' once the model is serving, 'training' while it is coming up
+  /// after a deploy, 'disabled' if an admin turned it off.
   final String forecastStatus;
   final bool prophetEnabled;
   final String prophetPhase;
   final int prophetDaysCollected;
   final String? prophetLastRetrain;
   final double? prophetMape;
+
+  /// Average forecast error in bookings per day.
+  final double? prophetMae;
   final bool xgboostEnabled;
   final String xgboostPhase;
   final int xgboostDeliveriesCollected;

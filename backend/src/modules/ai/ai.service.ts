@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ClockService } from '../../common/clock/clock.service';
 import { execFileSync } from 'child_process';
 import { join } from 'path';
 import { tmpdir } from 'os';
@@ -40,6 +41,7 @@ export class AiService {
   private autoRetrainInFlight = false;
 
   constructor(
+    private readonly clock: ClockService,
     private readonly store: AppStore,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
@@ -47,6 +49,20 @@ export class AiService {
     private readonly trainingData: AiTrainingDataRepository,
     private readonly modelStorage: ModelStorageService,
   ) {}
+
+  /**
+   * Arguments for a Prophet prediction. The forecast window is anchored to the
+   * service clock (which a simulation can shift), not to the Python process's
+   * system date or to the last row of training data.
+   */
+  private forecastPredictArgs(): string[] {
+    return [
+      '--mode',
+      'predict',
+      '--from',
+      this.clock.now().toISOString().slice(0, 10),
+    ];
+  }
 
   private runPython(script: string, args: string[]): string {
     const scriptPath = join(process.cwd(), 'python', script);
@@ -56,8 +72,26 @@ export class AiService {
     });
   }
 
+  /**
+   * Whether a model may serve predictions: the admin kill-switch is on AND the
+   * artifact is actually on disk. Gating on the flag alone was how a lost model
+   * turned into "trained" in the UI and a failed subprocess on every request.
+   */
+  private isModelActive(model: 'prophet' | 'xgboost'): boolean {
+    const allowed = this.store.getSystemConfig<boolean>(
+      model === 'prophet' ? 'ai_prophet_enabled' : 'ai_xgboost_enabled',
+      true,
+    );
+    return (
+      allowed &&
+      this.modelStorage.hasLocalModel(
+        model === 'prophet' ? 'prophet_model.pkl' : 'xgboost_model.pkl',
+      )
+    );
+  }
+
   private isProphetEnabled(): boolean {
-    return this.store.getSystemConfig<boolean>('ai_prophet_enabled', false);
+    return this.isModelActive('prophet');
   }
 
   private getStoredForecast(): StoredForecast | undefined {
@@ -73,7 +107,7 @@ export class AiService {
 
   private persistForecast(days: ForecastDay[]): StoredForecast {
     const stored: StoredForecast = {
-      generatedAt: new Date().toISOString(),
+      generatedAt: this.clock.now().toISOString(),
       days,
     };
     this.store.setSystemConfig(FORECAST_CONFIG_KEY, stored);
@@ -102,7 +136,7 @@ export class AiService {
 
     this.forecastRefreshInFlight = Promise.resolve()
       .then(() => {
-        const raw = this.runPython('forecast.py', ['--mode', 'predict']);
+        const raw = this.runPython('forecast.py', this.forecastPredictArgs());
         const result = JSON.parse(raw) as {
           success: boolean;
           forecast?: ForecastDay[];
@@ -221,8 +255,8 @@ export class AiService {
 
     return {
       distanceKm: Math.round(distanceKm * 100) / 100,
-      dayOfWeek: philippineDayOfWeek(),
-      hourOfDay: philippineHourOfDay(),
+      dayOfWeek: philippineDayOfWeek(this.clock.now()),
+      hourOfDay: philippineHourOfDay(this.clock.now()),
       areaCluster: batch?.clusterLabel ?? 0,
       batchSize: batchStops.length || 1,
       stopSequencePosition: deliveryStop?.routeSequenceIndex ?? 0,
@@ -230,10 +264,7 @@ export class AiService {
   }
 
   async getEta(orderId: string) {
-    const xgboostEnabled = this.store.getSystemConfig<boolean>(
-      'ai_xgboost_enabled',
-      false,
-    );
+    const xgboostEnabled = this.isModelActive('xgboost');
     const defaultMinutes = this.store.getSystemConfig<number>(
       'default_delivery_window_minutes',
       60,
@@ -311,7 +342,7 @@ export class AiService {
       await this.orders.update(orderId, {
         estimatedDeliveryMinutes: eta.estimatedMinutes,
         etaSource: eta.source,
-        etaComputedAt: new Date().toISOString(),
+        etaComputedAt: this.clock.now().toISOString(),
       });
       this.logger.log(
         `Stored ETA ${eta.estimatedMinutes} min (${eta.source}) for order ${orderId}`,
@@ -322,22 +353,17 @@ export class AiService {
   }
 
   async getStatus() {
-    const trainingRows = await this.trainingData.list();
-    const trainingDataCount = trainingRows.length;
-    const prophetThreshold = 90;
-    const xgboostThreshold = 200;
-    const daysCollected = new Set(
-      trainingRows
-        .map((row) => row.bookingDate)
-        .filter((date) => date && date.trim().length > 0),
-    ).size;
-    const prophetEnabled = this.store.getSystemConfig<boolean>(
+    const [trainingDataCount, daysCollected] = await Promise.all([
+      this.trainingData.count(),
+      this.trainingData.countDistinctBookingDates(),
+    ]);
+    const prophetAllowed = this.store.getSystemConfig<boolean>(
       'ai_prophet_enabled',
-      false,
+      true,
     );
-    const xgboostEnabled = this.store.getSystemConfig<boolean>(
+    const xgboostAllowed = this.store.getSystemConfig<boolean>(
       'ai_xgboost_enabled',
-      false,
+      true,
     );
     const lastRetrain = this.store.getSystemConfig<string | null>(
       'ai_last_retrain_date',
@@ -345,6 +371,10 @@ export class AiService {
     );
     const prophetMape = this.store.getSystemConfig<number | null>(
       'ai_prophet_mape',
+      null,
+    );
+    const prophetMae = this.store.getSystemConfig<number | null>(
+      'ai_prophet_mae',
       null,
     );
     const xgboostMae = this.store.getSystemConfig<number | null>(
@@ -355,10 +385,6 @@ export class AiService {
       'ai_xgboost_within_30min_pct',
       null,
     );
-    const progressPercentage = Math.min(
-      100,
-      Math.round((daysCollected / prophetThreshold) * 100),
-    );
 
     // A flag saying "trained" is not proof the artifact is on disk: report
     // whether the .pkl is actually there so a lost model is visible instead of
@@ -368,50 +394,38 @@ export class AiService {
     const xgboostModelAvailable =
       this.modelStorage.hasLocalModel('xgboost_model.pkl');
 
+    // There is no data-collection phase any more: the bundled dataset is
+    // seeded and trained on first boot, so a model is either serving, turned
+    // off by an admin, or still coming up.
+    const phaseOf = (available: boolean, allowed: boolean) =>
+      !allowed ? 'disabled' : available ? 'active' : 'training';
+
     return {
       prophet: {
-        enabled: prophetEnabled,
+        enabled: prophetAllowed && prophetModelAvailable,
+        allowed: prophetAllowed,
         model_available: prophetModelAvailable,
-        phase:
-          prophetEnabled && prophetModelAvailable
-            ? 'active'
-            : prophetEnabled
-              ? 'model_missing'
-              : 'cold_start',
+        phase: phaseOf(prophetModelAvailable, prophetAllowed),
         days_collected: daysCollected,
-        threshold_days: prophetThreshold,
         last_retrain: lastRetrain,
         mape: prophetMape,
+        mae: prophetMae,
       },
       xgboost: {
-        enabled: xgboostEnabled,
+        enabled: xgboostAllowed && xgboostModelAvailable,
+        allowed: xgboostAllowed,
         model_available: xgboostModelAvailable,
-        phase:
-          xgboostEnabled && xgboostModelAvailable
-            ? 'active'
-            : xgboostEnabled
-              ? 'model_missing'
-              : 'cold_start',
+        phase: phaseOf(xgboostModelAvailable, xgboostAllowed),
         deliveries_collected: trainingDataCount,
-        threshold_deliveries: xgboostThreshold,
         last_retrain: lastRetrain,
         mae: xgboostMae,
         within_30min_pct: xgboostWithin30,
       },
-      phase: 1,
-      prophetEnabled,
-      xgboostEnabled,
       trainingDataCount,
-      prophetThreshold,
-      xgboostThreshold,
-      remainingForProphet: Math.max(prophetThreshold - daysCollected, 0),
-      remainingForXgboost: Math.max(xgboostThreshold - trainingDataCount, 0),
-      progressPercentage,
-      forecastStatus: prophetEnabled
-        ? 'active'
-        : daysCollected >= prophetThreshold
-          ? 'ready_for_prophet'
-          : 'collecting_data',
+      daysCollected,
+      prophetEnabled: prophetAllowed && prophetModelAvailable,
+      xgboostEnabled: xgboostAllowed && xgboostModelAvailable,
+      forecastStatus: phaseOf(prophetModelAvailable, prophetAllowed),
     };
   }
 
@@ -420,13 +434,13 @@ export class AiService {
     if (!status.prophet.enabled) {
       return {
         available: false,
+        phase: status.prophet.phase,
         days_collected: status.prophet.days_collected,
-        threshold: status.prophet.threshold_days,
       };
     }
 
     try {
-      const raw = this.runPython('forecast.py', ['--mode', 'predict']);
+      const raw = this.runPython('forecast.py', this.forecastPredictArgs());
       const result = JSON.parse(raw);
       if (result.success) {
         const stored = this.persistForecast(result.forecast as ForecastDay[]);
@@ -435,7 +449,6 @@ export class AiService {
           forecast: stored.days,
           generatedAt: stored.generatedAt,
           days_collected: status.prophet.days_collected,
-          threshold: status.prophet.threshold_days,
         };
       }
     } catch (error) {
@@ -452,14 +465,13 @@ export class AiService {
         generatedAt: stored.generatedAt,
         stale: true,
         days_collected: status.prophet.days_collected,
-        threshold: status.prophet.threshold_days,
       };
     }
 
     return {
       available: false,
+      phase: status.prophet.phase,
       days_collected: status.prophet.days_collected,
-      threshold: status.prophet.threshold_days,
     };
   }
 
@@ -478,10 +490,9 @@ export class AiService {
       );
     }
 
-    let imported = 0;
-    for (const row of rows) {
-      await this.trainingData.create({
-        orderId: row.orderId ?? `imported-${imported}`,
+    const created = await this.trainingData.createMany(
+      rows.map((row, index) => ({
+        orderId: row.orderId ?? `imported-${index}`,
         bookingDate: row.bookingDate,
         bookingCountForDate: row.bookingCountForDate ?? 1,
         distanceKm: row.distanceKm,
@@ -491,16 +502,15 @@ export class AiService {
         batchSize: row.batchSize,
         stopSequencePosition: row.stopSequencePosition,
         actualDeliveryDurationMinutes: row.actualDeliveryDurationMinutes,
-      });
-      imported += 1;
-    }
+      })),
+    );
+    const imported = created.length;
 
     const status = await this.getStatus();
     return {
       imported,
       trainingDataCount: status.trainingDataCount,
-      remainingForProphet: status.remainingForProphet,
-      remainingForXgboost: status.remainingForXgboost,
+      daysCollected: status.daysCollected,
     };
   }
 
@@ -528,17 +538,18 @@ export class AiService {
             await this.modelStorage.persist('prophet_model.pkl');
             this.store.setSystemConfig('ai_prophet_enabled', true);
             this.store.setSystemConfig('ai_prophet_mape', prophetResult.mape);
+            this.store.setSystemConfig('ai_prophet_mae', prophetResult.mae);
             this.store.setSystemConfig(
               'ai_last_retrain_date',
-              new Date().toISOString(),
+              this.clock.now().toISOString(),
             );
             // Refresh the persisted forecast immediately so capacity
             // thresholds reflect the newly trained model.
             try {
-              const forecastRaw = this.runPython('forecast.py', [
-                '--mode',
-                'predict',
-              ]);
+              const forecastRaw = this.runPython(
+                'forecast.py',
+                this.forecastPredictArgs(),
+              );
               const forecastResult = JSON.parse(forecastRaw);
               if (forecastResult.success) {
                 this.persistForecast(forecastResult.forecast as ForecastDay[]);
@@ -578,7 +589,7 @@ export class AiService {
             );
             this.store.setSystemConfig(
               'ai_last_retrain_date',
-              new Date().toISOString(),
+              this.clock.now().toISOString(),
             );
           }
         } catch (error) {

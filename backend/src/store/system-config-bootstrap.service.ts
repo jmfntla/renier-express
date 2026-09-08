@@ -19,7 +19,11 @@ export class SystemConfigBootstrapService implements OnApplicationBootstrap {
   constructor(
     private readonly store: AppStore,
     private readonly config: SystemConfigRepository,
-  ) {}
+  ) {
+    // Arms the gate other bootstrap services await. Constructors run before
+    // every lifecycle hook, so this is set well before anyone can check it.
+    this.store.beginConfigHydration();
+  }
 
   async onApplicationBootstrap(): Promise<void> {
     try {
@@ -42,5 +46,7 @@ export class SystemConfigBootstrapService implements OnApplicationBootstrap {
         );
       });
     });
+
+    this.store.completeConfigHydration();
   }
 }
