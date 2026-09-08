@@ -63,6 +63,57 @@ export class PostgresAiTrainingDataRepository extends AiTrainingDataRepository {
     return rows[0]?.count ?? 0;
   }
 
+  async countDistinctBookingDates(): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      `SELECT count(DISTINCT booking_date)::int AS count
+         FROM ai_training_data
+        WHERE booking_date IS NOT NULL`,
+    );
+    return rows[0]?.count ?? 0;
+  }
+
+  /**
+   * Multi-row INSERT. The bundled dataset is ~6.9k rows, and seeding it one
+   * statement at a time made a cold boot against a hosted database take
+   * minutes; a chunked VALUES list turns that into a handful of round-trips.
+   */
+  async createMany(
+    inputs: CreateAiTrainingDataInput[],
+  ): Promise<AiTrainingData[]> {
+    if (!inputs.length) {
+      return [];
+    }
+    const testRunId = getCurrentTestRunId() ?? null;
+    const values: unknown[] = [];
+    const tuples = inputs.map((input, i) => {
+      const base = i * 11;
+      values.push(
+        input.orderId,
+        input.testRunId ?? testRunId,
+        input.distanceKm ?? null,
+        input.dayOfWeek ?? null,
+        input.hourOfDay ?? null,
+        input.areaCluster ?? null,
+        input.batchSize ?? null,
+        input.stopSequencePosition ?? null,
+        input.actualDeliveryDurationMinutes ?? null,
+        input.bookingDate || null,
+        input.bookingCountForDate,
+      );
+      return `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9},$${base + 10},$${base + 11})`;
+    });
+
+    const { rows } = await this.pg.query<AiTrainingDataRow>(
+      `INSERT INTO ai_training_data
+         (order_id, test_run_id, distance_km, day_of_week, hour_of_day, area_cluster,
+          batch_size, stop_sequence_position, actual_delivery_duration_minutes,
+          booking_date, booking_count_for_date)
+       VALUES ${tuples.join(',')} RETURNING *`,
+      values,
+    );
+    return rows.map(rowToData);
+  }
+
   async create(input: CreateAiTrainingDataInput): Promise<AiTrainingData> {
     const { rows } = await this.pg.query<AiTrainingDataRow>(
       `INSERT INTO ai_training_data

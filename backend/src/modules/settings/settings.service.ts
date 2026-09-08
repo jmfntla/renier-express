@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ClockService } from '../../common/clock/clock.service';
 import { AppStore } from '../../store/app.store';
 import {
   earliestBookablePickupDate,
@@ -42,7 +43,10 @@ export interface BusinessSettings {
  */
 @Injectable()
 export class SettingsService {
-  constructor(private readonly store: AppStore) {}
+  constructor(
+    private readonly store: AppStore,
+    private readonly clock: ClockService,
+  ) {}
 
   getDeliveryFeePhp(): number {
     return this.store.getSystemConfig<number>('delivery_fee_php', 100);
@@ -131,8 +135,8 @@ export class SettingsService {
       dbscanMinSamples: this.getDbscanMinSamples(),
       gpsRetentionHours: this.getGpsRetentionHours(),
       coverageAreas: this.getCoverageAreas(),
-      isPastCutoff: isPastDailyCutoff(cutoffTime),
-      earliestBookablePickupDate: earliestBookablePickupDate(cutoffTime),
+      isPastCutoff: isPastDailyCutoff(cutoffTime, this.clock.now()),
+      earliestBookablePickupDate: earliestBookablePickupDate(cutoffTime, this.clock.now()),
     };
   }
 

@@ -24,7 +24,9 @@ import { RatingModule } from './modules/rating/rating.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { AccountModule } from './modules/account/account.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { SimulationModule } from './modules/simulation/simulation.module';
 import { TestSupportModule } from './modules/test-support/test-support.module';
+import { ClockModule } from './common/clock/clock.module';
 import { StoreModule } from './store/store.module';
 import { SystemConfigBootstrapService } from './store/system-config-bootstrap.service';
 import { NotificationPreferencesBootstrapService } from './store/notification-preferences-bootstrap.service';
@@ -45,6 +47,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
         process.env.DISABLE_RATE_LIMIT === 'true',
     }),
     StoreModule,
+    ClockModule,
     PostgresModule,
     RepositoriesModule,
     SettingsModule,
@@ -68,6 +71,10 @@ import { RepositoriesModule } from './repositories/repositories.module';
     ReconciliationModule,
     AccountModule,
     TestSupportModule,
+    // Bootstrap-time exclusion, not a runtime check: with the flag off the
+    // simulation routes are never registered, so a misconfigured guard cannot
+    // expose a clock-manipulation endpoint in production.
+    ...(process.env.SIMULATION_ENABLED === 'true' ? [SimulationModule] : []),
   ],
   controllers: [AppController],
   providers: [

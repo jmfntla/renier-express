@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PgService } from '../postgres/pg.service';
 import { RiderProfile } from '../store/types';
-import { RiderProfileRepository } from './rider-profile.repository';
+import {
+  CreateRiderProfileInput,
+  RiderProfileRepository,
+} from './rider-profile.repository';
 
 interface RiderProfileRow {
   id: string;
@@ -73,6 +76,40 @@ export class PostgresRiderProfileRepository extends RiderProfileRepository {
        SET is_available = $1, availability_updated_at = now(), updated_at = now()
        WHERE id = $2 RETURNING *`,
       [isAvailable, id],
+    );
+    return rows[0] ? rowToRider(rows[0]) : undefined;
+  }
+
+  async create(input: CreateRiderProfileInput): Promise<RiderProfile> {
+    const { rows } = await this.pg.query<RiderProfileRow>(
+      `INSERT INTO rider_profiles
+         (profile_id, coverage_zone, is_available, vehicle_plate)
+       VALUES ($1, $2::jsonb, $3, $4)
+       ON CONFLICT (profile_id) DO UPDATE
+         SET coverage_zone = EXCLUDED.coverage_zone,
+             is_available = EXCLUDED.is_available,
+             vehicle_plate = EXCLUDED.vehicle_plate,
+             updated_at = now()
+       RETURNING *`,
+      [
+        input.profileId,
+        JSON.stringify(input.coverageZone),
+        input.isAvailable ?? true,
+        input.vehiclePlate ?? null,
+      ],
+    );
+    return rowToRider(rows[0]);
+  }
+
+  async updateCoverageZone(
+    id: string,
+    coverageZone: string[],
+  ): Promise<RiderProfile | undefined> {
+    const { rows } = await this.pg.query<RiderProfileRow>(
+      `UPDATE rider_profiles
+       SET coverage_zone = $1::jsonb, updated_at = now()
+       WHERE id = $2 RETURNING *`,
+      [JSON.stringify(coverageZone), id],
     );
     return rows[0] ? rowToRider(rows[0]) : undefined;
   }

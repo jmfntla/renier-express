@@ -21,6 +21,16 @@ export class InMemoryAiTrainingDataRepository extends AiTrainingDataRepository {
     return Promise.resolve(this.store.listAiTrainingData().length);
   }
 
+  countDistinctBookingDates(): Promise<number> {
+    const dates = new Set(
+      this.store
+        .listAiTrainingData()
+        .map((row) => row.bookingDate)
+        .filter((date) => date && date.trim().length > 0),
+    );
+    return Promise.resolve(dates.size);
+  }
+
   create(input: CreateAiTrainingDataInput): Promise<AiTrainingData> {
     return Promise.resolve(
       this.store.addAiTrainingData(withRequestTestRunId(input)),

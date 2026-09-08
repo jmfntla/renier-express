@@ -9,6 +9,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { haversineKm } from '../../common/utils/haversine';
+import { ClockService } from '../../common/clock/clock.service';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
@@ -41,6 +42,13 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
   private expirySweepTimer?: NodeJS.Timeout;
 
   onModuleInit() {
+    // A clock jump passes the 10-minute insertion TTL without any wall-clock
+    // interval firing, so expiry runs as catch-up work too.
+    this.clock.onAdvance('intraday.expireOverdueInsertions', async () => {
+      const expired = await this.expireOverdueInsertions();
+      return `expired ${expired} insertion request(s)`;
+    });
+
     // Background sweep that auto-declines timed-out insertion requests.
     // Disabled under jest; specs call expireOverdueInsertions() directly.
     if (process.env.JEST_WORKER_ID !== undefined) {
@@ -95,6 +103,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
   }
 
   constructor(
+    private readonly clock: ClockService,
     private readonly store: AppStore,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
@@ -141,7 +150,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
     }
 
-    const today = philippineDateKey();
+    const today = philippineDateKey(this.clock.now());
     const deliveryDate = dto.preferredDeliveryDate?.slice(0, 10) ?? today;
     if (deliveryDate < today) {
       throw new BadRequestException(
@@ -201,7 +210,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     ).toISOString();
 
     const order = await this.orders.create({
-      referenceCode: await this.generateReferenceCode(new Date()),
+      referenceCode: await this.generateReferenceCode(this.clock.now()),
       senderId: user.id,
       recipientName: dto.recipientName,
       recipientContact: dto.recipientContact,
@@ -285,7 +294,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    const today = philippineDateKey();
+    const today = philippineDateKey(this.clock.now());
 
     const pickupStop = await this.stops.create({
       orderId: order.id,
@@ -369,7 +378,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       throw new ConflictException('Insertion request is no longer pending');
     }
 
-    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
+    const tomorrow = addDaysToDateKey(philippineDateKey(this.clock.now()), 1);
     const deliveryDate =
       order.preferredDeliveryDate < tomorrow
         ? tomorrow
@@ -416,7 +425,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
    * generation picks it up (same outcome as a rider decline).
    */
   private async expireInsertion(order: Order) {
-    const tomorrow = addDaysToDateKey(philippineDateKey(), 1);
+    const tomorrow = addDaysToDateKey(philippineDateKey(this.clock.now()), 1);
     const deliveryDate =
       order.preferredDeliveryDate < tomorrow
         ? tomorrow
@@ -459,7 +468,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
 
   /** Sweeps all pending insertions past their response deadline. */
   async expireOverdueInsertions(): Promise<number> {
-    const now = Date.now();
+    const now = this.clock.now().getTime();
     const overdue = (await this.orders.list()).filter(
       (order) =>
         order.currentStatus === 'order_placed' &&

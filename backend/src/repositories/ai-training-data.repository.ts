@@ -11,6 +11,13 @@ export abstract class AiTrainingDataRepository {
   abstract create(input: CreateAiTrainingDataInput): Promise<AiTrainingData>;
 
   /**
+   * Number of distinct booking dates on record — the "days of history" figure
+   * behind the Prophet status. Counted in the backend rather than derived from
+   * list() so the status endpoint never has to page the whole training table.
+   */
+  abstract countDistinctBookingDates(): Promise<number>;
+
+  /**
    * Bulk insert. Default is sequential creates; backends that support a native
    * bulk insert override this for far fewer round-trips.
    */

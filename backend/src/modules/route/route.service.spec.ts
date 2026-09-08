@@ -3,6 +3,7 @@ jest.mock('child_process', () => ({
 }));
 
 import { Test } from '@nestjs/testing';
+import { ClockService } from '../../common/clock/clock.service';
 import { execFile } from 'child_process';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
@@ -22,6 +23,7 @@ describe('RouteService', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
+        ClockService,
         AppStore,
         inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,

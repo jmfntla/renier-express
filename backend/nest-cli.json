@@ -12,6 +12,13 @@
           "introspectComments": true
         }
       }
-    ]
+    ],
+    "assets": [
+      {
+        "include": "modules/simulation/public/**/*",
+        "outDir": "dist/src"
+      }
+    ],
+    "watchAssets": true
   }
 }

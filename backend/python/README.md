@@ -37,9 +37,38 @@ PYTHON_BIN=python/.venv/Scripts/python.exe
 
 ## Models & data
 
-- Trained models are written to `python/models/*.pkl` on retrain (git-ignored,
-  regenerated — not committed).
-- Training rows come from the bundled dataset seed
-  (`backend/data/ai-training-seed.json`, loaded on boot by
-  `AiTrainingSeederService`) plus live bookings/POD. Retrain with
-  `POST /admin/ai/retrain`.
+Training rows come from the bundled dataset (`backend/data/deliveries_geo.json`,
+expanded and loaded on first boot by `AiTrainingSeederService`) plus live
+bookings/POD writes. `POST /admin/ai/retrain` retrains on demand, and
+`maybeRetrainOnDataGrowth` retrains automatically once enough new rows land.
+
+### The bundled dataset
+
+A column-oriented year of operations (2025-07-01 → 2026-06-30): 6,806
+deliveries plus a 365-day calendar. The calendar matters — 66 of those days are
+closures (52 of them Sundays). They are seeded as rows with a booking count of
+zero and no delivery duration, so Prophet learns the closure pattern while the
+XGBoost trainer (which needs a positive target) skips them. Without them
+Prophet saw a gap rather than a zero and forecast Sunday as the *busiest* day of
+the week.
+
+### Surviving a deploy
+
+`python/models/*.pkl` lives on the container's ephemeral disk and is
+git-ignored, so a redeploy starts with nothing. Two mechanisms cover that, in
+this order (`AiBootstrapService`):
+
+1. **Object storage** — after every successful retrain `ModelStorageService`
+   mirrors each artifact to the app's S3-compatible bucket under `ml-models/`,
+   and restores it on boot. This is what carries forward accuracy learned from
+   real deliveries. Requires `S3_BUCKET`; without it the step is a no-op.
+2. **Bootstrap training** — anything still missing after the restore is trained
+   from the seeded dataset, in the background, before the first request needs
+   it. This needs no infrastructure at all, so a deployment is never left
+   serving the static fallback because a model went missing.
+
+Because of (2) a fresh environment comes up already trained: there is no
+"collecting data" phase, and the admin AI screen shows a model as `active`,
+`training` (briefly, on boot) or `disabled` (admin kill-switch). Predictions
+are gated on the artifact actually being present, not on the enabled flag
+alone.

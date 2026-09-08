@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { ClockService } from '../../common/clock/clock.service';
 import { ConfigModule } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
@@ -37,6 +38,7 @@ describe('BookingService', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ isGlobal: true })],
       providers: [
+        ClockService,
         AppStore,
         inMemoryAiTrainingDataRepositoryProvider,
         inMemoryBatchRepositoryProvider,

@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { ClockService } from '../../common/clock/clock.service';
 import { AppStore } from '../../store/app.store';
 import { SettingsService } from '../settings/settings.service';
 import { NotificationService } from '../notification/notification.service';
@@ -22,6 +23,7 @@ describe('StatusService', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
+        ClockService,
         AppStore,
         inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
