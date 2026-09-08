@@ -1,9 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
-import '../../config/runtime_env.dart';
 import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
@@ -17,17 +17,13 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController(text: _initialEmail);
-  final _passwordController = TextEditingController(text: _initialPassword);
+  // Never pre-filled. A credential typed into a shipped build's login screen
+  // by the app itself is a credential handed to whoever holds the phone.
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _isSubmitting = false;
   bool _obscurePassword = true;
   String? _error;
-
-  static String get _initialEmail =>
-      RuntimeEnv.env == 'test' ? '' : 'member@renierexpress.local';
-
-  static String get _initialPassword =>
-      RuntimeEnv.env == 'test' ? '' : 'member123';
 
   @override
   void dispose() {
@@ -188,29 +184,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Text(_isSubmitting ? 'Logging in...' : 'Login'),
               ),
             ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                _DemoChip(
-                  label: 'Admin Demo',
-                  onTap: () =>
-                      _prefill('admin@renierexpress.local', 'admin123'),
-                ),
-                _DemoChip(
-                  label: 'Member Demo',
-                  onTap: () =>
-                      _prefill('member@renierexpress.local', 'member123'),
-                ),
-                _DemoChip(
-                  label: 'Rider Demo',
-                  onTap: () =>
-                      _prefill('rider@renierexpress.local', 'rider123'),
-                ),
-              ],
-            ),
+            // Debug builds only. `kDebugMode` is a compile-time constant, so
+            // the release AOT build drops this branch entirely — the seed
+            // passwords below are not merely unreachable in a shipped APK,
+            // they are not in the binary at all. Do not swap this for a
+            // runtime flag (dotenv, RuntimeEnv), which would keep the string
+            // literals in `libapp.so` for anyone who unzips the build.
+            if (kDebugMode) ...[
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  _DemoChip(
+                    label: 'Admin Demo',
+                    onTap: () =>
+                        _prefill('admin@renierexpress.local', 'admin123'),
+                  ),
+                  _DemoChip(
+                    label: 'Member Demo',
+                    onTap: () =>
+                        _prefill('member@renierexpress.local', 'member123'),
+                  ),
+                  _DemoChip(
+                    label: 'Rider Demo',
+                    onTap: () =>
+                        _prefill('rider@renierexpress.local', 'rider123'),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 140),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

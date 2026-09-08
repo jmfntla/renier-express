@@ -47,16 +47,29 @@ Widget _wrap(Widget screen, _StubRepository repo) {
 }
 
 void main() {
+  group('LoginScreen — credentials are not shipped', () {
+    // Regression guard for the 2026-09-08 sweep (F24): the release APK opened
+    // with member@renierexpress.local / member123 already typed in.
+    testWidgets('email and password start empty', (tester) async {
+      await tester.pumpWidget(_wrap(const LoginScreen(), _StubRepository()));
+      await tester.pump();
+
+      final fields = tester.widgetList<TextField>(find.byType(TextField));
+      expect(fields.length, 2);
+      for (final field in fields) {
+        expect(field.controller?.text, isEmpty);
+      }
+    });
+  });
+
   group('LoginScreen — forgot password validation', () {
     testWidgets('shows inline error when email field is empty', (tester) async {
       final repo = _StubRepository();
       await tester.pumpWidget(_wrap(const LoginScreen(), repo));
       await tester.pump();
 
-      // Clear the pre-filled email.
       final emailField = find.byType(TextField).first;
       await tester.tap(emailField);
-      await tester.enterText(emailField, '');
 
       await tester.tap(find.text('Forgot Password?'));
       await tester.pump();
