@@ -882,6 +882,20 @@ class BatchStopDetail {
   final String? itemDescription;
   final String? preferredPickupDate;
   final String? preferredDeliveryDate;
+
+  StopKind get kind => StopKind.parse(type);
+
+  /// Where this stop sends the rider and who they meet there. `contactName`
+  /// and `address` are the stop's own columns, so a pickup stop and a delivery
+  /// stop on the same order no longer render identically.
+  StopTarget get target => StopTarget(
+    kind: kind,
+    name: contactName,
+    address: address,
+    contactNumber: contactNumber,
+    counterpartName: kind.isPickup ? recipientName : senderName,
+    counterpartAddress: kind.isPickup ? dropoffAddress : pickupAddress,
+  );
 }
 
 class BatchDetail {
@@ -1100,6 +1114,164 @@ class AdminRiderSummary {
   final String? currentBatchId;
 }
 
+/// What the rider actually does at one stop, and who they meet there.
+///
+/// An order has two endpoints, but a stop has exactly one target: at a pickup
+/// stop the rider meets the *sender* at the pickup address; at a delivery stop
+/// they meet the *recipient* at the dropoff address. Screens that render the
+/// order's endpoints instead make every stop of an order look identical, offer
+/// delivery actions at pickup stops, and show the cash-to-collect badge twice.
+/// Every stop-rendering screen reads a [StopTarget] instead of picking fields
+/// off the order.
+enum StopKind {
+  pickup,
+  delivery;
+
+  /// Accepts both the wire form (`pickup`) and the route payload's uppercased
+  /// form (`PICKUP`). Anything else is treated as a delivery, which is what
+  /// the backend defaults an untyped stop to.
+  static StopKind parse(String? raw) =>
+      (raw ?? '').trim().toLowerCase() == 'pickup'
+      ? StopKind.pickup
+      : StopKind.delivery;
+
+  bool get isPickup => this == StopKind.pickup;
+
+  /// Cash is collected from the recipient on the delivery leg only. Showing
+  /// the badge on the pickup leg of the same order invites collecting twice.
+  bool get collectsCash => this == StopKind.delivery;
+
+  /// Uppercase chip label.
+  String get chipLabel => isPickup ? 'PICKUP' : 'DELIVERY';
+
+  /// Title-case name for headings.
+  String get title => isPickup ? 'Pickup' : 'Delivery';
+
+  /// Who the rider meets at this stop.
+  String get contactRole => isPickup ? 'Sender' : 'Recipient';
+
+  /// Who is at the other end of the same order.
+  String get counterpartRole => isPickup ? 'Recipient' : 'Sender';
+
+  /// Leads the stop's own target line.
+  String get targetVerb => isPickup ? 'Pick up from' : 'Deliver to';
+
+  /// Leads the counterpart line, which is context rather than a destination.
+  String get counterpartVerb => isPickup ? 'Then deliver to' : 'Picked up from';
+}
+
+/// Where the rider goes for one stop and who is waiting there, plus the other
+/// end of the order for context. Built by the stop models rather than by each
+/// screen, so five screens cannot disagree about what a stop is.
+class StopTarget {
+  const StopTarget({
+    required this.kind,
+    required this.name,
+    required this.address,
+    this.contactNumber,
+    this.counterpartName,
+    this.counterpartAddress,
+  });
+
+  final StopKind kind;
+
+  /// The person the rider meets at this stop.
+  final String name;
+
+  /// The address the rider travels to for this stop.
+  final String address;
+  final String? contactNumber;
+
+  /// The person at the other end of the order.
+  final String? counterpartName;
+
+  /// The address at the other end of the order.
+  final String? counterpartAddress;
+
+  bool get isPickup => kind.isPickup;
+  String get role => kind.contactRole;
+  String get counterpartRole => kind.counterpartRole;
+
+  /// `Deliver to: Liza Mendoza` / `Pick up from: Isabel Navarro`
+  String get targetLine => '${kind.targetVerb}: ${_orDash(name)}';
+
+  /// `Then deliver to: Liza Mendoza` / `Picked up from: Isabel Navarro`
+  String? get counterpartLine {
+    final other = counterpartName?.trim();
+    if (other == null || other.isEmpty) {
+      return null;
+    }
+    return '${kind.counterpartVerb}: $other';
+  }
+
+  static String _orDash(String value) =>
+      value.trim().isEmpty ? '—' : value.trim();
+}
+
+/// The rider's next action at a stop, decided in one place from the stop's own
+/// kind and the order's current status. The route card and the stop screen
+/// both read this, so a card can never advertise an action ("Capture POD &
+/// Complete" on a pickup stop) that the stop screen would not offer.
+String? riderPrimaryAction(StopKind kind, String orderStatus) {
+  if (kind.isPickup) {
+    switch (orderStatus) {
+      case 'assigned':
+        return 'out_for_pickup';
+      case 'out_for_pickup':
+        return 'submit_pop';
+      case 'picked_up':
+      case 'in_transit':
+        return 'arrived_at_hub';
+    }
+    return null;
+  }
+
+  switch (orderStatus) {
+    case 'assigned':
+    case 'in_transit':
+    case 'arrived_at_hub':
+      return 'out_for_delivery';
+    case 'out_for_delivery':
+      return 'submit_pod';
+    case 'failed_attempt':
+      return 'rescheduled';
+  }
+  return null;
+}
+
+/// The rider's optional fallback action at a stop.
+String? riderSecondaryAction(StopKind kind, String orderStatus) {
+  if (!kind.isPickup && orderStatus == 'out_for_delivery') {
+    return 'failed_attempt';
+  }
+  return null;
+}
+
+/// Button copy for the actions returned by [riderPrimaryAction] and
+/// [riderSecondaryAction].
+String riderActionLabel(String action) {
+  switch (action) {
+    case 'out_for_pickup':
+      return 'Mark Out for Pickup';
+    case 'submit_pop':
+      return 'Capture Proof of Pickup';
+    case 'picked_up':
+      return 'Mark Picked Up';
+    case 'arrived_at_hub':
+      return 'Mark as Arrived at Hub';
+    case 'out_for_delivery':
+      return 'Mark Out for Delivery';
+    case 'failed_attempt':
+      return 'Mark Failed Attempt';
+    case 'rescheduled':
+      return 'Reschedule Delivery';
+    case 'submit_pod':
+      return 'Capture POD & Complete';
+    default:
+      return formatStatusLabel(action);
+  }
+}
+
 class RouteStop {
   const RouteStop({
     required this.stopId,
@@ -1121,7 +1293,9 @@ class RouteStop {
     this.batchDate,
     this.batchDistanceKm,
     this.batchDurationHours,
+    this.contactNumber,
     this.senderName,
+    this.recipientName,
     this.paymentOnDelivery = false,
     this.codAmount,
     this.deliveryFeeAmount,
@@ -1164,7 +1338,9 @@ class RouteStop {
       batchDate: batchDate,
       batchDistanceKm: batchDistanceKm,
       batchDurationHours: batchDurationHours,
+      contactNumber: json['contactNumber'] as String?,
       senderName: json['senderName'] as String?,
+      recipientName: json['recipientName'] as String?,
       paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
       codAmount: (json['codAmount'] as num?)?.toDouble(),
       deliveryFeeAmount: (json['deliveryFeeAmount'] as num?)?.toDouble(),
@@ -1193,12 +1369,34 @@ class RouteStop {
   final String? batchDate;
   final double? batchDistanceKm;
   final double? batchDurationHours;
+
+  /// The stop's own contact number: the sender's on a pickup stop, the
+  /// recipient's on a delivery stop.
+  final String? contactNumber;
+
+  /// The order's sender, for context on a delivery stop.
   final String? senderName;
+
+  /// The order's recipient, for context on a pickup stop.
+  final String? recipientName;
   final bool paymentOnDelivery;
   final double? codAmount;
   final double? deliveryFeeAmount;
   final double? totalCollectionAmount;
   final String? paymentStatus;
+
+  StopKind get kind => StopKind.parse(type);
+
+  /// Where this stop sends the rider and who they meet there. `contactName`
+  /// and `address` are the stop's own columns, written per leg when the
+  /// booking is created, so they already describe the right end of the order.
+  StopTarget get target => StopTarget(
+    kind: kind,
+    name: contactName,
+    address: address,
+    contactNumber: contactNumber,
+    counterpartName: kind.isPickup ? recipientName : senderName,
+  );
 }
 
 class NotificationItem {
@@ -1371,6 +1569,10 @@ class RiderDeliveryItem {
     this.batchCode,
     this.completedAt,
     this.scheduledDate,
+    this.stopContactName,
+    this.stopContactNumber,
+    this.stopAddress,
+    this.senderName,
     this.paymentOnDelivery = false,
     this.codAmount,
     this.deliveryFeeAmount,
@@ -1394,6 +1596,10 @@ class RiderDeliveryItem {
       isCompleted: json['isCompleted'] as bool? ?? false,
       completedAt: json['completedAt'] as String?,
       scheduledDate: json['scheduledDate'] as String?,
+      stopContactName: json['stopContactName'] as String?,
+      stopContactNumber: json['stopContactNumber'] as String?,
+      stopAddress: json['stopAddress'] as String?,
+      senderName: json['senderName'] as String?,
       earningsPhp: json['earningsPhp'] as int? ?? 0,
       paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
       codAmount: (json['codAmount'] as num?)?.toDouble(),
@@ -1418,12 +1624,41 @@ class RiderDeliveryItem {
   final bool isCompleted;
   final String? completedAt;
   final String? scheduledDate;
+
+  /// The stop's own contact and address, which is the sender at the pickup
+  /// address on a pickup stop and the recipient at the dropoff address on a
+  /// delivery stop. Older payloads omit these; [target] falls back to the
+  /// order-level fields so the row still renders.
+  final String? stopContactName;
+  final String? stopContactNumber;
+  final String? stopAddress;
+  final String? senderName;
   final int earningsPhp;
   final bool paymentOnDelivery;
   final double? codAmount;
   final double? deliveryFeeAmount;
   final double? totalCollectionAmount;
   final String? paymentStatus;
+
+  StopKind get kind => StopKind.parse(stopType);
+
+  StopTarget get target {
+    final fallbackName = kind.isPickup ? (senderName ?? '') : recipientName;
+    final fallbackAddress = kind.isPickup ? pickupAddress : dropoffAddress;
+    return StopTarget(
+      kind: kind,
+      name: _firstNonEmpty(stopContactName, fallbackName),
+      address: _firstNonEmpty(stopAddress, fallbackAddress),
+      contactNumber: stopContactNumber,
+      counterpartName: kind.isPickup ? recipientName : senderName,
+      counterpartAddress: kind.isPickup ? dropoffAddress : pickupAddress,
+    );
+  }
+
+  static String _firstNonEmpty(String? preferred, String fallback) {
+    final value = preferred?.trim();
+    return value == null || value.isEmpty ? fallback : value;
+  }
 }
 
 class WeeklyVolumePoint {

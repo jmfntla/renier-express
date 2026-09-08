@@ -134,6 +134,43 @@ describe('IntradayService', () => {
     expect(store.getBatch(batch.id)!.stopCount).toBe(1);
   });
 
+  it('gives each accepted stop its own contact', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const { riderUser, batch } = createEligibleRider();
+
+    const result = await service.createIntraday(member, {
+      recipientName: 'Ana',
+      recipientContact: '09170000009',
+      pickupAddress: 'Makati pickup',
+      pickupLatitude: 14.55,
+      pickupLongitude: 121.045,
+      dropoffAddress: 'Makati delivery',
+      dropoffLatitude: 14.56,
+      dropoffLongitude: 121.05,
+      preferredDeliveryDate: `${philippineDateKey()}T00:00:00.000Z`,
+      itemDescription: 'Box',
+    });
+
+    await service.acceptInsertion(batch.id, result.order.id, riderUser);
+
+    const stops = store
+      .listStops()
+      .filter((stop) => stop.orderId === result.order.id);
+    const pickup = stops.find((stop) => stop.type === 'pickup')!;
+    const delivery = stops.find((stop) => stop.type === 'delivery')!;
+
+    // The rider meets the sender at the pickup and the recipient at the
+    // delivery. Writing the recipient onto both is what left the apps unable
+    // to tell one leg from the other.
+    expect(pickup.contactName).toBe(member.fullName);
+    expect(pickup.contactNumber).toBe(member.contactNumber);
+    expect(delivery.contactName).toBe('Ana');
+    expect(delivery.contactNumber).toBe('09170000009');
+    expect(pickup.contactName).not.toBe(delivery.contactName);
+  });
+
   it('rejects an intraday delivery date in the past', async () => {
     const member = store
       .listProfiles()

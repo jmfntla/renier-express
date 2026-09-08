@@ -394,17 +394,10 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                           title: 'Route Info',
                                         ),
                                         const SizedBox(height: 12),
-                                        _InfoLine(
-                                          label: 'Delivered To',
-                                          value: detail.recipientName,
-                                        ),
-                                        if (detail.recipientContact
-                                            .trim()
-                                            .isNotEmpty)
-                                          _InfoLine(
-                                            label: 'Recipient Contact',
-                                            value: detail.recipientContact,
-                                          ),
+                                        // Reads as a route, sender first, and
+                                        // names the recipient rather than
+                                        // asserting a delivery that has not
+                                        // happened yet.
                                         if ((detail.pickupContactName ?? '')
                                             .trim()
                                             .isNotEmpty)
@@ -423,6 +416,17 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                           label: 'Pickup address',
                                           value: detail.pickupAddress,
                                         ),
+                                        _InfoLine(
+                                          label: 'Recipient',
+                                          value: detail.recipientName,
+                                        ),
+                                        if (detail.recipientContact
+                                            .trim()
+                                            .isNotEmpty)
+                                          _InfoLine(
+                                            label: 'Recipient Contact',
+                                            value: detail.recipientContact,
+                                          ),
                                         _InfoLine(
                                           label: 'Dropoff address',
                                           value: detail.dropoffAddress,

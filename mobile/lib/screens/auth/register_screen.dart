@@ -130,6 +130,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submit() async {
     final inviteCode = _inviteCodeController.text.trim();
+    // The terms agreement is validated by its own FormField, so an unticked
+    // box fails this call and stops the submit exactly as before.
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -138,10 +140,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         _error =
             'Upload your DCPH ID photo or enter a valid invite code to continue.';
       });
-      return;
-    }
-    if (!_agreedToTerms) {
-      setState(() => _error = 'You need to accept the terms to continue.');
       return;
     }
 
@@ -460,56 +458,66 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            TestKeys.semantics(
-              TestKeys.registerTerms,
-              CheckboxListTile(
-                key: TestKeys.registerTerms,
-                value: _agreedToTerms,
-                onChanged: (value) =>
-                    setState(() => _agreedToTerms = value ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'I agree to the Terms of Service and Privacy Policy',
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text.rich(
-              TextSpan(
-                text: 'Read the ',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+            // The terms box is a form field like any other, so ticking it
+            // re-runs the validator and clears the error immediately instead
+            // of leaving it up until the next submit (F30).
+            FormField<bool>(
+              initialValue: _agreedToTerms,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (value) => (value ?? false)
+                  ? null
+                  : 'You need to accept the terms to continue.',
+              builder: (termsField) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextSpan(
-                    text: 'Terms of Service',
-                    recognizer: _termsRecognizer,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
+                  TestKeys.semantics(
+                    TestKeys.registerTerms,
+                    CheckboxListTile(
+                      key: TestKeys.registerTerms,
+                      value: _agreedToTerms,
+                      onChanged: (value) {
+                        final agreed = value ?? false;
+                        setState(() => _agreedToTerms = agreed);
+                        termsField.didChange(agreed);
+                      },
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'I agree to the Terms of Service and Privacy Policy',
+                      ),
                     ),
                   ),
-                  const TextSpan(text: ' before creating an account.'),
+                  const SizedBox(height: 4),
+                  Text.rich(
+                    TextSpan(
+                      text: 'Read the ',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: 'Terms of Service',
+                          recognizer: _termsRecognizer,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const TextSpan(text: ' before creating an account.'),
+                      ],
+                    ),
+                  ),
+                  if (termsField.hasError) ...[
+                    const SizedBox(height: 8),
+                    _MessageBanner(message: termsField.errorText!),
+                  ],
                 ],
               ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryTint,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.primary),
-                ),
-                child: Text(
-                  _error!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.primaryPressed,
-                  ),
-                ),
-              ),
+              _MessageBanner(message: _error!),
             ],
             const SizedBox(height: 16),
             TestKeys.semantics(
@@ -592,6 +600,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         RegExp(
           r'''[!@#$%^&*(),.?":{}|<>\[\]\\/_+\-=~`;']''',
         ).hasMatch(password);
+  }
+}
+
+/// The inline message box used for form-level errors (verification method,
+/// terms agreement, and failures coming back from the API).
+class _MessageBanner extends StatelessWidget {
+  const _MessageBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.primary),
+      ),
+      child: Text(
+        message,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.primaryPressed),
+      ),
+    );
   }
 }
 

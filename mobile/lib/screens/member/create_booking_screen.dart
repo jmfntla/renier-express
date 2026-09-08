@@ -821,6 +821,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           controller: _senderNameController,
                           onChanged: (_) =>
                               _refreshSavedSelection(isSender: true),
+                          autovalidateMode:
+                              AutovalidateMode.onUserInteraction,
                           validator: _requiredText('Sender name is required'),
                           decoration: const InputDecoration(
                             hintText: 'Your full name',
@@ -923,6 +925,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             controller: _recipientNameController,
                             onChanged: (_) =>
                                 _refreshSavedSelection(isSender: false),
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
                             validator: _requiredText(
                               'Recipient name is required',
                             ),
@@ -1031,6 +1035,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             key: TestKeys.bookingItemDescription,
                             controller: _itemDescriptionController,
                             maxLines: 3,
+                            // Re-run the validator as the user types so a
+                            // submit-time error clears the moment the field
+                            // becomes valid (F38).
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
                             validator: _requiredText(
                               'Item description is required',
                             ),
@@ -1082,6 +1091,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                                 RegExp(r'^\d*\.?\d{0,2}'),
                               ),
                             ],
+                            // Same trigger as the other validated fields: the
+                            // "Enter the item amount to collect" error used to
+                            // survive a valid amount until the next submit
+                            // (F38).
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
                             validator: _validateCodAmount,
                             decoration: const InputDecoration(
                               prefixText: 'PHP ',

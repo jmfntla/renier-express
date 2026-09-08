@@ -1428,13 +1428,12 @@ class _StopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPickup = stop.type == 'pickup';
+    final target = stop.target;
+    final isPickup = target.isPickup;
     final typeColor = isPickup ? AppColors.teal : AppColors.primary;
     final background = stop.isCompleted
         ? AppColors.tealTint
         : AppColors.surface;
-    final destination = stop.dropoffAddress ?? stop.address;
-    final source = stop.pickupAddress ?? stop.address;
 
     return GestureDetector(
       onTap: onTap,
@@ -1505,7 +1504,7 @@ class _StopCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            isPickup ? 'PICKUP' : 'DELIVERY',
+                            target.kind.chipLabel,
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: isPickup
@@ -1529,17 +1528,28 @@ class _StopCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
+                    // The stop's own destination leads. Rendering the order's
+                    // endpoints made the PICKUP and DELIVERY stops of one
+                    // order byte-identical apart from the chip, so neither
+                    // said where the rider actually goes for that stop.
                     _StopLine(
-                      icon: Icons.place_outlined,
-                      label: 'From: ${stop.senderName ?? 'Sender'}',
-                      subLabel: source,
+                      icon: isPickup
+                          ? Icons.place_outlined
+                          : Icons.adjust_rounded,
+                      label: target.targetLine,
+                      subLabel: target.address,
                     ),
-                    const SizedBox(height: 8),
-                    _StopLine(
-                      icon: Icons.adjust_rounded,
-                      label: 'To: ${stop.recipientName ?? stop.contactName}',
-                      subLabel: destination,
-                    ),
+                    if (target.counterpartLine != null) ...[
+                      const SizedBox(height: 8),
+                      _StopLine(
+                        icon: isPickup
+                            ? Icons.adjust_rounded
+                            : Icons.place_outlined,
+                        label: target.counterpartLine!,
+                        subLabel: target.counterpartAddress,
+                        dimmed: true,
+                      ),
+                    ],
                     if ((stop.timeWindowPreference ?? '').isNotEmpty) ...[
                       const SizedBox(height: 8),
                       _StopLine(
@@ -1624,11 +1634,16 @@ class _StopLine extends StatelessWidget {
     required this.icon,
     required this.label,
     this.subLabel,
+    this.dimmed = false,
   });
 
   final IconData icon;
   final String label;
   final String? subLabel;
+
+  /// Used for the other end of the order, which is context rather than
+  /// somewhere the rider goes for this stop.
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
@@ -1641,7 +1656,13 @@ class _StopLine extends StatelessWidget {
             alignment: Alignment.topCenter,
             child: Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(icon, size: 16, color: AppColors.textSecondary),
+              child: Icon(
+                icon,
+                size: 16,
+                color: dimmed
+                    ? AppColors.textTertiary
+                    : AppColors.textSecondary,
+              ),
             ),
           ),
         ),
@@ -1650,7 +1671,12 @@ class _StopLine extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: Theme.of(context).textTheme.bodyMedium),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: dimmed ? AppColors.textSecondary : null,
+                ),
+              ),
               if (subLabel != null && subLabel!.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(
@@ -2112,32 +2138,30 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'From: ${stop.senderName ?? 'Sender'}',
+                                    stop.target.targetLine,
                                     style: Theme.of(
                                       context,
                                     ).textTheme.bodyMedium,
                                   ),
                                   Text(
-                                    stop.pickupAddress ?? stop.address,
+                                    stop.target.address,
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           color: AppColors.textTertiary,
                                         ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'To: ${stop.recipientName ?? stop.contactName}',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium,
-                                  ),
-                                  Text(
-                                    stop.dropoffAddress ?? stop.address,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: AppColors.textTertiary,
-                                        ),
-                                  ),
+                                  if (stop.target.counterpartLine != null) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      stop.target.counterpartLine!,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -2384,28 +2408,28 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'From: ${stop.senderName ?? 'Sender'}',
+                                  stop.target.targetLine,
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                                 Text(
-                                  stop.pickupAddress ?? stop.address,
+                                  stop.target.address,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
                                         color: AppColors.textTertiary,
                                       ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'To: ${stop.recipientName ?? stop.contactName}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                                Text(
-                                  stop.dropoffAddress ?? stop.address,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.textTertiary,
-                                      ),
-                                ),
+                                if (stop.target.counterpartLine != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    stop.target.counterpartLine!,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

@@ -94,6 +94,47 @@ APK should not be distributed.
 Every item here has multiple consumers. Fixing these first means the Wave 3 screen work is
 additive rather than corrective.
 
+> **Status (2026-09-08, this branch): all six done.**
+> | | |
+> |---|---|
+> | **F19** | **Done.** `AppConfirmationDialog` now lays its actions out as one trailing-aligned row (`AlertDialog`'s own `OverflowBar`, `VerticalDirection.up` so a too-wide pair stacks with confirm on top). Both `dialog.cancel` / `dialog.confirm` keys unchanged. Note: `destructive` resolves to the same fill either way — the palette has no danger token distinct from the brand red — so the flag is documented, not yet visible. |
+> | **F23** | **Done.** "Sign Out" everywhere: row label, dialog title, confirm button, all three profiles. Per-role message text, `_logout` method names and `TestKeys.*Logout` unchanged. |
+> | **F10** | **Done.** The camera badge's centre is pinned to the circle's outer edge at 45°, so its inner edge sits `radius − badgeDiameter/2` from the centre. The widget occupies a square 4–9px larger than the circle. Clearance to the initials' glyph box went from **−4.4px (overlapping)** to +1.8px at r=22 (admin), and +0.9 → +5.7px at r=32 (rider) — the two radii the sweep reproduced the bug on. |
+> | **F41/F42/F43/F68** | **Done, as one piece of work.** See below. |
+> | **F38/F30** | **Done.** Both forms now revalidate on user interaction rather than only on submit. `create_booking_screen` uses `AutovalidateMode.onUserInteraction` on the COD amount, item description and the two name fields; `register_screen`'s terms checkbox became a `FormField<bool>` with the same mode, which also moved the terms rule inside `_formKey.validate()` instead of a separate check after it. Validation *rules* are unchanged — COD of 0 is still rejected on the same keystroke, and there is a test for that. |
+>
+> **The pickup/delivery refactor, concretely.** The stop rows already carried the right data:
+> `contact_name` / `contact_number` / `address` are written per leg at booking creation, so a
+> pickup stop's contact is the sender at the pickup address and a delivery stop's is the
+> recipient at the dropoff address. The screens were ignoring those columns and rendering the
+> *order's* endpoints instead. Three things changed:
+>
+> 1. **One source of truth, in `mobile/lib/models/app_models.dart`:** a `StopKind` enum and a
+>    `StopTarget` value type ("where this stop sends the rider, who they meet, and what is at
+>    the other end"), exposed as `.kind` / `.target` on `RouteStop`, `BatchStopDetail` and
+>    `RiderDeliveryItem`. The rider's next action also moved here — `riderPrimaryAction`,
+>    `riderSecondaryAction`, `riderActionLabel` — so the route card and the stop screen read the
+>    same map and a card cannot advertise an action the stop screen would not perform (**F41**).
+>    `StopKind.collectsCash` is false for a pickup, which is the whole of **F42**.
+> 2. **Three payloads filled the gaps:** `route.service.riderToday()` adds `recipientName`,
+>    `rider.service.getDeliveries()` adds the stop's own `stopContactName` / `stopContactNumber`
+>    / `stopAddress` plus the order's `senderName`, and `RouteStop` now parses `contactNumber`.
+> 3. **A real backend bug, found on the way:** `intraday.service.ts` created the **pickup** stop
+>    with `contactName: order.recipientName` — the recipient on both legs. Every same-day
+>    insertion produced two stops that were genuinely indistinguishable in the data, not just in
+>    the UI. It now looks up the sender profile. Regression test in `intraday.service.spec.ts`.
+>
+> Consumers updated: `admin_batch_detail_screen` (the stop card and both stop pickers — the two
+> stops of one order no longer render identically, **F68**), `rider_route_screen`,
+> `delivery_execution_screen` (the "Order Ownership → Delivered To" card is now scoped to the
+> stop, and the order-status pill is captioned so "Pickup 1" + "Out For Delivery" no longer reads
+> as a contradiction), `rider_delivery_history_screen` and `booking_detail_screen` (**F43**).
+> Regression tests in `mobile/test/stop_target_test.dart`.
+>
+> **Note for whoever picks up Wave 3:** F40's dead end is untouched and still blocks POD /
+> pickup-proof testing. F41's CTA is now correct, but a pickup stop whose *order* has advanced
+> past pickup still offers no action — that mismatch is F40, not F41.
+
 ## `mobile/lib/widgets/app_ui.dart` — the shared confirm dialog (`:929–950`)
 
 Used by 10 screens: both rider proof screens, `rider_route_screen`, all three profiles,

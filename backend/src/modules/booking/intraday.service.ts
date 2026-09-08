@@ -296,6 +296,11 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
 
     const today = philippineDateKey(this.clock.now());
 
+    // A stop's contact is whoever the rider meets at that stop, so the pickup
+    // stop belongs to the sender. This wrote the recipient onto both stops,
+    // which is what left every screen unable to tell the two legs apart.
+    const sender = await this.profiles.getById(order.senderId);
+
     const pickupStop = await this.stops.create({
       orderId: order.id,
       type: 'pickup',
@@ -303,8 +308,8 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       address: order.pickupAddress,
       latitude: order.pickupLatitude,
       longitude: order.pickupLongitude,
-      contactName: order.recipientName,
-      contactNumber: order.recipientContact,
+      contactName: sender?.fullName ?? order.recipientName,
+      contactNumber: sender?.contactNumber ?? order.recipientContact,
       batchId: batch.id,
       assignedHub: order.assignedHub,
       isCompleted: false,

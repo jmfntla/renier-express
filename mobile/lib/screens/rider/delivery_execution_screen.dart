@@ -309,37 +309,46 @@ class _DeliveryExecutionScreenState
         ),
         const SizedBox(height: 16),
         Center(
-          child: InfoPill(
-            label: formatStatusLabel(detail.status),
-            backgroundColor: _statusBackground(detail.status),
-            foregroundColor: _statusForeground(detail.status),
+          child: Column(
+            children: [
+              Text(
+                'Order status',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              InfoPill(
+                label: formatStatusLabel(detail.status),
+                backgroundColor: _statusBackground(detail.status),
+                foregroundColor: _statusForeground(detail.status),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
+        // Scoped to this stop, not to the order. Leading with "Delivered To"
+        // stated a delivery on a screen titled "Pickup 1" for a parcel that
+        // had not been collected yet.
         SurfaceCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionHeader(title: 'Order Ownership'),
+              SectionHeader(title: 'This ${_stopKind.title} Stop'),
               const SizedBox(height: 10),
               _ExecutionInfoLine(
-                label: 'Delivered To',
-                value: detail.recipientName,
+                label: _stopKind.contactRole,
+                value: _stopContactName(detail),
               ),
-              if (detail.recipientContact.trim().isNotEmpty)
+              if (_stopContactNumber(detail).isNotEmpty)
                 _ExecutionInfoLine(
-                  label: 'Recipient Contact',
-                  value: detail.recipientContact,
+                  label: '${_stopKind.contactRole} contact',
+                  value: _stopContactNumber(detail),
                 ),
               _ExecutionInfoLine(
-                label: 'Sender',
-                value: detail.pickupContactName ?? detail.orderedByName ?? '-',
+                label: _stopKind.counterpartRole,
+                value: _counterpartName(detail),
               ),
-              if ((detail.pickupContactNumber ?? '').trim().isNotEmpty)
-                _ExecutionInfoLine(
-                  label: 'Sender contact',
-                  value: detail.pickupContactNumber!,
-                ),
             ],
           ),
         ),
@@ -568,10 +577,45 @@ class _DeliveryExecutionScreenState
 
   String get _currentStopType => widget.routeStop?.type ?? 'DELIVERY';
 
+  StopKind get _stopKind => StopKind.parse(_currentStopType);
+
+  /// Who the rider meets at *this* stop: the sender on a pickup stop, the
+  /// recipient on a delivery stop.
+  String _stopContactName(BookingDetail detail) {
+    final fromStop = widget.routeStop?.contactName.trim();
+    if (fromStop != null && fromStop.isNotEmpty) {
+      return fromStop;
+    }
+    final fallback = _stopKind.isPickup
+        ? (detail.pickupContactName ?? detail.orderedByName)
+        : (detail.deliveryContactName ?? detail.recipientName);
+    return (fallback ?? '').trim().isEmpty ? '-' : fallback!.trim();
+  }
+
+  String _stopContactNumber(BookingDetail detail) {
+    final fromStop = widget.routeStop?.contactNumber?.trim();
+    if (fromStop != null && fromStop.isNotEmpty) {
+      return fromStop;
+    }
+    final fallback = _stopKind.isPickup
+        ? detail.pickupContactNumber
+        : (detail.deliveryContactNumber ?? detail.recipientContact);
+    return (fallback ?? '').trim();
+  }
+
+  /// The other end of the order, shown as context.
+  String _counterpartName(BookingDetail detail) {
+    final fallback = _stopKind.isPickup
+        ? (detail.deliveryContactName ?? detail.recipientName)
+        : (detail.pickupContactName ?? detail.orderedByName);
+    return (fallback ?? '').trim().isEmpty ? '-' : fallback!.trim();
+  }
+
   String _screenTitle() {
-    final kind = _currentStopType == 'PICKUP' ? 'Pickup' : 'Delivery';
     final sequence = widget.routeStop?.sequence;
-    return sequence == null ? kind : '$kind $sequence';
+    return sequence == null
+        ? _stopKind.title
+        : '${_stopKind.title} $sequence';
   }
 
   String _deliveryPreference(BookingDetail detail) {
@@ -601,64 +645,15 @@ class _DeliveryExecutionScreenState
     return 'Complete earlier stops in sequence first.';
   }
 
-  String? _primaryAction(String status, String stopType) {
-    if (stopType == 'PICKUP') {
-      switch (status) {
-        case 'assigned':
-          return 'out_for_pickup';
-        case 'out_for_pickup':
-          return 'submit_pop';
-        case 'picked_up':
-        case 'in_transit':
-          return 'arrived_at_hub';
-      }
-    }
+  // The action map lives in app_models.dart so the route card offers exactly
+  // the action this screen will perform.
+  String? _primaryAction(String status, String stopType) =>
+      riderPrimaryAction(StopKind.parse(stopType), status);
 
-    if (stopType == 'DELIVERY') {
-      switch (status) {
-        case 'assigned':
-        case 'in_transit':
-        case 'arrived_at_hub':
-          return 'out_for_delivery';
-        case 'out_for_delivery':
-          return 'submit_pod';
-        case 'failed_attempt':
-          return 'rescheduled';
-      }
-    }
+  String? _secondaryAction(String status, String stopType) =>
+      riderSecondaryAction(StopKind.parse(stopType), status);
 
-    return null;
-  }
-
-  String? _secondaryAction(String status, String stopType) {
-    if (stopType == 'DELIVERY' && status == 'out_for_delivery') {
-      return 'failed_attempt';
-    }
-    return null;
-  }
-
-  String _labelForAction(String action) {
-    switch (action) {
-      case 'out_for_pickup':
-        return 'Mark Out for Pickup';
-      case 'submit_pop':
-        return 'Capture Proof of Pickup';
-      case 'picked_up':
-        return 'Mark Picked Up';
-      case 'arrived_at_hub':
-        return 'Mark as Arrived at Hub';
-      case 'out_for_delivery':
-        return 'Mark Out for Delivery';
-      case 'failed_attempt':
-        return 'Mark Failed Attempt';
-      case 'rescheduled':
-        return 'Reschedule Delivery';
-      case 'submit_pod':
-        return 'Capture POD & Complete';
-      default:
-        return formatStatusLabel(action);
-    }
-  }
+  String _labelForAction(String action) => riderActionLabel(action);
 }
 
 class _RouteHeroMap extends StatefulWidget {

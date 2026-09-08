@@ -592,9 +592,7 @@ class _RiderDeliveryCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            delivery.stopType == 'pickup'
-                                ? 'Assigned as Pickup'
-                                : 'Assigned as Delivery',
+                            'Assigned as ${delivery.kind.title}',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: accent,
@@ -609,9 +607,17 @@ class _RiderDeliveryCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 4),
+                          // The person the rider met at *this* stop. Showing
+                          // the order's recipient put the recipient's name on
+                          // a row labelled "Assigned as Pickup".
                           Text(
-                            delivery.recipientName,
+                            delivery.target.name,
                             style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            delivery.target.role,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textTertiary),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -626,6 +632,12 @@ class _RiderDeliveryCard extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
+                        Text(
+                          'Order',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textTertiary),
+                        ),
+                        const SizedBox(height: 2),
                         InfoPill(
                           label: formatStatusLabel(delivery.status),
                           backgroundColor: _statusBackground(delivery),
@@ -633,9 +645,7 @@ class _RiderDeliveryCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         InfoPill(
-                          label: delivery.stopType == 'pickup'
-                              ? 'Pickup'
-                              : 'Delivery',
+                          label: delivery.kind.title,
                           backgroundColor: AppColors.surfaceAlt,
                           foregroundColor: AppColors.textSecondary,
                         ),
@@ -693,7 +703,7 @@ class _RiderDeliveryCard extends StatelessWidget {
     if (delivery.status == 'delivered') {
       return AppColors.teal;
     }
-    return delivery.stopType == 'pickup' ? AppColors.amber : AppColors.primary;
+    return delivery.kind.isPickup ? AppColors.amber : AppColors.primary;
   }
 
   Color _statusBackground(RiderDeliveryItem delivery) {
@@ -703,7 +713,7 @@ class _RiderDeliveryCard extends StatelessWidget {
     if (delivery.status == 'delivered') {
       return AppColors.tealTint;
     }
-    return delivery.stopType == 'pickup'
+    return delivery.kind.isPickup
         ? AppColors.amberTint
         : AppColors.primaryTint;
   }

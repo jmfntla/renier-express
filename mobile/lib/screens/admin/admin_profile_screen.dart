@@ -351,7 +351,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       foregroundColor: AppColors.primary,
                       side: const BorderSide(color: AppColors.primary),
                     ),
-                    child: const Text('Logout'),
+                    child: const Text('Sign Out'),
                   ),
                 ),
               ],
@@ -368,7 +368,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
   static Future<void> _logout(BuildContext context, WidgetRef ref) async {
     final confirmed = await showAppConfirmationDialog(
       context: context,
-      title: 'Sign out',
+      title: 'Sign Out',
       message: 'Do you want to sign out of the admin app?',
       confirmLabel: 'Sign Out',
       destructive: true,

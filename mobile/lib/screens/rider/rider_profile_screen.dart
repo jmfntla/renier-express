@@ -146,7 +146,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
   Future<void> _logout() async {
     final confirmed = await showAppConfirmationDialog(
       context: context,
-      title: 'Sign out',
+      title: 'Sign Out',
       message: 'Do you want to sign out of the rider app?',
       confirmLabel: 'Sign Out',
       destructive: true,
@@ -584,7 +584,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                             color: AppColors.primary,
                                           ),
                                         ),
-                                        child: const Text('Logout'),
+                                        child: const Text('Sign Out'),
                                       ),
                                     ),
                                   ],

@@ -535,9 +535,8 @@ class _RoutePreviewCard extends StatelessWidget {
                       sequence: stop.sequence,
                       latitude: stop.latitude,
                       longitude: stop.longitude,
-                      isPickup: stop.type == 'PICKUP',
-                      title:
-                          '${stop.sequence}. ${stop.type == 'PICKUP' ? 'Pickup' : 'Delivery'}',
+                      isPickup: stop.kind.isPickup,
+                      title: '${stop.sequence}. ${stop.kind.title}',
                       snippet: stop.referenceCode.isEmpty
                           ? stop.address
                           : stop.referenceCode,
@@ -565,7 +564,8 @@ class _RouteStopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPickup = stop.type == 'PICKUP';
+    final target = stop.target;
+    final isPickup = target.isPickup;
     final typeColor = isPickup ? AppColors.teal : AppColors.primary;
     final typeTint = isPickup ? AppColors.tealTint : AppColors.primaryTint;
 
@@ -575,10 +575,10 @@ class _RouteStopCard extends StatelessWidget {
         ? typeTint
         : Colors.white;
 
-    final fromName = isPickup
-        ? stop.contactName
-        : (stop.senderName ?? stop.contactName);
-    final toName = isPickup ? null : stop.contactName;
+    // The stop's own destination leads; the other end of the order follows as
+    // context. Rendering the order's endpoints made a pickup stop and a
+    // delivery stop on the same order read identically.
+    final nextAction = riderPrimaryAction(target.kind, stop.orderStatus);
 
     return TestKeys.semantics(
       TestKeys.riderStopItem(stop.stopId),
@@ -634,7 +634,7 @@ class _RouteStopCard extends StatelessWidget {
                               )
                             else
                               _TypeChip(
-                                label: isPickup ? 'PICKUP' : 'DELIVERY',
+                                label: target.kind.chipLabel,
                                 color: typeColor,
                                 tint: typeTint,
                               ),
@@ -642,20 +642,29 @@ class _RouteStopCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         _StopAddressRow(
-                          icon: Icons.radio_button_checked_rounded,
-                          iconColor: AppColors.teal,
-                          label: fromName,
-                          sublabel: isPickup ? stop.address : null,
+                          icon: isPickup
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.location_on_rounded,
+                          iconColor: typeColor,
+                          label: target.targetLine,
+                          sublabel: target.address,
                         ),
-                        const SizedBox(height: 6),
-                        _StopAddressRow(
-                          icon: Icons.location_on_rounded,
-                          iconColor: AppColors.primary,
-                          label: toName ?? '—',
-                          sublabel: isPickup ? null : stop.address,
-                          dimmed: toName == null,
-                        ),
-                        if (stop.paymentOnDelivery &&
+                        if (target.counterpartLine != null) ...[
+                          const SizedBox(height: 6),
+                          _StopAddressRow(
+                            icon: isPickup
+                                ? Icons.location_on_outlined
+                                : Icons.radio_button_checked_rounded,
+                            iconColor: AppColors.textTertiary,
+                            label: target.counterpartLine!,
+                            dimmed: true,
+                          ),
+                        ],
+                        // Cash is collected on the delivery leg only. This used
+                        // to render on the pickup stop of the same order too,
+                        // which invites collecting twice.
+                        if (target.kind.collectsCash &&
+                            stop.paymentOnDelivery &&
                             (stop.totalCollectionAmount ?? 0) > 0) ...[
                           const SizedBox(height: 8),
                           Container(
@@ -688,9 +697,12 @@ class _RouteStopCard extends StatelessWidget {
                                 foregroundColor: Colors.white,
                               ),
                               child: Text(
-                                stop.orderStatus == 'out_for_delivery'
-                                    ? 'Capture POD & Complete'
-                                    : 'Open Stop',
+                                // Derived from the stop's own kind, so a
+                                // PICKUP stop can no longer offer "Capture POD
+                                // & Complete" because the *order* has moved on.
+                                nextAction == null
+                                    ? 'Open Stop'
+                                    : riderActionLabel(nextAction),
                               ),
                             ),
                           ),
