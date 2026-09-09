@@ -3,6 +3,8 @@ import { randomUUID } from 'crypto';
 import {
   Address,
   AiTrainingData,
+  AuthCode,
+  AuthCodePurpose,
   Batch,
   DeviceToken,
   InviteLink,
@@ -71,6 +73,7 @@ export class AppStore {
   private profiles: Profile[] = [];
   private addresses: Address[] = [];
   private inviteLinks: InviteLink[] = [];
+  private authCodes: AuthCode[] = [];
   private riderProfiles: RiderProfile[] = [];
   private orders: Order[] = [];
   private orderStatusHistory: OrderStatusHistory[] = [];
@@ -784,6 +787,77 @@ export class AppStore {
       this.inviteLinks.push(invite);
     }
     return invite;
+  }
+
+  createAuthCode(
+    input: Omit<AuthCode, 'id' | 'createdAt' | 'attempts' | 'consumedAt'>,
+  ): AuthCode {
+    const code: AuthCode = {
+      id: randomUUID(),
+      createdAt: nowIso(),
+      attempts: 0,
+      ...input,
+    };
+    this.authCodes.push(code);
+    return code;
+  }
+
+  findLatestAuthCode(
+    profileId: string,
+    purpose: AuthCodePurpose,
+  ): AuthCode | undefined {
+    return this.authCodesFor(profileId, purpose)[0];
+  }
+
+  findLiveAuthCode(
+    profileId: string,
+    purpose: AuthCodePurpose,
+  ): AuthCode | undefined {
+    const now = Date.now();
+    return this.authCodesFor(profileId, purpose).find(
+      (code) => !code.consumedAt && new Date(code.expiresAt).getTime() > now,
+    );
+  }
+
+  recordAuthCodeAttempt(id: string): number {
+    const code = this.authCodes.find((item) => item.id === id);
+    if (!code) {
+      return 0;
+    }
+    code.attempts += 1;
+    return code.attempts;
+  }
+
+  consumeAuthCode(id: string): void {
+    const code = this.authCodes.find((item) => item.id === id);
+    if (code) {
+      code.consumedAt = nowIso();
+    }
+  }
+
+  invalidateAuthCodes(profileId: string, purpose: AuthCodePurpose): void {
+    const now = nowIso();
+    for (const code of this.authCodes) {
+      if (
+        code.profileId === profileId &&
+        code.purpose === purpose &&
+        !code.consumedAt
+      ) {
+        code.consumedAt = now;
+      }
+    }
+  }
+
+  /** Newest first, matching the ORDER BY the postgres implementation uses. */
+  private authCodesFor(
+    profileId: string,
+    purpose: AuthCodePurpose,
+  ): AuthCode[] {
+    return this.authCodes
+      .filter(
+        (code) => code.profileId === profileId && code.purpose === purpose,
+      )
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   }
 
   listRiderProfiles(): RiderProfile[] {

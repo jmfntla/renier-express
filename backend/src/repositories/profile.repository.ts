@@ -11,8 +11,16 @@ export type CreateProfileInput = Omit<
 };
 
 export type UpdateProfileInput = Partial<
-  Omit<Profile, 'id' | 'authId' | 'createdAt'>
->;
+  Omit<Profile, 'id' | 'authId' | 'createdAt' | 'emailVerifiedAt' | 'pendingEmail'>
+> & {
+  /**
+   * `null` clears the column, `undefined` leaves it alone. Both of these are
+   * genuinely cleared in normal use -- `pendingEmail` once a change is
+   * confirmed or abandoned -- so "unset" has to be expressible.
+   */
+  emailVerifiedAt?: string | null;
+  pendingEmail?: string | null;
+};
 
 /** Login-only credential lookup (never returned to clients). */
 export interface ProfileWithHash {
