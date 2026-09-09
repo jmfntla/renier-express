@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isPostPickupStatus } from '../../common/constants/status-transitions';
 import { getCurrentTestRunId } from '../../common/request-context';
 import { ClockService } from '../../common/clock/clock.service';
 import { ConfigService } from '@nestjs/config';
@@ -751,19 +752,12 @@ export class BookingService {
     const pickupStop = orderStops.find((stop) => stop.type === 'pickup');
 
     // `failed_attempt` is reschedulable and means the parcel WAS collected, so
-    // every status from pickup onwards keeps the pickup leg where it is.
-    const postPickupStatuses: OrderStatus[] = [
-      'picked_up',
-      'in_transit',
-      'arrived_at_hub',
-      'out_for_delivery',
-      'delivered',
-      'failed_attempt',
-      'returned_to_sender',
-    ];
+    // every status from pickup onwards keeps the pickup leg where it is. The
+    // same set now closes an outstanding pickup stop in the status service
+    // (F40), so it lives in one place.
     const pickupAlreadyHappened =
       pickupStop?.isCompleted === true ||
-      postPickupStatuses.includes(order.currentStatus);
+      isPostPickupStatus(order.currentStatus);
 
     // Reschedule moves the delivery leg. An outstanding pickup keeps its date
     // unless that date no longer works: a stop left on a past date is never
