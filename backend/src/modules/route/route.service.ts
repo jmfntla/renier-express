@@ -566,7 +566,12 @@ export class RouteService {
             ...stop,
             orderStatus: order?.currentStatus,
             referenceCode: order?.referenceCode,
+            // The spread above already carries the stop's own contactName,
+            // contactNumber and address. These two are the *other* end of the
+            // order, which the rider app shows as context beneath the stop's
+            // own target.
             senderName: pickupStop?.contactName,
+            recipientName: order?.recipientName,
             paymentOnDelivery: order?.paymentOnDelivery,
             codAmount: order?.codAmount,
             deliveryFeeAmount: order?.deliveryFeeAmount,

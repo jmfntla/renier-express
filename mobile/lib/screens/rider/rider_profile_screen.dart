@@ -7,6 +7,7 @@ import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/coverage_zone.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
@@ -146,7 +147,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
   Future<void> _logout() async {
     final confirmed = await showAppConfirmationDialog(
       context: context,
-      title: 'Sign out',
+      title: 'Sign Out',
       message: 'Do you want to sign out of the rider app?',
       confirmLabel: 'Sign Out',
       destructive: true,
@@ -186,9 +187,12 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                   failed: 0,
                   deliveries: [],
                 );
+            // The payload carries raw zone ids (`makati`, `north_metro`), so
+            // map them through the shared label table rather than painting the
+            // identifier into the chip.
             final coverageZones = riderProfile.coverageZone.isEmpty
                 ? const ['No coverage assigned']
-                : riderProfile.coverageZone;
+                : riderProfile.coverageZone.map(coverageZoneLabel).toList();
 
             final isLoading =
                 profileSnapshot.connectionState == ConnectionState.waiting ||
@@ -554,14 +558,81 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                             '/notification-preferences',
                                           ),
                                         ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 18),
+                                    // app.dart declares the four shared support
+                                    // routes reachable from every role's
+                                    // profile; the rider linked only
+                                    // /contact-support, leaving Privacy Policy
+                                    // with no entry point. Same group, order
+                                    // and labels as the member profile. The
+                                    // "Help & Support" row moved in here as
+                                    // "Contact Support" — its key and route are
+                                    // unchanged.
+                                    Text(
+                                      'Support & Info',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _SettingsGroup(
+                                      items: [
                                         _SettingsItem(
                                           icon: Icons.help_outline_rounded,
-                                          iconTint: Colors.blue,
-                                          iconBg: const Color(0xFFE8F0FF),
-                                          label: 'Help & Support',
+                                          iconTint: AppColors.textTertiary,
+                                          iconBg: AppColors.surfaceAlt,
+                                          label: 'Help & FAQs',
+                                          testKey:
+                                              TestKeys.riderProfileHelpFaqs,
+                                          onTap: () =>
+                                              context.push('/help-faqs'),
+                                        ),
+                                        _SettingsItem(
+                                          icon: Icons
+                                              .content_paste_search_outlined,
+                                          iconTint: AppColors.textTertiary,
+                                          iconBg: AppColors.surfaceAlt,
+                                          label: 'Delivery Guidelines',
+                                          testKey: TestKeys
+                                              .riderProfileDeliveryGuidelines,
+                                          onTap: () => context.push(
+                                            '/delivery-guidelines',
+                                          ),
+                                        ),
+                                        _SettingsItem(
+                                          icon: Icons.forum_outlined,
+                                          iconTint: AppColors.textTertiary,
+                                          iconBg: AppColors.surfaceAlt,
+                                          label: 'Contact Support',
                                           testKey: TestKeys.riderProfileHelp,
                                           onTap: () =>
                                               context.push('/contact-support'),
+                                        ),
+                                        _SettingsItem(
+                                          icon: Icons.description_outlined,
+                                          iconTint: AppColors.textTertiary,
+                                          iconBg: AppColors.surfaceAlt,
+                                          label: 'Terms of Service',
+                                          testKey: TestKeys
+                                              .riderProfileTermsOfService,
+                                          onTap: () =>
+                                              context.push('/terms-of-service'),
+                                        ),
+                                        _SettingsItem(
+                                          icon: Icons.shield_outlined,
+                                          iconTint: AppColors.textTertiary,
+                                          iconBg: AppColors.surfaceAlt,
+                                          label: 'Privacy Policy',
+                                          testKey: TestKeys
+                                              .riderProfilePrivacyPolicy,
+                                          onTap: () =>
+                                              context.push('/privacy-policy'),
                                         ),
                                       ],
                                     ),
@@ -584,7 +655,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                             color: AppColors.primary,
                                           ),
                                         ),
-                                        child: const Text('Logout'),
+                                        child: const Text('Sign Out'),
                                       ),
                                     ),
                                   ],
@@ -826,53 +897,56 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 10),
-        // Range tab selector
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final tab in _tabs)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => setState(() {
-                      _range = tab.$1;
-                      _viewDate = philippineNow();
-                    }),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _range == tab.$1
-                            ? AppColors.primary
-                            : AppColors.surfaceAlt,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: _range == tab.$1
-                              ? AppColors.primary
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Text(
-                        tab.$2,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: _range == tab.$1
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                          color: _range == tab.$1
-                              ? Colors.white
-                              : AppColors.textSecondary,
-                        ),
-                      ),
+        // Range tab selector.
+        //
+        // A horizontal SingleChildScrollView used to hold these: the five
+        // chips are wider than the content column, so "All" sat off the right
+        // edge with nothing to say it was there. A Wrap keeps every chip on
+        // screen and reachable without a scroll the rider has no reason to
+        // guess at — the same reasoning as the filter row in
+        // rider_delivery_history_screen.
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final tab in _tabs)
+              GestureDetector(
+                onTap: () => setState(() {
+                  _range = tab.$1;
+                  _viewDate = philippineNow();
+                }),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _range == tab.$1
+                        ? AppColors.primary
+                        : AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _range == tab.$1
+                          ? AppColors.primary
+                          : AppColors.border,
+                    ),
+                  ),
+                  child: Text(
+                    tab.$2,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: _range == tab.$1
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                      color: _range == tab.$1
+                          ? Colors.white
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
         const SizedBox(height: 12),
         SurfaceCard(

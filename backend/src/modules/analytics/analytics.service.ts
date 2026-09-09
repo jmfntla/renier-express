@@ -6,6 +6,7 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
+import { scopeToCurrentTestRun } from '../../common/test-run-scope';
 import {
   addDaysToDateKey,
   philippineDateKey,
@@ -27,9 +28,9 @@ export class AnalyticsService {
 
   async dashboard(from?: string, to?: string) {
     const [
-      orders,
-      stops,
-      batches,
+      orderRows,
+      stopRows,
+      batchRows,
       allRiders,
       allProfiles,
       trainingDataCount,
@@ -40,11 +41,18 @@ export class AnalyticsService {
       this.batches.list(),
       this.riderProfiles.list(),
       this.profiles.list(),
+      // Not scoped: the bundled ML dataset is deliberately untagged and shared.
       this.trainingData.count(),
       // Ten rows, ordered by the database. This used to be the entire
       // order_status_history table, loaded and sorted in Node.
       this.history.listRecent(RECENT_ACTIVITY_LIMIT),
     ]);
+
+    // Every counter below has to agree with what batching will actually do, so
+    // simulation rows stay invisible to ordinary requests.
+    const orders = scopeToCurrentTestRun(orderRows);
+    const stops = scopeToCurrentTestRun(stopRows);
+    const batches = scopeToCurrentTestRun(batchRows);
 
     const today = philippineDateKey();
     const effectiveTo = to ?? today;
@@ -291,13 +299,18 @@ export class AnalyticsService {
     const effectiveTo = to ?? today;
     const effectiveFrom = from ?? addDaysToDateKey(effectiveTo, -6);
 
-    const [orders, stops, batches, allRiders, allProfiles] = await Promise.all([
-      this.orders.list(),
-      this.stops.list(),
-      this.batches.list(),
-      this.riderProfiles.list(),
-      this.profiles.list(),
-    ]);
+    const [orderRows, stopRows, batchRows, allRiders, allProfiles] =
+      await Promise.all([
+        this.orders.list(),
+        this.stops.list(),
+        this.batches.list(),
+        this.riderProfiles.list(),
+        this.profiles.list(),
+      ]);
+
+    const orders = scopeToCurrentTestRun(orderRows);
+    const stops = scopeToCurrentTestRun(stopRows);
+    const batches = scopeToCurrentTestRun(batchRows);
 
     const riderProfile = allRiders.find((r) => r.id === riderId);
     if (!riderProfile) {
@@ -369,10 +382,12 @@ export class AnalyticsService {
     const effectiveTo = to ?? today;
     const effectiveFrom = from ?? addDaysToDateKey(effectiveTo, -29);
 
-    const [orders, allProfiles] = await Promise.all([
+    const [orderRows, allProfiles] = await Promise.all([
       this.orders.list(),
       this.profiles.list(),
     ]);
+
+    const orders = scopeToCurrentTestRun(orderRows);
 
     const profileById = new Map(allProfiles.map((p) => [p.id, p] as const));
 

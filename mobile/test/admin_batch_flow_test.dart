@@ -8,6 +8,7 @@ import 'package:renier_express/screens/admin/admin_batch_detail_screen.dart';
 import 'package:renier_express/screens/admin/admin_generate_batches_flow_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
+import 'package:renier_express/utils/philippine_time.dart';
 
 class _AdminFlowStubRepository extends BackendRepository {
   _AdminFlowStubRepository({
@@ -261,6 +262,7 @@ void main() {
           isConfirmed: false,
           isRouteOptimized: false,
           canEdit: true,
+          status: 'draft',
           assignedRiderId: rider.id,
           assignedRiderName: rider.fullName,
           assignedRiderCoverageZone: rider.coverageZone,
@@ -277,6 +279,7 @@ void main() {
           isConfirmed: false,
           isRouteOptimized: false,
           canEdit: true,
+          status: 'draft',
           assignedRiderId: rider.id,
           assignedRiderName: rider.fullName,
           assignedRiderCoverageZone: rider.coverageZone,
@@ -424,4 +427,161 @@ void main() {
     expect(find.text('B-2026-0407-001'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('raising Max leaves an explicit Min alone and blocks Continue', (
+    tester,
+  ) async {
+    final repo = makeRepo();
+
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    await _scrollToConstraints(tester);
+
+    // Min = 3, Max still Auto.
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(
+        find.byKey(const ValueKey('batch_constraints.min.increment')),
+      );
+      await tester.pump();
+    }
+    expect(_stepperValue(tester, 'batch_constraints.min'), '3');
+    expect(_stepperValue(tester, 'batch_constraints.max'), 'Auto');
+
+    // One press of Max's "+" used to rewrite Min to 0 ("Auto"). Min is the
+    // admin's number and stays put; the pair is simply invalid for now.
+    await tester.tap(
+      find.byKey(const ValueKey('batch_constraints.max.increment')),
+    );
+    await tester.pump();
+
+    expect(_stepperValue(tester, 'batch_constraints.max'), '1');
+    expect(_stepperValue(tester, 'batch_constraints.min'), '3');
+    expect(find.text('Min must be less than Max'), findsOneWidget);
+    expect(_continueButton(tester).onPressed, isNull);
+
+    // Raising Max past Min clears the warning and re-enables generation.
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(
+        find.byKey(const ValueKey('batch_constraints.max.increment')),
+      );
+      await tester.pump();
+    }
+
+    expect(_stepperValue(tester, 'batch_constraints.max'), '4');
+    expect(_stepperValue(tester, 'batch_constraints.min'), '3');
+    expect(find.text('Min must be less than Max'), findsNothing);
+    expect(_continueButton(tester).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the stepper "-" is visibly disabled at the Auto bound', (
+    tester,
+  ) async {
+    final repo = makeRepo();
+
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    await _scrollToConstraints(tester);
+
+    const decrement = ValueKey('batch_constraints.max.decrement');
+    const increment = ValueKey('batch_constraints.max.increment');
+
+    expect(_stepperValue(tester, 'batch_constraints.max'), 'Auto');
+    expect(_stepperInk(tester, decrement).onTap, isNull);
+    expect(_stepperFill(tester, decrement), Colors.transparent);
+    expect(_stepperInk(tester, increment).onTap, isNotNull);
+    expect(_stepperFill(tester, increment), isNot(Colors.transparent));
+
+    // One step up and the "-" becomes a real control again.
+    await tester.tap(find.byKey(increment));
+    await tester.pump();
+
+    expect(_stepperInk(tester, decrement).onTap, isNotNull);
+    expect(_stepperFill(tester, decrement), isNot(Colors.transparent));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the batch date picker refuses past dates', (tester) async {
+    final repo = makeRepo();
+
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    final today = philippineToday();
+    final todayLabel = formatPhilippineCalendarDate(today, 'MMMM d, yyyy');
+    expect(find.text(todayLabel), findsOneWidget);
+
+    await tester.tap(find.text(todayLabel));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+
+    if (today.day > 1) {
+      // Yesterday sat inside the old seven-day backdated window, so it was
+      // selectable. It must not move the selection now. (On the 1st of a month
+      // yesterday is not on this grid, so there is nothing to tap.)
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.text('${today.day - 1}'),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(todayLabel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+Future<void> _scrollToConstraints(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.byKey(const ValueKey('batch_constraints.min.increment')),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
+String _stepperValue(WidgetTester tester, String keyPrefix) {
+  return tester
+      .widget<Text>(
+        find.descendant(
+          of: find.byKey(ValueKey('$keyPrefix.value')),
+          matching: find.byType(Text),
+        ),
+      )
+      .data!;
+}
+
+InkWell _stepperInk(WidgetTester tester, Key buttonKey) {
+  return tester.widget<InkWell>(
+    find.descendant(of: find.byKey(buttonKey), matching: find.byType(InkWell)),
+  );
+}
+
+Color? _stepperFill(WidgetTester tester, Key buttonKey) {
+  final container = tester.widget<Container>(
+    find.descendant(
+      of: find.byKey(buttonKey),
+      matching: find.byType(Container),
+    ),
+  );
+  return (container.decoration as BoxDecoration).color;
+}
+
+ElevatedButton _continueButton(WidgetTester tester) {
+  return tester.widget<ElevatedButton>(
+    find.widgetWithText(ElevatedButton, 'Continue'),
+  );
 }

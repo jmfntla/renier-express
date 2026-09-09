@@ -16,12 +16,20 @@ class _StubRepository extends BackendRepository {
     this.stubMembers = const [],
     this.stubRiders = const [],
     this.stubBatches = const [],
+    this.stubOrdersTotal,
+    this.stubOrdersHasMore = false,
   }) : super(ApiClient());
 
   final List<BookingSummary> stubOrders;
   final List<AdminMemberSummary> stubMembers;
   final List<AdminRiderSummary> stubRiders;
   final List<BatchSummary> stubBatches;
+
+  /// How many orders match on the server, which is larger than the page when
+  /// [stubOrdersHasMore] is set — the shape that produced "218 orders" above
+  /// "No orders found".
+  final int? stubOrdersTotal;
+  final bool stubOrdersHasMore;
 
   final List<bool> adminBookingsForceRefresh = [];
   final List<bool> adminMembersForceRefresh = [];
@@ -39,10 +47,10 @@ class _StubRepository extends BackendRepository {
     adminBookingsForceRefresh.add(forceRefresh);
     return ResultPage(
       items: stubOrders,
-      total: stubOrders.length,
+      total: stubOrdersTotal ?? stubOrders.length,
       limit: limit ?? stubOrders.length,
       offset: offset ?? 0,
-      hasMore: false,
+      hasMore: stubOrdersHasMore,
     );
   }
 
@@ -98,8 +106,10 @@ String _isoDate(int offsetDays) {
   return DateTime.now().add(Duration(days: offsetDays)).toIso8601String();
 }
 
-_StubRepository _demoRepository() {
+_StubRepository _demoRepository({int? ordersTotal, bool ordersHasMore = false}) {
   return _StubRepository(
+    stubOrdersTotal: ordersTotal,
+    stubOrdersHasMore: ordersHasMore,
     stubOrders: [
       BookingSummary(
         id: 'order-1',
@@ -241,6 +251,12 @@ Widget _wrap(
   );
 }
 
+String _orderCountLabel(WidgetTester tester) {
+  return tester
+      .widget<Text>(find.byKey(const ValueKey('admin.manage.orders.count')))
+      .data!;
+}
+
 Future<void> _usePhoneViewport(WidgetTester tester) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1.0;
@@ -328,6 +344,57 @@ void main() {
 
       expect(find.text('BATCH-001'), findsNothing);
       expect(find.text('BATCH-002'), findsOneWidget);
+    });
+
+    // The list renders the locally filtered rows but used to label them with
+    // the server's unfiltered total, so a filter that matched nothing printed
+    // "218 orders" directly above "No orders found".
+    testWidgets('counts the filtered orders, not the server total', (
+      tester,
+    ) async {
+      final repo = _demoRepository(ordersTotal: 25, ordersHasMore: true);
+
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=orders'),
+      );
+      await tester.pumpAndSettle();
+
+      // Clear the date chip so only the status dropdown narrows the page.
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+
+      // Nothing is filtered locally, so the server total is the real answer -
+      // said alongside how much of it is on screen.
+      expect(_orderCountLabel(tester), 'Showing 2 of 25 orders');
+
+      await tester.tap(
+        find.byKey(const ValueKey('order-status-filter-all')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelled').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('No orders found'), findsOneWidget);
+      expect(find.text('25 orders'), findsNothing);
+      expect(
+        _orderCountLabel(tester),
+        '0 of the first 2 orders match this filter (25 in total)',
+      );
+      // The page can be filtered empty while later pages still hold matches.
+      expect(find.textContaining('Load More'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('order-status-filter-cancelled')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delivered').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        _orderCountLabel(tester),
+        '1 of the first 2 orders match this filter (25 in total)',
+      );
+      expect(find.text('RE-2026-002'), findsOneWidget);
     });
 
     testWidgets('review now switches the member filter to pending', (

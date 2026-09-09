@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -132,67 +134,89 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
   Widget build(BuildContext context) {
     final url = _avatarUrl;
     final hasImage = url != null && url.isNotEmpty;
-    // Scale the badge and initials with the circle. At a fixed size the camera
-    // badge covered the initials on the smaller avatars.
+    // The badge scales with the circle, and its centre is pinned to the
+    // circle's outer edge at 45°. That puts its *inner* edge a full
+    // badgeDiameter/2 inside the rim — at radius - badgeDiameter/2 from the
+    // centre — which clears the initials' glyph box at every radius in use
+    // (22 admin, 32 rider, 40 member, 44 account settings). Pinning it to the
+    // Stack's bottom-right corner instead, as this did, drops the badge's
+    // centre well inside the circle and lands it on the second initial.
+    // The widget therefore occupies a square slightly larger than the circle:
+    // the badge sticks out past the rim by badgeDiameter/2 along the diagonal.
     final badgeIconSize = (widget.radius * 0.42).clamp(11.0, 16.0);
     final badgePadding = (widget.radius * 0.13).clamp(3.5, 5.0);
     final initialsSize = widget.radius * 0.62;
+    // +4 covers the 2px border on each side.
+    final badgeDiameter = badgeIconSize + badgePadding * 2 + 4;
+    final side = math.max(
+      2 * widget.radius,
+      math.sqrt2 * widget.radius + badgeDiameter,
+    );
+    // Distance from the square's edge to the badge's edge, so the badge centre
+    // sits at (radius/√2, radius/√2) from the circle centre — i.e. on the rim.
+    final badgeInset =
+        side / 2 - widget.radius * math.sqrt1_2 - badgeDiameter / 2;
     return Semantics(
       button: true,
       label: 'Change profile photo',
       child: GestureDetector(
         onTap: _changePhoto,
-        child: Stack(
-          children: [
-            CircleAvatar(
-              radius: widget.radius,
-              backgroundColor: AppColors.primaryTint,
-              backgroundImage: hasImage ? NetworkImage(url) : null,
-              child: hasImage
-                  ? null
-                  : Text(
-                      _initials(widget.fullName),
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: initialsSize,
-                          ),
-                    ),
-            ),
-            if (_uploading)
-              Positioned.fill(
+        child: SizedBox.square(
+          dimension: side,
+          child: Stack(
+            children: [
+              Center(
                 child: CircleAvatar(
                   radius: widget.radius,
-                  backgroundColor: Colors.black.withValues(alpha: 0.35),
-                  child: const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+                  backgroundColor: AppColors.primaryTint,
+                  backgroundImage: hasImage ? NetworkImage(url) : null,
+                  child: hasImage
+                      ? null
+                      : Text(
+                          _initials(widget.fullName),
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: initialsSize,
+                              ),
+                        ),
+                ),
+              ),
+              if (_uploading)
+                Center(
+                  child: CircleAvatar(
+                    radius: widget.radius,
+                    backgroundColor: Colors.black.withValues(alpha: 0.35),
+                    child: const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: EdgeInsets.all(badgePadding),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.surface, width: 2),
+              Positioned(
+                right: badgeInset,
+                bottom: badgeInset,
+                child: Container(
+                  padding: EdgeInsets.all(badgePadding),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.surface, width: 2),
+                  ),
+                  child: Icon(
+                    Icons.photo_camera_rounded,
+                    size: badgeIconSize,
+                    color: Colors.white,
+                  ),
                 ),
-                child: Icon(
-                  Icons.photo_camera_rounded,
-                  size: badgeIconSize,
-                  color: Colors.white,
-                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

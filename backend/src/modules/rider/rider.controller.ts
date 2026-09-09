@@ -14,7 +14,13 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { Profile } from '../../store/types';
 import { SetAvailabilityDto } from './dto/set-availability.dto';
 import { SetCoverageZoneDto } from './dto/set-coverage-zone.dto';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { RiderService } from './rider.service';
+
+const riderIdParam = parseEntityId('That rider link is not valid.');
 
 @ApiTags('Riders')
 @Controller()
@@ -38,8 +44,15 @@ export class RiderController {
       'generation. They were readable everywhere and writable nowhere, so a ' +
       'rider kept whatever zones they were created with forever.',
   })
-  @ApiParam({ name: 'id', description: 'rider_profiles.id' })
-  setCoverageZone(@Param('id') id: string, @Body() dto: SetCoverageZoneDto) {
+  @ApiParam({
+    name: 'id',
+    description: 'rider_profiles.id',
+    example: EXAMPLE_ENTITY_ID,
+  })
+  setCoverageZone(
+    @Param('id', riderIdParam) id: string,
+    @Body() dto: SetCoverageZoneDto,
+  ) {
     return this.riderService.setCoverageZone(id, dto);
   }
 

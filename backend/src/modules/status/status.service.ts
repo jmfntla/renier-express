@@ -4,7 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
+import {
+  isPostPickupStatus,
+  STATUS_TRANSITIONS,
+} from '../../common/constants/status-transitions';
 import { ClockService } from '../../common/clock/clock.service';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
@@ -131,7 +134,11 @@ export class StatusService {
     await this.stops.update(pickupStop.id, {
       isCompleted: true,
       completedAt: this.clock.now().toISOString(),
-      riderRemarks: remarks,
+      // A note the rider already left on this stop outranks anything the
+      // closing transition has to say about it.
+      riderRemarks: pickupStop.riderRemarks?.trim()
+        ? pickupStop.riderRemarks
+        : remarks,
     });
   }
 
@@ -154,8 +161,23 @@ export class StatusService {
       }
     }
 
-    if (dto.toStatus === 'picked_up' || dto.toStatus === 'arrived_at_hub') {
-      await this.completePickupStop(order.id, dto.remarks);
+    // The pickup leg is over the moment the order reaches any post-pickup
+    // status, not only when the rider walks the `picked_up`/`arrived_at_hub`
+    // path. `assigned -> out_for_delivery` skips that path entirely, and an
+    // order that took it left its pickup stop open forever: batch counters
+    // kept it in "remaining", and the rider's stop screen offered no action
+    // for it, because there is none for a pickup whose order has moved on.
+    // That was the dead end in F40.
+    if (isPostPickupStatus(dto.toStatus)) {
+      await this.completePickupStop(
+        order.id,
+        // Remarks belong to the stop the rider was actually working on. Only
+        // the two statuses that *are* the pickup step carry them across; a
+        // leg closed by inference is annotated as such instead.
+        dto.toStatus === 'picked_up' || dto.toStatus === 'arrived_at_hub'
+          ? dto.remarks
+          : `Closed automatically: the order advanced to ${dto.toStatus} without a separate pickup step.`,
+      );
     }
 
     if (dto.toStatus === 'rescheduled') {

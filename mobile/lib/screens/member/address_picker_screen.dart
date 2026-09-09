@@ -14,6 +14,11 @@ import '../../services/places_service.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
 
+/// Shown whenever the pin has no name to hand back - the booking form needs a
+/// street address, not the coordinates it can already read off the selection.
+const _unnamedPinMessage =
+    'Search for the address or move the pin so we can name this spot.';
+
 class AddressPickerScreen extends ConsumerStatefulWidget {
   const AddressPickerScreen({
     required this.title,
@@ -42,6 +47,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
   List<PlacesPrediction> _predictions = const [];
   bool _isSearching = false;
   bool _isLocating = false;
+  bool _isResolvingPin = false;
   String? _searchError;
 
   @override
@@ -53,6 +59,39 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
       longitude: widget.initialLongitude,
     );
     _queryController.text = widget.initialAddress;
+
+    // The screen opens on a pin nobody has named yet - either the caller had no
+    // address, or it carries the raw coordinates of the fallback pin. Resolve it
+    // once so "Selected address" is an address before the user touches anything.
+    if (MapsConfig.isConfigured && !_hasUsableAddress(widget.initialAddress)) {
+      _isResolvingPin = true;
+      unawaited(_resolveInitialPin());
+    }
+  }
+
+  bool _hasUsableAddress(String value) {
+    final address = value.trim();
+    return address.isNotEmpty && !looksLikeCoordinatePair(address);
+  }
+
+  Future<void> _resolveInitialPin() async {
+    try {
+      final address = await _placesService.reverseGeocode(_selection.latLng);
+      if (!mounted) {
+        return;
+      }
+      if (address != null && address.trim().isNotEmpty) {
+        await _setSelection(_selection.copyWith(address: address));
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _searchError = _cleanError(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isResolvingPin = false);
+      }
+    }
   }
 
   @override
@@ -145,7 +184,8 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
       return;
     }
 
-    var address = _queryController.text.trim();
+    final current = _queryController.text.trim();
+    var address = _hasUsableAddress(current) ? current : '';
     try {
       address = await _placesService.reverseGeocode(position) ?? address;
     } catch (error) {
@@ -189,16 +229,22 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
 
       final position = await Geolocator.getCurrentPosition();
       final latLng = LatLng(position.latitude, position.longitude);
-      final address =
-          await _placesService.reverseGeocode(latLng) ??
-          _queryController.text.trim();
+      final address = await _placesService.reverseGeocode(latLng) ?? '';
       await _setSelection(
         AddressSelection(
-          address: address.isEmpty ? 'Current location' : address,
+          address: address,
           latitude: position.latitude,
           longitude: position.longitude,
         ),
       );
+      if (address.isEmpty && mounted) {
+        // Nothing to show but the pin, so do not leave the previous address
+        // sitting above a different set of coordinates.
+        setState(_queryController.clear);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text(_unnamedPinMessage)));
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -213,11 +259,29 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
   }
 
   void _confirm() {
+    if (_isResolvingPin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Still finding the address for this pin.'),
+        ),
+      );
+      return;
+    }
+
     final address = _queryController.text.trim();
     if (address.isEmpty) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Address is required.')));
+      return;
+    }
+    // The caller writes whatever comes back straight into the booking's pickup
+    // or dropoff address, so a coordinate pair here becomes an address a rider
+    // has to deliver to.
+    if (looksLikeCoordinatePair(address)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text(_unnamedPinMessage)));
       return;
     }
 
@@ -250,7 +314,9 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                   TextField(
                     key: TestKeys.addressSearch,
                     controller: _queryController,
-                    autofocus: true,
+                    // No autofocus: the keyboard used to open with the screen
+                    // and cover the map and both action buttons. The user sees
+                    // the map first and taps here to search.
                     textInputAction: TextInputAction.search,
                     onChanged: _onQueryChanged,
                     decoration: InputDecoration(
@@ -330,10 +396,18 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                           color: AppColors.primaryTint,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
-                          Icons.place_outlined,
-                          color: AppColors.primary,
-                        ),
+                        child: _isResolvingPin
+                            ? const Padding(
+                                padding: EdgeInsets.all(11),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.place_outlined,
+                                color: AppColors.primary,
+                              ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -341,9 +415,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _queryController.text.trim().isEmpty
-                                  ? 'Selected address'
-                                  : _queryController.text.trim(),
+                              _selectedAddressLabel,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.titleMedium,
@@ -398,6 +470,14 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
     );
   }
 
+  String get _selectedAddressLabel {
+    final address = _queryController.text.trim();
+    if (address.isNotEmpty) {
+      return address;
+    }
+    return _isResolvingPin ? 'Finding this address...' : 'Selected address';
+  }
+
   String _cleanError(Object error) {
     return describeError(ref, error);
   }
@@ -438,10 +518,7 @@ class _PredictionList extends StatelessWidget {
 }
 
 class _MapPreview extends StatefulWidget {
-  const _MapPreview({
-    required this.selection,
-    required this.onCenterChanged,
-  });
+  const _MapPreview({required this.selection, required this.onCenterChanged});
 
   final AddressSelection selection;
   final ValueChanged<LatLng> onCenterChanged;
@@ -455,12 +532,9 @@ class _MapPreviewState extends State<_MapPreview> {
   static const _minMapZoom = 2.0;
   static const _mouseWheelZoomStep = 0.5;
 
-  final _gestureRecognizers =
-      <Factory<OneSequenceGestureRecognizer>>{
-        Factory<OneSequenceGestureRecognizer>(
-          () => EagerGestureRecognizer(),
-        ),
-      };
+  final _gestureRecognizers = <Factory<OneSequenceGestureRecognizer>>{
+    Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+  };
   GoogleMapController? _controller;
   late CameraPosition _cameraPosition;
 
@@ -479,9 +553,7 @@ class _MapPreviewState extends State<_MapPreview> {
     }
 
     _cameraPosition = CameraPosition(target: target, zoom: 16);
-    _controller?.animateCamera(
-      CameraUpdate.newCameraPosition(_cameraPosition),
-    );
+    _controller?.animateCamera(CameraUpdate.newCameraPosition(_cameraPosition));
   }
 
   @override
@@ -540,7 +612,8 @@ class _MapPreviewState extends State<_MapPreview> {
               zoomControlsEnabled: false,
               onMapCreated: (controller) => _controller = controller,
               onCameraMove: (position) => _cameraPosition = position,
-              onCameraIdle: () => widget.onCenterChanged(_cameraPosition.target),
+              onCameraIdle: () =>
+                  widget.onCenterChanged(_cameraPosition.target),
             ),
             IgnorePointer(
               child: Transform.translate(

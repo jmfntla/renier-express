@@ -91,6 +91,38 @@ void setCoverageAreas(List<CoverageArea> areas) {
   }
 }
 
+/// Display label for one of the zone ids stored in
+/// `rider_profiles.coverage_zone`.
+///
+/// Those are raw identifiers — the hub keys the seed writes (`makati`,
+/// `bulacan`) and the area-anchor keys the backend matches riders on
+/// (`makati_bgc`, `north_metro`, `central_metro`, `south_metro`). Screens were
+/// rendering them verbatim, so a rider's coverage read as `makati, bulacan`.
+/// Anything not in the map falls back to title-casing the id, so a zone added
+/// server-side still reads as a label rather than as an enum value.
+String coverageZoneLabel(String zone) {
+  final key = zone.trim().toLowerCase().replaceAll('-', '_');
+  const labels = <String, String>{
+    'bulacan': 'Bulacan',
+    'pampanga': 'Pampanga',
+    'north_metro': 'North Metro',
+    'central_metro': 'Central Metro',
+    'makati': 'Makati',
+    'makati_bgc': 'Makati / BGC',
+    'south_metro': 'South Metro',
+    'laguna': 'Laguna',
+    'cavite': 'Cavite',
+  };
+  final known = labels[key];
+  if (known != null) return known;
+  if (key.isEmpty) return zone;
+  return key
+      .split('_')
+      .where((part) => part.isNotEmpty)
+      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+      .join(' ');
+}
+
 bool isWithinRenierExpressCoverage(double latitude, double longitude) {
   return _activeAreas.any((area) {
     final distanceKm = _haversineKm(

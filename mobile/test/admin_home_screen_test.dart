@@ -1,0 +1,274 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:renier_express/models/app_models.dart';
+import 'package:renier_express/providers/session_provider.dart';
+import 'package:renier_express/screens/admin/admin_home_screen.dart';
+import 'package:renier_express/services/api_client.dart';
+import 'package:renier_express/services/backend_repository.dart';
+import 'package:renier_express/utils/philippine_time.dart';
+
+class _StubRepository extends BackendRepository {
+  _StubRepository({required this.stubAnalytics}) : super(ApiClient());
+
+  final AdminDashboardSummary stubAnalytics;
+
+  @override
+  Future<List<PendingMember>> pendingMembers(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<List<BatchSummary>> batches(
+    String accessToken, {
+    String? date,
+    bool forceRefresh = false,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<AdminDashboardSummary> adminDashboard(
+    String accessToken, {
+    bool forceRefresh = false,
+    String? from,
+    String? to,
+  }) async {
+    return stubAnalytics;
+  }
+
+  @override
+  Future<List<NotificationItem>> notifications(
+    String accessToken, {
+    bool forceRefresh = false,
+    int? limit,
+    int? offset,
+  }) async {
+    return const [];
+  }
+}
+
+class _FakeSessionNotifier extends SessionNotifier {
+  _FakeSessionNotifier(SessionUser user, BackendRepository repo, Ref ref)
+    : super(repo, ref) {
+    state = user;
+  }
+}
+
+SessionUser _fakeAdmin() {
+  return const SessionUser(
+    id: 'admin-1',
+    email: 'admin@renierexpress.local',
+    fullName: 'Renier Admin',
+    role: UserRole.admin,
+    registrationStatus: RegistrationStatus.approved,
+    isActive: true,
+    accessToken: 'fake-token',
+  );
+}
+
+/// Staging's shape when the finding was raised: a pile of pending bookings, a
+/// rider on shift, and nothing moving yet.
+AdminDashboardSummary _analytics({
+  int availableRiders = 1,
+  int inTransitToday = 0,
+  int pendingBookings = 37,
+}) {
+  return AdminDashboardSummary(
+    totalDeliveriesToday: 4,
+    activeBatches: 0,
+    availableRiders: availableRiders,
+    pendingBookings: pendingBookings,
+    totalOrders: 218,
+    completedOrders: 46,
+    inTransitOrders: inTransitToday,
+    failedOrders: 12,
+    ordersToday: 4,
+    completedToday: 0,
+    inTransitToday: inTransitToday,
+    failedToday: 0,
+    completionRatePercent: 21,
+    trainingDataCount: 0,
+  );
+}
+
+Widget _wrap(_StubRepository repo, {TextScaler? textScaler}) {
+  final router = GoRouter(
+    initialLocation: '/admin',
+    routes: [
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) =>
+            const Scaffold(body: SafeArea(child: AdminHomeScreen())),
+      ),
+    ],
+  );
+
+  return ProviderScope(
+    overrides: [
+      backendRepositoryProvider.overrideWithValue(repo),
+      sessionProvider.overrideWith(
+        (ref) => _FakeSessionNotifier(_fakeAdmin(), repo, ref),
+      ),
+    ],
+    child: MaterialApp.router(
+      routerConfig: router,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: textScaler ?? TextScaler.noScaling),
+        child: child!,
+      ),
+    ),
+  );
+}
+
+Future<void> _usePhoneViewport(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(412, 915);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+}
+
+RenderParagraph _paragraph(WidgetTester tester, String text) {
+  return tester.renderObject<RenderParagraph>(find.text(text));
+}
+
+/// A `Flexible` sublabel used to be handed less height than one line of text,
+/// so the glyphs were cut in half rather than ellipsised. Laid-out height below
+/// the text's own intrinsic height at the same width is exactly that bug.
+void _expectNotVerticallyClipped(RenderParagraph paragraph) {
+  expect(
+    paragraph.size.height,
+    greaterThanOrEqualTo(paragraph.getMinIntrinsicHeight(paragraph.size.width)),
+  );
+}
+
+bool _wrapsToMoreThanOneLine(RenderParagraph paragraph) {
+  return paragraph.getMinIntrinsicHeight(paragraph.size.width) >
+      paragraph.getMinIntrinsicHeight(double.infinity);
+}
+
+void main() {
+  group('AdminHomeScreen', () {
+    testWidgets('greets by the Philippine wall clock instead of "afternoon"', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(_StubRepository(stubAnalytics: _analytics())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('${philippineGreeting()}, Renier'), findsOneWidget);
+    });
+
+    testWidgets('keeps the stat card sublabel intact when the title wraps', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(
+          _StubRepository(stubAnalytics: _analytics()),
+          // The reported device ran a display-size override on top of its
+          // physical density, so the fix has to survive more than 1.0.
+          textScaler: const TextScaler.linear(1.3),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final title = _paragraph(tester, 'Pending Bookings');
+      expect(
+        _wrapsToMoreThanOneLine(title),
+        isTrue,
+        reason: 'the two-line title is the condition this test exists for',
+      );
+      _expectNotVerticallyClipped(title);
+      _expectNotVerticallyClipped(_paragraph(tester, 'Not yet batched'));
+      _expectNotVerticallyClipped(_paragraph(tester, '37'));
+
+      // At this scale the "Generate Invite Code" button's Row overflows to the
+      // right — a separate, pre-existing bug in the quick actions below the
+      // grid, not the stat cards. Drain it so it does not fail the assertions
+      // above; the default-scale test still asserts the screen is clean.
+      tester.takeException();
+    });
+
+    testWidgets('keeps every stat card intact at the default text scale', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(_StubRepository(stubAnalytics: _analytics())),
+      );
+      await tester.pumpAndSettle();
+
+      for (final label in const [
+        'Not yet batched',
+        'No deliveries in transit',
+        '0 completed',
+        '0 unassigned',
+      ]) {
+        _expectNotVerticallyClipped(_paragraph(tester, label));
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('explains the pending gap and the idle available rider', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(_StubRepository(stubAnalytics: _analytics())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('not schedulable today'), findsOneWidget);
+      expect(
+        find.textContaining('Available riders are on shift'),
+        findsOneWidget,
+      );
+      // "Available Riders 1" next to a bare "0 in transit today" was the
+      // contradiction; the sublabel now names what the zero is.
+      expect(find.text('No deliveries in transit'), findsOneWidget);
+    });
+
+    testWidgets('counts moving deliveries once riders are out', (tester) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(
+          _StubRepository(
+            stubAnalytics: _analytics(availableRiders: 3, inTransitToday: 2),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 in transit now'), findsOneWidget);
+    });
+
+    testWidgets('says nobody is on shift when no rider is available', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(
+          _StubRepository(
+            stubAnalytics: _analytics(availableRiders: 0, inTransitToday: 5),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('None on shift'), findsOneWidget);
+    });
+  });
+}

@@ -41,6 +41,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String? _error;
   XFile? _dcphIdPhoto;
   late final TapGestureRecognizer _termsRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
 
   @override
   void initState() {
@@ -48,11 +49,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _inviteCodeController.text = widget.initialInviteCode?.trim() ?? '';
     _termsRecognizer = TapGestureRecognizer()
       ..onTap = () => context.push('/terms-of-service');
+    // F29: the consent box names the Privacy Policy, so the document has to be
+    // openable from here. Its route is allowed for signed-out visitors in
+    // `app.dart`'s redirect alongside /terms-of-service.
+    _privacyRecognizer = TapGestureRecognizer()
+      ..onTap = () => context.push('/privacy-policy');
   }
 
   @override
   void dispose() {
     _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
     _inviteCodeController.dispose();
     _nameController.dispose();
     _emailController.dispose();
@@ -130,6 +137,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submit() async {
     final inviteCode = _inviteCodeController.text.trim();
+    // The terms agreement is validated by its own FormField, so an unticked
+    // box fails this call and stops the submit exactly as before.
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -138,10 +147,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         _error =
             'Upload your DCPH ID photo or enter a valid invite code to continue.';
       });
-      return;
-    }
-    if (!_agreedToTerms) {
-      setState(() => _error = 'You need to accept the terms to continue.');
       return;
     }
 
@@ -274,21 +279,35 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ],
                           ),
                         )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.add_a_photo_outlined,
-                              size: 32,
-                              color: AppColors.textTertiary,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Tap to take or upload your DCPH ID photo',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.textSecondary),
-                            ),
-                          ],
+                      // F28: the label sat hard against the box's border on a
+                      // narrow screen. It now has its own inset and wraps
+                      // centred inside it instead of touching the edge.
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.add_a_photo_outlined,
+                                size: 32,
+                                color: AppColors.textTertiary,
+                              ),
+                              const SizedBox(height: 8),
+                              Flexible(
+                                child: Text(
+                                  'Tap to take or upload your DCPH ID photo',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                 ),
               ),
@@ -326,8 +345,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   },
                   decoration: const InputDecoration(
                     hintText: 'Ab3dE6fGh1',
+                    // F27: the default single helper line ellipsised this to
+                    // "Contact Renier Express on Facebook for i...", hiding
+                    // what the user is being told to ask for.
                     helperText:
                         'Contact Renier Express on Facebook for invite code',
+                    helperMaxLines: 2,
                   ),
                 ),
               ),
@@ -460,56 +483,68 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            TestKeys.semantics(
-              TestKeys.registerTerms,
-              CheckboxListTile(
-                key: TestKeys.registerTerms,
-                value: _agreedToTerms,
-                onChanged: (value) =>
-                    setState(() => _agreedToTerms = value ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'I agree to the Terms of Service and Privacy Policy',
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text.rich(
-              TextSpan(
-                text: 'Read the ',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+            // The terms box is a form field like any other, so ticking it
+            // re-runs the validator and clears the error immediately instead
+            // of leaving it up until the next submit (F30).
+            FormField<bool>(
+              initialValue: _agreedToTerms,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (value) => (value ?? false)
+                  ? null
+                  : 'You need to accept the terms to continue.',
+              builder: (termsField) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextSpan(
-                    text: 'Terms of Service',
-                    recognizer: _termsRecognizer,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
+                  TestKeys.semantics(
+                    TestKeys.registerTerms,
+                    CheckboxListTile(
+                      key: TestKeys.registerTerms,
+                      value: _agreedToTerms,
+                      onChanged: (value) {
+                        final agreed = value ?? false;
+                        setState(() => _agreedToTerms = agreed);
+                        termsField.didChange(agreed);
+                      },
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'I agree to the Terms of Service and Privacy Policy',
+                      ),
                     ),
                   ),
-                  const TextSpan(text: ' before creating an account.'),
+                  const SizedBox(height: 4),
+                  Text.rich(
+                    TextSpan(
+                      text: 'Read the ',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: 'Terms of Service',
+                          recognizer: _termsRecognizer,
+                          style: _consentLinkStyle(context),
+                        ),
+                        const TextSpan(text: ' and the '),
+                        TextSpan(
+                          text: 'Privacy Policy',
+                          recognizer: _privacyRecognizer,
+                          style: _consentLinkStyle(context),
+                        ),
+                        const TextSpan(text: ' before creating an account.'),
+                      ],
+                    ),
+                  ),
+                  if (termsField.hasError) ...[
+                    const SizedBox(height: 8),
+                    _MessageBanner(message: termsField.errorText!),
+                  ],
                 ],
               ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryTint,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.primary),
-                ),
-                child: Text(
-                  _error!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.primaryPressed,
-                  ),
-                ),
-              ),
+              _MessageBanner(message: _error!),
             ],
             const SizedBox(height: 16),
             TestKeys.semantics(
@@ -526,6 +561,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Shared by both consent links so Terms and Privacy Policy read as the same
+  /// kind of control.
+  TextStyle? _consentLinkStyle(BuildContext context) {
+    return Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: AppColors.primary,
+      fontWeight: FontWeight.w700,
     );
   }
 
@@ -592,6 +636,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         RegExp(
           r'''[!@#$%^&*(),.?":{}|<>\[\]\\/_+\-=~`;']''',
         ).hasMatch(password);
+  }
+}
+
+/// The inline message box used for form-level errors (verification method,
+/// terms agreement, and failures coming back from the API).
+class _MessageBanner extends StatelessWidget {
+  const _MessageBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.primary),
+      ),
+      child: Text(
+        message,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.primaryPressed),
+      ),
+    );
   }
 }
 

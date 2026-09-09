@@ -163,6 +163,11 @@ class _AdminBatchDetailScreenState
         isConfirmed: detail.isConfirmed,
         isRouteOptimized: isRouteOptimized ?? detail.isRouteOptimized,
         canEdit: detail.canEdit,
+        // The server owns the status now, so carry the last served value
+        // forward rather than guessing a new one from the flags — the next
+        // refresh brings the real one.
+        status: detail.status,
+        statusLabel: detail.statusLabel,
         stops: updatedStops,
         assignedRiderId: assignedRiderId ?? detail.assignedRiderId,
         assignedRiderName: assignedRiderName ?? detail.assignedRiderName,
@@ -1011,113 +1016,42 @@ class _BatchHeroCard extends StatelessWidget {
     final previewStops = overrideStops != null
         ? _routePreviewStopsFromList(stopsSource)
         : _routePreviewStops(stopsSource);
+    // The map carries the route and nothing else. The code, date, stop count
+    // and rider used to be painted over the tiles, where road lines and the
+    // map's own legend ran straight through them; every one of those values is
+    // rendered legibly elsewhere on this screen (the code in the title bar, the
+    // date in _BatchMetaCard, the stop count in _BatchRouteCard and the section
+    // header, the rider in _BatchRiderCard).
     return SizedBox(
       width: double.infinity,
       child: SurfaceCard(
         padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: AppRadii.md),
-              child: SizedBox(
-                height: 220,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: previewStops.isNotEmpty && MapsConfig.isConfigured
-                          ? RoutePreviewMap(
-                              mapId: 'admin-batch-${detail.id}',
-                              hubId: detail.hub,
-                              stops: previewStops,
-                              height: 220,
-                            )
-                          : DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: const BorderRadius.vertical(
-                                  top: AppRadii.md,
-                                ),
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xFF13243B),
-                                    Color(0xFF21496F),
-                                  ],
-                                ),
-                              ),
-                              child: Opacity(
-                                opacity: 0.14,
-                                child: CustomPaint(
-                                  painter: _RoutePreviewPainter(),
-                                ),
-                              ),
-                            ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: const BorderRadius.vertical(
-                              top: AppRadii.md,
-                            ),
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.10),
-                                Colors.black.withValues(alpha: 0.42),
-                              ],
-                              stops: const [0.28, 1],
-                            ),
-                          ),
-                        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: AppRadii.md),
+          child: SizedBox(
+            height: 220,
+            child: previewStops.isNotEmpty && MapsConfig.isConfigured
+                ? RoutePreviewMap(
+                    mapId: 'admin-batch-${detail.id}',
+                    hubId: detail.hub,
+                    stops: previewStops,
+                    height: 220,
+                  )
+                : DecoratedBox(
+                    decoration: const BoxDecoration(
+                      borderRadius: BorderRadius.vertical(top: AppRadii.md),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF13243B), Color(0xFF21496F)],
                       ),
                     ),
-                    IgnorePointer(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Spacer(),
-                            Text(
-                              detail.displayCode,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 8,
-                              children: [
-                                _HeroStat(
-                                  label: 'Date',
-                                  value: _formatBatchDate(detail.batchDate),
-                                ),
-                                _HeroStat(
-                                  label: 'Stops',
-                                  value: '${detail.stopCount}',
-                                ),
-                                _HeroStat(
-                                  label: 'Rider',
-                                  value:
-                                      detail.assignedRiderName ?? 'Unassigned',
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                    child: Opacity(
+                      opacity: 0.14,
+                      child: CustomPaint(painter: _RoutePreviewPainter()),
                     ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+                  ),
+          ),
         ),
       ),
     );
@@ -1152,7 +1086,7 @@ class _BatchMetaCard extends StatelessWidget {
                 foregroundColor: AppColors.primary,
               ),
               InfoPill(
-                label: detail.status,
+                label: detail.displayStatus,
                 backgroundColor: detail.isRouteOptimized
                     ? AppColors.tealTint
                     : AppColors.surfaceAlt,
@@ -1428,13 +1362,12 @@ class _StopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPickup = stop.type == 'pickup';
+    final target = stop.target;
+    final isPickup = target.isPickup;
     final typeColor = isPickup ? AppColors.teal : AppColors.primary;
     final background = stop.isCompleted
         ? AppColors.tealTint
         : AppColors.surface;
-    final destination = stop.dropoffAddress ?? stop.address;
-    final source = stop.pickupAddress ?? stop.address;
 
     return GestureDetector(
       onTap: onTap,
@@ -1505,7 +1438,7 @@ class _StopCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            isPickup ? 'PICKUP' : 'DELIVERY',
+                            target.kind.chipLabel,
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: isPickup
@@ -1529,17 +1462,28 @@ class _StopCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
+                    // The stop's own destination leads. Rendering the order's
+                    // endpoints made the PICKUP and DELIVERY stops of one
+                    // order byte-identical apart from the chip, so neither
+                    // said where the rider actually goes for that stop.
                     _StopLine(
-                      icon: Icons.place_outlined,
-                      label: 'From: ${stop.senderName ?? 'Sender'}',
-                      subLabel: source,
+                      icon: isPickup
+                          ? Icons.place_outlined
+                          : Icons.adjust_rounded,
+                      label: target.targetLine,
+                      subLabel: target.address,
                     ),
-                    const SizedBox(height: 8),
-                    _StopLine(
-                      icon: Icons.adjust_rounded,
-                      label: 'To: ${stop.recipientName ?? stop.contactName}',
-                      subLabel: destination,
-                    ),
+                    if (target.counterpartLine != null) ...[
+                      const SizedBox(height: 8),
+                      _StopLine(
+                        icon: isPickup
+                            ? Icons.adjust_rounded
+                            : Icons.place_outlined,
+                        label: target.counterpartLine!,
+                        subLabel: target.counterpartAddress,
+                        dimmed: true,
+                      ),
+                    ],
                     if ((stop.timeWindowPreference ?? '').isNotEmpty) ...[
                       const SizedBox(height: 8),
                       _StopLine(
@@ -1624,11 +1568,16 @@ class _StopLine extends StatelessWidget {
     required this.icon,
     required this.label,
     this.subLabel,
+    this.dimmed = false,
   });
 
   final IconData icon;
   final String label;
   final String? subLabel;
+
+  /// Used for the other end of the order, which is context rather than
+  /// somewhere the rider goes for this stop.
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
@@ -1641,7 +1590,13 @@ class _StopLine extends StatelessWidget {
             alignment: Alignment.topCenter,
             child: Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(icon, size: 16, color: AppColors.textSecondary),
+              child: Icon(
+                icon,
+                size: 16,
+                color: dimmed
+                    ? AppColors.textTertiary
+                    : AppColors.textSecondary,
+              ),
             ),
           ),
         ),
@@ -1650,7 +1605,12 @@ class _StopLine extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: Theme.of(context).textTheme.bodyMedium),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: dimmed ? AppColors.textSecondary : null,
+                ),
+              ),
               if (subLabel != null && subLabel!.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(
@@ -2112,32 +2072,30 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'From: ${stop.senderName ?? 'Sender'}',
+                                    stop.target.targetLine,
                                     style: Theme.of(
                                       context,
                                     ).textTheme.bodyMedium,
                                   ),
                                   Text(
-                                    stop.pickupAddress ?? stop.address,
+                                    stop.target.address,
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           color: AppColors.textTertiary,
                                         ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'To: ${stop.recipientName ?? stop.contactName}',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium,
-                                  ),
-                                  Text(
-                                    stop.dropoffAddress ?? stop.address,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: AppColors.textTertiary,
-                                        ),
-                                  ),
+                                  if (stop.target.counterpartLine != null) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      stop.target.counterpartLine!,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -2384,28 +2342,28 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'From: ${stop.senderName ?? 'Sender'}',
+                                  stop.target.targetLine,
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                                 Text(
-                                  stop.pickupAddress ?? stop.address,
+                                  stop.target.address,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
                                         color: AppColors.textTertiary,
                                       ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'To: ${stop.recipientName ?? stop.contactName}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                                Text(
-                                  stop.dropoffAddress ?? stop.address,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.textTertiary,
-                                      ),
-                                ),
+                                if (stop.target.counterpartLine != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    stop.target.counterpartLine!,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -2865,43 +2823,6 @@ class _AsyncBottomSheetState extends StatelessWidget {
             child,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: Colors.white70),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
       ),
     );
   }

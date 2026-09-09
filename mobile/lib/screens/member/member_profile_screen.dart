@@ -54,9 +54,9 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
   Future<void> _logout() async {
     final confirmed = await showAppConfirmationDialog(
       context: context,
-      title: 'Sign out',
+      title: 'Sign Out',
       message: 'Do you want to sign out of the member app?',
-      confirmLabel: 'Logout',
+      confirmLabel: 'Sign Out',
       destructive: true,
     );
     if (confirmed && mounted) {
@@ -366,7 +366,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: const Text('Logout'),
+                        child: const Text('Sign Out'),
                       ),
                     ),
                   ],

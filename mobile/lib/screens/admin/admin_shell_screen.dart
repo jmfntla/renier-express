@@ -3,6 +3,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../widgets/app_ui.dart';
 
+/// The rule for root-tab app bars (QA F7), shared by all three role shells:
+///
+/// * A destination reachable from [AppNavBar] is a *root* tab — nothing sits
+///   under it on the stack — so it never renders a back affordance. Screens
+///   pushed on top of a tab keep theirs.
+/// * The Home tab uses [DashboardBrandBar] (left-aligned wordmark, bell on the
+///   right). Every other root tab uses [CenteredTitleBar] with a centred title
+///   and no `leading`; `trailing` may carry one action.
 class AdminShellScreen extends StatelessWidget {
   const AdminShellScreen({
     required this.child,

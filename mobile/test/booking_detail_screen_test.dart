@@ -1,0 +1,292 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:renier_express/config/design_tokens.dart';
+import 'package:renier_express/config/test_keys.dart';
+import 'package:renier_express/models/app_models.dart';
+import 'package:renier_express/providers/session_provider.dart';
+import 'package:renier_express/screens/member/booking_detail_screen.dart';
+import 'package:renier_express/services/api_client.dart';
+import 'package:renier_express/services/backend_repository.dart';
+
+class _StubRepository extends BackendRepository {
+  _StubRepository({required this.stubDetail}) : super(ApiClient());
+
+  BookingDetail stubDetail;
+
+  /// Every booking id `cancelBooking` was actually called with. The point of
+  /// the F60 fix is that this stays empty until the dialog is confirmed.
+  final List<String> cancelledBookingIds = [];
+
+  @override
+  Future<BookingDetail> bookingDetail(
+    String accessToken,
+    String bookingId, {
+    bool forceRefresh = false,
+  }) async {
+    return stubDetail;
+  }
+
+  @override
+  Future<void> cancelBooking(String accessToken, String bookingId) async {
+    cancelledBookingIds.add(bookingId);
+  }
+}
+
+class _FakeSessionNotifier extends SessionNotifier {
+  _FakeSessionNotifier(SessionUser user, BackendRepository repo, Ref ref)
+    : super(repo, ref) {
+    state = user;
+  }
+}
+
+SessionUser _fakeMember() {
+  return const SessionUser(
+    id: 'member-1',
+    email: 'member@renierexpress.local',
+    fullName: 'Alice Member',
+    role: UserRole.member,
+    registrationStatus: RegistrationStatus.approved,
+    isActive: true,
+    accessToken: 'fake-token',
+  );
+}
+
+String _isoDate(int offsetDays) {
+  final day = DateTime.now().add(Duration(days: offsetDays));
+  return '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+}
+
+BookingDetail _booking({
+  String status = 'confirmed',
+  bool paymentOnDelivery = false,
+  double? codAmount,
+  double deliveryFeeAmount = 100,
+  double totalCollectionAmount = 100,
+  List<BookingHistoryEntry> history = const [],
+}) {
+  return BookingDetail(
+    id: 'booking-1',
+    referenceCode: 'RE-2026-0042',
+    recipientName: 'Liza Mendoza',
+    recipientContact: '09170000001',
+    pickupAddress: 'Salcedo Village, Makati',
+    pickupLatitude: 14.5601,
+    pickupLongitude: 121.0223,
+    dropoffAddress: 'Marilao, Bulacan',
+    dropoffLatitude: 14.7583,
+    dropoffLongitude: 120.9481,
+    pickupDate: _isoDate(1),
+    deliveryDate: _isoDate(2),
+    status: status,
+    itemDescription: 'Diecast cars (x5)',
+    history: history,
+    paymentOnDelivery: paymentOnDelivery,
+    codAmount: codAmount,
+    deliveryFeeAmount: deliveryFeeAmount,
+    totalCollectionAmount: totalCollectionAmount,
+  );
+}
+
+Widget _wrap(_StubRepository repo) {
+  return ProviderScope(
+    overrides: [
+      backendRepositoryProvider.overrideWithValue(repo),
+      sessionProvider.overrideWith(
+        (ref) => _FakeSessionNotifier(_fakeMember(), repo, ref),
+      ),
+    ],
+    child: const MaterialApp(
+      home: BookingDetailScreen(bookingId: 'booking-1'),
+    ),
+  );
+}
+
+/// The actions sit at the bottom of a long scroll view, below the fold at the
+/// default test viewport size.
+Future<void> _tapCancel(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(TestKeys.bookingCancel));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(TestKeys.bookingCancel));
+  await tester.pumpAndSettle();
+}
+
+Color? _timelineDotColor(WidgetTester tester, String entryId) {
+  final container = tester.widget<Container>(
+    find.byKey(ValueKey('booking.detail.timeline_dot.$entryId')),
+  );
+  return (container.decoration as BoxDecoration?)?.color;
+}
+
+void main() {
+  group('BookingDetailScreen cancel confirmation (F60)', () {
+    testWidgets('tapping Cancel Booking asks before cancelling anything', (
+      tester,
+    ) async {
+      final repo = _StubRepository(stubDetail: _booking());
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      await _tapCancel(tester);
+
+      expect(find.byKey(const ValueKey('dialog.confirm')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dialog.cancel')), findsOneWidget);
+      // Nothing is sent while the dialog is still open.
+      expect(repo.cancelledBookingIds, isEmpty);
+    });
+
+    testWidgets('dismissing the dialog cancels nothing', (tester) async {
+      final repo = _StubRepository(stubDetail: _booking());
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      await _tapCancel(tester);
+      await tester.tap(find.byKey(const ValueKey('dialog.cancel')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('dialog.confirm')), findsNothing);
+      expect(repo.cancelledBookingIds, isEmpty);
+      // The booking is still there to cancel later.
+      expect(find.byKey(TestKeys.bookingCancel), findsOneWidget);
+    });
+
+    testWidgets('confirming the dialog cancels the booking once', (
+      tester,
+    ) async {
+      final repo = _StubRepository(stubDetail: _booking());
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      await _tapCancel(tester);
+      await tester.tap(find.byKey(const ValueKey('dialog.confirm')));
+      await tester.pumpAndSettle();
+
+      expect(repo.cancelledBookingIds, ['booking-1']);
+    });
+
+    testWidgets('cancel is the outlined action, reschedule the filled one', (
+      tester,
+    ) async {
+      final repo = _StubRepository(stubDetail: _booking());
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(TestKeys.bookingCancel),
+          matching: find.byType(ElevatedButton),
+        ),
+        findsNothing,
+      );
+      expect(
+        tester.widget(find.byKey(TestKeys.bookingCancel)),
+        isA<OutlinedButton>(),
+      );
+      expect(find.byType(ElevatedButton), findsOneWidget);
+      expect(find.text('Reschedule Delivery'), findsOneWidget);
+    });
+  });
+
+  group('BookingDetailScreen recipient charges (F62)', () {
+    testWidgets('breaks the amount due into fee and item amount', (
+      tester,
+    ) async {
+      final repo = _StubRepository(
+        stubDetail: _booking(
+          paymentOnDelivery: true,
+          codAmount: 2500,
+          totalCollectionAmount: 2600,
+        ),
+      );
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Flat delivery fee'), findsOneWidget);
+      expect(find.text('Item amount to collect'), findsOneWidget);
+      expect(find.text('Recipient total due'), findsOneWidget);
+      expect(find.text('PHP 100.00'), findsOneWidget);
+      expect(find.text('PHP 2500.00'), findsOneWidget);
+      expect(find.text('PHP 2600.00'), findsOneWidget);
+    });
+
+    testWidgets('without COD the amount due is the delivery fee alone', (
+      tester,
+    ) async {
+      final repo = _StubRepository(stubDetail: _booking());
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      // "Cash on Delivery: No" beside "PHP 100.00" only reads as a
+      // contradiction while the fee line is missing.
+      expect(find.text('No'), findsOneWidget);
+      expect(find.text('Flat delivery fee'), findsOneWidget);
+      expect(find.text('Item amount to collect'), findsNothing);
+      expect(find.text('PHP 100.00'), findsNWidgets(2));
+    });
+  });
+
+  group('BookingDetailScreen timeline colours (F63)', () {
+    testWidgets('cancelled does not share the delivered dot colour', (
+      tester,
+    ) async {
+      final repo = _StubRepository(
+        stubDetail: _booking(
+          status: 'cancelled',
+          history: [
+            BookingHistoryEntry(
+              id: 'history-1',
+              toStatus: 'confirmed',
+              createdAt: '2026-09-08T02:00:00.000Z',
+            ),
+            BookingHistoryEntry(
+              id: 'history-2',
+              toStatus: 'cancelled',
+              fromStatus: 'confirmed',
+              createdAt: '2026-09-08T03:00:00.000Z',
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      expect(_timelineDotColor(tester, 'history-1'), AppColors.primary);
+      expect(_timelineDotColor(tester, 'history-2'), AppColors.textTertiary);
+      expect(
+        _timelineDotColor(tester, 'history-2'),
+        isNot(_timelineDotColor(tester, 'history-1')),
+      );
+      expect(_timelineDotColor(tester, 'history-2'), isNot(AppColors.teal));
+    });
+
+    testWidgets('delivered keeps the success colour', (tester) async {
+      final repo = _StubRepository(
+        stubDetail: _booking(
+          status: 'delivered',
+          history: [
+            BookingHistoryEntry(
+              id: 'history-1',
+              toStatus: 'delivered',
+              createdAt: '2026-09-08T04:00:00.000Z',
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      expect(_timelineDotColor(tester, 'history-1'), AppColors.teal);
+    });
+  });
+}

@@ -24,6 +24,7 @@
     "test:pg:down": "docker compose -f docker-compose.test.yml down -v",
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed-postgres.js",
+    "db:rotate-seed-passwords": "node scripts/rotate-seed-passwords.js",
     "seed:active-delivery": "node --env-file=.env -r ts-node/register scripts/seed-active-delivery.ts",
     "seed:demo": "node --env-file=.env -r ts-node/register scripts/seed-demo-system.ts",
     "seed:sandbox": "node --env-file=.env -r ts-node/register scripts/seed-sandbox.ts",

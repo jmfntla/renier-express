@@ -4,7 +4,13 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Profile } from '../../store/types';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { RouteService } from './route.service';
+
+const batchIdParam = parseEntityId('That batch link is not valid.');
 
 @ApiTags('Routes')
 @Controller()
@@ -15,8 +21,8 @@ export class RouteController {
   @Post('admin/routes/optimize/:batchId')
   @Roles('admin')
   @ApiOperation({ summary: 'Optimize delivery route for a batch' })
-  @ApiParam({ name: 'batchId', example: 'batch-001-abc' })
-  optimize(@Param('batchId') batchId: string) {
+  @ApiParam({ name: 'batchId', example: EXAMPLE_ENTITY_ID })
+  optimize(@Param('batchId', batchIdParam) batchId: string) {
     return this.routeService.optimize(batchId);
   }
 

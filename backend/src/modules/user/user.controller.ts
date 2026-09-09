@@ -6,7 +6,13 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserService } from './user.service';
 import { AuthService } from '../auth/auth.service';
 import { ResetMemberPasswordDto } from './dto/reset-member-password.dto';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { VerifyUserDto } from './dto/verify-user.dto';
+
+const memberIdParam = parseEntityId('That member link is not valid.');
 
 @ApiTags('Admin — Members')
 @Controller('admin/members')
@@ -34,8 +40,8 @@ export class UserController {
   @ApiOperation({
     summary: 'Get a short-lived signed URL for a member DCPH ID photo',
   })
-  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
-  dcphPhotoUrl(@Param('id') id: string) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  dcphPhotoUrl(@Param('id', memberIdParam) id: string) {
     return this.userService.getDcphPhotoUrl(id);
   }
 
@@ -44,36 +50,39 @@ export class UserController {
     summary:
       'Set a new password for a member (fulfils a forgot-password request)',
   })
-  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
-  resetPassword(@Param('id') id: string, @Body() dto: ResetMemberPasswordDto) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  resetPassword(
+    @Param('id', memberIdParam) id: string,
+    @Body() dto: ResetMemberPasswordDto,
+  ) {
     return this.authService.adminResetPassword(id, dto.newPassword);
   }
 
   @Post(':id/verify')
   @ApiOperation({ summary: 'Verify (approve) a member' })
-  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
-  verify(@Param('id') id: string) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  verify(@Param('id', memberIdParam) id: string) {
     return this.userService.verifyMember(id);
   }
 
   @Post(':id/reject')
   @ApiOperation({ summary: 'Reject a member registration' })
-  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
-  reject(@Param('id') id: string, @Body() dto: VerifyUserDto) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  reject(@Param('id', memberIdParam) id: string, @Body() dto: VerifyUserDto) {
     return this.userService.rejectMember(id, dto.rejectionReason);
   }
 
   @Post(':id/suspend')
   @ApiOperation({ summary: 'Suspend an active member' })
-  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
-  suspend(@Param('id') id: string, @Body() dto: VerifyUserDto) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  suspend(@Param('id', memberIdParam) id: string, @Body() dto: VerifyUserDto) {
     return this.userService.suspendMember(id, dto.rejectionReason);
   }
 
   @Post(':id/reactivate')
   @ApiOperation({ summary: 'Reactivate a suspended member' })
-  @ApiParam({ name: 'id', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
-  reactivate(@Param('id') id: string) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  reactivate(@Param('id', memberIdParam) id: string) {
     return this.userService.reactivateMember(id);
   }
 }

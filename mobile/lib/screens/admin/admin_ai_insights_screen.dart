@@ -201,7 +201,9 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
 }
 
 /// Models ship trained, so there is no "collecting data" state to show: a
-/// model is serving, briefly warming up after a deploy, or switched off.
+/// model is serving, being trained right now, switched off, or absent with
+/// nothing building it. The last of those used to render as "Training…",
+/// which promised the admin a result that was never coming.
 class _StatusPill extends StatelessWidget {
   const _StatusPill({required this.phase});
   final String phase;
@@ -221,6 +223,7 @@ class _StatusPill extends StatelessWidget {
         switch (phase) {
           'active' => 'Active',
           'disabled' => 'Turned off',
+          'unavailable' => 'Not available',
           _ => 'Training…',
         },
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -254,6 +257,17 @@ class _ModelCard extends StatelessWidget {
   final List<_MetricTile> metrics;
   final String dataLabel;
   final String? lastRetrain;
+
+  String? get _phaseExplanation => switch (phase) {
+    'active' => null,
+    'training' =>
+      'Training now. Predictions use the standard estimate until it finishes.',
+    'disabled' =>
+      'Turned off by an admin. Predictions use the standard estimate.',
+    _ =>
+      'No trained model on the server, and none is being built. Predictions '
+          'use the standard estimate — use Retrain Models to build one.',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -335,6 +349,17 @@ class _ModelCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Last retrained: ${_formatStamp(lastRetrain!)}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
+            ),
+          ],
+          // A card with no metrics needs to say why, or the dashes read as a
+          // number the screen failed to load.
+          if (_phaseExplanation != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              _phaseExplanation!,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textTertiary,
                   ),

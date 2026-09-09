@@ -706,6 +706,7 @@ class BatchSummary {
     required this.batchDate,
     required this.isConfirmed,
     required this.isRouteOptimized,
+    this.statusLabel,
     this.batchCode,
     this.assignedRiderId,
     this.assignedRiderName,
@@ -723,12 +724,8 @@ class BatchSummary {
       id: json['id'] as String,
       hub: json['assignedHub'] as String,
       stopCount: json['stopCount'] as int? ?? 0,
-      status:
-          json['statusLabel'] as String? ??
-          _batchStatusFromFlags(
-            isConfirmed: json['isConfirmed'] as bool? ?? false,
-            isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
-          ),
+      status: _batchStatusFrom(json),
+      statusLabel: _batchStatusLabelFrom(json),
       batchDate: json['batchDate'] as String,
       isConfirmed: json['isConfirmed'] as bool? ?? false,
       isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
@@ -749,7 +746,10 @@ class BatchSummary {
   final String id;
   final String hub;
   final int stopCount;
+  // The machine value ('draft' | 'assigned' | 'active' | 'completed') to switch
+  // on; statusLabel is the one string every screen shows the user.
   final String status;
+  final String? statusLabel;
   final String batchDate;
   final bool isConfirmed;
   final bool isRouteOptimized;
@@ -765,6 +765,7 @@ class BatchSummary {
   final double? centroidLng;
 
   String get displayCode => batchCode ?? id;
+  String get displayStatus => statusLabel ?? _batchStatusLabelFor(status);
 }
 
 class BatchGenerationResult {
@@ -882,6 +883,20 @@ class BatchStopDetail {
   final String? itemDescription;
   final String? preferredPickupDate;
   final String? preferredDeliveryDate;
+
+  StopKind get kind => StopKind.parse(type);
+
+  /// Where this stop sends the rider and who they meet there. `contactName`
+  /// and `address` are the stop's own columns, so a pickup stop and a delivery
+  /// stop on the same order no longer render identically.
+  StopTarget get target => StopTarget(
+    kind: kind,
+    name: contactName,
+    address: address,
+    contactNumber: contactNumber,
+    counterpartName: kind.isPickup ? recipientName : senderName,
+    counterpartAddress: kind.isPickup ? dropoffAddress : pickupAddress,
+  );
 }
 
 class BatchDetail {
@@ -894,6 +909,8 @@ class BatchDetail {
     required this.isRouteOptimized,
     required this.canEdit,
     required this.stops,
+    required this.status,
+    this.statusLabel,
     this.batchCode,
     this.assignedRiderId,
     this.assignedRiderName,
@@ -911,6 +928,8 @@ class BatchDetail {
       isConfirmed: json['isConfirmed'] as bool? ?? false,
       isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
       canEdit: json['canEdit'] as bool? ?? false,
+      status: _batchStatusFrom(json),
+      statusLabel: _batchStatusLabelFrom(json),
       batchCode: json['batchCode'] as String?,
       assignedRiderId: json['assignedRiderId'] as String?,
       assignedRiderName: json['assignedRiderName'] as String?,
@@ -935,6 +954,8 @@ class BatchDetail {
   final bool isRouteOptimized;
   final bool canEdit;
   final List<BatchStopDetail> stops;
+  final String status;
+  final String? statusLabel;
   final String? batchCode;
   final String? assignedRiderId;
   final String? assignedRiderName;
@@ -942,25 +963,40 @@ class BatchDetail {
   final double? totalDistanceKm;
   final double? estimatedDurationHours;
 
-  String get status => _batchStatusFromFlags(
-    isConfirmed: isConfirmed,
-    isRouteOptimized: isRouteOptimized,
-  );
-
   String get displayCode => batchCode ?? id;
+  String get displayStatus => statusLabel ?? _batchStatusLabelFor(status);
 }
 
-String _batchStatusFromFlags({
-  required bool isConfirmed,
-  required bool isRouteOptimized,
-}) {
-  if (isRouteOptimized) {
-    return 'Active';
+// The backend derives one status per batch and serves both halves of it. The
+// flag fallback below only covers payloads from a backend that predates that,
+// where the label used the list's own vocabulary and cannot be trusted.
+String _batchStatusFrom(Map<String, dynamic> json) {
+  final served = json['status'] as String?;
+  if (served != null && served.isNotEmpty) {
+    return served.toLowerCase();
   }
-  if (isConfirmed) {
-    return 'Assigned';
+  if (json['isRouteOptimized'] as bool? ?? false) {
+    return 'active';
   }
-  return 'Draft';
+  if (json['isConfirmed'] as bool? ?? false) {
+    return 'assigned';
+  }
+  return 'draft';
+}
+
+String? _batchStatusLabelFrom(Map<String, dynamic> json) {
+  if (json['status'] == null) {
+    return null;
+  }
+  return json['statusLabel'] as String?;
+}
+
+String _batchStatusLabelFor(String status) {
+  return switch (status.toLowerCase()) {
+    'draft' => 'Unassigned',
+    'active' => 'In Progress',
+    _ => formatStatusLabel(status),
+  };
 }
 
 class AdminMemberSummary {
@@ -1100,6 +1136,260 @@ class AdminRiderSummary {
   final String? currentBatchId;
 }
 
+/// What the rider actually does at one stop, and who they meet there.
+///
+/// An order has two endpoints, but a stop has exactly one target: at a pickup
+/// stop the rider meets the *sender* at the pickup address; at a delivery stop
+/// they meet the *recipient* at the dropoff address. Screens that render the
+/// order's endpoints instead make every stop of an order look identical, offer
+/// delivery actions at pickup stops, and show the cash-to-collect badge twice.
+/// Every stop-rendering screen reads a [StopTarget] instead of picking fields
+/// off the order.
+enum StopKind {
+  pickup,
+  delivery;
+
+  /// Accepts both the wire form (`pickup`) and the route payload's uppercased
+  /// form (`PICKUP`). Anything else is treated as a delivery, which is what
+  /// the backend defaults an untyped stop to.
+  static StopKind parse(String? raw) =>
+      (raw ?? '').trim().toLowerCase() == 'pickup'
+      ? StopKind.pickup
+      : StopKind.delivery;
+
+  bool get isPickup => this == StopKind.pickup;
+
+  /// Cash is collected from the recipient on the delivery leg only. Showing
+  /// the badge on the pickup leg of the same order invites collecting twice.
+  bool get collectsCash => this == StopKind.delivery;
+
+  /// Uppercase chip label.
+  String get chipLabel => isPickup ? 'PICKUP' : 'DELIVERY';
+
+  /// Title-case name for headings.
+  String get title => isPickup ? 'Pickup' : 'Delivery';
+
+  /// Who the rider meets at this stop.
+  String get contactRole => isPickup ? 'Sender' : 'Recipient';
+
+  /// Who is at the other end of the same order.
+  String get counterpartRole => isPickup ? 'Recipient' : 'Sender';
+
+  /// Leads the stop's own target line.
+  String get targetVerb => isPickup ? 'Pick up from' : 'Deliver to';
+
+  /// Leads the counterpart line, which is context rather than a destination.
+  String get counterpartVerb => isPickup ? 'Then deliver to' : 'Picked up from';
+}
+
+/// Where the rider goes for one stop and who is waiting there, plus the other
+/// end of the order for context. Built by the stop models rather than by each
+/// screen, so five screens cannot disagree about what a stop is.
+class StopTarget {
+  const StopTarget({
+    required this.kind,
+    required this.name,
+    required this.address,
+    this.contactNumber,
+    this.counterpartName,
+    this.counterpartAddress,
+  });
+
+  final StopKind kind;
+
+  /// The person the rider meets at this stop.
+  final String name;
+
+  /// The address the rider travels to for this stop.
+  final String address;
+  final String? contactNumber;
+
+  /// The person at the other end of the order.
+  final String? counterpartName;
+
+  /// The address at the other end of the order.
+  final String? counterpartAddress;
+
+  bool get isPickup => kind.isPickup;
+  String get role => kind.contactRole;
+  String get counterpartRole => kind.counterpartRole;
+
+  /// `Deliver to: Liza Mendoza` / `Pick up from: Isabel Navarro`
+  String get targetLine => '${kind.targetVerb}: ${_orDash(name)}';
+
+  /// `Deliver to: 12 Governor Halili Ave, Bulacan` -- the one address this
+  /// stop sends the rider to. A row that prints both of the order's endpoints
+  /// on a single ellipsised line drops the destination, which is the half the
+  /// rider is travelling to (F47).
+  String get addressLine => '${kind.targetVerb}: ${_orDash(address)}';
+
+  /// `Then deliver to: Liza Mendoza` / `Picked up from: Isabel Navarro`
+  String? get counterpartLine {
+    final other = counterpartName?.trim();
+    if (other == null || other.isEmpty) {
+      return null;
+    }
+    return '${kind.counterpartVerb}: $other';
+  }
+
+  static String _orDash(String value) =>
+      value.trim().isEmpty ? '—' : value.trim();
+}
+
+/// The rider's next action at a stop, decided in one place from the stop's own
+/// kind and the order's current status. The route card and the stop screen
+/// both read this, so a card can never advertise an action ("Capture POD &
+/// Complete" on a pickup stop) that the stop screen would not offer.
+String? riderPrimaryAction(StopKind kind, String orderStatus) {
+  if (kind.isPickup) {
+    switch (orderStatus) {
+      case 'assigned':
+        return 'out_for_pickup';
+      case 'out_for_pickup':
+        return 'submit_pop';
+      case 'picked_up':
+      case 'in_transit':
+        return 'arrived_at_hub';
+    }
+    return null;
+  }
+
+  switch (orderStatus) {
+    case 'assigned':
+    case 'in_transit':
+    case 'arrived_at_hub':
+      return 'out_for_delivery';
+    case 'out_for_delivery':
+      return 'submit_pod';
+    case 'failed_attempt':
+      return 'rescheduled';
+  }
+  return null;
+}
+
+/// The rider's optional fallback action at a stop.
+String? riderSecondaryAction(StopKind kind, String orderStatus) {
+  if (!kind.isPickup && orderStatus == 'out_for_delivery') {
+    return 'failed_attempt';
+  }
+  return null;
+}
+
+/// Order statuses that mean the parcel is already in the rider's hands.
+///
+/// Mirrors `POST_PICKUP_STATUSES` in
+/// `backend/src/common/constants/status-transitions.ts`. The backend closes an
+/// outstanding pickup stop as soon as an order reaches one of these, so a
+/// pickup stop that is still open while its order sits here is stale data
+/// rather than work waiting to be done.
+const Set<String> postPickupOrderStatuses = {
+  'picked_up',
+  'in_transit',
+  'arrived_at_hub',
+  'out_for_delivery',
+  'delivered',
+  'failed_attempt',
+  'returned_to_sender',
+};
+
+/// Order statuses after which nothing else happens at either stop.
+const Set<String> closedOrderStatuses = {
+  'delivered',
+  'cancelled',
+  'returned_to_sender',
+};
+
+/// Why a stop offers the rider no action.
+///
+/// [riderPrimaryAction] returning null is not one situation but four, and the
+/// stop screen used to render all of them as the same sentence ("No further
+/// rider action is available right now"), which is how a completed pickup on
+/// an order that had already moved on read as a dead end (F40).
+enum RiderStopIdleReason {
+  /// This stop's own work is done.
+  stopCompleted,
+
+  /// The order is delivered, cancelled or returned; this stop is history.
+  orderClosed,
+
+  /// The order has moved past this leg while the stop stayed open. The
+  /// backend closes these on transition, so seeing one means the route has
+  /// not caught up yet.
+  legOvertaken,
+
+  /// Nothing to do here yet -- the order has not reached this leg.
+  notYetReached,
+}
+
+/// Explains a stop with no available action, or null when one is available.
+RiderStopIdleReason? riderStopIdleReason({
+  required StopKind kind,
+  required String orderStatus,
+  required bool isStopCompleted,
+}) {
+  if (riderPrimaryAction(kind, orderStatus) != null) {
+    return null;
+  }
+  if (isStopCompleted) {
+    return RiderStopIdleReason.stopCompleted;
+  }
+  if (closedOrderStatuses.contains(orderStatus)) {
+    return RiderStopIdleReason.orderClosed;
+  }
+  if (kind.isPickup && postPickupOrderStatuses.contains(orderStatus)) {
+    return RiderStopIdleReason.legOvertaken;
+  }
+  return RiderStopIdleReason.notYetReached;
+}
+
+/// One sentence a rider can act on for each [RiderStopIdleReason].
+String riderStopIdleMessage(
+  RiderStopIdleReason reason,
+  StopKind kind,
+  String orderStatus,
+) {
+  final status = orderStatus.trim().isEmpty
+      ? 'not started'
+      : formatStatusLabel(orderStatus).toLowerCase();
+  switch (reason) {
+    case RiderStopIdleReason.stopCompleted:
+      return 'This ${kind.title.toLowerCase()} is complete. The order is $status.';
+    case RiderStopIdleReason.orderClosed:
+      return 'This order is $status. Nothing further is needed at this stop.';
+    case RiderStopIdleReason.legOvertaken:
+      return 'The order has already moved past pickup and is $status, so this '
+          'pickup is done. Pull down to refresh your route.';
+    case RiderStopIdleReason.notYetReached:
+      return 'No action is available while this order is $status. It opens up '
+          'once the earlier steps are finished.';
+  }
+}
+
+/// Button copy for the actions returned by [riderPrimaryAction] and
+/// [riderSecondaryAction].
+String riderActionLabel(String action) {
+  switch (action) {
+    case 'out_for_pickup':
+      return 'Mark Out for Pickup';
+    case 'submit_pop':
+      return 'Capture Proof of Pickup';
+    case 'picked_up':
+      return 'Mark Picked Up';
+    case 'arrived_at_hub':
+      return 'Mark as Arrived at Hub';
+    case 'out_for_delivery':
+      return 'Mark Out for Delivery';
+    case 'failed_attempt':
+      return 'Mark Failed Attempt';
+    case 'rescheduled':
+      return 'Reschedule Delivery';
+    case 'submit_pod':
+      return 'Capture POD & Complete';
+    default:
+      return formatStatusLabel(action);
+  }
+}
+
 class RouteStop {
   const RouteStop({
     required this.stopId,
@@ -1121,7 +1411,9 @@ class RouteStop {
     this.batchDate,
     this.batchDistanceKm,
     this.batchDurationHours,
+    this.contactNumber,
     this.senderName,
+    this.recipientName,
     this.paymentOnDelivery = false,
     this.codAmount,
     this.deliveryFeeAmount,
@@ -1164,7 +1456,9 @@ class RouteStop {
       batchDate: batchDate,
       batchDistanceKm: batchDistanceKm,
       batchDurationHours: batchDurationHours,
+      contactNumber: json['contactNumber'] as String?,
       senderName: json['senderName'] as String?,
+      recipientName: json['recipientName'] as String?,
       paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
       codAmount: (json['codAmount'] as num?)?.toDouble(),
       deliveryFeeAmount: (json['deliveryFeeAmount'] as num?)?.toDouble(),
@@ -1193,12 +1487,92 @@ class RouteStop {
   final String? batchDate;
   final double? batchDistanceKm;
   final double? batchDurationHours;
+
+  /// The stop's own contact number: the sender's on a pickup stop, the
+  /// recipient's on a delivery stop.
+  final String? contactNumber;
+
+  /// The order's sender, for context on a delivery stop.
   final String? senderName;
+
+  /// The order's recipient, for context on a pickup stop.
+  final String? recipientName;
   final bool paymentOnDelivery;
   final double? codAmount;
   final double? deliveryFeeAmount;
   final double? totalCollectionAmount;
   final String? paymentStatus;
+
+  StopKind get kind => StopKind.parse(type);
+
+  /// Where this stop sends the rider and who they meet there. `contactName`
+  /// and `address` are the stop's own columns, written per leg when the
+  /// booking is created, so they already describe the right end of the order.
+  StopTarget get target => StopTarget(
+    kind: kind,
+    name: contactName,
+    address: address,
+    contactNumber: contactNumber,
+    counterpartName: kind.isPickup ? recipientName : senderName,
+  );
+}
+
+/// A batch's progress as the two different numbers the rider screens need:
+/// how many stop rows are done, and which stop the rider is standing on.
+///
+/// They are not the same number and must not share a label. The route card
+/// used to print the current stop's position under a "/ N Stops" heading above
+/// a bar bound to the completed count, while the home card called the same
+/// batch "0 of 4 completed" — three readings of one batch.
+///
+/// Completion is read from the stop rows only. An order can advance past
+/// pickup while its pickup stop is still open; deriving completion from the
+/// order status here would hide that in the UI instead of reporting it.
+class RouteProgress {
+  const RouteProgress({
+    required this.total,
+    required this.completed,
+    this.currentSequence,
+    this.currentKind,
+  });
+
+  factory RouteProgress.fromStops(Iterable<RouteStop> stops) {
+    final sorted = [...stops]..sort((a, b) => a.sequence.compareTo(b.sequence));
+    var completed = 0;
+    RouteStop? current;
+    for (final stop in sorted) {
+      if (stop.isCompleted) {
+        completed += 1;
+        continue;
+      }
+      current ??= stop;
+    }
+    return RouteProgress(
+      total: sorted.length,
+      completed: completed,
+      currentSequence: current?.sequence,
+      currentKind: current?.kind,
+    );
+  }
+
+  final int total;
+
+  /// Stop rows marked completed. Every progress bar binds to this.
+  final int completed;
+
+  /// Route position of the first stop that is not done yet. A position, not a
+  /// count: on an in-order route it is one higher than [completed].
+  final int? currentSequence;
+
+  /// The kind of that stop, for the "Current: Pickup stop" heading.
+  final StopKind? currentKind;
+
+  int get remaining => total - completed < 0 ? 0 : total - completed;
+
+  bool get isComplete => total > 0 && completed >= total;
+
+  double get fraction =>
+      total <= 0 ? 0 : (completed / total).clamp(0.0, 1.0);
 }
 
 class NotificationItem {
@@ -1371,6 +1745,10 @@ class RiderDeliveryItem {
     this.batchCode,
     this.completedAt,
     this.scheduledDate,
+    this.stopContactName,
+    this.stopContactNumber,
+    this.stopAddress,
+    this.senderName,
     this.paymentOnDelivery = false,
     this.codAmount,
     this.deliveryFeeAmount,
@@ -1394,6 +1772,10 @@ class RiderDeliveryItem {
       isCompleted: json['isCompleted'] as bool? ?? false,
       completedAt: json['completedAt'] as String?,
       scheduledDate: json['scheduledDate'] as String?,
+      stopContactName: json['stopContactName'] as String?,
+      stopContactNumber: json['stopContactNumber'] as String?,
+      stopAddress: json['stopAddress'] as String?,
+      senderName: json['senderName'] as String?,
       earningsPhp: json['earningsPhp'] as int? ?? 0,
       paymentOnDelivery: json['paymentOnDelivery'] as bool? ?? false,
       codAmount: (json['codAmount'] as num?)?.toDouble(),
@@ -1418,12 +1800,134 @@ class RiderDeliveryItem {
   final bool isCompleted;
   final String? completedAt;
   final String? scheduledDate;
+
+  /// The stop's own contact and address, which is the sender at the pickup
+  /// address on a pickup stop and the recipient at the dropoff address on a
+  /// delivery stop. Older payloads omit these; [target] falls back to the
+  /// order-level fields so the row still renders.
+  final String? stopContactName;
+  final String? stopContactNumber;
+  final String? stopAddress;
+  final String? senderName;
   final int earningsPhp;
   final bool paymentOnDelivery;
   final double? codAmount;
   final double? deliveryFeeAmount;
   final double? totalCollectionAmount;
   final String? paymentStatus;
+
+  StopKind get kind => StopKind.parse(stopType);
+
+  StopTarget get target {
+    final fallbackName = kind.isPickup ? (senderName ?? '') : recipientName;
+    final fallbackAddress = kind.isPickup ? pickupAddress : dropoffAddress;
+    return StopTarget(
+      kind: kind,
+      name: _firstNonEmpty(stopContactName, fallbackName),
+      address: _firstNonEmpty(stopAddress, fallbackAddress),
+      contactNumber: stopContactNumber,
+      counterpartName: kind.isPickup ? recipientName : senderName,
+      counterpartAddress: kind.isPickup ? dropoffAddress : pickupAddress,
+    );
+  }
+
+  static String _firstNonEmpty(String? preferred, String fallback) {
+    final value = preferred?.trim();
+    return value == null || value.isEmpty ? fallback : value;
+  }
+
+  RiderStatusBucket get bucket => RiderStatusBucket.of(status);
+}
+
+/// The buckets a rider history row can be in. Every order status the history
+/// payload carries lands in exactly one of them, so a card that renders all
+/// four is a real partition of the list.
+///
+/// The history card used to show Total / Completed / Failed, which reads as a
+/// partition but left every in-progress and cancelled row in no bucket at all
+/// (66 total, 46 + 12 shown).
+enum RiderStatusBucket {
+  /// `delivered`.
+  completed,
+
+  /// `failed_attempt`, `returned_to_sender`.
+  failed,
+
+  /// `cancelled`.
+  cancelled,
+
+  /// Everything still moving: `order_placed` through `out_for_delivery`, plus
+  /// `rescheduled`.
+  inProgress;
+
+  static RiderStatusBucket of(String status) {
+    switch (status) {
+      case 'delivered':
+        return RiderStatusBucket.completed;
+      case 'failed_attempt':
+      case 'returned_to_sender':
+        return RiderStatusBucket.failed;
+      case 'cancelled':
+        return RiderStatusBucket.cancelled;
+    }
+    return RiderStatusBucket.inProgress;
+  }
+
+  /// A row the rider has no further action on. The history screen's "Current"
+  /// status filter is the complement of this.
+  bool get isArchived => this != RiderStatusBucket.inProgress;
+}
+
+/// How many history rows sit in each [RiderStatusBucket]. The counts partition
+/// the list, so [total] is their sum by construction.
+class RiderHistoryTally {
+  const RiderHistoryTally({
+    required this.completed,
+    required this.failed,
+    required this.cancelled,
+    required this.inProgress,
+  });
+
+  factory RiderHistoryTally.fromDeliveries(
+    Iterable<RiderDeliveryItem> deliveries,
+  ) {
+    var completed = 0;
+    var failed = 0;
+    var cancelled = 0;
+    var inProgress = 0;
+    for (final delivery in deliveries) {
+      switch (delivery.bucket) {
+        case RiderStatusBucket.completed:
+          completed += 1;
+        case RiderStatusBucket.failed:
+          failed += 1;
+        case RiderStatusBucket.cancelled:
+          cancelled += 1;
+        case RiderStatusBucket.inProgress:
+          inProgress += 1;
+      }
+    }
+    return RiderHistoryTally(
+      completed: completed,
+      failed: failed,
+      cancelled: cancelled,
+      inProgress: inProgress,
+    );
+  }
+
+  final int completed;
+  final int failed;
+  final int cancelled;
+  final int inProgress;
+
+  int get total => completed + failed + cancelled + inProgress;
+
+  int countOf(RiderStatusBucket bucket) => switch (bucket) {
+    RiderStatusBucket.completed => completed,
+    RiderStatusBucket.failed => failed,
+    RiderStatusBucket.cancelled => cancelled,
+    RiderStatusBucket.inProgress => inProgress,
+  };
 }
 
 class WeeklyVolumePoint {
@@ -1646,8 +2150,9 @@ class AiStatusSummary {
   final int trainingDataCount;
   final int daysCollected;
 
-  /// 'active' once the model is serving, 'training' while it is coming up
-  /// after a deploy, 'disabled' if an admin turned it off.
+  /// 'active' once the model is serving, 'training' while a run is genuinely
+  /// under way, 'disabled' if an admin turned it off, and 'unavailable' when
+  /// there is no model and nothing is building one.
   final String forecastStatus;
   final bool prophetEnabled;
   final String prophetPhase;

@@ -4,7 +4,13 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { AiService } from './ai.service';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { ImportTrainingDataDto } from './dto/import-training-data.dto';
+
+const orderIdParam = parseEntityId('That booking link is not valid.');
 
 @ApiTags('AI / Forecasting')
 @Controller()
@@ -23,8 +29,8 @@ export class AiController {
   @Get('ai/eta/:orderId')
   @Roles('member')
   @ApiOperation({ summary: 'Get estimated time of arrival for an order' })
-  @ApiParam({ name: 'orderId', example: 'ord-001-abc' })
-  getEta(@Param('orderId') orderId: string) {
+  @ApiParam({ name: 'orderId', example: EXAMPLE_ENTITY_ID })
+  getEta(@Param('orderId', orderIdParam) orderId: string) {
     return this.aiService.getEta(orderId);
   }
 

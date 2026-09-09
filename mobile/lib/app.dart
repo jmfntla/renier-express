@@ -20,6 +20,7 @@ import 'screens/admin/admin_profile_screen.dart';
 import 'screens/admin/admin_rider_detail_screen.dart';
 import 'screens/admin/admin_shell_screen.dart';
 import 'screens/auth/account_status_screen.dart';
+import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
@@ -88,9 +89,16 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
       redirect: (context, state) {
         final session = ref.read(sessionProvider);
         final isTermsRoute = state.uri.path == '/terms-of-service';
+        // Signed-out paths. /forgot-password is one of them because a locked
+        // out user has no session to reach it with (F65), and /privacy-policy
+        // because registration's consent label links it (F29) — it is in
+        // sharedAuthenticatedRoutes, which only covers the signed-in branch
+        // below, so without this line a signed-out reader bounces to /login.
         final authPath =
             state.uri.path == '/login' ||
             state.uri.path == '/register' ||
+            state.uri.path == '/forgot-password' ||
+            state.uri.path == '/privacy-policy' ||
             isTermsRoute;
 
         if (session == null) {
@@ -158,6 +166,14 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
             initialInviteCode:
                 state.uri.queryParameters['code'] ??
                 state.uri.queryParameters['token'],
+          ),
+        ),
+        GoRoute(
+          path: '/forgot-password',
+          builder: (context, state) => ForgotPasswordScreen(
+            // Carried in `extra` rather than the query string so the address
+            // never holds the user's email.
+            initialEmail: state.extra is String ? state.extra! as String : null,
           ),
         ),
         GoRoute(

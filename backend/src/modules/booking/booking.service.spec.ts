@@ -95,6 +95,14 @@ describe('BookingService', () => {
     };
   };
 
+  // The reschedule cases assert on the gap between the two dates, so they pin
+  // both to Philippine date keys instead of UTC instants.
+  const rescheduleDto = () => ({
+    ...bookingDto(),
+    preferredPickupDate: addDaysToDateKey(philippineDateKey(), 2),
+    preferredDeliveryDate: addDaysToDateKey(philippineDateKey(), 3),
+  });
+
   it('creates an order, stops, and history', async () => {
     const member = store
       .listProfiles()
@@ -245,30 +253,171 @@ describe('BookingService', () => {
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
 
-    const order = await service.createBooking(member, bookingDto());
-
-    const newDate = new Date();
-    newDate.setDate(newDate.getDate() + 10);
-    const newDateKey = newDate.toISOString().slice(0, 10);
+    const order = await service.createBooking(member, rescheduleDto());
+    const pickupDateKey = order.preferredPickupDate;
+    const newDateKey = addDaysToDateKey(philippineDateKey(), 10);
 
     const result = await service.rescheduleBooking(
       member,
       order.id,
-      newDate.toISOString(),
+      newDateKey,
     );
 
     expect(result.currentStatus).toBe('confirmed');
     expect(result.preferredDeliveryDate).toBe(newDateKey);
+    // Reschedule moves the delivery leg only; this pickup still fits.
+    expect(result.preferredPickupDate).toBe(pickupDateKey);
 
     const history = store.listOrderHistory(order.id).map((h) => h.toStatus);
     expect(history).toContain('rescheduled');
     expect(history.at(-1)).toBe('confirmed');
 
     const stops = store.listStops().filter((stop) => stop.orderId === order.id);
+    expect(stops.find((stop) => stop.type === 'pickup')!.scheduledDate).toBe(
+      pickupDateKey,
+    );
+    const deliveryStop = stops.find((stop) => stop.type === 'delivery')!;
+    expect(deliveryStop.scheduledDate).toBe(newDateKey);
+    expect(deliveryStop.batchId).toBeUndefined();
+  });
+
+  it('leaves an unmoved pickup stop attached to its batch', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, rescheduleDto());
+    const batch = store.createBatch({
+      batchDate: order.preferredPickupDate,
+      assignedHub: order.assignedHub,
+      clusterLabel: 0,
+      isManuallyCreated: false,
+      isConfirmed: true,
+      isRouteOptimized: true,
+      stopCount: 2,
+    });
+    const orderStops = store
+      .listStops()
+      .filter((stop) => stop.orderId === order.id);
+    for (const [index, stop] of orderStops.entries()) {
+      store.saveStop({ ...stop, batchId: batch.id, routeSequenceIndex: index });
+    }
+    store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'batched' });
+
+    const pickupStopId = orderStops.find((stop) => stop.type === 'pickup')!.id;
+    const pickupSequence = store.getStop(pickupStopId)!.routeSequenceIndex;
+
+    await service.rescheduleBooking(
+      member,
+      order.id,
+      addDaysToDateKey(philippineDateKey(), 10),
+    );
+
+    // The rider may already have this pickup on today's route, so it keeps its
+    // batch and its position in it.
+    const pickupAfter = store.getStop(pickupStopId)!;
+    expect(pickupAfter.batchId).toBe(batch.id);
+    expect(pickupAfter.routeSequenceIndex).toBe(pickupSequence);
+
+    const batchAfter = store.getBatch(batch.id)!;
+    expect(batchAfter.stopCount).toBe(1);
+    expect(batchAfter.isRouteOptimized).toBe(false);
+  });
+
+  it('keeps the original pickup date when the parcel was already collected', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, rescheduleDto());
+    const collectedOn = addDaysToDateKey(philippineDateKey(), -3);
+    const pickupStop = store
+      .listStops()
+      .find((stop) => stop.orderId === order.id && stop.type === 'pickup')!;
+
+    store.saveStop({
+      ...pickupStop,
+      scheduledDate: collectedOn,
+      isCompleted: true,
+      completedAt: new Date().toISOString(),
+    });
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      preferredPickupDate: collectedOn,
+      currentStatus: 'failed_attempt',
+      failedAttemptCount: 1,
+    });
+
+    const newDateKey = addDaysToDateKey(philippineDateKey(), 5);
+    const result = await service.rescheduleBooking(
+      member,
+      order.id,
+      newDateKey,
+    );
+
+    expect(result.preferredDeliveryDate).toBe(newDateKey);
+    expect(result.preferredPickupDate).toBe(collectedOn);
+    expect(result.failedAttemptCount).toBe(0);
+
+    const pickupAfter = store.getStop(pickupStop.id)!;
+    expect(pickupAfter.scheduledDate).toBe(collectedOn);
+    expect(pickupAfter.isCompleted).toBe(true);
+  });
+
+  it('pulls the pickup back when the new delivery date lands before it', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, rescheduleDto());
+    const newDateKey = addDaysToDateKey(philippineDateKey(), 1);
+
+    const result = await service.rescheduleBooking(
+      member,
+      order.id,
+      newDateKey,
+    );
+
+    // delivery >= pickup, so an earlier delivery drags the pickup with it.
+    expect(result.preferredDeliveryDate).toBe(newDateKey);
+    expect(result.preferredPickupDate).toBe(newDateKey);
+
+    const stops = store.listStops().filter((stop) => stop.orderId === order.id);
     for (const stop of stops) {
       expect(stop.scheduledDate).toBe(newDateKey);
-      expect(stop.batchId).toBeUndefined();
     }
+  });
+
+  it('pulls a stale past pickup date forward to today', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const order = await service.createBooking(member, rescheduleDto());
+    const stalePickup = addDaysToDateKey(philippineDateKey(), -2);
+    const pickupStop = store
+      .listStops()
+      .find((stop) => stop.orderId === order.id && stop.type === 'pickup')!;
+
+    store.saveStop({ ...pickupStop, scheduledDate: stalePickup });
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      preferredPickupDate: stalePickup,
+    });
+
+    const newDateKey = addDaysToDateKey(philippineDateKey(), 6);
+    const result = await service.rescheduleBooking(
+      member,
+      order.id,
+      newDateKey,
+    );
+
+    // A stop left on a past date is never picked up, because batch generation
+    // matches the date exactly.
+    const todayKey = philippineDateKey();
+    expect(result.preferredPickupDate).toBe(todayKey);
+    expect(result.preferredDeliveryDate).toBe(newDateKey);
+    expect(store.getStop(pickupStop.id)!.scheduledDate).toBe(todayKey);
   });
 
   it('rejects rescheduling a delivered booking', async () => {

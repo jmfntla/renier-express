@@ -348,8 +348,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
 
         return Column(
           children: [
-            CenteredTitleBar(
-              title: user?.fullName ?? 'Rider User',
+            // Every role's Home tab wears the same bar (F7): the wordmark on
+            // the left, the bell on the right. The rider's own name moved
+            // into the greeting line below, where the admin and member homes
+            // already carry it.
+            DashboardBrandBar(
               trailing: NotificationBellButton(
                 onPressed: _openNotifications,
                 hasUnread: ref.watch(unreadNotificationsProvider),
@@ -369,8 +372,14 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
+                            '${philippineGreeting()}, ${(user?.fullName ?? 'Rider').split(' ').first}',
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
                             'Today: ${formatPhilippineCalendarDate(now, 'EEEE, MMMM d, yyyy')}',
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(color: AppColors.textSecondary),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -438,10 +447,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                         ),
                                         child: LinearProgressIndicator(
                                           minHeight: 6,
-                                          value: activeBatch.totalStops == 0
-                                              ? 0
-                                              : activeBatch.completedStops /
-                                                    activeBatch.totalStops,
+                                          value: activeBatch.progress.fraction,
                                           backgroundColor: Colors.white38,
                                           valueColor:
                                               const AlwaysStoppedAnimation<
@@ -1032,8 +1038,7 @@ class _RiderBatchSnapshot {
     required this.batchId,
     required this.displayCode,
     required this.stops,
-    required this.completedStops,
-    required this.remainingStops,
+    required this.progress,
     required this.pickupStops,
     required this.deliveryStops,
     required this.hubLabel,
@@ -1041,20 +1046,10 @@ class _RiderBatchSnapshot {
     required this.dateLine,
   });
 
-  static const _pickupDoneStatuses = {
-    'arrived_at_hub',
-    'out_for_delivery',
-    'delivered',
-    'failed_attempt',
-    'returned_to_sender',
-    'cancelled',
-  };
-
   factory _RiderBatchSnapshot.fromStops(String batchId, List<RouteStop> stops) {
     final sortedStops = [...stops]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
     final first = sortedStops.first;
-    final completedStops = sortedStops.where((stop) => stop.isCompleted).length;
     final pickupStops = sortedStops
         .where((stop) => stop.type == 'PICKUP')
         .length;
@@ -1081,8 +1076,9 @@ class _RiderBatchSnapshot {
       batchId: batchId,
       displayCode: first.batchCode ?? batchId,
       stops: sortedStops,
-      completedStops: completedStops,
-      remainingStops: sortedStops.length - completedStops,
+      // Same helper the route screen's summary card counts with, so the two
+      // screens cannot report different progress for one batch.
+      progress: RouteProgress.fromStops(sortedStops),
       pickupStops: pickupStops,
       deliveryStops: deliveryStops,
       hubLabel: formatStatusLabel(first.hub ?? 'bulacan'),
@@ -1094,20 +1090,21 @@ class _RiderBatchSnapshot {
   final String batchId;
   final String displayCode;
   final List<RouteStop> stops;
-  final int completedStops;
-  final int remainingStops;
+  final RouteProgress progress;
   final int pickupStops;
   final int deliveryStops;
   final String hubLabel;
   final String metaLine;
   final String dateLine;
 
-  int get totalStops => stops.length;
+  int get completedStops => progress.completed;
+  int get remainingStops => progress.remaining;
+  int get totalStops => progress.total;
 
-  bool get isBatchCompleted => stops.every((stop) {
-    if (stop.type == 'PICKUP') {
-      return _pickupDoneStatuses.contains(stop.orderStatus);
-    }
-    return stop.isCompleted;
-  });
+  /// Read from the stop rows, like the count beside it. Treating a pickup stop
+  /// as done because its *order* had moved on made the assigned-batch card say
+  /// "Completed" over an active-batch card that said "0 of 4 completed"; a
+  /// pickup stop left open while the order advances is a backend defect to
+  /// surface, not one for this card to absorb.
+  bool get isBatchCompleted => progress.isComplete;
 }
