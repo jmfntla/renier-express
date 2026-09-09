@@ -706,6 +706,7 @@ class BatchSummary {
     required this.batchDate,
     required this.isConfirmed,
     required this.isRouteOptimized,
+    this.statusLabel,
     this.batchCode,
     this.assignedRiderId,
     this.assignedRiderName,
@@ -723,12 +724,8 @@ class BatchSummary {
       id: json['id'] as String,
       hub: json['assignedHub'] as String,
       stopCount: json['stopCount'] as int? ?? 0,
-      status:
-          json['statusLabel'] as String? ??
-          _batchStatusFromFlags(
-            isConfirmed: json['isConfirmed'] as bool? ?? false,
-            isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
-          ),
+      status: _batchStatusFrom(json),
+      statusLabel: _batchStatusLabelFrom(json),
       batchDate: json['batchDate'] as String,
       isConfirmed: json['isConfirmed'] as bool? ?? false,
       isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
@@ -749,7 +746,10 @@ class BatchSummary {
   final String id;
   final String hub;
   final int stopCount;
+  // The machine value ('draft' | 'assigned' | 'active' | 'completed') to switch
+  // on; statusLabel is the one string every screen shows the user.
   final String status;
+  final String? statusLabel;
   final String batchDate;
   final bool isConfirmed;
   final bool isRouteOptimized;
@@ -765,6 +765,7 @@ class BatchSummary {
   final double? centroidLng;
 
   String get displayCode => batchCode ?? id;
+  String get displayStatus => statusLabel ?? _batchStatusLabelFor(status);
 }
 
 class BatchGenerationResult {
@@ -908,6 +909,8 @@ class BatchDetail {
     required this.isRouteOptimized,
     required this.canEdit,
     required this.stops,
+    required this.status,
+    this.statusLabel,
     this.batchCode,
     this.assignedRiderId,
     this.assignedRiderName,
@@ -925,6 +928,8 @@ class BatchDetail {
       isConfirmed: json['isConfirmed'] as bool? ?? false,
       isRouteOptimized: json['isRouteOptimized'] as bool? ?? false,
       canEdit: json['canEdit'] as bool? ?? false,
+      status: _batchStatusFrom(json),
+      statusLabel: _batchStatusLabelFrom(json),
       batchCode: json['batchCode'] as String?,
       assignedRiderId: json['assignedRiderId'] as String?,
       assignedRiderName: json['assignedRiderName'] as String?,
@@ -949,6 +954,8 @@ class BatchDetail {
   final bool isRouteOptimized;
   final bool canEdit;
   final List<BatchStopDetail> stops;
+  final String status;
+  final String? statusLabel;
   final String? batchCode;
   final String? assignedRiderId;
   final String? assignedRiderName;
@@ -956,25 +963,40 @@ class BatchDetail {
   final double? totalDistanceKm;
   final double? estimatedDurationHours;
 
-  String get status => _batchStatusFromFlags(
-    isConfirmed: isConfirmed,
-    isRouteOptimized: isRouteOptimized,
-  );
-
   String get displayCode => batchCode ?? id;
+  String get displayStatus => statusLabel ?? _batchStatusLabelFor(status);
 }
 
-String _batchStatusFromFlags({
-  required bool isConfirmed,
-  required bool isRouteOptimized,
-}) {
-  if (isRouteOptimized) {
-    return 'Active';
+// The backend derives one status per batch and serves both halves of it. The
+// flag fallback below only covers payloads from a backend that predates that,
+// where the label used the list's own vocabulary and cannot be trusted.
+String _batchStatusFrom(Map<String, dynamic> json) {
+  final served = json['status'] as String?;
+  if (served != null && served.isNotEmpty) {
+    return served.toLowerCase();
   }
-  if (isConfirmed) {
-    return 'Assigned';
+  if (json['isRouteOptimized'] as bool? ?? false) {
+    return 'active';
   }
-  return 'Draft';
+  if (json['isConfirmed'] as bool? ?? false) {
+    return 'assigned';
+  }
+  return 'draft';
+}
+
+String? _batchStatusLabelFrom(Map<String, dynamic> json) {
+  if (json['status'] == null) {
+    return null;
+  }
+  return json['statusLabel'] as String?;
+}
+
+String _batchStatusLabelFor(String status) {
+  return switch (status.toLowerCase()) {
+    'draft' => 'Unassigned',
+    'active' => 'In Progress',
+    _ => formatStatusLabel(status),
+  };
 }
 
 class AdminMemberSummary {
@@ -1881,8 +1903,9 @@ class AiStatusSummary {
   final int trainingDataCount;
   final int daysCollected;
 
-  /// 'active' once the model is serving, 'training' while it is coming up
-  /// after a deploy, 'disabled' if an admin turned it off.
+  /// 'active' once the model is serving, 'training' while a run is genuinely
+  /// under way, 'disabled' if an admin turned it off, and 'unavailable' when
+  /// there is no model and nothing is building one.
   final String forecastStatus;
   final bool prophetEnabled;
   final String prophetPhase;

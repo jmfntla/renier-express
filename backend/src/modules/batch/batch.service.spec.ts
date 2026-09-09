@@ -5,7 +5,9 @@ jest.mock('child_process', () => ({
 import { Test } from '@nestjs/testing';
 import { ClockService } from '../../common/clock/clock.service';
 import { execFile } from 'child_process';
+import { runWithRequestContext } from '../../common/request-context';
 import { AppStore } from '../../store/app.store';
+import { OrderStatus } from '../../store/types';
 import { SettingsService } from '../settings/settings.service';
 import { NotificationService } from '../notification/notification.service';
 import {
@@ -1599,5 +1601,218 @@ describe('BatchService', () => {
     const reliefBatch = store.getBatch(store.getStop(lightStopA.id)!.batchId!)!;
     expect(store.getStop(lightStopB.id)!.batchId).toBe(reliefBatch.id);
     expect(reliefBatch.assignedRiderId).toBe(centralRider.id);
+  });
+  describe('test-run scoping', () => {
+    const seedOrderStopAndBatch = (options: {
+      referenceCode: string;
+      date: string;
+      testRunId?: string;
+      batched: boolean;
+    }) => {
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+
+      const order = store.createOrder({
+        referenceCode: options.referenceCode,
+        senderId: member.id,
+        recipientName: 'Scope Test',
+        recipientContact: '09170000200',
+        pickupAddress: 'Pickup',
+        pickupLatitude: 14.55,
+        pickupLongitude: 121.02,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: 14.56,
+        dropoffLongitude: 121.03,
+        preferredPickupDate: options.date,
+        preferredDeliveryDate: options.date,
+        itemDescription: 'Scoped item',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+        testRunId: options.testRunId,
+      });
+
+      const batch = options.batched
+        ? store.createBatch({
+            batchDate: options.date,
+            assignedHub: 'makati',
+            clusterLabel: 1,
+            isManuallyCreated: false,
+            isConfirmed: false,
+            isRouteOptimized: false,
+            stopCount: 1,
+            testRunId: options.testRunId,
+          })
+        : undefined;
+
+      const stop = store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: options.date,
+        address: order.dropoffAddress,
+        latitude: order.dropoffLatitude,
+        longitude: order.dropoffLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        batchId: batch?.id,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        testRunId: options.testRunId,
+      });
+
+      return { order, stop, batch };
+    };
+
+    it('hides simulation batches from an ordinary request and vice versa', async () => {
+      const real = seedOrderStopAndBatch({
+        referenceCode: 'RE-20260601-3001',
+        date: '2026-06-01',
+        batched: true,
+      });
+      const simulated = seedOrderStopAndBatch({
+        referenceCode: 'RE-20260601-3002',
+        date: '2026-06-01',
+        testRunId: 'sim-1',
+        batched: true,
+      });
+
+      const plain = await service.list('2026-06-01');
+      expect(plain.map((item) => item.id)).toEqual([real.batch!.id]);
+      expect(plain[0].orderCount).toBe(1);
+
+      const scoped = await runWithRequestContext({ testRunId: 'sim-1' }, () =>
+        service.list('2026-06-01'),
+      );
+      expect(scoped.map((item) => item.id)).toEqual([simulated.batch!.id]);
+      expect(scoped[0].orderCount).toBe(1);
+    });
+
+    it("keeps simulation stops out of an untagged batch's eligible stops", async () => {
+      const real = seedOrderStopAndBatch({
+        referenceCode: 'RE-20260602-3003',
+        date: '2026-06-02',
+        batched: true,
+      });
+      const loose = seedOrderStopAndBatch({
+        referenceCode: 'RE-20260602-3004',
+        date: '2026-06-02',
+        batched: false,
+      });
+      const looseSimulated = seedOrderStopAndBatch({
+        referenceCode: 'RE-20260602-3005',
+        date: '2026-06-02',
+        testRunId: 'sim-1',
+        batched: false,
+      });
+
+      const eligible = await service.eligibleStops(real.batch!.id);
+      expect(eligible.map((stop) => stop.id)).toEqual([loose.stop.id]);
+
+      const scoped = await runWithRequestContext({ testRunId: 'sim-1' }, () =>
+        service.eligibleStops(real.batch!.id),
+      );
+      expect(scoped.map((stop) => stop.id)).toEqual([looseSimulated.stop.id]);
+    });
+
+    it('counts only untagged stops in the preview summary', async () => {
+      seedOrderStopAndBatch({
+        referenceCode: 'RE-20260603-3006',
+        date: '2026-06-03',
+        batched: false,
+      });
+      seedOrderStopAndBatch({
+        referenceCode: 'RE-20260603-3007',
+        date: '2026-06-03',
+        testRunId: 'sim-1',
+        batched: false,
+      });
+
+      await expect(service.previewSummary('2026-06-03')).resolves.toMatchObject(
+        {
+          stopCount: 1,
+          orderCount: 1,
+        },
+      );
+    });
+  });
+
+  describe('batch status', () => {
+    const seedBatch = (currentStatus: OrderStatus, isConfirmed: boolean) => {
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+
+      const order = store.createOrder({
+        referenceCode: 'RE-20260604-4001',
+        senderId: member.id,
+        recipientName: 'Status Test',
+        recipientContact: '09170000201',
+        pickupAddress: 'Pickup',
+        pickupLatitude: 14.55,
+        pickupLongitude: 121.02,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: 14.56,
+        dropoffLongitude: 121.03,
+        preferredPickupDate: '2026-06-04',
+        preferredDeliveryDate: '2026-06-04',
+        itemDescription: 'Status item',
+        assignedHub: 'makati',
+        currentStatus,
+        failedAttemptCount: 0,
+      });
+
+      const batch = store.createBatch({
+        batchDate: '2026-06-04',
+        assignedHub: 'makati',
+        clusterLabel: 1,
+        isManuallyCreated: false,
+        isConfirmed,
+        isRouteOptimized: false,
+        stopCount: 1,
+      });
+
+      store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-06-04',
+        address: order.dropoffAddress,
+        latitude: order.dropoffLatitude,
+        longitude: order.dropoffLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        batchId: batch.id,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+      });
+
+      return batch;
+    };
+
+    it('gives the list and the detail the same status for one batch', async () => {
+      const batch = seedBatch('in_transit', true);
+
+      const [listItem] = await service.list('2026-06-04');
+      const detail = await service.get(batch.id);
+
+      expect(listItem.status).toBe('active');
+      expect(listItem.statusLabel).toBe('In Progress');
+      expect(detail.status).toBe(listItem.status);
+      expect(detail.statusLabel).toBe(listItem.statusLabel);
+    });
+
+    it('labels an unconfirmed batch Unassigned on both endpoints', async () => {
+      const batch = seedBatch('confirmed', false);
+
+      const [listItem] = await service.list('2026-06-04');
+      const detail = await service.get(batch.id);
+
+      expect(listItem.status).toBe('draft');
+      expect(listItem.statusLabel).toBe('Unassigned');
+      expect(detail.status).toBe('draft');
+      expect(detail.statusLabel).toBe('Unassigned');
+    });
   });
 });

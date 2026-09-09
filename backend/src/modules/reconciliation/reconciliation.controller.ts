@@ -13,7 +13,13 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Profile } from '../../store/types';
 import { RecordRemittanceDto } from './dto/record-remittance.dto';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { ReconciliationService } from './reconciliation.service';
+
+const riderIdParam = parseEntityId('That rider link is not valid.');
 
 @ApiTags('Admin — Cash reconciliation')
 @Controller('admin/cash')
@@ -38,17 +44,17 @@ export class ReconciliationController {
 
   @Get('riders/:riderId/remittances')
   @ApiOperation({ summary: 'Cash hand-in history for one rider' })
-  @ApiParam({ name: 'riderId', example: 'rider-profile-001' })
-  list(@Param('riderId') riderId: string) {
+  @ApiParam({ name: 'riderId', example: EXAMPLE_ENTITY_ID })
+  list(@Param('riderId', riderIdParam) riderId: string) {
     return this.reconciliation.listRemittances(riderId);
   }
 
   @Post('riders/:riderId/remittances')
   @ApiOperation({ summary: 'Record cash handed in by a rider' })
-  @ApiParam({ name: 'riderId', example: 'rider-profile-001' })
+  @ApiParam({ name: 'riderId', example: EXAMPLE_ENTITY_ID })
   record(
     @Req() request: { user: Profile },
-    @Param('riderId') riderId: string,
+    @Param('riderId', riderIdParam) riderId: string,
     @Body() dto: RecordRemittanceDto,
   ) {
     return this.reconciliation.recordRemittance(request.user, riderId, dto);

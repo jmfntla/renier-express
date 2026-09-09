@@ -17,7 +17,15 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { Profile } from '../../store/types';
 import { FcmService } from './fcm.service';
 import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { NotificationService } from './notification.service';
+
+const notificationIdParam = parseEntityId(
+  'That notification link is not valid.',
+);
 
 @ApiTags('Notifications')
 @Controller('notifications')
@@ -45,8 +53,11 @@ export class NotificationController {
 
   @Patch(':id/read')
   @ApiOperation({ summary: 'Mark a notification as read' })
-  @ApiParam({ name: 'id', example: 'notif-001-abc' })
-  markRead(@Req() request: { user: Profile }, @Param('id') id: string) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  markRead(
+    @Req() request: { user: Profile },
+    @Param('id', notificationIdParam) id: string,
+  ) {
     return this.notificationService.markRead(id, request.user.id);
   }
 
@@ -58,8 +69,11 @@ export class NotificationController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a single notification' })
-  @ApiParam({ name: 'id', example: 'notif-001-abc' })
-  remove(@Req() request: { user: Profile }, @Param('id') id: string) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  remove(
+    @Req() request: { user: Profile },
+    @Param('id', notificationIdParam) id: string,
+  ) {
     return this.notificationService.deleteNotification(request.user.id, id);
   }
 

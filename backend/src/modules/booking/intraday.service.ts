@@ -9,6 +9,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { haversineKm } from '../../common/utils/haversine';
+import { getCurrentTestRunId } from '../../common/request-context';
 import { ClockService } from '../../common/clock/clock.service';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
@@ -21,17 +22,29 @@ import { AppStore } from '../../store/app.store';
 import { Order, Profile, HubId } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { RouteService } from '../route/route.service';
+import { SettingsService } from '../settings/settings.service';
 import { CreateIntradayDto } from './dto/create-intraday.dto';
 import {
   addDaysToDateKey,
   philippineDateKey,
 } from '../../common/utils/philippine-time';
+import { isPastDailyCutoff } from '../../common/utils/booking-cutoff';
 import {
   isWithinRenierExpressCoverage,
   RENIER_EXPRESS_COVERAGE_MESSAGE,
 } from '../../common/utils/coverage-zone';
 
 const PROXIMITY_RADIUS_KM = 15;
+
+/**
+ * How recent a rider's GPS fix must be to prove they are near the pickup
+ * *now*. `rider_locations` keeps a last-known fix indefinitely, so without a
+ * bound a row from days ago would qualify a rider who is nowhere near. Riders
+ * broadcast every 30 seconds while on a route, so 15 minutes still tolerates a
+ * long signal gap. This is a trust window on the fix, not the
+ * `gps_retention_hours` data-retention setting.
+ */
+const LOCATION_FRESHNESS_MINUTES = 15;
 const FLAT_DELIVERY_FEE_PHP = 100;
 export const INSERTION_RESPONSE_TTL_MS = 10 * 60 * 1000;
 const EXPIRY_SWEEP_INTERVAL_MS = 60 * 1000;
@@ -114,6 +127,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     private readonly profiles: ProfileRepository,
     private readonly notificationService: NotificationService,
     private readonly routeService: RouteService,
+    private readonly settingsService: SettingsService,
   ) {}
 
   /**
@@ -150,7 +164,21 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
     }
 
-    const today = philippineDateKey(this.clock.now());
+    const now = this.clock.now();
+    const cutoffTime = this.settingsService.getCutoffTime();
+
+    // Same-day pickup lives under the same daily cutoff as a regular booking:
+    // once the cutoff passes, today's routes are closed and the regular path
+    // already pushes pickup to a later day. The simulation harness books
+    // against its own clock, so it skips the cutoff exactly as
+    // BookingService.validateBookingDates does.
+    if (!getCurrentTestRunId() && isPastDailyCutoff(cutoffTime, now)) {
+      throw new BadRequestException(
+        `Same-day pickup closes at the daily ${cutoffTime} cutoff. Please book a scheduled pickup instead.`,
+      );
+    }
+
+    const today = philippineDateKey(now);
     const deliveryDate = dto.preferredDeliveryDate?.slice(0, 10) ?? today;
     if (deliveryDate < today) {
       throw new BadRequestException(
@@ -158,6 +186,11 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       );
     }
     const riders = await this.riderProfiles.list();
+    const freshLocationCutoffMs =
+      now.getTime() - LOCATION_FRESHNESS_MINUTES * 60 * 1000;
+    // Counted so the refusal can say which condition failed: nobody on the
+    // road at all reads very differently to "out, but not near you".
+    let ridersOnRouteToday = 0;
     let eligibleRider:
       | {
           riderId: string;
@@ -171,9 +204,17 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       if (!rider.isAvailable) continue;
       const todayBatches = await this.batches.listForRider(rider.id, today);
       if (todayBatches.length === 0) continue;
+      ridersOnRouteToday += 1;
 
       const location = await this.riderLocations.getLatest(rider.id);
       if (!location) continue;
+
+      // A last-known fix never expires in storage, so only a recent one is
+      // evidence of where the rider is standing right now.
+      const recordedAtMs = Date.parse(location.recordedAt);
+      if (!Number.isFinite(recordedAtMs) || recordedAtMs < freshLocationCutoffMs) {
+        continue;
+      }
 
       const distanceKm = haversineKm(
         dto.pickupLatitude,
@@ -199,7 +240,9 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
 
     if (!eligibleRider) {
       throw new ConflictException(
-        'No nearby rider is available for same-day pickup right now. Please schedule for tomorrow or later.',
+        ridersOnRouteToday === 0
+          ? 'No rider is out on a route today, so a same-day pickup cannot be added. Please book a pickup for tomorrow.'
+          : 'Riders are out today, but none is close enough to your pickup address right now. Please try again in a few minutes or book a pickup for tomorrow.',
       );
     }
 

@@ -237,6 +237,46 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
     }
   }
 
+  String _date(String raw) {
+    return formatPhilippineRaw(raw, 'MMM d, yyyy');
+  }
+
+  /// The `YYYY-MM-DD` key both ends of the API compare dates on.
+  String _dateKey(String raw) => raw.length >= 10 ? raw.substring(0, 10) : raw;
+
+  /// Whether the parcel has already been collected. `failed_attempt` is
+  /// reschedulable and sits *after* pickup, so it belongs here: its pickup leg
+  /// is history and rescheduling must not move it.
+  bool _pickupHasHappened(BookingDetail detail) => const {
+    'picked_up',
+    'in_transit',
+    'arrived_at_hub',
+    'out_for_delivery',
+    'delivered',
+    'failed_attempt',
+    'returned_to_sender',
+  }.contains(detail.status);
+
+  /// Mirrors `BookingService.rescheduleBooking`: an outstanding pickup keeps
+  /// its own date unless that date no longer works — stranded in the past, or
+  /// after the new delivery date. Computed here only to tell the member what
+  /// is about to happen; the server remains the one that decides.
+  String _projectedPickupDate(BookingDetail detail, String newDeliveryDate) {
+    final pickup = _dateKey(detail.pickupDate);
+    if (_pickupHasHappened(detail)) {
+      return pickup;
+    }
+    final today = philippineDateKey(philippineToday());
+    var projected = pickup;
+    if (projected.compareTo(today) < 0) {
+      projected = today;
+    }
+    if (projected.compareTo(newDeliveryDate) > 0) {
+      projected = newDeliveryDate;
+    }
+    return projected;
+  }
+
   Future<void> _rescheduleBooking(BookingDetail detail) async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
@@ -264,18 +304,54 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
     final newDate =
         '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
 
+    // Rescheduling moves the delivery leg, and the pickup only when it no
+    // longer fits. The picker header cannot say that (it is one clipped line),
+    // so spell out both dates before anything is sent.
+    final currentPickup = _dateKey(detail.pickupDate);
+    final projectedPickup = _projectedPickupDate(detail, newDate);
+    final String pickupNote;
+    if (projectedPickup != currentPickup) {
+      pickupNote =
+          'The pickup on ${_date(currentPickup)} no longer fits, so it moves to ${_date(projectedPickup)}.';
+    } else if (_pickupHasHappened(detail)) {
+      pickupNote =
+          'The parcel is already picked up, so nothing changes for the pickup.';
+    } else {
+      pickupNote = 'Pickup stays on ${_date(currentPickup)}.';
+    }
+
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Reschedule delivery',
+      message: 'Delivery moves to ${_date(newDate)}. $pickupNote',
+      confirmLabel: 'Reschedule',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
     setState(() => _isRescheduling = true);
     try {
       await ref
           .read(backendRepositoryProvider)
           .rescheduleBooking(token, detail.id, newDate: newDate);
+      await _refresh();
       if (!mounted) {
         return;
       }
+      // Report what the server actually did, not what was asked for.
+      final updated = _latestDetail;
+      final deliveryLabel = _date(_dateKey(updated?.deliveryDate ?? newDate));
+      final pickupAfter = _dateKey(updated?.pickupDate ?? currentPickup);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Booking rescheduled to $newDate.')),
+        SnackBar(
+          content: Text(
+            pickupAfter == currentPickup
+                ? 'Delivery rescheduled to $deliveryLabel.'
+                : 'Delivery rescheduled to $deliveryLabel, pickup moved to ${_date(pickupAfter)}.',
+          ),
+        ),
       );
-      await _refresh();
     } catch (error) {
       if (!mounted) {
         return;
@@ -784,6 +860,7 @@ class _SummaryCard extends StatelessWidget {
   String _date(String raw) {
     return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
+
 
   String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }

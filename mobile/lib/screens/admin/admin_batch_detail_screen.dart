@@ -163,6 +163,11 @@ class _AdminBatchDetailScreenState
         isConfirmed: detail.isConfirmed,
         isRouteOptimized: isRouteOptimized ?? detail.isRouteOptimized,
         canEdit: detail.canEdit,
+        // The server owns the status now, so carry the last served value
+        // forward rather than guessing a new one from the flags — the next
+        // refresh brings the real one.
+        status: detail.status,
+        statusLabel: detail.statusLabel,
         stops: updatedStops,
         assignedRiderId: assignedRiderId ?? detail.assignedRiderId,
         assignedRiderName: assignedRiderName ?? detail.assignedRiderName,
@@ -1152,7 +1157,7 @@ class _BatchMetaCard extends StatelessWidget {
                 foregroundColor: AppColors.primary,
               ),
               InfoPill(
-                label: detail.status,
+                label: detail.displayStatus,
                 backgroundColor: detail.isRouteOptimized
                     ? AppColors.tealTint
                     : AppColors.surfaceAlt,

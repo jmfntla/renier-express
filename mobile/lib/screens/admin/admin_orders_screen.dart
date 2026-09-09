@@ -1207,12 +1207,6 @@ class _BatchManagementCard extends StatelessWidget {
       batch.status.toLowerCase() == 'draft' ||
       batch.assignedRiderId == null;
 
-  String get _statusLabel => switch (batch.status.toLowerCase()) {
-    'draft' => 'Unassigned',
-    'active' => 'In Progress',
-    _ => formatStatusLabel(batch.status),
-  };
-
   @override
   Widget build(BuildContext context) {
     final statusKey = batch.status.toLowerCase();
@@ -1293,7 +1287,7 @@ class _BatchManagementCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       InfoPill(
-                        label: _statusLabel,
+                        label: batch.displayStatus,
                         backgroundColor: statusPill.$1,
                         foregroundColor: statusPill.$2,
                       ),

@@ -4,8 +4,14 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Profile } from '../../store/types';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { CreatePickupProofDto } from './dto/create-pickup-proof.dto';
 import { PickupProofService } from './pickup-proof.service';
+
+const orderIdParam = parseEntityId('That booking link is not valid.');
 
 @ApiTags('Proof of Pickup')
 @Controller('orders')
@@ -16,9 +22,9 @@ export class PickupProofController {
   @Post(':id/pickup-proof')
   @Roles('rider')
   @ApiOperation({ summary: 'Submit proof of pickup for an order' })
-  @ApiParam({ name: 'id', example: 'ord-001-abc' })
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
   create(
-    @Param('id') id: string,
+    @Param('id', orderIdParam) id: string,
     @Req() request: { user: Profile },
     @Body() dto: CreatePickupProofDto,
   ) {

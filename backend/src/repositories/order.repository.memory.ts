@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { withRequestTestRunId } from '../common/request-context';
+import { scopeToCurrentTestRun } from '../common/test-run-scope';
 import { AppStore } from '../store/app.store';
 import { Order } from '../store/types';
 import {
@@ -29,8 +30,9 @@ export class InMemoryOrderRepository extends OrderRepository {
     senderId?: string;
   }): Promise<{ items: Order[]; total: number }> {
     const search = query.search?.trim().toLowerCase();
-    const matches = this.store
-      .listOrders()
+    // Same rule as the Postgres repository: the paged list must not count rows
+    // the caller's test-run scope cannot see.
+    const matches = scopeToCurrentTestRun(this.store.listOrders())
       .filter((order) => {
         if (query.senderId && order.senderId !== query.senderId) return false;
         if (!search) return true;

@@ -51,7 +51,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   TimeWindowPreference? _timeWindowPreference = TimeWindowPreference.morning;
   bool _isSubmitting = false;
   bool _isIntraday = false;
-  bool _isIntradayUnavailable = false;
+
+  /// The server's own reason for turning down the last same-day request, kept
+  /// so the member reads why instead of a generic "unavailable" line. Cleared
+  /// when they switch the toggle back on, because a rider moving into range or
+  /// a different pickup address changes the answer.
+  String? _intradayRefusalReason;
   bool _paymentOnDelivery = false;
   String? _pickupCoverageError;
   String? _dropoffCoverageError;
@@ -68,7 +73,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
 
   DateTime get _earliestPickupDate {
     final today = philippineToday();
-    if (_isTestMode && !_isIntradayUnavailable) {
+    if (_isTestMode && _intradayRefusalReason == null) {
       return today;
     }
     // The backend computes the cutoff-aware earliest bookable pickup date
@@ -619,6 +624,39 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     );
   }
 
+  /// Sends the same-day request, keeping the server's reason when it is turned
+  /// down. A refusal is a refusal because this request failed, not because its
+  /// wording matched a known sentence, so nothing here inspects the text.
+  Future<BookingSummary> _requestSameDayPickup(
+    String token,
+    CreateBookingInput input,
+  ) async {
+    try {
+      return await ref
+          .read(backendRepositoryProvider)
+          .createIntradayBooking(token, input);
+    } catch (error) {
+      if (mounted) {
+        _applyIntradayRefusal(describeError(ref, error));
+      }
+      rethrow;
+    }
+  }
+
+  /// Falls back to a scheduled booking and keeps the reason on the toggle. The
+  /// toggle stays usable: the member can try same-day again after changing the
+  /// pickup address or waiting for a rider to come into range.
+  void _applyIntradayRefusal(String reason) {
+    setState(() {
+      _isIntraday = false;
+      _intradayRefusalReason = reason;
+      _pickupDate = _earliestPickupDate;
+      if (_deliveryDate.isBefore(_pickupDate)) {
+        _deliveryDate = _pickupDate;
+      }
+    });
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -656,9 +694,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       );
 
       if (_isIntraday) {
-        final booking = await ref
-            .read(backendRepositoryProvider)
-            .createIntradayBooking(token, input);
+        final booking = await _requestSameDayPickup(token, input);
         if (!mounted) {
           return;
         }
@@ -704,18 +740,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         return;
       }
       final message = describeError(ref, error);
-      if (_isIntraday &&
-          message.contains('No nearby rider is available for same-day pickup')) {
-        final tomorrow = addPhilippineDays(philippineToday(), 1);
-        setState(() {
-          _isIntraday = false;
-          _isIntradayUnavailable = true;
-          _pickupDate = tomorrow;
-          if (_deliveryDate.isBefore(tomorrow)) {
-            _deliveryDate = tomorrow;
-          }
-        });
-      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -778,17 +802,20 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             ),
                             title: const Text('Request same-day pickup'),
                             subtitle: Text(
-                              _isIntradayUnavailable
-                                  ? 'Same-day pickup is currently unavailable for this booking.'
-                                  : _isIntraday
+                              _isIntraday
                                   ? 'Pickup is today. Choose the delivery date below while a nearby rider accepts within 10 minutes.'
-                                  : 'Standard bookings start tomorrow.',
+                                  : _intradayRefusalReason ??
+                                        'Standard bookings start tomorrow.',
                             ),
-                            onChanged: _isIntradayUnavailable ? null : (value) async {
+                            onChanged: (value) async {
                               final now = philippineToday();
                               setState(() {
                                 _isIntraday = value;
                                 if (value) {
+                                  // Trying again clears the last refusal: the
+                                  // rider situation and the address can both
+                                  // have changed since.
+                                  _intradayRefusalReason = null;
                                   _pickupDate = now;
                                 } else {
                                   _pickupDate = _earliestPickupDate;

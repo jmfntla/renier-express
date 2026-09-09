@@ -747,18 +747,60 @@ export class BookingService {
       throw new BadRequestException('Selected delivery date is at capacity');
     }
 
-    // Detach stops from any batch and move them to the new date so the whole
-    // booking re-enters batching cleanly (the model enforces delivery >= pickup).
     const orderStops = await this.stops.listForOrder(order.id);
+    const pickupStop = orderStops.find((stop) => stop.type === 'pickup');
+
+    // `failed_attempt` is reschedulable and means the parcel WAS collected, so
+    // every status from pickup onwards keeps the pickup leg where it is.
+    const postPickupStatuses: OrderStatus[] = [
+      'picked_up',
+      'in_transit',
+      'arrived_at_hub',
+      'out_for_delivery',
+      'delivered',
+      'failed_attempt',
+      'returned_to_sender',
+    ];
+    const pickupAlreadyHappened =
+      pickupStop?.isCompleted === true ||
+      postPickupStatuses.includes(order.currentStatus);
+
+    // Reschedule moves the delivery leg. An outstanding pickup keeps its date
+    // unless that date no longer works: a stop left on a past date is never
+    // picked up (batch generation matches scheduledDate exactly), and the model
+    // needs delivery >= pickup.
+    let newPickupDate = order.preferredPickupDate;
+    if (!pickupAlreadyHappened) {
+      if (newPickupDate < today) {
+        newPickupDate = today;
+      }
+      if (newPickupDate > newDate) {
+        newPickupDate = newDate;
+      }
+    }
+    const pickupMoved = newPickupDate !== order.preferredPickupDate;
+
+    // Only the stops that actually change date are re-dated and detached.
+    // Re-dating a pickup that has not moved would throw away its batch, its
+    // route position and any work the rider has already done on it.
     const affectedBatchIds = new Set<string>();
     for (const stop of orderStops) {
+      const stopDate =
+        stop.type === 'pickup'
+          ? pickupAlreadyHappened
+            ? stop.scheduledDate
+            : newPickupDate
+          : newDate;
+      if (stopDate === stop.scheduledDate) {
+        continue;
+      }
       if (stop.batchId) {
         affectedBatchIds.add(stop.batchId);
       }
       await this.stops.update(stop.id, {
         batchId: null,
         routeSequenceIndex: null,
-        scheduledDate: newDate,
+        scheduledDate: stopDate,
         isCompleted: false,
         completedAt: null,
       });
@@ -777,7 +819,7 @@ export class BookingService {
     }
 
     const updatedOrder = await this.orders.update(order.id, {
-      preferredPickupDate: newDate,
+      preferredPickupDate: newPickupDate,
       preferredDeliveryDate: newDate,
       failedAttemptCount: 0,
     });
@@ -785,7 +827,9 @@ export class BookingService {
       updatedOrder,
       'rescheduled',
       user.id,
-      `Rescheduled to ${newDate}`,
+      pickupMoved
+        ? `Rescheduled to ${newDate} (pickup moved to ${newPickupDate})`
+        : `Rescheduled to ${newDate} (pickup unchanged)`,
     );
     await this.transitionOrder(
       rescheduled,
@@ -797,7 +841,9 @@ export class BookingService {
     this.notificationService.notify(
       order.senderId,
       'Booking rescheduled',
-      `Your booking ${order.referenceCode} is now scheduled for ${newDate}.`,
+      pickupMoved
+        ? `Your booking ${order.referenceCode} is now scheduled for delivery on ${newDate}, with pickup moved to ${newPickupDate}.`
+        : `Your booking ${order.referenceCode} is now scheduled for delivery on ${newDate}. Pickup stays on ${newPickupDate}.`,
       { orderId: order.id },
       false,
       'booking',

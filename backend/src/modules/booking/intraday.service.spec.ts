@@ -17,12 +17,28 @@ import {
 import {
   addDaysToDateKey,
   philippineDateKey,
+  philippineMinutesOfDay,
 } from '../../common/utils/philippine-time';
+import { SettingsService } from '../settings/settings.service';
 import { IntradayService } from './intraday.service';
 
 describe('IntradayService', () => {
   let store: AppStore;
   let service: IntradayService;
+
+  /**
+   * The cutoff is a wall-clock rule, so a literal like "20:00" would make the
+   * suite pass or fail depending on the hour it runs. Anchor it to the current
+   * PH time instead: +1 minute is always still open, 0 is always past.
+   */
+  function setCutoffRelativeToNow(offsetMinutes: number) {
+    const minutes = philippineMinutesOfDay(new Date()) + offsetMinutes;
+    const value = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(
+      minutes % 60,
+    ).padStart(2, '0')}`;
+    store.setSystemConfig('daily_cutoff_time', value);
+    return value;
+  }
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -39,12 +55,14 @@ describe('IntradayService', () => {
         inMemoryStopRepositoryProvider,
         NotificationService,
         { provide: RouteService, useValue: { optimize: jest.fn() } },
+        SettingsService,
         IntradayService,
       ],
     }).compile();
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(IntradayService);
+    setCutoffRelativeToNow(1);
   });
 
   function createPendingInsertion(expiresAt: string) {
@@ -73,7 +91,13 @@ describe('IntradayService', () => {
     });
   }
 
-  function createEligibleRider() {
+  function createEligibleRider(
+    options: {
+      latitude?: number;
+      longitude?: number;
+      recordedAt?: string;
+    } = {},
+  ) {
     const rider = store.listRiderProfiles()[0];
     const riderUser = store
       .listProfiles()
@@ -90,11 +114,30 @@ describe('IntradayService', () => {
     });
     store.addRiderLocation({
       riderId: rider.id,
-      latitude: 14.55,
-      longitude: 121.045,
-      recordedAt: new Date().toISOString(),
+      latitude: options.latitude ?? 14.55,
+      longitude: options.longitude ?? 121.045,
+      recordedAt: options.recordedAt ?? new Date().toISOString(),
     });
     return { riderUser, batch };
+  }
+
+  function memberDto(overrides: Record<string, unknown> = {}) {
+    return {
+      recipientName: 'Ana',
+      recipientContact: '09170000009',
+      pickupAddress: 'Makati pickup',
+      pickupLatitude: 14.55,
+      pickupLongitude: 121.045,
+      dropoffAddress: 'Makati delivery',
+      dropoffLatitude: 14.56,
+      dropoffLongitude: 121.05,
+      itemDescription: 'Box',
+      ...overrides,
+    } as Parameters<IntradayService['createIntraday']>[1];
+  }
+
+  function member() {
+    return store.listProfiles().find((profile) => profile.role === 'member')!;
   }
 
   it('keeps a future delivery separate from an accepted same-day pickup', async () => {
@@ -191,6 +234,51 @@ describe('IntradayService', () => {
         itemDescription: 'Box',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('refuses a same-day request placed after the daily cutoff', async () => {
+    const cutoffTime = setCutoffRelativeToNow(0);
+    createEligibleRider();
+
+    await expect(service.createIntraday(member(), memberDto())).rejects.toThrow(
+      new RegExp(`daily ${cutoffTime} cutoff`),
+    );
+    await expect(
+      service.createIntraday(member(), memberDto()),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('says nobody is on the road when no rider has a route today', async () => {
+    // The memory store seeds one confirmed batch for today; with it gone no
+    // rider is out at all, which is a different refusal to "out, but not near".
+    for (const batch of store.listBatches()) {
+      store.deleteBatch(batch.id);
+    }
+
+    await expect(service.createIntraday(member(), memberDto())).rejects.toThrow(
+      /No rider is out on a route today/,
+    );
+  });
+
+  it('says riders are out but too far when none is within the radius', async () => {
+    // On a route today, fresh fix, but roughly 100 km north of the pickup.
+    createEligibleRider({ latitude: 15.45, longitude: 121.045 });
+
+    await expect(service.createIntraday(member(), memberDto())).rejects.toThrow(
+      /none is close enough to your pickup address/,
+    );
+  });
+
+  it('does not treat a stale location as a nearby rider', async () => {
+    // Same coordinates that qualify in the happy path, but the fix is old
+    // enough that it no longer proves where the rider is now.
+    createEligibleRider({
+      recordedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    });
+
+    await expect(service.createIntraday(member(), memberDto())).rejects.toThrow(
+      /none is close enough to your pickup address/,
+    );
   });
 
   it('auto-declines overdue insertions and queues them for the next day', async () => {

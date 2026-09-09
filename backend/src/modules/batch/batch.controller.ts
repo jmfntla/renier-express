@@ -8,7 +8,13 @@ import { BatchService } from './batch.service';
 import { GenerateBatchesDto } from './dto/generate-batches.dto';
 import { MergeBatchesDto } from './dto/merge-batches.dto';
 import { SplitBatchDto } from './dto/split-batch.dto';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { UpdateBatchDto } from './dto/update-batch.dto';
+
+const batchIdParam = parseEntityId('That batch link is not valid.');
 
 @ApiTags('Admin — Batches')
 @Controller('admin/batches')
@@ -42,25 +48,25 @@ export class BatchController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get batch details' })
-  @ApiParam({ name: 'id', example: 'batch-001-abc' })
-  detail(@Param('id') id: string) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  detail(@Param('id', batchIdParam) id: string) {
     return this.batchService.get(id);
   }
 
   @Get(':id/eligible-stops')
-  eligibleStops(@Param('id') id: string) {
+  eligibleStops(@Param('id', batchIdParam) id: string) {
     return this.batchService.eligibleStops(id);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update batch (assign rider, confirm)' })
-  @ApiParam({ name: 'id', example: 'batch-001-abc' })
-  update(@Param('id') id: string, @Body() dto: UpdateBatchDto) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  update(@Param('id', batchIdParam) id: string, @Body() dto: UpdateBatchDto) {
     return this.batchService.update(id, dto);
   }
 
   @Post(':id/split')
-  split(@Param('id') id: string, @Body() dto: SplitBatchDto) {
+  split(@Param('id', batchIdParam) id: string, @Body() dto: SplitBatchDto) {
     return this.batchService.split(id, dto);
   }
 
@@ -70,7 +76,7 @@ export class BatchController {
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
+  remove(@Param('id', batchIdParam) id: string) {
     return this.batchService.delete(id);
   }
 }

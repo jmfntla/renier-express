@@ -201,6 +201,54 @@ apply to both forms.
 
 These change what the client receives. Settle them before the Wave 3 screens that display it.
 
+> **Status (2026-09-09, this branch): all done.**
+> | | |
+> |---|---|
+> | **F16** | **Done.** One `isInCurrentTestRunScope` / `scopeToCurrentTestRun` helper in `backend/src/common/test-run-scope.ts`, applied to `previewSummary()`, `generate()`, `list()` and `eligibleStops()`, to `AnalyticsService.dashboard()` / `riderDetail()` / `exportOrdersCsv()`, and to `OrderRepository.listPage` in both persistence modes. The dashboard counters and the admin order list now hide exactly what batching hides. |
+> | **F67** | **Done.** `BatchService.deriveBatchStatus()` is the single derivation, and both the list and the detail serve `status` (`draft`/`assigned`/`active`/`completed`) plus `statusLabel` (`Unassigned`/`Assigned`/`In Progress`/`Completed`). `BatchDetail`'s flag-derived getter and `admin_orders_screen`'s relabelling switch are gone. |
+> | **F55** | **Done.** `parseEntityId()` (`common/pipes/`) validates every deep-linkable path id, with a message a member can act on; SQLSTATE `22P02` maps to a 400 in `PgService.query` as the net under it. `/bookings/not-a-uuid`, `/12345`, `/intraday` and `/%20` return 400; an unknown but well-formed uuid still returns 404. |
+> | **F18** | **Done.** `GET /bookings` and its siblings now carry descriptions naming the admin/member counterpart and an explicit `@ApiResponse(403)`. No behaviour change. |
+> | **F61** | **Done.** Reschedule moves the delivery leg; an outstanding pickup keeps its date unless it no longer fits (stranded before today, or after the new delivery date). A `failed_attempt` booking was already collected, so its pickup date survives. Only stops whose date actually changes are re-dated and detached, so a pickup that has not moved keeps its batch, route position and completion state. |
+> | **F56/F70** | **Done, as one rule.** See below. |
+> | **F69** | **Resolved before this pass, plus one residual.** The "357 / 200 deliveries to train" bar under a "Collecting data" chip was deleted in `2869aa3`, which post-dates the 1.0.2 APK the sweep ran against; models now train from the bundled dataset on boot. The residual was that `phaseOf` reported **any** missing artifact as `training`, so a deploy with `AI_BOOTSTRAP=off` or a failed training run still promised the admin a result. `AiService` now tracks runs actually in flight and reports `unavailable` otherwise, and the card explains its own dashes. |
+>
+> **The same-day rule, settled.** Three paths reached a same-day pickup and disagreed: the member's
+> explicit request refused it, reschedule reached it unguarded, and admin manual entry defaulted to
+> it. The rule is now: **same-day pickup exists only through the intra-day insertion path, and is
+> offered when the request is inside the daily cutoff, pickup and dropoff are in coverage, and a
+> rider is genuinely on the road near the pickup.** Concretely:
+>
+> 1. **The refusal was real, and now says which condition failed.** Neither the cutoff nor coverage
+>    was the cause — `createIntraday` requires a rider who is simultaneously available, holds a batch
+>    for today, has a `rider_locations` row at all, and is inside 15 km. It now counts riders on
+>    route and distinguishes "nobody is out today" from "riders are out, none near you".
+> 2. **The cutoff applies to same-day too.** `createIntraday` never checked it, so after 20:00 the
+>    regular path pushed pickup to a later day while the same-day path would still take today. It now
+>    uses the same `isPastDailyCutoff` / `SettingsService.getCutoffTime()` pair, with the same
+>    simulation escape hatch `validateBookingDates` has. This also makes the FAQ's 8 PM claim true
+>    (**F64**, Wave 4) rather than something to correct.
+> 3. **"Nearby" now means "now".** `riderLocations.getLatest()` has no recency bound, so a fix from
+>    days ago qualified a rider who was nowhere near. A 15-minute freshness window bounds it —
+>    a trust window on the fix, distinct from the `gps_retention_hours` retention setting.
+> 4. **The client stops discarding the reason.** `create_booking_screen` kept a
+>    `_isIntradayUnavailable` flag set by substring-matching one sentence, which greyed the toggle out
+>    for the rest of the screen's life under generic copy. It now keeps the server's own message as
+>    the toggle's subtitle and leaves the control usable, because a rider moving into range or a
+>    different pickup address changes the answer.
+> 5. **F70 reconciled.** `admin_create_order_screen` keeps today as the default (an admin entering a
+>    walk-in order normally is), but its picker no longer accepts backdated pickups — a stop on a past
+>    date is never batched — and the info card says what actually happens: the order joins the pending
+>    pool for its pickup date and does **not** dispatch a rider the way a member same-day request does.
+>
+> **Verification:** backend `npm run build` clean, `npx jest` 178/178, `app.e2e-spec` 58/58,
+> `flutter analyze` clean, `flutter test` 36/36. `test/directions-api.e2e-spec.ts` fails on this
+> machine for an unrelated reason — it calls the live Directions/OSRM endpoints and gets an HTML
+> error page back; that file is untouched by this wave.
+>
+> **Note for whoever picks up Wave 3:** F15's copy fix now has its dependency (F16) landed. F21's
+> "218 orders above No orders found" is still the label bug it always was, but the total it prints is
+> now test-run scoped, so the two numbers at least come from the same population.
+
 ## `backend/src/modules/batch/batch.service.ts`
 
 - **F16 [BLOCKER] — Test-run isolation is applied in exactly one place.** `previewSummary()`
