@@ -43,6 +43,152 @@ class AddressSelection {
   }
 }
 
+/// Geocode result types, best first. A street address is what a rider can
+/// actually drive to; a `plus_code`-only result is not.
+const _geocodeTypePreference = <String>[
+  'street_address',
+  'premise',
+  'route',
+  'point_of_interest',
+];
+
+/// A Plus Code (open location code), e.g. `H25F+F8R`. The code alphabet
+/// deliberately excludes look-alike characters, which is what makes this
+/// cheap to detect without matching ordinary street names.
+final _plusCodePattern = RegExp(
+  r'^[23456789CFGHJMPQRVWX]{4,}\+[23456789CFGHJMPQRVWX]{2,}(?![0-9A-Za-z+])',
+  caseSensitive: false,
+);
+
+/// `14.40810, 121.04150` - a raw pin, not an address someone can deliver to.
+final _coordinatePairPattern = RegExp(
+  r'^[-+]?\d{1,3}(\.\d+)?\s*,\s*[-+]?\d{1,3}(\.\d+)?$',
+);
+
+/// Locale drift between the two Google paths (QA F34). Autocomplete returns
+/// the English exonyms; the geocoder hands back the Tagalog ones for the same
+/// place, so a saved address reads `Kalakhang Maynila` where the searched one
+/// reads `Metro Manila`. This is deliberately a short, literal table of the
+/// names inside the coverage area - not a translator.
+const _placeNameAliases = <String, String>{
+  'kalakhang maynila': 'Metro Manila',
+  'maynila': 'Manila',
+  'lungsod ng maynila': 'Manila',
+  'lungsod quezon': 'Quezon City',
+  'lungsod ng quezon': 'Quezon City',
+  'timog katagalugan': 'Calabarzon',
+  'gitnang luzon': 'Central Luzon',
+  'lalawigan ng cavite': 'Cavite',
+  'lalawigan ng bulacan': 'Bulacan',
+  'pilipinas': 'Philippines',
+};
+
+/// True when [value] starts with a Plus Code, which Google can return as the
+/// street component of `formatted_address` even under a `result_type` filter.
+bool startsWithPlusCode(String value) {
+  return _plusCodePattern.hasMatch(value.trim());
+}
+
+/// True when [value] is a bare `lat, lng` pair rather than an address.
+bool looksLikeCoordinatePair(String value) {
+  return _coordinatePairPattern.hasMatch(value.trim());
+}
+
+/// Rewrites the components of [address] through [_placeNameAliases] so the
+/// geocode path names a city the same way the search path does.
+String normalizePlaceNames(String address) {
+  final parts = address
+      .split(',')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .map((part) => _placeNameAliases[part.toLowerCase()] ?? part)
+      .toList();
+  return parts.join(', ');
+}
+
+/// Drops a leading Plus Code and keeps what names the place - `H25F+F8R,
+/// Valero, Makati, Metro Manila` becomes `Valero, Makati, Metro Manila`.
+///
+/// Returns null when nothing usable is left (fewer than two components), so
+/// the caller can ask for a typed address instead of showing a locality alone.
+String? stripLeadingPlusCode(String address) {
+  final trimmed = address.trim();
+  final match = _plusCodePattern.firstMatch(trimmed);
+  if (match == null) {
+    return null;
+  }
+
+  final rest = trimmed
+      .substring(match.end)
+      .replaceFirst(RegExp(r'^[\s,]+'), '')
+      .trim();
+  final parts = rest
+      .split(',')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.length < 2) {
+    return null;
+  }
+  return parts.join(', ');
+}
+
+/// Picks the best `formatted_address` out of a geocode `results` array.
+///
+/// Walks the type preference first, skipping any candidate that leads with a
+/// Plus Code, then falls back to any named result, and only then to a Plus
+/// Code with its code component removed. Null means "nothing nameable here".
+String? selectGeocodedAddress(List<dynamic> results) {
+  final candidates = results.whereType<Map<String, dynamic>>().toList();
+
+  for (final type in _geocodeTypePreference) {
+    for (final candidate in candidates) {
+      if (!_hasType(candidate, type)) {
+        continue;
+      }
+      final address = _formattedAddress(candidate);
+      if (address == null || startsWithPlusCode(address)) {
+        continue;
+      }
+      return normalizePlaceNames(address);
+    }
+  }
+
+  for (final candidate in candidates) {
+    final address = _formattedAddress(candidate);
+    if (address == null || startsWithPlusCode(address)) {
+      continue;
+    }
+    return normalizePlaceNames(address);
+  }
+
+  for (final candidate in candidates) {
+    final address = _formattedAddress(candidate);
+    if (address == null) {
+      continue;
+    }
+    final withoutCode = stripLeadingPlusCode(address);
+    if (withoutCode != null) {
+      return normalizePlaceNames(withoutCode);
+    }
+  }
+
+  return null;
+}
+
+bool _hasType(Map<String, dynamic> candidate, String type) {
+  final types = candidate['types'] as List<dynamic>? ?? const [];
+  return types.whereType<String>().contains(type);
+}
+
+String? _formattedAddress(Map<String, dynamic> candidate) {
+  final address = (candidate['formatted_address'] as String?)?.trim();
+  if (address == null || address.isEmpty) {
+    return null;
+  }
+  return address;
+}
+
 class GooglePlacesService {
   GooglePlacesService({Dio? dio, String? apiKey})
     : _dio =
@@ -125,11 +271,15 @@ class GooglePlacesService {
       throw Exception('The selected address has no map location.');
     }
 
+    final address =
+        result['formatted_address'] as String? ??
+        result['name'] as String? ??
+        '';
+
     return AddressSelection(
-      address:
-          result['formatted_address'] as String? ??
-          result['name'] as String? ??
-          '',
+      // Normalised on this path too, so a searched address and a geocoded one
+      // never name the same city two ways.
+      address: normalizePlaceNames(address),
       latitude: latitude,
       longitude: longitude,
     );
@@ -147,6 +297,10 @@ class GooglePlacesService {
         'latlng': '${position.latitude},${position.longitude}',
         'key': key,
         'language': 'en',
+        // Same country bias the autocomplete path applies with
+        // `components: country:ph`; without it the geocoder localises to
+        // whatever it infers from the request.
+        'region': 'ph',
         'result_type': 'street_address|premise|route|point_of_interest',
       },
     );
@@ -163,8 +317,7 @@ class GooglePlacesService {
     if (results.isEmpty) {
       return null;
     }
-    return (results.first as Map<String, dynamic>)['formatted_address']
-        as String?;
+    return selectGeocodedAddress(results);
   }
 
   Future<Map<String, dynamic>> _get(

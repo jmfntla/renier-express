@@ -63,7 +63,33 @@ the ordinary sense:
 | Maps key | `mobile/.env` (gitignored, never committed) | Ships inside the APK as an asset. Not in git history — restrict it, no rotation needed unless a build has already left your hands |
 | Firebase Android API key | `mobile/android/app/google-services.json` (**committed**) | Public by design; Firebase security rules are the real control. Still worth restricting by package + SHA-1 |
 
-### 3. GitHub secrets
+### 3. Register the signing SHA with Firebase
+
+The Maps restriction above covers map tiles. Google Play services runs a
+*separate* check against the certificate the APK is actually signed with, and
+`mobile/android/app/google-services.json` currently carries no
+`certificate_hash` at all (its `oauth_client` array is empty). A release build
+therefore logs:
+
+```
+GoogleCertificatesRslt: not allowed
+```
+
+It is non-fatal today — maps still render, FCM still delivers — because nothing
+in the app yet uses a Play-services API that requires an allowlisted signer.
+It stops being non-fatal the moment one does. Fix it before wider distribution:
+
+1. Read both fingerprints from the release keystore (`keytool -list -v`, above).
+2. Firebase console → Project settings → Your apps → the Android app
+   (`com.renierexpress.renier_express`) → **Add fingerprint**. Add the release
+   SHA-1 *and* SHA-256, then your debug keystore's SHA-1 so `flutter run` keeps
+   working.
+3. Download the regenerated `google-services.json` and commit it over
+   `mobile/android/app/google-services.json`. It should now carry an
+   `oauth_client` entry with a `certificate_hash` — that is how you verify the
+   step took.
+
+### 4. GitHub secrets
 
 Settings → Secrets and variables → Actions. These five are what a GitHub
 Release needs — nothing else is required:
@@ -76,7 +102,7 @@ Release needs — nothing else is required:
 | `ANDROID_KEY_PASSWORD` | key password |
 | `MOBILE_ENV_FILE` | full contents of `mobile/.env` |
 
-### 4. Firebase App Distribution (optional)
+### 5. Firebase App Distribution (optional)
 
 Skip this section unless you want Firebase as well; the workflow detects the
 absence of `FIREBASE_APP_ID` and skips App Distribution, and the GitHub Release
@@ -232,9 +258,25 @@ defaults remain in place for a local database, because the test suite, the e2e
 flows, and the tutorials depend on them.
 
 The seed is idempotent and skips accounts that already exist, so setting those
-variables does **not** change a password that was already seeded. To rotate an
-account that is already live, update its `password_hash` directly, or delete the
-row and re-seed.
+variables does **not** change a password that was already seeded — which is how
+`admin123` outlived the guard on staging. Rotating a live account is its own
+command:
+
+```bash
+SEED_ADMIN_PASSWORD=... SEED_RIDER_PASSWORD=... SEED_MEMBER_PASSWORD=... \
+  DATABASE_URL=... PG_SSL=require npm run db:rotate-seed-passwords
+```
+
+It refuses the well-known defaults and anything under 12 characters, rotates all
+three accounts in one transaction or none of them, bumps `token_version` so JWTs
+already issued against the old password stop working, and never echoes a
+password (the output would otherwise land in the deploy log). Set the same
+values in the host's environment afterwards, so a later `SEED_ON_BOOT` run
+agrees with the database.
+
+Note that the login screen no longer pre-fills anything and the release build
+carries no demo-account shortcuts, so testers need their credentials sent to
+them separately.
 
 ## What testers do
 
@@ -258,4 +300,5 @@ Tester** app once, and every subsequent build arrives as a notification.
 | App crashes at startup with `StateError` | `API_BASE_URL` missing from the bundled `.env` | Check the `MOBILE_ENV_FILE` secret, or your local `mobile/.env` |
 | `keytool` says "Not a signed jar file" | Expected — the APK has no v1 signature | Use `apksigner verify --print-certs` instead |
 | Maps tiles blank | Maps key restricted to a SHA-1 the build does not use | Add the build's signing SHA-1 to the key restrictions |
+| `GoogleCertificatesRslt: not allowed` in logcat | The signing certificate is not registered with the Firebase project | Add the release SHA-1/SHA-256 as a fingerprint and re-commit `google-services.json` (prerequisite 3) |
 | First request times out, retries work | Railway cold start | `connectTimeout` is 10s in `api_client.dart`; raise it or keep the service warm |

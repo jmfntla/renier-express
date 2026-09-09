@@ -312,7 +312,7 @@ class _GoodToKnowPage extends StatelessWidget {
             title: 'Save your addresses',
             description:
                 'Store pickup and delivery spots in your Saved Addresses. '
-                'You can choose from your saved adresses or add a new address when making a booking',
+                'You can choose from your saved addresses or add a new address when making a booking',
           ),
           const SizedBox(height: 20),
           _InfoRow(

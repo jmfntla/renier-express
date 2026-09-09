@@ -12,7 +12,10 @@ import type { Response } from 'express';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { parseEntityId } from '../../common/pipes/parse-entity-id.pipe';
 import { AnalyticsService } from './analytics.service';
+
+const riderIdParam = parseEntityId('That rider link is not valid.');
 
 @ApiTags('Admin — Analytics')
 @Controller('admin/analytics')
@@ -37,7 +40,7 @@ export class AnalyticsController {
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })
   async riderDetail(
-    @Param('id') riderId: string,
+    @Param('id', riderIdParam) riderId: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {

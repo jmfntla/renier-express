@@ -217,8 +217,9 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
   Widget _buildRouteContent(BuildContext context, List<RouteStop> stops) {
     final sortedStops = [...stops]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
-    final completed = sortedStops.where((s) => s.isCompleted).length;
-    final total = sortedStops.length;
+    // One counting helper for this card and the home screen's batch card, so
+    // the two cannot disagree about the same batch.
+    final progress = RouteProgress.fromStops(sortedStops);
     final ongoingStops = sortedStops
         .where((stop) => !stop.isCompleted)
         .toList(growable: false);
@@ -264,12 +265,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _RouteSummaryCard(
-          totalStops: total,
-          completedStops: completed,
-          currentStopType: activeStop?.type,
-          currentStopSequence: activeStop?.sequence,
-        ),
+        _RouteSummaryCard(progress: progress),
         const SizedBox(height: 16),
         _RoutePreviewCard(stops: sortedStops),
         const SizedBox(height: 16),
@@ -403,24 +399,14 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
 }
 
 class _RouteSummaryCard extends StatelessWidget {
-  const _RouteSummaryCard({
-    required this.totalStops,
-    required this.completedStops,
-    this.currentStopType,
-    this.currentStopSequence,
-  });
+  const _RouteSummaryCard({required this.progress});
 
-  final int totalStops;
-  final int completedStops;
-  final String? currentStopType;
-  final int? currentStopSequence;
+  final RouteProgress progress;
 
   @override
   Widget build(BuildContext context) {
-    final progress = totalStops > 0
-        ? (completedStops / totalStops).clamp(0.0, 1.0)
-        : 0.0;
-    final allDone = completedStops >= totalStops && totalStops > 0;
+    final allDone = progress.isComplete;
+    final accent = allDone ? AppColors.teal : AppColors.primary;
 
     return SurfaceCard(
       tint: allDone ? AppColors.tealTint : AppColors.primaryTint,
@@ -431,7 +417,7 @@ class _RouteSummaryCard extends StatelessWidget {
             children: [
               Icon(
                 allDone ? Icons.check_circle_rounded : Icons.route_rounded,
-                color: allDone ? AppColors.teal : AppColors.primary,
+                color: accent,
                 size: 22,
               ),
               const SizedBox(width: 10),
@@ -439,19 +425,22 @@ class _RouteSummaryCard extends StatelessWidget {
                 child: Text(
                   allDone
                       ? 'All stops completed'
-                      : currentStopType == 'PICKUP'
-                      ? 'Current: Pickup stop'
-                      : 'Current: Delivery stop',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: allDone ? AppColors.teal : AppColors.primary,
-                  ),
+                      : 'Current: ${(progress.currentKind ?? StopKind.delivery).title} stop',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleMedium?.copyWith(color: accent),
                 ),
               ),
+              // The figure and the bar are both the completed count, which is
+              // what the home screen's batch card reports too. The current
+              // stop's position is a different number and gets its own line
+              // below; it used to be printed here under a "/ N Stops" label
+              // above a bar bound to the count.
               Text(
-                '${allDone ? totalStops : (currentStopSequence ?? 1)} / $totalStops Stops',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: allDone ? AppColors.teal : AppColors.primary,
-                ),
+                '${progress.completed} / ${progress.total} Done',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(color: accent),
               ),
             ],
           ),
@@ -460,13 +449,23 @@ class _RouteSummaryCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
               minHeight: 6,
-              value: progress,
-              backgroundColor: Colors.white,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                allDone ? AppColors.teal : AppColors.primary,
-              ),
+              value: progress.fraction,
+              // A white track on a tinted card reads as a filled bar, so an
+              // untouched route looked finished. A washed-out accent reads as
+              // the empty part of the same bar.
+              backgroundColor: accent.withValues(alpha: 0.2),
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
             ),
           ),
+          if (!allDone && progress.currentSequence != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'On stop ${progress.currentSequence} of ${progress.total} - ${progress.remaining} remaining',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
         ],
       ),
     );
@@ -535,9 +534,8 @@ class _RoutePreviewCard extends StatelessWidget {
                       sequence: stop.sequence,
                       latitude: stop.latitude,
                       longitude: stop.longitude,
-                      isPickup: stop.type == 'PICKUP',
-                      title:
-                          '${stop.sequence}. ${stop.type == 'PICKUP' ? 'Pickup' : 'Delivery'}',
+                      isPickup: stop.kind.isPickup,
+                      title: '${stop.sequence}. ${stop.kind.title}',
                       snippet: stop.referenceCode.isEmpty
                           ? stop.address
                           : stop.referenceCode,
@@ -565,7 +563,8 @@ class _RouteStopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPickup = stop.type == 'PICKUP';
+    final target = stop.target;
+    final isPickup = target.isPickup;
     final typeColor = isPickup ? AppColors.teal : AppColors.primary;
     final typeTint = isPickup ? AppColors.tealTint : AppColors.primaryTint;
 
@@ -575,10 +574,10 @@ class _RouteStopCard extends StatelessWidget {
         ? typeTint
         : Colors.white;
 
-    final fromName = isPickup
-        ? stop.contactName
-        : (stop.senderName ?? stop.contactName);
-    final toName = isPickup ? null : stop.contactName;
+    // The stop's own destination leads; the other end of the order follows as
+    // context. Rendering the order's endpoints made a pickup stop and a
+    // delivery stop on the same order read identically.
+    final nextAction = riderPrimaryAction(target.kind, stop.orderStatus);
 
     return TestKeys.semantics(
       TestKeys.riderStopItem(stop.stopId),
@@ -634,7 +633,7 @@ class _RouteStopCard extends StatelessWidget {
                               )
                             else
                               _TypeChip(
-                                label: isPickup ? 'PICKUP' : 'DELIVERY',
+                                label: target.kind.chipLabel,
                                 color: typeColor,
                                 tint: typeTint,
                               ),
@@ -642,20 +641,29 @@ class _RouteStopCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         _StopAddressRow(
-                          icon: Icons.radio_button_checked_rounded,
-                          iconColor: AppColors.teal,
-                          label: fromName,
-                          sublabel: isPickup ? stop.address : null,
+                          icon: isPickup
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.location_on_rounded,
+                          iconColor: typeColor,
+                          label: target.targetLine,
+                          sublabel: target.address,
                         ),
-                        const SizedBox(height: 6),
-                        _StopAddressRow(
-                          icon: Icons.location_on_rounded,
-                          iconColor: AppColors.primary,
-                          label: toName ?? '—',
-                          sublabel: isPickup ? null : stop.address,
-                          dimmed: toName == null,
-                        ),
-                        if (stop.paymentOnDelivery &&
+                        if (target.counterpartLine != null) ...[
+                          const SizedBox(height: 6),
+                          _StopAddressRow(
+                            icon: isPickup
+                                ? Icons.location_on_outlined
+                                : Icons.radio_button_checked_rounded,
+                            iconColor: AppColors.textTertiary,
+                            label: target.counterpartLine!,
+                            dimmed: true,
+                          ),
+                        ],
+                        // Cash is collected on the delivery leg only. This used
+                        // to render on the pickup stop of the same order too,
+                        // which invites collecting twice.
+                        if (target.kind.collectsCash &&
+                            stop.paymentOnDelivery &&
                             (stop.totalCollectionAmount ?? 0) > 0) ...[
                           const SizedBox(height: 8),
                           Container(
@@ -688,9 +696,12 @@ class _RouteStopCard extends StatelessWidget {
                                 foregroundColor: Colors.white,
                               ),
                               child: Text(
-                                stop.orderStatus == 'out_for_delivery'
-                                    ? 'Capture POD & Complete'
-                                    : 'Open Stop',
+                                // Derived from the stop's own kind, so a
+                                // PICKUP stop can no longer offer "Capture POD
+                                // & Complete" because the *order* has moved on.
+                                nextAction == null
+                                    ? 'Open Stop'
+                                    : riderActionLabel(nextAction),
                               ),
                             ),
                           ),

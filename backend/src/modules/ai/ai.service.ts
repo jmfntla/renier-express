@@ -39,6 +39,10 @@ export class AiService {
   private forecastRefreshInFlight?: Promise<void>;
   // Guards the data-volume auto-retrain path against concurrent triggers.
   private autoRetrainInFlight = false;
+  // Models with a training run actually under way. Without this a missing
+  // artifact read as "training" forever, so the admin screen announced work
+  // that nothing was doing on a deployment where nothing ever would be.
+  private readonly trainingInFlight = new Set<'prophet' | 'xgboost'>();
 
   constructor(
     private readonly clock: ClockService,
@@ -92,6 +96,27 @@ export class AiService {
 
   private isProphetEnabled(): boolean {
     return this.isModelActive('prophet');
+  }
+
+  /**
+   * What the admin screen should say about one model. "Training" is reserved
+   * for a run that is genuinely in flight: a model that is simply absent —
+   * bootstrap turned off, Python unavailable, a training run that failed —
+   * reports `unavailable`, because telling an admin to wait for work nobody
+   * is doing is how a broken deployment looks healthy.
+   */
+  private phaseFor(
+    model: 'prophet' | 'xgboost',
+    allowed: boolean,
+    available: boolean,
+  ): 'disabled' | 'active' | 'training' | 'unavailable' {
+    if (!allowed) {
+      return 'disabled';
+    }
+    if (available) {
+      return 'active';
+    }
+    return this.trainingInFlight.has(model) ? 'training' : 'unavailable';
   }
 
   private getStoredForecast(): StoredForecast | undefined {
@@ -396,16 +421,14 @@ export class AiService {
 
     // There is no data-collection phase any more: the bundled dataset is
     // seeded and trained on first boot, so a model is either serving, turned
-    // off by an admin, or still coming up.
-    const phaseOf = (available: boolean, allowed: boolean) =>
-      !allowed ? 'disabled' : available ? 'active' : 'training';
+    // off by an admin, still coming up, or absent with nothing building it.
 
     return {
       prophet: {
         enabled: prophetAllowed && prophetModelAvailable,
         allowed: prophetAllowed,
         model_available: prophetModelAvailable,
-        phase: phaseOf(prophetModelAvailable, prophetAllowed),
+        phase: this.phaseFor('prophet', prophetAllowed, prophetModelAvailable),
         days_collected: daysCollected,
         last_retrain: lastRetrain,
         mape: prophetMape,
@@ -415,7 +438,7 @@ export class AiService {
         enabled: xgboostAllowed && xgboostModelAvailable,
         allowed: xgboostAllowed,
         model_available: xgboostModelAvailable,
-        phase: phaseOf(xgboostModelAvailable, xgboostAllowed),
+        phase: this.phaseFor('xgboost', xgboostAllowed, xgboostModelAvailable),
         deliveries_collected: trainingDataCount,
         last_retrain: lastRetrain,
         mae: xgboostMae,
@@ -425,7 +448,11 @@ export class AiService {
       daysCollected,
       prophetEnabled: prophetAllowed && prophetModelAvailable,
       xgboostEnabled: xgboostAllowed && xgboostModelAvailable,
-      forecastStatus: phaseOf(prophetModelAvailable, prophetAllowed),
+      forecastStatus: this.phaseFor(
+        'prophet',
+        prophetAllowed,
+        prophetModelAvailable,
+      ),
     };
   }
 
@@ -517,11 +544,17 @@ export class AiService {
   async retrain(target: 'all' | 'prophet' | 'xgboost') {
     const trainingRows = await this.trainingData.list();
     const inputPath = join(tmpdir(), `renier-training-${Date.now()}.json`);
-    writeFileSync(inputPath, JSON.stringify(trainingRows));
+    const targets: Array<'prophet' | 'xgboost'> =
+      target === 'all' ? ['prophet', 'xgboost'] : [target];
+    for (const model of targets) {
+      this.trainingInFlight.add(model);
+    }
 
     const result: Record<string, unknown> = {};
 
     try {
+      writeFileSync(inputPath, JSON.stringify(trainingRows));
+
       if (target === 'all' || target === 'prophet') {
         try {
           const raw = this.runPython('forecast.py', [
@@ -601,6 +634,9 @@ export class AiService {
         }
       }
     } finally {
+      for (const model of targets) {
+        this.trainingInFlight.delete(model);
+      }
       try {
         unlinkSync(inputPath);
       } catch {

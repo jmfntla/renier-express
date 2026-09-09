@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
@@ -423,6 +424,69 @@ describe('Renier Express E2E', () => {
         .patch(`/bookings/${createdBookingId}/cancel`)
         .set('Authorization', `Bearer ${memberToken}`)
         .expect(400);
+    });
+
+    // `/member|/admin|/rider/bookings/:id` are deep-linkable, so a stale
+    // notification id arrives here as ordinary traffic. Unvalidated it went
+    // straight to a uuid column, where Postgres raised 22P02 and the caller
+    // got a 5xx for their own bad link. `intraday` is the odd one: POST
+    // /bookings/intraday exists, so a GET falls through to :id.
+    describe('malformed booking ids', () => {
+      const malformed = ['not-a-uuid', '12345', 'intraday', '%20'];
+
+      it.each(malformed)('GET /bookings/%s is a 400, not a 500', async (id) => {
+        await request(app.getHttpServer())
+          .get(`/bookings/${id}`)
+          .set('Authorization', `Bearer ${memberToken}`)
+          .expect(400);
+      });
+
+      it.each(malformed)(
+        'GET /bookings/%s/tracking is a 400, not a 500',
+        async (id) => {
+          await request(app.getHttpServer())
+            .get(`/bookings/${id}/tracking`)
+            .set('Authorization', `Bearer ${memberToken}`)
+            .expect(400);
+        },
+      );
+
+      it.each(malformed)(
+        'PATCH /bookings/%s/cancel is a 400, not a 500',
+        async (id) => {
+          await request(app.getHttpServer())
+            .patch(`/bookings/${id}/cancel`)
+            .set('Authorization', `Bearer ${memberToken}`)
+            .expect(400);
+        },
+      );
+
+      it.each(malformed)(
+        'PATCH /bookings/%s/reschedule is a 400, not a 500',
+        async (id) => {
+          await request(app.getHttpServer())
+            .patch(`/bookings/${id}/reschedule`)
+            .set('Authorization', `Bearer ${memberToken}`)
+            .send({ newDate: deliveryDate })
+            .expect(400);
+        },
+      );
+
+      it('explains the problem instead of quoting the validator', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/bookings/not-a-uuid')
+          .set('Authorization', `Bearer ${memberToken}`)
+          .expect(400);
+
+        expect(res.body.message).toBe('That booking link is not valid.');
+      });
+
+      it('still returns 404 for a well-formed id that does not exist', async () => {
+        await request(app.getHttpServer())
+          .get(`/bookings/${randomUUID()}`)
+          .set('Authorization', `Bearer ${memberToken}`)
+          .expect(404);
+      });
     });
   });
 

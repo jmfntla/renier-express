@@ -39,6 +39,15 @@ class _NotificationPreferencesScreenState
     return prefs;
   }
 
+  /// Re-runs the initial load. The failure this recovers from is usually a
+  /// timeout against a cold backend, so the screen has to offer another
+  /// attempt rather than making the user back out and come in again.
+  void _retryLoad() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
   Future<void> _update(
     String category,
     NotificationChannelPrefs next,
@@ -121,12 +130,27 @@ class _NotificationPreferencesScreenState
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError && prefs == null) {
+                  // EmptyStateCard has no action slot, so the retry is
+                  // composed beside it instead of widening the shared widget.
                   return Padding(
                     padding: const EdgeInsets.all(16),
-                    child: EmptyStateCard(
-                      icon: Icons.error_outline_rounded,
-                      title: 'Unable to load preferences',
-                      message: describeError(ref, snapshot.error),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        EmptyStateCard(
+                          icon: Icons.error_outline_rounded,
+                          title: 'Unable to load preferences',
+                          message: describeError(ref, snapshot.error),
+                        ),
+                        const SizedBox(height: 16),
+                        Center(
+                          child: OutlinedButton(
+                            onPressed: _retryLoad,
+                            child: const Text('Retry'),
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 }

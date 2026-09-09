@@ -147,7 +147,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Good afternoon, $firstName',
+                            '${philippineGreeting()}, $firstName',
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           const SizedBox(height: 10),

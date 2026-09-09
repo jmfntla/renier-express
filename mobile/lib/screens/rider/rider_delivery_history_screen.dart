@@ -60,13 +60,16 @@ class _RiderDeliveryHistoryScreenState
           return false;
         }
       }
-      if (_statusFilter == 'active' && _isArchived(d.status)) {
+      // Same buckets the header card counts with, so a filter can never
+      // select rows the card then leaves out of every tile.
+      if (_statusFilter == 'active' && d.bucket.isArchived) {
         return false;
       }
-      if (_statusFilter == 'completed' && d.status != 'delivered') {
+      if (_statusFilter == 'completed' &&
+          d.bucket != RiderStatusBucket.completed) {
         return false;
       }
-      if (_statusFilter == 'failed' && !_isFailed(d.status)) {
+      if (_statusFilter == 'failed' && d.bucket != RiderStatusBucket.failed) {
         return false;
       }
       if (_assignmentFilter != 'all' && d.stopType != _assignmentFilter) {
@@ -226,14 +229,6 @@ class _RiderDeliveryHistoryScreenState
     };
   }
 
-  bool _isArchived(String status) {
-    return status == 'delivered' || _isFailed(status) || status == 'cancelled';
-  }
-
-  bool _isFailed(String status) {
-    return status == 'failed_attempt' || status == 'returned_to_sender';
-  }
-
   Map<String, List<RiderDeliveryItem>> _groupByBatch(
     List<RiderDeliveryItem> deliveries,
   ) {
@@ -282,21 +277,14 @@ class _RiderDeliveryHistoryScreenState
                     : Builder(
                         builder: (_) {
                           final filtered = _applyFilters(history.deliveries);
-                          final completedCount = filtered
-                              .where((delivery) => delivery.status == 'delivered')
-                              .length;
-                          final failedCount = filtered
-                              .where((delivery) => _isFailed(delivery.status))
-                              .length;
+                          final tally = RiderHistoryTally.fromDeliveries(
+                            filtered,
+                          );
                           final grouped = _groupByBatch(filtered);
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _HistoryStats(
-                                total: filtered.length,
-                                completed: completedCount,
-                                failed: failedCount,
-                              ),
+                              _HistoryStats(tally: tally),
                               const SizedBox(height: 16),
                               // One Wrap rather than hand-packed Rows: the
                               // labels change with the selection, so a fixed
@@ -432,35 +420,76 @@ class _RiderDeliveryHistoryScreenState
   }
 }
 
+/// The row breakdown of the filtered list. Every row lands in exactly one
+/// tile, so the four tiles add up to the total printed above them.
+///
+/// It used to read "Total / Completed / Failed", which is laid out as a
+/// partition but is not one: every cancelled row and every row still moving
+/// (66 total against 46 + 12 shown) belonged to no tile at all (F45). The
+/// counts come from [RiderHistoryTally], where the total is their sum by
+/// construction rather than a second pass over the list.
 class _HistoryStats extends StatelessWidget {
-  const _HistoryStats({
-    required this.total,
-    required this.completed,
-    required this.failed,
-  });
+  const _HistoryStats({required this.tally});
 
-  final int total;
-  final int completed;
-  final int failed;
+  final RiderHistoryTally tally;
 
   @override
   Widget build(BuildContext context) {
+    final divider = Container(width: 1, height: 42, color: AppColors.border);
     return SurfaceCard(
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _StatNumber(label: 'Total', value: total.toString()),
-          Container(width: 1, height: 42, color: AppColors.border),
-          _StatNumber(
-            label: 'Completed',
-            value: completed.toString(),
-            color: AppColors.teal,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${tally.total}',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                tally.total == 1 ? 'assigned order' : 'assigned orders',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+              ),
+            ],
           ),
-          Container(width: 1, height: 42, color: AppColors.border),
-          _StatNumber(
-            label: 'Failed',
-            value: failed.toString(),
-            color: AppColors.primary,
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _StatNumber(
+                label: 'Completed',
+                value: tally.completed.toString(),
+                color: AppColors.teal,
+              ),
+              divider,
+              _StatNumber(
+                label: 'Failed',
+                value: tally.failed.toString(),
+                color: AppColors.primary,
+              ),
+              divider,
+              _StatNumber(
+                label: 'Cancelled',
+                value: tally.cancelled.toString(),
+                color: AppColors.textSecondary,
+              ),
+              divider,
+              // The rows the "Current" status filter selects. Spelled out
+              // here because a tile labelled "Current" beside "Completed"
+              // reads as a date range rather than a state.
+              _StatNumber(
+                label: 'In Progress',
+                value: tally.inProgress.toString(),
+                color: AppColors.amber,
+              ),
+            ],
           ),
         ],
       ),
@@ -492,7 +521,13 @@ class _StatNumber extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
     );
@@ -557,7 +592,7 @@ class _RiderDeliveryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = _accentColor(delivery);
+    final palette = _statusPalette(delivery.bucket);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -591,33 +626,45 @@ class _RiderDeliveryCard extends StatelessWidget {
                                 ?.copyWith(color: AppColors.textTertiary),
                           ),
                           const SizedBox(height: 5),
+                          // The leg is spelled out and pilled on the right;
+                          // it no longer carries a colour of its own, so red
+                          // and amber mean one thing on this card.
                           Text(
-                            delivery.stopType == 'pickup'
-                                ? 'Assigned as Pickup'
-                                : 'Assigned as Delivery',
+                            'Assigned as ${delivery.kind.title}',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
-                                  color: accent,
+                                  color: AppColors.textSecondary,
                                   fontWeight: FontWeight.w700,
                                 ),
                           ),
                           const SizedBox(height: 4),
+                          // This stop's own destination rather than both of
+                          // the order's endpoints: one ellipsised line only
+                          // ever had room for the origin (F47).
                           Text(
-                            _routeLabel(delivery),
-                            maxLines: 1,
+                            delivery.target.addressLine,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 4),
+                          // The person the rider met at *this* stop. Showing
+                          // the order's recipient put the recipient's name on
+                          // a row labelled "Assigned as Pickup".
                           Text(
-                            delivery.recipientName,
+                            delivery.target.name,
                             style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            delivery.target.role,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textTertiary),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             _metaLabel(delivery),
                             style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: accent),
+                                ?.copyWith(color: palette.foreground),
                           ),
                         ],
                       ),
@@ -626,16 +673,20 @@ class _RiderDeliveryCard extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
+                        Text(
+                          'Order',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textTertiary),
+                        ),
+                        const SizedBox(height: 2),
                         InfoPill(
                           label: formatStatusLabel(delivery.status),
-                          backgroundColor: _statusBackground(delivery),
-                          foregroundColor: accent,
+                          backgroundColor: palette.background,
+                          foregroundColor: palette.foreground,
                         ),
                         const SizedBox(height: 8),
                         InfoPill(
-                          label: delivery.stopType == 'pickup'
-                              ? 'Pickup'
-                              : 'Delivery',
+                          label: delivery.kind.title,
                           backgroundColor: AppColors.surfaceAlt,
                           foregroundColor: AppColors.textSecondary,
                         ),
@@ -649,18 +700,6 @@ class _RiderDeliveryCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _routeLabel(RiderDeliveryItem delivery) {
-    final pickup = delivery.pickupAddress.split(',').first.trim();
-    final dropoff = delivery.dropoffAddress.split(',').first.trim();
-    if (pickup.isEmpty) {
-      return dropoff;
-    }
-    if (dropoff.isEmpty) {
-      return pickup;
-    }
-    return '$pickup -> $dropoff';
   }
 
   String _metaLabel(RiderDeliveryItem delivery) {
@@ -686,31 +725,38 @@ class _RiderDeliveryCard extends StatelessWidget {
     return formatStatusLabel(status);
   }
 
-  Color _accentColor(RiderDeliveryItem delivery) {
-    if (_isFailed(delivery.status)) {
-      return AppColors.primary;
-    }
-    if (delivery.status == 'delivered') {
-      return AppColors.teal;
-    }
-    return delivery.stopType == 'pickup' ? AppColors.amber : AppColors.primary;
-  }
+}
 
-  Color _statusBackground(RiderDeliveryItem delivery) {
-    if (_isFailed(delivery.status)) {
-      return AppColors.primaryTint;
-    }
-    if (delivery.status == 'delivered') {
-      return AppColors.tealTint;
-    }
-    return delivery.stopType == 'pickup'
-        ? AppColors.amberTint
-        : AppColors.primaryTint;
-  }
-
-  bool _isFailed(String status) {
-    return status == 'failed_attempt' || status == 'returned_to_sender';
-  }
+/// The one status-to-colour mapping on this screen.
+///
+/// The pill's foreground and its background used to be decided by two
+/// separate helpers that both fell through to the *stop kind*, so one status
+/// took two colours in one list: "Out For Delivery" was amber on a pickup row
+/// and red on the delivery row under it (F46). Colour now answers "how did
+/// this order end up?" only, keyed on the same buckets the header counts.
+///
+/// Vocabulary matches the order pills elsewhere in the app
+/// (`admin_orders_screen`, `delivery_execution_screen`, `booking_detail_
+/// screen`): teal done, red failed, grey cancelled, amber still moving.
+({Color background, Color foreground}) _statusPalette(RiderStatusBucket bucket) {
+  return switch (bucket) {
+    RiderStatusBucket.completed => (
+      background: AppColors.tealTint,
+      foreground: AppColors.teal,
+    ),
+    RiderStatusBucket.failed => (
+      background: AppColors.primaryTint,
+      foreground: AppColors.primary,
+    ),
+    RiderStatusBucket.cancelled => (
+      background: AppColors.surfaceAlt,
+      foreground: AppColors.textSecondary,
+    ),
+    RiderStatusBucket.inProgress => (
+      background: AppColors.amberTint,
+      foreground: AppColors.amber,
+    ),
+  };
 }
 
 class _FilterOption {

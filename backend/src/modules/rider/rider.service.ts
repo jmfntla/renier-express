@@ -285,8 +285,14 @@ export class RiderService {
     const batchById = new Map(batches.map((batch) => [batch.id, batch]));
     const orders = await this.orders.list();
     const orderById = new Map(orders.map((order) => [order.id, order]));
-    const assignedStops = (await this.stops.list()).filter(
+    const allStops = await this.stops.list();
+    const assignedStops = allStops.filter(
       (stop) => stop.batchId != null && batchIds.has(stop.batchId),
+    );
+    const pickupStopByOrderId = new Map(
+      allStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop] as const),
     );
 
     const deliveries = assignedStops
@@ -305,6 +311,12 @@ export class RiderService {
           dropoffAddress: order?.dropoffAddress ?? stop.address,
           recipientName: order?.recipientName ?? stop.contactName,
           recipientContact: order?.recipientContact ?? stop.contactNumber,
+          // The stop's own target, so a history row for a pickup stop names
+          // the sender it collected from rather than the order's recipient.
+          senderName: pickupStopByOrderId.get(stop.orderId)?.contactName,
+          stopContactName: stop.contactName,
+          stopContactNumber: stop.contactNumber,
+          stopAddress: stop.address,
           status: order?.currentStatus ?? 'delivered',
           isCompleted: stop.isCompleted,
           completedAt: stop.completedAt,

@@ -194,6 +194,17 @@ export class PostgresOrderRepository extends OrderRepository {
     const conditions: string[] = [];
     const params: unknown[] = [];
 
+    // The admin order list is also a counter, so it has to hide the same rows
+    // batching hides: a simulation run sees only its own, everyone else only
+    // the real ones. The total is counted with the same WHERE clause.
+    const currentTestRunId = getCurrentTestRunId();
+    if (currentTestRunId) {
+      params.push(currentTestRunId);
+      conditions.push(`test_run_id = $${params.length}`);
+    } else {
+      conditions.push('test_run_id IS NULL');
+    }
+
     if (query.senderId) {
       params.push(query.senderId);
       conditions.push(`sender_id = $${params.length}`);

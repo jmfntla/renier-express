@@ -94,6 +94,9 @@ async function main() {
         [user.email],
       );
       if (existing.rows[0]) {
+        // Skipping means a SEED_*_PASSWORD change never reaches a row that is
+        // already there. Changing an existing account's password is
+        // `npm run db:rotate-seed-passwords`, not a re-seed.
         console.log(`= ${user.email} already exists, skipping`);
         continue;
       }

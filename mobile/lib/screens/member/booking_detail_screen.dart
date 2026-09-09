@@ -205,7 +205,25 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
     return detail == null ? false : _isTerminalStatus(detail);
   }
 
+  /// Cancelling is irreversible — there is no un-cancel anywhere in the app,
+  /// only a fresh booking — so it asks first, the way the fully reversible
+  /// sign-out already does (F60). The booking is named in the message so a
+  /// mis-tap is visible before anything is sent.
   Future<void> _cancelBooking(BookingDetail detail) async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Cancel Booking',
+      message:
+          'Cancel ${detail.referenceCode} to ${detail.recipientName}? This '
+          'cannot be undone - the delivery would have to be booked again.',
+      confirmLabel: 'Cancel Booking',
+      cancelLabel: 'Keep Booking',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return;
@@ -237,6 +255,46 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
     }
   }
 
+  String _date(String raw) {
+    return formatPhilippineRaw(raw, 'MMM d, yyyy');
+  }
+
+  /// The `YYYY-MM-DD` key both ends of the API compare dates on.
+  String _dateKey(String raw) => raw.length >= 10 ? raw.substring(0, 10) : raw;
+
+  /// Whether the parcel has already been collected. `failed_attempt` is
+  /// reschedulable and sits *after* pickup, so it belongs here: its pickup leg
+  /// is history and rescheduling must not move it.
+  bool _pickupHasHappened(BookingDetail detail) => const {
+    'picked_up',
+    'in_transit',
+    'arrived_at_hub',
+    'out_for_delivery',
+    'delivered',
+    'failed_attempt',
+    'returned_to_sender',
+  }.contains(detail.status);
+
+  /// Mirrors `BookingService.rescheduleBooking`: an outstanding pickup keeps
+  /// its own date unless that date no longer works — stranded in the past, or
+  /// after the new delivery date. Computed here only to tell the member what
+  /// is about to happen; the server remains the one that decides.
+  String _projectedPickupDate(BookingDetail detail, String newDeliveryDate) {
+    final pickup = _dateKey(detail.pickupDate);
+    if (_pickupHasHappened(detail)) {
+      return pickup;
+    }
+    final today = philippineDateKey(philippineToday());
+    var projected = pickup;
+    if (projected.compareTo(today) < 0) {
+      projected = today;
+    }
+    if (projected.compareTo(newDeliveryDate) > 0) {
+      projected = newDeliveryDate;
+    }
+    return projected;
+  }
+
   Future<void> _rescheduleBooking(BookingDetail detail) async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
@@ -264,18 +322,54 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
     final newDate =
         '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
 
+    // Rescheduling moves the delivery leg, and the pickup only when it no
+    // longer fits. The picker header cannot say that (it is one clipped line),
+    // so spell out both dates before anything is sent.
+    final currentPickup = _dateKey(detail.pickupDate);
+    final projectedPickup = _projectedPickupDate(detail, newDate);
+    final String pickupNote;
+    if (projectedPickup != currentPickup) {
+      pickupNote =
+          'The pickup on ${_date(currentPickup)} no longer fits, so it moves to ${_date(projectedPickup)}.';
+    } else if (_pickupHasHappened(detail)) {
+      pickupNote =
+          'The parcel is already picked up, so nothing changes for the pickup.';
+    } else {
+      pickupNote = 'Pickup stays on ${_date(currentPickup)}.';
+    }
+
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Reschedule delivery',
+      message: 'Delivery moves to ${_date(newDate)}. $pickupNote',
+      confirmLabel: 'Reschedule',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
     setState(() => _isRescheduling = true);
     try {
       await ref
           .read(backendRepositoryProvider)
           .rescheduleBooking(token, detail.id, newDate: newDate);
+      await _refresh();
       if (!mounted) {
         return;
       }
+      // Report what the server actually did, not what was asked for.
+      final updated = _latestDetail;
+      final deliveryLabel = _date(_dateKey(updated?.deliveryDate ?? newDate));
+      final pickupAfter = _dateKey(updated?.pickupDate ?? currentPickup);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Booking rescheduled to $newDate.')),
+        SnackBar(
+          content: Text(
+            pickupAfter == currentPickup
+                ? 'Delivery rescheduled to $deliveryLabel.'
+                : 'Delivery rescheduled to $deliveryLabel, pickup moved to ${_date(pickupAfter)}.',
+          ),
+        ),
       );
-      await _refresh();
     } catch (error) {
       if (!mounted) {
         return;
@@ -394,17 +488,10 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                           title: 'Route Info',
                                         ),
                                         const SizedBox(height: 12),
-                                        _InfoLine(
-                                          label: 'Delivered To',
-                                          value: detail.recipientName,
-                                        ),
-                                        if (detail.recipientContact
-                                            .trim()
-                                            .isNotEmpty)
-                                          _InfoLine(
-                                            label: 'Recipient Contact',
-                                            value: detail.recipientContact,
-                                          ),
+                                        // Reads as a route, sender first, and
+                                        // names the recipient rather than
+                                        // asserting a delivery that has not
+                                        // happened yet.
                                         if ((detail.pickupContactName ?? '')
                                             .trim()
                                             .isNotEmpty)
@@ -423,6 +510,17 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                           label: 'Pickup address',
                                           value: detail.pickupAddress,
                                         ),
+                                        _InfoLine(
+                                          label: 'Recipient',
+                                          value: detail.recipientName,
+                                        ),
+                                        if (detail.recipientContact
+                                            .trim()
+                                            .isNotEmpty)
+                                          _InfoLine(
+                                            label: 'Recipient Contact',
+                                            value: detail.recipientContact,
+                                          ),
                                         _InfoLine(
                                           label: 'Dropoff address',
                                           value: detail.dropoffAddress,
@@ -525,11 +623,15 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                       ),
                                     ),
                                   ],
+                                  // Rescheduling is the reversible action, so
+                                  // it is the filled primary; cancelling is
+                                  // irreversible and sits below it as the
+                                  // lower-emphasis outlined control (F60).
                                   if (_canReschedule(detail.status)) ...[
                                     const SizedBox(height: 16),
                                     SizedBox(
                                       width: double.infinity,
-                                      child: OutlinedButton.icon(
+                                      child: ElevatedButton.icon(
                                         onPressed: _isRescheduling
                                             ? null
                                             : () => _rescheduleBooking(detail),
@@ -551,7 +653,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                       width: double.infinity,
                                       child: TestKeys.semantics(
                                         TestKeys.bookingCancel,
-                                        ElevatedButton(
+                                        OutlinedButton(
                                           key: TestKeys.bookingCancel,
                                           onPressed: _isCancelling
                                               ? null
@@ -700,9 +802,18 @@ class _SummaryCard extends StatelessWidget {
         ? 'Not yet recorded'
         : formatStatusLabel(detail.paymentStatus!);
     final cashOnDelivery = detail.paymentOnDelivery ? 'Yes' : 'No';
-    final recipientDue = (detail.totalCollectionAmount ?? 0) > 0
-        ? _formatPhp(detail.totalCollectionAmount ?? 0)
-        : 'None';
+    // The recipient always owes the flat delivery fee — `normalizePaymentOnDelivery`
+    // sets `totalCollectionAmount = deliveryFeeAmount` when payment on delivery
+    // is off — and cash on delivery only adds the item amount on top. Printing
+    // the two parts beside the total is what stops "Cash on Delivery: No" next
+    // to a non-zero amount from reading as a contradiction (F62), and uses the
+    // same wording the booking form does.
+    final totalDue = detail.totalCollectionAmount ?? 0;
+    final codAmount = detail.paymentOnDelivery ? (detail.codAmount ?? 0) : 0.0;
+    final deliveryFee =
+        detail.deliveryFeeAmount ??
+        (totalDue > codAmount ? totalDue - codAmount : 0.0);
+    final recipientDue = totalDue > 0 ? _formatPhp(totalDue) : 'None';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -754,32 +865,26 @@ class _SummaryCard extends StatelessWidget {
             _CompactMeta(label: 'Delivery', value: _date(detail.deliveryDate)),
             _CompactMeta(label: 'Cash on Delivery', value: cashOnDelivery),
             _CompactMeta(label: 'Payment', value: payment),
-            _CompactMeta(label: 'Recipient Due', value: recipientDue),
+            _CompactMeta(
+              label: 'Flat delivery fee',
+              value: _formatPhp(deliveryFee),
+            ),
+            if (detail.paymentOnDelivery)
+              _CompactMeta(
+                label: 'Item amount to collect',
+                value: _formatPhp(codAmount),
+              ),
+            _CompactMeta(label: 'Recipient total due', value: recipientDue),
           ],
         ),
       ],
     );
   }
 
-  static Color _statusColor(String status) {
-    return status == 'delivered'
-        ? AppColors.teal
-        : status == 'cancelled'
-        ? AppColors.textTertiary
-        : AppColors.primary;
-  }
-
-  static Color _statusBackground(String status) {
-    return status == 'delivered'
-        ? AppColors.tealTint
-        : status == 'cancelled'
-        ? AppColors.surfaceAlt
-        : AppColors.primaryTint;
-  }
-
   String _date(String raw) {
     return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
+
 
   String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
@@ -1714,11 +1819,14 @@ class _HistoryRow extends StatelessWidget {
         Column(
           children: [
             Container(
+              key: ValueKey('booking.detail.timeline_dot.${entry.id}'),
               width: 9,
               height: 9,
               margin: const EdgeInsets.only(top: 6),
-              decoration: const BoxDecoration(
-                color: AppColors.teal,
+              // Every dot used to be teal, so a cancellation read as a
+              // success (F63). Same mapping as the header pill.
+              decoration: BoxDecoration(
+                color: _statusColor(entry.toStatus),
                 shape: BoxShape.circle,
               ),
             ),
@@ -1750,6 +1858,39 @@ class _HistoryRow extends StatelessWidget {
 
 bool _hasValidCoordinates(double latitude, double longitude) {
   return latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
+}
+
+/// The one status -> colour mapping this screen has. The summary pill and the
+/// status-history timeline both read it, so a status cannot be grey in the
+/// header and green in the timeline — which is what made "Cancelled" and
+/// "Confirmed" share one green dot (F63). An outcome that went wrong is never
+/// the success colour: a terminal failure is grey and a retryable one amber.
+Color _statusColor(String status) {
+  switch (status) {
+    case 'delivered':
+      return AppColors.teal;
+    case 'cancelled':
+    case 'returned_to_sender':
+      return AppColors.textTertiary;
+    case 'failed_attempt':
+      return AppColors.amber;
+    default:
+      return AppColors.primary;
+  }
+}
+
+Color _statusBackground(String status) {
+  switch (status) {
+    case 'delivered':
+      return AppColors.tealTint;
+    case 'cancelled':
+    case 'returned_to_sender':
+      return AppColors.surfaceAlt;
+    case 'failed_attempt':
+      return AppColors.amberTint;
+    default:
+      return AppColors.primaryTint;
+  }
 }
 
 String _resolveHistoryLabel(

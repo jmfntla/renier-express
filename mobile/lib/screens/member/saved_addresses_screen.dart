@@ -306,6 +306,15 @@ class _AddressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The label is the member's own nickname for the entry ("Home", "Office").
+    // The booking flow falls back to the person's name when the member leaves
+    // that field blank, so the same string can arrive as both label and
+    // personName — in which case the contact row would just repeat the title.
+    final personName = address.personName.trim();
+    final showPersonName =
+        personName.isNotEmpty &&
+        personName.toLowerCase() != address.label.trim().toLowerCase();
+
     return SurfaceCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,7 +350,7 @@ class _AddressCard extends StatelessWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                if (address.personName.isNotEmpty) ...[
+                if (showPersonName) ...[
                   const SizedBox(height: 3),
                   Row(
                     children: [
@@ -352,7 +361,7 @@ class _AddressCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        address.personName,
+                        personName,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: AppColors.textTertiary,
                         ),

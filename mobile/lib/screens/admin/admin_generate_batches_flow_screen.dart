@@ -66,6 +66,9 @@ class _AdminGenerateBatchesFlowScreenState
 
   int get _pendingStopCount => _previewSummary?.stopCount ?? 0;
 
+  bool get _hasConstraintConflict =>
+      _batchConstraintsConflict(_maxStopsPerBatch, _minStopsPerBatch);
+
   @override
   void initState() {
     super.initState();
@@ -134,11 +137,19 @@ class _AdminGenerateBatchesFlowScreenState
   }
 
   Future<void> _pickDate() async {
+    // Batching runs forward only: a stop on a past date is never batched, so a
+    // backdated batch date can only produce an empty run. Same rule the member
+    // reschedule picker and admin_create_order_screen's pickup date already
+    // apply, and "today" is Philippine time, not the device's.
+    final today = philippineToday();
+    // The screen can outlive midnight in Manila, which would leave the stored
+    // date behind firstDate and trip showDatePicker's own assertion.
+    final initial = _selectedDate.isBefore(today) ? today : _selectedDate;
     final selected = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
-      firstDate: addPhilippineDays(philippineToday(), -7),
-      lastDate: addPhilippineDays(philippineToday(), 30),
+      initialDate: initial,
+      firstDate: today,
+      lastDate: addPhilippineDays(today, 30),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(
@@ -179,7 +190,7 @@ class _AdminGenerateBatchesFlowScreenState
   }
 
   Future<void> _startGeneration() async {
-    if (_pendingStopCount <= 0 || _isPreviewLoading) {
+    if (_pendingStopCount <= 0 || _isPreviewLoading || _hasConstraintConflict) {
       return;
     }
 
@@ -1217,37 +1228,13 @@ class _AdminGenerateBatchesFlowScreenState
                         ),
                       ),
                       const SizedBox(height: 14),
-                      _ConstraintStepper(
-                        label: 'Max Stops per Batch',
-                        subtitle: 'Hard cap on stops in a single batch',
-                        value: _maxStopsPerBatch,
-                        onChanged: (v) => setState(() {
-                          _maxStopsPerBatch = v;
-                          if (v > 0 && _minStopsPerBatch >= v) {
-                            _minStopsPerBatch = v - 1;
-                          }
-                        }),
-                        min: 0,
-                        max: 40,
-                        zeroLabel: 'Auto',
-                      ),
-                      const Divider(height: 22),
-                      _ConstraintStepper(
-                        label: 'Min Stops per Batch',
-                        subtitle: 'Absorb batches below this threshold',
-                        value: _minStopsPerBatch,
-                        onChanged: (v) => setState(() {
-                          _minStopsPerBatch = v;
-                          if (_maxStopsPerBatch > 0 && v >= _maxStopsPerBatch) {
-                            _maxStopsPerBatch = v + 1;
-                          }
-                        }),
-                        min: 0,
-                        max: 39,
-                        zeroLabel: 'Auto',
-                        warningText: _maxStopsPerBatch > 0 && _minStopsPerBatch > 0 && _minStopsPerBatch >= _maxStopsPerBatch
-                            ? 'Min must be less than Max — adjusted automatically'
-                            : null,
+                      _BatchConstraintFields(
+                        maxStops: _maxStopsPerBatch,
+                        minStops: _minStopsPerBatch,
+                        onMaxChanged: (v) =>
+                            setState(() => _maxStopsPerBatch = v),
+                        onMinChanged: (v) =>
+                            setState(() => _minStopsPerBatch = v),
                       ),
                     ],
                   ),
@@ -1261,7 +1248,10 @@ class _AdminGenerateBatchesFlowScreenState
           child: Column(
             children: [
               ElevatedButton(
-                onPressed: _pendingStopCount > 0 && !_isPreviewLoading
+                onPressed:
+                    _pendingStopCount > 0 &&
+                        !_isPreviewLoading &&
+                        !_hasConstraintConflict
                     ? _startGeneration
                     : null,
                 child: const Text('Continue'),
@@ -2471,8 +2461,68 @@ class _ReviewBatchCard extends StatelessWidget {
   }
 }
 
+/// True when both bounds are explicit (0 means "Auto") and Min is not below
+/// Max. Neither stepper rewrites the other any more, so the caller both shows
+/// the warning and refuses to submit while this holds.
+bool _batchConstraintsConflict(int maxStops, int minStops) =>
+    maxStops > 0 && minStops > 0 && minStops >= maxStops;
+
+/// The Max/Min stop steppers. The select-date step and the regenerate sheet
+/// offer the same pair over different state, so they share one widget rather
+/// than two copies that have to be corrected twice.
+class _BatchConstraintFields extends StatelessWidget {
+  const _BatchConstraintFields({
+    required this.maxStops,
+    required this.minStops,
+    required this.onMaxChanged,
+    required this.onMinChanged,
+  });
+
+  final int maxStops;
+  final int minStops;
+  final ValueChanged<int> onMaxChanged;
+  final ValueChanged<int> onMinChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _ConstraintStepper(
+          keyPrefix: 'batch_constraints.max',
+          label: 'Max Stops per Batch',
+          subtitle: 'Hard cap on stops in a single batch',
+          value: maxStops,
+          // The other field is left alone. Silently rewriting Min to Max - 1
+          // discarded a number the admin had typed in, and did it on the very
+          // first press of Max's "+", where Max is still 1.
+          onChanged: onMaxChanged,
+          min: 0,
+          max: 40,
+          zeroLabel: 'Auto',
+        ),
+        const Divider(height: 22),
+        _ConstraintStepper(
+          keyPrefix: 'batch_constraints.min',
+          label: 'Min Stops per Batch',
+          subtitle: 'Absorb batches below this threshold',
+          value: minStops,
+          onChanged: onMinChanged,
+          min: 0,
+          max: 39,
+          zeroLabel: 'Auto',
+          warningText: _batchConstraintsConflict(maxStops, minStops)
+              ? 'Min must be less than Max'
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
 class _ConstraintStepper extends StatelessWidget {
   const _ConstraintStepper({
+    required this.keyPrefix,
     required this.label,
     required this.subtitle,
     required this.value,
@@ -2483,6 +2533,7 @@ class _ConstraintStepper extends StatelessWidget {
     this.warningText,
   });
 
+  final String keyPrefix;
   final String label;
   final String subtitle;
   final int value;
@@ -2525,11 +2576,13 @@ class _ConstraintStepper extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _StepperButton(
+                  key: ValueKey('$keyPrefix.decrement'),
                   icon: Icons.remove_rounded,
                   onPressed: value > min ? () => onChanged(value - 1) : null,
                 ),
                 const SizedBox(width: 4),
                 Container(
+                  key: ValueKey('$keyPrefix.value'),
                   width: 52,
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -2551,6 +2604,7 @@ class _ConstraintStepper extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 _StepperButton(
+                  key: ValueKey('$keyPrefix.increment'),
                   icon: Icons.add_rounded,
                   onPressed: value < max ? () => onChanged(value + 1) : null,
                 ),
@@ -2582,13 +2636,14 @@ class _ConstraintStepper extends StatelessWidget {
 }
 
 class _StepperButton extends StatelessWidget {
-  const _StepperButton({required this.icon, this.onPressed});
+  const _StepperButton({required this.icon, this.onPressed, super.key});
 
   final IconData icon;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final isEnabled = onPressed != null;
     return InkWell(
       onTap: onPressed,
       borderRadius: BorderRadius.circular(8),
@@ -2596,18 +2651,19 @@ class _StepperButton extends StatelessWidget {
         width: 32,
         height: 32,
         decoration: BoxDecoration(
-          color: onPressed != null
-              ? AppColors.surfaceAlt
-              : AppColors.background,
+          // A no-op control has to look like one. surfaceAlt and background sit
+          // two shades apart against a white card and the border was shared, so
+          // the "-" at the "Auto" bound read as pressable next to its "+".
+          color: isEnabled ? AppColors.surfaceAlt : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(
+            color: isEnabled ? AppColors.borderStrong : AppColors.border,
+          ),
         ),
         child: Icon(
           icon,
           size: 18,
-          color: onPressed != null
-              ? AppColors.textPrimary
-              : AppColors.textTertiary,
+          color: isEnabled ? AppColors.textPrimary : AppColors.textTertiary,
         ),
       ),
     );
@@ -2738,7 +2794,7 @@ class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
   late int _maxStops;
   late int _minStops;
 
-  bool get _hasConflict => _maxStops > 0 && _minStops > 0 && _minStops >= _maxStops;
+  bool get _hasConflict => _batchConstraintsConflict(_maxStops, _minStops);
 
   @override
   void initState() {
@@ -2774,31 +2830,11 @@ class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 20),
-          _ConstraintStepper(
-            label: 'Max Stops per Batch',
-            subtitle: 'Hard cap on stops in a single batch',
-            value: _maxStops,
-            onChanged: (v) => setState(() {
-              _maxStops = v;
-              if (v > 0 && _minStops >= v) _minStops = v - 1;
-            }),
-            min: 0,
-            max: 40,
-            zeroLabel: 'Auto',
-          ),
-          const Divider(height: 22),
-          _ConstraintStepper(
-            label: 'Min Stops per Batch',
-            subtitle: 'Absorb batches below this threshold',
-            value: _minStops,
-            onChanged: (v) => setState(() {
-              _minStops = v;
-              if (_maxStops > 0 && v >= _maxStops) _maxStops = v + 1;
-            }),
-            min: 0,
-            max: 39,
-            zeroLabel: 'Auto',
-            warningText: _hasConflict ? 'Min must be less than Max — adjusted automatically' : null,
+          _BatchConstraintFields(
+            maxStops: _maxStops,
+            minStops: _minStops,
+            onMaxChanged: (v) => setState(() => _maxStops = v),
+            onMinChanged: (v) => setState(() => _minStops = v),
           ),
           const SizedBox(height: 24),
           Row(
@@ -2812,12 +2848,14 @@ class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(
-                    _BatchConstraints(
-                      maxStopsPerBatch: _maxStops,
-                      minStopsPerBatch: _minStops,
-                    ),
-                  ),
+                  onPressed: _hasConflict
+                      ? null
+                      : () => Navigator.of(context).pop(
+                          _BatchConstraints(
+                            maxStopsPerBatch: _maxStops,
+                            minStopsPerBatch: _minStops,
+                          ),
+                        ),
                   child: const Text('Regenerate'),
                 ),
               ),

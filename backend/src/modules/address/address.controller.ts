@@ -13,7 +13,13 @@ import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { Profile } from '../../store/types';
 import { AddressDto } from './dto/address.dto';
+import {
+  EXAMPLE_ENTITY_ID,
+  parseEntityId,
+} from '../../common/pipes/parse-entity-id.pipe';
 import { AddressService } from './address.service';
+
+const addressIdParam = parseEntityId('That address link is not valid.');
 
 @ApiTags('Addresses')
 @Controller('addresses')
@@ -35,10 +41,10 @@ export class AddressController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update a saved address' })
-  @ApiParam({ name: 'id', example: 'addr-001-abc' })
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
   update(
     @Req() request: { user: Profile },
-    @Param('id') id: string,
+    @Param('id', addressIdParam) id: string,
     @Body() dto: AddressDto,
   ) {
     return this.addressService.update(request.user, id, dto);
@@ -46,8 +52,11 @@ export class AddressController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a saved address' })
-  @ApiParam({ name: 'id', example: 'addr-001-abc' })
-  delete(@Req() request: { user: Profile }, @Param('id') id: string) {
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  delete(
+    @Req() request: { user: Profile },
+    @Param('id', addressIdParam) id: string,
+  ) {
     return this.addressService.delete(request.user, id);
   }
 }

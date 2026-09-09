@@ -965,37 +965,46 @@ class AppConfirmationDialog extends StatelessWidget {
       title: Text(title),
       content: Text(message),
       actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 22),
+      // One bottom action row: cancel, then confirm, clustered at the trailing
+      // edge the way a Material dialog reads. `actions` is laid out by
+      // AlertDialog's own OverflowBar, so a pair of labels too wide for one
+      // line (e.g. "Cancel" + "Mark All as Arrived at Hub") stacks instead of
+      // overflowing; `VerticalDirection.up` puts the confirm button on top when
+      // it does. Both buttons need a finite `minimumSize` width — the theme's
+      // `Size.fromHeight` defaults are infinitely wide and cannot be measured
+      // inside the row.
+      actionsAlignment: MainAxisAlignment.end,
+      actionsOverflowAlignment: OverflowBarAlignment.end,
+      actionsOverflowDirection: VerticalDirection.up,
+      actionsOverflowButtonSpacing: 8,
       actions: [
-        SizedBox(
-          width: double.infinity,
-          child: TestKeys.semantics(
-            const ValueKey('dialog.cancel'),
-            OutlinedButton(
-              key: const ValueKey('dialog.cancel'),
-              onPressed: () => Navigator.of(context).pop(false),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                side: BorderSide.none,
-                foregroundColor: AppColors.primary,
-              ),
-              child: Text(cancelLabel),
+        TestKeys.semantics(
+          const ValueKey('dialog.cancel'),
+          TextButton(
+            key: const ValueKey('dialog.cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(88, 48),
+              foregroundColor: AppColors.textSecondary,
             ),
+            child: Text(cancelLabel),
           ),
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: TestKeys.semantics(
-            const ValueKey('dialog.confirm'),
-            ElevatedButton(
-              key: const ValueKey('dialog.confirm'),
-              onPressed: () => Navigator.of(context).pop(true),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                backgroundColor: destructive ? AppColors.primary : null,
-              ),
-              child: Text(confirmLabel),
+        TestKeys.semantics(
+          const ValueKey('dialog.confirm'),
+          ElevatedButton(
+            key: const ValueKey('dialog.confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(88, 48),
+              // The palette has no danger colour distinct from the brand red,
+              // so a destructive confirm pins the primary red explicitly and a
+              // non-destructive one takes the ordinary theme button. They
+              // resolve to the same fill today; the flag stays meaningful so a
+              // dedicated danger token only has to be swapped in here.
+              backgroundColor: destructive ? AppColors.primary : null,
             ),
+            child: Text(confirmLabel),
           ),
         ),
       ],

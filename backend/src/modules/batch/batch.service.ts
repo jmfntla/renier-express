@@ -8,7 +8,10 @@ import { execFile } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { getCurrentTestRunId } from '../../common/request-context';
+import {
+  isInCurrentTestRunScope,
+  scopeToCurrentTestRun,
+} from '../../common/test-run-scope';
 import { pythonCommand } from '../../common/utils/python';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
@@ -41,6 +44,16 @@ import { SplitBatchDto } from './dto/split-batch.dto';
 import { UpdateBatchDto } from './dto/update-batch.dto';
 
 type HubConst = 'bulacan' | 'makati';
+
+type BatchStatus = 'draft' | 'assigned' | 'active' | 'completed';
+
+// The vocabulary the admin screens already show the user.
+const BATCH_STATUS_LABELS: Record<BatchStatus, string> = {
+  draft: 'Unassigned',
+  assigned: 'Assigned',
+  active: 'In Progress',
+  completed: 'Completed',
+};
 
 interface ClusterOutput {
   clusters: Array<{ label?: number; cluster_id?: number; stop_ids: string[] }>;
@@ -79,6 +92,35 @@ export class BatchService {
       RiderAreaBucket,
       RiderAreaBucket[]
     >;
+  }
+
+  // One batch, one status. The list and the detail both derive it here so a
+  // batch cannot read "In Progress" on one screen and "Assigned" on the next;
+  // `status` is what clients switch on, `statusLabel` is what they render.
+  private static deriveBatchStatus(
+    batch: Batch,
+    stops: Stop[],
+    relatedOrders: Order[],
+  ): { status: BatchStatus; statusLabel: string } {
+    let status: BatchStatus = 'draft';
+    if (stops.length > 0 && stops.every((stop) => stop.isCompleted)) {
+      status = 'completed';
+    } else if (
+      relatedOrders.some((order) =>
+        [
+          'picked_up',
+          'in_transit',
+          'arrived_at_hub',
+          'out_for_delivery',
+        ].includes(order.currentStatus),
+      )
+    ) {
+      status = 'active';
+    } else if (batch.isConfirmed) {
+      status = 'assigned';
+    }
+
+    return { status, statusLabel: BATCH_STATUS_LABELS[status] };
   }
 
   private static batchCodeFor(batch: Batch): string {
@@ -372,12 +414,22 @@ export class BatchService {
         };
       });
 
+    const { status, statusLabel } = BatchService.deriveBatchStatus(
+      batch,
+      stops,
+      stops
+        .map((stop) => orderById.get(stop.orderId))
+        .filter((order): order is Order => order != null),
+    );
+
     return {
       ...batch,
       batchCode: BatchService.batchCodeFor(batch),
       assignedRiderName: riderProfile?.fullName,
       assignedRiderCoverageZone: rider?.coverageZone ?? [],
       canEdit: !batch.isConfirmed,
+      status,
+      statusLabel,
       stops,
     };
   }
@@ -1226,7 +1278,6 @@ export class BatchService {
     const date = dto.date.slice(0, 10);
     await this.clearDraftBatchesForDate(date);
 
-    const currentTestRunId = getCurrentTestRunId();
     const [allStops, allOrders, allRiderProfiles, allBatches] =
       await Promise.all([
         this.stops.list(),
@@ -1248,9 +1299,7 @@ export class BatchService {
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
-        (currentTestRunId
-          ? stop.testRunId === currentTestRunId
-          : !stop.testRunId),
+        isInCurrentTestRunScope(stop),
     );
 
     const maxStopsPerBatch =
@@ -1449,9 +1498,7 @@ export class BatchService {
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
-        (currentTestRunId
-          ? stop.testRunId === currentTestRunId
-          : !stop.testRunId),
+        isInCurrentTestRunScope(stop),
     );
 
     // Enrich unassigned stops with order data so the admin can identify and manually assign them
@@ -1495,14 +1542,11 @@ export class BatchService {
 
   async previewSummary(dateValue: string) {
     const date = dateValue.slice(0, 10);
-    const currentTestRunId = getCurrentTestRunId();
     const stops = (await this.stops.list()).filter(
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
-        (currentTestRunId
-          ? stop.testRunId === currentTestRunId
-          : !stop.testRunId),
+        isInCurrentTestRunScope(stop),
     );
 
     return {
@@ -1515,15 +1559,20 @@ export class BatchService {
   }
 
   async list(date?: string) {
-    const batches = date
+    const allBatches = date
       ? await this.batches.listForDate(date.slice(0, 10))
       : await this.batches.list();
-    const [allStops, allOrders, riderProfiles, profiles] = await Promise.all([
+    const [stopRows, allOrders, riderProfiles, profiles] = await Promise.all([
       this.stops.list(),
       this.orders.list(),
       this.riderProfiles.list(),
       this.profiles.list(),
     ]);
+    // The list is a counter as much as a listing, so it has to agree with
+    // previewSummary(): a simulation run sees only its own rows, everyone else
+    // only the real ones.
+    const batches = scopeToCurrentTestRun(allBatches);
+    const allStops = scopeToCurrentTestRun(stopRows);
     const orderById = new Map(
       allOrders.map((order) => [order.id, order] as const),
     );
@@ -1545,17 +1594,22 @@ export class BatchService {
   }
 
   async get(batchId: string) {
+    // A batch's stops always share its test run, so scoping the batch itself is
+    // the only check the detail needs.
     const batch = await this.requireBatch(batchId);
     return this.buildBatchDetail(batch);
   }
 
   async eligibleStops(batchId: string) {
     const batch = await this.requireEditableBatch(batchId);
-    const [allStops, allOrders, profiles] = await Promise.all([
+    const [stopRows, allOrders, profiles] = await Promise.all([
       this.stops.list(),
       this.orders.list(),
       this.profiles.list(),
     ]);
+    // Same rule as generate(): an untagged batch must not be offered a
+    // simulation stop, and vice versa.
+    const allStops = scopeToCurrentTestRun(stopRows);
     const orderById = new Map(
       allOrders.map((order) => [order.id, order] as const),
     );
@@ -1914,23 +1968,11 @@ export class BatchService {
       : undefined;
     const riderProfile = rider ? profileById.get(rider.profileId) : undefined;
 
-    let statusLabel = 'Draft';
-    if (stops.length > 0 && stops.every((stop) => stop.isCompleted)) {
-      statusLabel = 'Completed';
-    } else if (
-      relatedOrders.some((order) =>
-        [
-          'picked_up',
-          'in_transit',
-          'arrived_at_hub',
-          'out_for_delivery',
-        ].includes(order.currentStatus),
-      )
-    ) {
-      statusLabel = 'Active';
-    } else if (batch.isConfirmed) {
-      statusLabel = 'Assigned';
-    }
+    const { status, statusLabel } = BatchService.deriveBatchStatus(
+      batch,
+      stops,
+      relatedOrders,
+    );
 
     const centroidLat =
       stops.length > 0
@@ -1945,6 +1987,7 @@ export class BatchService {
       ...batch,
       batchCode: BatchService.batchCodeFor(batch),
       stops,
+      status,
       statusLabel,
       pickupCount,
       deliveryCount,

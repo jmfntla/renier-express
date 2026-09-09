@@ -168,11 +168,22 @@ class BackendRepository {
     return generateInviteCode(accessToken);
   }
 
-  Future<void> requestPasswordReset(String email) async {
-    await _apiClient.post(
+  /// Returns the server's own acknowledgement, or null when it answers without
+  /// one. The wording matters here: the backend sends no reset link, it raises
+  /// the request with the admins, and the reset screen shows what it actually
+  /// said rather than keeping a second copy of that promise (F65).
+  Future<String?> requestPasswordReset(String email) async {
+    final response = await _apiClient.post(
       '/auth/forgot-password',
       data: {'email': email.trim()},
     );
+    if (response is Map<String, dynamic>) {
+      final message = response['message'];
+      if (message is String && message.trim().isNotEmpty) {
+        return message.trim();
+      }
+    }
+    return null;
   }
 
   Future<Map<String, dynamic>> changePassword(

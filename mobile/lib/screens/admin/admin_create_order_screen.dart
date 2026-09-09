@@ -72,7 +72,9 @@ class _AdminCreateOrderScreenState
     final selected = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: addPhilippineDays(today, -7),
+      // An order can start today, but never in the past: a backdated pickup
+      // date can never be batched. Delivery cannot precede its own pickup.
+      firstDate: isPickup ? today : _pickupDate,
       lastDate: addPhilippineDays(today, 60),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
@@ -188,9 +190,11 @@ class _AdminCreateOrderScreenState
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'This order bypasses the member booking flow. '
-                              'It will enter the confirmed pool immediately and '
-                              'be eligible for batch assignment.',
+                              'This order skips the member booking form and '
+                              'joins the pending pool for its pickup date, '
+                              'ready for the next batch run. It does not send '
+                              'a rider out the way a member same-day request '
+                              'does.',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppColors.textPrimary),
                             ),

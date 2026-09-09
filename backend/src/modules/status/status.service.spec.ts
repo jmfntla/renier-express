@@ -548,4 +548,106 @@ describe('StatusService', () => {
       'arrived_at_hub',
     );
   });
+  // F40: `assigned -> out_for_delivery` skips the pickup step entirely, so the
+  // pickup stop used to stay open forever. Batch counters kept it in
+  // "remaining" and the rider's stop screen had no action to offer for it.
+  it('closes an outstanding pickup stop when the order skips straight to out for delivery', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const rider = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-0010',
+      senderId: member.id,
+      recipientName: 'Elle',
+      recipientContact: '09170000017',
+      pickupAddress: 'A',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Parcel',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+    const pickupStop = store.createStop({
+      orderId: order.id,
+      type: 'pickup',
+      scheduledDate: '2026-04-24',
+      address: order.pickupAddress,
+      latitude: order.pickupLatitude,
+      longitude: order.pickupLongitude,
+      contactName: 'Sender',
+      contactNumber: '09170000018',
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+    });
+
+    await service.update(order.id, rider, {
+      toStatus: 'out_for_delivery',
+      remarks: 'Heading to the recipient',
+    });
+
+    const stored = store.getStop(pickupStop.id);
+    expect(stored?.isCompleted).toBe(true);
+    expect(stored?.completedAt).toBeTruthy();
+    // The rider's remark belongs to the delivery leg they were working on,
+    // not to a pickup stop closed by inference.
+    expect(stored?.riderRemarks).not.toBe('Heading to the recipient');
+    expect(stored?.riderRemarks).toContain('Closed automatically');
+  });
+
+  it('keeps a rider remark already on the pickup stop when closing it by inference', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const rider = store
+      .listProfiles()
+      .find((profile) => profile.role === 'rider')!;
+    const order = store.createOrder({
+      referenceCode: 'RE-20260423-0011',
+      senderId: member.id,
+      recipientName: 'Fay',
+      recipientContact: '09170000019',
+      pickupAddress: 'A',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-04-24',
+      preferredDeliveryDate: '2026-04-25',
+      itemDescription: 'Parcel',
+      assignedHub: 'makati',
+      currentStatus: 'assigned',
+      failedAttemptCount: 0,
+    });
+    const pickupStop = store.createStop({
+      orderId: order.id,
+      type: 'pickup',
+      scheduledDate: '2026-04-24',
+      address: order.pickupAddress,
+      latitude: order.pickupLatitude,
+      longitude: order.pickupLongitude,
+      contactName: 'Sender',
+      contactNumber: '09170000020',
+      assignedHub: 'makati',
+      isCompleted: false,
+      isPriority: false,
+      riderRemarks: 'Parcel handed over at the gate',
+    });
+
+    await service.update(order.id, rider, { toStatus: 'out_for_delivery' });
+
+    expect(store.getStop(pickupStop.id)?.riderRemarks).toBe(
+      'Parcel handed over at the gate',
+    );
+  });
 });

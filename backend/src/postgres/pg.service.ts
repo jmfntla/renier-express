@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { Pool, QueryResult, QueryResultRow, types } from 'pg';
 import {
   getTransactionClient,
@@ -27,6 +32,14 @@ types.setTypeParser(1114, toIsoTimestamp);
 // re-serialized as UTC from any positive-offset zone (e.g. Asia/Manila). Keep
 // the raw string the server already sent.
 types.setTypeParser(1082, (value: string | null) => value);
+
+// `invalid_text_representation`: Postgres raises this when a string that is
+// not a uuid (or not a number, or not a date) is compared to a typed column.
+// The string always came from the caller, so this is a client error, not a
+// server fault — but as an unrecognized exception it reached the global filter
+// and was reported as a 500. Route-level validation is the real guard; this is
+// the net under it, so one unvalidated path id cannot bring the 500 back.
+const INVALID_TEXT_REPRESENTATION = '22P02';
 
 /**
  * Thin `pg.Pool` wrapper shared by every Postgres repository.
@@ -70,12 +83,35 @@ export class PgService implements OnModuleDestroy {
    * Runs on the active transaction's client when one is open for this request,
    * otherwise on the pool. Repositories need no knowledge of either.
    */
-  query<T extends QueryResultRow = QueryResultRow>(
+  async query<T extends QueryResultRow = QueryResultRow>(
     text: string,
     params?: readonly unknown[],
   ): Promise<QueryResult<T>> {
     const client = getTransactionClient();
-    return (client ?? this.pool).query<T>(text, params as unknown[]);
+    try {
+      return await (client ?? this.pool).query<T>(text, params as unknown[]);
+    } catch (error) {
+      throw this.asClientErrorIfMalformedInput(error);
+    }
+  }
+
+  /**
+   * Returns a `BadRequestException` for a malformed-input error and the
+   * original error for everything else. The driver's detail names the column
+   * and the offending value, which the caller never sees, so keep it here in
+   * the logs.
+   */
+  private asClientErrorIfMalformedInput(error: unknown): unknown {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (code !== INVALID_TEXT_REPRESENTATION) {
+      return error;
+    }
+    this.logger.warn(
+      `Rejected a malformed value for a typed column: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+    return new BadRequestException('That link is not valid.');
   }
 
   /**

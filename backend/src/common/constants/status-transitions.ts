@@ -16,3 +16,32 @@ export const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   returned_to_sender: [],
   cancelled: [],
 };
+
+/**
+ * Statuses that mean the parcel is already in the rider's hands.
+ *
+ * `assigned -> out_for_delivery` is a legal edge, so an order can reach the
+ * delivery leg without ever passing through `picked_up`. When it does, its
+ * pickup stop is finished in fact but not in data, and everything that counts
+ * open stops (batch progress, the rider's route, the stop screen's action
+ * map) keeps treating it as outstanding work nobody can perform (F40).
+ *
+ * `failed_attempt` and `returned_to_sender` belong here too: both describe a
+ * parcel that was collected and then could not be handed over. `rescheduled`
+ * is reachable only from `failed_attempt`, so an order that gets there has
+ * already passed through this set.
+ */
+export const POST_PICKUP_STATUSES: OrderStatus[] = [
+  'picked_up',
+  'in_transit',
+  'arrived_at_hub',
+  'out_for_delivery',
+  'delivered',
+  'failed_attempt',
+  'returned_to_sender',
+];
+
+/** True when `status` means the pickup leg is behind the order. */
+export function isPostPickupStatus(status: OrderStatus): boolean {
+  return POST_PICKUP_STATUSES.includes(status);
+}

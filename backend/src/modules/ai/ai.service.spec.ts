@@ -153,8 +153,46 @@ describe('AiService', () => {
     expect(capacity.totalCapacity).toBe(40);
 
     const status = await service.getStatus();
-    expect(status.prophet.phase).toBe('training');
+    expect(status.prophet.phase).toBe('unavailable');
     expect(status.prophet.enabled).toBe(false);
+  });
+
+  it('reports a missing model as unavailable when nothing is training it', async () => {
+    // "Training" promises the admin a result. A deployment with AI_BOOTSTRAP
+    // off, no Python, or a failed training run is never going to produce one,
+    // and saying so is the difference between a degraded service and a
+    // healthy-looking one.
+    const status = await service.getStatus();
+
+    expect(status.xgboost.phase).toBe('unavailable');
+    expect(status.prophet.phase).toBe('unavailable');
+    expect(status.forecastStatus).toBe('unavailable');
+  });
+
+  it('reports a model as training only while a run is actually in flight', async () => {
+    const phasesDuringRun: string[] = [];
+    jest
+      .spyOn(service as unknown as { runPython: () => string }, 'runPython')
+      .mockImplementation(() => {
+        phasesDuringRun.push(
+          (
+            service as unknown as {
+              phaseFor: (
+                model: string,
+                allowed: boolean,
+                available: boolean,
+              ) => string;
+            }
+          ).phaseFor('xgboost', true, false),
+        );
+        return JSON.stringify({ success: false, error: 'no python here' });
+      });
+
+    await service.retrain('xgboost');
+
+    expect(phasesDuringRun).toEqual(['training']);
+    // And the flag clears once the run is over, failure included.
+    expect((await service.getStatus()).xgboost.phase).toBe('unavailable');
   });
 
   it('reports a model an admin turned off as disabled, not as collecting data', async () => {
