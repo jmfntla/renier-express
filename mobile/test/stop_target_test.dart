@@ -174,4 +174,73 @@ void main() {
       expect(delivery.kind.collectsCash, isTrue);
     });
   });
+  // F40: a pickup stop whose order had already moved past pickup offered no
+  // action and said only "No further rider action is available right now",
+  // which read as a dead end. The four idle situations are now distinct.
+  group('why a stop has no action', () {
+    test('is null while an action is available', () {
+      expect(
+        riderStopIdleReason(
+          kind: StopKind.delivery,
+          orderStatus: 'out_for_delivery',
+          isStopCompleted: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('a pickup whose order has moved on reads as overtaken, not idle', () {
+      final reason = riderStopIdleReason(
+        kind: StopKind.pickup,
+        orderStatus: 'out_for_delivery',
+        isStopCompleted: false,
+      );
+      expect(reason, RiderStopIdleReason.legOvertaken);
+      expect(
+        riderStopIdleMessage(reason!, StopKind.pickup, 'out_for_delivery'),
+        contains('already moved past pickup'),
+      );
+    });
+
+    test('a completed stop says so before anything else', () {
+      expect(
+        riderStopIdleReason(
+          kind: StopKind.pickup,
+          orderStatus: 'out_for_delivery',
+          isStopCompleted: true,
+        ),
+        RiderStopIdleReason.stopCompleted,
+      );
+    });
+
+    test('a closed order is reported as closed', () {
+      expect(
+        riderStopIdleReason(
+          kind: StopKind.delivery,
+          orderStatus: 'cancelled',
+          isStopCompleted: false,
+        ),
+        RiderStopIdleReason.orderClosed,
+      );
+      expect(
+        riderStopIdleReason(
+          kind: StopKind.delivery,
+          orderStatus: 'delivered',
+          isStopCompleted: false,
+        ),
+        RiderStopIdleReason.orderClosed,
+      );
+    });
+
+    test('a leg the order has not reached yet is waiting, not done', () {
+      expect(
+        riderStopIdleReason(
+          kind: StopKind.delivery,
+          orderStatus: 'batched',
+          isStopCompleted: false,
+        ),
+        RiderStopIdleReason.notYetReached,
+      );
+    });
+  });
 }

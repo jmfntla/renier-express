@@ -178,9 +178,23 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
         final unassignedBatchCount = dashboard.batches
             .where((batch) => batch.assignedRiderId == null)
             .length;
-        final ridersOnRoute = dashboard.analytics.availableRiders == 0
+        // `availableRiders` counts riders who are on shift, and
+        // `inTransitToday` counts today's moving *orders* — not riders. An
+        // available rider holding no batch today is the normal morning state,
+        // so the sublabel says that instead of leaving "Available" next to a
+        // zero that reads as a contradiction.
+        final availableRiders = dashboard.analytics.availableRiders;
+        final deliveriesInTransit = availableRiders == 0
             ? 0
             : dashboard.analytics.inTransitToday;
+        final String riderSubLabel;
+        if (availableRiders == 0) {
+          riderSubLabel = 'None on shift';
+        } else if (deliveriesInTransit == 0) {
+          riderSubLabel = 'No deliveries in transit';
+        } else {
+          riderSubLabel = '$deliveriesInTransit in transit now';
+        }
 
         return Column(
           children: [
@@ -202,7 +216,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Good afternoon, $firstName',
+                            '${philippineGreeting()}, $firstName',
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           const SizedBox(height: 4),
@@ -225,62 +239,57 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               message: describeError(ref, snapshot.error),
                             )
                           else ...[
-                            GridView.count(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 12,
-                              childAspectRatio: 1.0,
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              children: [
-                                _DashboardStatCard(
-                                  icon: Icons.inventory_2_outlined,
-                                  iconTint: AppColors.primary,
-                                  iconBg: AppColors.primaryTint,
-                                  title: 'Total Deliveries',
-                                  value:
-                                      '${dashboard.analytics.totalDeliveriesToday}',
-                                  subLabel:
-                                      '${dashboard.analytics.completedToday} completed',
-                                  subLabelColor: AppColors.teal,
-                                  onTap: () =>
-                                      context.go('/admin/orders?tab=orders'),
-                                ),
-                                _DashboardStatCard(
-                                  icon: Icons.grid_view_rounded,
-                                  iconTint: AppColors.amber,
-                                  iconBg: AppColors.amberTint,
-                                  title: 'Active Batches',
-                                  value: '${dashboard.analytics.activeBatches}',
-                                  subLabel: '$unassignedBatchCount unassigned',
-                                  subLabelColor: AppColors.primary,
-                                  onTap: () =>
-                                      context.go('/admin/orders?tab=batches'),
-                                ),
-                                _DashboardStatCard(
-                                  icon: Icons.local_shipping_outlined,
-                                  iconTint: AppColors.teal,
-                                  iconBg: AppColors.tealTint,
-                                  title: 'Available Riders',
-                                  value:
-                                      '${dashboard.analytics.availableRiders}',
-                                  subLabel: '$ridersOnRoute in transit today',
-                                  onTap: () =>
-                                      context.go('/admin/orders?tab=riders'),
-                                ),
-                                _DashboardStatCard(
-                                  icon: Icons.analytics_outlined,
-                                  iconTint: AppColors.textTertiary,
-                                  iconBg: AppColors.surfaceAlt,
-                                  title: 'Pending Bookings',
-                                  value:
-                                      '${dashboard.analytics.pendingBookings}',
-                                  subLabel: 'Not yet batched',
-                                  onTap: () =>
-                                      context.go('/admin/orders?tab=orders'),
-                                ),
-                              ],
+                            _DashboardStatRow(
+                              left: _DashboardStatCard(
+                                icon: Icons.inventory_2_outlined,
+                                iconTint: AppColors.primary,
+                                iconBg: AppColors.primaryTint,
+                                title: 'Total Deliveries',
+                                value:
+                                    '${dashboard.analytics.totalDeliveriesToday}',
+                                subLabel:
+                                    '${dashboard.analytics.completedToday} completed',
+                                subLabelColor: AppColors.teal,
+                                onTap: () =>
+                                    context.go('/admin/orders?tab=orders'),
+                              ),
+                              right: _DashboardStatCard(
+                                icon: Icons.grid_view_rounded,
+                                iconTint: AppColors.amber,
+                                iconBg: AppColors.amberTint,
+                                title: 'Active Batches',
+                                value: '${dashboard.analytics.activeBatches}',
+                                subLabel: '$unassignedBatchCount unassigned',
+                                subLabelColor: AppColors.primary,
+                                onTap: () =>
+                                    context.go('/admin/orders?tab=batches'),
+                              ),
                             ),
+                            const SizedBox(height: 12),
+                            _DashboardStatRow(
+                              left: _DashboardStatCard(
+                                icon: Icons.local_shipping_outlined,
+                                iconTint: AppColors.teal,
+                                iconBg: AppColors.tealTint,
+                                title: 'Available Riders',
+                                value: '$availableRiders',
+                                subLabel: riderSubLabel,
+                                onTap: () =>
+                                    context.go('/admin/orders?tab=riders'),
+                              ),
+                              right: _DashboardStatCard(
+                                icon: Icons.analytics_outlined,
+                                iconTint: AppColors.textTertiary,
+                                iconBg: AppColors.surfaceAlt,
+                                title: 'Pending Bookings',
+                                value: '${dashboard.analytics.pendingBookings}',
+                                subLabel: 'Not yet batched',
+                                onTap: () =>
+                                    context.go('/admin/orders?tab=orders'),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            const _DashboardCounterNote(),
                             const SizedBox(height: 18),
                             Text(
                               'Quick Actions',
@@ -476,6 +485,80 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
   }
 }
 
+/// One row of the dashboard stat grid.
+///
+/// The cards used to sit in a `GridView.count` with a fixed 1.0 aspect ratio,
+/// so a title that wrapped to two lines ("Pending Bookings" at a larger display
+/// or text scale) had nowhere to grow: the card's `Spacer` collapsed and the
+/// sublabel was cut through its glyphs. Each row now takes the height its
+/// tallest card actually needs, so the card grows with the text instead of
+/// clipping it. The minimum keeps the squat single-line case looking like the
+/// square tiles it replaces.
+class _DashboardStatRow extends StatelessWidget {
+  const _DashboardStatRow({required this.left, required this.right});
+
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 160),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: left),
+            const SizedBox(width: 12),
+            Expanded(child: right),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Explains the two counter pairings the admin cannot otherwise reconcile:
+/// pending bookings that a batch run for a given date will not touch, and a
+/// rider who is available while carrying no stops.
+class _DashboardCounterNote extends StatelessWidget {
+  const _DashboardCounterNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 18,
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Pending bookings count every unbatched booking due today or '
+              'later, so a booking for a later date is pending but not '
+              'schedulable today — a batch run only picks up the stops due on '
+              'the date you choose. Available riders are on shift and free to '
+              'take a batch, which is why one can show no stops yet.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DashboardStatCard extends StatelessWidget {
   const _DashboardStatCard({
     required this.icon,
@@ -514,18 +597,20 @@ class _DashboardStatCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(title, style: Theme.of(context).textTheme.bodyMedium),
+            // The row gives every card the height its tallest sibling needs,
+            // so this only ever distributes slack. The sublabel is no longer
+            // `Flexible`: squeezing it was what clipped "Not yet batched"
+            // through the glyphs instead of ellipsising it.
             const Spacer(),
             Text(value, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 2),
-            Flexible(
-              child: Text(
-                subLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: subLabelColor),
-              ),
+            Text(
+              subLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: subLabelColor),
             ),
           ],
         ),

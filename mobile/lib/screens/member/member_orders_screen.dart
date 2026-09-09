@@ -65,6 +65,14 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
         .then((page) => page.items);
   }
 
+  Future<void> _openNewBooking() async {
+    await context.push<bool>('/member/bookings/new');
+    if (!mounted) {
+      return;
+    }
+    await _refresh();
+  }
+
   Future<void> _refresh() async {
     final future = _load(forceRefresh: true);
     if (!mounted) {
@@ -93,7 +101,8 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
     return FutureBuilder<List<BookingSummary>>(
       future: _ordersFuture,
       builder: (context, snapshot) {
-        final orders = _filtered(snapshot.data ?? const []);
+        final allOrders = snapshot.data ?? const <BookingSummary>[];
+        final orders = _filtered(allOrders);
         return Column(
           children: [
             TestKeys.semantics(
@@ -165,15 +174,22 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                         title: 'Unable to load orders',
                         message: describeError(ref, snapshot.error),
                       )
+                    // Nothing to filter yet: this account has never booked, so
+                    // the state offers the first booking instead of telling
+                    // the member their filter matched nothing.
+                    else if (allOrders.isEmpty)
+                      _FirstBookingEmptyState(onBook: _openNewBooking)
                     else if (orders.isEmpty)
                       TestKeys.semantics(
                         TestKeys.memberOrdersEmpty,
-                        const EmptyStateCard(
+                        EmptyStateCard(
                           key: TestKeys.memberOrdersEmpty,
                           icon: Icons.inventory_2_outlined,
                           title: 'No orders found',
-                          message:
-                              'Bookings that match this filter appear here.',
+                          message: _searchQuery.trim().isEmpty
+                              ? 'Bookings that match this filter appear here.'
+                              : 'No bookings match your search. Try another '
+                                    'reference, recipient or address.',
                         ),
                       )
                     else
@@ -225,6 +241,46 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
       ].join(' ').toLowerCase();
       return haystack.contains(query);
     }).toList();
+  }
+}
+
+/// First-run state for an account with no bookings at all.
+///
+/// [EmptyStateCard] carries no action slot, so the call to action is composed
+/// beside it rather than by widening the shared widget.
+class _FirstBookingEmptyState extends StatelessWidget {
+  const _FirstBookingEmptyState({required this.onBook});
+
+  final VoidCallback onBook;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TestKeys.semantics(
+          TestKeys.memberOrdersEmptyFirstRun,
+          const EmptyStateCard(
+            key: TestKeys.memberOrdersEmptyFirstRun,
+            icon: Icons.local_shipping_outlined,
+            title: 'No bookings yet',
+            message:
+                'You have not booked a delivery yet. Your orders will show up '
+                'here once you do.',
+          ),
+        ),
+        const SizedBox(height: 12),
+        TestKeys.semantics(
+          TestKeys.memberOrdersBookFirst,
+          ElevatedButton.icon(
+            key: TestKeys.memberOrdersBookFirst,
+            onPressed: onBook,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Book a Delivery'),
+          ),
+        ),
+      ],
+    );
   }
 }
 

@@ -1217,6 +1217,12 @@ class StopTarget {
   /// `Deliver to: Liza Mendoza` / `Pick up from: Isabel Navarro`
   String get targetLine => '${kind.targetVerb}: ${_orDash(name)}';
 
+  /// `Deliver to: 12 Governor Halili Ave, Bulacan` -- the one address this
+  /// stop sends the rider to. A row that prints both of the order's endpoints
+  /// on a single ellipsised line drops the destination, which is the half the
+  /// rider is travelling to (F47).
+  String get addressLine => '${kind.targetVerb}: ${_orDash(address)}';
+
   /// `Then deliver to: Liza Mendoza` / `Picked up from: Isabel Navarro`
   String? get counterpartLine {
     final other = counterpartName?.trim();
@@ -1267,6 +1273,96 @@ String? riderSecondaryAction(StopKind kind, String orderStatus) {
     return 'failed_attempt';
   }
   return null;
+}
+
+/// Order statuses that mean the parcel is already in the rider's hands.
+///
+/// Mirrors `POST_PICKUP_STATUSES` in
+/// `backend/src/common/constants/status-transitions.ts`. The backend closes an
+/// outstanding pickup stop as soon as an order reaches one of these, so a
+/// pickup stop that is still open while its order sits here is stale data
+/// rather than work waiting to be done.
+const Set<String> postPickupOrderStatuses = {
+  'picked_up',
+  'in_transit',
+  'arrived_at_hub',
+  'out_for_delivery',
+  'delivered',
+  'failed_attempt',
+  'returned_to_sender',
+};
+
+/// Order statuses after which nothing else happens at either stop.
+const Set<String> closedOrderStatuses = {
+  'delivered',
+  'cancelled',
+  'returned_to_sender',
+};
+
+/// Why a stop offers the rider no action.
+///
+/// [riderPrimaryAction] returning null is not one situation but four, and the
+/// stop screen used to render all of them as the same sentence ("No further
+/// rider action is available right now"), which is how a completed pickup on
+/// an order that had already moved on read as a dead end (F40).
+enum RiderStopIdleReason {
+  /// This stop's own work is done.
+  stopCompleted,
+
+  /// The order is delivered, cancelled or returned; this stop is history.
+  orderClosed,
+
+  /// The order has moved past this leg while the stop stayed open. The
+  /// backend closes these on transition, so seeing one means the route has
+  /// not caught up yet.
+  legOvertaken,
+
+  /// Nothing to do here yet -- the order has not reached this leg.
+  notYetReached,
+}
+
+/// Explains a stop with no available action, or null when one is available.
+RiderStopIdleReason? riderStopIdleReason({
+  required StopKind kind,
+  required String orderStatus,
+  required bool isStopCompleted,
+}) {
+  if (riderPrimaryAction(kind, orderStatus) != null) {
+    return null;
+  }
+  if (isStopCompleted) {
+    return RiderStopIdleReason.stopCompleted;
+  }
+  if (closedOrderStatuses.contains(orderStatus)) {
+    return RiderStopIdleReason.orderClosed;
+  }
+  if (kind.isPickup && postPickupOrderStatuses.contains(orderStatus)) {
+    return RiderStopIdleReason.legOvertaken;
+  }
+  return RiderStopIdleReason.notYetReached;
+}
+
+/// One sentence a rider can act on for each [RiderStopIdleReason].
+String riderStopIdleMessage(
+  RiderStopIdleReason reason,
+  StopKind kind,
+  String orderStatus,
+) {
+  final status = orderStatus.trim().isEmpty
+      ? 'not started'
+      : formatStatusLabel(orderStatus).toLowerCase();
+  switch (reason) {
+    case RiderStopIdleReason.stopCompleted:
+      return 'This ${kind.title.toLowerCase()} is complete. The order is $status.';
+    case RiderStopIdleReason.orderClosed:
+      return 'This order is $status. Nothing further is needed at this stop.';
+    case RiderStopIdleReason.legOvertaken:
+      return 'The order has already moved past pickup and is $status, so this '
+          'pickup is done. Pull down to refresh your route.';
+    case RiderStopIdleReason.notYetReached:
+      return 'No action is available while this order is $status. It opens up '
+          'once the earlier steps are finished.';
+  }
 }
 
 /// Button copy for the actions returned by [riderPrimaryAction] and
@@ -1419,6 +1515,64 @@ class RouteStop {
     contactNumber: contactNumber,
     counterpartName: kind.isPickup ? recipientName : senderName,
   );
+}
+
+/// A batch's progress as the two different numbers the rider screens need:
+/// how many stop rows are done, and which stop the rider is standing on.
+///
+/// They are not the same number and must not share a label. The route card
+/// used to print the current stop's position under a "/ N Stops" heading above
+/// a bar bound to the completed count, while the home card called the same
+/// batch "0 of 4 completed" — three readings of one batch.
+///
+/// Completion is read from the stop rows only. An order can advance past
+/// pickup while its pickup stop is still open; deriving completion from the
+/// order status here would hide that in the UI instead of reporting it.
+class RouteProgress {
+  const RouteProgress({
+    required this.total,
+    required this.completed,
+    this.currentSequence,
+    this.currentKind,
+  });
+
+  factory RouteProgress.fromStops(Iterable<RouteStop> stops) {
+    final sorted = [...stops]..sort((a, b) => a.sequence.compareTo(b.sequence));
+    var completed = 0;
+    RouteStop? current;
+    for (final stop in sorted) {
+      if (stop.isCompleted) {
+        completed += 1;
+        continue;
+      }
+      current ??= stop;
+    }
+    return RouteProgress(
+      total: sorted.length,
+      completed: completed,
+      currentSequence: current?.sequence,
+      currentKind: current?.kind,
+    );
+  }
+
+  final int total;
+
+  /// Stop rows marked completed. Every progress bar binds to this.
+  final int completed;
+
+  /// Route position of the first stop that is not done yet. A position, not a
+  /// count: on an in-order route it is one higher than [completed].
+  final int? currentSequence;
+
+  /// The kind of that stop, for the "Current: Pickup stop" heading.
+  final StopKind? currentKind;
+
+  int get remaining => total - completed < 0 ? 0 : total - completed;
+
+  bool get isComplete => total > 0 && completed >= total;
+
+  double get fraction =>
+      total <= 0 ? 0 : (completed / total).clamp(0.0, 1.0);
 }
 
 class NotificationItem {
@@ -1681,6 +1835,99 @@ class RiderDeliveryItem {
     final value = preferred?.trim();
     return value == null || value.isEmpty ? fallback : value;
   }
+
+  RiderStatusBucket get bucket => RiderStatusBucket.of(status);
+}
+
+/// The buckets a rider history row can be in. Every order status the history
+/// payload carries lands in exactly one of them, so a card that renders all
+/// four is a real partition of the list.
+///
+/// The history card used to show Total / Completed / Failed, which reads as a
+/// partition but left every in-progress and cancelled row in no bucket at all
+/// (66 total, 46 + 12 shown).
+enum RiderStatusBucket {
+  /// `delivered`.
+  completed,
+
+  /// `failed_attempt`, `returned_to_sender`.
+  failed,
+
+  /// `cancelled`.
+  cancelled,
+
+  /// Everything still moving: `order_placed` through `out_for_delivery`, plus
+  /// `rescheduled`.
+  inProgress;
+
+  static RiderStatusBucket of(String status) {
+    switch (status) {
+      case 'delivered':
+        return RiderStatusBucket.completed;
+      case 'failed_attempt':
+      case 'returned_to_sender':
+        return RiderStatusBucket.failed;
+      case 'cancelled':
+        return RiderStatusBucket.cancelled;
+    }
+    return RiderStatusBucket.inProgress;
+  }
+
+  /// A row the rider has no further action on. The history screen's "Current"
+  /// status filter is the complement of this.
+  bool get isArchived => this != RiderStatusBucket.inProgress;
+}
+
+/// How many history rows sit in each [RiderStatusBucket]. The counts partition
+/// the list, so [total] is their sum by construction.
+class RiderHistoryTally {
+  const RiderHistoryTally({
+    required this.completed,
+    required this.failed,
+    required this.cancelled,
+    required this.inProgress,
+  });
+
+  factory RiderHistoryTally.fromDeliveries(
+    Iterable<RiderDeliveryItem> deliveries,
+  ) {
+    var completed = 0;
+    var failed = 0;
+    var cancelled = 0;
+    var inProgress = 0;
+    for (final delivery in deliveries) {
+      switch (delivery.bucket) {
+        case RiderStatusBucket.completed:
+          completed += 1;
+        case RiderStatusBucket.failed:
+          failed += 1;
+        case RiderStatusBucket.cancelled:
+          cancelled += 1;
+        case RiderStatusBucket.inProgress:
+          inProgress += 1;
+      }
+    }
+    return RiderHistoryTally(
+      completed: completed,
+      failed: failed,
+      cancelled: cancelled,
+      inProgress: inProgress,
+    );
+  }
+
+  final int completed;
+  final int failed;
+  final int cancelled;
+  final int inProgress;
+
+  int get total => completed + failed + cancelled + inProgress;
+
+  int countOf(RiderStatusBucket bucket) => switch (bucket) {
+    RiderStatusBucket.completed => completed,
+    RiderStatusBucket.failed => failed,
+    RiderStatusBucket.cancelled => cancelled,
+    RiderStatusBucket.inProgress => inProgress,
+  };
 }
 
 class WeeklyVolumePoint {

@@ -551,7 +551,11 @@ class _DeliveryExecutionScreenState
                   ),
                 )
               else
-                const Text('No further rider action is available right now.'),
+                _IdleStopNotice(
+                  reason: _idleReason(detail.status)!,
+                  kind: _stopKind,
+                  orderStatus: detail.status,
+                ),
               if (secondaryAction != null) ...[
                 const SizedBox(height: 10),
                 SizedBox(
@@ -653,7 +657,87 @@ class _DeliveryExecutionScreenState
   String? _secondaryAction(String status, String stopType) =>
       riderSecondaryAction(StopKind.parse(stopType), status);
 
+  /// Why this stop has no action, for the cases where [_primaryAction] is
+  /// null. A pickup stop whose order has already advanced past pickup used to
+  /// land here reading "No further rider action is available right now",
+  /// which is what made the Continue Pickup call to action a dead end (F40).
+  RiderStopIdleReason? _idleReason(String status) => riderStopIdleReason(
+    kind: _stopKind,
+    orderStatus: status,
+    isStopCompleted: widget.routeStop?.isCompleted ?? false,
+  );
+
   String _labelForAction(String action) => riderActionLabel(action);
+}
+
+/// Stands in for the action button when a stop has none, saying which of the
+/// four idle situations this is instead of one flat sentence for all of them.
+class _IdleStopNotice extends StatelessWidget {
+  const _IdleStopNotice({
+    required this.reason,
+    required this.kind,
+    required this.orderStatus,
+  });
+
+  final RiderStopIdleReason reason;
+  final StopKind kind;
+  final String orderStatus;
+
+  /// Settled work reads teal, waiting reads amber, and a closed order is
+  /// neutral -- the same tones the rest of the rider screens use for those
+  /// three states.
+  (Color, Color, IconData) get _tone {
+    switch (reason) {
+      case RiderStopIdleReason.stopCompleted:
+      case RiderStopIdleReason.legOvertaken:
+        return (
+          AppColors.teal,
+          AppColors.tealTint,
+          Icons.check_circle_outline_rounded,
+        );
+      case RiderStopIdleReason.orderClosed:
+        return (
+          AppColors.textSecondary,
+          AppColors.surfaceAlt,
+          Icons.inventory_2_outlined,
+        );
+      case RiderStopIdleReason.notYetReached:
+        return (
+          AppColors.amber,
+          AppColors.amberTint,
+          Icons.schedule_rounded,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (foreground, background, icon) = _tone;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: foreground),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: foreground),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              riderStopIdleMessage(reason, kind, orderStatus),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _RouteHeroMap extends StatefulWidget {

@@ -25,6 +25,26 @@ DateTime philippineToday() {
   return DateTime(now.year, now.month, now.day);
 }
 
+/// Time-of-day greeting for a Philippine wall-clock time.
+///
+/// [wallClock] must already be Philippine wall-clock — pass nothing to greet
+/// for [philippineNow], or pass a value from [philippineNow] / a picker.
+///
+/// Cut-offs, matching how the office reads the day:
+///   00:00-11:59 -> Good morning
+///   12:00-17:59 -> Good afternoon
+///   18:00-23:59 -> Good evening
+String philippineGreeting([DateTime? wallClock]) {
+  final hour = (wallClock ?? philippineNow()).hour;
+  if (hour < 12) {
+    return 'Good morning';
+  }
+  if (hour < 18) {
+    return 'Good afternoon';
+  }
+  return 'Good evening';
+}
+
 DateTime addPhilippineDays(DateTime date, int days) {
   return DateTime(date.year, date.month, date.day + days);
 }

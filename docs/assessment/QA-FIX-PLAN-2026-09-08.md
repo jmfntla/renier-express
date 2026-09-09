@@ -333,6 +333,39 @@ Three code paths reach a same-day pickup+delivery and they disagree:
 
 Each file below is independent of the others. Parallelise freely.
 
+> **Status (2026-09-09, this branch): all 38 findings done.**
+> Verification for the whole wave: backend `npm run build` clean, `npx jest` **180/180**,
+> `app.e2e-spec` **58/58**, `flutter analyze` back at its pre-wave baseline (one
+> pre-existing `deprecated_member_use` info), `flutter test` green. `directions-api.e2e-spec`
+> still fails on this machine for the unrelated live-endpoint reason recorded in Wave 2.
+>
+> **F40 was the one with a root cause worth naming.** `assigned -> out_for_delivery` is a
+> legal edge in `STATUS_TRANSITIONS`, but `status.service.ts` only closed the pickup stop on
+> `picked_up` / `arrived_at_hub`. Any order that took the shortcut — which is exactly what
+> the simulation seeder does, since `statusPath()` walks the shortest legal path — left a
+> pickup stop that nothing could ever close. That single open row is what made the batch
+> counters read "0 of 4 completed / 4 stops remaining" for a batch already out for delivery,
+> and what left the stop screen with no action to offer behind a "Continue Pickup" CTA.
+> Three changes: `POST_PICKUP_STATUSES` in `common/constants/status-transitions.ts` (one set,
+> also replacing `booking.service.ts`'s inline copy from Wave 2's F61); the status service
+> closes an outstanding pickup stop on any of them, annotating the stop when it was closed by
+> inference rather than by a rider; and migration `0005_close_orphan_pickup_stops.sql`
+> backfills the rows already written that way, dating each from its order's own history.
+> On the client, `riderStopIdleReason` distinguishes the four situations that used to render
+> as one sentence, so a completed pickup reads as complete instead of as a dead end.
+>
+> **Still open after this wave — the same-order integrity hole F40 sits on.** The transition
+> table lets a rider mark a delivery stop `out_for_delivery` on an order that never passed
+> through `picked_up`, which also skips the proof-of-pickup requirement that
+> `picked_up` enforces. Closing the pickup stop makes the data honest; it does not decide
+> whether that path should exist. Every order gets both a pickup and a delivery stop at
+> creation, so there is no legitimate no-pickup order in this system — but removing the edge
+> changes the seeder and `e2e/helpers/api-driver.ts`, so it is a decision, not a cleanup.
+>
+> **Verified only headlessly.** Every geometry fix in this wave (F2, F5, F14, F28, F32, F49,
+> F66, F7) and the whole of F34's live geocoding need a device: there is no emulator on this
+> machine and the Maps key is restricted by package name + signing SHA-1.
+
 ## `mobile/lib/screens/admin/admin_home_screen.dart`
 
 - **F1 [MED]** — `:205` hardcodes `'Good afternoon, $firstName'`. Observed at 07:34 and 08:11.

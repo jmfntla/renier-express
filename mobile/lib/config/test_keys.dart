@@ -27,6 +27,13 @@ class TestKeys {
   static const loginRegisterLink = ValueKey('login.register_link');
   static const accountStatusLogout = ValueKey('account_status.logout');
 
+  static const forgotPasswordEmail = ValueKey('forgot_password.email');
+  static const forgotPasswordSubmit = ValueKey('forgot_password.submit');
+  static const forgotPasswordResult = ValueKey('forgot_password.result');
+  static const forgotPasswordBackToLogin = ValueKey(
+    'forgot_password.back_to_login',
+  );
+
   static const registerFullName = ValueKey('register.full_name');
   static const registerInviteCode = ValueKey('register.invite_code');
   static const registerEmail = ValueKey('register.email');
@@ -63,6 +70,10 @@ class TestKeys {
     'member.orders.filter.cancelled',
   );
   static const memberOrdersEmpty = ValueKey('member.orders.empty');
+  static const memberOrdersEmptyFirstRun = ValueKey(
+    'member.orders.empty.first_run',
+  );
+  static const memberOrdersBookFirst = ValueKey('member.orders.book_first');
 
   static const memberNotificationsHeader = ValueKey(
     'member.notifications.header',
@@ -117,6 +128,19 @@ class TestKeys {
   static const adminProfileChangePassword = ValueKey(
     'admin.profile.change_password',
   );
+  static const adminProfileHelpFaqs = ValueKey('admin.profile.help_faqs');
+  static const adminProfileDeliveryGuidelines = ValueKey(
+    'admin.profile.delivery_guidelines',
+  );
+  static const adminProfileContactSupport = ValueKey(
+    'admin.profile.contact_support',
+  );
+  static const adminProfileTermsOfService = ValueKey(
+    'admin.profile.terms_of_service',
+  );
+  static const adminProfilePrivacyPolicy = ValueKey(
+    'admin.profile.privacy_policy',
+  );
   static const adminProfileLogout = ValueKey('admin.profile.logout');
 
   static const riderProfileHeader = ValueKey('rider.profile.header');
@@ -129,7 +153,19 @@ class TestKeys {
   static const riderProfilePushNotifications = ValueKey(
     'rider.profile.push_notifications',
   );
+  // `riderProfileHelp` keys the Contact Support row. It kept its original key
+  // and route when the row moved into the Support & Info group.
   static const riderProfileHelp = ValueKey('rider.profile.help');
+  static const riderProfileHelpFaqs = ValueKey('rider.profile.help_faqs');
+  static const riderProfileDeliveryGuidelines = ValueKey(
+    'rider.profile.delivery_guidelines',
+  );
+  static const riderProfileTermsOfService = ValueKey(
+    'rider.profile.terms_of_service',
+  );
+  static const riderProfilePrivacyPolicy = ValueKey(
+    'rider.profile.privacy_policy',
+  );
   static const riderProfileLogout = ValueKey('rider.profile.logout');
 
   static const bookingPickupAddress = ValueKey('booking.pickup_address');

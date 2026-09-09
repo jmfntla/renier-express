@@ -657,6 +657,29 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     });
   }
 
+  /// Asks about saving the sender/recipient addresses *before* the booking is
+  /// filed.
+  ///
+  /// These prompts used to run after the booking existed, which dropped a
+  /// dialog on top of the "Booking created successfully." snackbar: two
+  /// interruptions at once, and an answer that could no longer change
+  /// anything (F39). Asking first keeps the address decision part of filling
+  /// in the form, and leaves the success feedback on its own.
+  Future<void> _promptSaveAddressesBeforeSubmit() async {
+    final senderSave = _collectSaveData(isSender: true);
+    if (senderSave != null) {
+      await _promptSaveAddress(context, senderSave);
+    }
+    if (!mounted) {
+      return;
+    }
+
+    final recipientSave = _collectSaveData(isSender: false);
+    if (recipientSave != null) {
+      await _promptSaveAddress(context, recipientSave);
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -668,9 +691,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       return;
     }
 
-    // Collect save-address data *before* any async work / navigation.
-    final senderSave = _collectSaveData(isSender: true);
-    final recipientSave = _collectSaveData(isSender: false);
+    await _promptSaveAddressesBeforeSubmit();
+    if (!mounted) {
+      return;
+    }
 
     setState(() => _isSubmitting = true);
     try {
@@ -720,20 +744,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         );
       }
 
-      // Show save-address dialogs before popping so the context is still valid.
-      if (senderSave != null) {
-        await _promptSaveAddress(context, senderSave);
-      }
-      if (!mounted) {
-        return;
-      }
-      if (recipientSave != null) {
-        await _promptSaveAddress(context, recipientSave);
-      }
-      if (!mounted) {
-        return;
-      }
-
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) {
@@ -754,15 +764,14 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         key: _formKey,
         child: Column(
           children: [
+            // No step counter and no progress dots: this is one page that ends
+            // in "Create Booking". The header used to promise "1 of 3" with
+            // three dots under it, and steps 2 and 3 never existed (F36).
             CenteredTitleBar(
               title: 'New Booking',
               leading: IconButton(
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-              ),
-              trailing: Text(
-                '1 of 3',
-                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
             Expanded(
@@ -774,9 +783,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Center(child: _ProgressDots()),
-                        const SizedBox(height: 22),
-
                         // ── Pickup / Sender section ─────────────────────
                         Text(
                           'Pickup Details',
@@ -1147,26 +1153,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         const SizedBox(height: 16),
                         TestKeys.semantics(
                           TestKeys.bookingTimeWindow,
-                          DropdownButtonFormField<TimeWindowPreference?>(
+                          _TimeWindowPicker(
                             key: TestKeys.bookingTimeWindow,
-                            initialValue: _timeWindowPreference,
-                            decoration: const InputDecoration(
-                              hintText: 'Preferred time window',
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: TimeWindowPreference.morning,
-                                child: Text('Morning'),
-                              ),
-                              DropdownMenuItem(
-                                value: TimeWindowPreference.afternoon,
-                                child: Text('Afternoon'),
-                              ),
-                              DropdownMenuItem(
-                                value: TimeWindowPreference.evening,
-                                child: Text('Evening'),
-                              ),
-                            ],
+                            value: _timeWindowPreference,
                             onChanged: (value) =>
                                 setState(() => _timeWindowPreference = value),
                           ),
@@ -1681,57 +1670,157 @@ class _AddressField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A read-only text field cannot ellipsise: it clipped the address at two
+    // lines mid-word, so a truncated "Blk 12 Lot 4, Phase 3, Camella Homes,
+    // Molino IV, Bacoor..." read as the whole value (F35). The address is
+    // picked, never typed, so the field renders the value as text — which can
+    // ellipsise — and keeps the FormField for validation and the field key.
     return TestKeys.semantics(
       fieldKey,
-      TextFormField(
+      FormField<String>(
         key: fieldKey,
-        controller: controller,
-        validator: validator,
+        initialValue: controller.text,
         autovalidateMode: AutovalidateMode.onUserInteraction,
-        readOnly: true,
-        minLines: 1,
-        maxLines: 2,
-        onTap: onTap,
-        decoration: InputDecoration(
-          hintText: hintText,
-          errorText: errorText,
-          prefixIcon: Icon(icon, color: AppColors.primary),
-          suffixIcon: IconButton(
-            tooltip: 'Pick address',
-            onPressed: onTap,
-            icon: const Icon(Icons.map_outlined, color: AppColors.primary),
-          ),
-        ),
+        // The controller is the source of truth; the validator reads it
+        // directly so the field can never validate a stale copy.
+        validator: (_) => validator(controller.text),
+        builder: (state) {
+          final value = controller.text.trim();
+          // Picking a new address clears the previous error without waiting
+          // for the next submit, matching the typed fields on this form.
+          if (value.isNotEmpty && controller.text != (state.value ?? '')) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (state.mounted) {
+                state.didChange(controller.text);
+              }
+            });
+          }
+          return InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: InputDecorator(
+              isEmpty: value.isEmpty,
+              decoration: InputDecoration(
+                hintText: hintText,
+                errorText: errorText ?? state.errorText,
+                prefixIcon: Icon(icon, color: AppColors.primary),
+                suffixIcon: IconButton(
+                  tooltip: 'Pick address',
+                  onPressed: onTap,
+                  icon: const Icon(
+                    Icons.map_outlined,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              child: value.isEmpty
+                  ? null
+                  : Text(
+                      value,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-class _ProgressDots extends StatelessWidget {
-  const _ProgressDots();
+/// The preferred time window, rendered the way the admin's manual-delivery
+/// form already renders it: three labelled icon cards under a field label
+/// (F37/F71). It used to be a bare dropdown whose only hint was the placeholder
+/// text, which vanished as soon as a value was chosen — the one field on this
+/// form with no label above it. The label uses this form's own label style
+/// (`titleMedium`) rather than the admin form's, so it sits with its
+/// neighbours.
+class _TimeWindowPicker extends StatelessWidget {
+  const _TimeWindowPicker({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final TimeWindowPreference? value;
+  final ValueChanged<TimeWindowPreference?> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _dot(true),
-        const SizedBox(width: 8),
-        _dot(false),
-        const SizedBox(width: 8),
-        _dot(false),
-      ],
-    );
-  }
+    const options = [
+      (TimeWindowPreference.morning, 'Morning', Icons.wb_sunny_outlined),
+      (TimeWindowPreference.afternoon, 'Afternoon', Icons.wb_cloudy_outlined),
+      (TimeWindowPreference.evening, 'Evening', Icons.nights_stay_outlined),
+    ];
 
-  Widget _dot(bool active) {
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        color: active ? AppColors.primary : AppColors.borderStrong,
-        shape: BoxShape.circle,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Preferred Time Window',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: options.map((opt) {
+            final (pref, label, icon) = opt;
+            final selected = value == pref;
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: opt == options.last ? 0 : 8),
+                child: InkWell(
+                  // Tapping the selected card clears the preference, the same
+                  // way the dropdown's null value did.
+                  onTap: () => onChanged(selected ? null : pref),
+                  borderRadius: BorderRadius.circular(10),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppColors.primaryTint
+                          : AppColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected ? AppColors.primary : AppColors.border,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          icon,
+                          size: 18,
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: selected
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.normal,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
     );
   }
 }

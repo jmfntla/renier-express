@@ -1016,113 +1016,42 @@ class _BatchHeroCard extends StatelessWidget {
     final previewStops = overrideStops != null
         ? _routePreviewStopsFromList(stopsSource)
         : _routePreviewStops(stopsSource);
+    // The map carries the route and nothing else. The code, date, stop count
+    // and rider used to be painted over the tiles, where road lines and the
+    // map's own legend ran straight through them; every one of those values is
+    // rendered legibly elsewhere on this screen (the code in the title bar, the
+    // date in _BatchMetaCard, the stop count in _BatchRouteCard and the section
+    // header, the rider in _BatchRiderCard).
     return SizedBox(
       width: double.infinity,
       child: SurfaceCard(
         padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: AppRadii.md),
-              child: SizedBox(
-                height: 220,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: previewStops.isNotEmpty && MapsConfig.isConfigured
-                          ? RoutePreviewMap(
-                              mapId: 'admin-batch-${detail.id}',
-                              hubId: detail.hub,
-                              stops: previewStops,
-                              height: 220,
-                            )
-                          : DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: const BorderRadius.vertical(
-                                  top: AppRadii.md,
-                                ),
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xFF13243B),
-                                    Color(0xFF21496F),
-                                  ],
-                                ),
-                              ),
-                              child: Opacity(
-                                opacity: 0.14,
-                                child: CustomPaint(
-                                  painter: _RoutePreviewPainter(),
-                                ),
-                              ),
-                            ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: const BorderRadius.vertical(
-                              top: AppRadii.md,
-                            ),
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.10),
-                                Colors.black.withValues(alpha: 0.42),
-                              ],
-                              stops: const [0.28, 1],
-                            ),
-                          ),
-                        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: AppRadii.md),
+          child: SizedBox(
+            height: 220,
+            child: previewStops.isNotEmpty && MapsConfig.isConfigured
+                ? RoutePreviewMap(
+                    mapId: 'admin-batch-${detail.id}',
+                    hubId: detail.hub,
+                    stops: previewStops,
+                    height: 220,
+                  )
+                : DecoratedBox(
+                    decoration: const BoxDecoration(
+                      borderRadius: BorderRadius.vertical(top: AppRadii.md),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF13243B), Color(0xFF21496F)],
                       ),
                     ),
-                    IgnorePointer(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Spacer(),
-                            Text(
-                              detail.displayCode,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 8,
-                              children: [
-                                _HeroStat(
-                                  label: 'Date',
-                                  value: _formatBatchDate(detail.batchDate),
-                                ),
-                                _HeroStat(
-                                  label: 'Stops',
-                                  value: '${detail.stopCount}',
-                                ),
-                                _HeroStat(
-                                  label: 'Rider',
-                                  value:
-                                      detail.assignedRiderName ?? 'Unassigned',
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                    child: Opacity(
+                      opacity: 0.14,
+                      child: CustomPaint(painter: _RoutePreviewPainter()),
                     ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+                  ),
+          ),
         ),
       ),
     );
@@ -2894,43 +2823,6 @@ class _AsyncBottomSheetState extends StatelessWidget {
             child,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: Colors.white70),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
       ),
     );
   }

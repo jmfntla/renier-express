@@ -41,6 +41,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String? _error;
   XFile? _dcphIdPhoto;
   late final TapGestureRecognizer _termsRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
 
   @override
   void initState() {
@@ -48,11 +49,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _inviteCodeController.text = widget.initialInviteCode?.trim() ?? '';
     _termsRecognizer = TapGestureRecognizer()
       ..onTap = () => context.push('/terms-of-service');
+    // F29: the consent box names the Privacy Policy, so the document has to be
+    // openable from here. Its route is allowed for signed-out visitors in
+    // `app.dart`'s redirect alongside /terms-of-service.
+    _privacyRecognizer = TapGestureRecognizer()
+      ..onTap = () => context.push('/privacy-policy');
   }
 
   @override
   void dispose() {
     _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
     _inviteCodeController.dispose();
     _nameController.dispose();
     _emailController.dispose();
@@ -272,21 +279,35 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ],
                           ),
                         )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.add_a_photo_outlined,
-                              size: 32,
-                              color: AppColors.textTertiary,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Tap to take or upload your DCPH ID photo',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.textSecondary),
-                            ),
-                          ],
+                      // F28: the label sat hard against the box's border on a
+                      // narrow screen. It now has its own inset and wraps
+                      // centred inside it instead of touching the edge.
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.add_a_photo_outlined,
+                                size: 32,
+                                color: AppColors.textTertiary,
+                              ),
+                              const SizedBox(height: 8),
+                              Flexible(
+                                child: Text(
+                                  'Tap to take or upload your DCPH ID photo',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                 ),
               ),
@@ -324,8 +345,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   },
                   decoration: const InputDecoration(
                     hintText: 'Ab3dE6fGh1',
+                    // F27: the default single helper line ellipsised this to
+                    // "Contact Renier Express on Facebook for i...", hiding
+                    // what the user is being told to ask for.
                     helperText:
                         'Contact Renier Express on Facebook for invite code',
+                    helperMaxLines: 2,
                   ),
                 ),
               ),
@@ -498,11 +523,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         TextSpan(
                           text: 'Terms of Service',
                           recognizer: _termsRecognizer,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          style: _consentLinkStyle(context),
+                        ),
+                        const TextSpan(text: ' and the '),
+                        TextSpan(
+                          text: 'Privacy Policy',
+                          recognizer: _privacyRecognizer,
+                          style: _consentLinkStyle(context),
                         ),
                         const TextSpan(text: ' before creating an account.'),
                       ],
@@ -534,6 +561,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Shared by both consent links so Terms and Privacy Policy read as the same
+  /// kind of control.
+  TextStyle? _consentLinkStyle(BuildContext context) {
+    return Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: AppColors.primary,
+      fontWeight: FontWeight.w700,
     );
   }
 

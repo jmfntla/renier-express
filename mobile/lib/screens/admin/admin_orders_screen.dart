@@ -27,6 +27,12 @@ class AdminOrdersScreen extends ConsumerStatefulWidget {
 
 class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
     with LiveRefreshMixin {
+  /// The generate-batches FAB floats over the list, so the tabs that show it
+  /// reserve its height plus its margin at the bottom of the scrolling
+  /// content. Without this the last card's stat row sits under the button at
+  /// every scroll offset and its stop count is never readable.
+  static const double _fabClearance = 72;
+
   late Future<_AdminManageData> _manageFuture;
   late _AdminManageTab _selectedTab;
   late final TextEditingController _searchController;
@@ -314,9 +320,10 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
       future: _manageFuture,
       builder: (context, snapshot) {
         final data = snapshot.data ?? _AdminManageData.empty();
+        final showsGenerateFab = _selectedTab == _AdminManageTab.batches;
         return Scaffold(
           backgroundColor: AppColors.background,
-          floatingActionButton: _selectedTab == _AdminManageTab.batches
+          floatingActionButton: showsGenerateFab
               ? TestKeys.semantics(
                   TestKeys.adminGenerateBatches,
                   FloatingActionButton(
@@ -332,11 +339,11 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             child: Column(
               children: [
                 CenteredTitleBar(
+                  // Manage is a root tab: nothing sits under it on the stack,
+                  // so there is nothing to go back to. The arrow that used to
+                  // be here went sideways to the Home tab, which the nav bar
+                  // below already does (F7).
                   title: _titleForTab(_selectedTab),
-                  leading: IconButton(
-                    onPressed: () => context.go('/admin'),
-                    icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                  ),
                   trailing: IconButton(
                     onPressed: _refresh,
                     icon: const Icon(Icons.refresh_rounded, size: 20),
@@ -351,7 +358,12 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                     onRefresh: _refresh,
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        12,
+                        16,
+                        showsGenerateFab ? 24 + _fabClearance : 24,
+                      ),
                       children: [
                         snapshot.connectionState == ConnectionState.waiting
                             ? const Padding(
@@ -600,6 +612,33 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
     );
   }
 
+  /// True when the status/date chips narrow the page the server returned.
+  /// The search box does not count: the server applies it, so `ordersTotal`
+  /// already reflects it.
+  bool get _hasLocalOrderFilter =>
+      _orderFilter != 'all' || _orderDateFilter != null;
+
+  /// The line above the order list. `ordersTotal` counts every order matching
+  /// on the server, which is the honest answer only while the chips are off;
+  /// once they narrow the downloaded page the only number this screen can
+  /// stand behind is how many of the rows it holds matched. Printing the
+  /// server total there is what put "218 orders" above "No orders found".
+  String _orderCountLabel(_AdminManageData data, int matching) {
+    final loaded = data.orders.length;
+    final total = data.ordersTotal;
+    if (!_hasLocalOrderFilter) {
+      return data.ordersHasMore
+          ? 'Showing $loaded of $total order${total == 1 ? '' : 's'}'
+          : '$total order${total == 1 ? '' : 's'}';
+    }
+    if (data.ordersHasMore) {
+      return '$matching of the first $loaded order${loaded == 1 ? '' : 's'} '
+          'match this filter ($total in total)';
+    }
+    return '$matching of $loaded order${loaded == 1 ? '' : 's'} '
+        'match this filter';
+  }
+
   Widget _buildOrderTab(_AdminManageData data) {
     // The server already applied the text search and the page size; only the
     // status/date chips are still narrowed here.
@@ -655,20 +694,25 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         ),
         const SizedBox(height: 8),
         Text(
-          // The server's total, not how many rows happen to be downloaded.
-          '${data.ordersTotal} order${data.ordersTotal == 1 ? '' : 's'}',
+          _orderCountLabel(data, visible.length),
+          key: const ValueKey('admin.manage.orders.count'),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: AppColors.textTertiary,
           ),
         ),
         const SizedBox(height: 12),
         if (visible.isEmpty)
-          const EmptyStateCard(
+          EmptyStateCard(
             icon: Icons.inventory_2_outlined,
             title: 'No orders found',
-            message: 'Orders that match this filter will appear here.',
+            // A chip can filter a whole page away while later pages still
+            // hold matches, so say that rather than implying there are none.
+            message: hasMore
+                ? 'None of the ${data.orders.length} orders loaded so far '
+                      'match this filter. Load more to keep looking.'
+                : 'Orders that match this filter will appear here.',
           )
-        else ...[
+        else
           ...visible.map(
             (order) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -678,22 +722,25 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
               ),
             ),
           ),
-          if (hasMore)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: OutlinedButton(
-                onPressed: _isLoadingMoreOrders ? null : _loadMoreOrders,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: Text(
-                  _isLoadingMoreOrders
-                      ? 'Loading…'
-                      : 'Load More ($remaining remaining)',
-                ),
+        if (hasMore)
+          Padding(
+            // The cards carry their own 12px gap; the empty state does not.
+            padding: EdgeInsets.only(
+              top: visible.isEmpty ? 12 : 0,
+              bottom: 12,
+            ),
+            child: OutlinedButton(
+              onPressed: _isLoadingMoreOrders ? null : _loadMoreOrders,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: Text(
+                _isLoadingMoreOrders
+                    ? 'Loading…'
+                    : 'Load More ($remaining remaining)',
               ),
             ),
-        ],
+          ),
       ],
     );
   }
@@ -1210,13 +1257,9 @@ class _BatchManagementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusKey = batch.status.toLowerCase();
-    final accent = switch (statusKey) {
-      'active' => AppColors.primary,
-      'assigned' => AppColors.amber,
-      'completed' => AppColors.teal,
-      _ => AppColors.textTertiary,
-    };
-    final statusPill = _statusPalette(statusKey);
+    final statusPill = _batchStatusPalette(statusKey);
+    // The stop count reads as part of the status, so it takes the same accent.
+    final accent = statusPill.foreground;
     final hubLabel = formatStatusLabel(batch.hub);
     final theme = Theme.of(context);
 
@@ -1282,14 +1325,16 @@ class _BatchManagementCard extends StatelessWidget {
                     children: [
                       InfoPill(
                         label: hubLabel,
+                        icon: Icons.place_outlined,
                         backgroundColor: AppColors.primaryTint,
                         foregroundColor: AppColors.primary,
                       ),
                       const SizedBox(height: 6),
                       InfoPill(
                         label: batch.displayStatus,
-                        backgroundColor: statusPill.$1,
-                        foregroundColor: statusPill.$2,
+                        icon: statusPill.icon,
+                        backgroundColor: statusPill.background,
+                        foregroundColor: statusPill.foreground,
                       ),
                     ],
                   ),
@@ -1302,10 +1347,10 @@ class _BatchManagementCard extends StatelessWidget {
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                // The two indicators share whatever the total is not using, so
-                // a phone-width card ellipsises "Pickup"/"Delivery" instead of
-                // overflowing the row. The stop total keeps its full width —
-                // it is the number that matters most here.
+                // The two indicators share whatever the total is not using.
+                // Their words scale down rather than ellipsise, so a wider
+                // count never costs a label its ending. The stop total keeps
+                // its full width — it is the number that matters most here.
                 child: Row(
                   children: [
                     Expanded(
@@ -1322,7 +1367,7 @@ class _BatchManagementCard extends StatelessWidget {
                           Container(
                             width: 1,
                             height: 30,
-                            margin: const EdgeInsets.symmetric(horizontal: 12),
+                            margin: const EdgeInsets.symmetric(horizontal: 8),
                             color: AppColors.border,
                           ),
                           Flexible(
@@ -1455,14 +1500,20 @@ class _StopIndicator extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 3),
-        // The icon and count stay legible at any width; only the word gives.
+        // A wider count used to eat the label's box and ellipsise the longer
+        // of the two words ("Delive..."). Scaling the word down keeps it whole
+        // at any width the row can still fit the icon and count in.
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
         ),
@@ -1805,8 +1856,13 @@ class _RiderManagementCard extends StatelessWidget {
                 ),
                 if (rider.currentBatchId != null) ...[
                   const SizedBox(height: 8),
+                  // `/admin/riders` carries the current batch's uuid and no
+                  // batch code, so this line used to be a bare uuid wrapped
+                  // over two lines. The same payload does carry the batch's
+                  // progress, which is what an admin can act on.
                   Text(
-                    rider.currentBatchId!,
+                    'Current batch: ${rider.remainingStops} of '
+                    '${rider.currentBatchStopCount} stops remaining',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -2583,6 +2639,42 @@ String _memberStatusLabel(String status) {
     'cancelled' => (AppColors.surfaceAlt, AppColors.textSecondary),
     'failed' => (AppColors.primaryTint, AppColors.primary),
     _ => (AppColors.surfaceAlt, AppColors.textSecondary),
+  };
+}
+
+/// Colours for a batch's status pill, off the normalised status the backend
+/// serves (`draft` | `assigned` | `active` | `completed`).
+///
+/// The hub pill and the status pill both used the brand red, so an in-progress
+/// batch read as an error next to its region. Red is now the hub tag's alone:
+/// amber means "waiting on something", teal "under way or finished" — the same
+/// reading as the order pills below and the rider pills above — and the icon
+/// plus the label separate In Progress from Completed.
+({Color background, Color foreground, IconData icon}) _batchStatusPalette(
+  String status,
+) {
+  return switch (status) {
+    'assigned' => (
+      background: AppColors.amberTint,
+      foreground: AppColors.amber,
+      icon: Icons.assignment_ind_outlined,
+    ),
+    'active' => (
+      background: AppColors.tealTint,
+      foreground: AppColors.teal,
+      icon: Icons.local_shipping_outlined,
+    ),
+    'completed' => (
+      background: AppColors.tealTint,
+      foreground: AppColors.teal,
+      icon: Icons.check_circle_outline,
+    ),
+    // 'draft', and anything a later backend adds: nothing is under way yet.
+    _ => (
+      background: AppColors.surfaceAlt,
+      foreground: AppColors.textSecondary,
+      icon: Icons.person_off_outlined,
+    ),
   };
 }
 

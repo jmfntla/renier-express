@@ -221,17 +221,23 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                // The one primary action on this screen, so it is the one
+                // filled button: brand red, matching every other primary in
+                // the app. It used to be a teal outline, which read as a
+                // second Sign Out (the only other full-width button here) in
+                // a colour the rest of the app never uses for a button.
                 SizedBox(
                   width: double.infinity,
                   child: TestKeys.semantics(
                     TestKeys.adminProfileAnalytics,
-                    OutlinedButton(
+                    FilledButton(
                       key: TestKeys.adminProfileAnalytics,
                       onPressed: () => context.push('/admin/analytics'),
-                      style: OutlinedButton.styleFrom(
+                      style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
-                        foregroundColor: AppColors.teal,
-                        side: const BorderSide(color: AppColors.teal),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(AppRadii.sm),
+                        ),
                       ),
                       child: const Text('Open Analytics Dashboard'),
                     ),
@@ -244,8 +250,6 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   items: [
                     _SettingsItem(
                       icon: Icons.access_time_rounded,
-                      iconTint: AppColors.primary,
-                      iconBg: AppColors.primaryTint,
                       label: 'Cutoff Time',
                       subtitle: cutoffSubtitle,
                       testKey: TestKeys.adminProfileCutoffTime,
@@ -253,8 +257,6 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                     ),
                     _SettingsItem(
                       icon: Icons.inventory_2_outlined,
-                      iconTint: AppColors.primary,
-                      iconBg: AppColors.primaryTint,
                       label: 'Daily Capacity',
                       subtitle: capacitySubtitle,
                       testKey: TestKeys.adminProfileCapacity,
@@ -269,8 +271,6 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   items: [
                     _SettingsItem(
                       icon: Icons.paid_outlined,
-                      iconTint: AppColors.teal,
-                      iconBg: AppColors.tealTint,
                       label: 'Delivery Fee',
                       subtitle: deliveryFeeSubtitle,
                       testKey: TestKeys.adminProfileDeliveryFee,
@@ -285,8 +285,6 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   items: [
                     _SettingsItem(
                       icon: Icons.notifications_none_rounded,
-                      iconTint: AppColors.primary,
-                      iconBg: AppColors.primaryTint,
                       label: 'Push Preferences',
                       testKey: TestKeys.adminProfilePushPreferences,
                       onTap: () => context.push('/notification-preferences'),
@@ -302,8 +300,6 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       icon: _exportingCsv
                           ? Icons.hourglass_top_rounded
                           : Icons.download_rounded,
-                      iconTint: AppColors.teal,
-                      iconBg: AppColors.tealTint,
                       label: 'Export All Data',
                       subtitle: _exportingCsv ? 'Exporting…' : 'Last 30 days as CSV',
                       testKey: TestKeys.adminProfileExport,
@@ -333,6 +329,47 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       label: 'Change Password',
                       testKey: TestKeys.adminProfileChangePassword,
                       onTap: () => context.push('/account/change-password'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                // The shared support routes are declared reachable from every
+                // role's profile in app.dart; the admin profile linked none of
+                // them, which left Privacy Policy with no entry point at all.
+                // Same group, same order and same labels as the member profile.
+                _SettingsLabel(label: 'Support & Info'),
+                const SizedBox(height: 8),
+                _SettingsGroup(
+                  items: [
+                    _SettingsItem(
+                      icon: Icons.help_outline_rounded,
+                      label: 'Help & FAQs',
+                      testKey: TestKeys.adminProfileHelpFaqs,
+                      onTap: () => context.push('/help-faqs'),
+                    ),
+                    _SettingsItem(
+                      icon: Icons.content_paste_search_outlined,
+                      label: 'Delivery Guidelines',
+                      testKey: TestKeys.adminProfileDeliveryGuidelines,
+                      onTap: () => context.push('/delivery-guidelines'),
+                    ),
+                    _SettingsItem(
+                      icon: Icons.forum_outlined,
+                      label: 'Contact Support',
+                      testKey: TestKeys.adminProfileContactSupport,
+                      onTap: () => context.push('/contact-support'),
+                    ),
+                    _SettingsItem(
+                      icon: Icons.description_outlined,
+                      label: 'Terms of Service',
+                      testKey: TestKeys.adminProfileTermsOfService,
+                      onTap: () => context.push('/terms-of-service'),
+                    ),
+                    _SettingsItem(
+                      icon: Icons.shield_outlined,
+                      label: 'Privacy Policy',
+                      testKey: TestKeys.adminProfilePrivacyPolicy,
+                      onTap: () => context.push('/privacy-policy'),
                     ),
                   ],
                 ),
@@ -654,6 +691,13 @@ class _SettingsGroup extends StatelessWidget {
   }
 }
 
+/// The icon accent rule for this screen: there isn't one, deliberately.
+///
+/// Every row here is the same thing — a tap that opens a settings surface —
+/// so nothing distinguishes one from another and the accent is uniform
+/// neutral. The rows used to mix `primary`, `teal` and the neutral default
+/// with no rule behind the split, which read as a status the row did not have.
+/// Colour on this screen is reserved for state, not for decoration.
 class _SettingsItem {
   const _SettingsItem({
     required this.icon,
@@ -661,8 +705,6 @@ class _SettingsItem {
     required this.testKey,
     required this.onTap,
     this.subtitle,
-    this.iconTint = AppColors.textTertiary,
-    this.iconBg = AppColors.surfaceAlt,
   });
 
   final IconData icon;
@@ -670,8 +712,6 @@ class _SettingsItem {
   final String? subtitle;
   final Key testKey;
   final VoidCallback onTap;
-  final Color iconTint;
-  final Color iconBg;
 }
 
 class _SettingsRow extends StatelessWidget {
@@ -693,11 +733,15 @@ class _SettingsRow extends StatelessWidget {
               Container(
                 width: 34,
                 height: 34,
-                decoration: BoxDecoration(
-                  color: item.iconBg,
+                decoration: const BoxDecoration(
+                  color: AppColors.surfaceAlt,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(item.icon, size: 18, color: item.iconTint),
+                child: Icon(
+                  item.icon,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

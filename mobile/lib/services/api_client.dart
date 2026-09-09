@@ -288,6 +288,29 @@ class ApiClient {
     return null;
   }
 
+  /// User-facing copy for a connectivity failure, split by what actually
+  /// happened.
+  ///
+  /// A timeout is not a failed connection: the request reached the network and
+  /// the server did not answer inside the 10s connect / 25s send / 20s receive
+  /// budget, which a cold-starting Railway service does on its own. Telling a
+  /// member on a healthy connection to check their internet is wrong, so only
+  /// a genuine [DioExceptionType.connectionError] — or an unknown cause —
+  /// keeps the connectivity wording.
+  @visibleForTesting
+  static String connectivityUserMessage(DioExceptionType? type) {
+    switch (type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return 'The server took too long to respond. It may still be waking '
+            'up, so please try again in a moment.';
+      default:
+        return "Can't reach the server. Please check your internet connection "
+            'and try again.';
+    }
+  }
+
   ApiException _describeConnectivityFailure(
     DioException? error, {
     required List<String> attemptedUrls,
@@ -298,14 +321,15 @@ class ApiClient {
       'Make sure the Nest API is running on port 3000 and that your device can reach your computer on the selected host.',
     ];
 
-    if (error != null &&
-        error.message != null &&
-        error.message!.trim().isNotEmpty) {
-      developerDetails.add(error.message!.trim());
+    if (error != null) {
+      developerDetails.add('DioExceptionType: ${error.type.name}.');
+      if (error.message != null && error.message!.trim().isNotEmpty) {
+        developerDetails.add(error.message!.trim());
+      }
     }
 
     return ApiException(
-      "Can't reach the server. Please check your internet connection and try again.",
+      connectivityUserMessage(error?.type),
       developerMessage: developerDetails.join(' '),
     );
   }
