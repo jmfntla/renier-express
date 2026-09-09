@@ -21,6 +21,7 @@ import 'screens/admin/admin_rider_detail_screen.dart';
 import 'screens/admin/admin_shell_screen.dart';
 import 'screens/auth/account_status_screen.dart';
 import 'screens/auth/forgot_password_screen.dart';
+import 'screens/auth/verify_email_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
@@ -269,6 +270,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         GoRoute(
           path: '/account/change-email',
           builder: (context, state) => const ChangeEmailScreen(),
+        ),
+        GoRoute(
+          path: '/account/verify-email',
+          builder: (context, state) => const VerifyEmailScreen(),
         ),
         GoRoute(
           path: '/account/change-password',

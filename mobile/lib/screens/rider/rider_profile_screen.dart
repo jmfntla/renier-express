@@ -11,6 +11,7 @@ import '../../utils/coverage_zone.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/email_verification_banner.dart';
 import '../../widgets/app_version_label.dart';
 import '../../widgets/developer_mode_tile.dart';
 import '../../widgets/profile_avatar.dart';
@@ -521,6 +522,9 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                           _commissionPerDeliveryPhp,
                                     ),
                                     const SizedBox(height: 18),
+                                    const EmailVerificationBanner(
+                                      margin: EdgeInsets.only(bottom: 18),
+                                    ),
                                     // ── Settings ─────────────────────────────────────────
                                     _SettingsGroup(
                                       items: [
