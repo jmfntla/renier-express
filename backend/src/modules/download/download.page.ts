@@ -25,6 +25,17 @@
  *    would block a CDN.
  */
 
+/**
+ * Cache-buster appended to every asset URL. Bump it when a file under
+ * `public/` changes, and after any incident that could have cached a bad
+ * response: the browsers affected will not re-request the old URL, so the only
+ * way to reach them is to stop using it.
+ *
+ * At 2 because revision 1 was served by a deploy whose assets were missing,
+ * and those 500s went out cacheable for 24 hours.
+ */
+export const ASSET_REVISION = 2;
+
 /** Files the image route is allowed to serve, from this module's `public`. */
 export const ASSETS = [
   'app-icon.png',
@@ -143,7 +154,7 @@ function buildSteps(sizeLabel: string): Step[] {
 function renderStep(step: Step, index: number): string {
   const figure = step.shot
     ? `<figure class="shot">
-            <img src="/download/img/${step.shot}"
+            <img src="/download/img/${step.shot}?v=${ASSET_REVISION}"
                  width="${SHOT_WIDTH}" height="${step.shotHeight ?? ''}"
                  alt="${escapeHtml(step.alt ?? '')}"
                  loading="lazy" decoding="async">
@@ -472,7 +483,7 @@ export function renderDownloadPage(state: DownloadPageState): string {
 <title>Renier Express for Android</title>
 <meta name="description" content="Download and install the Renier Express Android build.">
 <meta name="theme-color" content="#FEFCFC">
-<link rel="icon" href="/download/img/app-icon.png">
+<link rel="icon" href="/download/img/app-icon.png?v=${ASSET_REVISION}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
@@ -481,7 +492,7 @@ export function renderDownloadPage(state: DownloadPageState): string {
 <main>
   <header class="masthead">
     <div class="identity">
-      <img src="/download/img/app-icon.png" alt="The Renier Express app icon: a white electric scooter on red.">
+      <img src="/download/img/app-icon.png?v=${ASSET_REVISION}" alt="The Renier Express app icon: a white electric scooter on red.">
       <div>
         <h1>Renier Express</h1>
         <p class="release">${state.subtitle}</p>

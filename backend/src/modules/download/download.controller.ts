@@ -1,6 +1,7 @@
 import { Controller, Get, NotFoundException, Param, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { existsSync } from 'fs';
 import { join } from 'path';
 import type { Response } from 'express';
 import { DownloadService } from './download.service';
@@ -74,13 +75,28 @@ export class DownloadController {
   @Get('img/:name')
   @ApiExcludeEndpoint()
   asset(@Param('name') name: string, @Res() response: Response): void {
+    // no-store first, upgraded only once the bytes are certain to be sent.
+    // This was originally set the other way round, and a deploy where the
+    // files were missing answered 500 while still carrying max-age=86400.
+    // Every browser that loaded the page cached the error for a day, and no
+    // redeploy could reach them: the browser had stopped asking. An error
+    // must never be more cacheable than the success it replaces.
+    response.setHeader('Cache-Control', 'no-store');
+
     if (!(ASSETS as readonly string[]).includes(name)) {
       throw new NotFoundException();
     }
-    // Immutable in practice — a new screenshot ships as a new deploy — but a
-    // day is long enough to spare a tester re-fetching them while they read.
+    // A missing file is a 404, not a 500. sendFile's ENOENT surfaces as an
+    // opaque server error, which is what made the original break hard to read.
+    const file = join(__dirname, 'public', name);
+    if (!existsSync(file)) {
+      throw new NotFoundException();
+    }
+
+    // Immutable in practice: the URLs carry ASSET_REVISION, so a changed
+    // screenshot arrives as a new URL rather than needing this to expire.
     response.setHeader('Cache-Control', 'public, max-age=86400');
-    response.sendFile(join(__dirname, 'public', name));
+    response.sendFile(file);
   }
 
   /**
