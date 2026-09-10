@@ -1,4 +1,12 @@
 {
   "extends": "./tsconfig.json",
+  // Pin the compilation root. Without these, tsc infers rootDir from whatever
+  // .ts files happen to be present, and that differs between a local checkout
+  // (src/ + scripts/ => rootDir is the project root => dist/src/main.js) and the
+  // Docker build stage, which copies only src/ (=> rootDir is src => dist/main.js).
+  // Two layouts from one command: `node dist/main` worked in the image and not
+  // locally, and nest-cli.json's asset paths could only be right for one of them.
+  "compilerOptions": { "rootDir": "src" },
+  "include": ["src/**/*"],
   "exclude": ["node_modules", "test", "dist", "**/*spec.ts"]
 }
