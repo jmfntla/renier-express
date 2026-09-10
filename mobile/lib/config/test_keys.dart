@@ -30,9 +30,19 @@ class TestKeys {
   static const forgotPasswordEmail = ValueKey('forgot_password.email');
   static const forgotPasswordSubmit = ValueKey('forgot_password.submit');
   static const forgotPasswordResult = ValueKey('forgot_password.result');
+  static const forgotPasswordCode = ValueKey('forgot_password.code');
+  static const forgotPasswordNewPassword = ValueKey(
+    'forgot_password.new_password',
+  );
+  static const forgotPasswordConfirm = ValueKey('forgot_password.confirm');
   static const forgotPasswordBackToLogin = ValueKey(
     'forgot_password.back_to_login',
   );
+
+  static const verifyEmailCode = ValueKey('verify_email.code');
+  static const verifyEmailSubmit = ValueKey('verify_email.submit');
+  static const verifyEmailResend = ValueKey('verify_email.resend');
+  static const verifyEmailBanner = ValueKey('verify_email.banner');
 
   static const registerFullName = ValueKey('register.full_name');
   static const registerInviteCode = ValueKey('register.invite_code');

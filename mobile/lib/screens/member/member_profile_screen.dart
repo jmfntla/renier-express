@@ -10,6 +10,7 @@ import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/app_version_label.dart';
 import '../../widgets/developer_mode_tile.dart';
+import '../../widgets/email_verification_banner.dart';
 import '../../widgets/profile_avatar.dart';
 
 class MemberProfileScreen extends ConsumerStatefulWidget {
@@ -262,6 +263,9 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
+                    const EmailVerificationBanner(
+                      margin: EdgeInsets.only(bottom: 22),
+                    ),
                     Text(
                       'Account Settings',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(

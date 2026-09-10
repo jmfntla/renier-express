@@ -1,6 +1,8 @@
 import { Provider } from '@nestjs/common';
 import { AddressRepository } from './address.repository';
 import { InMemoryAddressRepository } from './address.repository.memory';
+import { AuthCodeRepository } from './auth-code.repository';
+import { InMemoryAuthCodeRepository } from './auth-code.repository.memory';
 import { NotificationRepository } from './notification.repository';
 import { InMemoryNotificationRepository } from './notification.repository.memory';
 import { OrderStatusHistoryRepository } from './order-status-history.repository';
@@ -33,6 +35,11 @@ import { InMemoryUnitOfWork } from './unit-of-work.memory';
 export const inMemoryAddressRepositoryProvider: Provider = {
   provide: AddressRepository,
   useClass: InMemoryAddressRepository,
+};
+
+export const inMemoryAuthCodeRepositoryProvider: Provider = {
+  provide: AuthCodeRepository,
+  useClass: InMemoryAuthCodeRepository,
 };
 
 export const inMemoryNotificationRepositoryProvider: Provider = {

@@ -6,6 +6,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/profile_avatar.dart';
+import '../../widgets/verification_code_field.dart';
 
 // ── Shared page scaffold ──────────────────────────────────────────────────────
 
@@ -426,42 +427,87 @@ class ChangeEmailScreen extends ConsumerStatefulWidget {
 }
 
 class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _requestFormKey = GlobalKey<FormState>();
+  final _confirmFormKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  final _codeCtrl = TextEditingController();
 
   bool _passwordObscure = true;
   bool _loading = false;
   String? _serverError;
 
+  /// The address waiting on its code, or null while still collecting one.
+  /// Seeded from the session so a change begun on this device and abandoned
+  /// mid-way can be finished (or cancelled) on the next visit.
+  String? _pendingEmail;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingEmail = ref.read(sessionProvider)?.pendingEmail;
+  }
+
   @override
   void dispose() {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _codeCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  /// Step one: park the new address and have a code mailed to it. Nothing
+  /// about the account changes here -- the address the member signs in with is
+  /// still the old one until the code comes back.
+  Future<void> _requestCode() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_requestFormKey.currentState!.validate()) return;
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
 
     setState(() => _loading = true);
     try {
-      await ref
+      final pending = await ref
           .read(backendRepositoryProvider)
           .changeEmail(
             token,
             newEmail: _emailCtrl.text.trim(),
             currentPassword: _passwordCtrl.text,
           );
+      await ref.read(sessionProvider.notifier).setPendingEmail(pending);
 
-      await ref
-          .read(sessionProvider.notifier)
-          .updateProfile(email: _emailCtrl.text.trim().toLowerCase());
+      if (!mounted) return;
+      setState(() {
+        _pendingEmail = pending;
+        _loading = false;
+        _passwordCtrl.clear();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _serverError = describeError(ref, e);
+        _loading = false;
+      });
+    }
+  }
+
+  /// Step two: spend the code and move the account onto the new address.
+  Future<void> _confirmCode() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _serverError = null);
+    if (!_confirmFormKey.currentState!.validate()) return;
+
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) return;
+
+    setState(() => _loading = true);
+    try {
+      final email = await ref
+          .read(backendRepositoryProvider)
+          .confirmEmailChange(token, _codeCtrl.text.trim());
+      await ref.read(sessionProvider.notifier).applyEmailChange(email);
 
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -477,24 +523,52 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
     }
   }
 
+  Future<void> _cancelPending() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) return;
+
+    setState(() => _loading = true);
+    try {
+      await ref.read(backendRepositoryProvider).cancelEmailChange(token);
+      await ref.read(sessionProvider.notifier).setPendingEmail(null);
+      if (!mounted) return;
+      setState(() {
+        _pendingEmail = null;
+        _codeCtrl.clear();
+        _serverError = null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _serverError = describeError(ref, e);
+        _loading = false;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentEmail = ref.watch(sessionProvider)?.email ?? '';
+    final pending = _pendingEmail;
 
     return _AccountFormPage(
       title: 'Change Email',
       icon: Icons.mail_outline_rounded,
       iconTint: AppColors.teal,
       iconBg: AppColors.tealTint,
-      headline: 'Update your email',
-      description:
-          'You sign in with this address, so use one you can still open. '
-          'Your password confirms the change.',
-      formKey: _formKey,
+      headline: pending == null ? 'Update your email' : 'Confirm the new email',
+      description: pending == null
+          ? 'You sign in with this address, so use one you can still open. '
+                'Your password confirms the change, and a code sent to the new '
+                'address completes it.'
+          : 'We sent a 6-digit code to $pending. The account keeps its current '
+                'address until you enter it.',
+      formKey: pending == null ? _requestFormKey : _confirmFormKey,
       serverError: _serverError,
-      submitLabel: 'Update Email',
+      submitLabel: pending == null ? 'Send Code' : 'Confirm New Email',
       loading: _loading,
-      onSubmit: _submit,
+      onSubmit: pending == null ? _requestCode : _confirmCode,
       header: SurfaceCard(
         tint: AppColors.surfaceAlt,
         borderColor: AppColors.border,
@@ -529,46 +603,72 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
           ],
         ),
       ),
-      children: [
-        const _FieldLabel('New email'),
-        TextFormField(
-          controller: _emailCtrl,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autocorrect: false,
-          decoration: const InputDecoration(hintText: 'you@example.com'),
-          validator: (v) {
-            if (v == null || v.trim().isEmpty) return 'Required';
-            final emailRegex = RegExp(r'^[\w\.\+\-]+@[\w\-]+\.[a-zA-Z]{2,}$');
-            if (!emailRegex.hasMatch(v.trim())) return 'Enter a valid email';
-            if (v.trim().toLowerCase() == currentEmail.toLowerCase()) {
-              return 'Must differ from current email';
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: 20),
-        const _FieldLabel('Current password'),
-        TextFormField(
-          controller: _passwordCtrl,
-          obscureText: _passwordObscure,
-          textInputAction: TextInputAction.done,
-          decoration: InputDecoration(
-            hintText: 'Enter your password',
-            suffixIcon: _ToggleVisibility(
-              obscure: _passwordObscure,
-              onToggle: () =>
-                  setState(() => _passwordObscure = !_passwordObscure),
-            ),
-          ),
-          onFieldSubmitted: (_) => _submit(),
-          validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
-        ),
-        const _FieldHint(
-          'You will use the new email the next time you sign in.',
-        ),
-      ],
+      children: pending == null
+          ? _requestFields(currentEmail)
+          : _confirmFields(),
     );
+  }
+
+  List<Widget> _requestFields(String currentEmail) {
+    return [
+      const _FieldLabel('New email'),
+      TextFormField(
+        controller: _emailCtrl,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.next,
+        autocorrect: false,
+        decoration: const InputDecoration(hintText: 'you@example.com'),
+        validator: (v) {
+          if (v == null || v.trim().isEmpty) return 'Required';
+          final emailRegex = RegExp(r'^[\w\.\+\-]+@[\w\-]+\.[a-zA-Z]{2,}$');
+          if (!emailRegex.hasMatch(v.trim())) return 'Enter a valid email';
+          if (v.trim().toLowerCase() == currentEmail.toLowerCase()) {
+            return 'Must differ from current email';
+          }
+          return null;
+        },
+      ),
+      const SizedBox(height: 20),
+      const _FieldLabel('Current password'),
+      TextFormField(
+        controller: _passwordCtrl,
+        obscureText: _passwordObscure,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(
+          hintText: 'Enter your password',
+          suffixIcon: _ToggleVisibility(
+            obscure: _passwordObscure,
+            onToggle: () =>
+                setState(() => _passwordObscure = !_passwordObscure),
+          ),
+        ),
+        onFieldSubmitted: (_) => _requestCode(),
+        validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+      ),
+      const _FieldHint(
+        'Holding a signed-in phone is not enough to move an account to another '
+        'inbox, so your password is checked again here.',
+      ),
+    ];
+  }
+
+  List<Widget> _confirmFields() {
+    return [
+      const _FieldLabel('6-digit code'),
+      VerificationCodeField(
+        controller: _codeCtrl,
+        enabled: !_loading,
+        onSubmitted: _confirmCode,
+      ),
+      const SizedBox(height: 12),
+      TextButton(
+        onPressed: _loading ? null : _cancelPending,
+        child: const Text('Use a different email'),
+      ),
+      const _FieldHint(
+        'You will use the new email the next time you sign in.',
+      ),
+    ];
   }
 }
 

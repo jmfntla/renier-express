@@ -7,6 +7,7 @@ import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/verification_code_field.dart';
 
 final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
@@ -15,15 +16,15 @@ final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 /// (`AuthService.passwordResetAcknowledgement`), so the screen shows what the
 /// server actually said rather than keeping a second promise here.
 const _fallbackAcknowledgement =
-    'Your request has been sent. If an account exists for that email, an admin '
-    'will contact you to reset your password.';
+    'If an account exists for that email, we have sent it a 6-digit reset '
+    'code. It expires in 10 minutes.';
 
-/// Requests an admin-fulfilled password reset.
+/// Self-service password reset in two steps: ask for a code, then spend it.
 ///
-/// The backend sends no email and no reset link: `POST /auth/forgot-password`
-/// notifies every admin, who verify the requester's identity and then set a new
-/// password from the member profile. The copy on this screen has to say that
-/// (F65) — the login screen used to promise a reset link that never arrives.
+/// The backend mails a 6-digit code rather than a link — there is no deep-link
+/// handling in this app and no web page for a link to land on. Step two is on
+/// this same screen so the code never has to survive a navigation, and the
+/// email typed in step one is carried forward rather than asked for twice.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key, this.initialEmail});
 
@@ -37,10 +38,19 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
       _ForgotPasswordScreenState();
 }
 
+enum _Step { requestCode, enterCode, done }
+
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _requestFormKey = GlobalKey<FormState>();
+  final _resetFormKey = GlobalKey<FormState>();
   late final TextEditingController _emailController;
+  final _codeController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+
+  _Step _step = _Step.requestCode;
   bool _isSubmitting = false;
+  bool _obscurePassword = true;
   String? _error;
   String? _acknowledgement;
 
@@ -55,16 +65,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   void dispose() {
     _emailController.dispose();
+    _codeController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    // One request per visit: the result state replaces the form, so there is
-    // no second tap to de-duplicate once it is showing.
-    if (_isSubmitting || _acknowledgement != null) {
+  Future<void> _requestCode() async {
+    if (_isSubmitting) {
       return;
     }
-    if (!_formKey.currentState!.validate()) {
+    if (!_requestFormKey.currentState!.validate()) {
       return;
     }
 
@@ -83,6 +94,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           _acknowledgement = (message == null || message.isEmpty)
               ? _fallbackAcknowledgement
               : message;
+          _step = _Step.enterCode;
         });
       }
     } catch (error) {
@@ -93,6 +105,55 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         });
       }
     }
+  }
+
+  Future<void> _submitNewPassword() async {
+    if (_isSubmitting) {
+      return;
+    }
+    if (!_resetFormKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+
+    try {
+      await ref
+          .read(backendRepositoryProvider)
+          .resetPassword(
+            email: _emailController.text.trim(),
+            code: _codeController.text.trim(),
+            newPassword: _passwordController.text,
+          );
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _step = _Step.done;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _error = describeError(ref, error);
+        });
+      }
+    }
+  }
+
+  /// Back to step one, keeping the email. The server enforces a cooldown, so
+  /// this is a route back to the request button rather than a resend of its
+  /// own — the message it answers with explains any wait.
+  void _startOver() {
+    setState(() {
+      _step = _Step.requestCode;
+      _codeController.clear();
+      _error = null;
+      _acknowledgement = null;
+    });
   }
 
   @override
@@ -113,23 +174,35 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               children: [
                 const SizedBox(height: 20),
                 Text(
-                  'Forgot your password?',
+                  switch (_step) {
+                    _Step.requestCode => 'Forgot your password?',
+                    _Step.enterCode => 'Check your email',
+                    _Step.done => 'Password updated',
+                  },
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Renier Express does not email reset links. Send your request '
-                  'here and an admin will verify who you are, then set a new '
-                  'password on your account and pass it to you.',
+                  switch (_step) {
+                    _Step.requestCode =>
+                      'Enter the email on your account and we will send you a '
+                          '6-digit code to set a new password with.',
+                    _Step.enterCode =>
+                      _acknowledgement ?? _fallbackAcknowledgement,
+                    _Step.done =>
+                      'Sign in with your new password. Anything already signed '
+                          'in on another device has been signed out.',
+                  },
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 20),
-                if (_acknowledgement != null)
-                  _RequestSentCard(message: _acknowledgement!)
-                else
-                  _buildRequestForm(context),
+                switch (_step) {
+                  _Step.requestCode => _buildRequestForm(context),
+                  _Step.enterCode => _buildResetForm(context),
+                  _Step.done => const _ResetDoneCard(),
+                },
               ],
             ),
           ),
@@ -140,7 +213,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Widget _buildRequestForm(BuildContext context) {
     return Form(
-      key: _formKey,
+      key: _requestFormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -180,78 +253,169 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             TestKeys.forgotPasswordSubmit,
             ElevatedButton(
               key: TestKeys.forgotPasswordSubmit,
-              onPressed: _isSubmitting ? null : _submit,
-              child: Text(
-                _isSubmitting ? 'Sending request...' : 'Send Reset Request',
-              ),
+              onPressed: _isSubmitting ? null : _requestCode,
+              child: Text(_isSubmitting ? 'Sending code...' : 'Send Code'),
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildResetForm(BuildContext context) {
+    return Form(
+      key: _resetFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TestKeys.semantics(
+            TestKeys.forgotPasswordResult,
+            SurfaceCard(
+              key: TestKeys.forgotPasswordResult,
+              tint: AppColors.tealTint,
+              borderColor: AppColors.teal,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.mark_email_read_outlined,
+                    color: AppColors.teal,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Sent to ${_emailController.text.trim()}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text('6-digit code', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          VerificationCodeField(
+            fieldKey: TestKeys.forgotPasswordCode,
+            controller: _codeController,
+            enabled: !_isSubmitting,
+          ),
+          const SizedBox(height: 14),
+          Text('New password', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          TextFormField(
+            key: TestKeys.forgotPasswordNewPassword,
+            controller: _passwordController,
+            obscureText: _obscurePassword,
+            enabled: !_isSubmitting,
+            decoration: InputDecoration(
+              hintText: 'At least 8 characters',
+              suffixIcon: IconButton(
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                ),
+              ),
+            ),
+            validator: _validatePassword,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Confirm new password',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _confirmController,
+            obscureText: _obscurePassword,
+            enabled: !_isSubmitting,
+            decoration: const InputDecoration(hintText: 'Repeat it'),
+            onFieldSubmitted: (_) => _submitNewPassword(),
+            validator: (value) => value == _passwordController.text
+                ? null
+                : 'Passwords do not match',
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            _MessageBanner(message: _error!),
+          ],
+          const SizedBox(height: 16),
+          ElevatedButton(
+            key: TestKeys.forgotPasswordConfirm,
+            onPressed: _isSubmitting ? null : _submitNewPassword,
+            child: Text(_isSubmitting ? 'Updating...' : 'Set New Password'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _isSubmitting ? null : _startOver,
+            child: const Text('Use a different email'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Mirrors the backend's `ResetPasswordDto`, so the rules are enforced before
+  /// a round trip rather than coming back as a validation error.
+  String? _validatePassword(String? value) {
+    final password = value ?? '';
+    if (password.length < 8) {
+      return 'At least 8 characters';
+    }
+    if (!RegExp(r'[A-Z]').hasMatch(password)) {
+      return 'Add an uppercase letter';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(password)) {
+      return 'Add a lowercase letter';
+    }
+    if (!RegExp(r'\d').hasMatch(password)) {
+      return 'Add a number';
+    }
+    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(password)) {
+      return 'Add a special character';
+    }
+    return null;
+  }
 }
 
-/// The result state. It stays on this screen instead of riding a snackbar out
+/// The end state. It stays on this screen instead of riding a snackbar out
 /// from under the user on the way back to login (F65).
-class _RequestSentCard extends StatelessWidget {
-  const _RequestSentCard({required this.message});
-
-  final String message;
+class _ResetDoneCard extends StatelessWidget {
+  const _ResetDoneCard();
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TestKeys.semantics(
-          TestKeys.forgotPasswordResult,
-          SurfaceCard(
-            key: TestKeys.forgotPasswordResult,
-            tint: AppColors.tealTint,
-            borderColor: AppColors.teal,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.mark_email_read_outlined,
-                      color: AppColors.teal,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Request sent',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                  ],
+        SurfaceCard(
+          tint: AppColors.tealTint,
+          borderColor: AppColors.teal,
+          child: Row(
+            children: [
+              const Icon(
+                Icons.check_circle_outline_rounded,
+                color: AppColors.teal,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Your password has been changed.',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  message,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Nothing else is needed from you here. Keep an eye on the '
-                  'contact number and email on your account.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 20),
         TestKeys.semantics(
           TestKeys.forgotPasswordBackToLogin,
-          OutlinedButton(
+          ElevatedButton(
             key: TestKeys.forgotPasswordBackToLogin,
             onPressed: () => context.go('/login'),
             child: const Text('Back to Login'),

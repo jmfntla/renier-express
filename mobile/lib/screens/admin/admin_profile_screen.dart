@@ -10,6 +10,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/email_verification_banner.dart';
 import '../../widgets/app_version_label.dart';
 import '../../widgets/developer_mode_tile.dart';
 import '../../widgets/profile_avatar.dart';
@@ -308,6 +309,9 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
+                const EmailVerificationBanner(
+                  margin: EdgeInsets.only(bottom: 14),
+                ),
                 _SettingsLabel(label: 'Account'),
                 const SizedBox(height: 8),
                 _SettingsGroup(

@@ -10,6 +10,9 @@ import { PostgresProfileRepository } from './profile.repository.postgres';
 import { InviteLinkRepository } from './invite-link.repository';
 import { InMemoryInviteLinkRepository } from './invite-link.repository.memory';
 import { PostgresInviteLinkRepository } from './invite-link.repository.postgres';
+import { AuthCodeRepository } from './auth-code.repository';
+import { InMemoryAuthCodeRepository } from './auth-code.repository.memory';
+import { PostgresAuthCodeRepository } from './auth-code.repository.postgres';
 import { NotificationRepository } from './notification.repository';
 import { InMemoryNotificationRepository } from './notification.repository.memory';
 import { PostgresNotificationRepository } from './notification.repository.postgres';
@@ -94,6 +97,10 @@ const providers: Provider[] = [
     postgres: (pg) => new PostgresInviteLinkRepository(pg),
     memory: (store) => new InMemoryInviteLinkRepository(store),
   }),
+  repoProvider(AuthCodeRepository, {
+    postgres: (pg) => new PostgresAuthCodeRepository(pg),
+    memory: (store) => new InMemoryAuthCodeRepository(store),
+  }),
   repoProvider(NotificationRepository, {
     postgres: (pg) => new PostgresNotificationRepository(pg),
     memory: (store) => new InMemoryNotificationRepository(store),
@@ -174,6 +181,7 @@ const providers: Provider[] = [
   exports: [
     ProfileRepository,
     InviteLinkRepository,
+    AuthCodeRepository,
     NotificationRepository,
     AddressRepository,
     OrderRepository,

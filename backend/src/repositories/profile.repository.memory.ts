@@ -64,6 +64,7 @@ export class InMemoryProfileRepository extends ProfileRepository {
       inviteLinkId: taggedInput.inviteLinkId,
       isActive: taggedInput.isActive,
       testRunId: taggedInput.testRunId,
+      emailVerifiedAt: taggedInput.emailVerifiedAt,
     });
     profile.authId = taggedInput.authId;
     this.store.saveProfile(profile);
@@ -76,6 +77,11 @@ export class InMemoryProfileRepository extends ProfileRepository {
       throw new NotFoundException('Profile not found');
     }
     Object.assign(profile, patch);
+    // `null` is UpdateProfileInput's "clear this" signal; the in-memory model
+    // spells absent as undefined, so translate rather than storing a null the
+    // Profile type does not admit.
+    if (patch.emailVerifiedAt === null) profile.emailVerifiedAt = undefined;
+    if (patch.pendingEmail === null) profile.pendingEmail = undefined;
     profile.updatedAt = new Date().toISOString();
     this.store.saveProfile(profile);
     return Promise.resolve(profile);

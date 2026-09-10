@@ -1,10 +1,21 @@
-import { Body, Controller, Get, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { Profile } from '../../store/types';
 import { AccountService } from './account.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ChangeEmailDto } from './dto/change-email.dto';
+import { EmailCodeDto } from './dto/email-code.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 
@@ -39,12 +50,49 @@ export class AccountController {
   }
 
   @Post('change-email')
-  @ApiOperation({ summary: 'Change the authenticated user\'s email' })
-  changeEmail(
-    @Req() request: { user: Profile },
-    @Body() dto: ChangeEmailDto,
-  ) {
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      "Start changing the authenticated user's email; mails a code to the new address",
+  })
+  changeEmail(@Req() request: { user: Profile }, @Body() dto: ChangeEmailDto) {
     return this.accountService.changeEmail(request.user, dto);
+  }
+
+  @Post('change-email/confirm')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Finish an email change with the code sent to the new address',
+  })
+  confirmEmailChange(
+    @Req() request: { user: Profile },
+    @Body() dto: EmailCodeDto,
+  ) {
+    return this.accountService.confirmEmailChange(request.user, dto);
+  }
+
+  @Delete('change-email')
+  @ApiOperation({ summary: 'Abandon a pending email change' })
+  cancelEmailChange(@Req() request: { user: Profile }) {
+    return this.accountService.cancelEmailChange(request.user);
+  }
+
+  @Post('verify-email')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Confirm the email on the account with the emailed code',
+  })
+  verifyEmail(@Req() request: { user: Profile }, @Body() dto: EmailCodeDto) {
+    return this.accountService.verifyEmail(request.user, dto);
+  }
+
+  @Post('resend-verification')
+  // The cooldown in AuthCodeService is the real limit; this stops a client
+  // from burning through the round trips that discover it.
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Send another email confirmation code' })
+  resendVerification(@Req() request: { user: Profile }) {
+    return this.accountService.resendVerification(request.user);
   }
 
   @Get('notification-preferences')

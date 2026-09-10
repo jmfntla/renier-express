@@ -151,8 +151,8 @@ const STEPS: Step[] = [
     sql: `DELETE FROM orders WHERE id IN (SELECT id FROM _sim_orders)`,
   },
   {
-    // Strictly tag-scoped, always. addresses, rider_profiles, device_tokens and
-    // notification_preferences cascade from here.
+    // Strictly tag-scoped, always. addresses, rider_profiles, device_tokens,
+    // notification_preferences and auth_codes cascade from here.
     label: 'profiles',
     sql: `DELETE FROM profiles WHERE test_run_id = $1`,
   },

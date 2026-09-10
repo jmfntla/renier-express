@@ -11,6 +11,8 @@ import {
 } from './../src/common/utils/philippine-time';
 import { earliestBookablePickupDate } from './../src/common/utils/booking-cutoff';
 import { AppStore } from './../src/store/app.store';
+import { MailTransport } from './../src/modules/mail/mail-transport';
+import { LogMailTransport } from './../src/modules/mail/transports/log.transport';
 
 /**
  * End-to-end integration tests.
@@ -22,6 +24,10 @@ import { AppStore } from './../src/store/app.store';
 describe('Renier Express E2E', () => {
   let app: INestApplication<App>;
   let store: AppStore;
+  // MAIL_TRANSPORT is unset in the suite, so the app builds the log transport
+  // and every "sent" message is readable here -- which is how these tests get
+  // at the codes a real member would read in their inbox.
+  let mail: LogMailTransport;
 
   // Tokens and IDs populated during the auth flows and reused below.
   let memberToken: string;
@@ -53,6 +59,7 @@ describe('Renier Express E2E', () => {
     }).compile();
 
     store = moduleFixture.get(AppStore);
+    mail = moduleFixture.get<LogMailTransport>(MailTransport);
     store.setSystemConfig('daily_cutoff_time', CUTOFF_TIME);
     // Keep capacity rule-based for the whole suite. Predictions activate when
     // a trained artifact is present in python/models/, which is true on a
@@ -315,15 +322,36 @@ describe('Renier Express E2E', () => {
   });
 
   describe('Auth — forgot password', () => {
-    it('acknowledges a known email without claiming an email was sent', async () => {
+    const resetEmail = 'reset.target@renierexpress.local';
+    const originalPassword = 'ResetMe123!';
+
+    // A dedicated account: this block changes a password, and doing that to
+    // the shared seeded member would break every later test that logs in as
+    // them.
+    beforeAll(async () => {
+      await runWithRequestContext({ testRunId: undefined }, () =>
+        request(app.getHttpServer())
+          .post('/auth/register')
+          .send({
+            fullName: 'Reset Target',
+            email: resetEmail,
+            contactNumber: '09179998888',
+            password: originalPassword,
+            dcphIdPhotoPath: 'dcph-ids/reset-target.jpg',
+          })
+          .expect(201),
+      );
+    });
+
+    // Not `resetEmail`: a request against it here would start its resend
+    // cooldown, and the round-trip below would then be handed nothing to read.
+    it('acknowledges a known email without saying whether it exists', async () => {
       const res = await request(app.getHttpServer())
         .post('/auth/forgot-password')
         .send({ email: 'member@renierexpress.local' })
         .expect(201);
 
-      // There is no mail transport: the request raises an admin alert and the
-      // wording says so rather than promising a link that never arrives.
-      expect(res.body.message).toMatch(/team has been notified/i);
+      expect(res.body.message).toMatch(/6-digit reset code/i);
     });
 
     it('answers identically for an unknown email so accounts cannot be enumerated', async () => {
@@ -337,6 +365,97 @@ describe('Renier Express E2E', () => {
         .expect(201);
 
       expect(unknown.body.message).toBe(known.body.message);
+    });
+
+    it('mails a code that sets a new working password', async () => {
+      mail.clear();
+      await request(app.getHttpServer())
+        .post('/auth/forgot-password')
+        .send({ email: resetEmail })
+        .expect(201);
+
+      const sent = mail.lastTo(resetEmail);
+      expect(sent).toBeDefined();
+      const code = /\b(\d{6})\b/.exec(sent!.text)![1];
+
+      await request(app.getHttpServer())
+        .post('/auth/reset-password')
+        .send({ email: resetEmail, code, newPassword: 'FreshPass456!' })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: resetEmail, password: 'FreshPass456!' })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: resetEmail, password: originalPassword })
+        .expect(401);
+    });
+
+    it('rejects a wrong code', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/reset-password')
+        .send({
+          email: resetEmail,
+          code: '000000',
+          newPassword: 'Whatever123!',
+        })
+        .expect(400);
+    });
+  });
+
+  describe('Account — email verification', () => {
+    const verifyEmail = 'verify.target@renierexpress.local';
+    let verifyToken: string;
+
+    beforeAll(async () => {
+      const res = await runWithRequestContext({ testRunId: undefined }, () =>
+        request(app.getHttpServer())
+          .post('/auth/register')
+          .send({
+            fullName: 'Verify Target',
+            email: verifyEmail,
+            contactNumber: '09179997777',
+            password: 'VerifyMe123!',
+            dcphIdPhotoPath: 'dcph-ids/verify-target.jpg',
+          })
+          .expect(201),
+      );
+      verifyToken = res.body.accessToken;
+    });
+
+    it('mails a confirmation code as part of registering', () => {
+      expect(mail.lastTo(verifyEmail)).toBeDefined();
+      expect(mail.lastTo(verifyEmail)!.subject).toMatch(/confirm your/i);
+    });
+
+    it('leaves the account usable while unverified', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/me')
+        .set('Authorization', `Bearer ${verifyToken}`)
+        .expect(200);
+
+      // Unverified is a prompt in the app, not a locked door: admin approval
+      // is the gate that decides what a member can actually do.
+      expect(res.body.emailVerifiedAt).toBeFalsy();
+    });
+
+    it('confirms the address with the mailed code', async () => {
+      const code = /\b(\d{6})\b/.exec(mail.lastTo(verifyEmail)!.text)![1];
+
+      await request(app.getHttpServer())
+        .post('/me/verify-email')
+        .set('Authorization', `Bearer ${verifyToken}`)
+        .send({ code })
+        .expect(201);
+
+      const res = await request(app.getHttpServer())
+        .get('/me')
+        .set('Authorization', `Bearer ${verifyToken}`)
+        .expect(200);
+      expect(res.body.emailVerifiedAt).toBeTruthy();
     });
   });
 
