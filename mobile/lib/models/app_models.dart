@@ -70,6 +70,8 @@ class SessionUser {
     this.expiresAt,
     this.createdAt,
     this.rejectionReason,
+    this.emailVerifiedAt,
+    this.pendingEmail,
   });
 
   factory SessionUser.fromProfileJson(
@@ -93,6 +95,8 @@ class SessionUser {
       expiresAt: expiresAt,
       createdAt: json['createdAt'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
+      emailVerifiedAt: json['emailVerifiedAt'] as String?,
+      pendingEmail: json['pendingEmail'] as String?,
     );
   }
 
@@ -112,6 +116,8 @@ class SessionUser {
       expiresAt: json['expiresAt'] as int?,
       createdAt: json['createdAt'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
+      emailVerifiedAt: json['emailVerifiedAt'] as String?,
+      pendingEmail: json['pendingEmail'] as String?,
     );
   }
 
@@ -128,6 +134,16 @@ class SessionUser {
   final String? createdAt;
   final String? rejectionReason;
 
+  /// When the account proved control of [email] by entering a mailed code.
+  /// Null means unproven, which the app prompts about but never blocks on.
+  final String? emailVerifiedAt;
+
+  /// An address waiting on its confirmation code. [email] is still the one
+  /// that signs in until that code comes back.
+  final String? pendingEmail;
+
+  bool get emailVerified => emailVerifiedAt != null;
+
   SessionUser copyWith({
     String? id,
     String? email,
@@ -141,6 +157,11 @@ class SessionUser {
     int? expiresAt,
     String? createdAt,
     String? rejectionReason,
+    String? emailVerifiedAt,
+    String? pendingEmail,
+    // `?? this.x` cannot express "back to null", and both of these genuinely
+    // go back to null -- pendingEmail once a change lands or is abandoned.
+    bool clearPendingEmail = false,
   }) {
     return SessionUser(
       id: id ?? this.id,
@@ -155,6 +176,10 @@ class SessionUser {
       expiresAt: expiresAt ?? this.expiresAt,
       createdAt: createdAt ?? this.createdAt,
       rejectionReason: rejectionReason ?? this.rejectionReason,
+      emailVerifiedAt: emailVerifiedAt ?? this.emailVerifiedAt,
+      pendingEmail: clearPendingEmail
+          ? null
+          : (pendingEmail ?? this.pendingEmail),
     );
   }
 
@@ -180,6 +205,8 @@ class SessionUser {
       'expiresAt': expiresAt,
       'createdAt': createdAt,
       'rejectionReason': rejectionReason,
+      'emailVerifiedAt': emailVerifiedAt,
+      'pendingEmail': pendingEmail,
     };
   }
 }
@@ -337,6 +364,8 @@ class AccountProfile {
     required this.contactNumber,
     this.avatarUrl,
     this.avatarPath,
+    this.emailVerifiedAt,
+    this.pendingEmail,
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) {
@@ -347,6 +376,8 @@ class AccountProfile {
       contactNumber: json['contactNumber'] as String? ?? '',
       avatarUrl: json['avatarUrl'] as String?,
       avatarPath: json['avatarPath'] as String?,
+      emailVerifiedAt: json['emailVerifiedAt'] as String?,
+      pendingEmail: json['pendingEmail'] as String?,
     );
   }
 
@@ -356,6 +387,10 @@ class AccountProfile {
   final String contactNumber;
   final String? avatarUrl;
   final String? avatarPath;
+  final String? emailVerifiedAt;
+  final String? pendingEmail;
+
+  bool get emailVerified => emailVerifiedAt != null;
 }
 
 class BookingRating {

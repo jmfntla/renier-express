@@ -4,9 +4,14 @@ import { ConfigService } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
+  inMemoryAuthCodeRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
   inMemoryProfileRepositoryProvider,
 } from '../../repositories/testing';
+import { MailService } from '../mail/mail.service';
+import { MailTransport } from '../mail/mail-transport';
+import { LogMailTransport } from '../mail/transports/log.transport';
+import { AuthCodeService } from './auth-code.service';
 import { InviteLinkRepository } from '../../repositories/invite-link.repository';
 import { InMemoryInviteLinkRepository } from '../../repositories/invite-link.repository.memory';
 import { AuthService } from './auth.service';
@@ -16,9 +21,17 @@ const inMemoryInviteLinkRepositoryProvider = {
   useClass: InMemoryInviteLinkRepository,
 };
 
+// Mail is captured in memory rather than sent, so the specs can read the code
+// a member would have received without touching the network.
+const logMailTransportProvider = {
+  provide: MailTransport,
+  useClass: LogMailTransport,
+};
+
 describe('AuthService', () => {
   let store: AppStore;
   let service: AuthService;
+  let mail: LogMailTransport;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -28,6 +41,10 @@ describe('AuthService', () => {
         inMemoryProfileRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
         inMemoryInviteLinkRepositoryProvider,
+        inMemoryAuthCodeRepositoryProvider,
+        logMailTransportProvider,
+        MailService,
+        AuthCodeService,
         NotificationService,
         {
           provide: ConfigService,
@@ -44,6 +61,7 @@ describe('AuthService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(AuthService);
+    mail = moduleRef.get<LogMailTransport>(MailTransport);
   });
 
   describe('register', () => {
@@ -292,9 +310,36 @@ describe('AuthService', () => {
   });
 
   describe('forgotPassword', () => {
-    it('raises an admin alert for a known email', async () => {
+    it('mails a 6-digit code to a known email', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+
+      await service.forgotPassword(member!.email);
+
+      const sent = mail.lastTo(member!.email);
+      expect(sent).toBeDefined();
+      expect(sent!.subject).toMatch(/password reset code/i);
+      expect(sent!.text).toMatch(/\b\d{6}\b/);
+    });
+
+    it('leaves the admins alone while mail is working', async () => {
       const member = store.listProfiles().find((p) => p.role === 'member');
       const admin = store.listProfiles().find((p) => p.role === 'admin');
+
+      const before = store.listNotifications(admin!.id).length;
+      await service.forgotPassword(member!.email);
+
+      // The admin alert is the fallback for when mail cannot be sent, not the
+      // primary path it used to be -- raising it on every request would bury
+      // the admins in work the member can now do themselves.
+      expect(store.listNotifications(admin!.id)).toHaveLength(before);
+    });
+
+    it('falls back to an admin alert when the mail cannot be sent', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const admin = store.listProfiles().find((p) => p.role === 'admin');
+      jest
+        .spyOn(mail, 'send')
+        .mockRejectedValueOnce(new Error('provider unreachable'));
 
       const before = store.listNotifications(admin!.id).length;
       await service.forgotPassword(member!.email);
@@ -310,18 +355,162 @@ describe('AuthService', () => {
       expect(raised[0].isPersistentAlert).toBe(true);
     });
 
-    it('answers identically for an unknown email and raises nothing', async () => {
+    it('answers identically for an unknown email and mails nothing', async () => {
       const member = store.listProfiles().find((p) => p.role === 'member');
-      const admin = store.listProfiles().find((p) => p.role === 'admin');
 
       const known = await service.forgotPassword(member!.email);
-      const before = store.listNotifications(admin!.id).length;
+      mail.clear();
       const unknown = await service.forgotPassword('ghost@nowhere.com');
 
       // Same wording either way: the endpoint must not leak whether an
       // account exists.
       expect(unknown.message).toBe(known.message);
-      expect(store.listNotifications(admin!.id)).toHaveLength(before);
+      expect(mail.outbox).toHaveLength(0);
+    });
+
+    it('stays quiet about the resend cooldown so it cannot be probed', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+
+      const first = await service.forgotPassword(member!.email);
+      mail.clear();
+      const second = await service.forgotPassword(member!.email);
+
+      // A second request inside the cooldown sends nothing, but says exactly
+      // what the first one said: a different answer here would tell an
+      // attacker that the address is real.
+      expect(second.message).toBe(first.message);
+      expect(mail.outbox).toHaveLength(0);
+    });
+  });
+
+  describe('resetPassword', () => {
+    /** Pulls the code out of the mail the member would have received. */
+    async function requestCode(email: string): Promise<string> {
+      mail.clear();
+      await service.forgotPassword(email);
+      const body = mail.lastTo(email)!.text;
+      return /\b(\d{6})\b/.exec(body)![1];
+    }
+
+    it('sets the new password and lets the member log in with it', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const code = await requestCode(member!.email);
+
+      await service.resetPassword({
+        email: member!.email,
+        code,
+        newPassword: 'BrandNewPass1!',
+      });
+
+      await expect(
+        service.login({ email: member!.email, password: 'BrandNewPass1!' }),
+      ).resolves.toMatchObject({ tokenType: 'Bearer' });
+    });
+
+    it('revokes tokens issued before the reset', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const before = member!.tokenVersion ?? 0;
+      const code = await requestCode(member!.email);
+
+      await service.resetPassword({
+        email: member!.email,
+        code,
+        newPassword: 'BrandNewPass1!',
+      });
+
+      expect(store.getProfile(member!.id)!.tokenVersion).toBeGreaterThan(
+        before,
+      );
+    });
+
+    it('marks the email verified, since the code proved the inbox', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const code = await requestCode(member!.email);
+
+      await service.resetPassword({
+        email: member!.email,
+        code,
+        newPassword: 'BrandNewPass1!',
+      });
+
+      expect(store.getProfile(member!.id)!.emailVerifiedAt).toBeTruthy();
+    });
+
+    it('rejects a wrong code', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const code = await requestCode(member!.email);
+      const wrong = code === '000000' ? '111111' : '000000';
+
+      await expect(
+        service.resetPassword({
+          email: member!.email,
+          code: wrong,
+          newPassword: 'BrandNewPass1!',
+        }),
+      ).rejects.toThrow(/incorrect or has expired/i);
+    });
+
+    it('refuses to spend the same code twice', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const code = await requestCode(member!.email);
+
+      await service.resetPassword({
+        email: member!.email,
+        code,
+        newPassword: 'BrandNewPass1!',
+      });
+
+      await expect(
+        service.resetPassword({
+          email: member!.email,
+          code,
+          newPassword: 'AnotherPass1!',
+        }),
+      ).rejects.toThrow(/incorrect or has expired/i);
+    });
+
+    it('kills the code after too many wrong guesses', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member');
+      const code = await requestCode(member!.email);
+
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        await expect(
+          service.resetPassword({
+            email: member!.email,
+            code: '000000',
+            newPassword: 'BrandNewPass1!',
+          }),
+        ).rejects.toThrow(/incorrect or has expired/i);
+      }
+
+      await expect(
+        service.resetPassword({
+          email: member!.email,
+          code: '000000',
+          newPassword: 'BrandNewPass1!',
+        }),
+      ).rejects.toThrow(/too many incorrect codes/i);
+
+      // Even the right code is worthless now: the whole point of the limit is
+      // that the attacker's grinding retires the code rather than eventually
+      // finding it.
+      await expect(
+        service.resetPassword({
+          email: member!.email,
+          code,
+          newPassword: 'BrandNewPass1!',
+        }),
+      ).rejects.toThrow(/incorrect or has expired/i);
+    });
+
+    it('answers an unknown email the same way a wrong code is answered', async () => {
+      await expect(
+        service.resetPassword({
+          email: 'ghost@nowhere.com',
+          code: '000000',
+          newPassword: 'BrandNewPass1!',
+        }),
+      ).rejects.toThrow(/incorrect or has expired/i);
     });
   });
 

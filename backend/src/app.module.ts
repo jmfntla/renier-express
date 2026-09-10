@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './modules/auth/auth.module';
+import { MailModule } from './modules/mail/mail.module';
 import { UserModule } from './modules/user/user.module';
 import { AddressModule } from './modules/address/address.module';
 import { BookingModule } from './modules/booking/booking.module';
@@ -51,6 +52,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     PostgresModule,
     RepositoriesModule,
     SettingsModule,
+    MailModule,
     NotificationModule,
     AuthModule,
     UserModule,

@@ -26,6 +26,8 @@ interface ProfileRow {
   invite_link_id: string | null;
   is_active: boolean;
   token_version: number;
+  email_verified_at: string | null;
+  pending_email: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -47,6 +49,8 @@ function rowToProfile(row: ProfileRow): Profile {
     inviteLinkId: row.invite_link_id ?? undefined,
     isActive: row.is_active,
     tokenVersion: row.token_version ?? 0,
+    emailVerifiedAt: row.email_verified_at ?? undefined,
+    pendingEmail: row.pending_email ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -75,6 +79,15 @@ function patchToRow(patch: UpdateProfileInput): Record<string, unknown> {
     out.invite_link_id = patch.inviteLinkId ?? null;
   }
   if (patch.isActive !== undefined) out.is_active = patch.isActive;
+  // Both are explicitly nullable: clearing them is a real operation --
+  // pending_email on confirm or cancel, email_verified_at when a change of
+  // address puts the account back to unproven.
+  if (patch.emailVerifiedAt !== undefined) {
+    out.email_verified_at = patch.emailVerifiedAt ?? null;
+  }
+  if (patch.pendingEmail !== undefined) {
+    out.pending_email = patch.pendingEmail ?? null;
+  }
   out.updated_at = new Date().toISOString();
   return out;
 }
@@ -171,8 +184,8 @@ export class PostgresProfileRepository extends ProfileRepository {
       `INSERT INTO profiles
          (auth_id, test_run_id, role, full_name, contact_number, email,
           password_hash, registration_status, dcph_id_photo_path, avatar_path,
-          rejection_reason, invite_link_id, is_active)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+          rejection_reason, invite_link_id, is_active, email_verified_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
        RETURNING *`,
       [
         input.authId,
@@ -188,6 +201,7 @@ export class PostgresProfileRepository extends ProfileRepository {
         input.rejectionReason ?? null,
         input.inviteLinkId ?? null,
         input.isActive,
+        input.emailVerifiedAt ?? null,
       ],
     );
     return rowToProfile(rows[0]);

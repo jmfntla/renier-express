@@ -128,6 +128,68 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     );
   }
 
+  /// Pulls the account's current email state off the backend and folds it into
+  /// the session.
+  ///
+  /// Sessions restored from storage predate these fields, and a code entered
+  /// on another device changes them behind this one's back, so the banner and
+  /// the account screen read from a fetch rather than from whatever the login
+  /// response happened to carry.
+  Future<void> refreshEmailState() async {
+    final current = state;
+    final token = current?.accessToken;
+    if (current == null || token == null || token.isEmpty) {
+      return;
+    }
+    try {
+      final profile = await _repository.me(token);
+      await _setSession(
+        current.copyWith(
+          email: profile.email,
+          emailVerifiedAt: profile.emailVerifiedAt,
+          pendingEmail: profile.pendingEmail,
+          clearPendingEmail: profile.pendingEmail == null,
+        ),
+      );
+    } catch (_) {
+      // Best effort: this drives a prompt, and a prompt is not worth an error
+      // in front of someone who only opened the app.
+    }
+  }
+
+  /// Records that the address on the account is now confirmed.
+  Future<void> markEmailVerified(String verifiedAt) async {
+    final current = state;
+    if (current == null) return;
+    await _setSession(current.copyWith(emailVerifiedAt: verifiedAt));
+  }
+
+  /// Notes an address waiting on its confirmation code. The session keeps
+  /// signing in with the current email until [applyEmailChange].
+  Future<void> setPendingEmail(String? pendingEmail) async {
+    final current = state;
+    if (current == null) return;
+    await _setSession(
+      current.copyWith(
+        pendingEmail: pendingEmail,
+        clearPendingEmail: pendingEmail == null,
+      ),
+    );
+  }
+
+  /// Moves the account onto a confirmed new address.
+  Future<void> applyEmailChange(String email) async {
+    final current = state;
+    if (current == null) return;
+    await _setSession(
+      current.copyWith(
+        email: email,
+        emailVerifiedAt: DateTime.now().toUtc().toIso8601String(),
+        clearPendingEmail: true,
+      ),
+    );
+  }
+
   void logout() {
     unawaited(_clearSession(announceRouteChange: true));
   }
@@ -139,6 +201,9 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     }
 
     await _setSession(stored, announceRouteChange: true);
+    // Sessions written before email verification existed carry neither field,
+    // so a returning user would never see the prompt without this.
+    unawaited(refreshEmailState());
     // The backend issues a long-lived token, so a returning user may not log
     // in again for weeks. Re-register the device on restore, otherwise a token
     // that rotated while they were signed in is never reported and push goes

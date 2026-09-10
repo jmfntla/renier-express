@@ -168,15 +168,60 @@ class BackendRepository {
     return generateInviteCode(accessToken);
   }
 
-  /// Returns the server's own acknowledgement, or null when it answers without
-  /// one. The wording matters here: the backend sends no reset link, it raises
-  /// the request with the admins, and the reset screen shows what it actually
-  /// said rather than keeping a second copy of that promise (F65).
+  /// Asks the backend to mail a 6-digit reset code, returning its own
+  /// acknowledgement.
+  ///
+  /// That wording is deliberately identical for a known email, an unknown one
+  /// and a request inside the resend cooldown, so the screen shows what the
+  /// server said rather than keeping a second copy of the promise (F65) --
+  /// and so this client cannot be used to find out which emails are real.
   Future<String?> requestPasswordReset(String email) async {
     final response = await _apiClient.post(
       '/auth/forgot-password',
       data: {'email': email.trim()},
     );
+    return _messageOf(response);
+  }
+
+  /// Spends the mailed code and sets a new password. The backend revokes every
+  /// token issued for the account, so the caller has to sign in afterwards.
+  Future<String?> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final response = await _apiClient.post(
+      '/auth/reset-password',
+      data: {
+        'email': email.trim(),
+        'code': code.trim(),
+        'newPassword': newPassword,
+      },
+    );
+    return _messageOf(response);
+  }
+
+  /// Confirms the address already on the account.
+  Future<String?> verifyEmail(String accessToken, String code) async {
+    final response = await _apiClient.post(
+      '/me/verify-email',
+      accessToken: accessToken,
+      data: {'code': code.trim()},
+    );
+    return _messageOf(response);
+  }
+
+  /// Asks for another confirmation code for the address on the account.
+  Future<String?> resendEmailVerification(String accessToken) async {
+    final response = await _apiClient.post(
+      '/me/resend-verification',
+      accessToken: accessToken,
+    );
+    return _messageOf(response);
+  }
+
+  /// Pulls a `message` out of a response that may not carry one.
+  static String? _messageOf(dynamic response) {
     if (response is Map<String, dynamic>) {
       final message = response['message'];
       if (message is String && message.trim().isNotEmpty) {
@@ -202,19 +247,42 @@ class BackendRepository {
     return response;
   }
 
-  Future<void> changeEmail(
+  /// Starts a change of address and returns the address now waiting on a code.
+  /// The account keeps its current email until [confirmEmailChange] lands.
+  Future<String> changeEmail(
     String accessToken, {
     required String newEmail,
     required String currentPassword,
   }) async {
-    await _apiClient.post(
-      '/me/change-email',
-      accessToken: accessToken,
-      data: {
-        'newEmail': newEmail.trim(),
-        'currentPassword': currentPassword,
-      },
-    );
+    final response =
+        await _apiClient.post(
+              '/me/change-email',
+              accessToken: accessToken,
+              data: {
+                'newEmail': newEmail.trim(),
+                'currentPassword': currentPassword,
+              },
+            )
+            as Map<String, dynamic>;
+    return response['pendingEmail'] as String? ?? newEmail.trim().toLowerCase();
+  }
+
+  /// Finishes a change with the code mailed to the new address, returning the
+  /// address the account now signs in with.
+  Future<String> confirmEmailChange(String accessToken, String code) async {
+    final response =
+        await _apiClient.post(
+              '/me/change-email/confirm',
+              accessToken: accessToken,
+              data: {'code': code.trim()},
+            )
+            as Map<String, dynamic>;
+    return response['email'] as String;
+  }
+
+  /// Abandons a pending change so the member can start over.
+  Future<void> cancelEmailChange(String accessToken) async {
+    await _apiClient.delete('/me/change-email', accessToken: accessToken);
   }
 
   Future<Map<String, dynamic>> updateMyProfile(

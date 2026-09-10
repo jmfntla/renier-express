@@ -16,12 +16,14 @@ import { InviteLink, Profile } from '../../store/types';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { InviteLinkRepository } from '../../repositories/invite-link.repository';
 import { NotificationService } from '../notification/notification.service';
+import { AuthCodeService } from './auth-code.service';
 import {
   PersistenceMode,
   resolvePersistenceMode,
 } from '../../common/utils/persistence-mode';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 export interface LoginResult {
   accessToken: string;
@@ -76,11 +78,13 @@ export class AuthService {
   private static readonly inviteCodeLength = 10;
   /**
    * Identical for known and unknown emails so the endpoint cannot be used to
-   * enumerate accounts.
+   * enumerate accounts. It also has to stay true when the mail could not be
+   * sent, which is why it describes what was attempted rather than promising
+   * an inbox arrival.
    */
   private static readonly passwordResetAcknowledgement =
-    'If an account exists for that email, our team has been notified and will ' +
-    'contact you to reset your password.';
+    'If an account exists for that email, we have sent it a 6-digit reset ' +
+    'code. It expires in 10 minutes.';
 
   private static readonly inviteCodeTtlMinutes = 20;
   private static readonly inviteAlphabet =
@@ -92,6 +96,7 @@ export class AuthService {
     private readonly invites: InviteLinkRepository,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly authCodes: AuthCodeService,
   ) {
     this.mode = resolvePersistenceMode(configService);
   }
@@ -152,8 +157,29 @@ export class AuthService {
       isActive: true,
     });
 
+    await this.sendEmailVerification(profile);
+
     const session = await this.createRegistrationSession(profile, dto);
     return { profile, session };
+  }
+
+  /**
+   * Mails the confirmation code for a freshly created account.
+   *
+   * Never allowed to fail registration: an unconfirmed email costs the member
+   * a banner and a resend, while a rejected registration costs them the
+   * account. The app prompts from `emailVerifiedAt` being unset.
+   */
+  private async sendEmailVerification(profile: Profile): Promise<void> {
+    try {
+      await this.authCodes.issueAndSend(profile, 'email_verify');
+    } catch (error) {
+      this.logger.warn(
+        `Registered ${profile.email}, but could not send its confirmation code: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   async registerWithInvite(
@@ -341,18 +367,6 @@ export class AuthService {
   }
 
   /**
-   * Password reset.
-   *
-   * There is no mail or SMS transport in this deployment, and the client is a
-   * mobile app with no web page for a reset link to land on, so postgres mode
-   * routes the request to the operations team: every admin gets a persistent
-   * in-app alert and fulfils it with
-   * `POST /admin/members/:id/reset-password`.
-   *
-   * The response message is identical whether or not the account exists, so
-   * this endpoint cannot be used to enumerate registered emails.
-   */
-  /**
    * Invalidates every token already issued for this profile. The client also
    * drops its local copy, but this is what stops a token that has already been
    * copied off the device.
@@ -362,14 +376,98 @@ export class AuthService {
     return { message: 'Signed out on all devices.' };
   }
 
+  /**
+   * Starts a password reset by mailing a 6-digit code to the address on file,
+   * which `resetPassword` then spends.
+   *
+   * The admin-fulfilled path this replaced is still here as the fallback: if
+   * the mail cannot be sent, every admin gets the persistent alert they used
+   * to get and can reset the password by hand with
+   * `POST /admin/members/:id/reset-password`.
+   *
+   * The response is identical whether or not the account exists, so this
+   * endpoint cannot be used to enumerate registered emails.
+   */
   async forgotPassword(email: string): Promise<{ message: string }> {
     const profile = await this.profiles.getByEmail(email);
     if (!profile) {
       return { message: AuthService.passwordResetAcknowledgement };
     }
 
-    await this.notifyAdminsOfPasswordResetRequest(profile);
+    // Every branch below returns the same message. A cooldown hit, a mail
+    // failure and a plain success all have to look identical from outside, or
+    // the differences become the account-enumeration oracle the constant
+    // wording exists to close.
+    if (
+      (await this.authCodes.secondsUntilResend(profile.id, 'password_reset')) >
+      0
+    ) {
+      return { message: AuthService.passwordResetAcknowledgement };
+    }
+
+    const sent = await this.authCodes.issueAndSend(profile, 'password_reset');
+    if (!sent) {
+      // Mail is the primary path; the admin alert is what the flow used to be
+      // and is still the backstop when the provider is unreachable or the
+      // member's address bounces.
+      await this.notifyAdminsOfPasswordResetRequest(profile);
+    }
     return { message: AuthService.passwordResetAcknowledgement };
+  }
+
+  /**
+   * Completes a reset with the mailed code.
+   *
+   * Entering the code proves control of the inbox, so this also settles
+   * `emailVerifiedAt` for accounts that had never confirmed their address --
+   * there is nothing left to prove once a code sent there has come back.
+   */
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    const profile = await this.profiles.getByEmail(dto.email);
+    if (!profile) {
+      // No live code can exist for an account that does not, so the answer is
+      // the one a wrong code gets. Returning "no such account" here would undo
+      // the anti-enumeration work done by forgot-password.
+      throw new BadRequestException(
+        'That code is incorrect or has expired. Request a new one.',
+      );
+    }
+
+    await this.authCodes.verify(profile.id, 'password_reset', dto.code);
+
+    if (this.mode === 'postgres') {
+      await this.profiles.setPasswordHash(
+        profile.id,
+        await bcrypt.hash(dto.newPassword, 10),
+      );
+    } else {
+      await this.profiles.update(profile.id, { password: dto.newPassword });
+    }
+
+    if (!profile.emailVerifiedAt) {
+      await this.profiles.update(profile.id, {
+        emailVerifiedAt: new Date().toISOString(),
+      });
+    }
+
+    // Whoever held the old password is out. This is the whole point of a
+    // reset, and it is why the caller has to log in again afterwards rather
+    // than being handed a session here.
+    await this.profiles.bumpTokenVersion(profile.id);
+
+    this.notificationService.notify(
+      profile.id,
+      'Password changed',
+      'Your password was reset using a code sent to your email. If this was ' +
+        'not you, contact support immediately.',
+      { profileId: profile.id },
+      true,
+      'account',
+    );
+
+    return {
+      message: 'Password updated. Sign in with your new password.',
+    };
   }
 
   private async notifyAdminsOfPasswordResetRequest(
@@ -388,8 +486,9 @@ export class AuthService {
         this.notificationService.notify(
           admin.id,
           'Password reset requested',
-          `${profile.fullName} (${profile.email}) asked to reset their password. ` +
-            'Verify their identity, then set a new password from the member profile.',
+          `${profile.fullName} (${profile.email}) asked to reset their password, ` +
+            'but the reset code could not be emailed to them. Verify their ' +
+            'identity, then set a new password from the member profile.',
           { profileId: profile.id, action: 'password_reset_request' },
           true,
           'account',

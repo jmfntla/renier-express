@@ -7,15 +7,17 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Profile } from '../../store/types';
 import { AuthService } from './auth.service';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @ApiTags('Auth')
 @Controller()
@@ -52,21 +54,25 @@ export class AuthController {
 
   @Post('auth/forgot-password')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Request a password reset (raises an admin alert)' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        email: { type: 'string', example: 'juan.delacruz@email.com' },
-      },
-      required: ['email'],
-    },
+  @ApiOperation({
+    summary: 'Request a password reset code by email',
   })
-  forgotPassword(@Body() body: { email: string }) {
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
     // The service owns the wording: it is deliberately identical for known and
-    // unknown emails, and describes what actually happens (the ops team is
-    // alerted) rather than promising an email this deployment cannot send.
-    return this.authService.forgotPassword(body.email);
+    // unknown emails so this cannot be used to enumerate accounts.
+    return this.authService.forgotPassword(dto.email);
+  }
+
+  @Post('auth/reset-password')
+  // Tighter than forgot-password: this one takes guesses at a live code. The
+  // per-code attempt counter is the real defence, but a shared limit stops a
+  // caller spreading guesses across many accounts to stay under it.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Set a new password using the emailed 6-digit code',
+  })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 
   @UseGuards(AuthGuard)

@@ -46,8 +46,43 @@ export interface Profile {
    * without a server-side session table.
    */
   tokenVersion: number;
+  /**
+   * When the account proved control of `email` by entering a mailed code.
+   * Undefined means unproven, which is the state every account created before
+   * verification existed is in. It does not block login (admin approval
+   * already gates real usage) — the app shows a prompt instead.
+   */
+  emailVerifiedAt?: string;
+  /**
+   * A change-email request waiting on its confirmation code. `email` is left
+   * untouched until the code comes back, so a mistyped address costs nothing.
+   */
+  pendingEmail?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export type AuthCodePurpose =
+  | 'password_reset'
+  | 'email_verify'
+  | 'email_change';
+
+/**
+ * A short-lived numeric code mailed to an address to prove control of it.
+ * Only the bcrypt hash is stored; the digits live in the email and nowhere
+ * else.
+ */
+export interface AuthCode {
+  id: string;
+  profileId: string;
+  purpose: AuthCodePurpose;
+  codeHash: string;
+  /** Where it was sent — differs from the profile email for `email_change`. */
+  targetEmail: string;
+  expiresAt: string;
+  attempts: number;
+  consumedAt?: string;
+  createdAt: string;
 }
 
 export interface Address {
