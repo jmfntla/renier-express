@@ -17,6 +17,10 @@
       {
         "include": "modules/simulation/public/**/*",
         "outDir": "dist/src"
+      },
+      {
+        "include": "modules/download/public/**/*",
+        "outDir": "dist/src"
       }
     ],
     "watchAssets": true
