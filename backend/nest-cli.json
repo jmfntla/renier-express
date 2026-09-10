@@ -16,11 +16,11 @@
     "assets": [
       {
         "include": "modules/simulation/public/**/*",
-        "outDir": "dist/src"
+        "outDir": "dist"
       },
       {
         "include": "modules/download/public/**/*",
-        "outDir": "dist/src"
+        "outDir": "dist"
       }
     ],
     "watchAssets": true
