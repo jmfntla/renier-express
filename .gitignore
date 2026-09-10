@@ -9,6 +9,8 @@ Thumbs.db
 
 backend/node_modules/
 backend/dist/
+# Emitted beside tsconfig.build.json now that rootDir is pinned to src/.
+backend/*.tsbuildinfo
 backend/.env
 backend/coverage/
 backend/python/venv/
