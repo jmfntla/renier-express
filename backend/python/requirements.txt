@@ -1,11 +1,29 @@
 # Deployment target: Python 3.11–3.12 (these pins have wheels there).
-# On Python 3.14 several pins lack cp314 wheels (pandas 2.3.0, numpy 2.4.4,
-# prophet 1.1.6 fails Stan init). Use requirements-lock-py314.txt into a venv
-# instead, and point the backend at it with PYTHON_BIN. See python/README.md.
+# On Python 3.14 several pins lack cp314 wheels (pandas 2.3.0, numpy 2.4.4).
+# Use requirements-lock-py314.txt into a venv instead, and point the backend at
+# it with PYTHON_BIN. See python/README.md.
+#
+# prophet and cmdstanpy MUST be pinned together. Prophet ships a stripped
+# CmdStan tree and a precompiled `prophet_model.bin`, and cmdstanpy decides
+# whether that tree is valid: 1.2.x checked for `bin/stanc`, 1.3.0 checks for a
+# `makefile`. Prophet 1.1.6 bundles cmdstan-2.33.1, which has `bin/stanc` and
+# no `makefile`, so cmdstanpy 1.3.0 rejects it — and because prophet swallows
+# each backend's load error and then reads the attribute it never set, the only
+# thing the caller sees is
+# `AttributeError: 'Prophet' object has no attribute 'stan_backend'`.
+# That is what broke forecasting in the deployed image: prophet was pinned,
+# cmdstanpy was not (`Requires-Dist: cmdstanpy>=1.0.4` has no upper bound), so
+# pip silently paired 1.1.6 with 1.3.0. Prophet 1.3.0 bundles cmdstan-2.37.0,
+# which does carry a `makefile`, so 1.3.0/1.3.0 is a matched set.
+# Prophet 1.3.0 still declares `cmdstanpy>=1.0.4`, so the explicit pin below is
+# what keeps a future cmdstanpy from re-breaking this the same way.
 scikit-learn==1.8.0
 ortools==9.15.6755
 numpy==2.4.4
-prophet==1.1.6
+prophet==1.3.0
+cmdstanpy==1.3.0
+holidays==0.104
+stanio==0.5.1
 xgboost==2.1.4
 pandas==2.3.0
 joblib==1.5.0

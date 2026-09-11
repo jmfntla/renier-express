@@ -8,10 +8,8 @@ import { execFile } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import {
-  hasRiderStarted,
-  isBatchableStatus,
-} from '../../common/constants/status-transitions';
+import { hasRiderStarted } from '../../common/constants/status-transitions';
+import { isBatchableStatus } from '../../common/constants/status-transitions';
 import {
   isInCurrentTestRunScope,
   scopeToCurrentTestRun,

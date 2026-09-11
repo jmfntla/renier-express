@@ -31,6 +31,12 @@ export class InMemoryAiTrainingDataRepository extends AiTrainingDataRepository {
     return Promise.resolve(dates.size);
   }
 
+  deleteByOrderIdPrefix(prefix: string): Promise<number> {
+    return Promise.resolve(
+      this.store.removeAiTrainingDataByOrderIdPrefix(prefix),
+    );
+  }
+
   create(input: CreateAiTrainingDataInput): Promise<AiTrainingData> {
     return Promise.resolve(
       this.store.addAiTrainingData(withRequestTestRunId(input)),

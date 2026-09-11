@@ -27,6 +27,18 @@ interface LegacySeedFile {
 const SEED_MARKER_KEY = 'ai_dataset_seeded';
 const CHUNK_SIZE = 500;
 
+/**
+ * Namespace stamped on the `orderId` of every bundled row — `seed-ORD-000216`
+ * for a delivery, `seed-calendar-<date>` for a closure day. It is what lets a
+ * re-seed find and replace its own previous output.
+ *
+ * The three populations in this table stay cleanly separable by label:
+ * bundled rows are `seed-…`, live rows written by a POD carry the order's
+ * UUID, and rows pushed through `POST /admin/ai/training-data/import` default
+ * to `imported-…`. Only the first is ever deleted here.
+ */
+const SEED_ORDER_ID_PREFIX = 'seed-';
+
 /** Filenames tried in order; the first that exists wins. */
 const SEED_FILES = ['deliveries_geo.json', 'ai-training-seed.json'] as const;
 
@@ -35,10 +47,17 @@ const SEED_FILES = ['deliveries_geo.json', 'ai-training-seed.json'] as const;
  * Prophet/XGBoost have data to train on without a manual import. Run by
  * AiBootstrapService, which sequences it against model restore and training.
  *
- * Idempotency: seeds only when the training store is empty. This is the safe
- * guard for BOTH persistence modes — in-memory resets each boot (so re-seeding
- * is correct), while Postgres keeps the rows (so count() > 0 skips forever and
- * never accumulates duplicates).
+ * Idempotency is keyed on the dataset, not on the store being empty. The
+ * marker `ai_dataset_seeded` records which dataset version last landed, so the
+ * bundled rows go in once per version and live rows are irrelevant to the
+ * decision.
+ *
+ * This used to gate on `count() > 0`, which quietly broke every long-lived
+ * deployment: in Postgres the rows persist, so as soon as one real booking had
+ * written a training row the seeder skipped on every later boot — permanently,
+ * since the count only grows. Production-like environments therefore trained
+ * on a few dozen live rows, or on nothing at all, and served the flat
+ * rule-based fallback for both forecasting and ETA.
  */
 @Injectable()
 export class AiTrainingSeederService {
@@ -52,17 +71,47 @@ export class AiTrainingSeederService {
   /** @returns the number of rows in the training store after seeding. */
   async seed(): Promise<number> {
     try {
-      const existing = await this.trainingData.count();
-      if (existing > 0) {
-        this.logger.log(
-          `Training store already has ${existing} rows — skipping dataset seed.`,
-        );
-        return existing;
-      }
-
       const seed = this.loadSeed();
       if (!seed) {
-        return 0;
+        return this.trainingData.count();
+      }
+
+      const marker = this.store.getSystemConfig<string>(SEED_MARKER_KEY, '');
+      if (marker === seed.version) {
+        const total = await this.trainingData.count();
+        this.logger.log(
+          `AI dataset "${seed.version}" already seeded — ${total} training rows on record.`,
+        );
+        return total;
+      }
+
+      // Reached when the marker is missing (never seeded, or the write-through
+      // to system_config failed on a previous boot) or when it names a
+      // different dataset version. The deliberate choice for the
+      // marker-missing-but-rows-present case is to RE-SEED rather than skip:
+      // skipping is what the old guard did, and it is the reason a deployment
+      // could never recover. Duplicates are avoided by clearing this seeder's
+      // own previous output first — delete-then-insert converges on exactly
+      // one copy however often it runs.
+      //
+      // Only `seed-…` rows go. Live POD rows (order UUID) and operator
+      // imports (`imported-…`) never match the prefix, so seeding the bundled
+      // dataset alongside real history is non-destructive.
+      //
+      // One gap is knowingly left open: rows seeded before the `seed-`
+      // namespace existed are labelled `ORD-…`, which this delete does not
+      // match. It only bites an environment that seeded successfully AND then
+      // lost its marker, and the alternative — deleting every `ORD-…` row —
+      // would silently eat an operator's imported history, which is the worse
+      // failure. This is also why the dataset version string must not change
+      // for a pure relabelling: an unchanged version keeps those environments
+      // on the fast path above, where nothing is deleted or re-inserted.
+      const removed =
+        await this.trainingData.deleteByOrderIdPrefix(SEED_ORDER_ID_PREFIX);
+      if (removed > 0) {
+        this.logger.log(
+          `Removed ${removed} rows from a previous dataset seed before re-seeding.`,
+        );
       }
 
       let imported = 0;
@@ -73,10 +122,12 @@ export class AiTrainingSeederService {
       }
 
       this.store.setSystemConfig(SEED_MARKER_KEY, seed.version);
+      const total = await this.trainingData.count();
       this.logger.log(
-        `Seeded ${imported} AI training rows from dataset "${seed.version}".`,
+        `Seeded ${imported} AI training rows from dataset "${seed.version}" ` +
+          `(${total} rows in the training store, live rows included).`,
       );
-      return imported;
+      return total;
     } catch (error) {
       // Never block application startup on seeding.
       const message = (error as Error).message;
@@ -85,9 +136,9 @@ export class AiTrainingSeederService {
       ) {
         this.logger.warn(
           'AI dataset seeding skipped: the ai_training_data.order_id column ' +
-            'still rejects analytical rows. Apply ' +
-            'the ai_training_data migration ' +
-            'to your database, then restart to seed the dataset.',
+            'still rejects analytical rows. Run `npm run db:migrate` to apply ' +
+            '0008_ai_training_data_analytical_order_id.sql, then restart to ' +
+            'seed the dataset.',
         );
       } else {
         this.logger.warn(`AI dataset seeding skipped: ${message}`);
@@ -179,7 +230,7 @@ export class AiTrainingSeederService {
 
       const [date, bookings] = day;
       rows.push({
-        orderId: (raw[idx.orderId] as string) || `seed-${position}`,
+        orderId: `${SEED_ORDER_ID_PREFIX}${(raw[idx.orderId] as string) || position}`,
         bookingDate: date,
         bookingCountForDate: bookings,
         distanceKm: raw[idx.distance] as number,
@@ -199,7 +250,7 @@ export class AiTrainingSeederService {
         return;
       }
       rows.push({
-        orderId: `seed-calendar-${date}`,
+        orderId: `${SEED_ORDER_ID_PREFIX}calendar-${date}`,
         bookingDate: date,
         bookingCountForDate: bookings,
         dayOfWeek: dayOfWeekFromDate(date),
@@ -218,7 +269,7 @@ export class AiTrainingSeederService {
     rows: CreateAiTrainingDataInput[];
   } {
     const rows = (seed.rows ?? []).map((row, index) => ({
-      orderId: row.orderId ?? `seed-${index}`,
+      orderId: `${SEED_ORDER_ID_PREFIX}${row.orderId ?? index}`,
       bookingDate: row.bookingDate ?? '',
       bookingCountForDate: row.bookingCountForDate ?? 1,
       distanceKm: row.distanceKm,
