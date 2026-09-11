@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
+import type { OrderStatus } from '../../store/types';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
@@ -13,6 +15,90 @@ import {
 } from '../../common/utils/philippine-time';
 
 const RECENT_ACTIVITY_LIMIT = 10;
+
+const KNOWN_ORDER_STATUSES = Object.keys(STATUS_TRANSITIONS) as OrderStatus[];
+
+/**
+ * An omitted query parameter and one sent empty (`?to=`) mean the same thing:
+ * no bound. Express hands the second one through as `''`, which sorts below
+ * every date key and would otherwise make `?to=` export nothing at all.
+ */
+function blankToUndefined(value?: string): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/**
+ * Parse the export's optional `status` filter: a comma-separated list of order
+ * statuses, or nothing at all for every status.
+ *
+ * An unrecognised status is rejected rather than ignored. Silently dropping it
+ * would hand back an export that looks complete and is not, which is the whole
+ * shape of the bug this filter exists to help with.
+ */
+export function parseExportStatusFilter(
+  raw?: string,
+): OrderStatus[] | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+
+  const requested = raw
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => value.length > 0);
+
+  if (requested.length === 0) {
+    return undefined;
+  }
+
+  const unknown = requested.filter(
+    (value) => !KNOWN_ORDER_STATUSES.includes(value as OrderStatus),
+  );
+  if (unknown.length > 0) {
+    throw new BadRequestException(
+      `Unknown order status: ${unknown.join(', ')}. ` +
+        `Expected one of: ${KNOWN_ORDER_STATUSES.join(', ')}.`,
+    );
+  }
+
+  return [...new Set(requested)] as OrderStatus[];
+}
+
+/**
+ * Name the download after what it actually contains.
+ *
+ * The old name was `orders-all-to-today.csv` for an unparameterised export,
+ * which described neither the rows it held nor the window it had quietly
+ * applied. Every branch here states its real bounds, so a file sitting in a
+ * downloads folder a week later still says what it is.
+ */
+export function exportOrdersCsvFilename(
+  from?: string,
+  to?: string,
+  status?: string,
+): string {
+  const parts = ['orders'];
+  const lowerBound = blankToUndefined(from);
+  const upperBound = blankToUndefined(to);
+
+  if (lowerBound && upperBound) {
+    parts.push(`${lowerBound}-to-${upperBound}`);
+  } else if (lowerBound) {
+    parts.push(`from-${lowerBound}`);
+  } else if (upperBound) {
+    parts.push(`through-${upperBound}`);
+  } else {
+    parts.push('all');
+  }
+
+  const statuses = parseExportStatusFilter(status);
+  if (statuses) {
+    parts.push(`status-${statuses.join('+')}`);
+  }
+
+  return `${parts.join('-')}.csv`;
+}
 
 @Injectable()
 export class AnalyticsService {
@@ -377,10 +463,21 @@ export class AnalyticsService {
     };
   }
 
-  async exportOrdersCsv(from?: string, to?: string): Promise<string> {
-    const today = philippineDateKey();
-    const effectiveTo = to ?? today;
-    const effectiveFrom = from ?? addDaysToDateKey(effectiveTo, -29);
+  async exportOrdersCsv(
+    from?: string,
+    to?: string,
+    status?: string,
+  ): Promise<string> {
+    // `preferredDeliveryDate` is a *scheduled* date, not a record of something
+    // that already happened, and bookings are made days ahead. A default
+    // window that ends today therefore hides most of the table: an admin
+    // exporting tomorrow's delivery manifest got an empty file with nothing to
+    // say it had been filtered. With no bounds given the export now covers
+    // every order the caller can see, and each bound supplied on its own
+    // leaves the other end open.
+    const lowerBound = blankToUndefined(from);
+    const upperBound = blankToUndefined(to);
+    const statuses = parseExportStatusFilter(status);
 
     const [orderRows, allProfiles] = await Promise.all([
       this.orders.list(),
@@ -391,10 +488,16 @@ export class AnalyticsService {
 
     const profileById = new Map(allProfiles.map((p) => [p.id, p] as const));
 
+    // Cancelled orders stay in by default: an unfiltered export has to
+    // reconcile with the admin order list, which shows them. They are the rows
+    // a manifest least wants to see, though, so `status` is how a caller asks
+    // for a working subset - `?status=confirmed,batched,assigned` for the run
+    // sheet, leaving the raw export honest about the whole table.
     const filtered = orders.filter(
       (o) =>
-        o.preferredDeliveryDate >= effectiveFrom &&
-        o.preferredDeliveryDate <= effectiveTo,
+        (lowerBound === undefined || o.preferredDeliveryDate >= lowerBound) &&
+        (upperBound === undefined || o.preferredDeliveryDate <= upperBound) &&
+        (statuses === undefined || statuses.includes(o.currentStatus)),
     );
 
     const escape = (value: string | undefined | null): string => {
