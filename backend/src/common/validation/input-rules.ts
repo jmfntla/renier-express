@@ -15,12 +15,25 @@ export const PHILIPPINE_MOBILE_MESSAGE =
   'Contact number must be 11 digits starting with 09 (e.g. 09171234567)';
 
 /**
- * Letters, spaces, apostrophes, hyphens and periods: enough for "Ma. Cristina
- * O'Brien-Santos", not enough for a URL, a script tag, or a row of digits.
+ * Starts with a letter; then letters, digits, spaces and the punctuation a
+ * name actually carries. Enough for "Ma. Cristina O'Brien-Santos" and for the
+ * unit and branch numbers recipients really are identified by ("Store 5",
+ * "Rm 302 Maria"), not enough for a URL or a script tag.
+ *
+ * Digits are deliberately allowed in the body but the name must still hold at
+ * least two letters (PERSON_NAME_HAS_LETTERS), which is what keeps the
+ * common mistake out: a phone number typed into the name field has no letters
+ * at all. Banning digits outright looked stricter and only cost real
+ * recipients their own names.
  */
-export const PERSON_NAME_PATTERN = /^[A-Za-zÑñ][A-Za-zÑñ .'-]*[A-Za-zÑñ.]$/;
+export const PERSON_NAME_PATTERN =
+  /^[A-Za-zÑñ][A-Za-zÑñ0-9 .,'#-]*[A-Za-zÑñ0-9.]$/;
+
+/** A name is letters with things attached, not digits with a letter attached. */
+export const PERSON_NAME_HAS_LETTERS = /[A-Za-zÑñ].*[A-Za-zÑñ]/;
+
 export const PERSON_NAME_MESSAGE =
-  "Name must use letters only. Spaces, apostrophes, hyphens and periods are allowed.";
+  "Name must start with a letter and contain at least two letters. Spaces, digits, apostrophes, hyphens and periods are allowed.";
 export const PERSON_NAME_MIN_LENGTH = 2;
 export const PERSON_NAME_MAX_LENGTH = 100;
 

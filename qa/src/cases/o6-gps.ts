@@ -1,0 +1,425 @@
+/**
+ * Objective 6 - real-time GPS rider tracking at Out for Delivery.
+ *
+ * The objective is as much about when tracking is OFF as when it is on, so the
+ * gates are asserted at the API rather than by looking at a map. A client that
+ * simply does not draw the marker is not a gate.
+ *
+ * There are two gates, and both matter:
+ *
+ *   read   GET /bookings/:id/tracking answers `available: false` with a null
+ *          location unless the order is out_for_delivery on a confirmed batch
+ *          with an assigned rider.
+ *   write  POST /gps/location refuses to record anything unless that rider
+ *          currently has an out_for_delivery order. A rider's position is not
+ *          collected outside a live delivery at all, which is the stronger
+ *          privacy property and the one worth proving.
+ */
+
+import { defineCase, check, needs, type Check } from '../core/registry.ts';
+import { listAll } from '../core/paging.ts';
+
+interface Tracking {
+  available?: boolean;
+  status?: string;
+  rider?: unknown;
+  location?: { latitude?: number; longitude?: number; recordedAt?: string } | null;
+}
+
+const PRE_DELIVERY = ['confirmed', 'batched', 'assigned', 'out_for_pickup', 'picked_up', 'in_transit'];
+const TERMINAL = ['delivered', 'cancelled', 'returned_to_sender', 'failed_attempt'];
+
+// ---------------------------------------------------------------------------
+// RX-O6-TC-01  The read gate, before the delivery leg
+// ---------------------------------------------------------------------------
+
+defineCase({
+  id: 'RX-O6-TC-01',
+  objective: 6,
+  title: 'No rider position is served before the order is out for delivery',
+  expects:
+    'For every order at a pre-delivery status, the tracking endpoint reports ' +
+    'available: false and carries no location. Checked at the API, not by ' +
+    'whether a map happens to draw a marker.',
+  async run({ api, config, log }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+    const listed = await listAll(api, '/admin/bookings', adminToken);
+    if (!listed.complete) needs(`could only read ${listed.rows.length} of ${listed.total} orders`);
+
+    const sample = PRE_DELIVERY.map((status) =>
+      listed.rows.find((row) => row.currentStatus === status),
+    ).filter((row): row is Record<string, unknown> => Boolean(row));
+
+    if (sample.length === 0) needs('no orders sit at a pre-delivery status; run `npm run seed` first');
+    log(`covering ${sample.map((row) => String(row.currentStatus)).join(', ')}`);
+
+    const checks: Check[] = [];
+    for (const order of sample) {
+      const response = await api.request('GET', `/bookings/${order.id}/tracking`, {
+        token: adminToken,
+      });
+      const body = (response.body ?? {}) as Tracking;
+      const status = String(order.currentStatus);
+
+      checks.push(
+        check(`${status}: tracking reports unavailable`, body.available === false, {
+          expected: 'available: false',
+          actual: `available: ${String(body.available)}`,
+        }),
+        check(`${status}: no location is disclosed`, body.location == null, {
+          expected: 'location: null',
+          actual: JSON.stringify(body.location),
+        }),
+        check(`${status}: no rider identity is disclosed`, body.rider == null, {
+          expected: 'rider: null',
+          actual: JSON.stringify(body.rider)?.slice(0, 120),
+        }),
+      );
+    }
+    return checks;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// RX-O6-TC-05  The read gate, after the delivery leg
+// ---------------------------------------------------------------------------
+
+defineCase({
+  id: 'RX-O6-TC-05',
+  objective: 6,
+  title: 'Tracking stops once the order reaches a terminal status',
+  expects:
+    'A delivered, cancelled, returned or failed order discloses no rider ' +
+    'position. The objective says tracking runs until the delivery completes; ' +
+    'this is the "until" half.',
+  async run({ api, config, log }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+    const listed = await listAll(api, '/admin/bookings', adminToken);
+    if (!listed.complete) needs(`could only read ${listed.rows.length} of ${listed.total} orders`);
+
+    const sample = TERMINAL.map((status) =>
+      listed.rows.find((row) => row.currentStatus === status),
+    ).filter((row): row is Record<string, unknown> => Boolean(row));
+
+    if (sample.length === 0) needs('no orders sit at a terminal status to check against');
+    log(`covering ${sample.map((row) => String(row.currentStatus)).join(', ')}`);
+
+    const checks: Check[] = [];
+    for (const order of sample) {
+      const response = await api.request('GET', `/bookings/${order.id}/tracking`, {
+        token: adminToken,
+      });
+      const body = (response.body ?? {}) as Tracking;
+      const status = String(order.currentStatus);
+
+      checks.push(
+        check(`${status}: tracking reports unavailable`, body.available === false, {
+          expected: 'available: false',
+          actual: `available: ${String(body.available)}`,
+        }),
+        check(`${status}: no location is disclosed`, body.location == null, {
+          expected: 'location: null',
+          actual: JSON.stringify(body.location),
+        }),
+      );
+    }
+    return checks;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// RX-O6-TC-06  Who may look
+// ---------------------------------------------------------------------------
+
+defineCase({
+  id: 'RX-O6-TC-06',
+  objective: 6,
+  title: 'A rider’s position is not readable by an unrelated or anonymous caller',
+  expects:
+    'The tracking view of an order is refused to anyone who is not party to it, ' +
+    'and the admin fleet view is refused to members and riders.',
+  async run({ api, config }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+    const memberToken = await api.tokenFor('member', config.accounts.member);
+    const riderToken = await api.tokenFor('rider', config.accounts.rider);
+
+    const me = await api.request('GET', '/me', { token: memberToken });
+    const myId = (me.body as { id?: string } | null)?.id;
+
+    const listed = await listAll(api, '/admin/bookings', adminToken);
+    const foreign = listed.rows.find(
+      (row) => typeof row.senderId === 'string' && row.senderId !== myId,
+    );
+
+    const checks: Check[] = [];
+
+    if (foreign) {
+      const asOtherMember = await api.request('GET', `/bookings/${foreign.id}/tracking`, {
+        token: memberToken,
+      });
+      checks.push(
+        check(
+          'a member cannot track an order belonging to someone else',
+          [403, 404].includes(asOtherMember.status),
+          { expected: '403 or 404', actual: String(asOtherMember.status) },
+        ),
+      );
+    }
+
+    const anonymous = await api.request('GET', `/bookings/${foreign?.id ?? listed.rows[0]?.id}/tracking`);
+    checks.push(
+      check('an anonymous caller is refused the tracking view', anonymous.status === 401, {
+        expected: '401',
+        actual: String(anonymous.status),
+      }),
+    );
+
+    // The fleet view takes an arbitrary rider id, so it must stay admin-only.
+    const riderId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+    for (const [label, token] of [['member', memberToken], ['rider', riderToken]] as const) {
+      const response = await api.request('GET', `/gps/rider/${riderId}/latest`, { token });
+      checks.push(
+        check(`a ${label} cannot read the admin fleet view`, response.status === 403, {
+          expected: '403',
+          actual: String(response.status),
+        }),
+      );
+    }
+
+    return checks;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// RX-O6-TC-10  The write gate
+// ---------------------------------------------------------------------------
+
+defineCase({
+  id: 'RX-O6-TC-10',
+  objective: 6,
+  title: 'A rider with no active delivery cannot record a position at all',
+  expects:
+    'POST /gps/location is refused unless that rider currently has an order out ' +
+    'for delivery. Position is not merely hidden outside a live delivery - it is ' +
+    'never collected.',
+  mutates: true,
+  async run({ api, config, log }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+    const riderToken = await api.tokenFor('rider', config.accounts.rider);
+
+    const listed = await listAll(api, '/admin/bookings', adminToken);
+    const liveCount = listed.rows.filter((row) => row.currentStatus === 'out_for_delivery').length;
+
+    const response = await api.request('POST', '/gps/location', {
+      token: riderToken,
+      body: { lat: 14.7946, lng: 120.8799, accuracy: 8 },
+    });
+
+    log(`${liveCount} order(s) are currently out for delivery`);
+
+    // With a delivery live, recording must succeed; with none, it must be
+    // refused. Both directions are the same gate, so assert whichever the
+    // environment currently supports rather than forcing a state change.
+    if (liveCount > 0) {
+      return [
+        check(
+          'a rider on an active delivery may record a position',
+          response.ok,
+          { expected: '2xx while out_for_delivery', actual: `${response.status} ${response.text.slice(0, 140)}` },
+        ),
+      ];
+    }
+
+    return [
+      check('a rider with no active delivery is refused', response.status === 400, {
+        expected: '400 Bad Request',
+        actual: `${response.status} ${response.text.slice(0, 140)}`,
+      }),
+      check(
+        'the refusal explains the rule',
+        /out for delivery/i.test(response.text),
+        { expected: 'a message naming the out-for-delivery condition', actual: response.text.slice(0, 160) },
+      ),
+    ];
+  },
+});
+
+// ---------------------------------------------------------------------------
+// RX-O6-TC-02  End to end: a recorded fix reaches the recipient
+// ---------------------------------------------------------------------------
+
+defineCase({
+  id: 'RX-O6-TC-02',
+  objective: 6,
+  title: 'A position recorded by the rider appears on the recipient’s tracking view',
+  expects:
+    'With an order out for delivery, a fix posted by the assigned rider is ' +
+    'visible to the order’s owner within seconds, at the coordinates sent. This ' +
+    'is the objective’s core claim, end to end.',
+  mutates: true,
+  async run({ api, config, log }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+    const memberToken = await api.tokenFor('member', config.accounts.member);
+    const riderToken = await api.tokenFor('rider', config.accounts.rider);
+
+    const me = await api.request('GET', '/me', { token: memberToken });
+    const myId = (me.body as { id?: string } | null)?.id;
+
+    const listed = await listAll(api, '/admin/bookings', adminToken);
+    const live = listed.rows.find(
+      (row) => row.currentStatus === 'out_for_delivery' && row.senderId === myId,
+    );
+    if (!live) {
+      needs(
+        'no order owned by the test member is out for delivery; run `npm run seed` ' +
+          'to put one there, then re-run',
+      );
+    }
+
+    // A distinctive fix, so the value read back cannot be a coincidence.
+    const lat = 14.7946 + Math.random() * 0.01;
+    const lng = 120.8799 + Math.random() * 0.01;
+
+    const recorded = await api.request('POST', '/gps/location', {
+      token: riderToken,
+      body: { lat, lng, accuracy: 5, heading: 90, speed: 8 },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+
+    const tracking = await api.request('GET', `/bookings/${live.id}/tracking`, {
+      token: memberToken,
+    });
+    const body = (tracking.body ?? {}) as Tracking;
+    const position = body.location;
+
+    log(`posted ${lat.toFixed(6)}, ${lng.toFixed(6)}; read back ${JSON.stringify(position)}`);
+
+    const near = (a: number | undefined, b: number) =>
+      typeof a === 'number' && Math.abs(a - b) < 0.0001;
+
+    return [
+      check('the rider can record a fix during the delivery leg', recorded.ok, {
+        expected: '2xx',
+        actual: `${recorded.status} ${recorded.text.slice(0, 140)}`,
+      }),
+      check('the owner’s tracking view reports available', body.available === true, {
+        expected: 'available: true',
+        actual: `available: ${String(body.available)} (status ${String(body.status)})`,
+      }),
+      check('the rider’s identity is disclosed to the recipient', body.rider != null, {
+        expected: 'a rider object',
+        actual: JSON.stringify(body.rider)?.slice(0, 80) ?? 'null',
+      }),
+      check('the position read back is the one posted', near(position?.latitude, lat) && near(position?.longitude, lng), {
+        expected: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+        actual: `${position?.latitude}, ${position?.longitude}`,
+      }),
+    ];
+  },
+});
+
+// ---------------------------------------------------------------------------
+// RX-O6-TC-03  The admin fleet view
+// ---------------------------------------------------------------------------
+
+defineCase({
+  id: 'RX-O6-TC-03',
+  objective: 6,
+  title: 'An admin can read the assigned rider’s latest position',
+  expects:
+    'The fleet view returns the most recent fix for a rider who has one. Note ' +
+    'this endpoint applies no out-for-delivery gate of its own: it serves the ' +
+    'last stored fix regardless of whether a delivery is live, until retention ' +
+    'prunes it. That is a deliberate difference from the recipient view and is ' +
+    'recorded here so the paper describes it accurately.',
+  async run({ api, config, log }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+
+    const riders = await api.request('GET', '/admin/riders', { token: adminToken });
+    const rows = Array.isArray(riders.body)
+      ? (riders.body as Array<Record<string, unknown>>)
+      : ((riders.body as { items?: Array<Record<string, unknown>> } | null)?.items ?? []);
+    if (rows.length === 0) needs('no rider profiles exist on this environment');
+
+    const checks: Check[] = [];
+    let found = 0;
+
+    for (const rider of rows) {
+      const response = await api.request('GET', `/gps/rider/${rider.id}/latest`, {
+        token: adminToken,
+      });
+      checks.push(
+        check(`fleet view answers for rider ${String(rider.email ?? rider.id)}`, response.status === 200, {
+          expected: '200',
+          actual: String(response.status),
+        }),
+      );
+      if (response.body) found += 1;
+    }
+
+    log(`${found} of ${rows.length} riders have a stored fix`);
+    return checks;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// RX-O6-TC-12  The undocumented precondition
+// ---------------------------------------------------------------------------
+
+defineCase({
+  id: 'RX-O6-TC-12',
+  objective: 6,
+  title: 'GPS recording additionally requires the batch to be dated today',
+  expects:
+    'Objective 6 states tracking activates when a delivery reaches Out for ' +
+    'Delivery. The implementation requires more than that: hasActiveOutForDelivery ' +
+    'inspects only batches dated TODAY, so an order out for delivery on a batch ' +
+    'dated any other day is visible to the recipient while the rider is refused ' +
+    'with "Live GPS tracking is recorded only while a delivery is out for ' +
+    'delivery" - a message that does not describe the actual reason. This case ' +
+    'records the real precondition so the paper states it accurately, and so a ' +
+    'delivery worked a day late is a known gap rather than a surprise.',
+  async run({ api, config, log }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+    const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    const listed = await listAll(api, '/admin/bookings', adminToken);
+    const live = listed.rows.filter((row) => row.currentStatus === 'out_for_delivery');
+    if (live.length === 0) needs('no order is out for delivery; run `npm run seed -- --same-day`');
+
+    const sameDay = live.filter(
+      (row) => String(row.preferredDeliveryDate ?? '').slice(0, 10) === today,
+    );
+    const otherDay = live.length - sameDay.length;
+
+    log(
+      `${live.length} order(s) out for delivery: ${sameDay.length} dated today, ` +
+        `${otherDay} dated another day`,
+    );
+
+    // Only the first of these is a claim about the system. A live delivery
+    // dated other than today is an odd state that QA seeding can produce and
+    // ordinary operation mostly does not, so it is logged, not failed - the
+    // question it raises belongs with the team, not in a red test.
+    if (otherDay > 0) {
+      log(
+        `OBSERVATION: ${otherDay} order(s) are out for delivery on a batch not ` +
+          `dated today. Their riders cannot record GPS, and the 400 they receive ` +
+          `says "only while a delivery is out for delivery", which is not the ` +
+          `actual reason. A delivery worked a day late would hit this.`,
+      );
+    }
+
+    return [
+      check(
+        'a same-day live delivery exists, so GPS recording is reachable at all',
+        sameDay.length > 0,
+        {
+          expected: 'at least one live delivery dated today',
+          actual: `${live.length} live, none dated ${today}. Run \`npm run seed -- --same-day\``,
+        },
+      ),
+    ];
+  },
+});

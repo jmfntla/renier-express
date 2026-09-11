@@ -34,6 +34,7 @@ import { ModelStorageService } from '../ai/model-storage.service';
 describe('BookingService', () => {
   let store: AppStore;
   let service: BookingService;
+  let aiService: AiService;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -71,6 +72,7 @@ describe('BookingService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(BookingService);
+    aiService = moduleRef.get(AiService);
   });
 
   const bookingDto = () => {
@@ -720,5 +722,81 @@ describe('BookingService', () => {
     await expect(service.getBooking(rider, order.id)).rejects.toThrow(
       'Booking not found',
     );
+  });
+  describe('daily delivery capacity', () => {
+    // Fills the delivery date named by `bookingDto()` right up to `limit`.
+    const fillDate = async (limit: number) => {
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+      store.setSystemConfig('daily_capacity_limit', limit);
+
+      const orders: Awaited<ReturnType<BookingService['createBooking']>>[] = [];
+      for (let i = 0; i < limit; i += 1) {
+        orders.push(await service.createBooking(member, bookingDto()));
+      }
+      return { member, orders };
+    };
+
+    it('rejects a booking once the date is at capacity', async () => {
+      const { member } = await fillDate(3);
+
+      await expect(service.createBooking(member, bookingDto())).rejects.toThrow(
+        'Selected delivery date is at capacity',
+      );
+    });
+
+    it('frees exactly one slot when an order on a full date is cancelled', async () => {
+      const { member, orders } = await fillDate(3);
+
+      await service.cancelBooking(member, orders[0].id);
+
+      // The cancelled slot is bookable again...
+      const replacement = await service.createBooking(member, bookingDto());
+      expect(replacement.referenceCode).toContain('RE-');
+
+      // ...and exactly one, not two: the date is full again straight after.
+      await expect(service.createBooking(member, bookingDto())).rejects.toThrow(
+        'Selected delivery date is at capacity',
+      );
+    });
+
+    it('reports used capacity as the live orders on the date', async () => {
+      const { member, orders } = await fillDate(3);
+      const date = orders[0].preferredDeliveryDate;
+
+      await expect(aiService.getCapacity(date)).resolves.toMatchObject({
+        usedCapacity: 3,
+        remainingCapacity: 0,
+      });
+
+      await service.cancelBooking(member, orders[0].id);
+
+      await expect(aiService.getCapacity(date)).resolves.toMatchObject({
+        usedCapacity: 2,
+        remainingCapacity: 1,
+      });
+    });
+
+    it('lets a reschedule onto a date a cancellation just freed', async () => {
+      const { member, orders } = await fillDate(3);
+      const fullDate = orders[0].preferredDeliveryDate;
+
+      const other = await service.createBooking(member, {
+        ...bookingDto(),
+        preferredPickupDate: addDaysToDateKey(philippineDateKey(), 4),
+        preferredDeliveryDate: addDaysToDateKey(philippineDateKey(), 5),
+      });
+
+      await expect(
+        service.rescheduleBooking(member, other.id, fullDate),
+      ).rejects.toThrow('Selected delivery date is at capacity');
+
+      await service.cancelBooking(member, orders[0].id);
+
+      await expect(
+        service.rescheduleBooking(member, other.id, fullDate),
+      ).resolves.toMatchObject({ preferredDeliveryDate: fullDate });
+    });
   });
 });

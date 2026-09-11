@@ -114,6 +114,26 @@ describe('Postgres repositories (integration)', () => {
       expect(found.preferredDeliveryDate).toBe('2026-09-08');
       expect(await orders.countForDeliveryDate('2026-09-08')).toBe(1);
     });
+
+    // `current_status` is the `order_status` enum, so the capacity filter has
+    // to compare it as text -- a plain `= ANY($n::text[])` raises "operator
+    // does not exist: order_status = text" and takes the whole capacity
+    // endpoint down with a 500. Only a real database sees that.
+    it('counts a delivery date without the cancelled orders on it', async () => {
+      const member = await profiles.create(memberInput());
+      for (const status of ['confirmed', 'out_for_delivery'] as const) {
+        const order = await orders.create(
+          orderInput(member.id, { preferredDeliveryDate: '2026-09-08' }),
+        );
+        await orders.update(order.id, { currentStatus: status });
+      }
+      const cancelled = await orders.create(
+        orderInput(member.id, { preferredDeliveryDate: '2026-09-08' }),
+      );
+      await orders.update(cancelled.id, { currentStatus: 'cancelled' });
+
+      expect(await orders.countForDeliveryDate('2026-09-08')).toBe(2);
+    });
   });
 
   describe('numerics', () => {

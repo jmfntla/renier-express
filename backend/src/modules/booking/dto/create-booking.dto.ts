@@ -23,6 +23,7 @@ import {
   PERSON_NAME_MAX_LENGTH,
   PERSON_NAME_MIN_LENGTH,
   PERSON_NAME_PATTERN,
+  PERSON_NAME_HAS_LETTERS,
   PERSON_NAME_MESSAGE,
   PHILIPPINE_MOBILE_MESSAGE,
   PHILIPPINE_MOBILE_PATTERN,
@@ -30,6 +31,17 @@ import {
 } from '../../../common/validation/input-rules';
 import { ItemHandlingDto, optionalNumber, optionalTrimmedString } from './item-handling.dto';
 
+/**
+ * Coordinates carry a range check but deliberately no `maxDecimalPlaces`.
+ *
+ * A latitude is a double, and any arithmetic on one produces representation
+ * noise: `14.847 + 0.001` is `14.847999999999999`, fifteen decimal places.
+ * Capping the places rejected perfectly good pins from anything that computed
+ * or interpolated a position -- a map drag, a GPS fix, a test fixture -- with
+ * a message ("must be a number conforming to the specified constraints") that
+ * named nothing the caller could fix. The range is the constraint that means
+ * something on a coordinate; the decimal count never was.
+ */
 export class CreateBookingDto extends ItemHandlingDto {
   @ApiProperty({ example: '456 Taft Ave, Ermita, Manila' })
   @Transform(trimmedString)
@@ -40,14 +52,14 @@ export class CreateBookingDto extends ItemHandlingDto {
 
   @ApiProperty({ example: 14.5672 })
   @Transform(optionalNumber)
-  @IsNumber({ maxDecimalPlaces: 8 })
+  @IsNumber()
   @Min(-90)
   @Max(90)
   pickupLat!: number;
 
   @ApiProperty({ example: 120.9942 })
   @Transform(optionalNumber)
-  @IsNumber({ maxDecimalPlaces: 8 })
+  @IsNumber()
   @Min(-180)
   @Max(180)
   pickupLng!: number;
@@ -61,14 +73,14 @@ export class CreateBookingDto extends ItemHandlingDto {
 
   @ApiProperty({ example: 14.6349 })
   @Transform(optionalNumber)
-  @IsNumber({ maxDecimalPlaces: 8 })
+  @IsNumber()
   @Min(-90)
   @Max(90)
   dropoffLat!: number;
 
   @ApiProperty({ example: 121.0432 })
   @Transform(optionalNumber)
-  @IsNumber({ maxDecimalPlaces: 8 })
+  @IsNumber()
   @Min(-180)
   @Max(180)
   dropoffLng!: number;
@@ -79,6 +91,7 @@ export class CreateBookingDto extends ItemHandlingDto {
   @MinLength(PERSON_NAME_MIN_LENGTH)
   @MaxLength(PERSON_NAME_MAX_LENGTH)
   @Matches(PERSON_NAME_PATTERN, { message: PERSON_NAME_MESSAGE })
+  @Matches(PERSON_NAME_HAS_LETTERS, { message: PERSON_NAME_MESSAGE })
   recipientName!: string;
 
   @ApiProperty({ example: '09181234567' })
@@ -165,6 +178,7 @@ export class CreateBookingDto extends ItemHandlingDto {
   @MinLength(PERSON_NAME_MIN_LENGTH)
   @MaxLength(PERSON_NAME_MAX_LENGTH)
   @Matches(PERSON_NAME_PATTERN, { message: PERSON_NAME_MESSAGE })
+  @Matches(PERSON_NAME_HAS_LETTERS, { message: PERSON_NAME_MESSAGE })
   senderName?: string;
 
   /** Sender contact — used by admin-created bookings */
