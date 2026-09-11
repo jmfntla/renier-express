@@ -1246,6 +1246,15 @@ export class AppStore {
     return [...this.aiTrainingData];
   }
 
+  /** @returns how many rows were removed. */
+  removeAiTrainingDataByOrderIdPrefix(prefix: string): number {
+    const before = this.aiTrainingData.length;
+    this.aiTrainingData = this.aiTrainingData.filter(
+      (row) => !row.orderId.startsWith(prefix),
+    );
+    return before - this.aiTrainingData.length;
+  }
+
   getSystemConfig<T>(key: string, fallback: T): T {
     return (this.systemConfig[key] as T | undefined) ?? fallback;
   }
