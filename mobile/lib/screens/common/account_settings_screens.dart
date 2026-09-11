@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/design_tokens.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/verification_code_field.dart';
@@ -388,12 +389,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           controller: _nameCtrl,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(hintText: 'e.g. Juan Dela Cruz'),
-          validator: (v) {
-            if (v == null || v.trim().isEmpty) return 'Required';
-            if (v.trim().length < 2) return 'At least 2 characters';
-            return null;
-          },
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          inputFormatters: InputFormatters.personName(),
+          decoration: const InputDecoration(hintText: 'Juan Dela Cruz'),
+          validator: (v) => Validators.personName(v, label: 'Full name'),
         ),
         const SizedBox(height: 20),
         const _FieldLabel('Contact number'),
@@ -401,13 +400,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           controller: _contactCtrl,
           keyboardType: TextInputType.phone,
           textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(hintText: 'e.g. 09171234567'),
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          inputFormatters: InputFormatters.phone(),
+          decoration: const InputDecoration(hintText: '09171234567'),
           onFieldSubmitted: (_) => _submit(),
-          validator: (v) {
-            if (v == null || v.trim().isEmpty) return 'Required';
-            if (v.trim().length < 7) return 'Enter a valid number';
-            return null;
-          },
+          // "At least 7 characters" accepted "1234567", which is not a number
+          // any rider can call.
+          validator: (v) =>
+              Validators.philippineMobile(v, label: 'Contact number'),
         ),
         const _FieldHint(
           'Riders use this number to coordinate pickups and deliveries.',
@@ -615,14 +615,16 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
       TextFormField(
         controller: _emailCtrl,
         keyboardType: TextInputType.emailAddress,
+        textCapitalization: TextCapitalization.none,
         textInputAction: TextInputAction.next,
         autocorrect: false,
-        decoration: const InputDecoration(hintText: 'you@example.com'),
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        inputFormatters: InputFormatters.maxLength(InputRules.emailMaxLength),
+        decoration: const InputDecoration(hintText: 'juan.delacruz@gmail.com'),
         validator: (v) {
-          if (v == null || v.trim().isEmpty) return 'Required';
-          final emailRegex = RegExp(r'^[\w\.\+\-]+@[\w\-]+\.[a-zA-Z]{2,}$');
-          if (!emailRegex.hasMatch(v.trim())) return 'Enter a valid email';
-          if (v.trim().toLowerCase() == currentEmail.toLowerCase()) {
+          final shape = Validators.email(v, label: 'New email');
+          if (shape != null) return shape;
+          if ((v ?? '').trim().toLowerCase() == currentEmail.toLowerCase()) {
             return 'Must differ from current email';
           }
           return null;
@@ -634,8 +636,9 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
         controller: _passwordCtrl,
         obscureText: _passwordObscure,
         textInputAction: TextInputAction.done,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         decoration: InputDecoration(
-          hintText: 'Enter your password',
+          hintText: 'The password you sign in with',
           suffixIcon: _ToggleVisibility(
             obscure: _passwordObscure,
             onToggle: () =>
@@ -643,7 +646,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
           ),
         ),
         onFieldSubmitted: (_) => _requestCode(),
-        validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+        // Presence only, and untrimmed: an existing password is whatever it is,
+        // spaces included, and the server is what says whether it is right.
+        validator: (v) =>
+            Validators.passwordPresent(v, label: 'Current password'),
       ),
       const _FieldHint(
         'Holding a signed-in phone is not enough to move an account to another '
@@ -771,15 +777,19 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           controller: _currentCtrl,
           obscureText: _currentObscure,
           textInputAction: TextInputAction.next,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           decoration: InputDecoration(
-            hintText: 'Enter your current password',
+            hintText: 'The password you sign in with today',
             suffixIcon: _ToggleVisibility(
               obscure: _currentObscure,
               onToggle: () =>
                   setState(() => _currentObscure = !_currentObscure),
             ),
           ),
-          validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+          // The strength rules apply to the password being set, not to the one
+          // already on the account, which may predate them.
+          validator: (v) =>
+              Validators.passwordPresent(v, label: 'Current password'),
         ),
         const SizedBox(height: 20),
         const _FieldLabel('New password'),
@@ -787,16 +797,25 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           controller: _newCtrl,
           obscureText: _newObscure,
           textInputAction: TextInputAction.next,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           decoration: InputDecoration(
-            hintText: 'At least 6 characters',
+            hintText: 'At least 8 characters',
+            helperText:
+                'Needs an uppercase letter, a lowercase letter, a number and '
+                'a special character',
+            helperMaxLines: 2,
             suffixIcon: _ToggleVisibility(
               obscure: _newObscure,
               onToggle: () => setState(() => _newObscure = !_newObscure),
             ),
           ),
+          // The same rule registration and password reset apply. The server
+          // still accepts six characters here; a form that let an account
+          // settle on a weaker password than it could have registered with
+          // would be a way around registration.
           validator: (v) {
-            if (v == null || v.isEmpty) return 'Required';
-            if (v.length < 6) return 'At least 6 characters';
+            final strength = Validators.password(v, label: 'New password');
+            if (strength != null) return strength;
             if (v == _currentCtrl.text) {
               return 'Must differ from current password';
             }
@@ -813,6 +832,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           controller: _confirmCtrl,
           obscureText: _confirmObscure,
           textInputAction: TextInputAction.done,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           decoration: InputDecoration(
             hintText: 'Re-enter your new password',
             suffixIcon: _ToggleVisibility(
@@ -822,19 +842,16 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             ),
           ),
           onFieldSubmitted: (_) => _submit(),
-          validator: (v) {
-            if (v == null || v.isEmpty) return 'Required';
-            if (v != _newCtrl.text) return 'Passwords do not match';
-            return null;
-          },
+          validator: (v) =>
+              Validators.confirmPassword(v, original: _newCtrl.text),
         ),
       ],
     );
   }
 }
 
-/// Advisory only — the form still accepts any password of six or more
-/// characters, matching what the backend enforces.
+/// Advisory only — the validator is what decides. This says how far past the
+/// minimum a password that already passes has got.
 class _PasswordStrengthMeter extends StatelessWidget {
   const _PasswordStrengthMeter({required this.password});
 
@@ -842,8 +859,8 @@ class _PasswordStrengthMeter extends StatelessWidget {
 
   int get _score {
     var score = 0;
-    if (password.length >= 6) score++;
-    if (password.length >= 10) score++;
+    if (password.length >= InputRules.passwordMinLength) score++;
+    if (password.length >= 12) score++;
     if (RegExp(r'[A-Z]').hasMatch(password) &&
         RegExp(r'[a-z]').hasMatch(password)) {
       score++;

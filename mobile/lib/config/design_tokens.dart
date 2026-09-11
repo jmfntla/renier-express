@@ -39,6 +39,74 @@ class AppColors {
   static const shadow = Color(0x1F3D2424);
 }
 
+/// The status vocabulary, kept deliberately apart from [AppColors].
+///
+/// Brand colours answer "whose app is this?" -- the red on a primary button,
+/// the brand bar, a selected chip. Status colours answer "what state is this
+/// row in?". The two vocabularies used to overlap: `confirmed` and every
+/// in-progress status wore [AppColors.primary], the same red as the buttons
+/// beside them, and some screens used that same red for a *failure*. A badge
+/// was therefore indistinguishable from a control, and "confirmed" read as
+/// chrome rather than as a state.
+///
+/// So: nothing here is a brand colour, and no brand colour is ever used to
+/// mean a status. Each state carries a strong foreground meant for text and
+/// icons (>= 4.5:1 on both white and its own tint, so it passes WCAG AA in a
+/// pill or on the warm off-white background) and a pale tint for the pill
+/// behind it.
+class AppStatusColors {
+  /// Success / completed (`delivered`, `completed`, `verified`).
+  ///
+  /// A forest green rather than the brand [AppColors.teal], which is an accent
+  /// used for pickup counts and quiet chrome. Reusing teal for "done" is what
+  /// made a teal decoration read as a delivered badge.
+  static const success = Color(0xFF0F7A42);
+  static const successTint = Color(0xFFE4F4EA);
+
+  /// Confirmed / accepted -- settled but not finished.
+  ///
+  /// The key fix: this was the brand red. Blue reads as an acknowledgement
+  /// rather than as an alarm or a button, and shares no hue with the palette's
+  /// red, green or amber.
+  static const confirmed = Color(0xFF2154B0);
+  static const confirmedTint = Color(0xFFE6EDFA);
+
+  /// In progress / under way (`batched` through `out_for_delivery`).
+  ///
+  /// An ochre: the same family the app already used for "still moving", but
+  /// muted and brown-leaning so it does not collide with the hotter orange of
+  /// [warning] next to it in a list. The icon separates them as well.
+  static const inProgress = Color(0xFF8A5A12);
+  static const inProgressTint = Color(0xFFF8F0E1);
+
+  /// Warning / retryable failure (`failed_attempt`, `rescheduled`).
+  ///
+  /// A burnt orange, brighter and redder than [inProgress]: something went
+  /// wrong but the delivery is still alive.
+  static const warning = Color(0xFFB23D09);
+  static const warningTint = Color(0xFFFDECE0);
+
+  /// Error / terminal failure (`returned_to_sender`, `suspended`).
+  ///
+  /// Deliberately not [AppColors.primary]. The brand red is a light, warm
+  /// #D33F49 that sits under every primary button; an error painted in it
+  /// looks tappable. This is darker and shifted toward magenta, so it reads as
+  /// an outcome rather than as a control even at pill size.
+  static const error = Color(0xFF9F1239);
+  static const errorTint = Color(0xFFF8E2E8);
+
+  /// Neutral / cancelled / inactive -- nothing is wrong, nothing is happening.
+  static const neutral = Color(0xFF5C5252);
+  static const neutralTint = Color(0xFFEFEBEB);
+
+  /// Pending / awaiting someone else (`order_placed`, pending approval).
+  ///
+  /// A muted slate: waiting is not a warning, and amber made every new booking
+  /// look like a problem.
+  static const pending = Color(0xFF475569);
+  static const pendingTint = Color(0xFFE9EDF2);
+}
+
 class AppSpacing {
   static const xxs = 4.0;
   static const xs = 8.0;

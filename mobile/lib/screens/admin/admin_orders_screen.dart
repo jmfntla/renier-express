@@ -11,6 +11,7 @@ import '../../providers/session_provider.dart';
 import '../../services/backend_repository.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
 
@@ -210,23 +211,16 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             assignedRiderId: selectedRider.id,
             isConfirmed: true,
           );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Assigned ${selectedRider.fullName} to ${batch.displayCode}.',
-          ),
-        ),
+      showSuccessSnackBarOn(
+        messenger,
+        'Assigned ${selectedRider.fullName} to ${batch.displayCode}.',
       );
       await _refresh();
     } catch (error) {
       if (!mounted) {
         return;
       }
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      showErrorSnackBarOn(messenger, describeError(ref, error));
     }
   }
 
@@ -252,16 +246,12 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
 
     if (result.approved) {
       await ref.read(backendRepositoryProvider).approveMember(token, member.id);
-      messenger.showSnackBar(
-        SnackBar(content: Text('${member.fullName} approved')),
-      );
+      showSuccessSnackBarOn(messenger, '${member.fullName} approved');
     } else {
       await ref
           .read(backendRepositoryProvider)
           .rejectMember(token, member.id, rejectionReason: result.reason);
-      messenger.showSnackBar(
-        SnackBar(content: Text('${member.fullName} rejected')),
-      );
+      showSuccessSnackBarOn(messenger, '${member.fullName} rejected');
     }
 
     await _refresh();
@@ -292,9 +282,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
           member.id,
           reason: 'This account has been suspended by an admin.',
         );
-    messenger.showSnackBar(
-      SnackBar(content: Text('${member.fullName} suspended')),
-    );
+    showSuccessSnackBarOn(messenger, '${member.fullName} suspended');
     await _refresh();
   }
 
@@ -308,9 +296,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
     await ref
         .read(backendRepositoryProvider)
         .reactivateMember(token, member.id);
-    messenger.showSnackBar(
-      SnackBar(content: Text('${member.fullName} reactivated')),
-    );
+    showSuccessSnackBarOn(messenger, '${member.fullName} reactivated');
     await _refresh();
   }
 
@@ -369,7 +355,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                             ? const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 56),
                                 child: Center(
-                                    child: CircularProgressIndicator()),
+                                  child: CircularProgressIndicator(),
+                                ),
                               )
                             : snapshot.hasError
                             ? EmptyStateCard(
@@ -457,9 +444,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         const SizedBox(height: 8),
         Text(
           '${filtered.length} batch${filtered.length == 1 ? '' : 'es'}',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: AppColors.textTertiary,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
         ),
         const SizedBox(height: 12),
         if (visible.isEmpty)
@@ -483,8 +470,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: OutlinedButton(
-                onPressed: () =>
-                    setState(() => _batchItemsShown += 20),
+                onPressed: () => setState(() => _batchItemsShown += 20),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
@@ -696,9 +682,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         Text(
           _orderCountLabel(data, visible.length),
           key: const ValueKey('admin.manage.orders.count'),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: AppColors.textTertiary,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
         ),
         const SizedBox(height: 12),
         if (visible.isEmpty)
@@ -725,10 +711,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         if (hasMore)
           Padding(
             // The cards carry their own 12px gap; the empty state does not.
-            padding: EdgeInsets.only(
-              top: visible.isEmpty ? 12 : 0,
-              bottom: 12,
-            ),
+            padding: EdgeInsets.only(top: visible.isEmpty ? 12 : 0, bottom: 12),
             child: OutlinedButton(
               onPressed: _isLoadingMoreOrders ? null : _loadMoreOrders,
               style: OutlinedButton.styleFrom(
@@ -826,7 +809,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         matchesDate = true;
       } else {
         final orderDate = DateTime.tryParse(order.deliveryDate);
-        matchesDate = orderDate != null &&
+        matchesDate =
+            orderDate != null &&
             DateUtils.isSameDay(orderDate, _orderDateFilter);
       }
 
@@ -1003,9 +987,9 @@ class _FilterDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      color: AppColors.textPrimary,
-    );
+    final labelStyle = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary);
 
     return DropdownButtonFormField<String>(
       key: fieldKey,
@@ -1107,9 +1091,9 @@ class _DateFilterButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
               ),
             ),
             if (selectedDate != null)
@@ -1235,10 +1219,7 @@ class _ManagementCardFrame extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: child,
-      ),
+      child: Padding(padding: const EdgeInsets.all(14), child: child),
     );
   }
 }
@@ -1251,13 +1232,15 @@ class _BatchManagementCard extends StatelessWidget {
   final VoidCallback? onAssign;
 
   bool get _needsAttention =>
-      batch.status.toLowerCase() == 'draft' ||
-      batch.assignedRiderId == null;
+      batch.status.toLowerCase() == 'draft' || batch.assignedRiderId == null;
 
   @override
   Widget build(BuildContext context) {
     final statusKey = batch.status.toLowerCase();
-    final statusPill = _batchStatusPalette(statusKey);
+    // The hub pill and the status pill were both the brand red, so an
+    // in-progress batch read as an error next to its region. Red is the hub
+    // tag's alone now; the status pill speaks the app-wide status vocabulary.
+    final statusPill = statusStyleFor(statusKey);
     // The stop count reads as part of the status, so it takes the same accent.
     final accent = statusPill.foreground;
     final hubLabel = formatStatusLabel(batch.hub);
@@ -1342,7 +1325,10 @@ class _BatchManagementCard extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(10),
@@ -1405,8 +1391,11 @@ class _BatchManagementCard extends StatelessWidget {
                 Row(
                   children: [
                     if (batch.totalDistanceKm != null) ...[
-                      Icon(Icons.straighten_rounded,
-                          size: 14, color: AppColors.textTertiary),
+                      Icon(
+                        Icons.straighten_rounded,
+                        size: 14,
+                        color: AppColors.textTertiary,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         '${batch.totalDistanceKm!.toStringAsFixed(1)} km',
@@ -1419,8 +1408,11 @@ class _BatchManagementCard extends StatelessWidget {
                         batch.estimatedDurationHours != null)
                       const SizedBox(width: 14),
                     if (batch.estimatedDurationHours != null) ...[
-                      Icon(Icons.schedule_rounded,
-                          size: 14, color: AppColors.textTertiary),
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 14,
+                        color: AppColors.textTertiary,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         '~${batch.estimatedDurationHours!.toStringAsFixed(1)} hrs',
@@ -1455,8 +1447,7 @@ class _BatchManagementCard extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _needsAttention
                             ? AppColors.primary
-                            : Color.lerp(
-                                AppColors.primary, Colors.white, 0.12),
+                            : Color.lerp(AppColors.primary, Colors.white, 0.12),
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(44),
                       ),
@@ -1511,9 +1502,9 @@ class _StopIndicator extends StatelessWidget {
               label,
               maxLines: 1,
               softWrap: false,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -1567,6 +1558,11 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                     final statusLabel = rider.status == 'available'
                         ? 'Available'
                         : formatStatusLabel(rider.status);
+                    // The pill and the avatar read the rider's state; the row
+                    // tint stays teal because it marks the recommended pick,
+                    // which is a different question from "what state is this
+                    // rider in".
+                    final riderPalette = statusStyleFor(rider.status);
                     final subtitle = rider.coverageZone.isEmpty
                         ? rider.email
                         : '${rider.coverageZone.join(', ')} | ${rider.email}';
@@ -1584,24 +1580,17 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                             ? AppColors.tealTint
                             : AppColors.surface,
                         leading: CircleAvatar(
-                          backgroundColor: rider.status == 'available'
-                              ? AppColors.teal
-                              : AppColors.surfaceAlt,
-                          foregroundColor: rider.status == 'available'
-                              ? Colors.white
-                              : AppColors.textSecondary,
+                          backgroundColor: riderPalette.background,
+                          foregroundColor: riderPalette.foreground,
                           child: const Icon(Icons.electric_moped_rounded),
                         ),
                         title: Text(rider.fullName),
                         subtitle: Text(subtitle),
                         trailing: InfoPill(
                           label: statusLabel,
-                          backgroundColor: rider.status == 'available'
-                              ? AppColors.tealTint
-                              : AppColors.surfaceAlt,
-                          foregroundColor: rider.status == 'available'
-                              ? AppColors.teal
-                              : AppColors.textSecondary,
+                          icon: riderPalette.icon,
+                          backgroundColor: riderPalette.background,
+                          foregroundColor: riderPalette.foreground,
                         ),
                       ),
                     );
@@ -1631,11 +1620,12 @@ class _MemberManagementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = _memberStatus(member);
-    final palette = _statusPalette(status);
+    final palette = statusStyleFor(status);
     final dateLabel = member.lastBookingAt == null
         ? 'Registered: ${_formatDate(member.createdAt, fallback: member.createdAt)}'
         : 'Last booking: ${_formatDate(member.lastBookingAt!, fallback: member.lastBookingAt!)}';
-    final hasActions = onReview != null || onSuspend != null || onReactivate != null;
+    final hasActions =
+        onReview != null || onSuspend != null || onReactivate != null;
 
     return _ManagementCardFrame(
       child: Column(
@@ -1646,8 +1636,8 @@ class _MemberManagementCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: palette.$1,
-                foregroundColor: palette.$2,
+                backgroundColor: palette.background,
+                foregroundColor: palette.foreground,
                 child: Text(_initials(member.fullName)),
               ),
               const SizedBox(width: 12),
@@ -1666,8 +1656,9 @@ class _MemberManagementCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     InfoPill(
                       label: _memberStatusLabel(status),
-                      backgroundColor: palette.$1,
-                      foregroundColor: palette.$2,
+                      icon: palette.icon,
+                      backgroundColor: palette.background,
+                      foregroundColor: palette.foreground,
                     ),
                   ],
                 ),
@@ -1793,7 +1784,7 @@ class _RiderManagementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = _statusPalette(rider.status);
+    final palette = statusStyleFor(rider.status);
     final subtitle = rider.coverageZone.isEmpty
         ? 'Coverage zone not set'
         : rider.coverageZone.join(', ');
@@ -1809,8 +1800,8 @@ class _RiderManagementCard extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 24,
-            backgroundColor: palette.$1,
-            foregroundColor: palette.$2,
+            backgroundColor: palette.background,
+            foregroundColor: palette.foreground,
             child: const Icon(Icons.electric_moped_rounded),
           ),
           const SizedBox(width: 12),
@@ -1840,7 +1831,7 @@ class _RiderManagementCard extends StatelessWidget {
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: palette.$2,
+                        color: palette.foreground,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -1848,7 +1839,7 @@ class _RiderManagementCard extends StatelessWidget {
                     Text(
                       statusText,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: palette.$2,
+                        color: palette.foreground,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1885,7 +1876,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = _orderPalette(order.status);
+    final palette = statusStyleFor(order.status);
     final routeLabel =
         '${_cityLabel(order.pickupAddress)} → ${_cityLabel(order.dropoffAddress)}';
     final hasSender = order.senderName?.trim().isNotEmpty == true;
@@ -1911,8 +1902,9 @@ class _AdminOrderManagementCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 InfoPill(
                   label: formatStatusLabel(order.status),
-                  backgroundColor: palette.$1,
-                  foregroundColor: palette.$2,
+                  icon: palette.icon,
+                  backgroundColor: palette.background,
+                  foregroundColor: palette.foreground,
                 ),
               ],
             ),
@@ -2336,9 +2328,9 @@ class _MemberReviewSheetState extends State<_MemberReviewSheet> {
               Text(
                 'The signed link may have expired — pull to refresh.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textTertiary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
             ],
           ),
@@ -2385,10 +2377,7 @@ class _MemberReviewSheetState extends State<_MemberReviewSheet> {
               bottom: 8,
               right: 8,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.black54,
                   borderRadius: BorderRadius.circular(6),
@@ -2406,10 +2395,7 @@ class _MemberReviewSheetState extends State<_MemberReviewSheet> {
                     const SizedBox(width: 4),
                     Text(
                       _photoExpanded ? 'Tap to shrink' : 'Tap to expand',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 11),
                     ),
                   ],
                 ),
@@ -2479,16 +2465,16 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
           children: [
             Text(
               'Reject ${widget.memberName}?',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text(
               'Select a reason — this will be sent to the applicant.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             ..._presetReasons.map(
@@ -2552,7 +2538,9 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: _useCustom ? AppColors.primaryTint : AppColors.surfaceAlt,
+                  color: _useCustom
+                      ? AppColors.primaryTint
+                      : AppColors.surfaceAlt,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: _useCustom ? AppColors.primary : AppColors.border,
@@ -2565,7 +2553,9 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
                           ? Icons.radio_button_checked_rounded
                           : Icons.radio_button_unchecked_rounded,
                       size: 18,
-                      color: _useCustom ? AppColors.primary : AppColors.textTertiary,
+                      color: _useCustom
+                          ? AppColors.primary
+                          : AppColors.textTertiary,
                     ),
                     const SizedBox(width: 10),
                     Text(
@@ -2623,73 +2613,4 @@ String _memberStatusLabel(String status) {
     'suspended' => 'Suspended',
     _ => 'Verified',
   };
-}
-
-(Color, Color) _statusPalette(String status) {
-  return switch (status) {
-    'active' => (AppColors.primaryTint, AppColors.primary),
-    'assigned' => (AppColors.amberTint, AppColors.amber),
-    'completed' => (AppColors.tealTint, AppColors.teal),
-    'pending' => (AppColors.amberTint, AppColors.amber),
-    'suspended' => (AppColors.primaryTint, AppColors.primary),
-    'verified' => (AppColors.tealTint, AppColors.teal),
-    'on_route' => (AppColors.tealTint, AppColors.teal),
-    'offline' => (AppColors.amberTint, AppColors.amber),
-    'available' => (AppColors.surfaceAlt, AppColors.textSecondary),
-    'cancelled' => (AppColors.surfaceAlt, AppColors.textSecondary),
-    'failed' => (AppColors.primaryTint, AppColors.primary),
-    _ => (AppColors.surfaceAlt, AppColors.textSecondary),
-  };
-}
-
-/// Colours for a batch's status pill, off the normalised status the backend
-/// serves (`draft` | `assigned` | `active` | `completed`).
-///
-/// The hub pill and the status pill both used the brand red, so an in-progress
-/// batch read as an error next to its region. Red is now the hub tag's alone:
-/// amber means "waiting on something", teal "under way or finished" — the same
-/// reading as the order pills below and the rider pills above — and the icon
-/// plus the label separate In Progress from Completed.
-({Color background, Color foreground, IconData icon}) _batchStatusPalette(
-  String status,
-) {
-  return switch (status) {
-    'assigned' => (
-      background: AppColors.amberTint,
-      foreground: AppColors.amber,
-      icon: Icons.assignment_ind_outlined,
-    ),
-    'active' => (
-      background: AppColors.tealTint,
-      foreground: AppColors.teal,
-      icon: Icons.local_shipping_outlined,
-    ),
-    'completed' => (
-      background: AppColors.tealTint,
-      foreground: AppColors.teal,
-      icon: Icons.check_circle_outline,
-    ),
-    // 'draft', and anything a later backend adds: nothing is under way yet.
-    _ => (
-      background: AppColors.surfaceAlt,
-      foreground: AppColors.textSecondary,
-      icon: Icons.person_off_outlined,
-    ),
-  };
-}
-
-(Color, Color) _orderPalette(String status) {
-  if (_isCompletedStatus(status)) {
-    return (AppColors.tealTint, AppColors.teal);
-  }
-  if (_isFailedStatus(status)) {
-    return (AppColors.primaryTint, AppColors.primary);
-  }
-  if (status == 'cancelled') {
-    return (AppColors.surfaceAlt, AppColors.textSecondary);
-  }
-  if (status == 'in_transit') {
-    return (AppColors.amberTint, AppColors.amber);
-  }
-  return (AppColors.primaryTint, AppColors.primary);
 }

@@ -38,6 +38,14 @@ interface OrderRow {
   time_window_preference: TimeWindow | null;
   item_description: string;
   item_photo_path: string | null;
+  item_length_cm: number | null;
+  item_width_cm: number | null;
+  item_height_cm: number | null;
+  item_weight_kg: number | null;
+  is_fragile: boolean | null;
+  is_perishable: boolean | null;
+  keep_upright: boolean | null;
+  handling_notes: string | null;
   payment_on_delivery: boolean | null;
   cod_amount: number | null;
   delivery_fee_amount: number | null;
@@ -74,6 +82,14 @@ function rowToOrder(row: OrderRow): Order {
     timeWindowPreference: row.time_window_preference ?? undefined,
     itemDescription: row.item_description,
     itemPhotoPath: row.item_photo_path ?? undefined,
+    itemLengthCm: row.item_length_cm ?? undefined,
+    itemWidthCm: row.item_width_cm ?? undefined,
+    itemHeightCm: row.item_height_cm ?? undefined,
+    itemWeightKg: row.item_weight_kg ?? undefined,
+    isFragile: row.is_fragile ?? false,
+    isPerishable: row.is_perishable ?? false,
+    keepUpright: row.keep_upright ?? false,
+    handlingNotes: row.handling_notes ?? undefined,
     paymentOnDelivery: row.payment_on_delivery ?? undefined,
     codAmount: row.cod_amount ?? undefined,
     deliveryFeeAmount: row.delivery_fee_amount ?? undefined,
@@ -140,6 +156,26 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
   }
   if (patch.itemPhotoPath !== undefined)
     out.item_photo_path = patch.itemPhotoPath ?? null;
+  if (patch.itemLengthCm !== undefined)
+    out.item_length_cm = patch.itemLengthCm ?? null;
+  if (patch.itemWidthCm !== undefined)
+    out.item_width_cm = patch.itemWidthCm ?? null;
+  if (patch.itemHeightCm !== undefined)
+    out.item_height_cm = patch.itemHeightCm ?? null;
+  if (patch.itemWeightKg !== undefined)
+    out.item_weight_kg = patch.itemWeightKg ?? null;
+  // The three flags are NOT NULL with a false default, so clearing one means
+  // false rather than null -- the same rule payment_on_delivery follows.
+  if (patch.isFragile !== undefined) out.is_fragile = patch.isFragile ?? false;
+  if (patch.isPerishable !== undefined) {
+    out.is_perishable = patch.isPerishable ?? false;
+  }
+  if (patch.keepUpright !== undefined) {
+    out.keep_upright = patch.keepUpright ?? false;
+  }
+  if (patch.handlingNotes !== undefined) {
+    out.handling_notes = patch.handlingNotes ?? null;
+  }
   if (patch.paymentOnDelivery !== undefined) {
     // NOT NULL, so a null here means "clear it", which the column cannot
     // express. Fall back to the column default rather than failing the write.
@@ -261,12 +297,14 @@ export class PostgresOrderRepository extends OrderRepository {
           pickup_address, pickup_latitude, pickup_longitude,
           dropoff_address, dropoff_latitude, dropoff_longitude,
           preferred_pickup_date, preferred_delivery_date, time_window_preference,
-          item_description, item_photo_path, payment_on_delivery, cod_amount,
+          item_description, item_photo_path, item_length_cm, item_width_cm,
+          item_height_cm, item_weight_kg, is_fragile, is_perishable, keep_upright,
+          handling_notes, payment_on_delivery, cod_amount,
           delivery_fee_amount, total_collection_amount, assigned_hub, current_status,
           failed_attempt_count, intraday_expires_at, payment_status, test_run_id,
           cancelled_at, cancelled_by, cancellation_reason)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
-               $21,$22,$23,$24,$25,$26,$27,$28,$29)
+               $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)
        RETURNING *`,
       [
         input.referenceCode,
@@ -285,6 +323,14 @@ export class PostgresOrderRepository extends OrderRepository {
         input.timeWindowPreference ?? null,
         input.itemDescription,
         input.itemPhotoPath ?? null,
+        input.itemLengthCm ?? null,
+        input.itemWidthCm ?? null,
+        input.itemHeightCm ?? null,
+        input.itemWeightKg ?? null,
+        input.isFragile ?? false,
+        input.isPerishable ?? false,
+        input.keepUpright ?? false,
+        input.handlingNotes ?? null,
         // payment_on_delivery is NOT NULL DEFAULT false, but the field is
         // optional on CreateOrderInput. Passing null violated the constraint;
         // memory mode simply left it falsy, so postgres mode disagreed.

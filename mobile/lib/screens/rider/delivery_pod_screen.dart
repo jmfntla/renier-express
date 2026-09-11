@@ -17,6 +17,7 @@ import '../../providers/session_provider.dart';
 import '../../services/pod_outbox.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 
 class DeliveryPodScreen extends ConsumerStatefulWidget {
@@ -331,7 +332,9 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       if ((detail.totalCollectionAmount ?? 0) > 0 &&
           _paymentStatus == 'paid' &&
           amountCollected == null) {
-        throw Exception('Enter the amount collected before completing delivery.');
+        throw Exception(
+          'Enter the amount collected before completing delivery.',
+        );
       }
 
       final expected = detail.totalCollectionAmount ?? 0;
@@ -594,19 +597,19 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                           : const ClampingScrollPhysics(),
                       children: [
                         if (snapshot.connectionState == ConnectionState.waiting)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 80),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (snapshot.hasError)
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: EmptyStateCard(
-                        icon: Icons.error_outline_rounded,
-                        title: 'Unable to load delivery',
-                        message: describeError(ref, snapshot.error),
-                      ),
-                    )
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 80),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        else if (snapshot.hasError)
+                          Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: EmptyStateCard(
+                              icon: Icons.error_outline_rounded,
+                              title: 'Unable to load delivery',
+                              message: describeError(ref, snapshot.error),
+                            ),
+                          )
                         else if (detail != null)
                           _buildContent(context, detail),
                       ],
@@ -717,8 +720,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           Builder(
             builder: (context) {
               final isCodOrder = (detail.totalCollectionAmount ?? 0) > 0;
-              final codUnpaidBlocked =
-                  isCodOrder && _paymentStatus == 'unpaid';
+              final codUnpaidBlocked = isCodOrder && _paymentStatus == 'unpaid';
               final canSubmit = _canSubmit && !codUnpaidBlocked;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -758,8 +760,9 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                       TestKeys.podSubmit,
                       ElevatedButton(
                         key: TestKeys.podSubmit,
-                        onPressed:
-                            canSubmit ? () => _confirmAndSubmit(detail) : null,
+                        onPressed: canSubmit
+                            ? () => _confirmAndSubmit(detail)
+                            : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.teal,
                           minimumSize: const Size.fromHeight(50),
@@ -896,50 +899,49 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           ),
           const SizedBox(height: 8),
           Listener(
-            onPointerDown: (_) =>
-                setState(() => _isDrawingSignature = true),
-            onPointerUp: (_) =>
-                setState(() => _isDrawingSignature = false),
-            onPointerCancel: (_) =>
-                setState(() => _isDrawingSignature = false),
+            onPointerDown: (_) => setState(() => _isDrawingSignature = true),
+            onPointerUp: (_) => setState(() => _isDrawingSignature = false),
+            onPointerCancel: (_) => setState(() => _isDrawingSignature = false),
             child: Container(
-            height: 180,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: _hasSignature ? AppColors.teal : AppColors.borderStrong,
+              height: 180,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _hasSignature
+                      ? AppColors.teal
+                      : AppColors.borderStrong,
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: TestKeys.semantics(
+                      TestKeys.podSignaturePad,
+                      HandSignature(
+                        key: TestKeys.podSignaturePad,
+                        control: _signatureControl,
+                        drawer: const ShapeSignatureDrawer(
+                          color: AppColors.textPrimary,
+                          width: 2,
+                          maxWidth: 6,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!_hasSignature)
+                    Center(
+                      child: Text(
+                        'Sign here',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: TestKeys.semantics(
-                    TestKeys.podSignaturePad,
-                    HandSignature(
-                      key: TestKeys.podSignaturePad,
-                      control: _signatureControl,
-                      drawer: const ShapeSignatureDrawer(
-                        color: AppColors.textPrimary,
-                        width: 2,
-                        maxWidth: 6,
-                      ),
-                    ),
-                  ),
-                ),
-                if (!_hasSignature)
-                  Center(
-                    child: Text(
-                      'Sign here',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
           ),
         ],
       ),
@@ -960,9 +962,14 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               key: TestKeys.podReceivedBy,
               controller: _receivedByController,
               textInputAction: TextInputAction.next,
+              textCapitalization: TextCapitalization.words,
+              // These boxes sit outside a Form, so the formatters are the whole
+              // defence: a name cannot take digits and cannot run past the
+              // length the API accepts.
+              inputFormatters: InputFormatters.personName(),
               decoration: const InputDecoration(
                 labelText: 'Received By',
-                hintText: 'Name of person who received',
+                hintText: 'Maria Santos',
               ),
             ),
           ),
@@ -975,9 +982,11 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               minLines: 3,
               maxLines: 4,
               maxLength: 200,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.newline,
               decoration: const InputDecoration(
                 labelText: 'Rider Remarks (Optional)',
-                hintText: 'e.g., Paid - Cash, handed to security',
+                hintText: 'Paid in cash, handed to the building guard',
               ),
             ),
           ),
@@ -1043,10 +1052,14 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
+              textInputAction: TextInputAction.next,
+              // Unfiltered, this box took "1.2.3" and "abc", both of which
+              // parse to null and post a delivery as collecting nothing.
+              inputFormatters: InputFormatters.decimal(),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: 'Amount Collected',
-                hintText: 'Enter actual cash received',
+                hintText: '2600.00',
                 prefixText: 'PHP ',
                 helperText: _paymentStatus == 'paid'
                     ? 'Required for COD deliveries marked as paid.'
@@ -1059,9 +1072,13 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 controller: _shortfallReasonController,
                 minLines: 2,
                 maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: InputFormatters.maxLength(
+                  InputRules.notesMaxLength,
+                ),
                 decoration: InputDecoration(
                   labelText: 'Reason for short payment',
-                  hintText: 'e.g. Recipient short on cash, sender to settle',
+                  hintText: 'Recipient short on cash, sender to settle',
                   helperText:
                       'Short of ${_formatPhp(_collectionShortfall(detail))}. '
                       'This is reviewed against your cash remittance.',

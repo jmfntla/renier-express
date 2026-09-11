@@ -10,6 +10,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
 
@@ -380,9 +381,11 @@ class _MemberOrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final delivered = booking.status.toLowerCase().contains('deliver');
-    final chipBg = delivered ? AppColors.tealTint : AppColors.amberTint;
-    final chipFg = delivered ? AppColors.teal : AppColors.amber;
+    // Was a substring test for 'deliver', which matched 'out_for_delivery'
+    // and painted an order still on the road as already delivered.
+    final status = statusStyleFor(booking.status);
+    final chipBg = status.background;
+    final chipFg = status.foreground;
     final date = DateTime.tryParse(booking.deliveryDate);
     final dateLabel = date == null
         ? booking.deliveryDate

@@ -235,6 +235,10 @@ void main() {
   });
 
   group('BookingDetailScreen timeline colours (F63)', () {
+    // Colours come from AppStatusColors via utils/status_palette.dart. The
+    // brand palette is checked negatively on purpose: "confirmed" wearing the
+    // same red as the button beside it was the review finding that split the
+    // two vocabularies apart.
     testWidgets('cancelled does not share the delivered dot colour', (
       tester,
     ) async {
@@ -260,13 +264,18 @@ void main() {
       await tester.pumpWidget(_wrap(repo));
       await tester.pumpAndSettle();
 
-      expect(_timelineDotColor(tester, 'history-1'), AppColors.primary);
-      expect(_timelineDotColor(tester, 'history-2'), AppColors.textTertiary);
+      expect(_timelineDotColor(tester, 'history-1'), AppStatusColors.confirmed);
+      expect(_timelineDotColor(tester, 'history-2'), AppStatusColors.neutral);
       expect(
         _timelineDotColor(tester, 'history-2'),
         isNot(_timelineDotColor(tester, 'history-1')),
       );
-      expect(_timelineDotColor(tester, 'history-2'), isNot(AppColors.teal));
+      expect(
+        _timelineDotColor(tester, 'history-2'),
+        isNot(AppStatusColors.success),
+      );
+      // Status is a state, not chrome: no dot may wear a brand colour.
+      expect(_timelineDotColor(tester, 'history-1'), isNot(AppColors.primary));
     });
 
     testWidgets('delivered keeps the success colour', (tester) async {
@@ -286,7 +295,8 @@ void main() {
       await tester.pumpWidget(_wrap(repo));
       await tester.pumpAndSettle();
 
-      expect(_timelineDotColor(tester, 'history-1'), AppColors.teal);
+      expect(_timelineDotColor(tester, 'history-1'), AppStatusColors.success);
+      expect(_timelineDotColor(tester, 'history-1'), isNot(AppColors.teal));
     });
   });
 }

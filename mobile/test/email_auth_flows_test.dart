@@ -127,6 +127,20 @@ Widget _wrap(
   );
 }
 
+/// Tap something that may have scrolled below the fold.
+///
+/// The forgot-password form grew helper text under each field, which pushed
+/// the confirm button past the bottom of the default 800x600 test viewport;
+/// a bare `tap()` then fired at an offset outside the render tree and silently
+/// did nothing. Scrolling to the target first keeps the test about the flow
+/// rather than about how tall the form happens to be.
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('ForgotPasswordScreen — code then password', () {
     Future<void> requestCode(WidgetTester tester) async {
@@ -134,8 +148,7 @@ void main() {
         find.byKey(TestKeys.forgotPasswordEmail),
         'test@example.com',
       );
-      await tester.tap(find.byKey(TestKeys.forgotPasswordSubmit));
-      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(TestKeys.forgotPasswordSubmit));
     }
 
     testWidgets('asks for the code only after one has been requested', (
@@ -173,8 +186,7 @@ void main() {
         find.byType(TextFormField).last,
         'FreshPass456!',
       );
-      await tester.tap(find.byKey(TestKeys.forgotPasswordConfirm));
-      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(TestKeys.forgotPasswordConfirm));
 
       expect(repo.resetCount, 1);
       expect(repo.lastCode, '048213');
@@ -202,8 +214,7 @@ void main() {
         find.byType(TextFormField).last,
         'FreshPass456!',
       );
-      await tester.tap(find.byKey(TestKeys.forgotPasswordConfirm));
-      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(TestKeys.forgotPasswordConfirm));
 
       expect(repo.resetCount, 0);
       expect(find.text('The code is 6 digits'), findsOneWidget);
@@ -229,8 +240,7 @@ void main() {
         find.byType(TextFormField).last,
         'alllowercase1!',
       );
-      await tester.tap(find.byKey(TestKeys.forgotPasswordConfirm));
-      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(TestKeys.forgotPasswordConfirm));
 
       // Mirrors the backend's ResetPasswordDto, so the member is told what is
       // wrong without spending their one-use code to find out.
@@ -258,8 +268,7 @@ void main() {
         find.byType(TextFormField).last,
         'FreshPass456!',
       );
-      await tester.tap(find.byKey(TestKeys.forgotPasswordConfirm));
-      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(TestKeys.forgotPasswordConfirm));
 
       // A wrong code must not throw the member back to step one: the code they
       // were mailed is still the live one.

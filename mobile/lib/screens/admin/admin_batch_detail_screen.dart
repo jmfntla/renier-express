@@ -10,6 +10,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/route_preview_map.dart';
 
@@ -248,11 +249,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     } finally {
       if (mounted) {
         setState(() => _isSavingRoute = false);
@@ -283,11 +282,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     } finally {
       if (mounted) {
         setState(() => _isOptimizing = false);
@@ -359,11 +356,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     } finally {
       if (mounted) {
         setState(() => _isChangingRider = false);
@@ -422,11 +417,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     }
   }
 
@@ -465,11 +458,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     }
   }
 
@@ -517,11 +508,9 @@ class _AdminBatchDetailScreenState
       await _load(forceRefresh: true);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     }
   }
 
@@ -569,11 +558,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     }
   }
 
@@ -644,11 +631,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     }
   }
 
@@ -685,11 +670,9 @@ class _AdminBatchDetailScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     }
   }
 
@@ -939,7 +922,9 @@ class _AdminBatchDetailScreenState
                         index: entry.key + 1,
                         editable: false,
                         onRemove: null,
-                        onTap: () => context.push('/admin/bookings/${entry.value.orderId}'),
+                        onTap: () => context.push(
+                          '/admin/bookings/${entry.value.orderId}',
+                        ),
                       ),
                     ),
                   )
@@ -1065,6 +1050,7 @@ class _BatchMetaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final batchStatus = statusStyleFor(detail.status);
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1085,14 +1071,15 @@ class _BatchMetaCard extends StatelessWidget {
                 backgroundColor: AppColors.primaryTint,
                 foregroundColor: AppColors.primary,
               ),
+              // The batch's own state, in the app-wide status vocabulary, so
+              // this pill matches the one on the batch card that led here.
+              // It used to be coloured by isRouteOptimized, which answers a
+              // different question than the label it sits behind.
               InfoPill(
                 label: detail.displayStatus,
-                backgroundColor: detail.isRouteOptimized
-                    ? AppColors.tealTint
-                    : AppColors.surfaceAlt,
-                foregroundColor: detail.isRouteOptimized
-                    ? AppColors.teal
-                    : AppColors.textPrimary,
+                icon: batchStatus.icon,
+                backgroundColor: batchStatus.background,
+                foregroundColor: batchStatus.foreground,
               ),
             ],
           ),
@@ -1372,192 +1359,194 @@ class _StopCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: stop.isCompleted
-                                ? AppColors.teal
-                                : typeColor,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '$index',
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            stop.referenceCode ?? stop.id,
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isPickup
-                                ? AppColors.tealTint
-                                : AppColors.primaryTint,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            target.kind.chipLabel,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: isPickup
-                                      ? AppColors.teal
-                                      : AppColors.primary,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.5,
-                                ),
-                          ),
-                        ),
-                        if (showDragHandle && dragIndex != null) ...[
-                          const SizedBox(width: 6),
-                          ReorderableDragStartListener(
-                            index: dragIndex!,
-                            child: const Icon(
-                              Icons.drag_indicator_rounded,
-                              color: AppColors.textTertiary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    // The stop's own destination leads. Rendering the order's
-                    // endpoints made the PICKUP and DELIVERY stops of one
-                    // order byte-identical apart from the chip, so neither
-                    // said where the rider actually goes for that stop.
-                    _StopLine(
-                      icon: isPickup
-                          ? Icons.place_outlined
-                          : Icons.adjust_rounded,
-                      label: target.targetLine,
-                      subLabel: target.address,
-                    ),
-                    if (target.counterpartLine != null) ...[
-                      const SizedBox(height: 8),
-                      _StopLine(
-                        icon: isPickup
-                            ? Icons.adjust_rounded
-                            : Icons.place_outlined,
-                        label: target.counterpartLine!,
-                        subLabel: target.counterpartAddress,
-                        dimmed: true,
-                      ),
-                    ],
-                    if ((stop.timeWindowPreference ?? '').isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      _StopLine(
-                        icon: Icons.schedule_outlined,
-                        label: formatStatusLabel(
-                          stop.timeWindowPreference ?? '',
-                        ),
-                      ),
-                    ],
-                    if (_hasMorningConflict(stop)) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.amberTint,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          'Conflict: Routed for PM but prefers AM',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: AppColors.amber,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                      ),
-                    ],
-                    if (editable && (onRemove != null || onMove != null)) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (onMove != null)
-                            TextButton(
-                              onPressed: onMove,
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.textSecondary,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Text('Move to Batch'),
-                            ),
-                          if (onRemove != null && onMove != null)
-                            const SizedBox(width: 4),
-                          if (onRemove != null)
-                            TextButton(
-                              onPressed: onRemove,
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.primary,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Text('Remove'),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+          boxShadow: const [
+            BoxShadow(
+              color: AppColors.shadow,
+              blurRadius: 10,
+              offset: Offset(0, 3),
             ),
           ],
         ),
-      ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: stop.isCompleted
+                                  ? AppColors.teal
+                                  : typeColor,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '$index',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              stop.referenceCode ?? stop.id,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isPickup
+                                  ? AppColors.tealTint
+                                  : AppColors.primaryTint,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              target.kind.chipLabel,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: isPickup
+                                        ? AppColors.teal
+                                        : AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.5,
+                                  ),
+                            ),
+                          ),
+                          if (showDragHandle && dragIndex != null) ...[
+                            const SizedBox(width: 6),
+                            ReorderableDragStartListener(
+                              index: dragIndex!,
+                              child: const Icon(
+                                Icons.drag_indicator_rounded,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      // The stop's own destination leads. Rendering the order's
+                      // endpoints made the PICKUP and DELIVERY stops of one
+                      // order byte-identical apart from the chip, so neither
+                      // said where the rider actually goes for that stop.
+                      _StopLine(
+                        icon: isPickup
+                            ? Icons.place_outlined
+                            : Icons.adjust_rounded,
+                        label: target.targetLine,
+                        subLabel: target.address,
+                      ),
+                      if (target.counterpartLine != null) ...[
+                        const SizedBox(height: 8),
+                        _StopLine(
+                          icon: isPickup
+                              ? Icons.adjust_rounded
+                              : Icons.place_outlined,
+                          label: target.counterpartLine!,
+                          subLabel: target.counterpartAddress,
+                          dimmed: true,
+                        ),
+                      ],
+                      if ((stop.timeWindowPreference ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        _StopLine(
+                          icon: Icons.schedule_outlined,
+                          label: formatStatusLabel(
+                            stop.timeWindowPreference ?? '',
+                          ),
+                        ),
+                      ],
+                      if (_hasMorningConflict(stop)) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.amberTint,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'Conflict: Routed for PM but prefers AM',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: AppColors.amber,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                      ],
+                      if (editable && (onRemove != null || onMove != null)) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (onMove != null)
+                              TextButton(
+                                onPressed: onMove,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.textSecondary,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Text('Move to Batch'),
+                              ),
+                            if (onRemove != null && onMove != null)
+                              const SizedBox(width: 4),
+                            if (onRemove != null)
+                              TextButton(
+                                onPressed: onRemove,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Text('Remove'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2348,9 +2337,7 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                                 Text(
                                   stop.target.address,
                                   style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.textTertiary,
-                                      ),
+                                      ?.copyWith(color: AppColors.textTertiary),
                                 ),
                                 if (stop.target.counterpartLine != null) ...[
                                   const SizedBox(height: 4),

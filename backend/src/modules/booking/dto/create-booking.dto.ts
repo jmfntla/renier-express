@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
@@ -7,40 +8,83 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
+  Max,
+  MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
+import {
+  ADDRESS_MAX_LENGTH,
+  ADDRESS_MIN_LENGTH,
+  COD_AMOUNT_MAX,
+  ITEM_DESCRIPTION_MAX_LENGTH,
+  ITEM_DESCRIPTION_MIN_LENGTH,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MIN_LENGTH,
+  PERSON_NAME_PATTERN,
+  PERSON_NAME_MESSAGE,
+  PHILIPPINE_MOBILE_MESSAGE,
+  PHILIPPINE_MOBILE_PATTERN,
+  trimmedString,
+} from '../../../common/validation/input-rules';
+import { ItemHandlingDto, optionalNumber, optionalTrimmedString } from './item-handling.dto';
 
-export class CreateBookingDto {
+export class CreateBookingDto extends ItemHandlingDto {
   @ApiProperty({ example: '456 Taft Ave, Ermita, Manila' })
+  @Transform(trimmedString)
   @IsString()
+  @MinLength(ADDRESS_MIN_LENGTH)
+  @MaxLength(ADDRESS_MAX_LENGTH)
   pickupAddress!: string;
 
   @ApiProperty({ example: 14.5672 })
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(-90)
+  @Max(90)
   pickupLat!: number;
 
   @ApiProperty({ example: 120.9942 })
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(-180)
+  @Max(180)
   pickupLng!: number;
 
   @ApiProperty({ example: '789 EDSA, Quezon City' })
+  @Transform(trimmedString)
   @IsString()
+  @MinLength(ADDRESS_MIN_LENGTH)
+  @MaxLength(ADDRESS_MAX_LENGTH)
   dropoffAddress!: string;
 
   @ApiProperty({ example: 14.6349 })
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(-90)
+  @Max(90)
   dropoffLat!: number;
 
   @ApiProperty({ example: 121.0432 })
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(-180)
+  @Max(180)
   dropoffLng!: number;
 
   @ApiProperty({ example: 'Maria Santos' })
+  @Transform(trimmedString)
   @IsString()
+  @MinLength(PERSON_NAME_MIN_LENGTH)
+  @MaxLength(PERSON_NAME_MAX_LENGTH)
+  @Matches(PERSON_NAME_PATTERN, { message: PERSON_NAME_MESSAGE })
   recipientName!: string;
 
   @ApiProperty({ example: '09181234567' })
+  @Transform(trimmedString)
   @IsString()
+  @Matches(PHILIPPINE_MOBILE_PATTERN, { message: PHILIPPINE_MOBILE_MESSAGE })
   recipientContact!: string;
 
   @ApiPropertyOptional({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
@@ -62,17 +106,24 @@ export class CreateBookingDto {
   timeWindowPreference?: 'morning' | 'afternoon' | 'evening';
 
   @ApiProperty({ example: 'Small parcel — documents and a laptop charger' })
+  @Transform(trimmedString)
   @IsString()
+  @MinLength(ITEM_DESCRIPTION_MIN_LENGTH)
+  @MaxLength(ITEM_DESCRIPTION_MAX_LENGTH)
   itemDescription!: string;
 
   @ApiPropertyOptional({ example: 'item-photos/order123.jpg' })
   @IsOptional()
+  @Transform(optionalTrimmedString)
   @IsString()
+  @MaxLength(500)
   itemPhotoPath?: string;
 
   @ApiPropertyOptional({ example: 'https://storage.example.com/item-photos/order123.jpg' })
   @IsOptional()
+  @Transform(optionalTrimmedString)
   @IsString()
+  @MaxLength(1000)
   itemPhotoUrl?: string;
 
   @ApiPropertyOptional({
@@ -89,8 +140,10 @@ export class CreateBookingDto {
     description: 'Amount due for the item itself when payment is collected on delivery.',
   })
   @IsOptional()
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(COD_AMOUNT_MAX)
   codAmount?: number;
 
   @ApiPropertyOptional({
@@ -98,19 +151,27 @@ export class CreateBookingDto {
     description: 'Additional delivery fee to collect from the recipient.',
   })
   @IsOptional()
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(COD_AMOUNT_MAX)
   deliveryFeeAmount?: number;
 
   /** Sender display name — used by admin-created bookings to record the actual customer's name */
   @ApiPropertyOptional({ example: 'Juan dela Cruz' })
   @IsOptional()
+  @Transform(optionalTrimmedString)
   @IsString()
+  @MinLength(PERSON_NAME_MIN_LENGTH)
+  @MaxLength(PERSON_NAME_MAX_LENGTH)
+  @Matches(PERSON_NAME_PATTERN, { message: PERSON_NAME_MESSAGE })
   senderName?: string;
 
   /** Sender contact — used by admin-created bookings */
   @ApiPropertyOptional({ example: '09181234567' })
   @IsOptional()
+  @Transform(optionalTrimmedString)
   @IsString()
+  @Matches(PHILIPPINE_MOBILE_PATTERN, { message: PHILIPPINE_MOBILE_MESSAGE })
   senderContact?: string;
 }

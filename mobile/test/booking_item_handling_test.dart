@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:renier_express/config/test_keys.dart';
+import 'package:renier_express/screens/member/create_booking_screen.dart';
+
+/// The booking form's item-handling section: the fields a member uses to
+/// declare what the parcel actually is, rather than describing it in a
+/// sentence nobody downstream can act on.
+GoRouter _router(Widget screen) {
+  return GoRouter(
+    routes: [
+      GoRoute(path: '/', builder: (ctx, _) => screen),
+      GoRoute(path: '/member', builder: (ctx, _) => const SizedBox()),
+    ],
+  );
+}
+
+Widget _wrap(Widget screen) {
+  return ProviderScope(
+    child: MaterialApp.router(routerConfig: _router(screen)),
+  );
+}
+
+void _useTallViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(600, 3200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+}
+
+Future<void> _enter(WidgetTester tester, Key key, String text) async {
+  final field = find.byKey(key);
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('CreateBookingScreen — item handling', () {
+    testWidgets('offers size, weight and the handling flags', (tester) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Parcel Size & Weight'), findsOneWidget);
+      expect(find.text('Special Handling'), findsOneWidget);
+      expect(find.byKey(TestKeys.bookingItemLength), findsOneWidget);
+      expect(find.byKey(TestKeys.bookingItemWeight), findsOneWidget);
+      expect(find.byKey(TestKeys.bookingFragileToggle), findsOneWidget);
+      expect(find.byKey(TestKeys.bookingPerishableToggle), findsOneWidget);
+      expect(find.byKey(TestKeys.bookingUprightToggle), findsOneWidget);
+    });
+
+    testWidgets('a handling flag can be turned on and off', (tester) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+
+      final chip = find.byKey(TestKeys.bookingFragileToggle);
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+
+      FilterChip current() => tester.widget<FilterChip>(chip);
+      expect(current().selected, isFalse);
+
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(current().selected, isTrue);
+
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(current().selected, isFalse);
+    });
+
+    testWidgets('one dimension on its own asks for the other two', (
+      tester,
+    ) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+
+      // Two sides out of three measure nothing, so a partly-sized parcel is
+      // not a parcel the form should let through.
+      await _enter(tester, TestKeys.bookingItemLength, '30');
+
+      expect(find.text('Enter all three, or clear them all'), findsWidgets);
+
+      await _enter(tester, TestKeys.bookingItemWidth, '20');
+      await _enter(tester, TestKeys.bookingItemHeight, '15');
+
+      expect(find.text('Enter all three, or clear them all'), findsNothing);
+    });
+
+    testWidgets('all three sides blank is accepted as undeclared', (
+      tester,
+    ) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+
+      // Declaring nothing is a valid answer: a member without a tape measure
+      // still gets to book.
+      expect(find.text('Enter all three, or clear them all'), findsNothing);
+    });
+
+    testWidgets('an impossible measurement is refused', (tester) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+
+      await _enter(tester, TestKeys.bookingItemWeight, '150');
+
+      expect(find.text('Weight cannot exceed 100 kg'), findsOneWidget);
+
+      await _enter(tester, TestKeys.bookingItemWeight, '2.5');
+
+      expect(find.text('Weight cannot exceed 100 kg'), findsNothing);
+    });
+
+    testWidgets('the decimal formatter rejects a second decimal point', (
+      tester,
+    ) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+
+      // The old character-by-character formatter let "12.3.4" through, which
+      // then parsed as null and was sent as no weight at all.
+      await _enter(tester, TestKeys.bookingItemWeight, '12.3');
+      await _enter(tester, TestKeys.bookingItemWeight, '12.3.4');
+
+      final field = tester.widget<TextFormField>(
+        find.byKey(TestKeys.bookingItemWeight),
+      );
+      expect(field.controller?.text, '12.3');
+    });
+  });
+}

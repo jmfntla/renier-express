@@ -25,6 +25,7 @@ import {
   philippineDateKey,
 } from '../../common/utils/philippine-time';
 import { RENIER_EXPRESS_COVERAGE_MESSAGE } from '../../common/utils/coverage-zone';
+import { SAME_ADDRESS_MESSAGE } from '../../common/utils/distinct-addresses';
 import { UploadService } from '../upload/upload.service';
 import { SettingsService } from '../settings/settings.service';
 import { AiService } from '../ai/ai.service';
@@ -204,6 +205,106 @@ describe('BookingService', () => {
         dropoffLng: 120.596,
       }),
     ).rejects.toThrow(RENIER_EXPRESS_COVERAGE_MESSAGE);
+  });
+
+  it('refuses a booking whose pickup and delivery are the same address', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    await expect(
+      service.createBooking(member, {
+        ...bookingDto(),
+        pickupAddress: '12 Rizal St., Bacoor, Cavite',
+        dropoffAddress: '12  rizal st   Bacoor  Cavite',
+      }),
+    ).rejects.toThrow(SAME_ADDRESS_MESSAGE);
+  });
+
+  it('refuses a booking whose pins land on one doorstep under two names', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const dto = bookingDto();
+
+    // Different text, same building: a member who picked the same pin twice
+    // and let the reverse geocoder word it two ways.
+    await expect(
+      service.createBooking(member, {
+        ...dto,
+        dropoffAddress: 'Unit 4, the same building',
+        dropoffLat: dto.pickupLat + 0.0001,
+        dropoffLng: dto.pickupLng + 0.0001,
+      }),
+    ).rejects.toThrow(SAME_ADDRESS_MESSAGE);
+  });
+
+  it('allows two nearby but distinct addresses', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const dto = bookingDto();
+
+    // ~110 m apart: neighbouring buildings still book cleanly.
+    await expect(
+      service.createBooking(member, {
+        ...dto,
+        dropoffAddress: 'The house next door',
+        dropoffLat: dto.pickupLat + 0.001,
+        dropoffLng: dto.pickupLng,
+      }),
+    ).resolves.toMatchObject({ currentStatus: 'confirmed' });
+  });
+
+  it('stores declared parcel handling with the order', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const result = await service.createBooking(member, {
+      ...bookingDto(),
+      itemLengthCm: 30,
+      itemWidthCm: 20,
+      itemHeightCm: 15,
+      itemWeightKg: 2.5,
+      isFragile: true,
+      handlingNotes: 'Glass inside',
+    });
+
+    expect(result.itemLengthCm).toBe(30);
+    expect(result.itemWeightKg).toBe(2.5);
+    expect(result.isFragile).toBe(true);
+    expect(result.isPerishable).toBe(false);
+    expect(result.keepUpright).toBe(false);
+    expect(result.handlingNotes).toBe('Glass inside');
+  });
+
+  it('defaults the handling flags to false when nothing is declared', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    const result = await service.createBooking(member, bookingDto());
+
+    // Undeclared is not zero: the dimensions stay absent so no screen can
+    // render a parcel that measures nothing.
+    expect(result.itemLengthCm).toBeUndefined();
+    expect(result.itemWeightKg).toBeUndefined();
+    expect(result.isFragile).toBe(false);
+  });
+
+  it('refuses a partial set of dimensions', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    await expect(
+      service.createBooking(member, {
+        ...bookingDto(),
+        itemLengthCm: 30,
+        itemWidthCm: 20,
+      }),
+    ).rejects.toThrow(/all three parcel dimensions/);
   });
 
   it('cancels a batched order and removes its stops from the batch', async () => {
