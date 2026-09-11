@@ -9,6 +9,10 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { haversineKm } from '../../common/utils/haversine';
+import {
+  isSameLocation,
+  SAME_ADDRESS_MESSAGE,
+} from '../../common/utils/distinct-addresses';
 import { getCurrentTestRunId } from '../../common/request-context';
 import { ClockService } from '../../common/clock/clock.service';
 import { BatchRepository } from '../../repositories/batch.repository';
@@ -164,6 +168,31 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
     }
 
+    if (
+      isSameLocation(
+        dto.pickupAddress,
+        dto.pickupLatitude,
+        dto.pickupLongitude,
+        dto.dropoffAddress,
+        dto.dropoffLatitude,
+        dto.dropoffLongitude,
+      )
+    ) {
+      throw new BadRequestException(SAME_ADDRESS_MESSAGE);
+    }
+
+    const declaredSides = [
+      dto.itemLengthCm,
+      dto.itemWidthCm,
+      dto.itemHeightCm,
+    ];
+    const declaredSideCount = declaredSides.filter((side) => side != null).length;
+    if (declaredSideCount > 0 && declaredSideCount < declaredSides.length) {
+      throw new BadRequestException(
+        'Declare all three parcel dimensions (length, width and height) or leave them all blank',
+      );
+    }
+
     const now = this.clock.now();
     const cutoffTime = this.settingsService.getCutoffTime();
 
@@ -266,6 +295,14 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       preferredPickupDate: today,
       preferredDeliveryDate: deliveryDate,
       itemDescription: dto.itemDescription,
+      itemLengthCm: dto.itemLengthCm,
+      itemWidthCm: dto.itemWidthCm,
+      itemHeightCm: dto.itemHeightCm,
+      itemWeightKg: dto.itemWeightKg,
+      isFragile: dto.isFragile === true,
+      isPerishable: dto.isPerishable === true,
+      keepUpright: dto.keepUpright === true,
+      handlingNotes: dto.handlingNotes,
       assignedHub,
       currentStatus: 'order_placed',
       failedAttemptCount: 0,

@@ -11,6 +11,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/offline_banner.dart';
@@ -242,14 +243,10 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
       await ref
           .read(backendRepositoryProvider)
           .acceptIntradayInsertion(token, batchId: batchId, orderId: orderId);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Insertion accepted and route updated.')),
-      );
+      showSuccessSnackBarOn(messenger, 'Insertion accepted and route updated.');
       if (mounted) await _refresh();
     } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(describeError(ref, error))),
-      );
+      showErrorSnackBarOn(messenger, describeError(ref, error));
     } finally {
       if (mounted) {
         setState(() => _isHandlingInsertion = false);
@@ -301,14 +298,10 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
             orderId: orderId,
             reason: reason,
           );
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Insertion declined.')),
-      );
+      showSuccessSnackBarOn(messenger, 'Insertion declined.');
       if (mounted) await _refresh();
     } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(describeError(ref, error))),
-      );
+      showErrorSnackBarOn(messenger, describeError(ref, error));
     } finally {
       if (mounted) {
         setState(() => _isHandlingInsertion = false);
@@ -606,6 +599,15 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                     status: batch.isBatchCompleted
                                         ? 'Completed'
                                         : 'Ready',
+                                    // The pill used to take `accent`, which
+                                    // alternates by row position, so whether a
+                                    // batch read as done depended on where it
+                                    // sat in the list.
+                                    statusStyle: statusStyleFor(
+                                      batch.isBatchCompleted
+                                          ? 'completed'
+                                          : 'active',
+                                    ),
                                     hub: batch.hubLabel,
                                     accent: accent,
                                     onTap: () => _openBatch(batch.batchId),
@@ -868,6 +870,7 @@ class _AssignedBatchCard extends StatelessWidget {
     required this.routeMeta,
     required this.pickupWindow,
     required this.status,
+    required this.statusStyle,
     required this.hub,
     required this.accent,
     required this.onTap,
@@ -879,6 +882,7 @@ class _AssignedBatchCard extends StatelessWidget {
   final String routeMeta;
   final String pickupWindow;
   final String status;
+  final StatusStyle statusStyle;
   final String hub;
   final Color accent;
   final VoidCallback onTap;
@@ -919,10 +923,9 @@ class _AssignedBatchCard extends StatelessWidget {
                         ),
                         _TinyPill(
                           label: status,
-                          background: accent == AppColors.teal
-                              ? AppColors.tealTint
-                              : AppColors.amberTint,
-                          foreground: accent,
+                          background: statusStyle.background,
+                          foreground: statusStyle.foreground,
+                          icon: statusStyle.icon,
                         ),
                       ],
                     ),
@@ -1008,11 +1011,15 @@ class _TinyPill extends StatelessWidget {
     required this.label,
     required this.background,
     required this.foreground,
+    this.icon,
   });
 
   final String label;
   final Color background;
   final Color foreground;
+
+  /// Set on status pills so the state is not carried by colour alone.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1022,12 +1029,21 @@ class _TinyPill extends StatelessWidget {
         color: background,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w600,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: foreground),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }

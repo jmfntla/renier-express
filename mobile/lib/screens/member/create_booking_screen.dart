@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -14,6 +13,7 @@ import '../../services/places_service.dart';
 import '../../utils/coverage_zone.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 import 'address_picker_screen.dart';
 
@@ -39,8 +39,17 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _recipientNameController = TextEditingController();
   final _recipientContactController = TextEditingController();
   final _itemDescriptionController = TextEditingController();
+  final _itemLengthController = TextEditingController();
+  final _itemWidthController = TextEditingController();
+  final _itemHeightController = TextEditingController();
+  final _itemWeightController = TextEditingController();
+  final _handlingNotesController = TextEditingController();
   final _codAmountController = TextEditingController();
   final _remarksController = TextEditingController();
+
+  bool _isFragile = false;
+  bool _isPerishable = false;
+  bool _keepUpright = false;
 
   double _pickupLat = MapsConfig.fallbackPickup.latitude;
   double _pickupLng = MapsConfig.fallbackPickup.longitude;
@@ -60,6 +69,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   bool _paymentOnDelivery = false;
   String? _pickupCoverageError;
   String? _dropoffCoverageError;
+
+  /// Set when the pickup and delivery addresses resolve to one place. Kept in
+  /// state rather than computed inside a single field's validator because
+  /// either address can create the clash, so changing either one has to be
+  /// able to clear it.
+  String? _sameAddressError;
 
   List<SavedAddress> _senderAddresses = [];
   List<SavedAddress> _recipientAddresses = [];
@@ -203,13 +218,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
 
     // Prefer an explicitly-labelled default ("Default"/"Home"), else the
     // first saved sender address.
-    final defaultAddress = _senderAddresses.firstWhere(
-      (a) {
-        final label = a.label.toLowerCase();
-        return label.contains('default') || label.contains('home');
-      },
-      orElse: () => _senderAddresses.first,
-    );
+    final defaultAddress = _senderAddresses.firstWhere((a) {
+      final label = a.label.toLowerCase();
+      return label.contains('default') || label.contains('home');
+    }, orElse: () => _senderAddresses.first);
 
     _applySavedAddress(defaultAddress, isSender: true);
   }
@@ -223,6 +235,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     _recipientNameController.dispose();
     _recipientContactController.dispose();
     _itemDescriptionController.dispose();
+    _itemLengthController.dispose();
+    _itemWidthController.dispose();
+    _itemHeightController.dispose();
+    _itemWeightController.dispose();
+    _handlingNotesController.dispose();
     _codAmountController.dispose();
     _remarksController.dispose();
     super.dispose();
@@ -255,7 +272,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _deliveryDate = _pickupDate.add(const Duration(days: 1));
       }
     });
-
   }
 
   Future<void> _pickDeliveryDate() async {
@@ -270,7 +286,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     }
 
     setState(() => _deliveryDate = picked);
-
   }
 
   Future<void> _selectAddress({required bool pickup}) async {
@@ -298,29 +313,65 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _pickupLat = selection.latitude;
         _pickupLng = selection.longitude;
         _selectedSenderAddress = _findMatchingSavedAddress(isSender: true);
-        _pickupCoverageError = _coverageErrorFor(
-          selection.address,
-          selection.latitude,
-          selection.longitude,
-        );
       } else {
         _dropoffLat = selection.latitude;
         _dropoffLng = selection.longitude;
         _selectedRecipientAddress = _findMatchingSavedAddress(isSender: false);
-        _dropoffCoverageError = _coverageErrorFor(
-          selection.address,
-          selection.latitude,
-          selection.longitude,
-        );
       }
+      _recomputeAddressErrors();
     });
 
-    final coverageError = pickup ? _pickupCoverageError : _dropoffCoverageError;
-    if (coverageError != null) {
+    // One address can fail coverage and clash with the other at the same time.
+    // The clash is the one the member has to resolve first, because a parcel
+    // that goes nowhere is not a parcel a different pin fixes.
+    final blockingError =
+        _sameAddressError ??
+        (pickup ? _pickupCoverageError : _dropoffCoverageError);
+    if (blockingError != null) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(coverageError)));
+      ).showSnackBar(SnackBar(content: Text(blockingError)));
     }
+  }
+
+  /// Re-derives both coverage errors and the same-address error from the
+  /// current addresses. Every path that changes an address calls this, so the
+  /// two fields can never disagree about whether they name the same place.
+  void _recomputeAddressErrors() {
+    _pickupCoverageError = _coverageErrorFor(
+      _pickupAddressController.text,
+      _pickupLat,
+      _pickupLng,
+    );
+    _dropoffCoverageError = _coverageErrorFor(
+      _dropoffAddressController.text,
+      _dropoffLat,
+      _dropoffLng,
+    );
+    _sameAddressError = _sameAddressErrorFor();
+  }
+
+  /// A booking whose pickup and delivery are one place is a rider handing the
+  /// parcel back to the sender. The backend refuses it too; catching it here
+  /// means the member finds out while the form is still open rather than after
+  /// the submit round trip.
+  String? _sameAddressErrorFor() {
+    final pickup = _pickupAddressController.text;
+    final dropoff = _dropoffAddressController.text;
+    if (pickup.trim().isEmpty || dropoff.trim().isEmpty) {
+      return null;
+    }
+    if (!isSameBookingLocation(
+      pickupAddress: pickup,
+      pickupLat: _pickupLat,
+      pickupLng: _pickupLng,
+      dropoffAddress: dropoff,
+      dropoffLat: _dropoffLat,
+      dropoffLng: _dropoffLng,
+    )) {
+      return null;
+    }
+    return '$sameAddressMessage Pick a different delivery address.';
   }
 
   void _applySavedAddress(SavedAddress address, {required bool isSender}) {
@@ -332,11 +383,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _pickupLat = address.lat;
         _pickupLng = address.lng;
         _selectedSenderAddress = address;
-        _pickupCoverageError = _coverageErrorFor(
-          address.address,
-          address.lat,
-          address.lng,
-        );
       } else {
         _recipientNameController.text = address.personName;
         _recipientContactController.text = address.contactNumber;
@@ -344,15 +390,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _dropoffLat = address.lat;
         _dropoffLng = address.lng;
         _selectedRecipientAddress = address;
-        _dropoffCoverageError = _coverageErrorFor(
-          address.address,
-          address.lat,
-          address.lng,
-        );
         if (address.remarks != null && address.remarks!.isNotEmpty) {
           _remarksController.text = address.remarks!;
         }
       }
+      _recomputeAddressErrors();
     });
   }
 
@@ -561,11 +603,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final token = _token;
     if (token != null) {
       try {
-        await ref.read(backendRepositoryProvider).createSavedAddress(
-          token,
-          address: saved,
-          isSender: data.isSender,
-        );
+        await ref
+            .read(backendRepositoryProvider)
+            .createSavedAddress(token, address: saved, isSender: data.isSender);
       } catch (_) {
         // Ignore — address save is best-effort in the booking flow.
       }
@@ -586,11 +626,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final token = _token;
     if (token != null) {
       try {
-        await ref.read(backendRepositoryProvider).createSavedAddress(
-          token,
-          address: saved,
-          isSender: isSender,
-        );
+        await ref
+            .read(backendRepositoryProvider)
+            .createSavedAddress(token, address: saved, isSender: isSender);
       } catch (_) {
         // Best-effort; don't block the booking flow.
       }
@@ -681,6 +719,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   }
 
   Future<void> _submit() async {
+    // The addresses are picked, not typed, so their errors live in state
+    // rather than in a field's own value. Recomputing here means a clash
+    // created by the *pickup* field still blocks the submit, even though the
+    // message renders under the delivery field.
+    setState(_recomputeAddressErrors);
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -699,17 +742,18 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     setState(() => _isSubmitting = true);
     try {
       final input = CreateBookingInput(
-        pickupAddress: _pickupAddressController.text,
+        pickupAddress: _pickupAddressController.text.trim(),
         pickupLat: _pickupLat,
         pickupLng: _pickupLng,
-        dropoffAddress: _dropoffAddressController.text,
+        dropoffAddress: _dropoffAddressController.text.trim(),
         dropoffLat: _dropoffLat,
         dropoffLng: _dropoffLng,
-        recipientName: _recipientNameController.text,
-        recipientContact: _recipientContactController.text,
+        recipientName: _recipientNameController.text.trim(),
+        recipientContact: _recipientContactController.text.trim(),
         preferredPickupDate: _pickupDate,
         preferredDeliveryDate: _deliveryDate,
-        itemDescription: _itemDescriptionController.text,
+        itemDescription: _itemDescriptionController.text.trim(),
+        handling: _collectHandling(),
         timeWindowPreference: _timeWindowPreference,
         paymentOnDelivery: _paymentOnDelivery,
         codAmount: _paymentOnDelivery
@@ -750,9 +794,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         return;
       }
       final message = describeError(ref, error);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       setState(() => _isSubmitting = false);
     }
   }
@@ -854,11 +898,16 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           controller: _senderNameController,
                           onChanged: (_) =>
                               _refreshSavedSelection(isSender: true),
-                          autovalidateMode:
-                              AutovalidateMode.onUserInteraction,
-                          validator: _requiredText('Sender name is required'),
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          inputFormatters: InputFormatters.personName(),
+                          validator: (value) => Validators.personName(
+                            value,
+                            label: 'Sender name',
+                          ),
                           decoration: const InputDecoration(
-                            hintText: 'Your full name',
+                            hintText: 'Juan Dela Cruz',
                             prefixIcon: Icon(
                               Icons.person_outline_rounded,
                               color: AppColors.teal,
@@ -876,15 +925,17 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           onChanged: (_) =>
                               _refreshSavedSelection(isSender: true),
                           keyboardType: TextInputType.phone,
-                          autovalidateMode:
-                              AutovalidateMode.onUserInteraction,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(11),
-                          ],
-                          validator: _validatePhone,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          textInputAction: TextInputAction.next,
+                          inputFormatters: InputFormatters.phone(),
+                          validator: (value) => Validators.philippineMobile(
+                            value,
+                            label: 'Sender phone',
+                          ),
                           decoration: const InputDecoration(
-                            hintText: '09XXXXXXXXX',
+                            hintText: '09171234567',
+                            helperText:
+                                'The rider calls this number on pickup.',
                             prefixIcon: Icon(
                               Icons.phone_outlined,
                               color: AppColors.teal,
@@ -901,7 +952,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           fieldKey: TestKeys.bookingPickupAddress,
                           controller: _pickupAddressController,
                           icon: Icons.location_on_outlined,
-                          hintText: 'Select pickup address',
+                          hintText:
+                              'Tap to pick on the map, e.g. 12 Rizal St, Bacoor',
                           onTap: () => _selectAddress(pickup: true),
                           errorText: _pickupCoverageError,
                           validator: (value) => _validateCoverageAddress(
@@ -960,11 +1012,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                                 _refreshSavedSelection(isSender: false),
                             autovalidateMode:
                                 AutovalidateMode.onUserInteraction,
-                            validator: _requiredText(
-                              'Recipient name is required',
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            inputFormatters: InputFormatters.personName(),
+                            validator: (value) => Validators.personName(
+                              value,
+                              label: 'Recipient name',
                             ),
                             decoration: const InputDecoration(
-                              hintText: "Recipient's full name",
+                              hintText: 'Maria Santos',
                               prefixIcon: Icon(
                                 Icons.person_outline_rounded,
                                 color: AppColors.primary,
@@ -988,13 +1044,16 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             keyboardType: TextInputType.phone,
                             autovalidateMode:
                                 AutovalidateMode.onUserInteraction,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(11),
-                            ],
-                            validator: _validatePhone,
+                            textInputAction: TextInputAction.next,
+                            inputFormatters: InputFormatters.phone(),
+                            validator: (value) => Validators.philippineMobile(
+                              value,
+                              label: 'Recipient phone',
+                            ),
                             decoration: const InputDecoration(
-                              hintText: '09XXXXXXXXX',
+                              hintText: '09181234567',
+                              helperText:
+                                  'The rider calls this number on arrival.',
                               prefixIcon: Icon(
                                 Icons.phone_outlined,
                                 color: AppColors.primary,
@@ -1012,14 +1071,16 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           fieldKey: TestKeys.bookingDropoffAddress,
                           controller: _dropoffAddressController,
                           icon: Icons.location_on_outlined,
-                          hintText: 'Select delivery address',
+                          hintText:
+                              'Tap to pick on the map, e.g. 88 Aguinaldo Hwy, Imus',
                           onTap: () => _selectAddress(pickup: false),
-                          errorText: _dropoffCoverageError,
+                          errorText: _dropoffCoverageError ?? _sameAddressError,
                           validator: (value) => _validateCoverageAddress(
                             value: value,
                             latitude: _dropoffLat,
                             longitude: _dropoffLng,
                             requiredMessage: 'Delivery address is required',
+                            checkSameAddress: true,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -1033,8 +1094,18 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           onChanged: (_) =>
                               _refreshSavedSelection(isSender: false),
                           maxLines: 2,
+                          textCapitalization: TextCapitalization.sentences,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          inputFormatters: InputFormatters.maxLength(
+                            InputRules.notesMaxLength,
+                          ),
+                          validator: (value) =>
+                              Validators.notes(value, label: 'Remarks'),
                           decoration: const InputDecoration(
-                            hintText: 'Gate code, landmark, delivery notes...',
+                            hintText:
+                                'e.g. Blue gate beside the sari-sari store, ring twice',
+                            helperText:
+                                'Landmarks, gate codes, or the best time to knock.',
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -1073,12 +1144,161 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             // becomes valid (F38).
                             autovalidateMode:
                                 AutovalidateMode.onUserInteraction,
-                            validator: _requiredText(
-                              'Item description is required',
+                            textCapitalization: TextCapitalization.sentences,
+                            inputFormatters: InputFormatters.maxLength(
+                              InputRules.itemDescriptionMaxLength,
+                            ),
+                            validator: Validators.itemDescription,
+                            decoration: const InputDecoration(
+                              hintText:
+                                  'e.g. Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
+                              helperText:
+                                  'Name the contents and the count so the rider can check the parcel.',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        // -- Parcel size, weight and handling --------------
+                        // Free text alone could not answer "will this fit in
+                        // the bag" or "can this be stacked". A sentence has to
+                        // be read and remembered; these are facts a batch, a
+                        // stop card and a rider can act on.
+                        Text(
+                          'Parcel Size & Weight',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Optional, but it helps us reserve the right space. '
+                          'Fill in all three sides or leave them blank.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textTertiary),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _MeasurementField(
+                                fieldKey: TestKeys.bookingItemLength,
+                                controller: _itemLengthController,
+                                label: 'Length',
+                                hintText: '30',
+                                suffix: 'cm',
+                                validator: (value) =>
+                                    _validateDimension(value, label: 'Length'),
+                                onChanged: _onDimensionChanged,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _MeasurementField(
+                                fieldKey: TestKeys.bookingItemWidth,
+                                controller: _itemWidthController,
+                                label: 'Width',
+                                hintText: '20',
+                                suffix: 'cm',
+                                validator: (value) =>
+                                    _validateDimension(value, label: 'Width'),
+                                onChanged: _onDimensionChanged,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _MeasurementField(
+                                fieldKey: TestKeys.bookingItemHeight,
+                                controller: _itemHeightController,
+                                label: 'Height',
+                                hintText: '15',
+                                suffix: 'cm',
+                                validator: (value) =>
+                                    _validateDimension(value, label: 'Height'),
+                                onChanged: _onDimensionChanged,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        _MeasurementField(
+                          fieldKey: TestKeys.bookingItemWeight,
+                          controller: _itemWeightController,
+                          label: 'Weight',
+                          hintText: '2.5',
+                          suffix: 'kg',
+                          validator: (value) => Validators.optionalMeasurement(
+                            value,
+                            label: 'Weight',
+                            max: InputRules.weightMaxKg,
+                            unit: 'kg',
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+
+                        Text(
+                          'Special Handling',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tell the rider how to carry it. These show on the '
+                          'stop card before the parcel is picked up.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textTertiary),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _HandlingChip(
+                              chipKey: TestKeys.bookingFragileToggle,
+                              label: 'Fragile',
+                              icon: Icons.warning_amber_rounded,
+                              selected: _isFragile,
+                              onChanged: (value) =>
+                                  setState(() => _isFragile = value),
+                            ),
+                            _HandlingChip(
+                              chipKey: TestKeys.bookingPerishableToggle,
+                              label: 'Perishable',
+                              icon: Icons.icecream_outlined,
+                              selected: _isPerishable,
+                              onChanged: (value) =>
+                                  setState(() => _isPerishable = value),
+                            ),
+                            _HandlingChip(
+                              chipKey: TestKeys.bookingUprightToggle,
+                              label: 'Keep upright',
+                              icon: Icons.arrow_upward_rounded,
+                              selected: _keepUpright,
+                              onChanged: (value) =>
+                                  setState(() => _keepUpright = value),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        TestKeys.semantics(
+                          TestKeys.bookingHandlingNotes,
+                          TextFormField(
+                            key: TestKeys.bookingHandlingNotes,
+                            controller: _handlingNotesController,
+                            maxLines: 2,
+                            textCapitalization: TextCapitalization.sentences,
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
+                            inputFormatters: InputFormatters.maxLength(
+                              InputRules.notesMaxLength,
+                            ),
+                            validator: (value) => Validators.notes(
+                              value,
+                              label: 'Handling notes',
                             ),
                             decoration: const InputDecoration(
                               hintText:
-                                  'e.g., Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
+                                  'e.g. Glass inside, do not stack anything on top',
+                              helperText:
+                                  'Anything the three options above do not cover.',
                             ),
                           ),
                         ),
@@ -1119,11 +1339,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*\.?\d{0,2}'),
-                              ),
-                            ],
+                            // The old formatter judged characters one at a
+                            // time, so "12.3.4" typed straight through. This
+                            // one rejects any edit that leaves the field
+                            // unparseable.
+                            inputFormatters: InputFormatters.decimal(),
                             // Same trigger as the other validated fields: the
                             // "Enter the item amount to collect" error used to
                             // survive a valid amount until the next submit
@@ -1133,6 +1353,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             validator: _validateCodAmount,
                             decoration: const InputDecoration(
                               prefixText: 'PHP ',
+                              hintText: '1500.00',
+                              helperText:
+                                  'What the recipient pays for the item itself, on top of the delivery fee.',
                             ),
                             onChanged: (_) => setState(() {}),
                           ),
@@ -1236,29 +1459,31 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     );
   }
 
-  FormFieldValidator<String> _requiredText(String message) {
-    return (value) {
-      if (value == null || value.trim().isEmpty) {
-        return message;
-      }
-      return null;
-    };
-  }
-
   String? _validateCoverageAddress({
     required String? value,
     required double latitude,
     required double longitude,
     required String requiredMessage,
+    bool checkSameAddress = false,
   }) {
     final address = value?.trim() ?? '';
     if (address.isEmpty) {
       return requiredMessage;
     }
-    return _coverageErrorFor(address, latitude, longitude);
+    final coverage = _coverageErrorFor(address, latitude, longitude);
+    if (coverage != null) {
+      return coverage;
+    }
+    // Only the delivery field carries the clash message, so the member reads
+    // it once and knows which of the two to change.
+    return checkSameAddress ? _sameAddressErrorFor() : null;
   }
 
-  String? _coverageErrorFor(String? address, double latitude, double longitude) {
+  String? _coverageErrorFor(
+    String? address,
+    double latitude,
+    double longitude,
+  ) {
     final normalized = address?.trim() ?? '';
     if (normalized.isEmpty) {
       return null;
@@ -1269,34 +1494,63 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     return renierExpressCoverageMessage;
   }
 
-  String? _validatePhone(String? value) {
-    final v = (value ?? '').trim();
-    if (v.isEmpty) return 'Phone number is required';
-    if (v.length != 11) return 'Must be exactly 11 digits (e.g. 09171234567)';
-    if (!RegExp(r'^09\d{9}$').hasMatch(v)) {
-      return 'Must start with 09 and contain only numbers';
-    }
-    return null;
-  }
-
   String? _validateCodAmount(String? value) {
     if (!_paymentOnDelivery) {
       return null;
     }
-    final amount = _parseMoney(value);
-    if (amount == null || amount <= 0) {
-      return 'Enter the item amount to collect';
+    return Validators.money(
+      value,
+      emptyMessage: 'Enter the item amount to collect',
+    );
+  }
+
+  /// A parcel is sized by three sides or by none. Two out of three measures
+  /// nothing, and a booking recorded as 30 x 20 x nothing would show up to the
+  /// rider as a measured parcel that cannot be measured.
+  String? _validateDimension(String? value, {required String label}) {
+    final error = Validators.optionalMeasurement(
+      value,
+      label: label,
+      max: InputRules.dimensionMaxCm,
+      unit: 'cm',
+    );
+    if (error != null) {
+      return error;
+    }
+    if ((value ?? '').trim().isEmpty && _hasAnyDimension) {
+      return 'Enter all three, or clear them all';
     }
     return null;
   }
 
-  double? _parseMoney(String? value) {
-    final normalized = (value ?? '').replaceAll(',', '').trim();
-    if (normalized.isEmpty) {
-      return null;
-    }
-    return double.tryParse(normalized);
+  /// Typing in one dimension changes whether the other two are required, so
+  /// all three re-validate together. Without this, filling in Length leaves
+  /// Width and Height silently blank until the next submit.
+  void _onDimensionChanged(String _) {
+    setState(() {});
+    _formKey.currentState?.validate();
   }
+
+  bool get _hasAnyDimension =>
+      _itemLengthController.text.trim().isNotEmpty ||
+      _itemWidthController.text.trim().isNotEmpty ||
+      _itemHeightController.text.trim().isNotEmpty;
+
+  ItemHandling _collectHandling() {
+    final notes = _handlingNotesController.text.trim();
+    return ItemHandling(
+      lengthCm: Validators.parseDecimal(_itemLengthController.text),
+      widthCm: Validators.parseDecimal(_itemWidthController.text),
+      heightCm: Validators.parseDecimal(_itemHeightController.text),
+      weightKg: Validators.parseDecimal(_itemWeightController.text),
+      isFragile: _isFragile,
+      isPerishable: _isPerishable,
+      keepUpright: _keepUpright,
+      notes: notes.isEmpty ? null : notes,
+    );
+  }
+
+  double? _parseMoney(String? value) => Validators.parseDecimal(value);
 
   double get _recipientTotalDue =>
       _flatDeliveryFeePhp +
@@ -1641,6 +1895,113 @@ class _SavedAddressTile extends StatelessWidget {
               constraints: const BoxConstraints(),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A compact optional number field for one dimension or the weight.
+///
+/// Kept as its own widget because three of them sit in a row: the label has to
+/// live inside the decoration rather than above the field, or the row is twice
+/// as tall as it needs to be and the three boxes stop lining up.
+class _MeasurementField extends StatelessWidget {
+  const _MeasurementField({
+    required this.fieldKey,
+    required this.controller,
+    required this.label,
+    required this.hintText,
+    required this.suffix,
+    required this.validator,
+    this.onChanged,
+  });
+
+  final Key fieldKey;
+  final TextEditingController controller;
+  final String label;
+  final String hintText;
+  final String suffix;
+  final FormFieldValidator<String> validator;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TestKeys.semantics(
+      fieldKey,
+      TextFormField(
+        key: fieldKey,
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: InputFormatters.decimal(),
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        validator: validator,
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hintText,
+          suffixText: suffix,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 14,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One special-handling flag, as a toggle the whole row of which fits on a
+/// phone. A checkbox list would have cost three full-width rows for three
+/// booleans that each fit in a word.
+///
+/// The selected state carries an icon as well as a colour, so the flag still
+/// reads on a screen where the tint is hard to see.
+class _HandlingChip extends StatelessWidget {
+  const _HandlingChip({
+    required this.chipKey,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final Key chipKey;
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TestKeys.semantics(
+      chipKey,
+      FilterChip(
+        key: chipKey,
+        selected: selected,
+        onSelected: onChanged,
+        // Selected wears the caution tone rather than the brand colour, so a
+        // parcel flagged here looks the same as the badge the rider sees on
+        // the booking later. A handling flag is a caution, not a brand accent.
+        avatar: Icon(
+          icon,
+          size: 18,
+          color: selected ? AppStatusColors.warning : AppColors.textSecondary,
+        ),
+        label: Text(label),
+        labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: selected ? AppStatusColors.warning : AppColors.textSecondary,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+        showCheckmark: false,
+        backgroundColor: AppColors.surface,
+        selectedColor: AppStatusColors.warningTint,
+        side: BorderSide(
+          color: selected ? AppStatusColors.warning : AppColors.border,
+        ),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(AppRadii.sm),
         ),
       ),
     );

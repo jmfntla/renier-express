@@ -15,6 +15,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 
 class PickupProofScreen extends ConsumerStatefulWidget {
@@ -285,27 +286,27 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                child: snapshot.connectionState == ConnectionState.waiting
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 48),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    : snapshot.hasError
-                    ? EmptyStateCard(
-                        icon: Icons.error_outline_rounded,
-                        title: 'Unable to load pickup',
-                        message: describeError(ref, snapshot.error),
-                      )
-                    : detail == null
-                    ? const EmptyStateCard(
-                        icon: Icons.route_rounded,
-                        title: 'Pickup stop not found',
-                        message:
-                            'The selected pickup stop could not be loaded.',
-                      )
-                    : _buildContent(context, detail),
-              ),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      child: snapshot.connectionState == ConnectionState.waiting
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 48),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          : snapshot.hasError
+                          ? EmptyStateCard(
+                              icon: Icons.error_outline_rounded,
+                              title: 'Unable to load pickup',
+                              message: describeError(ref, snapshot.error),
+                            )
+                          : detail == null
+                          ? const EmptyStateCard(
+                              icon: Icons.route_rounded,
+                              title: 'Pickup stop not found',
+                              message:
+                                  'The selected pickup stop could not be loaded.',
+                            )
+                          : _buildContent(context, detail),
+                    ),
                   ],
                 ),
               ),
@@ -444,8 +445,15 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                   key: TestKeys.popRemarks,
                   controller: _remarksController,
                   maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  // No Form around this box, so the cap is a formatter: the
+                  // note stops at the length the API accepts rather than being
+                  // rejected after the rider has typed past it.
+                  inputFormatters: InputFormatters.maxLength(
+                    InputRules.notesMaxLength,
+                  ),
                   decoration: const InputDecoration(
-                    hintText: 'Add a pickup note if needed',
+                    hintText: 'Parcel collected from the guard house, 2 boxes',
                   ),
                 ),
               ),

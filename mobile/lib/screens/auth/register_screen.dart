@@ -11,11 +11,8 @@ import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
-
-final _fullNameRegex = RegExp(r"^[A-Za-z]+(?:[ '-][A-Za-z]+)*$");
-final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-final _philippineMobileRegex = RegExp(r'^09\d{9}$');
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key, this.initialInviteCode});
@@ -103,9 +100,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               const SizedBox(height: 6),
               Text(
                 'Choose how you want to upload your ID photo.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 16),
               ListTile(
@@ -206,358 +203,385 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                 children: [
                   const SizedBox(height: 20),
-            Text(
-              'Join the trusted delivery service for DCPH collectors. Upload your DCPH ID photo for standard verification, or use an admin invite code if you do not have a photo available.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'DCPH Verification',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF7FF),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                _verificationBannerText(),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _LabeledField(
-              label: 'DCPH ID Photo (Primary)',
-              child: GestureDetector(
-                onTap: _isSubmitting ? null : _chooseDcphIdPhotoSource,
-                child: Container(
-                  height: 140,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _dcphIdPhoto != null
-                          ? AppColors.teal
-                          : AppColors.textTertiary.withValues(alpha: 0.3),
+                  Text(
+                    'Join the trusted delivery service for DCPH collectors. Upload your DCPH ID photo for standard verification, or use an admin invite code if you do not have a photo available.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
                     ),
                   ),
-                  child: _dcphIdPhoto != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(11),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Image.file(
-                                File(_dcphIdPhoto!.path),
-                                fit: BoxFit.cover,
-                              ),
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: Material(
-                                  color: Colors.black54,
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(20),
-                                    onTap: () =>
-                                        setState(() => _dcphIdPhoto = null),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(6),
-                                      child: Icon(
-                                        Icons.close_rounded,
-                                        color: Colors.white,
-                                        size: 18,
+                  const SizedBox(height: 16),
+                  Text(
+                    'DCPH Verification',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF7FF),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _verificationBannerText(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _LabeledField(
+                    label: 'DCPH ID Photo (Primary)',
+                    child: GestureDetector(
+                      onTap: _isSubmitting ? null : _chooseDcphIdPhotoSource,
+                      child: Container(
+                        height: 140,
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceAlt,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _dcphIdPhoto != null
+                                ? AppColors.teal
+                                : AppColors.textTertiary.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: _dcphIdPhoto != null
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(11),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Image.file(
+                                      File(_dcphIdPhoto!.path),
+                                      fit: BoxFit.cover,
+                                    ),
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: Material(
+                                        color: Colors.black54,
+                                        borderRadius: BorderRadius.circular(20),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          onTap: () => setState(
+                                            () => _dcphIdPhoto = null,
+                                          ),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(6),
+                                            child: Icon(
+                                              Icons.close_rounded,
+                                              color: Colors.white,
+                                              size: 18,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
-                        )
-                      // F28: the label sat hard against the box's border on a
-                      // narrow screen. It now has its own inset and wraps
-                      // centred inside it instead of touching the edge.
-                      : Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.add_a_photo_outlined,
-                                size: 32,
-                                color: AppColors.textTertiary,
-                              ),
-                              const SizedBox(height: 8),
-                              Flexible(
-                                child: Text(
-                                  'Tap to take or upload your DCPH ID photo',
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.textSecondary,
+                              )
+                            // F28: the label sat hard against the box's border on a
+                            // narrow screen. It now has its own inset and wraps
+                            // centred inside it instead of touching the edge.
+                            : Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 12,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.add_a_photo_outlined,
+                                      size: 32,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Flexible(
+                                      child: Text(
+                                        'Tap to take or upload your DCPH ID photo',
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: AppColors.textSecondary,
+                                            ),
                                       ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                ),
-              ),
-            ),
-            _LabeledField(
-              label:
-                  'Invite Code (Use Only If You Do Not Have a DCPH ID Photo)',
-              child: TestKeys.semantics(
-                TestKeys.registerInviteCode,
-                TextFormField(
-                  key: TestKeys.registerInviteCode,
-                  controller: _inviteCodeController,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textCapitalization: TextCapitalization.none,
-                  onChanged: (_) => setState(() {}),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
-                    LengthLimitingTextInputFormatter(10),
-                  ],
-                  validator: (value) {
-                    final trimmed = value?.trim() ?? '';
-                    if (trimmed.isEmpty) {
-                      return null;
-                    }
-                    if (trimmed.length != 10) {
-                      return 'Enter the full 10-character invite code';
-                    }
-                    if (!RegExp(r'[A-Z]').hasMatch(trimmed) ||
-                        !RegExp(r'[a-z]').hasMatch(trimmed) ||
-                        !RegExp(r'\d').hasMatch(trimmed)) {
-                      return 'Invite code must include uppercase, lowercase, and a number';
-                    }
-                    return null;
-                  },
-                  decoration: const InputDecoration(
-                    hintText: 'Ab3dE6fGh1',
-                    // F27: the default single helper line ellipsised this to
-                    // "Contact Renier Express on Facebook for i...", hiding
-                    // what the user is being told to ask for.
-                    helperText:
-                        'Contact Renier Express on Facebook for invite code',
-                    helperMaxLines: 2,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Personal Information',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            _LabeledField(
-              label: 'Full Name',
-              child: TestKeys.semantics(
-                TestKeys.registerFullName,
-                TextFormField(
-                  key: TestKeys.registerFullName,
-                  controller: _nameController,
-                  textCapitalization: TextCapitalization.words,
-                  validator: _validateFullName,
-                  decoration: const InputDecoration(hintText: 'Juan Dela Cruz'),
-                ),
-              ),
-            ),
-            _LabeledField(
-              label: 'Email',
-              child: TestKeys.semantics(
-                TestKeys.registerEmail,
-                TextFormField(
-                  key: TestKeys.registerEmail,
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Email is required';
-                    }
-                    if (!_emailRegex.hasMatch(value.trim())) {
-                      return 'Enter a valid email address';
-                    }
-                    return null;
-                  },
-                  decoration: const InputDecoration(hintText: 'you@email.com'),
-                ),
-              ),
-            ),
-            _LabeledField(
-              label: 'Phone Number',
-              child: TestKeys.semantics(
-                TestKeys.registerContact,
-                TextFormField(
-                  key: TestKeys.registerContact,
-                  controller: _contactController,
-                  keyboardType: TextInputType.phone,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(11),
-                  ],
-                  validator: _validatePhilippinePhoneNumber,
-                  decoration: const InputDecoration(
-                    hintText: '09XXXXXXXXX',
-                    helperText: 'Philippine mobile number starting with 09',
-                  ),
-                ),
-              ),
-            ),
-            _LabeledField(
-              label: 'Password',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TestKeys.semantics(
-                    TestKeys.registerPassword,
-                    TextFormField(
-                      key: TestKeys.registerPassword,
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      onChanged: (_) => setState(() {}),
-                      validator: _validatePassword,
-                      decoration: InputDecoration(
-                        hintText: 'Enter password',
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
+                  _LabeledField(
+                    label:
+                        'Invite Code (Use Only If You Do Not Have a DCPH ID Photo)',
+                    child: TestKeys.semantics(
+                      TestKeys.registerInviteCode,
+                      TextFormField(
+                        key: TestKeys.registerInviteCode,
+                        controller: _inviteCodeController,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textCapitalization: TextCapitalization.none,
+                        textInputAction: TextInputAction.next,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        onChanged: (_) => setState(() {}),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[A-Za-z0-9]'),
                           ),
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        validator: (value) {
+                          final trimmed = value?.trim() ?? '';
+                          if (trimmed.isEmpty) {
+                            return null;
+                          }
+                          if (trimmed.length != 10) {
+                            return 'Enter the full 10-character invite code';
+                          }
+                          if (!RegExp(r'[A-Z]').hasMatch(trimmed) ||
+                              !RegExp(r'[a-z]').hasMatch(trimmed) ||
+                              !RegExp(r'\d').hasMatch(trimmed)) {
+                            return 'Invite code must include uppercase, lowercase, and a number';
+                          }
+                          return null;
+                        },
+                        decoration: const InputDecoration(
+                          hintText: 'Ab3dE6fGh1',
+                          // F27: the default single helper line ellipsised this to
+                          // "Contact Renier Express on Facebook for i...", hiding
+                          // what the user is being told to ask for.
+                          helperText:
+                              'Contact Renier Express on Facebook for invite code',
+                          helperMaxLines: 2,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  _PasswordCriteriaCard(password: _passwordController.text),
-                ],
-              ),
-            ),
-            _LabeledField(
-              label: 'Confirm Password',
-              child: TestKeys.semantics(
-                TestKeys.registerConfirmPassword,
-                TextFormField(
-                  key: TestKeys.registerConfirmPassword,
-                  controller: _confirmPasswordController,
-                  obscureText: _obscureConfirmPassword,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Confirm your password';
-                    }
-                    if (value != _passwordController.text) {
-                      return 'Passwords do not match';
-                    }
-                    return null;
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Re-enter password',
-                    suffixIcon: IconButton(
-                      onPressed: () => setState(() {
-                        _obscureConfirmPassword = !_obscureConfirmPassword;
-                      }),
-                      icon: Icon(
-                        _obscureConfirmPassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+                  const SizedBox(height: 8),
+                  Text(
+                    'Personal Information',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  _LabeledField(
+                    label: 'Full Name',
+                    child: TestKeys.semantics(
+                      TestKeys.registerFullName,
+                      TextFormField(
+                        key: TestKeys.registerFullName,
+                        controller: _nameController,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        inputFormatters: InputFormatters.personName(),
+                        validator: (value) =>
+                            Validators.personName(value, label: 'Full name'),
+                        decoration: const InputDecoration(
+                          hintText: 'Juan Dela Cruz',
+                          helperText: 'As printed on your DCPH ID',
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            // The terms box is a form field like any other, so ticking it
-            // re-runs the validator and clears the error immediately instead
-            // of leaving it up until the next submit (F30).
-            FormField<bool>(
-              initialValue: _agreedToTerms,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              validator: (value) => (value ?? false)
-                  ? null
-                  : 'You need to accept the terms to continue.',
-              builder: (termsField) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TestKeys.semantics(
-                    TestKeys.registerTerms,
-                    CheckboxListTile(
-                      key: TestKeys.registerTerms,
-                      value: _agreedToTerms,
-                      onChanged: (value) {
-                        final agreed = value ?? false;
-                        setState(() => _agreedToTerms = agreed);
-                        termsField.didChange(agreed);
-                      },
-                      controlAffinity: ListTileControlAffinity.leading,
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'I agree to the Terms of Service and Privacy Policy',
+                  _LabeledField(
+                    label: 'Email',
+                    child: TestKeys.semantics(
+                      TestKeys.registerEmail,
+                      TextFormField(
+                        key: TestKeys.registerEmail,
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        textCapitalization: TextCapitalization.none,
+                        textInputAction: TextInputAction.next,
+                        autocorrect: false,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        inputFormatters: InputFormatters.maxLength(
+                          InputRules.emailMaxLength,
+                        ),
+                        validator: Validators.email,
+                        decoration: const InputDecoration(
+                          hintText: 'juan.delacruz@gmail.com',
+                          helperText: 'Your codes and receipts are sent here',
+                          helperMaxLines: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                  _LabeledField(
+                    label: 'Phone Number',
+                    child: TestKeys.semantics(
+                      TestKeys.registerContact,
+                      TextFormField(
+                        key: TestKeys.registerContact,
+                        controller: _contactController,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        inputFormatters: InputFormatters.phone(),
+                        validator: Validators.philippineMobile,
+                        decoration: const InputDecoration(
+                          hintText: '09171234567',
+                          helperText:
+                              'Philippine mobile number starting with 09',
+                        ),
+                      ),
+                    ),
+                  ),
+                  _LabeledField(
+                    label: 'Password',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TestKeys.semantics(
+                          TestKeys.registerPassword,
+                          TextFormField(
+                            key: TestKeys.registerPassword,
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.next,
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
+                            onChanged: (_) => setState(() {}),
+                            validator: Validators.password,
+                            decoration: InputDecoration(
+                              // No example password here: a hint under a password box
+                              // is a suggestion, and the checklist below already
+                              // shows the shape without proposing one to reuse.
+                              hintText: 'At least 8 characters',
+                              suffixIcon: IconButton(
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _PasswordCriteriaCard(
+                          password: _passwordController.text,
+                        ),
+                      ],
+                    ),
+                  ),
+                  _LabeledField(
+                    label: 'Confirm Password',
+                    child: TestKeys.semantics(
+                      TestKeys.registerConfirmPassword,
+                      TextFormField(
+                        key: TestKeys.registerConfirmPassword,
+                        controller: _confirmPasswordController,
+                        obscureText: _obscureConfirmPassword,
+                        textInputAction: TextInputAction.done,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        validator: (value) => Validators.confirmPassword(
+                          value,
+                          original: _passwordController.text,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Re-enter password',
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(() {
+                              _obscureConfirmPassword =
+                                  !_obscureConfirmPassword;
+                            }),
+                            icon: Icon(
+                              _obscureConfirmPassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text.rich(
-                    TextSpan(
-                      text: 'Read the ',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                  // The terms box is a form field like any other, so ticking it
+                  // re-runs the validator and clears the error immediately instead
+                  // of leaving it up until the next submit (F30).
+                  FormField<bool>(
+                    initialValue: _agreedToTerms,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    validator: (value) => (value ?? false)
+                        ? null
+                        : 'You need to accept the terms to continue.',
+                    builder: (termsField) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextSpan(
-                          text: 'Terms of Service',
-                          recognizer: _termsRecognizer,
-                          style: _consentLinkStyle(context),
+                        TestKeys.semantics(
+                          TestKeys.registerTerms,
+                          CheckboxListTile(
+                            key: TestKeys.registerTerms,
+                            value: _agreedToTerms,
+                            onChanged: (value) {
+                              final agreed = value ?? false;
+                              setState(() => _agreedToTerms = agreed);
+                              termsField.didChange(agreed);
+                            },
+                            controlAffinity: ListTileControlAffinity.leading,
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text(
+                              'I agree to the Terms of Service and Privacy Policy',
+                            ),
+                          ),
                         ),
-                        const TextSpan(text: ' and the '),
-                        TextSpan(
-                          text: 'Privacy Policy',
-                          recognizer: _privacyRecognizer,
-                          style: _consentLinkStyle(context),
+                        const SizedBox(height: 4),
+                        Text.rich(
+                          TextSpan(
+                            text: 'Read the ',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textSecondary),
+                            children: [
+                              TextSpan(
+                                text: 'Terms of Service',
+                                recognizer: _termsRecognizer,
+                                style: _consentLinkStyle(context),
+                              ),
+                              const TextSpan(text: ' and the '),
+                              TextSpan(
+                                text: 'Privacy Policy',
+                                recognizer: _privacyRecognizer,
+                                style: _consentLinkStyle(context),
+                              ),
+                              const TextSpan(
+                                text: ' before creating an account.',
+                              ),
+                            ],
+                          ),
                         ),
-                        const TextSpan(text: ' before creating an account.'),
+                        if (termsField.hasError) ...[
+                          const SizedBox(height: 8),
+                          _MessageBanner(message: termsField.errorText!),
+                        ],
                       ],
                     ),
                   ),
-                  if (termsField.hasError) ...[
+                  if (_error != null) ...[
                     const SizedBox(height: 8),
-                    _MessageBanner(message: termsField.errorText!),
+                    _MessageBanner(message: _error!),
                   ],
+                  const SizedBox(height: 16),
+                  TestKeys.semantics(
+                    TestKeys.registerSubmit,
+                    ElevatedButton(
+                      key: TestKeys.registerSubmit,
+                      onPressed: _isSubmitting ? null : _submit,
+                      child: Text(
+                        _isSubmitting ? 'Registering...' : 'Register',
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              _MessageBanner(message: _error!),
-            ],
-            const SizedBox(height: 16),
-            TestKeys.semantics(
-              TestKeys.registerSubmit,
-              ElevatedButton(
-                key: TestKeys.registerSubmit,
-                onPressed: _isSubmitting ? null : _submit,
-                child: Text(_isSubmitting ? 'Registering...' : 'Register'),
-              ),
-            ),
-              ],
-            ),
-          ),
           ],
         ),
       ),
@@ -571,42 +595,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       color: AppColors.primary,
       fontWeight: FontWeight.w700,
     );
-  }
-
-  String? _validateFullName(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) {
-      return 'Full name is required';
-    }
-    if (!_fullNameRegex.hasMatch(trimmed)) {
-      return 'Use letters only. Spaces, apostrophes, and hyphens are allowed.';
-    }
-    return null;
-  }
-
-  String? _validatePhilippinePhoneNumber(String? value) {
-    final v = (value ?? '').trim();
-    if (v.isEmpty) {
-      return 'Phone number is required';
-    }
-    if (!_philippineMobileRegex.hasMatch(v)) {
-      if (v.length != 11) {
-        return 'Must be exactly 11 digits (e.g. 09171234567)';
-      }
-      return 'Must start with 09 and contain only numbers';
-    }
-    return null;
-  }
-
-  String? _validatePassword(String? value) {
-    final password = value ?? '';
-    if (password.isEmpty) {
-      return 'Password is required';
-    }
-    if (!_meetsPasswordRequirements(password)) {
-      return 'Use at least 8 characters with uppercase, lowercase, number, and special character';
-    }
-    return null;
   }
 
   bool _hasVerificationMethod(String inviteCode) {
@@ -626,16 +614,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   String _normalizePhilippinePhoneNumber(String value) {
     return value.trim();
-  }
-
-  bool _meetsPasswordRequirements(String password) {
-    return password.length >= 8 &&
-        RegExp(r'[A-Z]').hasMatch(password) &&
-        RegExp(r'[a-z]').hasMatch(password) &&
-        RegExp(r'\d').hasMatch(password) &&
-        RegExp(
-          r'''[!@#$%^&*(),.?":{}|<>\[\]\\/_+\-=~`;']''',
-        ).hasMatch(password);
   }
 }
 
@@ -731,11 +709,12 @@ class _PasswordCriteriaCard extends StatelessWidget {
             label: 'One number',
             met: RegExp(r'\d').hasMatch(password),
           ),
+          // Anything that is not a letter or a digit, matching
+          // Validators.password. The checklist used to enumerate symbols, so a
+          // password the validator accepted could still show this row unticked.
           _PasswordCriteriaRow(
             label: 'One special character',
-            met: RegExp(
-              r'''[!@#$%^&*(),.?":{}|<>\[\]\\/_+\-=~`;']''',
-            ).hasMatch(password),
+            met: RegExp(r'[^A-Za-z0-9]').hasMatch(password),
           ),
         ],
       ),

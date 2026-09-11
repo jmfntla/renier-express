@@ -141,6 +141,19 @@ export interface Order {
   timeWindowPreference?: TimeWindow;
   itemDescription: string;
   itemPhotoPath?: string;
+  /**
+   * Declared parcel handling. Every field is optional because a member can
+   * file a booking without measuring anything -- an absent dimension means
+   * "not declared", which is different from zero.
+   */
+  itemLengthCm?: number;
+  itemWidthCm?: number;
+  itemHeightCm?: number;
+  itemWeightKg?: number;
+  isFragile?: boolean;
+  isPerishable?: boolean;
+  keepUpright?: boolean;
+  handlingNotes?: string;
   assignedHub: HubId;
   currentStatus: OrderStatus;
   failedAttemptCount: number;

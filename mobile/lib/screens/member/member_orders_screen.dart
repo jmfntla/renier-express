@@ -10,6 +10,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
 
@@ -349,18 +350,9 @@ class _OrderHistoryCard extends StatelessWidget {
     final dateLabel = date == null
         ? order.deliveryDate
         : formatPhilippineRaw(order.deliveryDate, 'MMM d');
-    final delivered = order.status == 'delivered';
-    final cancelled = order.status == 'cancelled';
-    final pillColor = delivered
-        ? AppColors.teal
-        : cancelled
-        ? AppColors.textTertiary
-        : AppColors.amber;
-    final pillBg = delivered
-        ? AppColors.tealTint
-        : cancelled
-        ? AppColors.surfaceAlt
-        : AppColors.amberTint;
+    final status = statusStyleFor(order.status);
+    // The Track button is offered only while there is something to track.
+    final isClosed = closedOrderStatuses.contains(order.status);
 
     return TestKeys.semantics(
       TestKeys.memberOrderItem(order.id),
@@ -385,8 +377,9 @@ class _OrderHistoryCard extends StatelessWidget {
                   ),
                   InfoPill(
                     label: formatStatusLabel(order.status),
-                    backgroundColor: pillBg,
-                    foregroundColor: pillColor,
+                    backgroundColor: status.background,
+                    foregroundColor: status.foreground,
+                    icon: status.icon,
                   ),
                 ],
               ),
@@ -419,7 +412,7 @@ class _OrderHistoryCard extends StatelessWidget {
                   Text(dateLabel, style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
-              if (!delivered && !cancelled) ...[
+              if (!isClosed) ...[
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,

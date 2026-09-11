@@ -413,6 +413,115 @@ class BookingRating {
   final String? createdAt;
 }
 
+/// What the sender declared about the parcel itself, as opposed to where it is
+/// going. Kept as one value type rather than eight loose fields because every
+/// screen that shows handling shows all of it: a rider deciding how to stack a
+/// bag needs the size, the weight and the flags together or not at all.
+///
+/// Every field is nullable or false by default. An absent dimension means "not
+/// declared", which is a different fact from zero, and no screen should render
+/// an undeclared parcel as a parcel measuring nothing.
+class ItemHandling {
+  const ItemHandling({
+    this.lengthCm,
+    this.widthCm,
+    this.heightCm,
+    this.weightKg,
+    this.isFragile = false,
+    this.isPerishable = false,
+    this.keepUpright = false,
+    this.notes,
+  });
+
+  factory ItemHandling.fromJson(Map<String, dynamic> json) {
+    return ItemHandling(
+      lengthCm: (json['itemLengthCm'] as num?)?.toDouble(),
+      widthCm: (json['itemWidthCm'] as num?)?.toDouble(),
+      heightCm: (json['itemHeightCm'] as num?)?.toDouble(),
+      weightKg: (json['itemWeightKg'] as num?)?.toDouble(),
+      isFragile: json['isFragile'] as bool? ?? false,
+      isPerishable: json['isPerishable'] as bool? ?? false,
+      keepUpright: json['keepUpright'] as bool? ?? false,
+      notes: (json['handlingNotes'] as String?)?.trim().isNotEmpty == true
+          ? (json['handlingNotes'] as String).trim()
+          : null,
+    );
+  }
+
+  static const ItemHandling none = ItemHandling();
+
+  final double? lengthCm;
+  final double? widthCm;
+  final double? heightCm;
+  final double? weightKg;
+  final bool isFragile;
+  final bool isPerishable;
+  final bool keepUpright;
+  final String? notes;
+
+  bool get hasDimensions =>
+      lengthCm != null && widthCm != null && heightCm != null;
+
+  bool get hasAnyFlag => isFragile || isPerishable || keepUpright;
+
+  /// Whether the sender declared anything at all. Screens use this to decide
+  /// between showing a handling card and showing nothing, rather than showing
+  /// an empty card with three dashes in it.
+  bool get isDeclared =>
+      hasDimensions || weightKg != null || hasAnyFlag || notes != null;
+
+  /// `30 x 20 x 15 cm`, or null when the dimensions were not declared.
+  String? get dimensionsLabel {
+    if (!hasDimensions) {
+      return null;
+    }
+    String trim(double value) {
+      final rounded = value.toStringAsFixed(1);
+      return rounded.endsWith('.0')
+          ? rounded.substring(0, rounded.length - 2)
+          : rounded;
+    }
+
+    return '${trim(lengthCm!)} x ${trim(widthCm!)} x ${trim(heightCm!)} cm';
+  }
+
+  String? get weightLabel {
+    final kg = weightKg;
+    if (kg == null) {
+      return null;
+    }
+    final rounded = kg.toStringAsFixed(2);
+    final trimmed = rounded
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
+    return '$trimmed kg';
+  }
+
+  /// The declared flags as short labels, in the order a rider would act on
+  /// them. Empty when nothing was flagged.
+  List<String> get flagLabels => [
+    if (isFragile) 'Fragile',
+    if (isPerishable) 'Perishable',
+    if (keepUpright) 'Keep upright',
+  ];
+
+  /// Only the fields the API accepts, and only the ones actually declared.
+  /// Sending explicit nulls would be indistinguishable from clearing a value
+  /// the member never set.
+  Map<String, dynamic> toJson() {
+    return {
+      if (lengthCm != null) 'itemLengthCm': lengthCm,
+      if (widthCm != null) 'itemWidthCm': widthCm,
+      if (heightCm != null) 'itemHeightCm': heightCm,
+      if (weightKg != null) 'itemWeightKg': weightKg,
+      'isFragile': isFragile,
+      'isPerishable': isPerishable,
+      'keepUpright': keepUpright,
+      if (notes != null && notes!.isNotEmpty) 'handlingNotes': notes,
+    };
+  }
+}
+
 class BookingDetail {
   const BookingDetail({
     required this.id,
@@ -430,6 +539,7 @@ class BookingDetail {
     required this.status,
     required this.itemDescription,
     required this.history,
+    this.handling = ItemHandling.none,
     this.timeWindowPreference,
     this.pickupStopId,
     this.deliveryStopId,
@@ -469,6 +579,7 @@ class BookingDetail {
       deliveryDate: json['preferredDeliveryDate'] as String? ?? '',
       status: json['currentStatus'] as String? ?? '',
       itemDescription: json['itemDescription'] as String? ?? '',
+      handling: ItemHandling.fromJson(json),
       timeWindowPreference: json['timeWindowPreference'] as String?,
       pickupStopId:
           (json['pickupStop'] as Map<String, dynamic>?)?['id'] as String?,
@@ -533,6 +644,9 @@ class BookingDetail {
   final String deliveryDate;
   final String status;
   final String itemDescription;
+
+  /// Declared size, weight and handling flags for the parcel.
+  final ItemHandling handling;
   final String? timeWindowPreference;
   final String? pickupStopId;
   final String? deliveryStopId;
@@ -2330,6 +2444,7 @@ class CreateBookingInput {
     required this.preferredPickupDate,
     required this.preferredDeliveryDate,
     required this.itemDescription,
+    this.handling = ItemHandling.none,
     this.timeWindowPreference,
     this.paymentOnDelivery = false,
     this.codAmount,
@@ -2347,6 +2462,11 @@ class CreateBookingInput {
   final DateTime preferredPickupDate;
   final DateTime preferredDeliveryDate;
   final String itemDescription;
+
+  /// Declared size, weight and handling flags. Defaults to
+  /// [ItemHandling.none], so a caller that collects no handling sends nothing
+  /// rather than sending zeros.
+  final ItemHandling handling;
   final TimeWindowPreference? timeWindowPreference;
   final bool paymentOnDelivery;
   final double? codAmount;
@@ -2365,6 +2485,7 @@ class CreateBookingInput {
       'preferredPickupDate': preferredPickupDate.toIso8601String(),
       'preferredDeliveryDate': preferredDeliveryDate.toIso8601String(),
       'itemDescription': itemDescription,
+      ...handling.toJson(),
       'paymentOnDelivery': paymentOnDelivery,
       if (codAmount != null) 'codAmount': codAmount,
       if (deliveryFeeAmount != null) 'deliveryFeeAmount': deliveryFeeAmount,
@@ -2387,6 +2508,7 @@ class CreateBookingInput {
       'recipientContact': recipientContact,
       'preferredDeliveryDate': preferredDeliveryDate.toIso8601String(),
       'itemDescription': itemDescription,
+      ...handling.toJson(),
       'paymentOnDelivery': paymentOnDelivery,
       if (codAmount != null) 'codAmount': codAmount,
       if (deliveryFeeAmount != null) 'deliveryFeeAmount': deliveryFeeAmount,

@@ -12,6 +12,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/map_fullscreen_page.dart';
@@ -235,19 +236,13 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Booking cancelled.')));
+      showSuccessSnackBar(context, 'Booking cancelled.');
       await _refresh();
     } catch (error) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      showErrorSnackBar(context, describeError(ref, error));
     } finally {
       if (mounted) {
         setState(() => _isCancelling = false);
@@ -361,24 +356,17 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
       final updated = _latestDetail;
       final deliveryLabel = _date(_dateKey(updated?.deliveryDate ?? newDate));
       final pickupAfter = _dateKey(updated?.pickupDate ?? currentPickup);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            pickupAfter == currentPickup
-                ? 'Delivery rescheduled to $deliveryLabel.'
-                : 'Delivery rescheduled to $deliveryLabel, pickup moved to ${_date(pickupAfter)}.',
-          ),
-        ),
+      showSuccessSnackBar(
+        context,
+        pickupAfter == currentPickup
+            ? 'Delivery rescheduled to $deliveryLabel.'
+            : 'Delivery rescheduled to $deliveryLabel, pickup moved to ${_date(pickupAfter)}.',
       );
     } catch (error) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      showErrorSnackBar(context, describeError(ref, error));
     } finally {
       if (mounted) {
         setState(() => _isRescheduling = false);
@@ -402,19 +390,13 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Thanks for rating your delivery!')),
-      );
+      showSuccessSnackBar(context, 'Thanks for rating your delivery!');
       await _refresh();
     } catch (error) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      showErrorSnackBar(context, describeError(ref, error));
     }
   }
 
@@ -529,6 +511,15 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                           label: 'Item description',
                                           value: detail.itemDescription,
                                         ),
+                                        // Only rendered when the sender
+                                        // actually declared something. An
+                                        // empty handling block would read as
+                                        // "nothing special about this parcel",
+                                        // which is a claim nobody made.
+                                        if (detail.handling.isDeclared)
+                                          _HandlingSummary(
+                                            handling: detail.handling,
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -763,25 +754,25 @@ class _EtaCard extends StatelessWidget {
             children: [
               Text(
                 'Estimated delivery time',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 2),
               Text(
                 '~$minutes min',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 2),
               Text(
                 isModel
                     ? 'Predicted from delivery history (AI)'
                     : 'Standard delivery-window estimate',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textTertiary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
             ],
           ),
@@ -836,8 +827,9 @@ class _SummaryCard extends StatelessWidget {
               InfoPill(
                 key: TestKeys.bookingDetailStatus,
                 label: formatStatusLabel(detail.status),
-                backgroundColor: _statusBackground(detail.status),
-                foregroundColor: _statusColor(detail.status),
+                backgroundColor: statusStyleFor(detail.status).background,
+                foregroundColor: statusStyleFor(detail.status).foreground,
+                icon: statusStyleFor(detail.status).icon,
               ),
             ),
           ],
@@ -884,7 +876,6 @@ class _SummaryCard extends StatelessWidget {
   String _date(String raw) {
     return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
-
 
   String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
@@ -1293,9 +1284,9 @@ class _PodSection extends StatelessWidget {
                     ),
                     Text(
                       capturedAt,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.teal,
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: AppColors.teal),
                     ),
                   ],
                 ),
@@ -1418,10 +1409,8 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
                     right: 8,
                     child: MapControlButton(
                       icon: Icons.open_in_new_rounded,
-                      onTap: () => launchMapsLocation(
-                        widget.latitude,
-                        widget.longitude,
-                      ),
+                      onTap: () =>
+                          launchMapsLocation(widget.latitude, widget.longitude),
                       tooltip: 'Open in Maps',
                     ),
                   ),
@@ -1483,10 +1472,7 @@ class _SubmittedRatingCard extends StatelessWidget {
         ),
         if ((rating.comment ?? '').trim().isNotEmpty) ...[
           const SizedBox(height: 10),
-          Text(
-            rating.comment!,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          Text(rating.comment!, style: Theme.of(context).textTheme.bodyMedium),
         ],
       ],
     );
@@ -1544,17 +1530,12 @@ class _RateDeliveryCardState extends State<_RateDeliveryCard> {
             for (var i = 1; i <= 5; i++)
               IconButton(
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 44,
-                  minHeight: 44,
-                ),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: _isSubmitting
                     ? null
                     : () => setState(() => _stars = i),
                 icon: Icon(
-                  i <= _stars
-                      ? Icons.star_rounded
-                      : Icons.star_outline_rounded,
+                  i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
                   color: AppColors.amber,
                   size: 34,
                 ),
@@ -1801,6 +1782,95 @@ class _InfoLine extends StatelessWidget {
   }
 }
 
+/// The declared size, weight and handling flags for the parcel.
+///
+/// The flags come first and carry an icon as well as a colour: they are the
+/// part a rider acts on, and "Fragile" has to survive a screen in sunlight.
+class _HandlingSummary extends StatelessWidget {
+  const _HandlingSummary({required this.handling});
+
+  final ItemHandling handling;
+
+  @override
+  Widget build(BuildContext context) {
+    final dimensions = handling.dimensionsLabel;
+    final weight = handling.weightLabel;
+    final size = [?dimensions, ?weight].join('  -  ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (handling.hasAnyFlag) ...[
+          Text(
+            'Handling',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (handling.isFragile)
+                const _HandlingBadge(
+                  label: 'Fragile',
+                  icon: Icons.warning_amber_rounded,
+                ),
+              if (handling.isPerishable)
+                const _HandlingBadge(
+                  label: 'Perishable',
+                  icon: Icons.icecream_outlined,
+                ),
+              if (handling.keepUpright)
+                const _HandlingBadge(
+                  label: 'Keep upright',
+                  icon: Icons.arrow_upward_rounded,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (size.isNotEmpty) _InfoLine(label: 'Size and weight', value: size),
+        if (handling.notes != null)
+          _InfoLine(label: 'Handling notes', value: handling.notes!),
+      ],
+    );
+  }
+}
+
+class _HandlingBadge extends StatelessWidget {
+  const _HandlingBadge({required this.label, required this.icon});
+
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    // A declared handling flag is a caution, not a failure: the warning tone
+    // says "carry this differently" without claiming anything went wrong.
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppStatusColors.warningTint,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppStatusColors.warning),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: AppStatusColors.warning,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HistoryRow extends StatelessWidget {
   const _HistoryRow({required this.entry, required this.displayLabel});
 
@@ -1824,9 +1894,10 @@ class _HistoryRow extends StatelessWidget {
               height: 9,
               margin: const EdgeInsets.only(top: 6),
               // Every dot used to be teal, so a cancellation read as a
-              // success (F63). Same mapping as the header pill.
+              // success (F63). Same mapping as the header pill, now shared
+              // app-wide by statusStyleFor.
               decoration: BoxDecoration(
-                color: _statusColor(entry.toStatus),
+                color: statusStyleFor(entry.toStatus).foreground,
                 shape: BoxShape.circle,
               ),
             ),
@@ -1858,39 +1929,6 @@ class _HistoryRow extends StatelessWidget {
 
 bool _hasValidCoordinates(double latitude, double longitude) {
   return latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
-}
-
-/// The one status -> colour mapping this screen has. The summary pill and the
-/// status-history timeline both read it, so a status cannot be grey in the
-/// header and green in the timeline — which is what made "Cancelled" and
-/// "Confirmed" share one green dot (F63). An outcome that went wrong is never
-/// the success colour: a terminal failure is grey and a retryable one amber.
-Color _statusColor(String status) {
-  switch (status) {
-    case 'delivered':
-      return AppColors.teal;
-    case 'cancelled':
-    case 'returned_to_sender':
-      return AppColors.textTertiary;
-    case 'failed_attempt':
-      return AppColors.amber;
-    default:
-      return AppColors.primary;
-  }
-}
-
-Color _statusBackground(String status) {
-  switch (status) {
-    case 'delivered':
-      return AppColors.tealTint;
-    case 'cancelled':
-    case 'returned_to_sender':
-      return AppColors.surfaceAlt;
-    case 'failed_attempt':
-      return AppColors.amberTint;
-    default:
-      return AppColors.primaryTint;
-  }
 }
 
 String _resolveHistoryLabel(

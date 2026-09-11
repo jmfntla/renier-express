@@ -12,6 +12,10 @@ import {
   isWithinCoverage,
   RENIER_EXPRESS_COVERAGE_MESSAGE,
 } from '../../common/utils/coverage-zone';
+import {
+  isSameLocation,
+  SAME_ADDRESS_MESSAGE,
+} from '../../common/utils/distinct-addresses';
 import { AiTrainingDataRepository } from '../../repositories/ai-training-data.repository';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
@@ -37,6 +41,7 @@ import {
   PaginationQueryDto,
 } from '../../common/dto/pagination.dto';
 import { CreateBookingDto } from './dto/create-booking.dto';
+import { ItemHandlingDto } from './dto/item-handling.dto';
 import {
   addDaysToDateKey,
   philippineDateKey,
@@ -139,6 +144,66 @@ export class BookingService {
     ) {
       throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
     }
+  }
+
+  /**
+   * A booking whose pickup and drop-off are one place is not a delivery. The
+   * check lives here rather than only in the mobile form because the form is
+   * one client of this endpoint, not its gate.
+   */
+  private validateDistinctAddresses(
+    dto: Pick<
+      CreateBookingDto,
+      | 'pickupAddress'
+      | 'pickupLat'
+      | 'pickupLng'
+      | 'dropoffAddress'
+      | 'dropoffLat'
+      | 'dropoffLng'
+    >,
+  ): void {
+    if (
+      isSameLocation(
+        dto.pickupAddress,
+        dto.pickupLat,
+        dto.pickupLng,
+        dto.dropoffAddress,
+        dto.dropoffLat,
+        dto.dropoffLng,
+      )
+    ) {
+      throw new BadRequestException(SAME_ADDRESS_MESSAGE);
+    }
+  }
+
+  /**
+   * Declared handling, normalized for storage.
+   *
+   * Dimensions are all-or-nothing on purpose: two sides out of three size
+   * nothing, and a parcel recorded as 30 x 20 x null would show up in the app
+   * as a measured parcel that cannot be measured. The flags always resolve to
+   * a boolean so "not declared" and "declared false" read the same downstream,
+   * which is what the rider's stop card needs.
+   */
+  private normalizeItemHandling(dto: ItemHandlingDto) {
+    const declared = [dto.itemLengthCm, dto.itemWidthCm, dto.itemHeightCm];
+    const declaredCount = declared.filter((side) => side != null).length;
+    if (declaredCount > 0 && declaredCount < declared.length) {
+      throw new BadRequestException(
+        'Declare all three parcel dimensions (length, width and height) or leave them all blank',
+      );
+    }
+
+    return {
+      itemLengthCm: dto.itemLengthCm,
+      itemWidthCm: dto.itemWidthCm,
+      itemHeightCm: dto.itemHeightCm,
+      itemWeightKg: dto.itemWeightKg,
+      isFragile: dto.isFragile === true,
+      isPerishable: dto.isPerishable === true,
+      keepUpright: dto.keepUpright === true,
+      handlingNotes: dto.handlingNotes,
+    };
   }
 
   private async generateReferenceCode(date: Date): Promise<string> {
@@ -424,6 +489,7 @@ export class BookingService {
       dto.dropoffLat,
       dto.dropoffLng,
     );
+    this.validateDistinctAddresses(dto);
 
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
 
@@ -440,6 +506,7 @@ export class BookingService {
       );
       const referenceCode = await this.generateReferenceCode(this.clock.now());
       const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+      const handling = this.normalizeItemHandling(dto);
 
       const order = await this.orders.create({
         referenceCode,
@@ -458,6 +525,7 @@ export class BookingService {
         timeWindowPreference: dto.timeWindowPreference,
         itemDescription: dto.itemDescription,
         itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
+        ...handling,
         assignedHub,
         currentStatus: 'order_placed',
         failedAttemptCount: 0,
@@ -549,6 +617,7 @@ export class BookingService {
       dto.dropoffLat,
       dto.dropoffLng,
     );
+    this.validateDistinctAddresses(dto);
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
 
     const confirmed = await this.unitOfWork.run(async () => {
@@ -561,6 +630,7 @@ export class BookingService {
       );
       const referenceCode = await this.generateReferenceCode(this.clock.now());
       const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+      const handling = this.normalizeItemHandling(dto);
 
       const order = await this.orders.create({
         referenceCode,
@@ -579,6 +649,7 @@ export class BookingService {
         timeWindowPreference: dto.timeWindowPreference,
         itemDescription: dto.itemDescription ?? 'Admin-created delivery',
         itemPhotoPath: dto.itemPhotoPath ?? dto.itemPhotoUrl,
+        ...handling,
         assignedHub,
         currentStatus: 'order_placed',
         failedAttemptCount: 0,

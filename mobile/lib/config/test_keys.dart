@@ -183,6 +183,14 @@ class TestKeys {
   static const bookingRecipientContact = ValueKey('booking.recipient_contact');
   static const bookingDropoffAddress = ValueKey('booking.dropoff_address');
   static const bookingItemDescription = ValueKey('booking.item_description');
+  static const bookingItemLength = ValueKey('booking.item_length');
+  static const bookingItemWidth = ValueKey('booking.item_width');
+  static const bookingItemHeight = ValueKey('booking.item_height');
+  static const bookingItemWeight = ValueKey('booking.item_weight');
+  static const bookingFragileToggle = ValueKey('booking.fragile_toggle');
+  static const bookingPerishableToggle = ValueKey('booking.perishable_toggle');
+  static const bookingUprightToggle = ValueKey('booking.upright_toggle');
+  static const bookingHandlingNotes = ValueKey('booking.handling_notes');
   static const bookingTimeWindow = ValueKey('booking.time_window');
   static const bookingPickupDate = ValueKey('booking.pickup_date');
   static const bookingDeliveryDate = ValueKey('booking.delivery_date');
