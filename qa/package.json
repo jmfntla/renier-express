@@ -1,0 +1,17 @@
+{
+  "name": "renier-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Objective verification suite - automated tests mapped to research objectives 1-10",
+  "scripts": {
+    "qa": "tsx src/run.ts",
+    "qa:o2": "tsx src/run.ts --objective 2",
+    "routes": "node scripts/extract-routes.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}
