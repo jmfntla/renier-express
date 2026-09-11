@@ -11,6 +11,7 @@ one of four layers:
 |---|---|---|
 | Backend unit specs | `cd backend && npm test` | booking validation, status rules, service logic |
 | **API scenario suite** | **`cd qa && npm run qa`** | **access control, notification routing, GPS gates, verification, dashboard accuracy** |
+| Device push check | `npm run push:check` | whether a push actually reaches a handset (ADB) |
 | App flows (Maestro, real device) | `flows/` | the UI half of every objective |
 | Python | `backend/python/benchmark/` | clustering quality, route optimality, forecast and ETA accuracy |
 
@@ -52,6 +53,28 @@ shared environment without anyone having to think about it first.
 The distinction between `FAIL` and `SKIP` is the whole point. "There was no data
 to test against" and "the system did the wrong thing" must never share a
 verdict, or the report stops meaning anything.
+
+## The device layer
+
+`npm run push:check` drives a real Android handset over ADB: it backgrounds the
+app, fires a status change through the API, then polls the device's own
+notification shade.
+
+This cannot be folded into the API suite, and that is the whole point.
+`FcmService` returns `undefined` and logs `FCM disabled` when Firebase
+credentials are missing, so every push is a silent no-op while the API still
+answers 2xx. No server-side response distinguishes "sent" from "never
+attempted" - the only witness is the shade.
+
+```bash
+npm run push:check                        # app backgrounded
+node device/push-check.mjs --state killed # app force-stopped
+node device/push-check.mjs --state fore   # app in the foreground
+```
+
+It reports the in-app notification as a control. If that is missing too, the
+event never fired and the push result means nothing - the script says so and
+exits 2 rather than reporting a failure it cannot attribute.
 
 ## The access matrix
 
