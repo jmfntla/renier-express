@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { getCurrentTestRunId } from '../common/request-context';
+import { CAPACITY_CONSUMING_ORDER_STATUSES } from '../common/constants/status-transitions';
 import {
   philippineDateKey,
   philippineDayRangeUtc,
@@ -364,10 +365,18 @@ export class PostgresOrderRepository extends OrderRepository {
     return rowToOrder(rows[0]);
   }
 
+  /**
+   * Counts only the orders that actually hold a slot on the date, so a
+   * cancellation gives its slot back instead of shrinking the day forever
+   * (F41). The filter lives in `CAPACITY_CONSUMING_ORDER_STATUSES` so this
+   * implementation and the in-memory one cannot drift apart.
+   */
   async countForDeliveryDate(date: string): Promise<number> {
     const { rows } = await this.pg.query<{ count: number }>(
-      'SELECT count(*)::int AS count FROM orders WHERE preferred_delivery_date = $1',
-      [date],
+      `SELECT count(*)::int AS count FROM orders
+        WHERE preferred_delivery_date = $1
+          AND current_status::text = ANY($2::text[])`,
+      [date, CAPACITY_CONSUMING_ORDER_STATUSES],
     );
     return rows[0]?.count ?? 0;
   }

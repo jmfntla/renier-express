@@ -1,0 +1,21 @@
+{
+  "name": "renier-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Objective verification suite - automated tests mapped to research objectives 1-10",
+  "scripts": {
+    "qa": "tsx src/run.ts",
+    "qa:o2": "tsx src/run.ts --objective 2",
+    "routes": "node scripts/extract-routes.mjs",
+    "seed": "tsx src/seed-cli.ts",
+    "push:check": "node device/push-check.mjs",
+    "aggregate": "tsx src/aggregate.ts",
+    "qa:python": "cd python && ../../backend/python/.venv/bin/python -m pytest -q -s --junit-xml=../results/python.xml"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

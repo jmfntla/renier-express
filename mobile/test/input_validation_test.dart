@@ -31,11 +31,23 @@ void main() {
       expect(Validators.personName('   ', label: 'Name'), isNotNull);
     });
 
-    test('rejects digits, symbols, and punctuation-only input', () {
-      expect(Validators.personName('Juan123', label: 'Name'), isNotNull);
+    test('accepts the unit and branch numbers recipients really carry', () {
+      // Banning digits outright looked stricter and only cost real recipients
+      // their own names.
+      expect(Validators.personName('Store 5', label: 'Name'), isNull);
+      expect(Validators.personName('Rm 302 Maria', label: 'Name'), isNull);
+      expect(Validators.personName('Juan Dela Cruz Jr.', label: 'Name'), isNull);
+    });
+
+    test('rejects symbols, punctuation-only, and all-digit input', () {
       expect(Validators.personName('<script>', label: 'Name'), isNotNull);
       expect(Validators.personName('. - .', label: 'Name'), isNotNull);
       expect(Validators.personName('J', label: 'Name'), isNotNull);
+      // The mistake the two-letter rule exists for: a phone number in the
+      // name box. Digits are legal inside a name, so the pattern alone would
+      // wave this through.
+      expect(Validators.personName('09171234567', label: 'Name'), isNotNull);
+      expect(Validators.personName('12345', label: 'Name'), isNotNull);
     });
   });
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { consumesDeliveryCapacity } from '../common/constants/status-transitions';
 import {
   Address,
   AiTrainingData,
@@ -1302,9 +1303,17 @@ export class AppStore {
     this.configPersistence = delegate;
   }
 
+  /**
+   * Counts only the orders that still hold a slot on the date — the same rule
+   * the Postgres repository applies — so a cancellation gives its slot back
+   * instead of shrinking the day forever (F41).
+   */
   countOrdersForDeliveryDate(date: string): number {
-    return this.orders.filter((order) => order.preferredDeliveryDate === date)
-      .length;
+    return this.orders.filter(
+      (order) =>
+        order.preferredDeliveryDate === date &&
+        consumesDeliveryCapacity(order.currentStatus),
+    ).length;
   }
 
   /**
@@ -1431,6 +1440,11 @@ export class AppStore {
 
   getDeviceTokensForProfile(profileId: string): DeviceToken[] {
     return this.deviceTokens.filter((dt) => dt.profileId === profileId);
+  }
+
+  /** Memory mode has no is_active: a retired token is removed outright. */
+  countDeviceTokens(): number {
+    return this.deviceTokens.length;
   }
 
   /** Drops a token FCM reported as unreachable; memory mode has no is_active. */

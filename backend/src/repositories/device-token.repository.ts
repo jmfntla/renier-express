@@ -14,4 +14,11 @@ export abstract class DeviceTokenRepository {
    * Without this, unreachable tokens are retried on every push forever.
    */
   abstract deactivate(token: string): Promise<void>;
+
+  /**
+   * How many tokens push could currently be delivered to. Reported by
+   * `GET /admin/notifications/status` so "nobody received it" can be told
+   * apart from "nobody is registered".
+   */
+  abstract countActive(): Promise<number>;
 }
