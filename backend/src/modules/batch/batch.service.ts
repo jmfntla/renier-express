@@ -8,6 +8,7 @@ import { execFile } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import { hasRiderStarted } from '../../common/constants/status-transitions';
 import {
   isInCurrentTestRunScope,
   scopeToCurrentTestRun,
@@ -235,6 +236,31 @@ export class BatchService {
     );
   }
 
+  private async notifyBatchUnconfirmed(batch: Batch): Promise<void> {
+    if (!batch.assignedRiderId) {
+      return;
+    }
+
+    const riderProfile = await this.riderProfiles.getById(
+      batch.assignedRiderId,
+    );
+    if (!riderProfile) {
+      return;
+    }
+
+    // Persistent, like the deletion alert: the rider was told they had this
+    // work, and may already be planning their day around it. Work being taken
+    // away is exactly the kind of thing they must not miss because they
+    // happened not to be looking at the app.
+    this.notificationService.notify(
+      riderProfile.profileId,
+      'Batch on hold',
+      `Batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate} has been put back on hold. Do not start it — you will be notified if it is reassigned to you.`,
+      { batchId: batch.id, batchDate: batch.batchDate },
+      true,
+    );
+  }
+
   private async requireBatch(batchId: string): Promise<Batch> {
     const batch = await this.batches.getById(batchId);
     if (!batch) {
@@ -251,6 +277,30 @@ export class BatchService {
       );
     }
     return batch;
+  }
+
+  /**
+   * Whether a rider has begun the batch, and it can therefore no longer be
+   * pulled back from them.
+   *
+   * Two things independently mean "started", because the two halves of the
+   * model advance separately. A completed stop is the rider's own record that
+   * they were there — it is written by the stop-completion path and survives
+   * whatever the order status says. An order past `assigned` is the status
+   * side of the same story, and it moves for legs that have no stop on *this*
+   * batch (a same-day order whose pickup was worked here reaches
+   * `arrived_at_hub` while its delivery stop is still open). Checking only one
+   * of the two would leave a batch that is visibly underway looking untouched.
+   *
+   * Deliberately narrow: an admin who confirmed the wrong batch a minute ago
+   * should get it back, so nothing here treats the mere passage of time, the
+   * batch date, or a cancelled order as work in progress.
+   */
+  private static hasBatchStarted(stops: Stop[], orders: Order[]): boolean {
+    return (
+      stops.some((stop) => stop.isCompleted) ||
+      orders.some((order) => hasRiderStarted(order.currentStatus))
+    );
   }
 
   private async refreshBatchStopCount(batchId: string): Promise<Batch> {
@@ -1667,6 +1717,18 @@ export class BatchService {
       );
     }
 
+    // Unconfirming is not a field you can set. It has to check that no rider
+    // has started the batch, walk every order back to `batched`, and tell the
+    // rider the work is on hold — none of which this method does. Flipping the
+    // flag here would leave the orders stranded at `assigned` on a batch that
+    // claims to be a draft, which is a worse state than the one the admin was
+    // trying to get out of.
+    if (dto.isConfirmed === false) {
+      throw new BadRequestException(
+        'Use POST /admin/batches/:id/unconfirm to undo a confirmation.',
+      );
+    }
+
     const patch: {
       assignedRiderId?: string;
       isConfirmed?: boolean;
@@ -1709,6 +1771,69 @@ export class BatchService {
     if (!wasConfirmed && savedBatch.isConfirmed) {
       await this.notifyBatchConfirmed(savedBatch);
     }
+
+    return savedBatch;
+  }
+
+  /**
+   * Undo a confirmation, returning the batch to the editable draft state.
+   *
+   * Confirming used to be a one-way door: every edit path guards on
+   * `isConfirmed`, so an admin who confirmed the wrong batch, or confirmed it
+   * onto the wrong rider, had no way back. The only workaround was cancelling
+   * every order on the batch, which destroys real bookings to fix an
+   * administrative slip.
+   *
+   * This is the inverse of the `isConfirmed: true` half of `update`: the batch
+   * goes back to unconfirmed and its orders walk back from `assigned` to
+   * `batched`, which is where confirming found them. Stops are left exactly as
+   * they are — they still belong to the batch, and the route sequence computed
+   * for them is still valid — so a re-confirm is a single call and not a
+   * rebuild.
+   *
+   * The rider keeps the assignment. Unconfirming is how an admin reaches the
+   * edit paths, and reassigning is a separate, explicit `PATCH`; clearing the
+   * rider here would silently turn "let me fix the stop list" into "lose the
+   * rider I picked".
+   */
+  async unconfirm(batchId: string) {
+    const batch = await this.requireBatch(batchId);
+
+    if (!batch.isConfirmed) {
+      throw new BadRequestException(
+        'This batch is not confirmed, so there is nothing to undo.',
+      );
+    }
+
+    const batchStops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batch.id,
+    );
+    const orderIds = [...new Set(batchStops.map((stop) => stop.orderId))];
+    const orders = (
+      await Promise.all(orderIds.map((orderId) => this.orders.getById(orderId)))
+    ).filter((order): order is Order => order != null);
+
+    if (BatchService.hasBatchStarted(batchStops, orders)) {
+      throw new BadRequestException(
+        'This batch is already underway and can no longer be unconfirmed. Cancel the affected orders instead.',
+      );
+    }
+
+    const savedBatch = await this.batches.update(batch.id, {
+      isConfirmed: false,
+    });
+
+    // Only orders confirming actually moved. Anything else on the batch — a
+    // cancelled order, or one left at `batched` because it was already there —
+    // is not ours to rewind, and `assigned -> batched` is the one edge the
+    // transition table opens for this.
+    for (const order of orders) {
+      if (order.currentStatus === 'assigned') {
+        await this.transitionOrder(order.id, 'batched');
+      }
+    }
+
+    await this.notifyBatchUnconfirmed(savedBatch);
 
     return savedBatch;
   }

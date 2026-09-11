@@ -392,12 +392,12 @@ export async function teardown(
   for (const batchId of manifest.batchIds) {
     let response = await api.request('DELETE', `/admin/batches/${batchId}`, { token: adminToken });
 
-    // A confirmed batch refuses deletion. Try to unconfirm it first; if the
-    // API will not do that either, the batch is permanent and the run says so.
+    // A confirmed batch refuses deletion, so unconfirm it first. This only
+    // works while no rider has started the batch; one that is already underway
+    // stays put, and the run says so below rather than pretending otherwise.
     if (!response.ok) {
-      const unconfirmed = await api.request('PATCH', `/admin/batches/${batchId}`, {
+      const unconfirmed = await api.request('POST', `/admin/batches/${batchId}/unconfirm`, {
         token: adminToken,
-        body: { isConfirmed: false },
       });
       if (unconfirmed.ok) {
         response = await api.request('DELETE', `/admin/batches/${batchId}`, { token: adminToken });
@@ -410,9 +410,9 @@ export async function teardown(
   log(`deleted ${removedBatches}/${manifest.batchIds.length} batches`);
   if (lockedBatches > 0) {
     log(
-      `${lockedBatches} could not be removed: a confirmed batch cannot be deleted ` +
-        `or edited through the API. Cancelling the orders empties them, but the ` +
-        `empty batch rows stay on ${manifest.deliveryDate}.`,
+      `${lockedBatches} could not be removed: a batch a rider has already started ` +
+        `cannot be unconfirmed or deleted. Cancelling the orders empties them, but ` +
+        `the empty batch rows stay on ${manifest.deliveryDate}.`,
     );
   }
 

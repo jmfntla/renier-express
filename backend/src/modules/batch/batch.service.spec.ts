@@ -8,6 +8,9 @@ import { execFile } from 'child_process';
 import { runWithRequestContext } from '../../common/request-context';
 import { AppStore } from '../../store/app.store';
 import { OrderStatus } from '../../store/types';
+import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
+import { OrderRepository } from '../../repositories/order.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { SettingsService } from '../settings/settings.service';
 import { NotificationService } from '../notification/notification.service';
 import {
@@ -25,6 +28,8 @@ import { RouteService } from '../route/route.service';
 describe('BatchService', () => {
   let store: AppStore;
   let service: BatchService;
+  let orderRepository: OrderRepository;
+  let stopRepository: StopRepository;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -47,6 +52,8 @@ describe('BatchService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(BatchService);
+    orderRepository = moduleRef.get(OrderRepository);
+    stopRepository = moduleRef.get(StopRepository);
   });
 
   afterEach(() => {
@@ -1813,6 +1820,188 @@ describe('BatchService', () => {
       expect(listItem.statusLabel).toBe('Unassigned');
       expect(detail.status).toBe('draft');
       expect(detail.statusLabel).toBe('Unassigned');
+    });
+  });
+  describe('unconfirm', () => {
+    /**
+     * A confirmed batch with one rider, one order and one delivery stop —
+     * the state `update({ isConfirmed: true })` leaves behind.
+     */
+    const seedConfirmedBatch = async (reference: string) => {
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+      const riderUser = store
+        .listProfiles()
+        .find((profile) => profile.role === 'rider')!;
+      const riderProfile = store.getRiderByProfileId(riderUser.id)!;
+
+      const order = store.createOrder({
+        referenceCode: reference,
+        senderId: member.id,
+        recipientName: 'Cara',
+        recipientContact: '09170000021',
+        pickupAddress: 'A',
+        pickupLatitude: 14.5,
+        pickupLongitude: 121.0,
+        dropoffAddress: 'B',
+        dropoffLatitude: 14.6,
+        dropoffLongitude: 121.1,
+        preferredPickupDate: '2026-04-24',
+        preferredDeliveryDate: '2026-04-25',
+        itemDescription: 'Box',
+        assignedHub: 'makati',
+        currentStatus: 'batched',
+        failedAttemptCount: 0,
+      });
+
+      const batch = store.createBatch({
+        batchDate: '2026-04-25',
+        assignedHub: 'makati',
+        clusterLabel: 7,
+        isManuallyCreated: false,
+        isConfirmed: false,
+        isRouteOptimized: false,
+        stopCount: 1,
+      });
+
+      const stop = store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: order.preferredDeliveryDate,
+        address: order.dropoffAddress,
+        latitude: order.dropoffLatitude,
+        longitude: order.dropoffLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        batchId: batch.id,
+        assignedHub: order.assignedHub,
+        isCompleted: false,
+        isPriority: false,
+      });
+
+      // Go through the real confirm path so the test starts from the state an
+      // admin actually produces, not a hand-built approximation of it.
+      await service.update(batch.id, {
+        assignedRiderId: riderProfile.id,
+        isConfirmed: true,
+      });
+
+      return { batch, order, stop, riderUser, riderProfile };
+    };
+
+    it('releases an untouched confirmed batch back to editable', async () => {
+      const { batch, order } = await seedConfirmedBatch('RE-20260423-2001');
+      expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');
+
+      const result = await service.unconfirm(batch.id);
+
+      expect(result.isConfirmed).toBe(false);
+      expect(store.getOrder(order.id)?.currentStatus).toBe('batched');
+      // The point of unconfirming: the edit paths open up again.
+      await expect(service.delete(batch.id)).resolves.toMatchObject({
+        deletedBatchId: batch.id,
+      });
+    });
+
+    it('keeps the rider assigned and tells them the work is on hold', async () => {
+      const { batch, riderUser, riderProfile } =
+        await seedConfirmedBatch('RE-20260423-2002');
+
+      const result = await service.unconfirm(batch.id);
+
+      expect(result.assignedRiderId).toBe(riderProfile.id);
+      const alert = store
+        .listNotifications(riderUser.id)
+        .find((item) => item.title === 'Batch on hold');
+      expect(alert).toBeDefined();
+      expect(alert?.isPersistentAlert).toBe(true);
+      expect(alert?.data).toMatchObject({ batchId: batch.id });
+    });
+
+    it('leaves the batch alone once a stop has been completed', async () => {
+      const { batch, order, stop } =
+        await seedConfirmedBatch('RE-20260423-2003');
+      await stopRepository.update(stop.id, { isCompleted: true });
+
+      await expect(service.unconfirm(batch.id)).rejects.toThrow(
+        /already underway/i,
+      );
+      expect(store.getBatch(batch.id)?.isConfirmed).toBe(true);
+      expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');
+    });
+
+    it.each<OrderStatus>(['out_for_pickup', 'out_for_delivery'])(
+      'leaves the batch alone once an order has moved to %s',
+      async (status) => {
+        const { batch, order } = await seedConfirmedBatch(
+          `RE-20260423-21${status.length}`,
+        );
+        await orderRepository.update(order.id, { currentStatus: status });
+
+        await expect(service.unconfirm(batch.id)).rejects.toThrow(
+          /already underway/i,
+        );
+        expect(store.getBatch(batch.id)?.isConfirmed).toBe(true);
+      },
+    );
+
+    it('does not let a cancelled order block the rest of the batch', async () => {
+      const { batch, order } = await seedConfirmedBatch('RE-20260423-2004');
+      await orderRepository.update(order.id, { currentStatus: 'cancelled' });
+
+      const result = await service.unconfirm(batch.id);
+
+      expect(result.isConfirmed).toBe(false);
+      // Not ours to rewind — confirming never moved it to `assigned`.
+      expect(store.getOrder(order.id)?.currentStatus).toBe('cancelled');
+    });
+
+    it('only writes history the transition table allows', async () => {
+      const { batch, order } = await seedConfirmedBatch('RE-20260423-2005');
+
+      await service.unconfirm(batch.id);
+
+      const history = store.listOrderHistory(order.id);
+      expect(history.at(-1)).toMatchObject({
+        fromStatus: 'assigned',
+        toStatus: 'batched',
+      });
+      // `fromStatus` is absent only on the row that records the order being
+      // created, which is not a transition and has no edge to check.
+      for (const entry of history) {
+        if (entry.fromStatus === undefined) {
+          continue;
+        }
+        expect(STATUS_TRANSITIONS[entry.fromStatus]).toContain(entry.toStatus);
+      }
+    });
+
+    it('refuses a batch that was never confirmed', async () => {
+      const batch = store.createBatch({
+        batchDate: '2026-04-25',
+        assignedHub: 'makati',
+        clusterLabel: 8,
+        isManuallyCreated: false,
+        isConfirmed: false,
+        isRouteOptimized: false,
+        stopCount: 0,
+      });
+
+      await expect(service.unconfirm(batch.id)).rejects.toThrow(
+        /nothing to undo/i,
+      );
+    });
+
+    it('refuses to unconfirm through the update field', async () => {
+      const { batch, order } = await seedConfirmedBatch('RE-20260423-2006');
+
+      await expect(
+        service.update(batch.id, { isConfirmed: false }),
+      ).rejects.toThrow(/unconfirm/i);
+      // The flag must not flip without the orders walking back with it.
+      expect(store.getBatch(batch.id)?.isConfirmed).toBe(true);
+      expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');
     });
   });
 });
