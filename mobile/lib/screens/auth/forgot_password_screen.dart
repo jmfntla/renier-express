@@ -6,10 +6,9 @@ import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/verification_code_field.dart';
-
-final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
 /// Used only when the API answers without a message of its own. The wording of
 /// the acknowledgement belongs to the backend
@@ -225,20 +224,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               key: TestKeys.forgotPasswordEmail,
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
+              textCapitalization: TextCapitalization.none,
+              textInputAction: TextInputAction.done,
               autocorrect: false,
               enabled: !_isSubmitting,
-              validator: (value) {
-                final trimmed = value?.trim() ?? '';
-                if (trimmed.isEmpty) {
-                  return 'Email is required';
-                }
-                if (!_emailRegex.hasMatch(trimmed)) {
-                  return 'Enter a valid email address';
-                }
-                return null;
-              },
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              inputFormatters: InputFormatters.maxLength(
+                InputRules.emailMaxLength,
+              ),
+              onFieldSubmitted: (_) => _requestCode(),
+              validator: Validators.email,
               decoration: const InputDecoration(
-                hintText: 'you@email.com',
+                hintText: 'juan.delacruz@gmail.com',
                 helperText: 'Use the email you registered with',
                 helperMaxLines: 2,
               ),
@@ -308,8 +305,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             controller: _passwordController,
             obscureText: _obscurePassword,
             enabled: !_isSubmitting,
+            textInputAction: TextInputAction.next,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             decoration: InputDecoration(
               hintText: 'At least 8 characters',
+              helperText:
+                  'Needs an uppercase letter, a lowercase letter, a number '
+                  'and a special character',
+              helperMaxLines: 2,
               suffixIcon: IconButton(
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
@@ -321,7 +324,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 ),
               ),
             ),
-            validator: _validatePassword,
+            validator: (value) =>
+                Validators.password(value, label: 'New password'),
           ),
           const SizedBox(height: 14),
           Text(
@@ -333,11 +337,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             controller: _confirmController,
             obscureText: _obscurePassword,
             enabled: !_isSubmitting,
+            textInputAction: TextInputAction.done,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             decoration: const InputDecoration(hintText: 'Repeat it'),
             onFieldSubmitted: (_) => _submitNewPassword(),
-            validator: (value) => value == _passwordController.text
-                ? null
-                : 'Passwords do not match',
+            validator: (value) => Validators.confirmPassword(
+              value,
+              original: _passwordController.text,
+            ),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
@@ -357,28 +364,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         ],
       ),
     );
-  }
-
-  /// Mirrors the backend's `ResetPasswordDto`, so the rules are enforced before
-  /// a round trip rather than coming back as a validation error.
-  String? _validatePassword(String? value) {
-    final password = value ?? '';
-    if (password.length < 8) {
-      return 'At least 8 characters';
-    }
-    if (!RegExp(r'[A-Z]').hasMatch(password)) {
-      return 'Add an uppercase letter';
-    }
-    if (!RegExp(r'[a-z]').hasMatch(password)) {
-      return 'Add a lowercase letter';
-    }
-    if (!RegExp(r'\d').hasMatch(password)) {
-      return 'Add a number';
-    }
-    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(password)) {
-      return 'Add a special character';
-    }
-    return null;
   }
 }
 

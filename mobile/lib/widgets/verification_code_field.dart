@@ -48,6 +48,10 @@ class VerificationCodeField extends StatelessWidget {
       textInputAction: TextInputAction.done,
       autocorrect: false,
       maxLength: codeLength,
+      // Re-runs on every keystroke, so "The code is 6 digits" goes as soon as
+      // the sixth digit lands instead of staying red until the next submit
+      // (the F38/F30 bug class).
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
         letterSpacing: 8,
         fontWeight: FontWeight.w700,

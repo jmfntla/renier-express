@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 
 class SavedAddressesScreen extends ConsumerStatefulWidget {
@@ -78,7 +79,9 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
     final token = _token;
     if (token == null) return;
     try {
-      await ref.read(backendRepositoryProvider).deleteSavedAddress(token, address.id);
+      await ref
+          .read(backendRepositoryProvider)
+          .deleteSavedAddress(token, address.id);
       await _load(forceRefresh: true);
     } catch (_) {
       if (!mounted) return;
@@ -99,17 +102,15 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
     if (token == null) return;
 
     try {
-      await ref.read(backendRepositoryProvider).createSavedAddress(
-        token,
-        address: result,
-        isSender: isSender,
-      );
+      await ref
+          .read(backendRepositoryProvider)
+          .createSavedAddress(token, address: result, isSender: isSender);
       await _load(forceRefresh: true);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to save address.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Failed to save address.')));
     }
   }
 
@@ -119,7 +120,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
   }) async {
     final result = await showDialog<SavedAddress>(
       context: context,
-      builder: (ctx) => _AddressFormDialog(isSender: isSender, existing: address),
+      builder: (ctx) =>
+          _AddressFormDialog(isSender: isSender, existing: address),
     );
     if (result == null) return;
 
@@ -127,12 +129,14 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
     if (token == null) return;
 
     try {
-      await ref.read(backendRepositoryProvider).updateSavedAddress(
-        token,
-        id: address.id,
-        address: result,
-        isSender: isSender,
-      );
+      await ref
+          .read(backendRepositoryProvider)
+          .updateSavedAddress(
+            token,
+            id: address.id,
+            address: result,
+            isSender: isSender,
+          );
       await _load(forceRefresh: true);
     } catch (_) {
       if (!mounted) return;
@@ -171,53 +175,53 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _error!,
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: AppColors.textSecondary),
-                              ),
-                              const SizedBox(height: 16),
-                              OutlinedButton(
-                                onPressed: () => _load(forceRefresh: true),
-                                child: const Text('Retry'),
-                              ),
-                            ],
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AppColors.textSecondary),
                           ),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: () => _load(forceRefresh: true),
-                        child: TabBarView(
-                          controller: _tabController,
-                          children: [
-                            _AddressTab(
-                              addresses: _senderAddresses,
-                              isSender: true,
-                              emptyMessage:
-                                  'No pickup locations saved yet.\nTap + to add one.',
-                              onDelete: (a) => _delete(a),
-                              onEdit: (a) => _showEditDialog(a, isSender: true),
-                              onAdd: () => _showAddDialog(isSender: true),
-                            ),
-                            _AddressTab(
-                              addresses: _recipientAddresses,
-                              isSender: false,
-                              emptyMessage:
-                                  'No recipients saved yet.\nTap + to add one.',
-                              onDelete: (a) => _delete(a),
-                              onEdit: (a) => _showEditDialog(a, isSender: false),
-                              onAdd: () => _showAddDialog(isSender: false),
-                            ),
-                          ],
-                        ),
+                          const SizedBox(height: 16),
+                          OutlinedButton(
+                            onPressed: () => _load(forceRefresh: true),
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: () => _load(forceRefresh: true),
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _AddressTab(
+                          addresses: _senderAddresses,
+                          isSender: true,
+                          emptyMessage:
+                              'No pickup locations saved yet.\nTap + to add one.',
+                          onDelete: (a) => _delete(a),
+                          onEdit: (a) => _showEditDialog(a, isSender: true),
+                          onAdd: () => _showAddDialog(isSender: true),
+                        ),
+                        _AddressTab(
+                          addresses: _recipientAddresses,
+                          isSender: false,
+                          emptyMessage:
+                              'No recipients saved yet.\nTap + to add one.',
+                          onDelete: (a) => _delete(a),
+                          onEdit: (a) => _showEditDialog(a, isSender: false),
+                          onAdd: () => _showAddDialog(isSender: false),
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),
@@ -254,7 +258,9 @@ class _AddressTab extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 32),
                   child: EmptyStateCard(
                     icon: Icons.location_on_outlined,
-                    title: isSender ? 'No pickup locations' : 'No saved recipients',
+                    title: isSender
+                        ? 'No pickup locations'
+                        : 'No saved recipients',
                     message: emptyMessage,
                   ),
                 ),
@@ -339,9 +345,9 @@ class _AddressCard extends StatelessWidget {
               children: [
                 Text(
                   address.label,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -388,8 +394,7 @@ class _AddressCard extends StatelessWidget {
                     ],
                   ),
                 ],
-                if (address.remarks != null &&
-                    address.remarks!.isNotEmpty) ...[
+                if (address.remarks != null && address.remarks!.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
                     address.remarks!,
@@ -446,6 +451,11 @@ class _AddressFormDialog extends StatefulWidget {
 }
 
 class _AddressFormDialogState extends State<_AddressFormDialog> {
+  /// A nickname, not a sentence. Capped by a formatter rather than an error,
+  /// since there is nothing useful to say to someone typing a 60th character
+  /// into "Home".
+  static const _labelMaxLength = 40;
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _labelCtrl;
   late final TextEditingController _nameCtrl;
@@ -480,8 +490,8 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
     final title = isEditing
         ? 'Edit Address'
         : widget.isSender
-            ? 'Add Pickup Location'
-            : 'Add Recipient';
+        ? 'Add Pickup Location'
+        : 'Add Recipient';
 
     return AlertDialog(
       title: Text(title),
@@ -494,50 +504,85 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
               TextFormField(
                 controller: _labelCtrl,
                 textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: InputFormatters.maxLength(_labelMaxLength),
                 decoration: const InputDecoration(
                   labelText: 'Label',
-                  hintText: 'e.g. Home, Office',
+                  hintText: 'Home',
+                  helperText: 'What you will recognise this entry by',
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+                validator: (v) => Validators.required(v, label: 'Label'),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _addressCtrl,
-                decoration: const InputDecoration(labelText: 'Address'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                maxLines: 2,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: InputFormatters.maxLength(
+                  InputRules.addressMaxLength,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Address',
+                  hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
+                  helperText: 'House or unit number, street, barangay, city',
+                  helperMaxLines: 2,
+                ),
+                validator: (v) => Validators.address(v, label: 'Address'),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _nameCtrl,
                 textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: InputFormatters.personName(),
                 decoration: InputDecoration(
                   labelText: widget.isSender ? 'Your name' : 'Recipient name',
+                  hintText: widget.isSender ? 'Juan Dela Cruz' : 'Maria Santos',
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+                validator: (v) => Validators.personName(
+                  v,
+                  label: widget.isSender ? 'Your name' : 'Recipient name',
+                ),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _contactCtrl,
                 keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: InputFormatters.phone(),
                 decoration: InputDecoration(
-                  labelText: widget.isSender ? 'Your contact' : 'Recipient contact',
+                  labelText: widget.isSender
+                      ? 'Your contact'
+                      : 'Recipient contact',
+                  hintText: widget.isSender ? '09171234567' : '09281234567',
                 ),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Required';
-                  if (v.trim().length < 7) return 'Enter a valid number';
-                  return null;
-                },
+                // "At least 7 characters" let "1234567" through, and the whole
+                // point of saving a contact is that a rider can ring it.
+                validator: (v) => Validators.philippineMobile(
+                  v,
+                  label: widget.isSender ? 'Your contact' : 'Recipient contact',
+                ),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _remarksCtrl,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.done,
+                maxLines: 2,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: InputFormatters.maxLength(
+                  InputRules.notesMaxLength,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Notes (optional)',
-                  hintText: 'Gate code, landmarks, etc.',
+                  hintText: 'Green gate beside the sari-sari store, ring twice',
                 ),
+                validator: (v) => Validators.notes(v, label: 'Notes'),
               ),
             ],
           ),
@@ -553,7 +598,8 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
           onPressed: () {
             if (!_formKey.currentState!.validate()) return;
             final address = SavedAddress(
-              id: widget.existing?.id ??
+              id:
+                  widget.existing?.id ??
                   DateTime.now().millisecondsSinceEpoch.toString(),
               label: _labelCtrl.text.trim(),
               personName: _nameCtrl.text.trim(),

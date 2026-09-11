@@ -710,6 +710,74 @@ class InfoPill extends StatelessWidget {
   }
 }
 
+/// Feedback snackbars in the status vocabulary rather than the default dark
+/// slab, which said the same thing whether a booking was created or a save had
+/// failed. Colour plus an icon, so the outcome is readable without either one
+/// on its own.
+///
+/// Both take the messenger rather than reading it here when the caller already
+/// captured one before an await -- most of the call sites do, because the
+/// context can be gone by the time the request comes back.
+void showErrorSnackBar(BuildContext context, String message) {
+  showErrorSnackBarOn(ScaffoldMessenger.of(context), message);
+}
+
+void showSuccessSnackBar(BuildContext context, String message) {
+  showSuccessSnackBarOn(ScaffoldMessenger.of(context), message);
+}
+
+void showErrorSnackBarOn(ScaffoldMessengerState messenger, String message) {
+  messenger.showSnackBar(
+    _statusSnackBar(
+      message,
+      Icons.report_outlined,
+      AppStatusColors.error,
+      AppStatusColors.errorTint,
+    ),
+  );
+}
+
+void showSuccessSnackBarOn(ScaffoldMessengerState messenger, String message) {
+  messenger.showSnackBar(
+    _statusSnackBar(
+      message,
+      Icons.check_circle_outline_rounded,
+      AppStatusColors.success,
+      AppStatusColors.successTint,
+    ),
+  );
+}
+
+SnackBar _statusSnackBar(
+  String message,
+  IconData icon,
+  Color foreground,
+  Color background,
+) {
+  return SnackBar(
+    backgroundColor: background,
+    behavior: SnackBarBehavior.floating,
+    // The tint is pale, so the default elevation shadow is what separates it
+    // from the surface underneath.
+    content: Row(
+      children: [
+        Icon(icon, size: 20, color: foreground),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            message,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: foreground,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class StatTile extends StatelessWidget {
   const StatTile({
     required this.label,

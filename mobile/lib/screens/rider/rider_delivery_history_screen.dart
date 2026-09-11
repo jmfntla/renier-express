@@ -7,6 +7,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 
 class RiderDeliveryHistoryScreen extends ConsumerStatefulWidget {
@@ -196,7 +197,9 @@ class _RiderDeliveryHistoryScreenState
       final labelDate = delivery.batchDate.isEmpty
           ? 'No date'
           : formatPhilippineRaw(delivery.batchDate, 'MMM d, yyyy');
-      options.add(_FilterOption(value: value, label: '$labelCode - $labelDate'));
+      options.add(
+        _FilterOption(value: value, label: '$labelCode - $labelDate'),
+      );
     }
     return options;
   }
@@ -256,159 +259,172 @@ class _RiderDeliveryHistoryScreenState
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                child: snapshot.connectionState == ConnectionState.waiting
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 48),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    : snapshot.hasError
-                    ? EmptyStateCard(
-                        icon: Icons.error_outline_rounded,
-                        title: 'Unable to load history',
-                        message: describeError(ref, snapshot.error),
-                      )
-                    : history == null
-                    ? const EmptyStateCard(
-                        icon: Icons.history_rounded,
-                        title: 'No deliveries yet',
-                        message: 'Completed deliveries will appear here.',
-                      )
-                    : Builder(
-                        builder: (_) {
-                          final filtered = _applyFilters(history.deliveries);
-                          final tally = RiderHistoryTally.fromDeliveries(
-                            filtered,
-                          );
-                          final grouped = _groupByBatch(filtered);
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _HistoryStats(tally: tally),
-                              const SizedBox(height: 16),
-                              // One Wrap rather than hand-packed Rows: the
-                              // labels change with the selection, so a fixed
-                              // two-then-one split left a chip stranded on its
-                              // own line.
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  _FilterChip(
-                                    icon: Icons.inventory_2_outlined,
-                                    label: _batchFilterLabel(
-                                      history.deliveries,
-                                    ),
-                                    active: _batchFilter != 'all',
-                                    onPressed: () =>
-                                        _selectBatchFilter(history.deliveries),
-                                  ),
-                                  _FilterChip(
-                                    icon: Icons.flag_outlined,
-                                    label: _statusFilterLabel(),
-                                    active: _statusFilter != 'all',
-                                    onPressed: _selectStatusFilter,
-                                  ),
-                                  _FilterChip(
-                                    icon: Icons.swap_vert_rounded,
-                                    label: _assignmentFilterLabel(),
-                                    active: _assignmentFilter != 'all',
-                                    onPressed: _selectAssignmentFilter,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              Row(
-                                children: [
-                                  Text(
-                                    'Assigned Orders',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleLarge,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surfaceAlt,
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: AppColors.border,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '${filtered.length}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.textSecondary,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      child: snapshot.connectionState == ConnectionState.waiting
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 48),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          : snapshot.hasError
+                          ? EmptyStateCard(
+                              icon: Icons.error_outline_rounded,
+                              title: 'Unable to load history',
+                              message: describeError(ref, snapshot.error),
+                            )
+                          : history == null
+                          ? const EmptyStateCard(
+                              icon: Icons.history_rounded,
+                              title: 'No deliveries yet',
+                              message: 'Completed deliveries will appear here.',
+                            )
+                          : Builder(
+                              builder: (_) {
+                                final filtered = _applyFilters(
+                                  history.deliveries,
+                                );
+                                final tally = RiderHistoryTally.fromDeliveries(
+                                  filtered,
+                                );
+                                final grouped = _groupByBatch(filtered);
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _HistoryStats(tally: tally),
+                                    const SizedBox(height: 16),
+                                    // One Wrap rather than hand-packed Rows: the
+                                    // labels change with the selection, so a fixed
+                                    // two-then-one split left a chip stranded on its
+                                    // own line.
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        _FilterChip(
+                                          icon: Icons.inventory_2_outlined,
+                                          label: _batchFilterLabel(
+                                            history.deliveries,
                                           ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              if (filtered.isEmpty)
-                                const EmptyStateCard(
-                                  icon: Icons.local_shipping_outlined,
-                                  title: 'No matching assigned orders',
-                                  message: 'Try changing the filters above.',
-                                )
-                              else
-                                ...grouped.entries.map((entry) {
-                                  final items = entry.value;
-                                  final first = items.first;
-                                  final headerCode =
-                                      first.batchCode ?? first.batchId ?? 'Batch';
-                                  final headerDate = first.batchDate.isEmpty
-                                      ? 'No batch date'
-                                      : formatPhilippineRaw(
-                                          first.batchDate,
-                                          'MMMM d, yyyy',
-                                        );
-                                  return Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: 4,
-                                          bottom: 10,
+                                          active: _batchFilter != 'all',
+                                          onPressed: () => _selectBatchFilter(
+                                            history.deliveries,
+                                          ),
                                         ),
-                                        child: Text(
-                                          '$headerCode - $headerDate',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                color: AppColors.textSecondary,
+                                        _FilterChip(
+                                          icon: Icons.flag_outlined,
+                                          label: _statusFilterLabel(),
+                                          active: _statusFilter != 'all',
+                                          onPressed: _selectStatusFilter,
+                                        ),
+                                        _FilterChip(
+                                          icon: Icons.swap_vert_rounded,
+                                          label: _assignmentFilterLabel(),
+                                          active: _assignmentFilter != 'all',
+                                          onPressed: _selectAssignmentFilter,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 20),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          'Assigned Orders',
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleLarge,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.surfaceAlt,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            border: Border.all(
+                                              color: AppColors.border,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${filtered.length}',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    if (filtered.isEmpty)
+                                      const EmptyStateCard(
+                                        icon: Icons.local_shipping_outlined,
+                                        title: 'No matching assigned orders',
+                                        message:
+                                            'Try changing the filters above.',
+                                      )
+                                    else
+                                      ...grouped.entries.map((entry) {
+                                        final items = entry.value;
+                                        final first = items.first;
+                                        final headerCode =
+                                            first.batchCode ??
+                                            first.batchId ??
+                                            'Batch';
+                                        final headerDate =
+                                            first.batchDate.isEmpty
+                                            ? 'No batch date'
+                                            : formatPhilippineRaw(
+                                                first.batchDate,
+                                                'MMMM d, yyyy',
+                                              );
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 4,
+                                                bottom: 10,
                                               ),
-                                        ),
-                                      ),
-                                      ...items.map(
-                                        (delivery) => Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 12,
-                                          ),
-                                          child: _RiderDeliveryCard(
-                                            delivery: delivery,
-                                            onTap: () =>
-                                                _openDetail(delivery.orderId),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }),
-                            ],
-                          );
-                        },
-                      ),
-              ),
+                                              child: Text(
+                                                '$headerCode - $headerDate',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(
+                                                      color: AppColors
+                                                          .textSecondary,
+                                                    ),
+                                              ),
+                                            ),
+                                            ...items.map(
+                                              (delivery) => Padding(
+                                                padding: const EdgeInsets.only(
+                                                  bottom: 12,
+                                                ),
+                                                child: _RiderDeliveryCard(
+                                                  delivery: delivery,
+                                                  onTap: () => _openDetail(
+                                                    delivery.orderId,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      }),
+                                  ],
+                                );
+                              },
+                            ),
+                    ),
                   ],
                 ),
               ),
@@ -454,9 +470,9 @@ class _HistoryStats extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 tally.total == 1 ? 'assigned order' : 'assigned orders',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),
@@ -592,7 +608,11 @@ class _RiderDeliveryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = _statusPalette(delivery.bucket);
+    // Keyed on the row's own status, not on its stop kind: the pill and the
+    // meta line used to be decided by two helpers that both fell through to
+    // the stop kind, so "Out For Delivery" was amber on a pickup row and red
+    // on the delivery row under it (F46).
+    final palette = statusStyleFor(delivery.status);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -683,6 +703,7 @@ class _RiderDeliveryCard extends StatelessWidget {
                           label: formatStatusLabel(delivery.status),
                           backgroundColor: palette.background,
                           foregroundColor: palette.foreground,
+                          icon: palette.icon,
                         ),
                         const SizedBox(height: 8),
                         InfoPill(
@@ -724,39 +745,6 @@ class _RiderDeliveryCard extends StatelessWidget {
     }
     return formatStatusLabel(status);
   }
-
-}
-
-/// The one status-to-colour mapping on this screen.
-///
-/// The pill's foreground and its background used to be decided by two
-/// separate helpers that both fell through to the *stop kind*, so one status
-/// took two colours in one list: "Out For Delivery" was amber on a pickup row
-/// and red on the delivery row under it (F46). Colour now answers "how did
-/// this order end up?" only, keyed on the same buckets the header counts.
-///
-/// Vocabulary matches the order pills elsewhere in the app
-/// (`admin_orders_screen`, `delivery_execution_screen`, `booking_detail_
-/// screen`): teal done, red failed, grey cancelled, amber still moving.
-({Color background, Color foreground}) _statusPalette(RiderStatusBucket bucket) {
-  return switch (bucket) {
-    RiderStatusBucket.completed => (
-      background: AppColors.tealTint,
-      foreground: AppColors.teal,
-    ),
-    RiderStatusBucket.failed => (
-      background: AppColors.primaryTint,
-      foreground: AppColors.primary,
-    ),
-    RiderStatusBucket.cancelled => (
-      background: AppColors.surfaceAlt,
-      foreground: AppColors.textSecondary,
-    ),
-    RiderStatusBucket.inProgress => (
-      background: AppColors.amberTint,
-      foreground: AppColors.amber,
-    ),
-  };
 }
 
 class _FilterOption {

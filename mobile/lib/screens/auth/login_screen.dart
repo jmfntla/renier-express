@@ -7,6 +7,7 @@ import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -17,6 +18,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+
   // Never pre-filled. A credential typed into a shipped build's login screen
   // by the app itself is a credential handed to whoever holds the phone.
   final _emailController = TextEditingController();
@@ -33,6 +36,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    // A malformed email is caught here rather than spent on a round trip that
+    // can only come back as "invalid credentials", which reads as a wrong
+    // password when the real problem is a typo in the address.
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
     setState(() {
       _isSubmitting = true;
       _error = null;
@@ -41,7 +51,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref
           .read(sessionProvider.notifier)
-          .login(_emailController.text, _passwordController.text);
+          .login(_emailController.text.trim(), _passwordController.text);
     } catch (error) {
       if (mounted) {
         setState(() => _error = describeError(ref, error));
@@ -87,170 +97,192 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               minHeight: (constraints.maxHeight - contentPadding.vertical)
                   .clamp(0.0, double.infinity),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const AuthHeader(subtitle: 'Login to Your Account'),
-                    const SizedBox(height: 40),
-                    Text(
-                      'Email',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    TestKeys.semantics(
-                      TestKeys.loginEmail,
-                      TextField(
-                        key: TestKeys.loginEmail,
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          hintText: 'member@email.com',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Password',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    TestKeys.semantics(
-                      TestKeys.loginPassword,
-                      TextField(
-                        key: TestKeys.loginPassword,
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        decoration: InputDecoration(
-                          hintText: 'Enter password',
-                          suffixIcon: IconButton(
-                            onPressed: () {
-                              setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              );
-                            },
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TestKeys.semantics(
-                        TestKeys.loginForgotPassword,
-                        TextButton(
-                          key: TestKeys.loginForgotPassword,
-                          onPressed: _isSubmitting ? null : _openForgotPassword,
-                          child: const Text('Forgot Password?'),
-                        ),
-                      ),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryTint,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.primary),
-                        ),
-                        child: Text(
-                          _error!,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.primaryPressed),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    TestKeys.semantics(
-                      TestKeys.loginSubmit,
-                      ElevatedButton(
-                        key: TestKeys.loginSubmit,
-                        onPressed: _isSubmitting ? null : _submit,
-                        child: Text(_isSubmitting ? 'Logging in...' : 'Login'),
-                      ),
-                    ),
-                    // Debug builds only. `kDebugMode` is a compile-time constant, so
-                    // the release AOT build drops this branch entirely — the seed
-                    // passwords below are not merely unreachable in a shipped APK,
-                    // they are not in the binary at all. Do not swap this for a
-                    // runtime flag (dotenv, RuntimeEnv), which would keep the string
-                    // literals in `libapp.so` for anyone who unzips the build.
-                    if (kDebugMode) ...[
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          _DemoChip(
-                            label: 'Admin Demo',
-                            onTap: () => _prefill(
-                              'admin@renierexpress.local',
-                              'admin123',
-                            ),
-                          ),
-                          _DemoChip(
-                            label: 'Member Demo',
-                            onTap: () => _prefill(
-                              'member@renierexpress.local',
-                              'member123',
-                            ),
-                          ),
-                          _DemoChip(
-                            label: 'Rider Demo',
-                            onTap: () => _prefill(
-                              'rider@renierexpress.local',
-                              'rider123',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 32),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const AuthHeader(subtitle: 'Login to Your Account'),
+                      const SizedBox(height: 40),
                       Text(
-                        'Don\'t have an account? ',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                        'Email',
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
+                      const SizedBox(height: 8),
                       TestKeys.semantics(
-                        TestKeys.loginRegisterLink,
-                        GestureDetector(
-                          key: TestKeys.loginRegisterLink,
-                          onTap: () => context.go('/register'),
-                          child: Text(
-                            'Register',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                        TestKeys.loginEmail,
+                        TextFormField(
+                          key: TestKeys.loginEmail,
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textCapitalization: TextCapitalization.none,
+                          textInputAction: TextInputAction.next,
+                          autocorrect: false,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          inputFormatters: InputFormatters.maxLength(
+                            InputRules.emailMaxLength,
+                          ),
+                          validator: Validators.email,
+                          decoration: const InputDecoration(
+                            hintText: 'juan.delacruz@gmail.com',
                           ),
                         ),
                       ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Password',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      TestKeys.semantics(
+                        TestKeys.loginPassword,
+                        TextFormField(
+                          key: TestKeys.loginPassword,
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          // Presence only. The strength rules belong on the forms
+                          // that *set* a password; applying them here would lock
+                          // out an account created before they tightened.
+                          validator: Validators.passwordPresent,
+                          onFieldSubmitted: (_) =>
+                              _isSubmitting ? null : _submit(),
+                          decoration: InputDecoration(
+                            hintText: 'Enter password',
+                            suffixIcon: IconButton(
+                              onPressed: () {
+                                setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                );
+                              },
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TestKeys.semantics(
+                          TestKeys.loginForgotPassword,
+                          TextButton(
+                            key: TestKeys.loginForgotPassword,
+                            onPressed: _isSubmitting
+                                ? null
+                                : _openForgotPassword,
+                            child: const Text('Forgot Password?'),
+                          ),
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryTint,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.primary),
+                          ),
+                          child: Text(
+                            _error!,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.primaryPressed),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      TestKeys.semantics(
+                        TestKeys.loginSubmit,
+                        ElevatedButton(
+                          key: TestKeys.loginSubmit,
+                          onPressed: _isSubmitting ? null : _submit,
+                          child: Text(
+                            _isSubmitting ? 'Logging in...' : 'Login',
+                          ),
+                        ),
+                      ),
+                      // Debug builds only. `kDebugMode` is a compile-time constant, so
+                      // the release AOT build drops this branch entirely — the seed
+                      // passwords below are not merely unreachable in a shipped APK,
+                      // they are not in the binary at all. Do not swap this for a
+                      // runtime flag (dotenv, RuntimeEnv), which would keep the string
+                      // literals in `libapp.so` for anyone who unzips the build.
+                      if (kDebugMode) ...[
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            _DemoChip(
+                              label: 'Admin Demo',
+                              onTap: () => _prefill(
+                                'admin@renierexpress.local',
+                                'admin123',
+                              ),
+                            ),
+                            _DemoChip(
+                              label: 'Member Demo',
+                              onTap: () => _prefill(
+                                'member@renierexpress.local',
+                                'member123',
+                              ),
+                            ),
+                            _DemoChip(
+                              label: 'Rider Demo',
+                              onTap: () => _prefill(
+                                'rider@renierexpress.local',
+                                'rider123',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: 32),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Don\'t have an account? ',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.textSecondary),
+                        ),
+                        TestKeys.semantics(
+                          TestKeys.loginRegisterLink,
+                          GestureDetector(
+                            key: TestKeys.loginRegisterLink,
+                            onTap: () => context.go('/register'),
+                            child: Text(
+                              'Register',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -11,6 +11,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/map_fullscreen_page.dart';
 
@@ -148,12 +149,9 @@ class _DeliveryExecutionScreenState
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Updated ${detail.referenceCode} to ${formatStatusLabel(action)}.',
-          ),
-        ),
+      showSuccessSnackBar(
+        context,
+        'Updated ${detail.referenceCode} to ${formatStatusLabel(action)}.',
       );
       _remarksController.clear();
 
@@ -167,11 +165,7 @@ class _DeliveryExecutionScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      showErrorSnackBar(context, describeError(ref, error));
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -313,15 +307,16 @@ class _DeliveryExecutionScreenState
             children: [
               Text(
                 'Order status',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textTertiary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
               const SizedBox(height: 4),
               InfoPill(
                 label: formatStatusLabel(detail.status),
-                backgroundColor: _statusBackground(detail.status),
-                foregroundColor: _statusForeground(detail.status),
+                backgroundColor: statusStyleFor(detail.status).background,
+                foregroundColor: statusStyleFor(detail.status).foreground,
+                icon: statusStyleFor(detail.status).icon,
               ),
             ],
           ),
@@ -406,6 +401,44 @@ class _DeliveryExecutionScreenState
                 detail.itemDescription,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+              // The handling flags sit directly under the description and
+              // above everything else on this card: they change how the rider
+              // picks the parcel up, so they have to be read before the
+              // parcel is in the bag, not after.
+              if (detail.handling.hasAnyFlag) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final flag in detail.handling.flagLabels)
+                      _HandlingBadge(label: flag),
+                  ],
+                ),
+              ],
+              if (detail.handling.hasDimensions ||
+                  detail.handling.weightKg != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  [
+                    ?detail.handling.dimensionsLabel,
+                    ?detail.handling.weightLabel,
+                  ].join('  -  '),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+              if (detail.handling.notes != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  detail.handling.notes!,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 'Delivery preference: ${_deliveryPreference(detail)}',
@@ -617,9 +650,7 @@ class _DeliveryExecutionScreenState
 
   String _screenTitle() {
     final sequence = widget.routeStop?.sequence;
-    return sequence == null
-        ? _stopKind.title
-        : '${_stopKind.title} $sequence';
+    return sequence == null ? _stopKind.title : '${_stopKind.title} $sequence';
   }
 
   String _deliveryPreference(BookingDetail detail) {
@@ -702,11 +733,7 @@ class _IdleStopNotice extends StatelessWidget {
           Icons.inventory_2_outlined,
         );
       case RiderStopIdleReason.notYetReached:
-        return (
-          AppColors.amber,
-          AppColors.amberTint,
-          Icons.schedule_rounded,
-        );
+        return (AppColors.amber, AppColors.amberTint, Icons.schedule_rounded);
     }
   }
 
@@ -1213,24 +1240,50 @@ String _resolveHistoryLabel(
   return formatStatusLabel(entry.toStatus);
 }
 
-Color _statusForeground(String status) {
-  switch (status) {
-    case 'delivered':
-      return AppColors.teal;
-    case 'failed_attempt':
-      return AppColors.primary;
-    default:
-      return AppColors.amber;
-  }
-}
+/// One declared handling flag on the rider's item card.
+///
+/// Carries an icon as well as a colour: a rider reads this outdoors, in
+/// sunlight, at a glance, and colour alone is not a message.
+class _HandlingBadge extends StatelessWidget {
+  const _HandlingBadge({required this.label});
 
-Color _statusBackground(String status) {
-  switch (status) {
-    case 'delivered':
-      return AppColors.tealTint;
-    case 'failed_attempt':
-      return AppColors.primaryTint;
-    default:
-      return AppColors.amberTint;
+  final String label;
+
+  static const _icons = {
+    'Fragile': Icons.warning_amber_rounded,
+    'Perishable': Icons.icecream_outlined,
+    'Keep upright': Icons.arrow_upward_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppStatusColors.warningTint,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: AppStatusColors.warning.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _icons[label] ?? Icons.info_outline_rounded,
+            size: 15,
+            color: AppStatusColors.warning,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: AppStatusColors.warning,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

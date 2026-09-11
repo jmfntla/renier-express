@@ -75,8 +75,14 @@ void main() {
       expect(find.text('Enter the item amount to collect'), findsOneWidget);
 
       // The bug: this used to leave the error rendered until the next submit.
+      //
+      // Settle rather than pump a single frame: these fields carry helper text
+      // now, and InputDecorator cross-fades between the helper and the error
+      // instead of swapping them, so the outgoing error survives a frame. The
+      // assertion is about the error going away without another submit, not
+      // about which frame it goes away on.
       await tester.enterText(codField, '2500');
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('Enter the item amount to collect'), findsNothing);
       expect(find.text('Recipient total due: PHP 2600.00'), findsOneWidget);
@@ -103,14 +109,15 @@ void main() {
       expect(find.text('Enter the item amount to collect'), findsOneWidget);
 
       await tester.enterText(codField, '2500');
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('Enter the item amount to collect'), findsNothing);
 
       // Revalidation, not blind clearing: an invalid amount brings it back
-      // without needing another submit.
+      // without needing another submit. Zero now fails as "more than zero"
+      // rather than as "missing", so either wording proves the re-run.
       await tester.enterText(codField, '0');
-      await tester.pump();
-      expect(find.text('Enter the item amount to collect'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Amount must be more than zero'), findsOneWidget);
     });
 
     testWidgets('item description error clears without a second submit', (
@@ -127,7 +134,7 @@ void main() {
         find.byKey(TestKeys.bookingItemDescription),
         'Hot Wheels 1:64 cars (x5)',
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('Item description is required'), findsNothing);
     });

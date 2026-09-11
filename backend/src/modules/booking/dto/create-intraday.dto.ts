@@ -1,48 +1,95 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
+  Max,
+  MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
+import {
+  ADDRESS_MAX_LENGTH,
+  ADDRESS_MIN_LENGTH,
+  COD_AMOUNT_MAX,
+  ITEM_DESCRIPTION_MAX_LENGTH,
+  ITEM_DESCRIPTION_MIN_LENGTH,
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NAME_MESSAGE,
+  PERSON_NAME_MIN_LENGTH,
+  PERSON_NAME_PATTERN,
+  PHILIPPINE_MOBILE_MESSAGE,
+  PHILIPPINE_MOBILE_PATTERN,
+  trimmedString,
+} from '../../../common/validation/input-rules';
+import { ItemHandlingDto, optionalNumber } from './item-handling.dto';
 
-export class CreateIntradayDto {
+export class CreateIntradayDto extends ItemHandlingDto {
   @ApiProperty({ example: 'Maria Santos' })
+  @Transform(trimmedString)
   @IsString()
+  @MinLength(PERSON_NAME_MIN_LENGTH)
+  @MaxLength(PERSON_NAME_MAX_LENGTH)
+  @Matches(PERSON_NAME_PATTERN, { message: PERSON_NAME_MESSAGE })
   recipientName!: string;
 
   @ApiProperty({ example: '09181234567' })
+  @Transform(trimmedString)
   @IsString()
+  @Matches(PHILIPPINE_MOBILE_PATTERN, { message: PHILIPPINE_MOBILE_MESSAGE })
   recipientContact!: string;
 
   @ApiProperty({ example: '456 Taft Ave, Ermita, Manila' })
+  @Transform(trimmedString)
   @IsString()
+  @MinLength(ADDRESS_MIN_LENGTH)
+  @MaxLength(ADDRESS_MAX_LENGTH)
   pickupAddress!: string;
 
   @ApiProperty({ example: 14.5672 })
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(-90)
+  @Max(90)
   pickupLatitude!: number;
 
   @ApiProperty({ example: 120.9942 })
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(-180)
+  @Max(180)
   pickupLongitude!: number;
 
   @ApiProperty({ example: '789 EDSA, Quezon City' })
+  @Transform(trimmedString)
   @IsString()
+  @MinLength(ADDRESS_MIN_LENGTH)
+  @MaxLength(ADDRESS_MAX_LENGTH)
   dropoffAddress!: string;
 
   @ApiProperty({ example: 14.6349 })
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(-90)
+  @Max(90)
   dropoffLatitude!: number;
 
   @ApiProperty({ example: 121.0432 })
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(-180)
+  @Max(180)
   dropoffLongitude!: number;
 
   @ApiProperty({ example: 'Urgent envelope — legal documents' })
+  @Transform(trimmedString)
   @IsString()
+  @MinLength(ITEM_DESCRIPTION_MIN_LENGTH)
+  @MaxLength(ITEM_DESCRIPTION_MAX_LENGTH)
   itemDescription!: string;
 
   @ApiPropertyOptional({
@@ -65,13 +112,17 @@ export class CreateIntradayDto {
 
   @ApiPropertyOptional({ example: 1500 })
   @IsOptional()
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(COD_AMOUNT_MAX)
   codAmount?: number;
 
   @ApiPropertyOptional({ example: 120 })
   @IsOptional()
-  @IsNumber()
+  @Transform(optionalNumber)
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(COD_AMOUNT_MAX)
   deliveryFeeAmount?: number;
 }

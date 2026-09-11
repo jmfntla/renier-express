@@ -177,6 +177,54 @@ describe('IntradayService', () => {
     expect(store.getBatch(batch.id)!.stopCount).toBe(1);
   });
 
+  it('refuses a same-day request whose pickup and delivery are one place', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    createEligibleRider();
+
+    await expect(
+      service.createIntraday(member, {
+        recipientName: 'Ana',
+        recipientContact: '09170000009',
+        pickupAddress: 'Makati pickup',
+        pickupLatitude: 14.55,
+        pickupLongitude: 121.045,
+        dropoffAddress: 'makati  pickup',
+        dropoffLatitude: 14.56,
+        dropoffLongitude: 121.05,
+        itemDescription: 'Box',
+      }),
+    ).rejects.toThrow(/must be different/);
+  });
+
+  it('carries declared handling onto the same-day order', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    createEligibleRider();
+
+    const result = await service.createIntraday(member, {
+      recipientName: 'Ana',
+      recipientContact: '09170000009',
+      pickupAddress: 'Makati pickup',
+      pickupLatitude: 14.55,
+      pickupLongitude: 121.045,
+      dropoffAddress: 'Makati delivery',
+      dropoffLatitude: 14.56,
+      dropoffLongitude: 121.05,
+      itemDescription: 'Box',
+      itemLengthCm: 30,
+      itemWidthCm: 20,
+      itemHeightCm: 15,
+      isFragile: true,
+    });
+
+    expect(result.order.isFragile).toBe(true);
+    expect(result.order.itemLengthCm).toBe(30);
+    expect(result.order.keepUpright).toBe(false);
+  });
+
   it('gives each accepted stop its own contact', async () => {
     const member = store
       .listProfiles()

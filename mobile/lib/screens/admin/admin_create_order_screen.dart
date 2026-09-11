@@ -9,6 +9,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 
 class AdminCreateOrderScreen extends ConsumerStatefulWidget {
@@ -32,6 +33,10 @@ class _AdminCreateOrderScreenState
   final _recipientContactCtrl = TextEditingController();
   final _itemDescCtrl = TextEditingController();
   final _codAmountCtrl = TextEditingController();
+
+  /// Held so editing the pickup address can re-run the delivery address's
+  /// validator, which is where the "these are the same place" message lives.
+  final _dropoffAddrFieldKey = GlobalKey<FormFieldState<String>>();
 
   late DateTime _pickupDate;
   late DateTime _deliveryDate;
@@ -78,9 +83,9 @@ class _AdminCreateOrderScreenState
       lastDate: addPhilippineDays(today, 60),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(context)
-              .colorScheme
-              .copyWith(primary: AppColors.primary),
+          colorScheme: Theme.of(
+            context,
+          ).colorScheme.copyWith(primary: AppColors.primary),
         ),
         child: child ?? const SizedBox.shrink(),
       ),
@@ -131,22 +136,24 @@ class _AdminCreateOrderScreenState
             : _itemDescCtrl.text.trim(),
         timeWindowPreference: _timeWindow,
         paymentOnDelivery: _paymentOnDelivery,
-        codAmount: _paymentOnDelivery ? _parseMoney(_codAmountCtrl.text) : null,
+        codAmount: _paymentOnDelivery
+            ? Validators.parseDecimal(_codAmountCtrl.text)
+            : null,
       );
       await repository.adminCreateBooking(token, input);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Order created and added to pending pool.')),
+        const SnackBar(
+          content: Text('Order created and added to pending pool.'),
+        ),
       );
       context.pop(true);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -210,15 +217,25 @@ class _AdminCreateOrderScreenState
                       controller: _senderNameCtrl,
                       label: 'Sender Name',
                       icon: Icons.person_outline_rounded,
-                      validator: _required,
+                      hintText: 'Juan Dela Cruz',
+                      textCapitalization: TextCapitalization.words,
+                      inputFormatters: InputFormatters.personName(),
+                      validator: (value) =>
+                          Validators.personName(value, label: 'Sender name'),
                     ),
                     const SizedBox(height: 10),
                     _Field(
                       controller: _senderContactCtrl,
                       label: 'Sender Contact',
                       icon: Icons.phone_outlined,
+                      hintText: '09171234567',
                       keyboardType: TextInputType.phone,
-                      validator: _required,
+                      inputFormatters: InputFormatters.phone(),
+                      helperText: 'The rider calls this number at pickup',
+                      validator: (value) => Validators.philippineMobile(
+                        value,
+                        label: 'Sender contact',
+                      ),
                     ),
                     const SizedBox(height: 20),
 
@@ -228,8 +245,20 @@ class _AdminCreateOrderScreenState
                       controller: _pickupAddrCtrl,
                       label: 'Pickup Address',
                       icon: Icons.place_outlined,
+                      hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
                       maxLines: 2,
-                      validator: _required,
+                      textCapitalization: TextCapitalization.words,
+                      inputFormatters: InputFormatters.maxLength(
+                        InputRules.addressMaxLength,
+                      ),
+                      helperText:
+                          'House or unit number, street, barangay, city',
+                      // Editing this address can make the delivery address
+                      // below a duplicate, or stop being one, and only that
+                      // field carries the message, so it is re-checked here.
+                      onChanged: (_) => _revalidateDropoffAddress(),
+                      validator: (value) =>
+                          Validators.address(value, label: 'Pickup address'),
                     ),
                     const SizedBox(height: 10),
                     _DateTile(
@@ -242,11 +271,19 @@ class _AdminCreateOrderScreenState
                     _SectionLabel(label: 'Delivery'),
                     const SizedBox(height: 10),
                     _Field(
+                      fieldKey: _dropoffAddrFieldKey,
                       controller: _dropoffAddrCtrl,
                       label: 'Dropoff Address',
                       icon: Icons.adjust_rounded,
+                      hintText:
+                          '88 Katipunan Ave., Brgy. Loyola Heights, Quezon City',
                       maxLines: 2,
-                      validator: _required,
+                      textCapitalization: TextCapitalization.words,
+                      inputFormatters: InputFormatters.maxLength(
+                        InputRules.addressMaxLength,
+                      ),
+                      helperText: 'Must be a different place from the pickup',
+                      validator: _validateDropoffAddress,
                     ),
                     const SizedBox(height: 10),
                     _DateTile(
@@ -262,15 +299,25 @@ class _AdminCreateOrderScreenState
                       controller: _recipientNameCtrl,
                       label: 'Recipient Name',
                       icon: Icons.person_outline_rounded,
-                      validator: _required,
+                      hintText: 'Maria Santos',
+                      textCapitalization: TextCapitalization.words,
+                      inputFormatters: InputFormatters.personName(),
+                      validator: (value) =>
+                          Validators.personName(value, label: 'Recipient name'),
                     ),
                     const SizedBox(height: 10),
                     _Field(
                       controller: _recipientContactCtrl,
                       label: 'Recipient Contact',
                       icon: Icons.phone_outlined,
+                      hintText: '09281234567',
                       keyboardType: TextInputType.phone,
-                      validator: _required,
+                      inputFormatters: InputFormatters.phone(),
+                      helperText: 'The rider calls this number on arrival',
+                      validator: (value) => Validators.philippineMobile(
+                        value,
+                        label: 'Recipient contact',
+                      ),
                     ),
                     const SizedBox(height: 20),
 
@@ -280,7 +327,16 @@ class _AdminCreateOrderScreenState
                       controller: _itemDescCtrl,
                       label: 'Item Description (optional)',
                       icon: Icons.inventory_2_outlined,
+                      hintText: 'Hot Wheels 1:64 cars (x5), boxed',
                       maxLines: 2,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: InputFormatters.maxLength(
+                        InputRules.itemDescriptionMaxLength,
+                      ),
+                      helperText:
+                          'Left blank, the order is filed as '
+                          '"Admin-created delivery"',
+                      validator: Validators.optionalItemDescription,
                     ),
                     const SizedBox(height: 12),
                     SwitchListTile(
@@ -313,14 +369,18 @@ class _AdminCreateOrderScreenState
                         controller: _codAmountCtrl,
                         label: 'Item Amount to Collect',
                         icon: Icons.payments_outlined,
+                        hintText: '2500.00',
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,2}'),
-                          ),
-                        ],
+                        textInputAction: TextInputAction.done,
+                        // The old allow-pattern judged characters one at a
+                        // time, so "1.2.3" typed left to right was accepted
+                        // and then failed to parse on submit.
+                        inputFormatters: InputFormatters.decimal(),
+                        helperText:
+                            'Item value only, without the delivery fee. Up to '
+                            'PHP 1,000,000.',
                         validator: _validateCodAmount,
                         prefixText: 'PHP ',
                         onChanged: (_) => setState(() {}),
@@ -367,18 +427,46 @@ class _AdminCreateOrderScreenState
     );
   }
 
-  static String? _required(String? v) =>
-      (v == null || v.trim().isEmpty) ? 'This field is required' : null;
+  String? _validateDropoffAddress(String? value) {
+    final shape = Validators.address(value, label: 'Dropoff address');
+    if (shape != null) {
+      return shape;
+    }
+    // This form has no map picker, so the two pins it submits are the fixed
+    // fallbacks, kilometres apart whatever is typed, and the normalized text
+    // comparison inside isSameBookingLocation is what actually decides. Handing
+    // it the same coordinates the submit will send keeps this check and the
+    // backend's looking at one booking rather than two descriptions of one.
+    final pickup = _pickupAddrCtrl.text;
+    final offset = _pickupJitter(pickup.trim());
+    final isSamePlace = isSameBookingLocation(
+      pickupAddress: pickup,
+      pickupLat: MapsConfig.fallbackPickup.latitude + offset.$1,
+      pickupLng: MapsConfig.fallbackPickup.longitude + offset.$2,
+      dropoffAddress: value ?? '',
+      dropoffLat: MapsConfig.fallbackDropoff.latitude,
+      dropoffLng: MapsConfig.fallbackDropoff.longitude,
+    );
+    return isSamePlace ? sameAddressMessage : null;
+  }
+
+  /// Re-checks the delivery address after the pickup address changes, but only
+  /// once there is something to check: calling it on an empty box would raise
+  /// "Dropoff address is required" against a field the admin has not reached.
+  void _revalidateDropoffAddress() {
+    if (_dropoffAddrCtrl.text.trim().isNotEmpty) {
+      _dropoffAddrFieldKey.currentState?.validate();
+    }
+  }
 
   String? _validateCodAmount(String? value) {
     if (!_paymentOnDelivery) {
       return null;
     }
-    final amount = _parseMoney(value);
-    if (amount == null || amount <= 0) {
-      return 'Enter the item amount to collect';
-    }
-    return null;
+    return Validators.money(
+      value,
+      emptyMessage: 'Enter the item amount to collect',
+    );
   }
 
   /// Deterministic small lat/lng offset (roughly within ~150m) derived from
@@ -396,17 +484,11 @@ class _AdminCreateOrderScreenState
     return (latOffset, lngOffset);
   }
 
-  double? _parseMoney(String? value) {
-    final normalized = (value ?? '').replaceAll(',', '').trim();
-    if (normalized.isEmpty) {
-      return null;
-    }
-    return double.tryParse(normalized);
-  }
-
   double get _recipientTotalDue =>
       _flatDeliveryFeePhp +
-      (_paymentOnDelivery ? (_parseMoney(_codAmountCtrl.text) ?? 0) : 0);
+      (_paymentOnDelivery
+          ? (Validators.parseDecimal(_codAmountCtrl.text) ?? 0)
+          : 0);
 
   String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
@@ -419,9 +501,9 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
     );
   }
 }
@@ -431,35 +513,61 @@ class _Field extends StatelessWidget {
     required this.controller,
     required this.label,
     required this.icon,
+    required this.hintText,
+    this.fieldKey,
     this.keyboardType,
     this.maxLines = 1,
     this.validator,
     this.onChanged,
     this.inputFormatters,
     this.prefixText,
+    this.helperText,
+    this.textCapitalization = TextCapitalization.none,
+    this.textInputAction = TextInputAction.next,
   });
 
   final TextEditingController controller;
   final String label;
   final IconData icon;
+
+  /// Required rather than optional: every box on this form shows what a filled
+  /// one looks like. The admin types these on someone else's behalf, so the
+  /// example is the only thing saying what shape the answer takes.
+  final String hintText;
+  final Key? fieldKey;
   final TextInputType? keyboardType;
   final int maxLines;
   final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged;
   final List<TextInputFormatter>? inputFormatters;
   final String? prefixText;
+  final String? helperText;
+  final TextCapitalization textCapitalization;
+  final TextInputAction textInputAction;
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
+      key: fieldKey,
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,
+      textCapitalization: textCapitalization,
+      textInputAction: textInputAction,
       validator: validator,
+      // A validated field re-checks itself on every keystroke, so a corrected
+      // value clears its error there and then rather than at the next submit
+      // (F38/F30).
+      autovalidateMode: validator == null
+          ? null
+          : AutovalidateMode.onUserInteraction,
       onChanged: onChanged,
       inputFormatters: inputFormatters,
       decoration: InputDecoration(
         labelText: label,
+        hintText: hintText,
+        helperText: helperText,
+        helperMaxLines: 2,
         prefixText: prefixText,
         prefixIcon: Icon(icon, size: 20),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -560,9 +668,9 @@ class _TimeWindowPicker extends StatelessWidget {
       children: [
         Text(
           'Preferred Time Window',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppColors.textSecondary,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 8),
         Row(
@@ -571,9 +679,7 @@ class _TimeWindowPicker extends StatelessWidget {
             final selected = value == pref;
             return Expanded(
               child: Padding(
-                padding: EdgeInsets.only(
-                  right: opt == options.last ? 0 : 8,
-                ),
+                padding: EdgeInsets.only(right: opt == options.last ? 0 : 8),
                 child: InkWell(
                   onTap: () => onChanged(selected ? null : pref),
                   borderRadius: BorderRadius.circular(10),
@@ -584,7 +690,9 @@ class _TimeWindowPicker extends StatelessWidget {
                       horizontal: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: selected ? AppColors.primaryTint : AppColors.surface,
+                      color: selected
+                          ? AppColors.primaryTint
+                          : AppColors.surface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: selected ? AppColors.primary : AppColors.border,
