@@ -88,7 +88,13 @@ async function main(): Promise<void> {
     process.exit(2);
   }
 
-  const api = new ApiClient({ baseUrl: config.baseUrl, runId: config.runId });
+  const api = new ApiClient({
+    baseUrl: config.baseUrl,
+    runId: config.runId,
+    // Opt-in only: see the note on ClientOptions.scoped. Tagged rows are
+    // invisible to ordinary queries and are skipped by batch generation.
+    scoped: flag('scoped'),
+  });
 
   // Fail fast and clearly if the target is not reachable.
   const health = await api.request('GET', '/health');

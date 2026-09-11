@@ -231,15 +231,16 @@ defineCase({
     const me = await context.api.request('GET', '/me', { token: memberToken });
     const myId = (me.body as { id?: string } | null)?.id;
 
+    // The admin list names the owner `senderId`.
     const foreign = bookings.find((booking) => {
-      const owner = booking.memberId ?? booking.member_id ?? booking.createdBy;
+      const owner = booking.senderId ?? booking.memberId ?? booking.createdBy;
       return typeof owner === 'string' && owner !== myId;
     });
 
     if (!foreign) {
       needs(
         `no booking owned by another member exists on this environment ` +
-          `(${bookings.length} total). Seed one with the simulation harness, then re-run.`,
+          `(${bookings.length} total). Run \`npm run seed\`, then re-run.`,
       );
     }
 

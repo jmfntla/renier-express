@@ -20,18 +20,34 @@ export interface RawResponse {
 export interface ClientOptions {
   baseUrl: string;
   runId: string;
+  /**
+   * Send `X-Test-Run-Id` on every request.
+   *
+   * OFF by default, and that default is load-bearing. A tagged request sees
+   * only rows carrying the same tag, and an untagged request sees only
+   * untagged rows - so a suite that tags everything reports on an empty
+   * parallel universe and calls it a clean environment. Worse, batch
+   * generation deliberately ignores tagged stops, so anything seeded under a
+   * tag can never be batched, routed or counted on the dashboard.
+   *
+   * Turn it on only to isolate throwaway rows for a case that does not need
+   * batching, and remember nothing tagged will appear in analytics.
+   */
+  scoped?: boolean;
   timeoutMs?: number;
 }
 
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly runId: string;
+  private readonly scoped: boolean;
   private readonly timeoutMs: number;
   private readonly tokens = new Map<string, string>();
 
   constructor(options: ClientOptions) {
     this.baseUrl = options.baseUrl.trim().replace(/\/$/, '');
     this.runId = options.runId;
+    this.scoped = options.scoped ?? false;
     this.timeoutMs = options.timeoutMs ?? 20_000;
   }
 
@@ -43,7 +59,7 @@ export class ApiClient {
   ): Promise<RawResponse> {
     const headers = new Headers({
       Accept: 'application/json',
-      'X-Test-Run-Id': this.runId,
+      ...(this.scoped ? { 'X-Test-Run-Id': this.runId } : {}),
       ...options.headers,
     });
     if (options.body !== undefined) {

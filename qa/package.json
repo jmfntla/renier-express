@@ -7,7 +7,8 @@
   "scripts": {
     "qa": "tsx src/run.ts",
     "qa:o2": "tsx src/run.ts --objective 2",
-    "routes": "node scripts/extract-routes.mjs"
+    "routes": "node scripts/extract-routes.mjs",
+    "seed": "tsx src/seed-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.2",
