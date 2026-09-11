@@ -13,7 +13,7 @@ one of four layers:
 | **API scenario suite** | **`cd qa && npm run qa`** | **access control, notification routing, GPS gates, verification, dashboard accuracy** |
 | Device push check | `npm run push:check` | whether a push actually reaches a handset (ADB) |
 | App flows (Maestro, real device) | `flows/` | the UI half of every objective |
-| Python | `backend/python/benchmark/` | clustering quality, route optimality, forecast and ETA accuracy |
+| **Python layer** | **`npm run qa:python`** | **clustering quality and route optimality, against the scripts directly** |
 
 ## Running it
 
@@ -36,6 +36,20 @@ npm run qa -- --run-id defense-run-1   # name the run; reports use this
 Every run writes `results/<run-id>-api.json` (for the aggregator) and
 `results/<run-id>-api.md` (for the appendix). Exit code is 1 if any case failed,
 2 if the suite could not run at all.
+
+## One table for the appendix
+
+```bash
+npm run qa           # API layer
+npm run qa:python    # objectives 3 and 4, writes results/python.xml
+npm run aggregate    # merges both into results/consolidated.md
+```
+
+`consolidated.md` is one row per plan case id, grouped by objective, with the
+verdict and which layer produced it. Python tests carry their case id through
+`@pytest.mark.case(...)` into the JUnit XML, and several tests sharing one case
+collapse into a single row where the worst verdict wins — a case is met only if
+everything under it held.
 
 **Read-only by default.** Cases that write data are marked `mutates` and skip
 unless you pass `--allow-mutations`. This is so the suite can be pointed at a
