@@ -273,9 +273,8 @@ defineCase({
   async run({ api, config, log }) {
     const adminToken = await api.tokenFor('admin', config.accounts.admin);
 
-    // The export filters on preferredDeliveryDate and defaults to the last 30
-    // days ending TODAY - so it excludes every future-dated booking unless a
-    // range is given. Pass an explicit window and compare like for like.
+    // The export filters on preferredDeliveryDate. Pass an explicit window and
+    // compare like for like - that path has to keep working unchanged.
     const from = '2020-01-01';
     const to = '2030-12-31';
     const exported = await api.request(
@@ -285,8 +284,24 @@ defineCase({
     );
     if (!exported.ok) needs(`the export endpoint did not answer: ${exported.status}`);
 
+    const countDataRows = (text: string) =>
+      Math.max(
+        0,
+        text.trim().split('\n').filter((line) => line.trim().length > 0).length - 1,
+      );
+
     const lines = exported.text.trim().split('\n').filter((line) => line.trim().length > 0);
     const dataRows = Math.max(0, lines.length - 1);
+
+    // The unparameterised export used to default to the 30 days ending today,
+    // which for a service people book ahead meant it returned almost nothing
+    // and said nothing about having filtered. An admin who clicks Export
+    // without touching a date picker must get the orders that exist.
+    const bare = await api.request('GET', '/admin/analytics/export/orders.csv', {
+      token: adminToken,
+    });
+    if (!bare.ok) needs(`the unparameterised export did not answer: ${bare.status}`);
+    const bareRows = countDataRows(bare.text);
 
     const listed = await listAll(api, '/admin/bookings', adminToken);
     if (!listed.complete) needs(`could only read ${listed.rows.length} of ${listed.total} orders`);
@@ -297,6 +312,7 @@ defineCase({
     const total = inRange;
 
     log(`export ${from}..${to}: ${dataRows} data rows, list reports ${total} orders in range`);
+    log(`export with no parameters: ${bareRows} data rows`);
 
     return [
       check('the export returns content', lines.length > 0, {
@@ -311,6 +327,22 @@ defineCase({
         expected: `${total} data rows`,
         actual: `${dataRows}`,
       }),
+      check(
+        'an export with no parameters is not empty while orders exist',
+        total === 0 || bareRows > 0,
+        {
+          expected: total === 0 ? 'no orders to export' : 'at least one data row',
+          actual: `${bareRows} data rows for ${total} live orders`,
+        },
+      ),
+      check(
+        'an export with no parameters covers every order, not a window',
+        bareRows >= total,
+        {
+          expected: `at least the ${total} orders the list reports`,
+          actual: `${bareRows}`,
+        },
+      ),
     ];
   },
 });

@@ -13,7 +13,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { parseEntityId } from '../../common/pipes/parse-entity-id.pipe';
-import { AnalyticsService } from './analytics.service';
+import { AnalyticsService, exportOrdersCsvFilename } from './analytics.service';
 
 const riderIdParam = parseEntityId('That rider link is not valid.');
 
@@ -52,16 +52,37 @@ export class AnalyticsController {
   }
 
   @Get('export/orders.csv')
-  @ApiOperation({ summary: 'Export orders as CSV for a date range' })
-  @ApiQuery({ name: 'from', required: false })
-  @ApiQuery({ name: 'to', required: false })
+  @ApiOperation({
+    summary: 'Export orders as CSV',
+    description:
+      'Exports every order by default. `from` and `to` bound the preferred ' +
+      'delivery date and may be given on their own to leave the other end ' +
+      'open. `status` takes a comma-separated list of order statuses - use ' +
+      'it to keep cancelled orders off a delivery manifest.',
+  })
+  @ApiQuery({
+    name: 'from',
+    required: false,
+    description: 'Start date YYYY-MM-DD',
+  })
+  @ApiQuery({
+    name: 'to',
+    required: false,
+    description: 'End date YYYY-MM-DD',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Comma-separated order statuses, e.g. confirmed,batched',
+  })
   async exportOrdersCsv(
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Query('status') status?: string,
     @Res() res?: Response,
   ) {
-    const csv = await this.analyticsService.exportOrdersCsv(from, to);
-    const filename = `orders-${from ?? 'all'}-to-${to ?? 'today'}.csv`;
+    const csv = await this.analyticsService.exportOrdersCsv(from, to, status);
+    const filename = exportOrdersCsvFilename(from, to, status);
     res!.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res!.setHeader(
       'Content-Disposition',
