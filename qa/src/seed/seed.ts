@@ -468,3 +468,88 @@ function readInviteCode(body: unknown): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * Seeds a delivery that is out for delivery TODAY.
+ *
+ * Objective 6 needs this and the ordinary seed cannot provide it. GPS recording
+ * is gated on `hasActiveOutForDelivery`, which looks only at batches dated
+ * today - so an order driven to out_for_delivery on a future-dated batch is
+ * visible to the recipient but the rider still cannot record a position.
+ *
+ * The daily cutoff blocks members from booking for today, but an admin-created
+ * booking bypasses it, which is the only route to a same-day batch.
+ */
+export async function seedSameDayDelivery(options: SeedOptions): Promise<{
+  orderId: string | null;
+  batchIds: string[];
+  notes: string[];
+}> {
+  const { api, accounts, log } = options;
+  const notes: string[] = [];
+  const adminToken = await api.tokenFor('admin', accounts.admin);
+  const today = philippineToday();
+
+  const created = await api.request('POST', '/admin/bookings', {
+    token: adminToken,
+    body: {
+      ...PICKUP,
+      dropoffAddress: 'Capitol View Park, Malolos, Bulacan',
+      dropoffLat: 14.8433,
+      dropoffLng: 120.8114,
+      recipientName: 'Same Day Recipient',
+      recipientContact: '09171000501',
+      itemDescription: 'Same-day parcel for live GPS tracking verification',
+      timeWindowPreference: 'afternoon',
+      preferredPickupDate: `${today}T08:00:00.000Z`,
+      preferredDeliveryDate: `${today}T17:00:00.000Z`,
+      senderName: 'Demo Member',
+      senderContact: '09171234567',
+    },
+  });
+  if (!created.ok) {
+    notes.push(`same-day booking refused: ${created.status} ${created.text.slice(0, 200)}`);
+    return { orderId: null, batchIds: [], notes };
+  }
+  const orderId = String((created.body as { id?: string }).id);
+
+  const generated = await api.request('POST', '/admin/batches/generate', {
+    token: adminToken,
+    body: { date: today },
+  });
+  if (!generated.ok) {
+    notes.push(`same-day batch generation failed: ${generated.status}`);
+    return { orderId, batchIds: [], notes };
+  }
+
+  const batches = asList(
+    (await api.request('GET', `/admin/batches?date=${today}`, { token: adminToken })).body,
+  );
+  const riders = asList((await api.request('GET', '/admin/riders', { token: adminToken })).body);
+  const rider =
+    riders.find((item) => String(item.email).toLowerCase() === accounts.rider.email.toLowerCase()) ??
+    riders[0];
+  if (!rider) {
+    notes.push('no rider to assign the same-day batch to');
+    return { orderId, batchIds: batches.map((b) => String(b.id)), notes };
+  }
+
+  for (const batch of batches) {
+    await api.request('PATCH', `/admin/batches/${batch.id}`, {
+      token: adminToken,
+      body: { assignedRiderId: rider.id, isConfirmed: true },
+    });
+  }
+
+  const moved = await api.request('PATCH', `/orders/${orderId}/status`, {
+    token: adminToken,
+    body: { toStatus: 'out_for_delivery' },
+  });
+  if (!moved.ok) {
+    notes.push(`could not move the same-day order out for delivery: ${moved.status}`);
+  } else {
+    log(`same-day order ${orderId} is out for delivery on a batch dated ${today}`);
+  }
+
+  return { orderId, batchIds: batches.map((b) => String(b.id)), notes };
+}

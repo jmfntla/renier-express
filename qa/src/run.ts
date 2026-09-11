@@ -21,6 +21,7 @@ import { printConsole, summarize, writeJson, writeMarkdown } from './core/report
 // Cases self-register on import.
 import './cases/o2-access.ts';
 import './cases/o5-notifications.ts';
+import './cases/o6-gps.ts';
 import './cases/o7-verification.ts';
 import './cases/o8-forecast.ts';
 import './cases/o9-eta.ts';

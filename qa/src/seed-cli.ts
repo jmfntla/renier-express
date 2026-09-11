@@ -10,7 +10,14 @@ import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ApiClient } from './core/http.ts';
-import { seed, teardown, writeManifest, readManifest, type Stage } from './seed/seed.ts';
+import {
+  seed,
+  seedSameDayDelivery,
+  teardown,
+  writeManifest,
+  readManifest,
+  type Stage,
+} from './seed/seed.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const QA_ROOT = resolve(HERE, '..');
@@ -26,6 +33,10 @@ function loadEnvFile(): void {
   } catch {
     /* shell env is fine */
   }
+}
+
+function flagPresent(name: string): boolean {
+  return process.argv.includes(`--${name}`);
 }
 
 function option(name: string): string | undefined {
@@ -80,6 +91,18 @@ async function main(): Promise<void> {
   console.log(`  run id ${runId} · target stage ${stage}\n`);
 
   const manifest = await seed({ api, accounts, runId, baseUrl, stage, daysAhead, log });
+
+  // Objective 6 needs a delivery that is live TODAY; see seedSameDayDelivery.
+  if (flagPresent('same-day')) {
+    const sameDay = await seedSameDayDelivery({ api, accounts, runId, baseUrl, stage, log });
+    if (sameDay.orderId) {
+      manifest.orderIds.push(sameDay.orderId);
+      manifest.liveOrderIds.push(sameDay.orderId);
+    }
+    manifest.batchIds.push(...sameDay.batchIds);
+    manifest.notes.push(...sameDay.notes);
+  }
+
   const path = writeManifest(manifest);
 
   console.log();
