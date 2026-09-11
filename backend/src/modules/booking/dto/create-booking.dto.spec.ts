@@ -48,7 +48,18 @@ describe('CreateBookingDto', () => {
   });
 
   it('rejects a recipient name that is not a name', () => {
-    for (const recipientName of ['', '   ', 'A', 'Juan123', '<script>alert(1)</script>']) {
+    for (const recipientName of [
+      '',
+      '   ',
+      'A',
+      '<script>alert(1)</script>',
+      'https://evil.test/x',
+      // The mistake the two-letter rule exists for: a phone number typed into
+      // the name box. Digits are allowed inside a name, so the pattern alone
+      // would wave this through.
+      '09171234567',
+      '12345',
+    ]) {
       expect(failingFields({ ...validPayload(), recipientName })).toContain(
         'recipientName',
       );
@@ -60,6 +71,19 @@ describe('CreateBookingDto', () => {
       "Ma. Cristina O'Brien-Santos",
       'Niña Reyes',
       'Jose P. Rizal',
+    ]) {
+      expect(failingFields({ ...validPayload(), recipientName })).toEqual([]);
+    }
+  });
+
+  it('accepts the unit and branch numbers recipients are identified by', () => {
+    // Banning digits outright looked stricter and only cost real recipients
+    // their own names.
+    for (const recipientName of [
+      'Store 5',
+      'Rm 302 Maria',
+      'Fleet Recipient 12',
+      'Juan Dela Cruz Jr.',
     ]) {
       expect(failingFields({ ...validPayload(), recipientName })).toEqual([]);
     }
@@ -81,6 +105,19 @@ describe('CreateBookingDto', () => {
     expect(
       failingFields({ ...validPayload(), handlingNotes: 'x'.repeat(301) }),
     ).toContain('handlingNotes');
+  });
+
+  it('accepts a coordinate carrying floating-point noise', () => {
+    // 14.847 + 0.001 is 14.847999999999999. Anything that computes or
+    // interpolates a pin -- a map drag, a GPS fix -- produces coordinates
+    // like this, and a maxDecimalPlaces cap rejected every one of them.
+    expect(
+      failingFields({
+        ...validPayload(),
+        pickupLat: 14.847 + 0.001,
+        dropoffLng: 120.811 + 0.001,
+      }),
+    ).toEqual([]);
   });
 
   it('rejects coordinates that are not on the globe', () => {

@@ -17,14 +17,18 @@ class InputRules {
   /// `09XXXXXXXXX` — the only mobile format Philippine carriers issue.
   static final RegExp philippineMobile = RegExp(r'^09\d{9}$');
 
-  /// Letters, spaces, apostrophes, hyphens and periods: enough for
-  /// "Ma. Cristina O'Brien-Santos", not enough for a URL or a row of digits.
+  /// Starts with a letter; then letters, digits, spaces and the punctuation a
+  /// name actually carries. Enough for "Ma. Cristina O'Brien-Santos" and for
+  /// the unit and branch numbers recipients really are identified by
+  /// ("Store 5", "Rm 302 Maria"), not enough for a URL or a script tag.
   static final RegExp personName = RegExp(
-    r"^[A-Za-zÑñ][A-Za-zÑñ .'-]*[A-Za-zÑñ.]$",
+    r"^[A-Za-zÑñ][A-Za-zÑñ0-9 .,'#-]*[A-Za-zÑñ0-9.]$",
   );
 
-  /// Rejects a "name" that is only punctuation and spacing, which the pattern
-  /// above allows in the middle ("A .- .B" has letters at both ends).
+  /// A name is letters with things attached, not digits with a letter
+  /// attached. Digits are allowed in the body, so this is what still catches
+  /// a phone number typed into the name field, and it rejects a "name" that
+  /// is only punctuation and spacing.
   static final RegExp hasTwoLetters = RegExp(r'[A-Za-zÑñ].*[A-Za-zÑñ]');
 
   static const int personNameMinLength = 2;
@@ -72,10 +76,13 @@ class InputFormatters {
     LengthLimitingTextInputFormatter(11),
   ];
 
-  /// Blocks digits and symbols a name cannot contain. Typing is where a wrong
+  /// Blocks the symbols a name cannot contain. Typing is where a wrong
   /// character is cheapest to reject: no error message has to appear at all.
+  /// Digits pass the filter because real recipients carry them ("Store 5");
+  /// a value that is *only* digits is caught by the validator, which can say
+  /// why.
   static List<TextInputFormatter> personName() => [
-    FilteringTextInputFormatter.allow(RegExp(r"[A-Za-zÑñ .'-]")),
+    FilteringTextInputFormatter.allow(RegExp(r"[A-Za-zÑñ0-9 .,'#-]")),
     LengthLimitingTextInputFormatter(InputRules.personNameMaxLength),
   ];
 
@@ -136,13 +143,13 @@ class Validators {
     }
     if (trimmed.length < InputRules.personNameMinLength ||
         !InputRules.hasTwoLetters.hasMatch(trimmed)) {
-      return '$label must be at least ${InputRules.personNameMinLength} letters';
+      return '$label must contain at least ${InputRules.personNameMinLength} letters';
     }
     if (trimmed.length > InputRules.personNameMaxLength) {
       return '$label must be ${InputRules.personNameMaxLength} characters or fewer';
     }
     if (!InputRules.personName.hasMatch(trimmed)) {
-      return 'Use letters only. Spaces, apostrophes, hyphens and periods are allowed.';
+      return '$label must start with a letter. Spaces, digits, apostrophes, hyphens and periods are allowed.';
     }
     return null;
   }
