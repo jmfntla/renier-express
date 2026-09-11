@@ -1433,6 +1433,11 @@ export class AppStore {
     return this.deviceTokens.filter((dt) => dt.profileId === profileId);
   }
 
+  /** Memory mode has no is_active: a retired token is removed outright. */
+  countDeviceTokens(): number {
+    return this.deviceTokens.length;
+  }
+
   /** Drops a token FCM reported as unreachable; memory mode has no is_active. */
   deactivateDeviceToken(token: string): void {
     this.deviceTokens = this.deviceTokens.filter((dt) => dt.token !== token);
