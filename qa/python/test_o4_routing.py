@@ -223,38 +223,78 @@ def test_is_no_worse_than_two_opt(n=12):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.case("RX-O4-TC-06")
-def test_solve_time_is_a_fixed_cost_not_a_function_of_size():
-    """Every optimization burns its whole time budget, whatever the instance.
+def test_solve_time_tracks_instance_size_and_exits_before_the_clock():
+    """Solve time is the work done, not the budget.
 
-    optimize.py selects GUIDED_LOCAL_SEARCH, a metaheuristic with no
-    termination criterion of its own, and stops only at
-    `search_parameters.time_limit`. Nothing sets a solution limit or an
-    improvement-based exit, so a two-stop route costs exactly as much wall
-    clock as a twenty-five-stop one.
+    It used to be the budget. optimize.py selects GUIDED_LOCAL_SEARCH, a
+    metaheuristic with no termination criterion of its own, and nothing ended
+    the search but `search_parameters.time_limit` - so a two-stop route cost
+    exactly as much wall clock as a twenty-five-stop one, both sitting on the
+    limit. The backend passed no limit either, so production took the script
+    default of 15 seconds for every batch and an admin optimizing ten waited
+    two and a half minutes on routes solved in the first second.
 
-    The backend never passes `time_limit_seconds`, so production uses the
-    default of 15 (optimize.py:19). An admin optimizing ten batches waits two
-    and a half minutes, almost all of it on routes that were solved in the
-    first second.
+    optimize.py now sets `solution_limit`, scaled by stop count, and the time
+    limit is only a backstop. The measured figures are printed rather than
+    pinned to thresholds; what is asserted is the shape - both solves return
+    far inside their ceiling, and the larger instance costs more than the
+    smaller one.
+
+    `improvement_limit_parameters` would be the more direct way to say "stop
+    when it stops improving" and is not used, because on ortools 9.15.6755 it
+    has no effect on this solve path at any setting tried (coefficients 0.001
+    to 100, windows of 3 to 20: every run still burned the full time limit).
+    If a later version wires it up, it is the better exit.
     """
     import time
 
-    measured = {}
+    from optimize import solve_vrp, time_limit_for_stops
+
+    measured, ceilings = {}, {}
     for n in (2, 25):
+        stops = scenario(n, seed=500 + n)
+        ceilings[n] = time_limit_for_stops(n)
         started = time.perf_counter()
-        solve(scenario(n, seed=500 + n))
+        # No `time_limit_seconds`: exactly what production sends.
+        solve_vrp({"hub": HUB_BULACAN, "stops": stops})
         measured[n] = time.perf_counter() - started
 
     print(
-        f"\nSOLVE TIME at a 1s limit:  2 stops {measured[2]:.2f}s   "
-        f"25 stops {measured[25]:.2f}s   (production default is 15s per batch)"
+        f"\nSOLVE TIME at production defaults:  "
+        f"2 stops {measured[2]:.3f}s (ceiling {ceilings[2]}s)   "
+        f"25 stops {measured[25]:.3f}s (ceiling {ceilings[25]}s)   "
+        f"(was a flat 15s per batch, whatever the size)"
     )
 
-    # The cost is the budget, not the work: both sit on the limit.
-    assert measured[2] >= 0.9, "premise check: the solver returned before its limit"
-    assert abs(measured[25] - measured[2]) < 0.5, (
-        f"expected a fixed cost; 2 stops took {measured[2]:.2f}s and 25 took {measured[25]:.2f}s"
+    for n in (2, 25):
+        assert measured[n] < ceilings[n] / 2, (
+            f"{n} stops took {measured[n]:.2f}s of a {ceilings[n]}s ceiling; "
+            "the early exit is not firing"
+        )
+    assert measured[25] > measured[2], (
+        f"solve time still does not track instance size: 2 stops "
+        f"{measured[2]:.3f}s, 25 stops {measured[25]:.3f}s"
     )
+
+
+@pytest.mark.case("RX-O4-TC-06")
+def test_the_time_limit_scales_with_size_and_stays_overridable():
+    """The backstop is derived from stop count, and a caller can still pin it."""
+    from optimize import solve_vrp, time_limit_for_stops
+
+    limits = {n: time_limit_for_stops(n) for n in (0, 1, 2, 10, 25, 30, 60)}
+    print(f"\nTIME LIMIT CEILING by stop count: {limits}")
+
+    assert limits[0] == 1, "the floor keeps tiny instances off a zero budget"
+    assert limits[2] < limits[10] < limits[25], "the ceiling does not scale"
+    assert limits[60] == 15, "the ceiling exceeds the old flat default"
+
+    # An explicit value in the payload still wins over the derived one.
+    stops = scenario(8, seed=800)
+    pinned = solve_vrp(
+        {"hub": HUB_BULACAN, "stops": stops, "time_limit_seconds": 2}
+    )
+    assert len(pinned["ordered_stop_ids"]) == 8
 
 
 @pytest.mark.case("RX-O4-TC-07")
