@@ -4,7 +4,14 @@ export const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   order_placed: ['confirmed', 'cancelled'],
   confirmed: ['batched', 'cancelled'],
   batched: ['assigned', 'cancelled'],
-  assigned: ['out_for_pickup', 'out_for_delivery', 'cancelled'],
+  // `assigned -> batched` is the undo edge for confirming a batch. Confirming
+  // walks every order on the batch to `assigned`; unconfirming has to put them
+  // back, and `batched` is where they came from — the batch still exists and
+  // still holds their stops, it simply is not dispatched any more. The edge is
+  // only legal while no rider has started the batch, which BatchService gates
+  // with `hasRiderStarted` before it transitions anything; the table cannot
+  // express that condition, so it permits the edge and the caller enforces it.
+  assigned: ['out_for_pickup', 'out_for_delivery', 'cancelled', 'batched'],
   out_for_pickup: ['picked_up', 'cancelled'],
   picked_up: ['in_transit', 'arrived_at_hub'],
   in_transit: ['arrived_at_hub', 'out_for_delivery', 'failed_attempt'],
@@ -107,4 +114,40 @@ export const CAPACITY_CONSUMING_ORDER_STATUSES: OrderStatus[] = [
 /** True when `status` means the order holds a slot on its delivery date. */
 export function consumesDeliveryCapacity(status: OrderStatus): boolean {
   return CAPACITY_CONSUMING_ORDER_STATUSES.includes(status);
+}
+
+/**
+ * Statuses that mean a rider has already begun working the order.
+ *
+ * This is the test for whether a confirmed batch can still be pulled back:
+ * once any order on it has left `assigned`, someone is out on the road acting
+ * on the assignment, and unconfirming would rewrite work that has already
+ * happened.
+ *
+ * `out_for_pickup` is the first status a rider can reach on their own, so it
+ * opens the set. `arrived_at_hub` looks like a waiting state — and is one for
+ * an order between its two legs — but an order can only reach it by being
+ * picked up first, so on a confirmed batch it still means the pickup leg was
+ * worked. `rescheduled` is reachable only from `failed_attempt`, which is
+ * reachable only after a delivery attempt, so it belongs here too.
+ *
+ * `cancelled` is deliberately absent. A cancelled order on a batch is not work
+ * in progress — it is work that will never happen — so it must not be what
+ * keeps an admin from correcting the rest of the batch.
+ */
+export const RIDER_STARTED_STATUSES: OrderStatus[] = [
+  'out_for_pickup',
+  'picked_up',
+  'in_transit',
+  'arrived_at_hub',
+  'out_for_delivery',
+  'delivered',
+  'failed_attempt',
+  'rescheduled',
+  'returned_to_sender',
+];
+
+/** True when `status` means a rider has already started on the order. */
+export function hasRiderStarted(status: OrderStatus): boolean {
+  return RIDER_STARTED_STATUSES.includes(status);
 }
