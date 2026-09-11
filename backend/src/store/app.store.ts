@@ -1247,6 +1247,15 @@ export class AppStore {
     return [...this.aiTrainingData];
   }
 
+  /** @returns how many rows were removed. */
+  removeAiTrainingDataByOrderIdPrefix(prefix: string): number {
+    const before = this.aiTrainingData.length;
+    this.aiTrainingData = this.aiTrainingData.filter(
+      (row) => !row.orderId.startsWith(prefix),
+    );
+    return before - this.aiTrainingData.length;
+  }
+
   getSystemConfig<T>(key: string, fallback: T): T {
     return (this.systemConfig[key] as T | undefined) ?? fallback;
   }
@@ -1440,6 +1449,11 @@ export class AppStore {
 
   getDeviceTokensForProfile(profileId: string): DeviceToken[] {
     return this.deviceTokens.filter((dt) => dt.profileId === profileId);
+  }
+
+  /** Memory mode has no is_active: a retired token is removed outright. */
+  countDeviceTokens(): number {
+    return this.deviceTokens.length;
   }
 
   /** Drops a token FCM reported as unreachable; memory mode has no is_active. */

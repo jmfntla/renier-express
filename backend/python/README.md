@@ -19,8 +19,8 @@ pip install -r requirements.txt
 
 ### Python 3.14 (local dev — several pinned wheels don't exist for cp314)
 
-Prophet 1.1.6 fails Stan init on 3.14, and pandas 2.3.0 / numpy 2.4.4 have no
-cp314 wheels. Use the locked set into a venv and point the backend at it:
+pandas 2.3.0 / numpy 2.4.4 have no cp314 wheels. Use the locked set into a venv
+and point the backend at it:
 
 ```bash
 python -m venv .venv

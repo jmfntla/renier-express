@@ -532,6 +532,165 @@ describe('BatchService', () => {
     ).not.toContain('batched');
   });
 
+  it('leaves the stops of a cancelled order out of generation', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    // Cancelling detaches a stop from its batch but leaves it on its original
+    // date with no batch, which is exactly the shape generation used to treat
+    // as "unbatched work for this date".
+    const seed = (reference: string, currentStatus: OrderStatus) => {
+      const order = store.createOrder({
+        referenceCode: reference,
+        senderId: member.id,
+        recipientName: 'Cancelled Sweep',
+        recipientContact: '09170000301',
+        pickupAddress: 'Pickup',
+        pickupLatitude: 14.55,
+        pickupLongitude: 121.01,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: 14.551,
+        dropoffLongitude: 121.011,
+        preferredPickupDate: '2026-06-18',
+        preferredDeliveryDate: '2026-06-18',
+        itemDescription: 'Sweep check',
+        assignedHub: 'makati',
+        currentStatus,
+        failedAttemptCount: 0,
+      });
+      const stop = store.createStop({
+        orderId: order.id,
+        type: 'pickup',
+        scheduledDate: '2026-06-18',
+        address: order.pickupAddress,
+        latitude: order.pickupLatitude,
+        longitude: order.pickupLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: order.assignedHub,
+        isCompleted: false,
+        isPriority: false,
+      });
+      return { order, stop };
+    };
+
+    const cancelled = seed('RE-20260618-9001', 'cancelled');
+    const live = seed('RE-20260618-9002', 'confirmed');
+
+    const preview = await service.previewSummary('2026-06-18');
+    expect(preview.stopCount).toBe(1);
+    expect(preview.orderCount).toBe(1);
+
+    const result = await service.generate({ date: '2026-06-18' });
+
+    expect(store.getStop(cancelled.stop.id)?.batchId).toBeFalsy();
+    expect(store.getStop(live.stop.id)?.batchId).toBeTruthy();
+
+    const batchedOrderIds = new Set(
+      store
+        .listStops()
+        .filter((stop) => stop.batchId)
+        .map((stop) => stop.orderId),
+    );
+    expect(batchedOrderIds.has(cancelled.order.id)).toBe(false);
+
+    // Nor may it resurface in the "assign these by hand" list the admin sees
+    // next to the generated batches.
+    expect(
+      result.unassignedStops.some((stop) => stop.id === cancelled.stop.id),
+    ).toBe(false);
+  });
+
+  it('never merges a batch past maxStopsPerBatch while absorbing undersized ones', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    // One tight geographic cluster of 30 stops. The clusterer splits it into
+    // chunks of at most maxStopsPerBatch, so every plan starts legal and only
+    // the undersized-batch absorption can push one over the cap.
+    for (let index = 0; index < 30; index += 1) {
+      const lat = 14.55 + index * 0.00005;
+      const lng = 121.01 + index * 0.00005;
+      const order = store.createOrder({
+        referenceCode: `RE-20260620-C${String(index).padStart(2, '0')}`,
+        senderId: member.id,
+        recipientName: 'Cap Check',
+        recipientContact: '09170000401',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-06-20',
+        preferredDeliveryDate: '2026-06-20',
+        itemDescription: 'Cap check',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+      });
+      store.createStop({
+        orderId: order.id,
+        type: 'pickup',
+        scheduledDate: '2026-06-20',
+        address: order.pickupAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+      });
+    }
+
+    await service.generate({
+      date: '2026-06-20',
+      maxStopsPerBatch: 10,
+      minStopsPerBatch: 12,
+    });
+
+    const generated = store
+      .listBatches()
+      .filter((batch) => batch.batchDate === '2026-06-20');
+    expect(generated.length).toBeGreaterThan(0);
+
+    for (const batch of generated) {
+      const stopCount = store
+        .listStops()
+        .filter((stop) => stop.batchId === batch.id).length;
+      expect(stopCount).toBeLessThanOrEqual(10);
+    }
+  });
+
   it('assigns generated north, central, and south clusters to their matching riders', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
     (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
