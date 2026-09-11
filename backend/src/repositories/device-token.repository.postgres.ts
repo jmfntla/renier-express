@@ -67,4 +67,11 @@ export class PostgresDeviceTokenRepository extends DeviceTokenRepository {
     );
     return rows.map(rowToDeviceToken);
   }
+
+  async countActive(): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM device_tokens WHERE is_active = true',
+    );
+    return rows[0]?.count ?? 0;
+  }
 }

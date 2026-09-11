@@ -27,4 +27,8 @@ export class InMemoryDeviceTokenRepository extends DeviceTokenRepository {
   listForProfile(profileId: string): Promise<DeviceToken[]> {
     return Promise.resolve(this.store.getDeviceTokensForProfile(profileId));
   }
+
+  countActive(): Promise<number> {
+    return Promise.resolve(this.store.countDeviceTokens());
+  }
 }
