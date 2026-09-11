@@ -47,6 +47,29 @@ export function isPostPickupStatus(status: OrderStatus): boolean {
 }
 
 /**
+ * Statuses whose stops are still waiting to be put on a batch.
+ *
+ * `confirmed` is an order waiting for its pickup leg; `arrived_at_hub` is the
+ * same order waiting for its delivery leg. Every other status either has no
+ * outstanding stop to dispatch or must never be dispatched at all — most
+ * importantly `cancelled`, whose stops stay in the table with their original
+ * date and no batch, so any filter that looks only at "scheduled for this date
+ * and unbatched" will happily hand a rider a parcel the sender called off.
+ *
+ * `rescheduled` is deliberately absent: the reschedule path transitions
+ * straight on to `confirmed`, so no order rests there holding an open stop.
+ */
+export const BATCHABLE_ORDER_STATUSES: OrderStatus[] = [
+  'confirmed',
+  'arrived_at_hub',
+];
+
+/** True when `status` means the order still has stops to batch. */
+export function isBatchableStatus(status: OrderStatus): boolean {
+  return BATCHABLE_ORDER_STATUSES.includes(status);
+}
+
+/**
  * Statuses that occupy a slot in a date's delivery capacity.
  *
  * Capacity is a promise about one day's delivery workload, so the question for
