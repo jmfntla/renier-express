@@ -17,6 +17,7 @@ import {
   philippineHourOfDay,
 } from '../../common/utils/philippine-time';
 import { ImportTrainingRowDto } from './dto/import-training-data.dto';
+import { OrderStatus } from '../../store/types';
 
 export interface ForecastDay {
   date: string;
@@ -28,6 +29,49 @@ export interface ForecastDay {
 interface StoredForecast {
   generatedAt: string;
   days: ForecastDay[];
+}
+
+export type EtaUnavailableReason =
+  | 'not_yet_out_for_delivery'
+  | 'no_longer_out_for_delivery'
+  | 'unknown_order';
+
+/**
+ * Wording a tracking surface can show as-is. Deliberately phrased about the
+ * parcel rather than about the estimator, because that is what is true: the
+ * estimate is missing because of where the order is, not because anything
+ * failed.
+ */
+const ETA_UNAVAILABLE_MESSAGES: Record<EtaUnavailableReason, string> = {
+  not_yet_out_for_delivery: 'Not yet out for delivery',
+  no_longer_out_for_delivery: 'No longer out for delivery',
+  unknown_order: 'No estimate available for this order',
+};
+
+/**
+ * Statuses past the delivery leg, where an arrival time would describe a trip
+ * that has already ended. `failed_attempt` belongs here: the rider tried and
+ * the parcel is not en route. Should it be rescheduled it passes back through
+ * `confirmed`/`batched` and the estimate returns with the next dispatch.
+ */
+const ETA_TERMINAL_STATUSES: OrderStatus[] = [
+  'delivered',
+  'cancelled',
+  'returned_to_sender',
+  'failed_attempt',
+];
+
+export interface EtaEstimate {
+  orderId: string;
+  /** Minutes until arrival, or null when no estimate is being offered. */
+  estimatedMinutes: number | null;
+  source: 'xgboost' | 'rule_based' | null;
+  confidence: 'model' | null;
+  /** False means no estimate is on offer; `reason` says why. */
+  available: boolean;
+  reason: EtaUnavailableReason | null;
+  message: string | null;
+  features?: Record<string, number>;
 }
 
 const FORECAST_CONFIG_KEY = 'ai_demand_forecast';
@@ -288,33 +332,70 @@ export class AiService {
     };
   }
 
-  async getEta(orderId: string) {
-    const xgboostEnabled = this.isModelActive('xgboost');
+  /**
+   * Serve an arrival estimate only for a parcel that is actually on its way.
+   *
+   * Objective 9 places the estimate "on the tracking page at the out-for-
+   * delivery status", and that placement is not decoration: the number this
+   * endpoint returns is minutes-until-arrival. For an order still at
+   * `confirmed`, `batched` or `assigned` nobody has picked the parcel up, so
+   * there is no journey for those minutes to count down, and a recipient shown
+   * "~60 min" has been told something untrue. The same holds on the far side —
+   * an arrival time for an order already `delivered`, `cancelled`,
+   * `returned_to_sender` or sitting at `failed_attempt` describes a trip that
+   * is over or abandoned.
+   *
+   * Hence the single gate below: `out_for_delivery` and nothing else. Note
+   * this is a placement rule, independent of *which* source answers — a
+   * `rule_based` fallback in the wrong stage is as wrong as a model one.
+   *
+   * Why 200-with-a-null rather than 404 or an error: the order exists and the
+   * caller is entitled to read it, so 404 would be a lie of a different kind,
+   * and an error status would make "no estimate yet" indistinguishable from
+   * "the estimator is down" at the one layer that can tell them apart. The
+   * response instead always carries `available`, plus a `reason` code and a
+   * renderable `message`, so a tracking surface can say "not yet out for
+   * delivery" in its own words. `available: false` today means only that the
+   * order is in the wrong stage; a live order always gets a number, because
+   * the rule-based default answers whenever the model cannot.
+   *
+   * An unknown order takes the same shape rather than throwing, so the one
+   * documented contract covers every call and `computeAndStoreEta` (which is
+   * fire-and-forget) has nothing to catch.
+   */
+  async getEta(orderId: string): Promise<EtaEstimate> {
+    const order = await this.orders.getById(orderId);
+    if (!order) {
+      return this.etaUnavailable(orderId, 'unknown_order');
+    }
+    if (order.currentStatus !== 'out_for_delivery') {
+      return this.etaUnavailable(
+        orderId,
+        ETA_TERMINAL_STATUSES.includes(order.currentStatus)
+          ? 'no_longer_out_for_delivery'
+          : 'not_yet_out_for_delivery',
+      );
+    }
+
     const defaultMinutes = this.store.getSystemConfig<number>(
       'default_delivery_window_minutes',
       60,
     );
+    const ruleBased: EtaEstimate = {
+      orderId,
+      estimatedMinutes: defaultMinutes,
+      source: 'rule_based',
+      confidence: null,
+      available: true,
+      reason: null,
+      message: null,
+    };
 
-    if (!xgboostEnabled) {
-      return {
-        orderId,
-        estimatedMinutes: defaultMinutes,
-        source: 'rule_based',
-        confidence: null,
-      };
+    if (!this.isModelActive('xgboost')) {
+      return ruleBased;
     }
 
     try {
-      const order = await this.orders.getById(orderId);
-      if (!order) {
-        return {
-          orderId,
-          estimatedMinutes: defaultMinutes,
-          source: 'rule_based',
-          confidence: null,
-        };
-      }
-
       const features = await this.extractEtaFeatures(order);
 
       const inputPath = join(tmpdir(), `renier-eta-${Date.now()}.json`);
@@ -334,6 +415,9 @@ export class AiService {
             estimatedMinutes: result.estimated_minutes,
             source: 'xgboost',
             confidence: 'model',
+            available: true,
+            reason: null,
+            message: null,
             features,
           };
         }
@@ -348,11 +432,21 @@ export class AiService {
       this.logger.warn(`XGBoost ETA failed, falling back: ${error}`);
     }
 
+    return ruleBased;
+  }
+
+  private etaUnavailable(
+    orderId: string,
+    reason: EtaUnavailableReason,
+  ): EtaEstimate {
     return {
       orderId,
-      estimatedMinutes: defaultMinutes,
-      source: 'rule_based',
+      estimatedMinutes: null,
+      source: null,
       confidence: null,
+      available: false,
+      reason,
+      message: ETA_UNAVAILABLE_MESSAGES[reason],
     };
   }
 
@@ -364,9 +458,18 @@ export class AiService {
   async computeAndStoreEta(orderId: string): Promise<void> {
     try {
       const eta = await this.getEta(orderId);
+      // Only a live order gets an estimate. Writing a null back would wipe the
+      // value cached at dispatch, so a caller that reaches here off the
+      // delivery leg leaves the stored ETA alone.
+      if (!eta.available || eta.estimatedMinutes === null) {
+        this.logger.log(
+          `No ETA to store for order ${orderId} (${eta.reason ?? 'unavailable'})`,
+        );
+        return;
+      }
       await this.orders.update(orderId, {
         estimatedDeliveryMinutes: eta.estimatedMinutes,
-        etaSource: eta.source,
+        etaSource: eta.source ?? undefined,
         etaComputedAt: this.clock.now().toISOString(),
       });
       this.logger.log(
