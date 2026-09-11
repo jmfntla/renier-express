@@ -73,6 +73,18 @@ export class PostgresAiTrainingDataRepository extends AiTrainingDataRepository {
   }
 
   /**
+   * Prefix match written as `left(order_id, n) = prefix` rather than a LIKE,
+   * so the caller's prefix needs no `%`/`_` escaping.
+   */
+  async deleteByOrderIdPrefix(prefix: string): Promise<number> {
+    const { rowCount } = await this.pg.query(
+      'DELETE FROM ai_training_data WHERE left(order_id, $2) = $1',
+      [prefix, prefix.length],
+    );
+    return rowCount ?? 0;
+  }
+
+  /**
    * Multi-row INSERT. The bundled dataset is ~6.9k rows, and seeding it one
    * statement at a time made a cold boot against a hosted database take
    * minutes; a chunked VALUES list turns that into a handful of round-trips.

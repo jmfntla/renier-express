@@ -60,16 +60,49 @@ describe('AiTrainingSeederService', () => {
     }
   });
 
-  it('does not re-seed a store that already has rows', async () => {
+  // The guard used to be `count() > 0`, so a single live row — one real
+  // delivery, on any environment that keeps its rows — locked the dataset out
+  // forever and left both models training on live traffic alone.
+  it('seeds the dataset even when live rows are already on record', async () => {
     await repo.create({
-      orderId: 'existing',
+      orderId: 'c0ffee00-0000-4000-8000-000000000001',
       bookingDate: '2026-01-01',
       bookingCountForDate: 1,
+      actualDeliveryDurationMinutes: 42,
     });
 
-    const imported = await seeder.seed();
+    const total = await seeder.seed();
 
-    expect(imported).toBe(1);
-    expect(await repo.count()).toBe(1);
+    expect(total).toBeGreaterThan(5000);
+    expect(await repo.count()).toBe(total);
+    // The live row survives seeding.
+    const live = (await repo.list()).filter(
+      (row) => !row.orderId.startsWith('seed-'),
+    );
+    expect(live).toHaveLength(1);
+    expect(live[0].orderId).toBe('c0ffee00-0000-4000-8000-000000000001');
+  });
+
+  it('skips the dataset once the marker records the same version', async () => {
+    const first = await seeder.seed();
+    const countAfterFirst = await repo.count();
+
+    const second = await seeder.seed();
+
+    expect(second).toBe(first);
+    expect(await repo.count()).toBe(countAfterFirst);
+  });
+
+  // The marker is written through to system_config asynchronously, so a boot
+  // can insert the rows and still lose the marker. Re-seeding then has to
+  // converge on one copy rather than stack a second.
+  it('replaces the previous copy when the marker was lost', async () => {
+    const first = await seeder.seed();
+    store.setSystemConfig('ai_dataset_seeded', undefined);
+
+    const second = await seeder.seed();
+
+    expect(second).toBe(first);
+    expect(await repo.count()).toBe(first);
   });
 });
