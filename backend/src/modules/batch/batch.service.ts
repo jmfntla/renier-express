@@ -9,6 +9,10 @@ import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import {
+  hasRiderStarted,
+  isBatchableStatus,
+} from '../../common/constants/status-transitions';
+import {
   isInCurrentTestRunScope,
   scopeToCurrentTestRun,
 } from '../../common/test-run-scope';
@@ -28,6 +32,7 @@ import {
   Profile,
   RiderProfile,
   Stop,
+  TimeWindow,
 } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { RouteService } from '../route/route.service';
@@ -235,6 +240,31 @@ export class BatchService {
     );
   }
 
+  private async notifyBatchUnconfirmed(batch: Batch): Promise<void> {
+    if (!batch.assignedRiderId) {
+      return;
+    }
+
+    const riderProfile = await this.riderProfiles.getById(
+      batch.assignedRiderId,
+    );
+    if (!riderProfile) {
+      return;
+    }
+
+    // Persistent, like the deletion alert: the rider was told they had this
+    // work, and may already be planning their day around it. Work being taken
+    // away is exactly the kind of thing they must not miss because they
+    // happened not to be looking at the app.
+    this.notificationService.notify(
+      riderProfile.profileId,
+      'Batch on hold',
+      `Batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate} has been put back on hold. Do not start it — you will be notified if it is reassigned to you.`,
+      { batchId: batch.id, batchDate: batch.batchDate },
+      true,
+    );
+  }
+
   private async requireBatch(batchId: string): Promise<Batch> {
     const batch = await this.batches.getById(batchId);
     if (!batch) {
@@ -251,6 +281,30 @@ export class BatchService {
       );
     }
     return batch;
+  }
+
+  /**
+   * Whether a rider has begun the batch, and it can therefore no longer be
+   * pulled back from them.
+   *
+   * Two things independently mean "started", because the two halves of the
+   * model advance separately. A completed stop is the rider's own record that
+   * they were there — it is written by the stop-completion path and survives
+   * whatever the order status says. An order past `assigned` is the status
+   * side of the same story, and it moves for legs that have no stop on *this*
+   * batch (a same-day order whose pickup was worked here reaches
+   * `arrived_at_hub` while its delivery stop is still open). Checking only one
+   * of the two would leave a batch that is visibly underway looking untouched.
+   *
+   * Deliberately narrow: an admin who confirmed the wrong batch a minute ago
+   * should get it back, so nothing here treats the mere passage of time, the
+   * batch date, or a cancelled order as work in progress.
+   */
+  private static hasBatchStarted(stops: Stop[], orders: Order[]): boolean {
+    return (
+      stops.some((stop) => stop.isCompleted) ||
+      orders.some((order) => hasRiderStarted(order.currentStatus))
+    );
   }
 
   private async refreshBatchStopCount(batchId: string): Promise<Batch> {
@@ -305,10 +359,7 @@ export class BatchService {
           (stop) => stop.batchId && confirmedBatchIds.has(stop.batchId),
         );
 
-        if (
-          hasConfirmedBatchStop &&
-          ['confirmed', 'arrived_at_hub'].includes(order.currentStatus)
-        ) {
+        if (hasConfirmedBatchStop && isBatchableStatus(order.currentStatus)) {
           await this.transitionOrder(order.id, 'batched');
         } else if (
           !hasConfirmedBatchStop &&
@@ -613,6 +664,94 @@ export class BatchService {
     return normalizedClusters
       .map(({ label, stop_ids }) => ({ label, stop_ids }))
       .sort((left, right) => left.label - right.label);
+  }
+
+  /**
+   * The windows a set of stops commits to. An empty set means unconstrained:
+   * a stop with no preference is not a fourth window, it is compatible with
+   * every other stop.
+   *
+   * Reads `timeWindowPreference` off the stop and nothing else, because that
+   * is exactly the field sent to cluster.py as `time_window`. If this fell
+   * back to the order the two layers would partition differently.
+   */
+  private timeWindowsOf(
+    stopIds: string[],
+    stopById: Map<string, Stop>,
+  ): Set<TimeWindow> {
+    const windows = new Set<TimeWindow>();
+    for (const stopId of stopIds) {
+      const window = stopById.get(stopId)?.timeWindowPreference;
+      if (window) {
+        windows.add(window);
+      }
+    }
+    return windows;
+  }
+
+  private timeWindowsCompatible(
+    left: Set<TimeWindow>,
+    right: Set<TimeWindow>,
+  ): boolean {
+    return new Set([...left, ...right]).size <= 1;
+  }
+
+  /**
+   * Divide each cluster into parts that share one time window.
+   *
+   * cluster.py already does this, so on the normal path every cluster arrives
+   * pure and this is a no-op. It earns its place on the two paths that bypass
+   * the Python partition: `runClusterFallback` when the interpreter is
+   * missing, and the noise re-attachment in `normalizeClusters`.
+   *
+   * Like the Python step, it only ever divides a cluster — no stop moves
+   * between clusters — so proximity stays the primary qualifier.
+   */
+  private partitionClustersByTimeWindow(
+    clusters: Array<{ label: number; stop_ids: string[] }>,
+    hubStops: Stop[],
+  ): Array<{ label: number; stop_ids: string[] }> {
+    const stopById = new Map(hubStops.map((stop) => [stop.id, stop] as const));
+    const partitioned: Array<{ label: number; stop_ids: string[] }> = [];
+    let nextLabel = Math.max(...clusters.map((c) => c.label), -1) + 1;
+
+    for (const cluster of clusters) {
+      const byWindow = new Map<TimeWindow, string[]>();
+      const unconstrained: string[] = [];
+
+      for (const stopId of cluster.stop_ids) {
+        const window = stopById.get(stopId)?.timeWindowPreference;
+        if (window) {
+          byWindow.set(window, [...(byWindow.get(window) ?? []), stopId]);
+        } else {
+          unconstrained.push(stopId);
+        }
+      }
+
+      if (byWindow.size <= 1) {
+        partitioned.push(cluster);
+        continue;
+      }
+
+      const parts = [...byWindow.keys()]
+        .sort()
+        .map((window) => byWindow.get(window)!);
+
+      // No preference rides along with the largest part rather than becoming
+      // a batch of its own.
+      if (unconstrained.length > 0) {
+        parts.reduce((largest, part) =>
+          part.length > largest.length ? part : largest,
+        ).push(...unconstrained);
+      }
+
+      partitioned.push({ label: cluster.label, stop_ids: parts[0] });
+      for (const part of parts.slice(1)) {
+        partitioned.push({ label: nextLabel++, stop_ids: part });
+      }
+    }
+
+    return partitioned.sort((left, right) => left.label - right.label);
   }
 
   private coalesceSameDayOrderClusters(
@@ -1023,6 +1162,8 @@ export class BatchService {
   private applyBatchConstraints(
     plans: Array<{ hub: HubConst; plan: DraftBatchPlan }>,
     minStopsPerBatch: number,
+    maxStopsPerBatch: number,
+    stopById: Map<string, Stop>,
   ): Array<{ hub: HubConst; plan: DraftBatchPlan }> {
     const hubs = [...new Set(plans.map((p) => p.hub))];
 
@@ -1032,22 +1173,55 @@ export class BatchService {
       plan: { ...p.plan, stop_ids: [...p.plan.stop_ids] },
     }));
 
-    // minStopsPerBatch — applied per hub to preserve geographic coherence
+    // minStopsPerBatch — applied per hub to preserve geographic coherence.
+    //
+    // The three limits are not equals. maxStopsPerBatch is what a rider can
+    // physically carry in a shift and the time window is a commitment made to
+    // the recipient; minStopsPerBatch is an efficiency preference about not
+    // sending anyone out for three parcels. So absorption only ever merges
+    // into a batch that has room and runs in the same window, and an
+    // undersized batch with nowhere legal to go stays undersized. Merging
+    // blind is what let a run with a cap of 25 produce a 47-stop batch: every
+    // plan left the packer under the cap and this loop piled them back up
+    // again.
     if (minStopsPerBatch > 0) {
       for (const hub of hubs) {
         const hubPlans = result.filter((p) => p.hub === hub);
+        // Undersized plans that no sibling can take. Parking them keeps the
+        // loop moving to the next candidate rather than stopping at the first
+        // one that cannot be placed.
+        const stranded = new Set<(typeof hubPlans)[number]>();
         let changed = true;
-        while (changed) {
+        while (changed && hubPlans.length > 1) {
           changed = false;
-          const smallIdx = hubPlans.findIndex(
-            (p) => p.plan.stop_ids.length < minStopsPerBatch,
+          const small = hubPlans.find(
+            (p) =>
+              p.plan.stop_ids.length < minStopsPerBatch && !stranded.has(p),
           );
-          if (smallIdx === -1 || hubPlans.length === 1) break;
-          const [small] = hubPlans.splice(smallIdx, 1);
-          hubPlans.sort(
-            (a, b) => a.plan.stop_ids.length - b.plan.stop_ids.length,
-          );
-          hubPlans[0].plan.stop_ids.push(...small.plan.stop_ids);
+          if (!small) break;
+
+          const smallWindows = this.timeWindowsOf(small.plan.stop_ids, stopById);
+          const host = hubPlans
+            .filter(
+              (p) =>
+                p !== small &&
+                p.plan.stop_ids.length + small.plan.stop_ids.length <=
+                  maxStopsPerBatch &&
+                this.timeWindowsCompatible(
+                  smallWindows,
+                  this.timeWindowsOf(p.plan.stop_ids, stopById),
+                ),
+            )
+            .sort((a, b) => a.plan.stop_ids.length - b.plan.stop_ids.length)[0];
+
+          if (!host) {
+            stranded.add(small);
+            changed = true;
+            continue;
+          }
+
+          hubPlans.splice(hubPlans.indexOf(small), 1);
+          host.plan.stop_ids.push(...small.plan.stop_ids);
           changed = true;
         }
         result = [...result.filter((p) => p.hub !== hub), ...hubPlans];
@@ -1061,6 +1235,7 @@ export class BatchService {
     clusters: ClusterAssignmentCandidate[],
     riderAssignments: Map<number, string | null>,
     maxStopsPerBatch: number,
+    stopById: Map<string, Stop>,
   ): DraftBatchPlan[] {
     const clustersByAssignee = new Map<string, ClusterAssignmentCandidate[]>();
 
@@ -1086,9 +1261,18 @@ export class BatchService {
       let currentStopIds: string[] = [];
 
       for (const cluster of sortedClusters) {
+        // A rider can run a morning batch and an evening batch on the same
+        // day; what they cannot do is run one batch that is both. Windows
+        // start a new batch here for the same reason the cap does.
+        const wouldMixWindows = !this.timeWindowsCompatible(
+          this.timeWindowsOf(currentStopIds, stopById),
+          this.timeWindowsOf(cluster.stop_ids, stopById),
+        );
+
         if (
           currentStopIds.length > 0 &&
-          currentStopIds.length + cluster.stop_ids.length > maxStopsPerBatch
+          (wouldMixWindows ||
+            currentStopIds.length + cluster.stop_ids.length > maxStopsPerBatch)
         ) {
           batchPlans.push({
             assignedRiderId,
@@ -1295,10 +1479,20 @@ export class BatchService {
         ? allRiderProfiles.filter((r) => dto.availableRiderIds!.includes(r.id))
         : allRiderProfiles.filter((r) => r.isAvailable);
 
+    // A stop is only work if its order still wants it done. Matching on date
+    // and "no batch yet" alone kept sweeping up the stops of cancelled orders,
+    // which stay on their original date forever, and dispatching riders to
+    // collect parcels the sender had already called off.
+    const isDispatchable = (stop: Stop): boolean => {
+      const order = orderById.get(stop.orderId);
+      return order !== undefined && isBatchableStatus(order.currentStatus);
+    };
+
     const eligibleStops = allStops.filter(
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
+        isDispatchable(stop) &&
         isInCurrentTestRunScope(stop),
     );
 
@@ -1370,8 +1564,21 @@ export class BatchService {
         clusterOutput,
         hubStops,
       );
-      const coalescedClusters = this.coalesceSameDayOrderClusters(
+      // Objective 3's secondary qualifier. cluster.py already partitions, so
+      // this is a no-op on the normal path; it covers the JS fallback and the
+      // noise re-attachment above, which do not.
+      //
+      // It runs before coalescing deliberately: a same-day pickup and its
+      // delivery have to ride together, so if a stop-level window override
+      // ever put that pair in different windows, the pair wins. That is the
+      // one place a batch can still hold two windows, and it is the right
+      // trade — the parcel cannot be delivered before it is collected.
+      const windowedClusters = this.partitionClustersByTimeWindow(
         normalizedClusters,
+        hubStops,
+      );
+      const coalescedClusters = this.coalesceSameDayOrderClusters(
+        windowedClusters,
         hubStops,
         orderById,
       );
@@ -1418,6 +1625,7 @@ export class BatchService {
         clustersWithCentroid,
         riderAssignments,
         maxStopsPerBatch,
+        stopById,
       );
 
       for (const plan of batchPlans) {
@@ -1442,6 +1650,8 @@ export class BatchService {
       allBatchPlans = this.applyBatchConstraints(
         allBatchPlans,
         dto.minStopsPerBatch,
+        maxStopsPerBatch,
+        stopById,
       );
     }
 
@@ -1498,6 +1708,7 @@ export class BatchService {
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
+        isDispatchable(stop) &&
         isInCurrentTestRunScope(stop),
     );
 
@@ -1542,10 +1753,22 @@ export class BatchService {
 
   async previewSummary(dateValue: string) {
     const date = dateValue.slice(0, 10);
-    const stops = (await this.stops.list()).filter(
+    const [stopRows, allOrders] = await Promise.all([
+      this.stops.list(),
+      this.orders.list(),
+    ]);
+    // Counted with the same rule generate() batches by, so the preview the
+    // admin approves matches the batches they get.
+    const batchableOrderIds = new Set(
+      allOrders
+        .filter((order) => isBatchableStatus(order.currentStatus))
+        .map((order) => order.id),
+    );
+    const stops = stopRows.filter(
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
+        batchableOrderIds.has(stop.orderId) &&
         isInCurrentTestRunScope(stop),
     );
 
@@ -1623,12 +1846,16 @@ export class BatchService {
     );
 
     return allStops
-      .filter(
-        (stop) =>
+      .filter((stop) => {
+        const order = orderById.get(stop.orderId);
+        return (
           stop.scheduledDate === batch.batchDate &&
           stop.assignedHub === batch.assignedHub &&
-          !stop.batchId,
-      )
+          !stop.batchId &&
+          order !== undefined &&
+          isBatchableStatus(order.currentStatus)
+        );
+      })
       .map((stop) => {
         const order = orderById.get(stop.orderId);
         const pickupStop = pickupStopByOrderId.get(stop.orderId);
@@ -1667,6 +1894,18 @@ export class BatchService {
       );
     }
 
+    // Unconfirming is not a field you can set. It has to check that no rider
+    // has started the batch, walk every order back to `batched`, and tell the
+    // rider the work is on hold — none of which this method does. Flipping the
+    // flag here would leave the orders stranded at `assigned` on a batch that
+    // claims to be a draft, which is a worse state than the one the admin was
+    // trying to get out of.
+    if (dto.isConfirmed === false) {
+      throw new BadRequestException(
+        'Use POST /admin/batches/:id/unconfirm to undo a confirmation.',
+      );
+    }
+
     const patch: {
       assignedRiderId?: string;
       isConfirmed?: boolean;
@@ -1687,11 +1926,10 @@ export class BatchService {
         const order = await this.orders.getById(stop.orderId);
         if (
           order &&
-          ['confirmed', 'batched', 'arrived_at_hub'].includes(
-            order.currentStatus,
-          )
+          (isBatchableStatus(order.currentStatus) ||
+            order.currentStatus === 'batched')
         ) {
-          if (['confirmed', 'arrived_at_hub'].includes(order.currentStatus)) {
+          if (isBatchableStatus(order.currentStatus)) {
             await this.transitionOrder(order.id, 'batched');
           }
           await this.transitionOrder(order.id, 'assigned');
@@ -1709,6 +1947,69 @@ export class BatchService {
     if (!wasConfirmed && savedBatch.isConfirmed) {
       await this.notifyBatchConfirmed(savedBatch);
     }
+
+    return savedBatch;
+  }
+
+  /**
+   * Undo a confirmation, returning the batch to the editable draft state.
+   *
+   * Confirming used to be a one-way door: every edit path guards on
+   * `isConfirmed`, so an admin who confirmed the wrong batch, or confirmed it
+   * onto the wrong rider, had no way back. The only workaround was cancelling
+   * every order on the batch, which destroys real bookings to fix an
+   * administrative slip.
+   *
+   * This is the inverse of the `isConfirmed: true` half of `update`: the batch
+   * goes back to unconfirmed and its orders walk back from `assigned` to
+   * `batched`, which is where confirming found them. Stops are left exactly as
+   * they are — they still belong to the batch, and the route sequence computed
+   * for them is still valid — so a re-confirm is a single call and not a
+   * rebuild.
+   *
+   * The rider keeps the assignment. Unconfirming is how an admin reaches the
+   * edit paths, and reassigning is a separate, explicit `PATCH`; clearing the
+   * rider here would silently turn "let me fix the stop list" into "lose the
+   * rider I picked".
+   */
+  async unconfirm(batchId: string) {
+    const batch = await this.requireBatch(batchId);
+
+    if (!batch.isConfirmed) {
+      throw new BadRequestException(
+        'This batch is not confirmed, so there is nothing to undo.',
+      );
+    }
+
+    const batchStops = (await this.stops.list()).filter(
+      (stop) => stop.batchId === batch.id,
+    );
+    const orderIds = [...new Set(batchStops.map((stop) => stop.orderId))];
+    const orders = (
+      await Promise.all(orderIds.map((orderId) => this.orders.getById(orderId)))
+    ).filter((order): order is Order => order != null);
+
+    if (BatchService.hasBatchStarted(batchStops, orders)) {
+      throw new BadRequestException(
+        'This batch is already underway and can no longer be unconfirmed. Cancel the affected orders instead.',
+      );
+    }
+
+    const savedBatch = await this.batches.update(batch.id, {
+      isConfirmed: false,
+    });
+
+    // Only orders confirming actually moved. Anything else on the batch — a
+    // cancelled order, or one left at `batched` because it was already there —
+    // is not ours to rewind, and `assigned -> batched` is the one edge the
+    // transition table opens for this.
+    for (const order of orders) {
+      if (order.currentStatus === 'assigned') {
+        await this.transitionOrder(order.id, 'batched');
+      }
+    }
+
+    await this.notifyBatchUnconfirmed(savedBatch);
 
     return savedBatch;
   }

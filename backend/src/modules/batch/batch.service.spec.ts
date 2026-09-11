@@ -8,6 +8,9 @@ import { execFile } from 'child_process';
 import { runWithRequestContext } from '../../common/request-context';
 import { AppStore } from '../../store/app.store';
 import { OrderStatus } from '../../store/types';
+import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
+import { OrderRepository } from '../../repositories/order.repository';
+import { StopRepository } from '../../repositories/stop.repository';
 import { SettingsService } from '../settings/settings.service';
 import { NotificationService } from '../notification/notification.service';
 import {
@@ -25,6 +28,8 @@ import { RouteService } from '../route/route.service';
 describe('BatchService', () => {
   let store: AppStore;
   let service: BatchService;
+  let orderRepository: OrderRepository;
+  let stopRepository: StopRepository;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -47,6 +52,8 @@ describe('BatchService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(BatchService);
+    orderRepository = moduleRef.get(OrderRepository);
+    stopRepository = moduleRef.get(StopRepository);
   });
 
   afterEach(() => {
@@ -525,6 +532,165 @@ describe('BatchService', () => {
     ).not.toContain('batched');
   });
 
+  it('leaves the stops of a cancelled order out of generation', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    // Cancelling detaches a stop from its batch but leaves it on its original
+    // date with no batch, which is exactly the shape generation used to treat
+    // as "unbatched work for this date".
+    const seed = (reference: string, currentStatus: OrderStatus) => {
+      const order = store.createOrder({
+        referenceCode: reference,
+        senderId: member.id,
+        recipientName: 'Cancelled Sweep',
+        recipientContact: '09170000301',
+        pickupAddress: 'Pickup',
+        pickupLatitude: 14.55,
+        pickupLongitude: 121.01,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: 14.551,
+        dropoffLongitude: 121.011,
+        preferredPickupDate: '2026-06-18',
+        preferredDeliveryDate: '2026-06-18',
+        itemDescription: 'Sweep check',
+        assignedHub: 'makati',
+        currentStatus,
+        failedAttemptCount: 0,
+      });
+      const stop = store.createStop({
+        orderId: order.id,
+        type: 'pickup',
+        scheduledDate: '2026-06-18',
+        address: order.pickupAddress,
+        latitude: order.pickupLatitude,
+        longitude: order.pickupLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: order.assignedHub,
+        isCompleted: false,
+        isPriority: false,
+      });
+      return { order, stop };
+    };
+
+    const cancelled = seed('RE-20260618-9001', 'cancelled');
+    const live = seed('RE-20260618-9002', 'confirmed');
+
+    const preview = await service.previewSummary('2026-06-18');
+    expect(preview.stopCount).toBe(1);
+    expect(preview.orderCount).toBe(1);
+
+    const result = await service.generate({ date: '2026-06-18' });
+
+    expect(store.getStop(cancelled.stop.id)?.batchId).toBeFalsy();
+    expect(store.getStop(live.stop.id)?.batchId).toBeTruthy();
+
+    const batchedOrderIds = new Set(
+      store
+        .listStops()
+        .filter((stop) => stop.batchId)
+        .map((stop) => stop.orderId),
+    );
+    expect(batchedOrderIds.has(cancelled.order.id)).toBe(false);
+
+    // Nor may it resurface in the "assign these by hand" list the admin sees
+    // next to the generated batches.
+    expect(
+      result.unassignedStops.some((stop) => stop.id === cancelled.stop.id),
+    ).toBe(false);
+  });
+
+  it('never merges a batch past maxStopsPerBatch while absorbing undersized ones', async () => {
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+
+    // One tight geographic cluster of 30 stops. The clusterer splits it into
+    // chunks of at most maxStopsPerBatch, so every plan starts legal and only
+    // the undersized-batch absorption can push one over the cap.
+    for (let index = 0; index < 30; index += 1) {
+      const lat = 14.55 + index * 0.00005;
+      const lng = 121.01 + index * 0.00005;
+      const order = store.createOrder({
+        referenceCode: `RE-20260620-C${String(index).padStart(2, '0')}`,
+        senderId: member.id,
+        recipientName: 'Cap Check',
+        recipientContact: '09170000401',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-06-20',
+        preferredDeliveryDate: '2026-06-20',
+        itemDescription: 'Cap check',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+      });
+      store.createStop({
+        orderId: order.id,
+        type: 'pickup',
+        scheduledDate: '2026-06-20',
+        address: order.pickupAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+      });
+    }
+
+    await service.generate({
+      date: '2026-06-20',
+      maxStopsPerBatch: 10,
+      minStopsPerBatch: 12,
+    });
+
+    const generated = store
+      .listBatches()
+      .filter((batch) => batch.batchDate === '2026-06-20');
+    expect(generated.length).toBeGreaterThan(0);
+
+    for (const batch of generated) {
+      const stopCount = store
+        .listStops()
+        .filter((stop) => stop.batchId === batch.id).length;
+      expect(stopCount).toBeLessThanOrEqual(10);
+    }
+  });
+
   it('assigns generated north, central, and south clusters to their matching riders', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
     (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
@@ -946,6 +1112,268 @@ describe('BatchService', () => {
     expect(
       store.listBatches().filter((batch) => batch.batchDate === '2026-05-11'),
     ).toHaveLength(1);
+  });
+
+  it('splits one geographic cluster into separate batches when its stops were promised different time windows', async () => {
+    // Objective 3's secondary qualifier, through the JS fallback path: the
+    // fallback DBSCAN knows nothing about windows, so everything at one
+    // address arrives as a single cluster and partitionClustersByTimeWindow
+    // has to do the dividing. One rider is available, so without the window
+    // rule the packer would put all five stops in one batch.
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    store.getRiderProfile(centralRider.id)!.isAvailable = false;
+    store.getRiderProfile(northRider.id)!.isAvailable = false;
+
+    const createOrderAndStop = (
+      referenceCode: string,
+      lat: number,
+      lng: number,
+      timeWindowPreference?: 'morning' | 'afternoon' | 'evening',
+    ) => {
+      const order = store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'One Address',
+        recipientContact: '09170000113',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-13',
+        preferredDeliveryDate: '2026-05-13',
+        itemDescription: 'Bulk sender',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+        ...(timeWindowPreference ? { timeWindowPreference } : {}),
+      });
+
+      return store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-13',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        ...(timeWindowPreference ? { timeWindowPreference } : {}),
+      });
+    };
+
+    const morning = [
+      createOrderAndStop('RE-20260513-6001', 14.548, 121.041, 'morning'),
+      createOrderAndStop('RE-20260513-6002', 14.5481, 121.0411, 'morning'),
+      createOrderAndStop('RE-20260513-6003', 14.5482, 121.0412, 'morning'),
+    ];
+    const evening = [
+      createOrderAndStop('RE-20260513-6004', 14.5483, 121.0413, 'evening'),
+      createOrderAndStop('RE-20260513-6005', 14.5484, 121.0414, 'evening'),
+    ];
+
+    await service.generate({
+      date: '2026-05-13',
+      availableRiderIds: [southRider.id],
+    });
+
+    const batchIdOf = (stopId: string) => store.getStop(stopId)!.batchId!;
+    const morningBatchIds = new Set(morning.map((stop) => batchIdOf(stop.id)));
+    const eveningBatchIds = new Set(evening.map((stop) => batchIdOf(stop.id)));
+
+    expect(morningBatchIds.size).toBe(1);
+    expect(eveningBatchIds.size).toBe(1);
+    expect([...morningBatchIds][0]).not.toBe([...eveningBatchIds][0]);
+
+    const generatedBatches = store
+      .listBatches()
+      .filter((batch) => batch.batchDate === '2026-05-13');
+    expect(generatedBatches).toHaveLength(2);
+    // Proximity is unchanged: the same rider still runs both halves of the day.
+    expect(
+      generatedBatches.every(
+        (batch) => batch.assignedRiderId === southRider.id,
+      ),
+    ).toBe(true);
+    expect(
+      generatedBatches
+        .map((batch) => batch.stopCount)
+        .sort((left, right) => left - right),
+    ).toEqual([2, 3]);
+  });
+
+  it('leaves a batch under the minimum stop count rather than absorbing it into a different time window', async () => {
+    // cluster.py now returns window-pure clusters, so this covers what happens
+    // after them: minStopsPerBatch is an efficiency preference and the window
+    // is a commitment, so the two-stop evening batch stays two stops instead of
+    // being folded into the three-stop morning one.
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    store.getRiderProfile(centralRider.id)!.isAvailable = false;
+    store.getRiderProfile(northRider.id)!.isAvailable = false;
+
+    const createOrderAndStop = (
+      referenceCode: string,
+      lat: number,
+      lng: number,
+      timeWindowPreference: 'morning' | 'afternoon' | 'evening',
+    ) => {
+      const order = store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'Windowed',
+        recipientContact: '09170000114',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-14',
+        preferredDeliveryDate: '2026-05-14',
+        itemDescription: 'Windowed work',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+        timeWindowPreference,
+      });
+
+      return store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-14',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        timeWindowPreference,
+      });
+    };
+
+    const morning = [
+      createOrderAndStop('RE-20260514-7001', 14.548, 121.041, 'morning'),
+      createOrderAndStop('RE-20260514-7002', 14.5481, 121.0411, 'morning'),
+      createOrderAndStop('RE-20260514-7003', 14.5482, 121.0412, 'morning'),
+    ];
+    const evening = [
+      createOrderAndStop('RE-20260514-7004', 14.5483, 121.0413, 'evening'),
+      createOrderAndStop('RE-20260514-7005', 14.5484, 121.0414, 'evening'),
+    ];
+
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        const scriptPath = String((args[1] as string[])?.[0] ?? '');
+        if (scriptPath.endsWith('cluster.py')) {
+          callback(
+            null,
+            JSON.stringify({
+              clusters: [
+                {
+                  label: 0,
+                  cluster_id: 0,
+                  stop_ids: morning.map((stop) => stop.id),
+                },
+                {
+                  label: 1,
+                  cluster_id: 1,
+                  stop_ids: evening.map((stop) => stop.id),
+                },
+              ],
+              noise: [],
+            }),
+            '',
+          );
+        } else {
+          callback(
+            new Error(`Unexpected script ${String(args[0])} ${scriptPath}`),
+            '',
+            '',
+          );
+        }
+        return {} as any;
+      },
+    );
+
+    await service.generate({
+      date: '2026-05-14',
+      availableRiderIds: [southRider.id],
+      minStopsPerBatch: 3,
+    });
+
+    const generatedBatches = store
+      .listBatches()
+      .filter((batch) => batch.batchDate === '2026-05-14');
+
+    expect(generatedBatches).toHaveLength(2);
+    expect(
+      generatedBatches
+        .map((batch) => batch.stopCount)
+        .sort((left, right) => left - right),
+    ).toEqual([2, 3]);
+
+    const windowsOfBatch = (batchId: string) =>
+      new Set(
+        store
+          .listStops()
+          .filter((stop) => stop.batchId === batchId)
+          .map((stop) => stop.timeWindowPreference),
+      );
+    for (const batch of generatedBatches) {
+      expect(windowsOfBatch(batch.id).size).toBe(1);
+    }
   });
 
   it('packs multiple assigned clusters into the minimum rider batch count allowed by max stops', async () => {
@@ -1813,6 +2241,188 @@ describe('BatchService', () => {
       expect(listItem.statusLabel).toBe('Unassigned');
       expect(detail.status).toBe('draft');
       expect(detail.statusLabel).toBe('Unassigned');
+    });
+  });
+  describe('unconfirm', () => {
+    /**
+     * A confirmed batch with one rider, one order and one delivery stop —
+     * the state `update({ isConfirmed: true })` leaves behind.
+     */
+    const seedConfirmedBatch = async (reference: string) => {
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+      const riderUser = store
+        .listProfiles()
+        .find((profile) => profile.role === 'rider')!;
+      const riderProfile = store.getRiderByProfileId(riderUser.id)!;
+
+      const order = store.createOrder({
+        referenceCode: reference,
+        senderId: member.id,
+        recipientName: 'Cara',
+        recipientContact: '09170000021',
+        pickupAddress: 'A',
+        pickupLatitude: 14.5,
+        pickupLongitude: 121.0,
+        dropoffAddress: 'B',
+        dropoffLatitude: 14.6,
+        dropoffLongitude: 121.1,
+        preferredPickupDate: '2026-04-24',
+        preferredDeliveryDate: '2026-04-25',
+        itemDescription: 'Box',
+        assignedHub: 'makati',
+        currentStatus: 'batched',
+        failedAttemptCount: 0,
+      });
+
+      const batch = store.createBatch({
+        batchDate: '2026-04-25',
+        assignedHub: 'makati',
+        clusterLabel: 7,
+        isManuallyCreated: false,
+        isConfirmed: false,
+        isRouteOptimized: false,
+        stopCount: 1,
+      });
+
+      const stop = store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: order.preferredDeliveryDate,
+        address: order.dropoffAddress,
+        latitude: order.dropoffLatitude,
+        longitude: order.dropoffLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        batchId: batch.id,
+        assignedHub: order.assignedHub,
+        isCompleted: false,
+        isPriority: false,
+      });
+
+      // Go through the real confirm path so the test starts from the state an
+      // admin actually produces, not a hand-built approximation of it.
+      await service.update(batch.id, {
+        assignedRiderId: riderProfile.id,
+        isConfirmed: true,
+      });
+
+      return { batch, order, stop, riderUser, riderProfile };
+    };
+
+    it('releases an untouched confirmed batch back to editable', async () => {
+      const { batch, order } = await seedConfirmedBatch('RE-20260423-2001');
+      expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');
+
+      const result = await service.unconfirm(batch.id);
+
+      expect(result.isConfirmed).toBe(false);
+      expect(store.getOrder(order.id)?.currentStatus).toBe('batched');
+      // The point of unconfirming: the edit paths open up again.
+      await expect(service.delete(batch.id)).resolves.toMatchObject({
+        deletedBatchId: batch.id,
+      });
+    });
+
+    it('keeps the rider assigned and tells them the work is on hold', async () => {
+      const { batch, riderUser, riderProfile } =
+        await seedConfirmedBatch('RE-20260423-2002');
+
+      const result = await service.unconfirm(batch.id);
+
+      expect(result.assignedRiderId).toBe(riderProfile.id);
+      const alert = store
+        .listNotifications(riderUser.id)
+        .find((item) => item.title === 'Batch on hold');
+      expect(alert).toBeDefined();
+      expect(alert?.isPersistentAlert).toBe(true);
+      expect(alert?.data).toMatchObject({ batchId: batch.id });
+    });
+
+    it('leaves the batch alone once a stop has been completed', async () => {
+      const { batch, order, stop } =
+        await seedConfirmedBatch('RE-20260423-2003');
+      await stopRepository.update(stop.id, { isCompleted: true });
+
+      await expect(service.unconfirm(batch.id)).rejects.toThrow(
+        /already underway/i,
+      );
+      expect(store.getBatch(batch.id)?.isConfirmed).toBe(true);
+      expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');
+    });
+
+    it.each<OrderStatus>(['out_for_pickup', 'out_for_delivery'])(
+      'leaves the batch alone once an order has moved to %s',
+      async (status) => {
+        const { batch, order } = await seedConfirmedBatch(
+          `RE-20260423-21${status.length}`,
+        );
+        await orderRepository.update(order.id, { currentStatus: status });
+
+        await expect(service.unconfirm(batch.id)).rejects.toThrow(
+          /already underway/i,
+        );
+        expect(store.getBatch(batch.id)?.isConfirmed).toBe(true);
+      },
+    );
+
+    it('does not let a cancelled order block the rest of the batch', async () => {
+      const { batch, order } = await seedConfirmedBatch('RE-20260423-2004');
+      await orderRepository.update(order.id, { currentStatus: 'cancelled' });
+
+      const result = await service.unconfirm(batch.id);
+
+      expect(result.isConfirmed).toBe(false);
+      // Not ours to rewind — confirming never moved it to `assigned`.
+      expect(store.getOrder(order.id)?.currentStatus).toBe('cancelled');
+    });
+
+    it('only writes history the transition table allows', async () => {
+      const { batch, order } = await seedConfirmedBatch('RE-20260423-2005');
+
+      await service.unconfirm(batch.id);
+
+      const history = store.listOrderHistory(order.id);
+      expect(history.at(-1)).toMatchObject({
+        fromStatus: 'assigned',
+        toStatus: 'batched',
+      });
+      // `fromStatus` is absent only on the row that records the order being
+      // created, which is not a transition and has no edge to check.
+      for (const entry of history) {
+        if (entry.fromStatus === undefined) {
+          continue;
+        }
+        expect(STATUS_TRANSITIONS[entry.fromStatus]).toContain(entry.toStatus);
+      }
+    });
+
+    it('refuses a batch that was never confirmed', async () => {
+      const batch = store.createBatch({
+        batchDate: '2026-04-25',
+        assignedHub: 'makati',
+        clusterLabel: 8,
+        isManuallyCreated: false,
+        isConfirmed: false,
+        isRouteOptimized: false,
+        stopCount: 0,
+      });
+
+      await expect(service.unconfirm(batch.id)).rejects.toThrow(
+        /nothing to undo/i,
+      );
+    });
+
+    it('refuses to unconfirm through the update field', async () => {
+      const { batch, order } = await seedConfirmedBatch('RE-20260423-2006');
+
+      await expect(
+        service.update(batch.id, { isConfirmed: false }),
+      ).rejects.toThrow(/unconfirm/i);
+      // The flag must not flip without the orders walking back with it.
+      expect(store.getBatch(batch.id)?.isConfirmed).toBe(true);
+      expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');
     });
   });
 });
