@@ -43,6 +43,10 @@ export class ApiClient {
   private readonly scoped: boolean;
   private readonly timeoutMs: number;
   private readonly tokens = new Map<string, string>();
+  /** Credentials per role, so a revoked token can be replaced mid-run. */
+  private readonly credentials = new Map<string, { email: string; password: string }>();
+  /** Reverse index: which role a token belongs to. */
+  private readonly tokenOwner = new Map<string, string>();
 
   constructor(options: ClientOptions) {
     this.baseUrl = options.baseUrl.trim().replace(/\/$/, '');
@@ -51,8 +55,44 @@ export class ApiClient {
     this.timeoutMs = options.timeoutMs ?? 20_000;
   }
 
-  /** Raw request. Never throws on HTTP status - callers assert on it. */
+  /**
+   * Raw request. Never throws on HTTP status - callers assert on it.
+   *
+   * One exception to "no retries": a cached role token that comes back 401 is
+   * re-minted once and the request replayed. Token versions get bumped by
+   * things outside this run - a deploy that re-seeds, a password rotation, a
+   * logout-everywhere from another session - and a suite that reports those as
+   * authorization failures is reporting on itself, not on the system.
+   *
+   * Pass `noRetry` when the 401 IS the assertion - RX-O2-TC-06 revokes a token
+   * on purpose and must see it rejected, not quietly replaced.
+   */
   async request(
+    method: string,
+    path: string,
+    options: {
+      token?: string;
+      body?: unknown;
+      headers?: Record<string, string>;
+      noRetry?: boolean;
+    } = {},
+  ): Promise<RawResponse> {
+    const first = await this.send(method, path, options);
+    if (options.noRetry || first.status !== 401 || !options.token) return first;
+
+    const role = this.tokenOwner.get(options.token);
+    const credentials = role ? this.credentials.get(role) : undefined;
+    if (!role || !credentials) return first;
+
+    this.tokens.delete(role);
+    this.tokenOwner.delete(options.token);
+    const refreshed = await this.tokenFor(role as Role, credentials);
+    if (refreshed === options.token) return first;
+
+    return this.send(method, path, { ...options, token: refreshed });
+  }
+
+  private async send(
     method: string,
     path: string,
     options: { token?: string; body?: unknown; headers?: Record<string, string> } = {},
@@ -117,7 +157,7 @@ export class ApiClient {
     const cached = this.tokens.get(role);
     if (cached) return cached;
 
-    const response = await this.request('POST', '/auth/login', {
+    const response = await this.send('POST', '/auth/login', {
       body: { email: credentials.email, password: credentials.password },
     });
     if (!response.ok) {
@@ -131,6 +171,8 @@ export class ApiClient {
       throw new Error(`Login as ${role} returned no access token: ${response.text.slice(0, 300)}`);
     }
     this.tokens.set(role, token);
+    this.credentials.set(role, credentials);
+    this.tokenOwner.set(token, role);
     return token;
   }
 

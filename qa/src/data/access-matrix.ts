@@ -68,6 +68,7 @@ export const ACCESS_MATRIX: RoutePolicy[] = [
   { method: 'POST', path: '/admin/members/:id/suspend', url: '/admin/members/a1b2c3d4-e5f6-7890-abcd-ef1234567890/suspend', policy: ['admin'], source: 'backend/src/modules/user/user.controller.ts:78' },
   { method: 'POST', path: '/admin/members/:id/verify', url: '/admin/members/a1b2c3d4-e5f6-7890-abcd-ef1234567890/verify', policy: ['admin'], source: 'backend/src/modules/user/user.controller.ts:64' },
   { method: 'GET', path: '/admin/members/pending', url: '/admin/members/pending', policy: ['admin'], source: 'backend/src/modules/user/user.controller.ts:35' },
+  { method: 'GET', path: '/admin/notifications/status', url: '/admin/notifications/status', policy: ['admin'], source: 'backend/src/modules/notification/notification-admin.controller.ts:20' },
   { method: 'GET', path: '/admin/riders', url: '/admin/riders', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:34' },
   { method: 'PATCH', path: '/admin/riders/:id/coverage-zone', url: '/admin/riders/a1b2c3d4-e5f6-7890-abcd-ef1234567890/coverage-zone', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:52' },
   { method: 'POST', path: '/admin/routes/optimize/:batchId', url: '/admin/routes/optimize/a1b2c3d4-e5f6-7890-abcd-ef1234567890', policy: ['admin'], source: 'backend/src/modules/route/route.controller.ts:25' },

@@ -30,6 +30,30 @@ function restrictedRoutes(): RoutePolicy[] {
   return ACCESS_MATRIX.filter((route) => Array.isArray(route.policy) && !route.skip);
 }
 
+
+/**
+ * True when a route exists in source but is not on the running build.
+ *
+ * Such a route answers 404 to everyone, including the role that owns it. That
+ * is a deploy lag, not a broken guard, and reporting it as an authorization
+ * failure cries wolf every time source runs ahead of the deployment.
+ *
+ * Only decidable for routes with no path parameters: elsewhere 404 is the
+ * honest answer for a sample id that does not exist.
+ */
+async function isUndeployed(
+  context: CaseContext,
+  route: RoutePolicy,
+  ownerToken: string | undefined,
+): Promise<boolean> {
+  if (route.path.includes(':') || !ownerToken) return false;
+  const probe = await context.api.request(route.method, route.url, {
+    token: ownerToken,
+    body: route.method === 'GET' || route.method === 'DELETE' ? undefined : {},
+  });
+  return probe.status === 404;
+}
+
 async function tokens(context: CaseContext): Promise<Record<Role, string>> {
   const entries = await Promise.all(
     ROLES.map(async (role) => [
@@ -54,8 +78,18 @@ defineCase({
     const routes = restrictedRoutes();
     const checks: Check[] = [];
 
+    let undeployed = 0;
+
     for (const route of routes) {
       const allowed = route.policy as Role[];
+
+      const owner = allowed[0];
+      if (await isUndeployed(context, route, owner ? auth[owner] : undefined)) {
+        undeployed += 1;
+        context.log(`not deployed, skipped: ${route.method} ${route.path} (${route.source})`);
+        continue;
+      }
+
       for (const role of ROLES) {
         if (allowed.includes(role)) continue;
 
@@ -79,7 +113,10 @@ defineCase({
       }
     }
 
-    context.log(`probed ${routes.length} restricted routes × non-permitted roles`);
+    context.log(
+      `probed ${routes.length - undeployed} restricted routes × non-permitted roles` +
+        (undeployed ? `; ${undeployed} in source but not on this build` : ''),
+    );
     return checks;
   },
 });
@@ -131,10 +168,19 @@ defineCase({
   title: 'Every guarded route rejects an anonymous caller',
   expects: 'A request with no token to any AuthGuard-protected route returns 401.',
   async run(context) {
+    const auth = await tokens(context);
     const guarded = ACCESS_MATRIX.filter((route) => route.policy !== 'public' && !route.skip);
     const checks: Check[] = [];
+    let undeployed = 0;
 
     for (const route of guarded) {
+      const owner = Array.isArray(route.policy) ? route.policy[0] : 'admin';
+      if (await isUndeployed(context, route, auth[owner as Role])) {
+        undeployed += 1;
+        context.log(`not deployed, skipped: ${route.method} ${route.path} (${route.source})`);
+        continue;
+      }
+
       const response = await context.api.request(route.method, route.url, {
         body: route.method === 'GET' || route.method === 'DELETE' ? undefined : {},
       });
@@ -146,7 +192,10 @@ defineCase({
       );
     }
 
-    context.log(`probed ${guarded.length} guarded routes with no credentials`);
+    context.log(
+      `probed ${guarded.length - undeployed} guarded routes with no credentials` +
+        (undeployed ? `; ${undeployed} in source but not on this build` : ''),
+    );
     return checks;
   },
 });
@@ -274,9 +323,16 @@ defineCase({
   async run(context) {
     const token = await context.api.tokenFor('member', context.config.accounts.member);
 
-    const before = await context.api.request('GET', '/me', { token });
-    const revoke = await context.api.request('POST', '/auth/logout-all', { token, body: {} });
-    const after = await context.api.request('GET', '/me', { token });
+    // noRetry throughout: the point of this case is that the token stops
+    // working, and a client that silently re-authenticates would report a pass
+    // for a revocation that never happened.
+    const before = await context.api.request('GET', '/me', { token, noRetry: true });
+    const revoke = await context.api.request('POST', '/auth/logout-all', {
+      token,
+      body: {},
+      noRetry: true,
+    });
+    const after = await context.api.request('GET', '/me', { token, noRetry: true });
 
     // The cached token is dead now; drop it so later cases re-authenticate.
     context.api.forget('member');
