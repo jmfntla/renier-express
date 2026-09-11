@@ -20,6 +20,10 @@ import { printConsole, summarize, writeJson, writeMarkdown } from './core/report
 
 // Cases self-register on import.
 import './cases/o2-access.ts';
+import './cases/o7-verification.ts';
+import './cases/o8-forecast.ts';
+import './cases/o9-eta.ts';
+import './cases/o10-dashboard.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const QA_ROOT = resolve(HERE, '..');
