@@ -8,6 +8,7 @@ import { execFile } from 'child_process';
 import { writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import { isBatchableStatus } from '../../common/constants/status-transitions';
 import {
   isInCurrentTestRunScope,
   scopeToCurrentTestRun,
@@ -305,10 +306,7 @@ export class BatchService {
           (stop) => stop.batchId && confirmedBatchIds.has(stop.batchId),
         );
 
-        if (
-          hasConfirmedBatchStop &&
-          ['confirmed', 'arrived_at_hub'].includes(order.currentStatus)
-        ) {
+        if (hasConfirmedBatchStop && isBatchableStatus(order.currentStatus)) {
           await this.transitionOrder(order.id, 'batched');
         } else if (
           !hasConfirmedBatchStop &&
@@ -1023,6 +1021,7 @@ export class BatchService {
   private applyBatchConstraints(
     plans: Array<{ hub: HubConst; plan: DraftBatchPlan }>,
     minStopsPerBatch: number,
+    maxStopsPerBatch: number,
   ): Array<{ hub: HubConst; plan: DraftBatchPlan }> {
     const hubs = [...new Set(plans.map((p) => p.hub))];
 
@@ -1032,22 +1031,48 @@ export class BatchService {
       plan: { ...p.plan, stop_ids: [...p.plan.stop_ids] },
     }));
 
-    // minStopsPerBatch — applied per hub to preserve geographic coherence
+    // minStopsPerBatch — applied per hub to preserve geographic coherence.
+    //
+    // The two limits are not equals. maxStopsPerBatch is what a rider can
+    // physically carry in a shift; minStopsPerBatch is an efficiency
+    // preference about not sending anyone out for three parcels. So absorption
+    // only ever merges into a batch that has room, and an undersized batch
+    // with nowhere legal to go stays undersized. Merging blind is what let a
+    // run with a cap of 25 produce a 47-stop batch: every plan left the packer
+    // under the cap and this loop piled them back up again.
     if (minStopsPerBatch > 0) {
       for (const hub of hubs) {
         const hubPlans = result.filter((p) => p.hub === hub);
+        // Undersized plans that no sibling can take. Parking them keeps the
+        // loop moving to the next candidate rather than stopping at the first
+        // one that cannot be placed.
+        const stranded = new Set<(typeof hubPlans)[number]>();
         let changed = true;
-        while (changed) {
+        while (changed && hubPlans.length > 1) {
           changed = false;
-          const smallIdx = hubPlans.findIndex(
-            (p) => p.plan.stop_ids.length < minStopsPerBatch,
+          const small = hubPlans.find(
+            (p) =>
+              p.plan.stop_ids.length < minStopsPerBatch && !stranded.has(p),
           );
-          if (smallIdx === -1 || hubPlans.length === 1) break;
-          const [small] = hubPlans.splice(smallIdx, 1);
-          hubPlans.sort(
-            (a, b) => a.plan.stop_ids.length - b.plan.stop_ids.length,
-          );
-          hubPlans[0].plan.stop_ids.push(...small.plan.stop_ids);
+          if (!small) break;
+
+          const host = hubPlans
+            .filter(
+              (p) =>
+                p !== small &&
+                p.plan.stop_ids.length + small.plan.stop_ids.length <=
+                  maxStopsPerBatch,
+            )
+            .sort((a, b) => a.plan.stop_ids.length - b.plan.stop_ids.length)[0];
+
+          if (!host) {
+            stranded.add(small);
+            changed = true;
+            continue;
+          }
+
+          hubPlans.splice(hubPlans.indexOf(small), 1);
+          host.plan.stop_ids.push(...small.plan.stop_ids);
           changed = true;
         }
         result = [...result.filter((p) => p.hub !== hub), ...hubPlans];
@@ -1295,10 +1320,20 @@ export class BatchService {
         ? allRiderProfiles.filter((r) => dto.availableRiderIds!.includes(r.id))
         : allRiderProfiles.filter((r) => r.isAvailable);
 
+    // A stop is only work if its order still wants it done. Matching on date
+    // and "no batch yet" alone kept sweeping up the stops of cancelled orders,
+    // which stay on their original date forever, and dispatching riders to
+    // collect parcels the sender had already called off.
+    const isDispatchable = (stop: Stop): boolean => {
+      const order = orderById.get(stop.orderId);
+      return order !== undefined && isBatchableStatus(order.currentStatus);
+    };
+
     const eligibleStops = allStops.filter(
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
+        isDispatchable(stop) &&
         isInCurrentTestRunScope(stop),
     );
 
@@ -1442,6 +1477,7 @@ export class BatchService {
       allBatchPlans = this.applyBatchConstraints(
         allBatchPlans,
         dto.minStopsPerBatch,
+        maxStopsPerBatch,
       );
     }
 
@@ -1498,6 +1534,7 @@ export class BatchService {
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
+        isDispatchable(stop) &&
         isInCurrentTestRunScope(stop),
     );
 
@@ -1542,10 +1579,22 @@ export class BatchService {
 
   async previewSummary(dateValue: string) {
     const date = dateValue.slice(0, 10);
-    const stops = (await this.stops.list()).filter(
+    const [stopRows, allOrders] = await Promise.all([
+      this.stops.list(),
+      this.orders.list(),
+    ]);
+    // Counted with the same rule generate() batches by, so the preview the
+    // admin approves matches the batches they get.
+    const batchableOrderIds = new Set(
+      allOrders
+        .filter((order) => isBatchableStatus(order.currentStatus))
+        .map((order) => order.id),
+    );
+    const stops = stopRows.filter(
       (stop) =>
         stop.scheduledDate === date &&
         !stop.batchId &&
+        batchableOrderIds.has(stop.orderId) &&
         isInCurrentTestRunScope(stop),
     );
 
@@ -1623,12 +1672,16 @@ export class BatchService {
     );
 
     return allStops
-      .filter(
-        (stop) =>
+      .filter((stop) => {
+        const order = orderById.get(stop.orderId);
+        return (
           stop.scheduledDate === batch.batchDate &&
           stop.assignedHub === batch.assignedHub &&
-          !stop.batchId,
-      )
+          !stop.batchId &&
+          order !== undefined &&
+          isBatchableStatus(order.currentStatus)
+        );
+      })
       .map((stop) => {
         const order = orderById.get(stop.orderId);
         const pickupStop = pickupStopByOrderId.get(stop.orderId);
@@ -1687,11 +1740,10 @@ export class BatchService {
         const order = await this.orders.getById(stop.orderId);
         if (
           order &&
-          ['confirmed', 'batched', 'arrived_at_hub'].includes(
-            order.currentStatus,
-          )
+          (isBatchableStatus(order.currentStatus) ||
+            order.currentStatus === 'batched')
         ) {
-          if (['confirmed', 'arrived_at_hub'].includes(order.currentStatus)) {
+          if (isBatchableStatus(order.currentStatus)) {
             await this.transitionOrder(order.id, 'batched');
           }
           await this.transitionOrder(order.id, 'assigned');
