@@ -11,7 +11,7 @@
  * without a live environment.
  */
 
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,10 +36,16 @@ function option(name: string): string | undefined {
 
 function newest(suffix: string): string | undefined {
   try {
+    // By modification time, not name: run ids are base36 timestamps that sort
+    // lexicographically most of the time, and "most of the time" is how an
+    // appendix ends up quoting the wrong run.
     const files = readdirSync(RESULTS)
       .filter((name) => name.endsWith(suffix))
-      .map((name) => ({ name, path: resolve(RESULTS, name) }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .map((name) => {
+        const path = resolve(RESULTS, name);
+        return { path, mtime: statSync(path).mtimeMs };
+      })
+      .sort((a, b) => a.mtime - b.mtime);
     return files.at(-1)?.path;
   } catch {
     return undefined;
@@ -88,8 +94,19 @@ function readJunit(path: string): Row[] {
   const xml = readFileSync(path, 'utf8');
   const rows: Row[] = [];
 
-  // Each <testcase ...> ... </testcase> or self-closing.
-  const testcases = xml.match(/<testcase\b[\s\S]*?(?:\/>|<\/testcase>)/g) ?? [];
+  // Split on <testcase boundaries rather than matching to the first "/>".
+  //
+  // A lazy match for `/>` ends on the self-closing <property/> that carries the
+  // case id, truncating the block before its <failure> element - so every
+  // failing test reads as a pass, which is the single worst way for a QA
+  // report to be wrong.
+  const testcases = xml
+    .split(/<testcase\b/)
+    .slice(1)
+    .map((chunk) => {
+      const end = chunk.indexOf('</testsuite>');
+      return end === -1 ? chunk : chunk.slice(0, end);
+    });
 
   for (const block of testcases) {
     const name = block.match(/\bname="([^"]*)"/)?.[1] ?? 'unknown';
