@@ -54,6 +54,7 @@ def max_span_km(stops, stop_ids):
 # RX-O3-TC-01  Known geometry
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O3-TC-01")
 def test_tight_groups_become_separate_clusters(three_neighbourhoods):
     """Three neighbourhoods tens of km apart must not share a batch."""
     result = run(three_neighbourhoods)
@@ -70,6 +71,7 @@ def test_tight_groups_become_separate_clusters(three_neighbourhoods):
         assert len(labels) == 1, f"{prefix} was split across clusters {labels}"
 
 
+@pytest.mark.case("RX-O3-TC-01")
 def test_every_stop_is_assigned_exactly_once(three_neighbourhoods):
     result = run(three_neighbourhoods)
     assigned = [i for c in result["clusters"] for i in c["stop_ids"]]
@@ -81,6 +83,7 @@ def test_every_stop_is_assigned_exactly_once(three_neighbourhoods):
 # RX-O3-TC-02  Proximity as the primary qualifier
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O3-TC-02")
 def test_distant_outlier_is_absorbed_into_a_cluster(three_neighbourhoods, far_outlier):
     """A stop 25 km from anything else still joins a batch.
 
@@ -122,6 +125,7 @@ def test_distant_outlier_is_absorbed_into_a_cluster(three_neighbourhoods, far_ou
     )
 
 
+@pytest.mark.case("RX-O3-TC-04")
 def test_time_window_is_not_a_clustering_qualifier(three_neighbourhoods):
     """Objective 3 names time window compatibility as a secondary qualifier.
 
@@ -162,6 +166,7 @@ def test_time_window_is_not_a_clustering_qualifier(three_neighbourhoods):
 # RX-O3-TC-03  Delivery count constraints
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O3-TC-03")
 @pytest.mark.parametrize("cap", [3, 5, 10])
 def test_no_cluster_exceeds_the_configured_cap(cap):
     """A dense group larger than the cap must split, with no batch over it."""
@@ -175,6 +180,7 @@ def test_no_cluster_exceeds_the_configured_cap(cap):
     assert sum(len(c["stop_ids"]) for c in result["clusters"]) == len(stops)
 
 
+@pytest.mark.case("RX-O3-TC-03")
 def test_small_input_still_produces_a_batch():
     """min_stops_per_batch must not silently drop work."""
     stops = tight_group("pair", 14.8433, 120.8114, 2, seed=8)
@@ -187,6 +193,7 @@ def test_small_input_still_produces_a_batch():
 # RX-O3-TC-06  Determinism
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O3-TC-06")
 def test_same_input_produces_the_same_batches(three_neighbourhoods, far_outlier):
     """Five runs, identical membership. A clustering that drifts is not evidence."""
     stops = three_neighbourhoods + [far_outlier]
@@ -203,16 +210,19 @@ def test_same_input_produces_the_same_batches(three_neighbourhoods, far_outlier)
 # RX-O3-TC-07  Degenerate inputs
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O3-TC-07")
 def test_no_stops():
     assert cluster_stops({"stops": [], "params": LIVE_PARAMS}) == {"clusters": [], "noise": []}
 
 
+@pytest.mark.case("RX-O3-TC-07")
 def test_single_stop():
     result = run([make_stop("only", 14.8433, 120.8114)])
     assigned = [i for c in result["clusters"] for i in c["stop_ids"]]
     assert assigned == ["only"]
 
 
+@pytest.mark.case("RX-O3-TC-07")
 def test_identical_coordinates():
     """Twelve stops at one address - a real case for a bulk sender."""
     stops = [make_stop(f"same-{i}", 14.8433, 120.8114) for i in range(12)]
@@ -222,6 +232,7 @@ def test_identical_coordinates():
     assert all(c["stop_ids"] for c in result["clusters"]), "an empty batch was produced"
 
 
+@pytest.mark.case("RX-O3-TC-07")
 def test_missing_coordinates_are_rejected():
     with pytest.raises(ValueError, match="missing lat/lng"):
         cluster_stops({"stops": [{"id": "broken"}], "params": LIVE_PARAMS})
@@ -231,6 +242,7 @@ def test_missing_coordinates_are_rejected():
 # RX-O3-TC-08  Cluster quality, reported
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O3-TC-08")
 def test_cluster_quality_is_reported(three_neighbourhoods, far_outlier):
     """Silhouette and Davies-Bouldin for the parameters actually shipped.
 
@@ -266,6 +278,7 @@ def test_cluster_quality_is_reported(three_neighbourhoods, far_outlier):
         assert -1.0 <= silhouette <= 1.0
 
 
+@pytest.mark.case("RX-O3-TC-08")
 def test_adaptive_epsilon_is_reported_not_assumed():
     """The configured epsilon is an upper bound, not the value used.
 
@@ -295,6 +308,7 @@ def test_adaptive_epsilon_is_reported_not_assumed():
 # RX-O3-TC-09  Scale
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O3-TC-09")
 def test_a_full_day_clusters_quickly():
     """150 stops across the coverage area, within the API's patience."""
     import time
@@ -318,6 +332,7 @@ def test_a_full_day_clusters_quickly():
 # The script's own CLI, as the backend invokes it
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O3-TC-10")
 def test_cli_contract_matches_what_the_backend_calls(tmp_path, python_root, three_neighbourhoods):
     """NestJS shells out with --input <file> and parses stdout as JSON."""
     payload = tmp_path / "input.json"

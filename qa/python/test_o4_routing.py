@@ -6,6 +6,7 @@ limited. That concession is not needed. Route quality is measurable without a
 single real delivery:
 
   - on small instances, against the brute-force optimum, which is exact
+    (a CLOSED tour: the solver returns to the hub, so the baseline must too)
   - on larger ones, against naive baselines, as a percentage improvement
 
 Both are computed here, over seeded scenarios, so the figures are reproducible
@@ -24,7 +25,9 @@ import subprocess
 
 import pytest
 
-from benchmark.baselines import brute_force_tsp, nearest_neighbor, two_opt
+from itertools import permutations
+
+from benchmark.baselines import nearest_neighbor, two_opt
 from conftest import HUB_BULACAN, haversine_km, make_stop
 
 # Coverage-area corners, so scenarios look like real working days rather than
@@ -54,6 +57,24 @@ def physical_km(ordered_ids, stops, hub=HUB_BULACAN):
     )
 
 
+def brute_force_closed(stops, hub=HUB_BULACAN):
+    """Exact optimal CLOSED tour: hub -> every stop -> hub.
+
+    benchmark/baselines.py provides brute_force_tsp, but it solves the OPEN
+    path (depot -> stops, no return). optimize.py builds a RoutingModel with
+    depot 0 and one vehicle, which returns to the depot - so comparing the
+    solver against the open-path optimum measures the missing return leg, not
+    the solver. That mistake reads as a ~25% optimality gap where there is
+    none; hence this closed-tour version.
+    """
+    best_km, best_perm = float("inf"), None
+    for perm in permutations(range(len(stops))):
+        km = physical_km([stops[i]["id"] for i in perm], stops, hub)
+        if km < best_km:
+            best_km, best_perm = km, perm
+    return [stops[i]["id"] for i in best_perm], best_km
+
+
 def solve(stops, hub=HUB_BULACAN, **extra):
     from optimize import solve_vrp
 
@@ -64,6 +85,7 @@ def solve(stops, hub=HUB_BULACAN, **extra):
 # RX-O4-TC-01  Route validity invariants
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O4-TC-01")
 @pytest.mark.parametrize("n", [2, 5, 12, 25])
 def test_every_stop_is_visited_exactly_once(n):
     stops = scenario(n, seed=100 + n)
@@ -76,12 +98,14 @@ def test_every_stop_is_visited_exactly_once(n):
     assert len(ordered) == len(set(ordered)), "a stop appears twice in one route"
 
 
+@pytest.mark.case("RX-O4-TC-06")
 def test_empty_input_returns_an_empty_route():
     result = solve([])
     assert result["ordered_stop_ids"] == []
     assert result["total_distance_km"] == 0
 
 
+@pytest.mark.case("RX-O4-TC-01")
 def test_single_stop():
     stops = scenario(1, seed=5)
     result = solve(stops)
@@ -92,6 +116,7 @@ def test_single_stop():
 # RX-O4-TC-05  Honest distance accounting
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O4-TC-05")
 def test_reported_distance_is_not_physical_distance():
     """The solver reports penalised cost, not kilometres.
 
@@ -117,13 +142,14 @@ def test_reported_distance_is_not_physical_distance():
 # RX-O4-TC-03  Optimality on small instances
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O4-TC-03")
 @pytest.mark.parametrize("n", [5, 6, 7])
 def test_matches_the_brute_force_optimum_on_small_instances(n):
     """For instances small enough to solve exactly, measure the real gap."""
     gaps = []
     for seed in range(200, 210):
         stops = scenario(n, seed=seed)
-        _, optimal_km = brute_force_tsp(HUB_BULACAN, stops)
+        _, optimal_km = brute_force_closed(stops)
         solved = physical_km(solve(stops)["ordered_stop_ids"], stops)
         gaps.append((solved - optimal_km) / optimal_km * 100)
 
@@ -140,6 +166,7 @@ def test_matches_the_brute_force_optimum_on_small_instances(n):
 # RX-O4-TC-04  Improvement over naive ordering
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O4-TC-04")
 @pytest.mark.parametrize("n", [10, 15, 20])
 def test_beats_booking_order_and_nearest_neighbour(n):
     """The headline figure for objective 4, with mean, SD and n.
@@ -174,6 +201,7 @@ def test_beats_booking_order_and_nearest_neighbour(n):
     )
 
 
+@pytest.mark.case("RX-O4-TC-04")
 def test_is_no_worse_than_two_opt(n=12):
     """2-opt is a cheap local search. OR-Tools should not lose to it on average."""
     deltas = []
@@ -194,6 +222,7 @@ def test_is_no_worse_than_two_opt(n=12):
 # RX-O4-TC-06  Solver limits
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O4-TC-06")
 def test_solve_time_is_a_fixed_cost_not_a_function_of_size():
     """Every optimization burns its whole time budget, whatever the instance.
 
@@ -228,6 +257,7 @@ def test_solve_time_is_a_fixed_cost_not_a_function_of_size():
     )
 
 
+@pytest.mark.case("RX-O4-TC-07")
 def test_repeated_solves_agree():
     """A route that changes between identical runs cannot be reported as a result."""
     stops = scenario(12, seed=600)
@@ -239,6 +269,7 @@ def test_repeated_solves_agree():
 # The script's own CLI, as the backend invokes it
 # ---------------------------------------------------------------------------
 
+@pytest.mark.case("RX-O4-TC-09")
 def test_cli_contract_matches_what_the_backend_calls(tmp_path, python_root):
     payload = tmp_path / "route.json"
     payload.write_text(

@@ -24,6 +24,23 @@ def python_root() -> Path:
     return PYTHON_ROOT
 
 
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "case(id): the objective verification plan case this test reports under, "
+        "e.g. @pytest.mark.case('RX-O3-TC-01'). Written into the JUnit XML so a "
+        "run's results can be merged with the API and device layers under one "
+        "case id.",
+    )
+
+
+def pytest_runtest_setup(item):
+    """Carry the case id into the JUnit report as a property."""
+    marker = item.get_closest_marker("case")
+    if marker and marker.args:
+        item.user_properties.append(("case_id", marker.args[0]))
+
+
 def haversine_km(lat1, lon1, lat2, lon2):
     """Standalone copy so tests never depend on the code under test for truth."""
     radius = 6371.0
