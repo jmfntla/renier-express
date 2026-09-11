@@ -10,6 +10,7 @@ import {
 } from '../../repositories/testing';
 import { AiService } from './ai.service';
 import { ModelStorageService } from './model-storage.service';
+import { OrderStatus } from '../../store/types';
 
 /**
  * Stands in for the real service so a model's availability is a fact of the
@@ -54,6 +55,31 @@ describe('AiService', () => {
     store = moduleRef.get(AppStore);
     service = moduleRef.get(AiService);
   });
+
+  let orderSeq = 0;
+
+  /** An order at `status`, with the coordinates extractEtaFeatures reads. */
+  function seedOrder(status: OrderStatus) {
+    orderSeq += 1;
+    return store.createOrder({
+      referenceCode: `RE-20260911-${String(orderSeq).padStart(4, '0')}`,
+      senderId: 'sender-1',
+      recipientName: 'Ana',
+      recipientContact: '09170000009',
+      pickupAddress: 'A',
+      pickupLatitude: 14.5,
+      pickupLongitude: 121.0,
+      dropoffAddress: 'B',
+      dropoffLatitude: 14.6,
+      dropoffLongitude: 121.1,
+      preferredPickupDate: '2026-09-11',
+      preferredDeliveryDate: '2026-09-12',
+      itemDescription: 'Box',
+      assignedHub: 'makati',
+      currentStatus: status,
+      failedAttemptCount: 0,
+    });
+  }
 
   function seedFreshForecast(date: string, upper: number, predicted: number) {
     store.setSystemConfig('ai_demand_forecast', {
@@ -132,11 +158,89 @@ describe('AiService', () => {
 
   it('returns the rule-based ETA when the XGBoost model is unavailable', async () => {
     store.setSystemConfig('default_delivery_window_minutes', 45);
+    const order = seedOrder('out_for_delivery');
 
-    const eta = await service.getEta('missing-order');
+    const eta = await service.getEta(order.id);
 
     expect(eta.estimatedMinutes).toBe(45);
     expect(eta.source).toBe('rule_based');
+    expect(eta.available).toBe(true);
+  });
+
+  describe('getEta placement (objective 9)', () => {
+    // The estimate is minutes-until-arrival. Served before the parcel is in a
+    // rider's hands it counts down a journey that has not started; served
+    // after the delivery leg it describes one that is over. Both tell the
+    // recipient something untrue, so the endpoint answers with an estimate at
+    // out_for_delivery and nowhere else.
+
+    beforeEach(() => {
+      store.setSystemConfig('default_delivery_window_minutes', 45);
+    });
+
+    it('serves an estimate once the order is out for delivery', async () => {
+      const order = seedOrder('out_for_delivery');
+
+      const eta = await service.getEta(order.id);
+
+      expect(eta.available).toBe(true);
+      expect(eta.estimatedMinutes).toBe(45);
+      expect(eta.source).toBe('rule_based');
+      expect(eta.reason).toBeNull();
+    });
+
+    it.each(['confirmed', 'batched', 'assigned'] as const)(
+      'offers no estimate at %s',
+      async (status) => {
+        const order = seedOrder(status);
+
+        const eta = await service.getEta(order.id);
+
+        expect(eta.available).toBe(false);
+        expect(eta.estimatedMinutes).toBeNull();
+        expect(eta.source).toBeNull();
+        expect(eta.reason).toBe('not_yet_out_for_delivery');
+        // The tracking page needs words, not just a null.
+        expect(eta.message).toBe('Not yet out for delivery');
+      },
+    );
+
+    it.each([
+      'delivered',
+      'cancelled',
+      'returned_to_sender',
+      'failed_attempt',
+    ] as const)('offers no estimate at the terminal status %s', async (status) => {
+      const order = seedOrder(status);
+
+      const eta = await service.getEta(order.id);
+
+      expect(eta.available).toBe(false);
+      expect(eta.estimatedMinutes).toBeNull();
+      expect(eta.reason).toBe('no_longer_out_for_delivery');
+    });
+
+    it('answers for an unknown order instead of throwing', async () => {
+      const eta = await service.getEta('missing-order');
+
+      expect(eta.available).toBe(false);
+      expect(eta.estimatedMinutes).toBeNull();
+      expect(eta.reason).toBe('unknown_order');
+    });
+
+    it('does not overwrite a cached ETA when the order is off the delivery leg', async () => {
+      // computeAndStoreEta is fire-and-forget from the status transition. If a
+      // later call wrote the null back, arriving at `delivered` would erase the
+      // estimate the tracking page had been showing all along.
+      const order = seedOrder('out_for_delivery');
+      await service.computeAndStoreEta(order.id);
+      expect(store.getOrder(order.id)?.estimatedDeliveryMinutes).toBe(45);
+
+      store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'delivered' });
+      await service.computeAndStoreEta(order.id);
+
+      expect(store.getOrder(order.id)?.estimatedDeliveryMinutes).toBe(45);
+    });
   });
 
   it('ignores the enabled flag when the model artifact is missing', async () => {
