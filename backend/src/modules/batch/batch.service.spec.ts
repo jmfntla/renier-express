@@ -1114,6 +1114,268 @@ describe('BatchService', () => {
     ).toHaveLength(1);
   });
 
+  it('splits one geographic cluster into separate batches when its stops were promised different time windows', async () => {
+    // Objective 3's secondary qualifier, through the JS fallback path: the
+    // fallback DBSCAN knows nothing about windows, so everything at one
+    // address arrives as a single cluster and partitionClustersByTimeWindow
+    // has to do the dividing. One rider is available, so without the window
+    // rule the packer would put all five stops in one batch.
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as any;
+      },
+    );
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    store.getRiderProfile(centralRider.id)!.isAvailable = false;
+    store.getRiderProfile(northRider.id)!.isAvailable = false;
+
+    const createOrderAndStop = (
+      referenceCode: string,
+      lat: number,
+      lng: number,
+      timeWindowPreference?: 'morning' | 'afternoon' | 'evening',
+    ) => {
+      const order = store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'One Address',
+        recipientContact: '09170000113',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-13',
+        preferredDeliveryDate: '2026-05-13',
+        itemDescription: 'Bulk sender',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+        ...(timeWindowPreference ? { timeWindowPreference } : {}),
+      });
+
+      return store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-13',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        ...(timeWindowPreference ? { timeWindowPreference } : {}),
+      });
+    };
+
+    const morning = [
+      createOrderAndStop('RE-20260513-6001', 14.548, 121.041, 'morning'),
+      createOrderAndStop('RE-20260513-6002', 14.5481, 121.0411, 'morning'),
+      createOrderAndStop('RE-20260513-6003', 14.5482, 121.0412, 'morning'),
+    ];
+    const evening = [
+      createOrderAndStop('RE-20260513-6004', 14.5483, 121.0413, 'evening'),
+      createOrderAndStop('RE-20260513-6005', 14.5484, 121.0414, 'evening'),
+    ];
+
+    await service.generate({
+      date: '2026-05-13',
+      availableRiderIds: [southRider.id],
+    });
+
+    const batchIdOf = (stopId: string) => store.getStop(stopId)!.batchId!;
+    const morningBatchIds = new Set(morning.map((stop) => batchIdOf(stop.id)));
+    const eveningBatchIds = new Set(evening.map((stop) => batchIdOf(stop.id)));
+
+    expect(morningBatchIds.size).toBe(1);
+    expect(eveningBatchIds.size).toBe(1);
+    expect([...morningBatchIds][0]).not.toBe([...eveningBatchIds][0]);
+
+    const generatedBatches = store
+      .listBatches()
+      .filter((batch) => batch.batchDate === '2026-05-13');
+    expect(generatedBatches).toHaveLength(2);
+    // Proximity is unchanged: the same rider still runs both halves of the day.
+    expect(
+      generatedBatches.every(
+        (batch) => batch.assignedRiderId === southRider.id,
+      ),
+    ).toBe(true);
+    expect(
+      generatedBatches
+        .map((batch) => batch.stopCount)
+        .sort((left, right) => left - right),
+    ).toEqual([2, 3]);
+  });
+
+  it('leaves a batch under the minimum stop count rather than absorbing it into a different time window', async () => {
+    // cluster.py now returns window-pure clusters, so this covers what happens
+    // after them: minStopsPerBatch is an efficiency preference and the window
+    // is a commitment, so the two-stop evening batch stays two stops instead of
+    // being folded into the three-stop morning one.
+    const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const profilesByEmail = new Map(
+      store.listProfiles().map((profile) => [profile.email, profile] as const),
+    );
+    const centralRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider@renierexpress.local')!.id,
+    )!;
+    const northRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.north@renierexpress.local')!.id,
+    )!;
+    const southRider = store.getRiderByProfileId(
+      profilesByEmail.get('rider.south@renierexpress.local')!.id,
+    )!;
+
+    store.getRiderProfile(centralRider.id)!.isAvailable = false;
+    store.getRiderProfile(northRider.id)!.isAvailable = false;
+
+    const createOrderAndStop = (
+      referenceCode: string,
+      lat: number,
+      lng: number,
+      timeWindowPreference: 'morning' | 'afternoon' | 'evening',
+    ) => {
+      const order = store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'Windowed',
+        recipientContact: '09170000114',
+        pickupAddress: 'Pickup',
+        pickupLatitude: lat,
+        pickupLongitude: lng,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: lat,
+        dropoffLongitude: lng,
+        preferredPickupDate: '2026-05-14',
+        preferredDeliveryDate: '2026-05-14',
+        itemDescription: 'Windowed work',
+        assignedHub: 'makati',
+        currentStatus: 'confirmed',
+        failedAttemptCount: 0,
+        timeWindowPreference,
+      });
+
+      return store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-05-14',
+        address: order.dropoffAddress,
+        latitude: lat,
+        longitude: lng,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: 'makati',
+        isCompleted: false,
+        isPriority: false,
+        timeWindowPreference,
+      });
+    };
+
+    const morning = [
+      createOrderAndStop('RE-20260514-7001', 14.548, 121.041, 'morning'),
+      createOrderAndStop('RE-20260514-7002', 14.5481, 121.0411, 'morning'),
+      createOrderAndStop('RE-20260514-7003', 14.5482, 121.0412, 'morning'),
+    ];
+    const evening = [
+      createOrderAndStop('RE-20260514-7004', 14.5483, 121.0413, 'evening'),
+      createOrderAndStop('RE-20260514-7005', 14.5484, 121.0414, 'evening'),
+    ];
+
+    (mockedExecFile as jest.MockedFunction<any>).mockImplementation(
+      (...args: any[]) => {
+        const callback = args[args.length - 1] as (...a: any[]) => void;
+        const scriptPath = String((args[1] as string[])?.[0] ?? '');
+        if (scriptPath.endsWith('cluster.py')) {
+          callback(
+            null,
+            JSON.stringify({
+              clusters: [
+                {
+                  label: 0,
+                  cluster_id: 0,
+                  stop_ids: morning.map((stop) => stop.id),
+                },
+                {
+                  label: 1,
+                  cluster_id: 1,
+                  stop_ids: evening.map((stop) => stop.id),
+                },
+              ],
+              noise: [],
+            }),
+            '',
+          );
+        } else {
+          callback(
+            new Error(`Unexpected script ${String(args[0])} ${scriptPath}`),
+            '',
+            '',
+          );
+        }
+        return {} as any;
+      },
+    );
+
+    await service.generate({
+      date: '2026-05-14',
+      availableRiderIds: [southRider.id],
+      minStopsPerBatch: 3,
+    });
+
+    const generatedBatches = store
+      .listBatches()
+      .filter((batch) => batch.batchDate === '2026-05-14');
+
+    expect(generatedBatches).toHaveLength(2);
+    expect(
+      generatedBatches
+        .map((batch) => batch.stopCount)
+        .sort((left, right) => left - right),
+    ).toEqual([2, 3]);
+
+    const windowsOfBatch = (batchId: string) =>
+      new Set(
+        store
+          .listStops()
+          .filter((stop) => stop.batchId === batchId)
+          .map((stop) => stop.timeWindowPreference),
+      );
+    for (const batch of generatedBatches) {
+      expect(windowsOfBatch(batch.id).size).toBe(1);
+    }
+  });
+
   it('packs multiple assigned clusters into the minimum rider batch count allowed by max stops', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
 

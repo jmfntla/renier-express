@@ -13,9 +13,10 @@ Both are computed here, over seeded scenarios, so the figures are reproducible
 and come with an n.
 
 One accounting trap is handled explicitly: the solver's own
-`total_distance_km` is penalised cost divided by 1000, not kilometres. Every
-distance in this file is recomputed as physical haversine distance from the
-ordered stop list.
+`total_distance_km` is the OPEN path, hub to last stop, while the model it
+solves returns to the hub. Every distance in this file is recomputed as a
+closed haversine tour from the ordered stop list, so the solver and its
+baselines are measured the same way.
 """
 
 import json
@@ -117,25 +118,59 @@ def test_single_stop():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.case("RX-O4-TC-05")
-def test_reported_distance_is_not_physical_distance():
-    """The solver reports penalised cost, not kilometres.
+def test_reported_distance_omits_the_return_leg():
+    """`total_distance_km` is real kilometres - of the OPEN path.
 
-    Recorded here so nobody quotes `total_distance_km` in the paper as a
-    travelled distance. The benchmark harness recomputes physical distance for
-    exactly this reason, and so does every comparison below.
+    It used to be something else. Until 2026-05-10 (commit ecdc951) the cost
+    callback added a time-window ordering penalty, `total_distance_km` was
+    penalised cost, and optimize.py recomputed haversine distance to undo it.
+    The penalty was deleted; the comment saying so was not, and this suite
+    repeated the claim. The figure has been honest kilometres ever since.
+
+    What remains is the open/closed trap `brute_force_closed` documents for
+    the baseline, in a second place. optimize.py builds a RoutingModel with one
+    vehicle at depot 0, so the solver optimises a tour that comes back to the
+    hub - but the figure it reports stops at the last stop. It understates the
+    day's travel by exactly the leg home, which is why every comparison in this
+    file uses `physical_km` instead.
+
+    So the recomputation in optimize.py is no longer undoing a penalty, but it
+    is not redundant either: the cost matrix is integer metres and a caller may
+    supply road distances rather than haversine.
     """
     stops = scenario(10, seed=42)
     result = solve(stops)
     reported = result["total_distance_km"]
-    actual = physical_km(result["ordered_stop_ids"], stops)
+
+    by_id = {s["id"]: s for s in stops}
+    ordered = [by_id[i] for i in result["ordered_stop_ids"]]
+    open_km = sum(
+        haversine_km(a["lat"], a["lng"], b["lat"], b["lng"])
+        for a, b in zip([HUB_BULACAN] + ordered, ordered)
+    )
+    closed_km = physical_km(result["ordered_stop_ids"], stops)
+    return_leg = haversine_km(
+        ordered[-1]["lat"],
+        ordered[-1]["lng"],
+        HUB_BULACAN["lat"],
+        HUB_BULACAN["lng"],
+    )
 
     print(
-        f"\nDISTANCE ACCOUNTING  reported={reported:.2f}  "
-        f"physical(haversine)={actual:.2f} km"
+        f"\nDISTANCE ACCOUNTING  reported={reported:.2f} km  "
+        f"open path={open_km:.2f} km  return leg={return_leg:.2f} km  "
+        f"closed tour={closed_km:.2f} km"
     )
-    assert actual > 0
-    # No assertion on the gap: the point is that these are different quantities
-    # and the physical one is what a route is judged by.
+
+    # Kilometres, not penalised cost: the reported figure is the open path to
+    # the two decimals optimize.py rounds to.
+    assert reported == pytest.approx(open_km, abs=0.01), (
+        f"reported {reported:.4f} is not the open path {open_km:.4f}; if a "
+        "penalty or a non-haversine matrix came back, this premise is stale"
+    )
+    # And the whole of the difference from a closed tour is the leg home.
+    assert closed_km == pytest.approx(open_km + return_leg)
+    assert return_leg > 0, "premise check: the last stop is not at the hub"
 
 
 # ---------------------------------------------------------------------------

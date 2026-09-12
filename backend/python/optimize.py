@@ -167,9 +167,19 @@ def solve_vrp(payload):
     if last_node > 0:
         ordered_stop_ids.append(stops[last_node - 1]["id"])
 
-    # Compute actual physical distance from the ordered stops (not penalised cost).
-    # The cost callback inflates arc costs with time-window penalties, so
-    # GetArcCostForVehicle does not give true kilometres.
+    # Physical distance along the ordered stops, recomputed rather than read
+    # back from GetArcCostForVehicle: the cost matrix is integer metres, and a
+    # caller may supply its own distance_matrix that is not haversine at all.
+    #
+    # This is the OPEN path — hub -> stops, stopping at the last one — while
+    # the RoutingModel has a single vehicle at depot 0 and therefore optimises
+    # a CLOSED tour. The figure is real kilometres, but it understates the
+    # day's travel by the leg home, so do not compare it against a closed-tour
+    # baseline. qa/python/test_o4_routing.py pins the relationship.
+    #
+    # Until 2026-05-10 this comment read that the callback inflated arc costs
+    # with time-window penalties. It did, and this recomputation existed to
+    # undo them; the penalty was removed and the comment was not.
     route_points = [{"lat": hub["lat"], "lng": hub["lng"]}] + [
         next(s for s in stops if s["id"] == sid) for sid in ordered_stop_ids
     ]

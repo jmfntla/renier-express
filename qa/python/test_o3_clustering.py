@@ -125,18 +125,31 @@ def test_distant_outlier_is_absorbed_into_a_cluster(three_neighbourhoods, far_ou
     )
 
 
+def windows_per_cluster(result, stops):
+    """The set of declared windows in each cluster. Null counts as no window."""
+    by_id = {s["id"]: s for s in stops}
+    return [
+        {
+            by_id[i]["time_window"]
+            for i in cluster["stop_ids"]
+            if i in by_id and by_id[i].get("time_window")
+        }
+        for cluster in result["clusters"]
+    ]
+
+
+# ---------------------------------------------------------------------------
+# RX-O3-TC-04  Time window compatibility as the secondary qualifier
+# ---------------------------------------------------------------------------
+
 @pytest.mark.case("RX-O3-TC-04")
-def test_time_window_is_not_a_clustering_qualifier(three_neighbourhoods):
+def test_incompatible_time_windows_do_not_share_a_cluster():
     """Objective 3 names time window compatibility as a secondary qualifier.
 
     The backend sends `time_window` per stop (batch.service.ts, in the cluster
-    payload), but cluster.py never reads it - the field is carried and
-    discarded. Two stops in the same place with incompatible windows are
-    therefore batched together.
-
-    This test fails on purpose. It is the gap between the objective as written
-    and the system as built, and it should stay red until either the qualifier
-    is implemented or the objective is restated.
+    payload). `_partition_by_time_window` divides each DBSCAN cluster by that
+    field, so six parcels at one address split along the half of the day they
+    were promised for.
     """
     morning = tight_group("m", 14.8433, 120.8114, 3, seed=11)
     evening = tight_group("e", 14.8433, 120.8114, 3, seed=12)
@@ -144,22 +157,128 @@ def test_time_window_is_not_a_clustering_qualifier(three_neighbourhoods):
         stop["time_window"] = "morning"
     for stop in evening:
         stop["time_window"] = "evening"
+    stops = morning + evening
 
-    result = run(morning + evening)
+    result = run(stops)
 
-    windows_per_cluster = []
-    by_id = {s["id"]: s for s in morning + evening}
-    for cluster in result["clusters"]:
-        windows_per_cluster.append(
-            {by_id[i]["time_window"] for i in cluster["stop_ids"] if i in by_id}
-        )
+    mixed = [w for w in windows_per_cluster(result, stops) if len(w) > 1]
+    assert not mixed, f"{len(mixed)} cluster(s) mix incompatible time windows {mixed}"
 
-    mixed = [w for w in windows_per_cluster if len(w) > 1]
-    assert not mixed, (
-        f"{len(mixed)} cluster(s) mix incompatible time windows {mixed}. "
-        "cluster.py never reads the time_window field the backend sends it, so "
-        "the objective's secondary qualifier is not applied."
+    assigned = [i for c in result["clusters"] for i in c["stop_ids"]]
+    assert sorted(assigned) == sorted(s["id"] for s in stops), "a stop was dropped"
+
+
+@pytest.mark.case("RX-O3-TC-04")
+def test_proximity_still_outranks_the_window():
+    """A shared window must not drag distant stops into one batch.
+
+    The hierarchy only holds if the window divides a geographic cluster and
+    never assembles one. Three neighbourhoods tens of km apart, every stop
+    tagged `morning`: the answer is still three clusters, not one.
+    """
+    stops = (
+        tight_group("malolos", 14.8433, 120.8114, 3, seed=1)
+        + tight_group("meycauayan", 14.7369, 120.9600, 3, seed=2)
+        + tight_group("makati", 14.5547, 121.0244, 3, seed=3)
     )
+    for stop in stops:
+        stop["time_window"] = "morning"
+
+    result = run(stops)
+
+    assert len(result["clusters"]) == 3, (
+        f"a shared window changed the geographic answer: "
+        f"{len(result['clusters'])} clusters instead of three"
+    )
+
+
+@pytest.mark.case("RX-O3-TC-04")
+def test_a_null_window_is_compatible_with_anything():
+    """No preference is not a fourth window.
+
+    A stop with `time_window: null` must not be treated as incompatible with
+    every other stop - that would shatter every batch containing one. Nulls
+    ride along with the largest part of their own geographic cluster.
+    """
+    stops = tight_group("mixed", 14.8433, 120.8114, 6, seed=13)
+    for stop in stops[:4]:
+        stop["time_window"] = "afternoon"
+    for stop in stops[4:]:
+        stop["time_window"] = None
+
+    result = run(stops)
+
+    assert len(result["clusters"]) == 1, (
+        f"nulls were treated as their own window: {len(result['clusters'])} clusters"
+    )
+    assert len(result["clusters"][0]["stop_ids"]) == 6
+
+
+@pytest.mark.case("RX-O3-TC-04")
+def test_a_window_fragment_below_the_minimum_is_not_merged_into_another_window():
+    """The three constraints are ranked, and min_stops_per_batch ranks last.
+
+    Partitioning by window produces fragments smaller than
+    min_stops_per_batch. Absorbing one into a batch running in the other half
+    of the day would trade a commitment made to a recipient for an efficiency
+    preference, so the fragment stays undersized instead.
+    """
+    stops = tight_group("frag", 14.8433, 120.8114, 5, seed=14)
+    for stop in stops[:4]:
+        stop["time_window"] = "morning"
+    stops[4]["time_window"] = "evening"
+
+    result = run(stops, min_stops_per_batch=3)
+
+    mixed = [w for w in windows_per_cluster(result, stops) if len(w) > 1]
+    assert not mixed, (
+        f"an undersized fragment was merged across windows {mixed}; "
+        "min_stops_per_batch is a preference, the window is a commitment"
+    )
+    assert sorted(len(c["stop_ids"]) for c in result["clusters"]) == [1, 4]
+
+
+@pytest.mark.case("RX-O3-TC-04")
+def test_the_cap_is_never_breached_to_satisfy_the_minimum():
+    """Absorbing an undersized fragment must not push a batch over max_stops.
+
+    This is the clustering-side twin of the batch.service.ts bug where blind
+    merging took a batch from under the cap to 47 stops against a cap of 25.
+    """
+    stops = tight_group("cap", 14.8433, 120.8114, 7, seed=15)
+    result = run(stops, max_stops_per_batch=3, min_stops_per_batch=3)
+
+    oversized = [c for c in result["clusters"] if len(c["stop_ids"]) > 3]
+    assert not oversized, (
+        f"cap 3 exceeded by {[(c['cluster_id'], len(c['stop_ids'])) for c in oversized]}"
+    )
+    assigned = [i for c in result["clusters"] for i in c["stop_ids"]]
+    assert sorted(assigned) == sorted(s["id"] for s in stops)
+
+
+@pytest.mark.case("RX-O3-TC-04")
+def test_target_batches_is_not_reached_by_mixing_windows():
+    """`target_batches` comes from how many riders are on shift - a preference.
+
+    Two windows in one neighbourhood cannot be merged into a single batch just
+    because only one rider is available.
+    """
+    morning = tight_group("tm", 14.8433, 120.8114, 3, seed=16)
+    evening = tight_group("te", 14.8433, 120.8114, 3, seed=17)
+    for stop in morning:
+        stop["time_window"] = "morning"
+    for stop in evening:
+        stop["time_window"] = "evening"
+    stops = morning + evening
+
+    result = run(stops, target_batches=1)
+
+    assert len(result["clusters"]) == 2, (
+        f"merging toward a target of one produced {len(result['clusters'])} "
+        "cluster(s); it should stop at two rather than mix windows"
+    )
+    mixed = [w for w in windows_per_cluster(result, stops) if len(w) > 1]
+    assert not mixed, f"target convergence mixed windows {mixed}"
 
 
 # ---------------------------------------------------------------------------

@@ -30,6 +30,7 @@ import {
   Profile,
   RiderProfile,
   Stop,
+  TimeWindow,
 } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { RouteService } from '../route/route.service';
@@ -663,6 +664,94 @@ export class BatchService {
       .sort((left, right) => left.label - right.label);
   }
 
+  /**
+   * The windows a set of stops commits to. An empty set means unconstrained:
+   * a stop with no preference is not a fourth window, it is compatible with
+   * every other stop.
+   *
+   * Reads `timeWindowPreference` off the stop and nothing else, because that
+   * is exactly the field sent to cluster.py as `time_window`. If this fell
+   * back to the order the two layers would partition differently.
+   */
+  private timeWindowsOf(
+    stopIds: string[],
+    stopById: Map<string, Stop>,
+  ): Set<TimeWindow> {
+    const windows = new Set<TimeWindow>();
+    for (const stopId of stopIds) {
+      const window = stopById.get(stopId)?.timeWindowPreference;
+      if (window) {
+        windows.add(window);
+      }
+    }
+    return windows;
+  }
+
+  private timeWindowsCompatible(
+    left: Set<TimeWindow>,
+    right: Set<TimeWindow>,
+  ): boolean {
+    return new Set([...left, ...right]).size <= 1;
+  }
+
+  /**
+   * Divide each cluster into parts that share one time window.
+   *
+   * cluster.py already does this, so on the normal path every cluster arrives
+   * pure and this is a no-op. It earns its place on the two paths that bypass
+   * the Python partition: `runClusterFallback` when the interpreter is
+   * missing, and the noise re-attachment in `normalizeClusters`.
+   *
+   * Like the Python step, it only ever divides a cluster — no stop moves
+   * between clusters — so proximity stays the primary qualifier.
+   */
+  private partitionClustersByTimeWindow(
+    clusters: Array<{ label: number; stop_ids: string[] }>,
+    hubStops: Stop[],
+  ): Array<{ label: number; stop_ids: string[] }> {
+    const stopById = new Map(hubStops.map((stop) => [stop.id, stop] as const));
+    const partitioned: Array<{ label: number; stop_ids: string[] }> = [];
+    let nextLabel = Math.max(...clusters.map((c) => c.label), -1) + 1;
+
+    for (const cluster of clusters) {
+      const byWindow = new Map<TimeWindow, string[]>();
+      const unconstrained: string[] = [];
+
+      for (const stopId of cluster.stop_ids) {
+        const window = stopById.get(stopId)?.timeWindowPreference;
+        if (window) {
+          byWindow.set(window, [...(byWindow.get(window) ?? []), stopId]);
+        } else {
+          unconstrained.push(stopId);
+        }
+      }
+
+      if (byWindow.size <= 1) {
+        partitioned.push(cluster);
+        continue;
+      }
+
+      const parts = [...byWindow.keys()]
+        .sort()
+        .map((window) => byWindow.get(window)!);
+
+      // No preference rides along with the largest part rather than becoming
+      // a batch of its own.
+      if (unconstrained.length > 0) {
+        parts.reduce((largest, part) =>
+          part.length > largest.length ? part : largest,
+        ).push(...unconstrained);
+      }
+
+      partitioned.push({ label: cluster.label, stop_ids: parts[0] });
+      for (const part of parts.slice(1)) {
+        partitioned.push({ label: nextLabel++, stop_ids: part });
+      }
+    }
+
+    return partitioned.sort((left, right) => left.label - right.label);
+  }
+
   private coalesceSameDayOrderClusters(
     clusters: Array<{ label: number; stop_ids: string[] }>,
     hubStops: Stop[],
@@ -1072,6 +1161,7 @@ export class BatchService {
     plans: Array<{ hub: HubConst; plan: DraftBatchPlan }>,
     minStopsPerBatch: number,
     maxStopsPerBatch: number,
+    stopById: Map<string, Stop>,
   ): Array<{ hub: HubConst; plan: DraftBatchPlan }> {
     const hubs = [...new Set(plans.map((p) => p.hub))];
 
@@ -1083,13 +1173,15 @@ export class BatchService {
 
     // minStopsPerBatch — applied per hub to preserve geographic coherence.
     //
-    // The two limits are not equals. maxStopsPerBatch is what a rider can
-    // physically carry in a shift; minStopsPerBatch is an efficiency
-    // preference about not sending anyone out for three parcels. So absorption
-    // only ever merges into a batch that has room, and an undersized batch
-    // with nowhere legal to go stays undersized. Merging blind is what let a
-    // run with a cap of 25 produce a 47-stop batch: every plan left the packer
-    // under the cap and this loop piled them back up again.
+    // The three limits are not equals. maxStopsPerBatch is what a rider can
+    // physically carry in a shift and the time window is a commitment made to
+    // the recipient; minStopsPerBatch is an efficiency preference about not
+    // sending anyone out for three parcels. So absorption only ever merges
+    // into a batch that has room and runs in the same window, and an
+    // undersized batch with nowhere legal to go stays undersized. Merging
+    // blind is what let a run with a cap of 25 produce a 47-stop batch: every
+    // plan left the packer under the cap and this loop piled them back up
+    // again.
     if (minStopsPerBatch > 0) {
       for (const hub of hubs) {
         const hubPlans = result.filter((p) => p.hub === hub);
@@ -1106,12 +1198,17 @@ export class BatchService {
           );
           if (!small) break;
 
+          const smallWindows = this.timeWindowsOf(small.plan.stop_ids, stopById);
           const host = hubPlans
             .filter(
               (p) =>
                 p !== small &&
                 p.plan.stop_ids.length + small.plan.stop_ids.length <=
-                  maxStopsPerBatch,
+                  maxStopsPerBatch &&
+                this.timeWindowsCompatible(
+                  smallWindows,
+                  this.timeWindowsOf(p.plan.stop_ids, stopById),
+                ),
             )
             .sort((a, b) => a.plan.stop_ids.length - b.plan.stop_ids.length)[0];
 
@@ -1136,6 +1233,7 @@ export class BatchService {
     clusters: ClusterAssignmentCandidate[],
     riderAssignments: Map<number, string | null>,
     maxStopsPerBatch: number,
+    stopById: Map<string, Stop>,
   ): DraftBatchPlan[] {
     const clustersByAssignee = new Map<string, ClusterAssignmentCandidate[]>();
 
@@ -1161,9 +1259,18 @@ export class BatchService {
       let currentStopIds: string[] = [];
 
       for (const cluster of sortedClusters) {
+        // A rider can run a morning batch and an evening batch on the same
+        // day; what they cannot do is run one batch that is both. Windows
+        // start a new batch here for the same reason the cap does.
+        const wouldMixWindows = !this.timeWindowsCompatible(
+          this.timeWindowsOf(currentStopIds, stopById),
+          this.timeWindowsOf(cluster.stop_ids, stopById),
+        );
+
         if (
           currentStopIds.length > 0 &&
-          currentStopIds.length + cluster.stop_ids.length > maxStopsPerBatch
+          (wouldMixWindows ||
+            currentStopIds.length + cluster.stop_ids.length > maxStopsPerBatch)
         ) {
           batchPlans.push({
             assignedRiderId,
@@ -1455,8 +1562,21 @@ export class BatchService {
         clusterOutput,
         hubStops,
       );
-      const coalescedClusters = this.coalesceSameDayOrderClusters(
+      // Objective 3's secondary qualifier. cluster.py already partitions, so
+      // this is a no-op on the normal path; it covers the JS fallback and the
+      // noise re-attachment above, which do not.
+      //
+      // It runs before coalescing deliberately: a same-day pickup and its
+      // delivery have to ride together, so if a stop-level window override
+      // ever put that pair in different windows, the pair wins. That is the
+      // one place a batch can still hold two windows, and it is the right
+      // trade — the parcel cannot be delivered before it is collected.
+      const windowedClusters = this.partitionClustersByTimeWindow(
         normalizedClusters,
+        hubStops,
+      );
+      const coalescedClusters = this.coalesceSameDayOrderClusters(
+        windowedClusters,
         hubStops,
         orderById,
       );
@@ -1503,6 +1623,7 @@ export class BatchService {
         clustersWithCentroid,
         riderAssignments,
         maxStopsPerBatch,
+        stopById,
       );
 
       for (const plan of batchPlans) {
@@ -1528,6 +1649,7 @@ export class BatchService {
         allBatchPlans,
         dto.minStopsPerBatch,
         maxStopsPerBatch,
+        stopById,
       );
     }
 
