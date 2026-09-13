@@ -66,7 +66,7 @@ and provenance.
 | Layer | API |
 | Results | 4 |
 | Writes data | No |
-| Source | [`qa/src/cases/o9-eta.ts:76`](../../../qa/src/cases/o9-eta.ts) |
+| Source | [`qa/src/cases/o9-eta.ts:76`](../src/cases/o9-eta.ts) |
 
 **What it proves.** The objective's stated placement: a recipient watching a
 parcel that is out for delivery can see when it should arrive.
@@ -100,7 +100,7 @@ test reports **not run** with that reason rather than passing vacuously. Run
 | Layer | API |
 | Results | 5 |
 | Writes data | No |
-| Source | [`qa/src/cases/o9-eta.ts:120`](../../../qa/src/cases/o9-eta.ts) |
+| Source | [`qa/src/cases/o9-eta.ts:120`](../src/cases/o9-eta.ts) |
 
 **What it proves.** That the estimate appears **only** where the objective
 places it.
@@ -139,7 +139,7 @@ describe a journey that has already ended.
 | Layer | API |
 | Results | 2 |
 | Writes data | No |
-| Source | [`qa/src/cases/o9-eta.ts:163`](../../../qa/src/cases/o9-eta.ts) |
+| Source | [`qa/src/cases/o9-eta.ts:163`](../src/cases/o9-eta.ts) |
 
 **What it proves.** That an estimate is not public. It reveals something about
 a delivery in progress — roughly where a rider is and when they will arrive
@@ -167,7 +167,7 @@ distinction objective 2's drift check exists to protect.
 | Layer | API |
 | Results | 3 |
 | Writes data | No |
-| Source | [`qa/src/cases/o9-eta.ts:197`](../../../qa/src/cases/o9-eta.ts) |
+| Source | [`qa/src/cases/o9-eta.ts:197`](../src/cases/o9-eta.ts) |
 
 **What it proves.** That the objective's *AI-assisted* claim is met by the
 running system.
@@ -210,7 +210,7 @@ minutes**, live estimates sourced `xgboost` with `confidence: "model"`.
 | Layer | API |
 | Results | 1 |
 | Writes data | No |
-| Source | [`qa/src/cases/o9-eta.ts:241`](../../../qa/src/cases/o9-eta.ts) |
+| Source | [`qa/src/cases/o9-eta.ts:241`](../src/cases/o9-eta.ts) |
 
 **What it proves.** That the estimate is fetched while a recipient watches a
 map, not in a batch job. A prediction that takes ten seconds to compute will

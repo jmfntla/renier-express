@@ -23,7 +23,7 @@
 
 ## How this objective is tested
 
-Against [`backend/python/cluster.py`](../../../backend/python/cluster.py)
+Against [`backend/python/cluster.py`](../../backend/python/cluster.py)
 **directly**, not through the API.
 
 That is deliberate. A layout whose correct answer can be stated *before* the
@@ -56,7 +56,7 @@ to form a group, 2 to 25 stops per batch.
 |---|---|
 | Layer | Python |
 | Results | 2 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** The core claim: deliveries near each other are grouped
 together, and deliveries far apart are not.
@@ -83,7 +83,7 @@ assigned exactly once.
 |---|---|
 | Layer | Python |
 | Results | 1 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** What actually happens to a stop the algorithm classes as an
 outlier. This test records real behaviour rather than asserting a preference.
@@ -115,7 +115,7 @@ tight.
 |---|---|
 | Layer | Python |
 | Results | 4 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** The secondary qualifier the objective names: no batch
 exceeds what a rider can carry.
@@ -147,7 +147,7 @@ test is why the first was found.
 |---|---|
 | Layer | Python |
 | Results | 6 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** The other secondary qualifier: a morning delivery and an
 evening delivery at the same address do not share a batch.
@@ -182,7 +182,7 @@ enforces the same rule on the two paths that bypass the Python partition.
 |---|---|
 | Layer | Python |
 | Results | 1 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** That the grouping is reproducible. A result that changes
 between runs cannot be reported as a result.
@@ -204,7 +204,7 @@ compared across all five.
 |---|---|
 | Layer | Python |
 | Results | 4 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** That real days that are not the happy path still work.
 
@@ -233,7 +233,7 @@ missing field rather than failing obscurely later.
 |---|---|
 | Layer | Python |
 | Results | 2 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** How *good* the grouping is, not merely that it happened.
 This is what upgrades objective 3's evidence from "it ran" to a measured
@@ -275,7 +275,7 @@ busy day. Both figures are printed.
 |---|---|
 | Layer | Python |
 | Results | 1 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** That grouping is not a bottleneck at realistic volume.
 
@@ -298,7 +298,7 @@ magnitude inside that.
 |---|---|
 | Layer | Python |
 | Results | 1 |
-| Source | [`qa/python/test_o3_clustering.py`](../../../qa/python/test_o3_clustering.py) |
+| Source | [`qa/python/test_o3_clustering.py`](../python/test_o3_clustering.py) |
 
 **What it proves.** That the contract between the backend and the script holds.
 Every other test here imports `cluster_stops` as a function; the backend does

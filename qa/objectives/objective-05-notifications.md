@@ -39,7 +39,7 @@ tests. **Three channels are claimed. One works.**
 | Layer | API |
 | Results | 57 |
 | Writes data | No |
-| Source | [`qa/src/cases/o5-notifications.ts:51`](../../../qa/src/cases/o5-notifications.ts) |
+| Source | [`qa/src/cases/o5-notifications.ts:51`](../src/cases/o5-notifications.ts) |
 
 **What it proves.** That an order cannot jump to a status it has no business
 reaching — a delivered parcel cannot go back to "confirmed", an unbatched order
@@ -78,7 +78,7 @@ The test holds its own copy of the transition rules, and that copy is stale.
 | Layer | API |
 | Results | 3 |
 | Writes data | **Yes** — needs `--allow-mutations` |
-| Source | [`qa/src/cases/o5-notifications.ts:102`](../../../qa/src/cases/o5-notifications.ts) |
+| Source | [`qa/src/cases/o5-notifications.ts:102`](../src/cases/o5-notifications.ts) |
 
 **What it proves.** The event-driven half of the objective: that a status
 change actually produces a notification, and that it reaches the right person.
@@ -107,7 +107,7 @@ same moment.
 | Layer | API |
 | Results | 4 |
 | Writes data | **Yes** — needs `--allow-mutations` |
-| Source | [`qa/src/cases/o5-notifications.ts:184`](../../../qa/src/cases/o5-notifications.ts) |
+| Source | [`qa/src/cases/o5-notifications.ts:184`](../src/cases/o5-notifications.ts) |
 
 **What it proves.** That the in-app channel is usable, not merely that rows are
 written. A notification nobody can read or dismiss is not a notification.
@@ -131,7 +131,7 @@ accepted, and it persists.
 | Layer | API |
 | Results | 1 |
 | Writes data | **Yes** — needs `--allow-mutations` |
-| Source | [`qa/src/cases/o5-notifications.ts:261`](../../../qa/src/cases/o5-notifications.ts) |
+| Source | [`qa/src/cases/o5-notifications.ts:261`](../src/cases/o5-notifications.ts) |
 
 **What it proves.** The registration half of push only — that a device can
 enrol to receive notifications. **Whether a push actually arrives is a
@@ -156,7 +156,7 @@ sides and nothing has ever been sent through it.
 |---|---|
 | Layer | API |
 | Results | 0 — always reports **not run** |
-| Source | [`qa/src/cases/o5-notifications.ts:239`](../../../qa/src/cases/o5-notifications.ts) |
+| Source | [`qa/src/cases/o5-notifications.ts:239`](../src/cases/o5-notifications.ts) |
 
 **This test exists to fail to run, permanently and visibly.**
 
@@ -183,7 +183,7 @@ plus push with SMS as future work. Testing cannot resolve this.
 | | |
 |---|---|
 | Layer | Device (ADB) |
-| Source | [`qa/device/push-check.mjs`](../../../qa/device/push-check.mjs) |
+| Source | [`qa/device/push-check.mjs`](../device/push-check.mjs) |
 | Run with | `cd qa && npm run push:check` |
 
 **What it proves.** Whether a push notification actually reaches a phone.

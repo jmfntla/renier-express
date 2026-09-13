@@ -46,7 +46,7 @@ privacy control — the position is still there for anyone who asks directly.
 | Layer | API |
 | Results | 9 |
 | Writes data | No |
-| Source | [`qa/src/cases/o6-gps.ts:36`](../../../qa/src/cases/o6-gps.ts) |
+| Source | [`qa/src/cases/o6-gps.ts:36`](../src/cases/o6-gps.ts) |
 
 **What it proves.** That a rider's position is not exposed early. A parcel sat
 at "confirmed" or "assigned" discloses nothing about where anybody is.
@@ -73,7 +73,7 @@ coordinates.
 | Layer | API |
 | Results | 4 |
 | Writes data | No |
-| Source | [`qa/src/cases/o6-gps.ts:87`](../../../qa/src/cases/o6-gps.ts) |
+| Source | [`qa/src/cases/o6-gps.ts:87`](../src/cases/o6-gps.ts) |
 
 **What it proves.** The "until the delivery is completed" half of the
 objective. Tracking that starts correctly but never stops is a different
@@ -97,7 +97,7 @@ available — delivered, cancelled, returned to sender, failed attempt.
 | Layer | API |
 | Results | 4 |
 | Writes data | No |
-| Source | [`qa/src/cases/o6-gps.ts:134`](../../../qa/src/cases/o6-gps.ts) |
+| Source | [`qa/src/cases/o6-gps.ts:134`](../src/cases/o6-gps.ts) |
 
 **What it proves.** That "the admin and recipient" in the objective means only
 them.
@@ -131,7 +131,7 @@ gets 401, and both non-admins are refused the fleet view with 403.
 | Layer | API |
 | Results | 1 |
 | Writes data | **Yes** — needs `--allow-mutations` |
-| Source | [`qa/src/cases/o6-gps.ts:197`](../../../qa/src/cases/o6-gps.ts) |
+| Source | [`qa/src/cases/o6-gps.ts:197`](../src/cases/o6-gps.ts) |
 
 **What it proves.** The strongest privacy property in this objective, and the
 one worth leading with in the paper: **a rider's location outside a live
@@ -161,7 +161,7 @@ same gate.
 | Layer | API |
 | Results | 1 |
 | Writes data | No |
-| Source | [`qa/src/cases/o6-gps.ts:326`](../../../qa/src/cases/o6-gps.ts) |
+| Source | [`qa/src/cases/o6-gps.ts:326`](../src/cases/o6-gps.ts) |
 
 **What it proves.** That the fleet view works for the role entitled to it.
 
@@ -189,7 +189,7 @@ together.
 | Layer | API |
 | Results | 1 |
 | Writes data | No |
-| Source | [`qa/src/cases/o6-gps.ts:370`](../../../qa/src/cases/o6-gps.ts) |
+| Source | [`qa/src/cases/o6-gps.ts:370`](../src/cases/o6-gps.ts) |
 
 **What it proves.** A precondition the objective does not mention and the error
 message does not name.
@@ -230,7 +230,7 @@ to a same-day batch.
 | Layer | API |
 | Results | 4 — **3 passed, 1 failed** |
 | Writes data | **Yes** — needs `--allow-mutations` |
-| Source | [`qa/src/cases/o6-gps.ts:251`](../../../qa/src/cases/o6-gps.ts) |
+| Source | [`qa/src/cases/o6-gps.ts:251`](../src/cases/o6-gps.ts) |
 
 **What it proves.** The objective's core claim end to end: a rider moves, and
 the recipient sees where they are.

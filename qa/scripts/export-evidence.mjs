@@ -3,10 +3,10 @@
  * Exports one CSV per objective: one row per individual test result.
  *
  *   node qa/scripts/export-evidence.mjs --run objdoc
- *   node qa/scripts/export-evidence.mjs --run objdoc --out ../docs/testing/objectives/data
+ *   node qa/scripts/export-evidence.mjs --run objdoc --out somewhere/else
  *
  * These CSVs are the evidence behind the per-objective documents in
- * docs/testing/objectives/. Every count quoted in prose there comes from here,
+ * qa/objectives/. Every count quoted in prose there comes from here,
  * so the two cannot drift: regenerate and the numbers move together.
  *
  * Two layers feed in and they carry different granularity, which the `layer`
@@ -157,7 +157,7 @@ function readJunit(path) {
 
 function main() {
   const runId = option('run', 'objdoc');
-  const outDir = resolve(QA_ROOT, option('out', '../docs/testing/objectives/data'));
+  const outDir = resolve(QA_ROOT, option('out', 'objectives/data'));
 
   const { rows: apiRows, run } = readApi(resolve(QA_ROOT, 'results', `${runId}-api.json`));
   const pythonRows = readJunit(resolve(QA_ROOT, 'results', `${runId}-python.xml`));

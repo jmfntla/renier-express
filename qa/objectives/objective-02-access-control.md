@@ -40,7 +40,7 @@ there for anyone who knows the address.
 | Layer | API |
 | Results | 126 |
 | Writes data | No |
-| Source | [`qa/src/cases/o2-access.ts:73`](../../../qa/src/cases/o2-access.ts) |
+| Source | [`qa/src/cases/o2-access.ts:73`](../src/cases/o2-access.ts) |
 
 **What it proves.** That each of the three roles cannot reach any page
 belonging to the other two. This is the half of the objective a demonstration
@@ -82,7 +82,7 @@ not read as a security failure.
 | Layer | API |
 | Results | 81 |
 | Writes data | No |
-| Source | [`qa/src/cases/o2-access.ts:129`](../../../qa/src/cases/o2-access.ts) |
+| Source | [`qa/src/cases/o2-access.ts:129`](../src/cases/o2-access.ts) |
 
 **What it proves.** That access control has not been tightened into
 uselessness. TC-04 alone would pass on a system that refused everyone.
@@ -107,7 +107,7 @@ the handler and being told so is proof the guard let the caller through.
 | Layer | API |
 | Results | 91 |
 | Writes data | No |
-| Source | [`qa/src/cases/o2-access.ts:180`](../../../qa/src/cases/o2-access.ts) |
+| Source | [`qa/src/cases/o2-access.ts:180`](../src/cases/o2-access.ts) |
 
 **What it proves.** That every page requiring a login actually requires one.
 Roles are the second gate; this is the first.
@@ -135,7 +135,7 @@ enforces.
 | Layer | API |
 | Results | 5 |
 | Writes data | No |
-| Source | [`qa/src/cases/o2-access.ts:208`](../../../qa/src/cases/o2-access.ts) |
+| Source | [`qa/src/cases/o2-access.ts:208`](../src/cases/o2-access.ts) |
 
 **What it proves.** That a login token cannot be forged or altered. TC-10
 proves a caller needs *a* token; this proves they need a *genuine* one.
@@ -169,7 +169,7 @@ accepts whatever role it claims. It is refused.
 | Layer | API |
 | Results | 2 |
 | Writes data | No |
-| Source | [`qa/src/cases/o2-access.ts:259`](../../../qa/src/cases/o2-access.ts) |
+| Source | [`qa/src/cases/o2-access.ts:259`](../src/cases/o2-access.ts) |
 
 **What it proves.** That bookings are private between members, not merely
 filtered out of each member's list. Hiding a record from a list is not the same
@@ -198,7 +198,7 @@ empty check. Run `cd qa && npm run seed` to create one.
 | Layer | API |
 | Results | 3 |
 | Writes data | **Yes** — needs `--allow-mutations` |
-| Source | [`qa/src/cases/o2-access.ts:316`](../../../qa/src/cases/o2-access.ts) |
+| Source | [`qa/src/cases/o2-access.ts:316`](../src/cases/o2-access.ts) |
 
 **What it proves.** That signing out everywhere takes effect at once rather
 than when the token would have expired on its own. Tokens here last 30 days, so
@@ -228,14 +228,14 @@ wrong here, where the 401 *is* the result being measured.
 | Layer | API (source analysis) |
 | Results | 1 |
 | Writes data | No |
-| Source | [`qa/src/cases/o2-access.ts:362`](../../../qa/src/cases/o2-access.ts) |
+| Source | [`qa/src/cases/o2-access.ts:362`](../src/cases/o2-access.ts) |
 
 **What it proves.** That nobody has changed who can reach what without a human
 noticing.
 
 **How it works.** Reads all 120 routes out of the controllers, extracts each
 one's role rules, and compares them against
-[`qa/src/data/access-matrix.ts`](../../../qa/src/data/access-matrix.ts) — a
+[`qa/src/data/access-matrix.ts`](../src/data/access-matrix.ts) — a
 record of what access *should* be, generated once and then reviewed by hand.
 
 The two-step matters. Extracting the rules from source tells you what access

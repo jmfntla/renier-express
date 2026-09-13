@@ -44,7 +44,7 @@ bugs live. The pass mark is 100% because a figure is either right or wrong.
 | Layer | API |
 | Results | 4 |
 | Writes data | No |
-| Source | [`qa/src/cases/o10-dashboard.ts:40`](../../../qa/src/cases/o10-dashboard.ts) |
+| Source | [`qa/src/cases/o10-dashboard.ts:40`](../src/cases/o10-dashboard.ts) |
 
 **What it proves.** That the headline counters are computed correctly — total
 orders, completed, in transit, failed.
@@ -80,7 +80,7 @@ to reconcile a partial list — reporting **not run** instead.
 | Layer | API |
 | Results | 11 |
 | Writes data | No |
-| Source | [`qa/src/cases/o10-dashboard.ts:114`](../../../qa/src/cases/o10-dashboard.ts) |
+| Source | [`qa/src/cases/o10-dashboard.ts:114`](../src/cases/o10-dashboard.ts) |
 
 **What it proves.** That figures calculated *from* other figures agree with
 them. A completion rate that does not match the completed and total counts
@@ -112,7 +112,7 @@ arithmetic, and one that produces a plausible-looking dashboard.
 | Layer | API |
 | Results | 4 |
 | Writes data | No |
-| Source | [`qa/src/cases/o10-dashboard.ts:174`](../../../qa/src/cases/o10-dashboard.ts) |
+| Source | [`qa/src/cases/o10-dashboard.ts:174`](../src/cases/o10-dashboard.ts) |
 
 **What it proves.** That the operational figures the objective names — batch
 efficiency and rider activity — are present and consistent.
@@ -142,7 +142,7 @@ alongside it** — a percentage with no definition is not a result.
 | Layer | API |
 | Results | 4 |
 | Writes data | No |
-| Source | [`qa/src/cases/o10-dashboard.ts:223`](../../../qa/src/cases/o10-dashboard.ts) |
+| Source | [`qa/src/cases/o10-dashboard.ts:223`](../src/cases/o10-dashboard.ts) |
 
 **What it proves.** That the dashboard behaves at the edges — which is where an
 admin will actually meet it, filtering to a quiet week or fat-fingering a date.
@@ -176,7 +176,7 @@ dashboard.
 | Layer | API |
 | Results | 5 |
 | Writes data | No |
-| Source | [`qa/src/cases/o10-dashboard.ts:265`](../../../qa/src/cases/o10-dashboard.ts) |
+| Source | [`qa/src/cases/o10-dashboard.ts:265`](../src/cases/o10-dashboard.ts) |
 
 **What it proves.** That the export is complete. An export that quietly drops
 or duplicates rows is worse than no export, because it will be trusted.
@@ -213,7 +213,7 @@ separately.
 | Layer | API |
 | Results | 1 |
 | Writes data | No |
-| Source | [`qa/src/cases/o10-dashboard.ts:354`](../../../qa/src/cases/o10-dashboard.ts) |
+| Source | [`qa/src/cases/o10-dashboard.ts:354`](../src/cases/o10-dashboard.ts) |
 
 **What it proves.** That the dashboard is usable as a monitoring tool — the
 objective's stated purpose. A page nobody opens because it is slow does not

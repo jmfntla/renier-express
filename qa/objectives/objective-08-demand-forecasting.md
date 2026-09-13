@@ -63,7 +63,7 @@ delivery estimates. The guard now keys on which dataset version last loaded.
 | Layer | API |
 | Results | 3 |
 | Writes data | No |
-| Source | [`qa/src/cases/o8-forecast.ts:146`](../../../qa/src/cases/o8-forecast.ts) |
+| Source | [`qa/src/cases/o8-forecast.ts:146`](../src/cases/o8-forecast.ts) |
 
 **What it proves.** That the objective's *AI* claim is met by the running
 system, not merely designed for.
@@ -93,7 +93,7 @@ objective claims the latter.
 | Layer | API |
 | Results | 2 |
 | Writes data | No |
-| Source | [`qa/src/cases/o8-forecast.ts:184`](../../../qa/src/cases/o8-forecast.ts) |
+| Source | [`qa/src/cases/o8-forecast.ts:184`](../src/cases/o8-forecast.ts) |
 
 **What it proves.** That there is something real to have learned from. A model
 can report itself "trained" on four days of traffic, and any accuracy figure
@@ -122,7 +122,7 @@ explanation was the dataset never landing.
 | Layer | API |
 | Results | 1 |
 | Writes data | No |
-| Source | [`qa/src/cases/o8-forecast.ts:100`](../../../qa/src/cases/o8-forecast.ts) |
+| Source | [`qa/src/cases/o8-forecast.ts:100`](../src/cases/o8-forecast.ts) |
 
 **What it proves.** That the capacity figure is computed from real bookings. A
 gate computed from nothing gates nothing.
@@ -151,7 +151,7 @@ orders that no longer existed. Fixed.
 | Layer | API |
 | Results | 2 |
 | Writes data | **Yes** — books and cancels, and changes a global setting |
-| Source | [`qa/src/cases/o8-forecast.ts:223`](../../../qa/src/cases/o8-forecast.ts) |
+| Source | [`qa/src/cases/o8-forecast.ts:223`](../src/cases/o8-forecast.ts) |
 
 **What it proves.** That the cap is enforced by the server rather than by a
 greyed-out calendar cell — and that it holds when several people book at the
@@ -185,7 +185,7 @@ environment permanently altered.
 | Layer | API |
 | Results | 42 — **35 passed, 7 failed** |
 | Writes data | No |
-| Source | [`qa/src/cases/o8-forecast.ts:38`](../../../qa/src/cases/o8-forecast.ts) |
+| Source | [`qa/src/cases/o8-forecast.ts:38`](../src/cases/o8-forecast.ts) |
 
 **What it proves.** That the numbers the booking calendar shows add up, across
 the whole horizon a member can book into.

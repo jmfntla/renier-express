@@ -52,7 +52,7 @@ test.
 | Layer | API |
 | Results | 4 |
 | Writes data | **Yes** — creates an account |
-| Source | [`qa/src/cases/o7-verification.ts:123`](../../../qa/src/cases/o7-verification.ts) |
+| Source | [`qa/src/cases/o7-verification.ts:123`](../src/cases/o7-verification.ts) |
 
 **What it proves.** The secondary pathway works, and works **once**. A code
 that admitted two people would be a shared password, not an invitation.
@@ -86,7 +86,7 @@ accumulates suspended `qa.o7.*` accounts over time. That is expected.
 | Layer | API |
 | Results | 2 |
 | Writes data | No |
-| Source | [`qa/src/cases/o7-verification.ts:195`](../../../qa/src/cases/o7-verification.ts) |
+| Source | [`qa/src/cases/o7-verification.ts:195`](../src/cases/o7-verification.ts) |
 
 **What it proves.** That "expiring" in the objective is real. A code that never
 stops working is a permanent back door left in whatever chat it was pasted into.
@@ -115,7 +115,7 @@ registers nobody.
 | Layer | API |
 | Results | 3 |
 | Writes data | No |
-| Source | [`qa/src/cases/o7-verification.ts:48`](../../../qa/src/cases/o7-verification.ts) |
+| Source | [`qa/src/cases/o7-verification.ts:48`](../src/cases/o7-verification.ts) |
 
 **What it proves.** The gate the whole objective rests on: that there is no
 third way in. Both pathways working means nothing if a plain sign-up also works.
@@ -142,7 +142,7 @@ what is missing sends the applicant to support instead of to a solution.
 | Layer | API |
 | Results | 8 |
 | Writes data | No |
-| Source | [`qa/src/cases/o7-verification.ts:80`](../../../qa/src/cases/o7-verification.ts) |
+| Source | [`qa/src/cases/o7-verification.ts:80`](../src/cases/o7-verification.ts) |
 
 **What it proves.** That codes cannot be guessed.
 
@@ -171,7 +171,7 @@ that matters.
 | Layer | API |
 | Results | 3 |
 | Writes data | **Yes** — creates then suspends an account |
-| Source | [`qa/src/cases/o7-verification.ts:302`](../../../qa/src/cases/o7-verification.ts) |
+| Source | [`qa/src/cases/o7-verification.ts:302`](../src/cases/o7-verification.ts) |
 
 **What it proves.** That revoking someone's standing takes effect on the API,
 not only on the screen — and takes effect **immediately**, not when their login
@@ -203,7 +203,7 @@ worked.
 | Layer | API |
 | Results | 4 |
 | Writes data | No |
-| Source | [`qa/src/cases/o7-verification.ts:252`](../../../qa/src/cases/o7-verification.ts) |
+| Source | [`qa/src/cases/o7-verification.ts:252`](../src/cases/o7-verification.ts) |
 
 **What it proves.** That the one page a stranger can post to does not accept
 anything at all.

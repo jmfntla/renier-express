@@ -62,7 +62,7 @@ not comparable with objective 2's.
 |---|---|
 | Layer | Python |
 | Results | 5 |
-| Source | [`qa/python/test_o4_routing.py`](../../../qa/python/test_o4_routing.py) |
+| Source | [`qa/python/test_o4_routing.py`](../python/test_o4_routing.py) |
 
 **What it proves.** That the route is usable before asking whether it is good.
 A short route that skips a parcel is worthless.
@@ -88,7 +88,7 @@ that omits deliveries is not an improvement.
 |---|---|
 | Layer | Python |
 | Results | 3 |
-| Source | [`qa/python/test_o4_routing.py`](../../../qa/python/test_o4_routing.py) |
+| Source | [`qa/python/test_o4_routing.py`](../python/test_o4_routing.py) |
 
 **What it proves.** How far from optimal the solver actually is — measured
 against exact truth, not against another heuristic.
@@ -127,7 +127,7 @@ Anyone repeating this measurement must compare like with like.
 |---|---|
 | Layer | Python |
 | Results | 4 |
-| Source | [`qa/python/test_o4_routing.py`](../../../qa/python/test_o4_routing.py) |
+| Source | [`qa/python/test_o4_routing.py`](../python/test_o4_routing.py) |
 
 **What it proves.** The figure the objective actually wants: how much less
 distance a rider travels because of optimization.
@@ -175,7 +175,7 @@ day, the more optimization is worth.
 |---|---|
 | Layer | Python |
 | Results | 1 |
-| Source | [`qa/python/test_o4_routing.py`](../../../qa/python/test_o4_routing.py) |
+| Source | [`qa/python/test_o4_routing.py`](../python/test_o4_routing.py) |
 
 **What it proves.** What `total_distance_km` actually measures — so nobody
 quotes it as the distance a rider travels.
@@ -220,7 +220,7 @@ was.
 |---|---|
 | Layer | Python |
 | Results | 3 |
-| Source | [`qa/python/test_o4_routing.py`](../../../qa/python/test_o4_routing.py) |
+| Source | [`qa/python/test_o4_routing.py`](../python/test_o4_routing.py) |
 
 **What it proves.** That optimization finishes when it has the answer rather
 than when the clock runs out, and that empty input does not break it.
@@ -264,7 +264,7 @@ cancels that out.
 |---|---|
 | Layer | Python |
 | Results | 1 |
-| Source | [`qa/python/test_o4_routing.py`](../../../qa/python/test_o4_routing.py) |
+| Source | [`qa/python/test_o4_routing.py`](../python/test_o4_routing.py) |
 
 **What it proves.** Reproducibility. A solver that returns a different route
 each run cannot have its savings reported as a figure.
@@ -286,7 +286,7 @@ compared.
 |---|---|
 | Layer | Python |
 | Results | 1 |
-| Source | [`qa/python/test_o4_routing.py`](../../../qa/python/test_o4_routing.py) |
+| Source | [`qa/python/test_o4_routing.py`](../python/test_o4_routing.py) |
 
 **What it proves.** The contract between backend and script. Every other test
 imports `solve_vrp` as a function; the backend runs the script as a separate
