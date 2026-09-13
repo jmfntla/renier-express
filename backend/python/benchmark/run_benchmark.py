@@ -32,9 +32,18 @@ from optimize import solve_vrp
 def _physical_km(depot: Dict, ordered_ids: List[str], stops: List[Dict]) -> float:
     """Re-compute actual haversine distance from an ordered stop list.
 
-    OR-Tools embeds time-window penalties into its cost function, so the
-    reported total_distance_km is penalised cost / 1000, not real km.
-    This function gives the true physical distance regardless of solver.
+    Measures the OPEN path: depot -> stops in order, with no leg home. That
+    matches solve_vrp's own total_distance_km and the baselines in
+    benchmark/baselines.py, so everything this harness compares is measured the
+    same way. (qa/python/test_o4_routing.py deliberately uses a CLOSED tour
+    instead, because the RoutingModel optimises one; do not mix the two.)
+
+    This docstring used to say OR-Tools embedded time-window penalties in its
+    cost function and that total_distance_km was penalised cost / 1000. That
+    was true until 2026-05-10 (commit ecdc951), which removed the penalty.
+    Recomputing here is still the right thing - it works for the baselines,
+    which report no distance of their own - but it is no longer undoing
+    anything.
     """
     stop_map = {s["id"]: s for s in stops}
     route = [depot] + [stop_map[sid] for sid in ordered_ids if sid in stop_map]

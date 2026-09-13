@@ -8,7 +8,6 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
-import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/email_verification_banner.dart';
 import '../../widgets/app_version_label.dart';
@@ -99,11 +98,12 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
 
     setState(() => _exportingCsv = true);
     try {
-      final today = philippineDateKey(philippineToday());
-      final from = _subtractDays(today, 29);
+      // No range: the button says "Export All Data", so it exports all of it.
+      // It used to ask for the last 30 days of preferred delivery dates, which
+      // for a service people book ahead meant the file was usually empty.
       final csv = await ref
           .read(backendRepositoryProvider)
-          .exportOrdersCsv(token, from: from, to: today);
+          .exportOrdersCsv(token);
       final lines = csv.split('\n').length - 1;
       if (!mounted) return;
       Clipboard.setData(ClipboardData(text: csv));
@@ -123,16 +123,6 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
     } finally {
       if (mounted) setState(() => _exportingCsv = false);
     }
-  }
-
-  static String _subtractDays(String dateKey, int days) {
-    final parts = dateKey.split('-');
-    final d = DateTime.utc(
-      int.parse(parts[0]),
-      int.parse(parts[1]),
-      int.parse(parts[2]),
-    ).subtract(Duration(days: days));
-    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -302,7 +292,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                           ? Icons.hourglass_top_rounded
                           : Icons.download_rounded,
                       label: 'Export All Data',
-                      subtitle: _exportingCsv ? 'Exporting…' : 'Last 30 days as CSV',
+                      subtitle: _exportingCsv ? 'Exporting…' : 'All orders as CSV',
                       testKey: TestKeys.adminProfileExport,
                       onTap: _exportingCsv ? () {} : _exportCsv,
                     ),

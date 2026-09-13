@@ -65,6 +65,15 @@ export class BatchController {
     return this.batchService.update(id, dto);
   }
 
+  @Post(':id/unconfirm')
+  @ApiOperation({
+    summary: 'Undo a batch confirmation so the batch can be edited again',
+  })
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  unconfirm(@Param('id', batchIdParam) id: string) {
+    return this.batchService.unconfirm(id);
+  }
+
   @Post(':id/split')
   split(@Param('id', batchIdParam) id: string, @Body() dto: SplitBatchDto) {
     return this.batchService.split(id, dto);

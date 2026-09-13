@@ -33,6 +33,29 @@ interface RoutePrecedencePair {
   deliveryStopId: string;
 }
 
+// Wall-clock ceiling handed to optimize.py, mirroring time_limit_for_stops()
+// there. The script applies the same formula when no value is sent; it is
+// passed explicitly so the admin's worst case per batch is visible here, where
+// the request budget is understood.
+//
+// This is a backstop, not the expected cost. optimize.py also sets a scaled
+// `solution_limit`, which is what actually ends the search: a 25-stop batch
+// measured 1.5s against this 13s ceiling. Before either limit existed, every
+// batch cost a flat 15s regardless of size.
+const ROUTE_SOLVE_MIN_SECONDS = 1;
+const ROUTE_SOLVE_MAX_SECONDS = 15;
+const ROUTE_SOLVE_SECONDS_PER_STOP = 0.5;
+
+function routeSolveTimeLimitSeconds(stopCount: number): number {
+  return Math.max(
+    ROUTE_SOLVE_MIN_SECONDS,
+    Math.min(
+      ROUTE_SOLVE_MAX_SECONDS,
+      Math.ceil(stopCount * ROUTE_SOLVE_SECONDS_PER_STOP),
+    ),
+  );
+}
+
 @Injectable()
 export class RouteService {
   private readonly logger = new Logger(RouteService.name);
@@ -385,6 +408,7 @@ export class RouteService {
           time_window: stop.timeWindow ?? null,
         })),
         precedence_pairs: precedencePairs,
+        time_limit_seconds: routeSolveTimeLimitSeconds(routeStops.length),
       }),
     );
 

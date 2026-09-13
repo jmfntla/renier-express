@@ -1,5 +1,6 @@
 import argparse
 import json
+import math
 import sys
 import os
 
@@ -11,12 +12,67 @@ from utils.distance import build_distance_matrix, haversine_km
 
 AVERAGE_SPEED_KMH = 30
 
+# Solve-time budget.
+#
+# GUIDED_LOCAL_SEARCH has no termination criterion of its own: it keeps
+# perturbing the incumbent until something outside it says stop. With only a
+# time limit set, every solve costs its whole budget, so a 2-stop route burned
+# the same wall clock as a 25-stop one and an admin optimizing ten batches
+# waited two and a half minutes on routes that were solved in the first second.
+#
+# Two things end the search now. The solution limit below is the real exit and
+# fires well before the clock. The time limit is only a backstop, and it scales
+# with the instance instead of sitting at a flat 15s.
+MIN_TIME_LIMIT_SECONDS = 1
+MAX_TIME_LIMIT_SECONDS = 15
+TIME_LIMIT_SECONDS_PER_STOP = 0.5
+
+# Solution-count stopping: the search ends after this many solutions have been
+# accepted, which on these instances is long after the best tour is found.
+#
+# `improvement_limit_parameters` is the option that reads like the right one -
+# stop when the objective stops improving - and it does nothing here. Measured
+# on ortools 9.15.6755 at coefficients from 0.001 to 100 and windows of 3, 5,
+# 10 and 20: every combination still ran the full time limit and returned the
+# identical objective. It is not wired into this solve path, so the working
+# exit is the solution count.
+#
+# The count has to scale, because bigger instances need more accepted solutions
+# to reach the same tour. Measured against the full-15s answer over 8 seeded
+# instances per size: 20 per stop left one seed in eight 1.1% short at both 25
+# and 40 stops, and 40 per stop fixed 25 but not 40. 60 per stop matched the
+# full-budget objective exactly at 20, 25 and 40 stops, for 0.8s, 1.6s and 5.9s
+# respectively. max_stops_per_batch defaults to 25, so 1.6s is the realistic
+# worst case.
+MIN_SOLUTION_LIMIT = 200
+SOLUTION_LIMIT_PER_STOP = 60
+
+
+def solution_limit_for_stops(stop_count):
+    return max(MIN_SOLUTION_LIMIT, SOLUTION_LIMIT_PER_STOP * stop_count)
+
+
+def time_limit_for_stops(stop_count):
+    """Wall-clock ceiling for an instance of this size.
+
+    A floor so tiny instances still get a moment of local search, and the old
+    flat default as the ceiling so nothing gets slower than it was.
+    """
+    scaled = math.ceil(stop_count * TIME_LIMIT_SECONDS_PER_STOP)
+    return int(max(MIN_TIME_LIMIT_SECONDS, min(MAX_TIME_LIMIT_SECONDS, scaled)))
+
 
 def solve_vrp(payload):
     hub = payload["hub"]
     stops = payload["stops"]
     precedence_pairs = payload.get("precedence_pairs", [])
-    time_limit_seconds = int(payload.get("time_limit_seconds", 15))
+    # An explicit payload value pins the budget; otherwise it is derived from
+    # the instance. The NestJS caller passes one so the number is visible where
+    # the request budget is understood.
+    override = payload.get("time_limit_seconds")
+    time_limit_seconds = (
+        int(override) if override is not None else time_limit_for_stops(len(stops))
+    )
 
     if not stops:
         return {"ordered_stop_ids": [], "total_distance_km": 0, "estimated_duration_hours": 0}
@@ -80,6 +136,7 @@ def solve_vrp(payload):
         routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
     )
     search_parameters.time_limit.FromSeconds(time_limit_seconds)
+    search_parameters.solution_limit = solution_limit_for_stops(len(stops))
 
     solution = routing.SolveWithParameters(search_parameters)
 
@@ -110,9 +167,19 @@ def solve_vrp(payload):
     if last_node > 0:
         ordered_stop_ids.append(stops[last_node - 1]["id"])
 
-    # Compute actual physical distance from the ordered stops (not penalised cost).
-    # The cost callback inflates arc costs with time-window penalties, so
-    # GetArcCostForVehicle does not give true kilometres.
+    # Physical distance along the ordered stops, recomputed rather than read
+    # back from GetArcCostForVehicle: the cost matrix is integer metres, and a
+    # caller may supply its own distance_matrix that is not haversine at all.
+    #
+    # This is the OPEN path — hub -> stops, stopping at the last one — while
+    # the RoutingModel has a single vehicle at depot 0 and therefore optimises
+    # a CLOSED tour. The figure is real kilometres, but it understates the
+    # day's travel by the leg home, so do not compare it against a closed-tour
+    # baseline. qa/python/test_o4_routing.py pins the relationship.
+    #
+    # Until 2026-05-10 this comment read that the callback inflated arc costs
+    # with time-window penalties. It did, and this recomputation existed to
+    # undo them; the penalty was removed and the comment was not.
     route_points = [{"lat": hub["lat"], "lng": hub["lng"]}] + [
         next(s for s in stops if s["id"] == sid) for sid in ordered_stop_ids
     ]

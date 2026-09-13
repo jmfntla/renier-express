@@ -43,6 +43,66 @@ def _normalized_stop(stop):
     return {**stop, "latitude": float(lat), "longitude": float(lng)}
 
 
+def _time_window_of(stop):
+    """The stop's declared delivery window, or None when it has no preference.
+
+    A stop without a window is unconstrained, not a fourth window: it is
+    compatible with every other stop.
+    """
+    return stop.get("time_window") or None
+
+
+def _windows_in(cluster_idxs, stops):
+    """The declared windows a cluster commits to. Empty means unconstrained."""
+    return {
+        window
+        for window in (_time_window_of(stops[i]) for i in cluster_idxs)
+        if window is not None
+    }
+
+
+def _windows_compatible(left, right):
+    """Two window sets may share a batch when together they name at most one."""
+    return len(left | right) <= 1
+
+
+def _partition_by_time_window(clusters_by_idx, stops):
+    """
+    Divide each geographic cluster into parts that share one time window.
+
+    Objective 3 ranks the qualifiers: geographic proximity primary, time window
+    compatibility secondary.  This runs after DBSCAN and only ever divides a
+    cluster - it never moves a stop from one cluster to another - so a window
+    can split a neighbourhood but can never pull distant stops together.
+
+    Stops with no declared window join the largest part rather than forming one
+    of their own.  Null means "no preference", so stranding those stops in a
+    separate undersized batch would serve nobody.
+    """
+    partitioned = []
+    for cluster in clusters_by_idx:
+        by_window = {}
+        unconstrained = []
+        for idx in cluster:
+            window = _time_window_of(stops[idx])
+            if window is None:
+                unconstrained.append(idx)
+            else:
+                by_window.setdefault(window, []).append(idx)
+
+        if not by_window:
+            partitioned.append(list(cluster))
+            continue
+
+        parts = [by_window[window] for window in sorted(by_window)]
+        if unconstrained:
+            largest = max(range(len(parts)), key=lambda i: len(parts[i]))
+            parts[largest].extend(unconstrained)
+        partitioned.extend(parts)
+
+    return partitioned
+
+
 def _compute_centroids(clusters_by_idx, stops):
     """Return (lat, lng) centroid for each cluster."""
     centroids = []
@@ -57,26 +117,95 @@ def _merge_to_target(clusters_by_idx, stops, target_count):
     """
     Repeatedly merge the smallest cluster into its geographically nearest
     neighbour until len(clusters) == target_count.
+
+    Merging never mixes time windows.  When the smallest cluster has no
+    window-compatible neighbour the next smallest is tried instead, and if no
+    pair anywhere can legally merge the target is simply not reached: the
+    window is a commitment to the recipient, the target batch count is a
+    preference derived from how many riders are on shift.
     """
     clusters = [list(c) for c in clusters_by_idx]  # deep copy
 
     while len(clusters) > target_count and len(clusters) > 1:
         centroids = _compute_centroids(clusters, stops)
 
-        # Find the smallest cluster (by stop count)
-        smallest_idx = min(range(len(clusters)), key=lambda i: len(clusters[i]))
+        # Smallest first, then the next smallest if that one cannot merge.
+        merged = False
+        for smallest_idx in sorted(range(len(clusters)), key=lambda i: len(clusters[i])):
+            windows = _windows_in(clusters[smallest_idx], stops)
+            candidates = [
+                j
+                for j in range(len(clusters))
+                if j != smallest_idx
+                and _windows_compatible(windows, _windows_in(clusters[j], stops))
+            ]
+            if not candidates:
+                continue
 
-        # Find its nearest centroid neighbour
-        s_lat, s_lng = centroids[smallest_idx]
-        nearest_idx = min(
-            (j for j in range(len(clusters)) if j != smallest_idx),
-            key=lambda j: haversine_km(s_lat, s_lng, centroids[j][0], centroids[j][1]),
-        )
+            # Find its nearest centroid neighbour
+            s_lat, s_lng = centroids[smallest_idx]
+            nearest_idx = min(
+                candidates,
+                key=lambda j: haversine_km(s_lat, s_lng, centroids[j][0], centroids[j][1]),
+            )
 
-        clusters[nearest_idx].extend(clusters[smallest_idx])
-        clusters.pop(smallest_idx)
+            clusters[nearest_idx].extend(clusters[smallest_idx])
+            clusters.pop(smallest_idx)
+            merged = True
+            break
+
+        if not merged:
+            break
 
     return clusters
+
+
+def _absorb_undersized(undersized, sized_clusters, stops, max_stops, excluded_centroids=None):
+    """
+    Merge each undersized cluster whole into the nearest cluster that shares its
+    time window and has room under the cap.  Mutates sized_clusters in place.
+
+    The three constraints are not equals.  max_stops_per_batch is what a rider
+    can physically carry, the time window is a commitment made to the recipient,
+    and min_stops_per_batch is an efficiency preference about not sending anyone
+    out for two parcels.  Only the preference gives way: a cluster with nowhere
+    legal to go stays undersized as its own batch rather than pushing a sibling
+    over the cap or into the wrong half of the day.
+    """
+    for cluster in undersized:
+        windows = _windows_in(cluster, stops)
+        lat = sum(stops[i]["latitude"] for i in cluster) / len(cluster)
+        lng = sum(stops[i]["longitude"] for i in cluster) / len(cluster)
+        exclusions = [
+            exc
+            for exc in (
+                (excluded_centroids or {}).get(stops[i].get("id", "")) for i in cluster
+            )
+            if exc
+        ]
+
+        candidates = [
+            i
+            for i, host in enumerate(sized_clusters)
+            if len(host) + len(cluster) <= max_stops
+            and _windows_compatible(windows, _windows_in(host, stops))
+        ]
+        if not candidates:
+            sized_clusters.append(list(cluster))
+            continue
+
+        centroids = _compute_centroids(sized_clusters, stops)
+
+        def _key(i, _lat=lat, _lng=lng, _exclusions=exclusions):
+            dist = haversine_km(_lat, _lng, centroids[i][0], centroids[i][1])
+            if any(
+                haversine_km(centroids[i][0], centroids[i][1], exc[0], exc[1]) < 1.5
+                for exc in _exclusions
+            ):
+                dist += 500.0  # large penalty — a manually removed stop avoids rejoining
+            return dist
+
+        sized_clusters[min(candidates, key=_key)].extend(cluster)
 
 
 def _split_cluster(cluster_idxs, stops):
@@ -244,10 +373,20 @@ def cluster_stops(input_data):
         noise_idxs = []
 
     # ------------------------------------------------------------------ #
+    # Step 3b: Partition each cluster by time window                      #
+    # Proximity has already decided who is near whom.  This only divides  #
+    # what DBSCAN produced, so the secondary qualifier can split a        #
+    # neighbourhood but can never pull distant stops together.            #
+    # ------------------------------------------------------------------ #
+    clusters_by_idx = _partition_by_time_window(clusters_by_idx, stops)
+
+    # ------------------------------------------------------------------ #
     # Step 4: Split oversized clusters; re-absorb any sub-minimum chunks  #
+    # Undersized pieces move as whole clusters rather than stop by stop,  #
+    # so a window-pure fragment stays together and lands somewhere legal. #
     # ------------------------------------------------------------------ #
     sized_clusters = []
-    overflow_idxs = []
+    undersized = []
     for cluster in clusters_by_idx:
         if len(cluster) > max_stops:
             for start in range(0, len(cluster), max_stops):
@@ -255,24 +394,25 @@ def cluster_stops(input_data):
                 if len(chunk) >= min_stops:
                     sized_clusters.append(chunk)
                 else:
-                    overflow_idxs.extend(chunk)
+                    undersized.append(chunk)
         elif len(cluster) < min_stops:
-            overflow_idxs.extend(cluster)
+            undersized.append(cluster)
         else:
             sized_clusters.append(cluster)
 
-    # Re-absorb any remnant stops from splitting / min_stops filtering
-    if overflow_idxs:
-        if sized_clusters:
-            _assign_to_nearest_centroid(overflow_idxs, sized_clusters, stops, excluded_centroids)
-        else:
-            sized_clusters = [overflow_idxs]
+    # Re-absorb any remnant clusters from splitting / min_stops filtering
+    if undersized:
+        _absorb_undersized(
+            undersized, sized_clusters, stops, max_stops, excluded_centroids
+        )
 
     # ------------------------------------------------------------------ #
     # Step 5: Converge toward target_batches in both directions.          #
     # Merge down when there are too many clusters; split up when there    #
     # are too few (the common case when stops are spread across the full  #
     # coverage area and DBSCAN collapses everything into one blob).       #
+    # Merging stops short of the target when the only pairs left would    #
+    # mix time windows.                                                   #
     # ------------------------------------------------------------------ #
     if target_batches > 0:
         if len(sized_clusters) > target_batches:
