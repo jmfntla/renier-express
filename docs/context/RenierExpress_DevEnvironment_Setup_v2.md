@@ -88,7 +88,6 @@ Important keys in the current backend example:
 - `SUPABASE_STORAGE_SIGNATURE_BUCKET`
 - `SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS`
 - `APP_BASE_URL`
-- `MOBILE_APP_SCHEME`
 - `HUB_BULACAN_LAT`
 - `HUB_BULACAN_LNG`
 - `HUB_MAKATI_LAT`
@@ -106,7 +105,6 @@ Current keys:
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 - `GOOGLE_MAPS_API_KEY`
-- `APP_SCHEME`
 
 > **Deprecated and removed.** `API_LAN_BASE_URL` and
 > `API_ANDROID_EMULATOR_BASE_URL` no longer exist. The mobile app talks only to
