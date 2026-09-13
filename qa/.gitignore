@@ -1,5 +1,8 @@
 node_modules/
 results/*.json
 results/*.md
+results/*.xml
 !results/.gitkeep
 .env
+__pycache__/
+*.pyc

@@ -21,6 +21,7 @@ import {
   type CaseContext,
 } from '../core/registry.ts';
 import { ACCESS_MATRIX, type RoutePolicy } from '../data/access-matrix.ts';
+import type { AccessDrift } from '../../scripts/access-drift.d.mts';
 
 const ROLES = ['admin', 'member', 'rider'] as const;
 type Role = (typeof ROLES)[number];
@@ -367,61 +368,62 @@ defineCase({
     'suite asserts. A difference means someone changed access control, and the ' +
     'run should stop until that is intentional.',
   async run(context) {
-    const { execFileSync } = await import('node:child_process');
-    const { fileURLToPath } = await import('node:url');
-    const { dirname, resolve } = await import('node:path');
-
-    const here = dirname(fileURLToPath(import.meta.url));
-    const script = resolve(here, '../../scripts/extract-routes.mjs');
-
-    let extracted: Array<{ method: string; path: string; roles: string[] | null; guards: string[] }>;
+    // Shares its implementation with `npm run access-drift`, which CI runs on
+    // every pull request. Two copies of "what counts as drift" would eventually
+    // disagree, and the CI gate is the one people trust.
+    let drift: AccessDrift;
     try {
-      extracted = JSON.parse(execFileSync('node', [script], { encoding: 'utf8' }));
+      const { findDrift } = await import('../../scripts/access-drift.mjs');
+      drift = findDrift(ACCESS_MATRIX);
     } catch (error) {
       return [
-        check('route extractor runs against the backend source', false, {
-          expected: 'a JSON route catalog',
+        check('the drift checker runs against the backend source', false, {
+          expected: 'a comparison of reviewed policy against the decorators',
           actual: String(error).slice(0, 200),
         }),
       ];
     }
 
-    const live = new Map(
-      extracted.map((route) => {
-        const authed = route.guards.some((guard) => /AuthGuard/.test(guard));
-        const policy = !authed ? 'public' : route.roles ? [...route.roles].sort().join('+') : 'any-auth';
-        return [`${route.method} ${route.path}`, policy];
-      }),
-    );
-
     const checks: Check[] = [];
-    for (const route of ACCESS_MATRIX) {
-      const key = `${route.method} ${route.path}`;
-      const expected = Array.isArray(route.policy) ? [...route.policy].sort().join('+') : route.policy;
-      const actual = live.get(key);
+
+    for (const item of drift.changed) {
       checks.push(
-        check(`policy unchanged: ${key}`, actual === expected, {
-          expected,
-          actual: actual ?? 'route no longer exists in source',
+        check(`policy unchanged: ${item.key}`, false, {
+          expected: item.expected,
+          actual: `${item.actual} — ${item.source}`,
+        }),
+      );
+    }
+    for (const item of drift.removed) {
+      checks.push(
+        check(`policy unchanged: ${item.key}`, false, {
+          expected: item.expected,
+          actual: 'route no longer exists in source',
+        }),
+      );
+    }
+    for (const item of drift.added) {
+      checks.push(
+        check(`new route is missing from the reviewed matrix: ${item.key}`, false, {
+          expected: 'a reviewed entry in access-matrix.ts',
+          actual: `declares "${item.policy}" but was never reviewed`,
         }),
       );
     }
 
-    for (const key of live.keys()) {
-      if (!ACCESS_MATRIX.some((route) => `${route.method} ${route.path}` === key)) {
-        checks.push(
-          check(`new route is missing from the reviewed matrix: ${key}`, false, {
-            expected: 'a reviewed entry in access-matrix.ts',
-            actual: 'route exists in source but was never reviewed',
-          }),
-        );
-      }
+    // A case with no assertions counts as a failure, so state the clean result
+    // explicitly rather than returning an empty list.
+    if (checks.length === 0) {
+      checks.push(
+        check(`all ${drift.total} reviewed policies still match source`, true),
+      );
     }
 
-    context.log(`compared ${ACCESS_MATRIX.length} reviewed policies against ${live.size} in source`);
+    context.log(`compared ${drift.total} reviewed policies against ${drift.inSource} in source`);
     return checks;
   },
 });
+
 
 /**
  * List endpoints return either a bare array or a paginated envelope

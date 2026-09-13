@@ -1,9 +1,26 @@
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = '/Users/jmfntla/repo/renier-express/';
-const files = execSync(`find ${ROOT}backend/src -name '*.controller.ts' | sort`)
-  .toString().trim().split('\n');
+// Derived from this file's own location, never hardcoded: the script lives at
+// qa/scripts/, so the repository root is two levels up. An absolute path baked
+// in here works on exactly one machine and fails silently everywhere else -
+// `find` on a missing directory returns nothing, the file list comes back
+// empty, and the extractor reports zero routes rather than an error.
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..') + '/';
+
+const listed = execFileSync(
+  'find',
+  [`${ROOT}backend/src`, '-name', '*.controller.ts'],
+  { encoding: 'utf8' },
+).trim();
+
+const files = listed ? listed.split('\n').sort() : [];
+if (files.length === 0) {
+  console.error(`No controllers found under ${ROOT}backend/src - is the path right?`);
+  process.exit(2);
+}
 
 const HTTP = /@(Get|Post|Patch|Put|Delete)\(\s*(?:'([^']*)'|"([^"]*)")?/;
 const ROLES = /@Roles\(([^)]*)\)/;

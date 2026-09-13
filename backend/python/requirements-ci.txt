@@ -7,3 +7,11 @@
 numpy==2.4.4
 scikit-learn==1.8.0
 ortools==9.15.6755
+
+# The qa/python layer (objectives 3 and 4) runs under pytest. It imports
+# cluster.py and optimize.py directly and scores clusters with sklearn.metrics,
+# both already covered by the pins above.
+#
+# Pinned to the version the suite was validated against locally, so the only
+# difference between a local run and CI is the interpreter (3.14 vs 3.12).
+pytest==9.1.1

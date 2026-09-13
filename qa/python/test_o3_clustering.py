@@ -10,6 +10,7 @@ Every fixture has an answer that can be stated before the run.
 
 import json
 import subprocess
+import sys
 
 import pytest
 from sklearn.metrics import davies_bouldin_score, silhouette_score
@@ -458,7 +459,10 @@ def test_cli_contract_matches_what_the_backend_calls(tmp_path, python_root, thre
     payload.write_text(json.dumps({"stops": three_neighbourhoods, "params": LIVE_PARAMS}))
 
     completed = subprocess.run(
-        [str(python_root / ".venv" / "bin" / "python"), "cluster.py", "--input", str(payload)],
+        # sys.executable, not the local venv: CI installs into the system
+        # interpreter and has no .venv, and the contract under test is "the
+        # script runs under whatever Python is driving it" either way.
+        [sys.executable, "cluster.py", "--input", str(payload)],
         cwd=python_root,
         capture_output=True,
         text=True,
