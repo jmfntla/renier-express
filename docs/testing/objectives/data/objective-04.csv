@@ -1,0 +1,19 @@
+objective,case_id,case_title,layer,trial,description,expected,actual,verdict
+4,RX-O4-TC-01,every stop is visited exactly once[2],python,1,test_every_stop_is_visited_exactly_once[2],the assertions inside this test hold,,pass
+4,RX-O4-TC-01,every stop is visited exactly once[5],python,2,test_every_stop_is_visited_exactly_once[5],the assertions inside this test hold,,pass
+4,RX-O4-TC-01,every stop is visited exactly once[12],python,3,test_every_stop_is_visited_exactly_once[12],the assertions inside this test hold,,pass
+4,RX-O4-TC-01,every stop is visited exactly once[25],python,4,test_every_stop_is_visited_exactly_once[25],the assertions inside this test hold,,pass
+4,RX-O4-TC-01,single stop,python,5,test_single_stop,the assertions inside this test hold,,pass
+4,RX-O4-TC-03,matches the brute force optimum on small instances[5],python,1,test_matches_the_brute_force_optimum_on_small_instances[5],the assertions inside this test hold,,pass
+4,RX-O4-TC-03,matches the brute force optimum on small instances[6],python,2,test_matches_the_brute_force_optimum_on_small_instances[6],the assertions inside this test hold,,pass
+4,RX-O4-TC-03,matches the brute force optimum on small instances[7],python,3,test_matches_the_brute_force_optimum_on_small_instances[7],the assertions inside this test hold,,pass
+4,RX-O4-TC-04,beats booking order and nearest neighbour[10],python,1,test_beats_booking_order_and_nearest_neighbour[10],the assertions inside this test hold,,pass
+4,RX-O4-TC-04,beats booking order and nearest neighbour[15],python,2,test_beats_booking_order_and_nearest_neighbour[15],the assertions inside this test hold,,pass
+4,RX-O4-TC-04,beats booking order and nearest neighbour[20],python,3,test_beats_booking_order_and_nearest_neighbour[20],the assertions inside this test hold,,pass
+4,RX-O4-TC-04,is no worse than two opt,python,4,test_is_no_worse_than_two_opt,the assertions inside this test hold,,pass
+4,RX-O4-TC-05,reported distance omits the return leg,python,1,test_reported_distance_omits_the_return_leg,the assertions inside this test hold,,pass
+4,RX-O4-TC-06,empty input returns an empty route,python,1,test_empty_input_returns_an_empty_route,the assertions inside this test hold,,pass
+4,RX-O4-TC-06,solve time tracks instance size and exits before the clock,python,2,test_solve_time_tracks_instance_size_and_exits_before_the_clock,the assertions inside this test hold,,pass
+4,RX-O4-TC-06,the time limit scales with size and stays overridable,python,3,test_the_time_limit_scales_with_size_and_stays_overridable,the assertions inside this test hold,,pass
+4,RX-O4-TC-07,repeated solves agree,python,1,test_repeated_solves_agree,the assertions inside this test hold,,pass
+4,RX-O4-TC-09,cli contract matches what the backend calls,python,1,test_cli_contract_matches_what_the_backend_calls,the assertions inside this test hold,,pass
