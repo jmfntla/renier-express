@@ -102,6 +102,70 @@ jobs:
       - name: E2E tests
         run: npm run test:e2e:ci
 
+  qa-access-drift:
+    name: QA (access-control drift)
+    runs-on: ubuntu-latest
+    # Reads the controllers and compares every route's role decorators against
+    # the reviewed policy in qa/src/data/access-matrix.ts. No server, no
+    # database, no credentials — it is a lint over TypeScript source, which is
+    # why it can gate every PR for the price of an npm install.
+    #
+    # It fails when access control changes, including when a new route is added
+    # and nobody has reviewed who may reach it. That is the intended behaviour:
+    # the fix is to review the change and update the matrix, not to skip the job.
+    defaults:
+      run:
+        working-directory: qa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: qa/package-lock.json
+      - run: npm ci
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Access-control drift
+        run: npm run access-drift
+
+  qa-python:
+    name: QA (clustering + routing)
+    runs-on: ubuntu-latest
+    # Objectives 3 and 4, asserted against backend/python/cluster.py and
+    # optimize.py directly rather than through the API: synthetic geometries
+    # whose correct answer can be stated before the run, so no environment,
+    # no seeding and no network are involved.
+    #
+    # Guards the two figures the paper quotes — the optimality gap against a
+    # brute-force optimum, and the distance saved against naive baselines — so
+    # a change that trades route quality for speed shows up here rather than in
+    # a defense.
+    steps:
+      - uses: actions/checkout@v4
+      # 3.12 is the deployment target. The local venv runs 3.14 with a separate
+      # lock file because several pinned wheels have no cp314 build; CI uses the
+      # same interpreter the Docker image does.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/python/requirements-ci.txt
+      - run: pip install -r backend/python/requirements-ci.txt
+      - name: Objectives 3 and 4
+        working-directory: qa/python
+        # -s keeps the measured figures (silhouette, Davies-Bouldin, optimality
+        # gap, percentage distance saved) in the log. They are printed rather
+        # than asserted as thresholds, and the log is where they are read from.
+        run: python -m pytest -q -s --junit-xml=../results/python.xml
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-python-results
+          path: qa/results/python.xml
+          if-no-files-found: warn
+
   mobile:
     name: Mobile (analyze)
     runs-on: ubuntu-latest
