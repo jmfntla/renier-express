@@ -228,6 +228,95 @@ describe('AiService', () => {
       expect(eta.reason).toBe('unknown_order');
     });
 
+    it('serves the ETA cached at dispatch instead of recomputing it', async () => {
+      const order = seedOrder('out_for_delivery');
+      store.saveOrder({
+        ...store.getOrder(order.id)!,
+        estimatedDeliveryMinutes: 38,
+        etaSource: 'xgboost',
+        etaComputedAt: new Date().toISOString(),
+      });
+
+      const eta = await service.getEta(order.id);
+
+      // 45 would mean the rule-based path ran again and ignored the cache.
+      expect(eta.estimatedMinutes).toBe(38);
+      expect(eta.source).toBe('xgboost');
+      expect(eta.confidence).toBe('model');
+      expect(eta.available).toBe(true);
+    });
+
+    it('counts the cached estimate down as the trip progresses', async () => {
+      // The column holds minutes-to-arrival as of etaComputedAt. Served
+      // verbatim it would show the same number all trip, so a recipient who
+      // checked twice would watch a frozen clock. Rebasing on the stored
+      // instant is what makes it a countdown.
+      const order = seedOrder('out_for_delivery');
+      store.saveOrder({
+        ...store.getOrder(order.id)!,
+        estimatedDeliveryMinutes: 60,
+        etaSource: 'xgboost',
+        etaComputedAt: new Date(Date.now() - 25 * 60_000).toISOString(),
+      });
+
+      const eta = await service.getEta(order.id);
+
+      expect(eta.estimatedMinutes).toBe(35);
+      expect(eta.source).toBe('xgboost');
+    });
+
+    it('floors a cached estimate the rider has run past at one minute', async () => {
+      // Late is ordinary and the parcel is still out for delivery, so the
+      // documented invariant holds: a live order carries a number. A negative
+      // countdown would be unrenderable and a null would read as "no estimate".
+      const order = seedOrder('out_for_delivery');
+      store.saveOrder({
+        ...store.getOrder(order.id)!,
+        estimatedDeliveryMinutes: 30,
+        etaSource: 'xgboost',
+        etaComputedAt: new Date(Date.now() - 90 * 60_000).toISOString(),
+      });
+
+      const eta = await service.getEta(order.id);
+
+      expect(eta.estimatedMinutes).toBe(1);
+      expect(eta.available).toBe(true);
+    });
+
+    it('caches the estimate on a read that missed, so the next read is free', async () => {
+      // Covers orders dispatched before the column existed, and the window
+      // between the status transition and its fire-and-forget write landing.
+      const order = seedOrder('out_for_delivery');
+      expect(store.getOrder(order.id)?.estimatedDeliveryMinutes).toBeUndefined();
+
+      await service.getEta(order.id);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(store.getOrder(order.id)?.estimatedDeliveryMinutes).toBe(45);
+      expect(store.getOrder(order.id)?.etaComputedAt).toBeDefined();
+    });
+
+    it('re-estimates a redispatched order rather than reusing the first trip', async () => {
+      // A failed attempt that goes back out is a new journey. computeAndStoreEta
+      // must not read its own cache, or the second trip would inherit the
+      // first one's clock and count down from a time that has already passed.
+      const order = seedOrder('out_for_delivery');
+      store.saveOrder({
+        ...store.getOrder(order.id)!,
+        estimatedDeliveryMinutes: 30,
+        etaSource: 'xgboost',
+        etaComputedAt: new Date(Date.now() - 4 * 60 * 60_000).toISOString(),
+      });
+
+      await service.computeAndStoreEta(order.id);
+
+      const stored = store.getOrder(order.id)!;
+      expect(stored.estimatedDeliveryMinutes).toBe(45);
+      expect(Date.parse(stored.etaComputedAt!)).toBeGreaterThan(
+        Date.now() - 60_000,
+      );
+    });
+
     it('does not overwrite a cached ETA when the order is off the delivery leg', async () => {
       // computeAndStoreEta is fire-and-forget from the status transition. If a
       // later call wrote the null back, arriving at `delivered` would erase the
