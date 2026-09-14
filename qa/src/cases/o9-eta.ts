@@ -243,8 +243,10 @@ defineCase({
   objective: 9,
   title: 'The estimate is served fast enough for a tracking page',
   expects:
-    'Ten consecutive requests, with the slowest under three seconds - the ' +
-    'estimate is fetched while a recipient is watching a map, not in a batch job.',
+    'Ten consecutive requests. The estimate is fetched while a recipient is ' +
+    'watching a map, not in a batch job, so the steady-state figure a polling ' +
+    'page actually sees is held to a tight bar, and the slowest request to a ' +
+    'looser one.',
   async run({ api, config, log }) {
     const adminToken = await api.tokenFor('admin', config.accounts.admin);
     const memberToken = await api.tokenFor('member', config.accounts.member);
@@ -260,7 +262,27 @@ defineCase({
     const median = timings[Math.floor(timings.length / 2)] ?? 0;
     log(`estimate latency: median ${median}ms, worst ${worst}ms over ${timings.length} requests`);
 
+    // Two bars, because two different faults are being watched for.
+    //
+    // The median is the figure a tracking page lives on: it polls, so almost
+    // every request it makes is a repeat. The estimate is computed once at
+    // dispatch and served from the order thereafter, which measures in the low
+    // hundreds of milliseconds - the same class as /settings and /bookings.
+    // Should anyone reintroduce a Python subprocess per request, *every*
+    // request pays for an interpreter start and an XGBoost artifact load and
+    // the median lands near three seconds, so this bar catches that
+    // regression outright rather than by a hair.
+    //
+    // The slowest request keeps the original looser bound. An order with no
+    // cached estimate - dispatched before the cache column existed, or read in
+    // the gap before the write at dispatch lands - legitimately computes on
+    // the spot and takes seconds. That is a cold start, not the defect, and a
+    // single one should not fail the suite.
     return [
+      check(`typical latency under 1s (median was ${median}ms)`, median < 1000, {
+        expected: '< 1000ms',
+        actual: `${median}ms`,
+      }),
       check(`worst-case latency under 3s (was ${worst}ms)`, worst < 3000, {
         expected: '< 3000ms',
         actual: `${worst}ms`,

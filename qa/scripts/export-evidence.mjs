@@ -216,6 +216,20 @@ function main() {
     ].join('\n') + '\n',
   );
 
+  // What produced these CSVs, recorded next to them. The workbook's cover
+  // sheet used to carry a hand-typed run id and target, which is a label that
+  // silently goes stale the moment evidence is regenerated from a different
+  // run -- a report claiming one environment while holding numbers measured in
+  // another. Written here so the two cannot disagree.
+  writeFileSync(
+    resolve(outDir, 'run-meta.json'),
+    JSON.stringify(
+      { runId: run.runId, baseUrl: run.baseUrl, startedAt: run.startedAt },
+      null,
+      2,
+    ) + '\n',
+  );
+
   const total = summary.reduce((sum, s) => sum + s.total, 0);
   const passed = summary.reduce((sum, s) => sum + s.passed, 0);
   console.log(

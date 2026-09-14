@@ -1,30 +1,30 @@
 objective,case_id,case_title,layer,trial,description,expected,actual,verdict
-10,RX-O10-TC-01,Dashboard order counts reconcile with the order list,api,1,totalOrders matches the order list,65,65,pass
+10,RX-O10-TC-01,Dashboard order counts reconcile with the order list,api,1,totalOrders matches the order list,115,115,pass
 10,RX-O10-TC-01,Dashboard order counts reconcile with the order list,api,2,completedOrders matches delivered orders,1,1,pass
 10,RX-O10-TC-01,Dashboard order counts reconcile with the order list,api,3,failedOrders matches failed attempts,0,0,pass
-10,RX-O10-TC-01,Dashboard order counts reconcile with the order list,api,4,inTransitOrders matches orders on the road,9,9,pass
-10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,1,completionRatePercent agrees with completed/total (1/65),2% (±1),2%,pass
+10,RX-O10-TC-01,Dashboard order counts reconcile with the order list,api,4,inTransitOrders matches orders on the road,25,25,pass
+10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,1,completionRatePercent agrees with completed/total (1/115),1% (±1),1%,pass
 10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,2,weeklyVolume covers seven days,7 entries,7,pass
-10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,3,completed orders never exceed total orders,<= 65,1,pass
-10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,4,totalOrders is not negative,>= 0,65,pass
+10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,3,completed orders never exceed total orders,<= 115,1,pass
+10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,4,totalOrders is not negative,>= 0,115,pass
 10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,5,completedOrders is not negative,>= 0,1,pass
-10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,6,inTransitOrders is not negative,>= 0,9,pass
+10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,6,inTransitOrders is not negative,>= 0,25,pass
 10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,7,failedOrders is not negative,>= 0,0,pass
 10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,8,pendingBookings is not negative,>= 0,0,pass
-10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,9,activeBatches is not negative,>= 0,3,pass
+10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,9,activeBatches is not negative,>= 0,4,pass
 10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,10,availableRiders is not negative,>= 0,1,pass
 10,RX-O10-TC-02,Derived dashboard figures are internally consistent,api,11,totalDeliveriesToday is not negative,>= 0,4,pass
 10,RX-O10-TC-03,Batch and rider figures reconcile with their own endpoints,api,1,availableRiders matches the rider list,1,1,pass
-10,RX-O10-TC-03,Batch and rider figures reconcile with their own endpoints,api,2,a batch efficiency block is reported,an object,"{""averageStopsPerBatch"":2,""batchCount"":6}",pass
-10,RX-O10-TC-03,Batch and rider figures reconcile with their own endpoints,api,3,batchEfficiency.averageStopsPerBatch is not negative,>= 0,2,pass
-10,RX-O10-TC-03,Batch and rider figures reconcile with their own endpoints,api,4,batchEfficiency.batchCount is not negative,>= 0,6,pass
+10,RX-O10-TC-03,Batch and rider figures reconcile with their own endpoints,api,2,a batch efficiency block is reported,an object,"{""averageStopsPerBatch"":2.1,""batchCount"":9}",pass
+10,RX-O10-TC-03,Batch and rider figures reconcile with their own endpoints,api,3,batchEfficiency.averageStopsPerBatch is not negative,>= 0,2.1,pass
+10,RX-O10-TC-03,Batch and rider figures reconcile with their own endpoints,api,4,batchEfficiency.batchCount is not negative,>= 0,9,pass
 10,RX-O10-TC-07,"A range with no activity renders as empty, not as an error or a fake zero",api,1,a quiet historical range answers 200,200,200,pass
 10,RX-O10-TC-07,"A range with no activity renders as empty, not as an error or a fake zero",api,2,a quiet range reports no deliveries for that window,a numeric counter,4,pass
 10,RX-O10-TC-07,"A range with no activity renders as empty, not as an error or a fake zero",api,3,an inverted range does not produce a server error,below 500,200,pass
-10,RX-O10-TC-07,"A range with no activity renders as empty, not as an error or a fake zero",api,4,a malformed date does not produce a server error,below 500,"200 {""success"":true,""data"":{""totalDeliveriesToday"":4,""activeBatches"":3,""availableRiders"":1,""pendingBookings"":0,""recentActivi",pass
-10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,1,the export returns content,at least a header row,66 lines,pass
+10,RX-O10-TC-07,"A range with no activity renders as empty, not as an error or a fake zero",api,4,a malformed date does not produce a server error,below 500,"200 {""success"":true,""data"":{""totalDeliveriesToday"":4,""activeBatches"":4,""availableRiders"":1,""pendingBookings"":0,""recentActivi",pass
+10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,1,the export returns content,at least a header row,116 lines,pass
 10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,2,the export has a header row naming its columns,a comma-separated header,"Reference Code,Status,Preferred Date,Sender,Recipient Name,Recipient Contact,Pickup Address,Dropoff Address,Payment,COD ",pass
-10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,3,the export row count matches the order list,65 data rows,65,pass
-10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,4,an export with no parameters is not empty while orders exist,at least one data row,65 data rows for 65 live orders,pass
-10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,5,"an export with no parameters covers every order, not a window",at least the 65 orders the list reports,65,pass
-10,RX-O10-TC-10,The dashboard loads fast enough to be opened casually,api,1,worst-case load under 5s (was 118ms),< 5000ms,118ms,pass
+10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,3,the export row count matches the order list,115 data rows,115,pass
+10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,4,an export with no parameters is not empty while orders exist,at least one data row,115 data rows for 115 live orders,pass
+10,RX-O10-TC-08,The CSV export agrees with the order list it is exporting,api,5,"an export with no parameters covers every order, not a window",at least the 115 orders the list reports,115,pass
+10,RX-O10-TC-10,The dashboard loads fast enough to be opened casually,api,1,worst-case load under 5s (was 1063ms),< 5000ms,1063ms,pass

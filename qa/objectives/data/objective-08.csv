@@ -1,51 +1,66 @@
 objective,case_id,case_title,layer,trial,description,expected,actual,verdict
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,1,2026-09-14: used + remaining = total,150,0 + 150 = 150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,2,2026-09-14: remaining is not negative,>= 0,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,3,2026-09-14: total matches the configured daily capacity,150,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,4,2026-09-15: used + remaining = total,150,10 + 140 = 150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,5,2026-09-15: remaining is not negative,>= 0,140,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,6,2026-09-15: total matches the configured daily capacity,150,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,7,2026-09-16: used + remaining = total,150,0 + 150 = 150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,8,2026-09-16: remaining is not negative,>= 0,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,9,2026-09-16: total matches the configured daily capacity,150,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,10,2026-09-17: used + remaining = total,150,10 + 140 = 150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,11,2026-09-17: remaining is not negative,>= 0,140,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,12,2026-09-17: total matches the configured daily capacity,150,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,13,2026-09-18: used + remaining = total,150,0 + 150 = 150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,14,2026-09-18: remaining is not negative,>= 0,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,15,2026-09-18: total matches the configured daily capacity,150,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,16,2026-09-19: used + remaining = total,150,0 + 150 = 150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,17,2026-09-19: remaining is not negative,>= 0,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,18,2026-09-19: total matches the configured daily capacity,150,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,19,2026-09-20: used + remaining = total,150,0 + 150 = 150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,20,2026-09-20: remaining is not negative,>= 0,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,21,2026-09-20: total matches the configured daily capacity,150,150,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,22,2026-09-21: used + remaining = total,51,0 + 51 = 51,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,23,2026-09-21: remaining is not negative,>= 0,51,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,24,2026-09-21: total matches the configured daily capacity,150,51,fail
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,25,2026-09-22: used + remaining = total,57,0 + 57 = 57,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,26,2026-09-22: remaining is not negative,>= 0,57,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,27,2026-09-22: total matches the configured daily capacity,150,57,fail
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,28,2026-09-23: used + remaining = total,50,0 + 50 = 50,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,29,2026-09-23: remaining is not negative,>= 0,50,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,30,2026-09-23: total matches the configured daily capacity,150,50,fail
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,31,2026-09-24: used + remaining = total,49,0 + 49 = 49,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,32,2026-09-24: remaining is not negative,>= 0,49,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,33,2026-09-24: total matches the configured daily capacity,150,49,fail
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,34,2026-09-25: used + remaining = total,46,0 + 46 = 46,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,35,2026-09-25: remaining is not negative,>= 0,46,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,36,2026-09-25: total matches the configured daily capacity,150,46,fail
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,37,2026-09-26: used + remaining = total,47,0 + 47 = 47,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,38,2026-09-26: remaining is not negative,>= 0,47,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,39,2026-09-26: total matches the configured daily capacity,150,47,fail
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,40,2026-09-27: used + remaining = total,26,0 + 26 = 26,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,41,2026-09-27: remaining is not negative,>= 0,26,pass
-8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,42,2026-09-27: total matches the configured daily capacity,150,26,fail
-8,RX-O8-TC-06b,Used capacity reflects the bookings actually on that date,api,1,2026-09-17: reported used capacity matches the live orders on that date,10 orders,10 reported,pass
-8,RX-O8-TC-07,The daily capacity cap holds under concurrent booking,api,1,the capacity override is accepted,2xx,"200 {""success"":true,""data"":{""daily_capacity_limit"":1},""timestamp"":""2026-09-13T15:53:45.382Z""}",pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,1,2026-09-15: used + remaining = total,150,40 + 110 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,2,2026-09-15: remaining is not negative,>= 0,110,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,3,2026-09-15: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,4,2026-09-15: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,5,2026-09-16: used + remaining = total,150,0 + 150 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,6,2026-09-16: remaining is not negative,>= 0,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,7,2026-09-16: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,8,2026-09-16: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,9,2026-09-17: used + remaining = total,150,5 + 145 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,10,2026-09-17: remaining is not negative,>= 0,145,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,11,2026-09-17: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,12,2026-09-17: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,13,2026-09-18: used + remaining = total,150,10 + 140 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,14,2026-09-18: remaining is not negative,>= 0,140,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,15,2026-09-18: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,16,2026-09-18: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,17,2026-09-19: used + remaining = total,150,0 + 150 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,18,2026-09-19: remaining is not negative,>= 0,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,19,2026-09-19: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,20,2026-09-19: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,21,2026-09-20: used + remaining = total,150,0 + 150 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,22,2026-09-20: remaining is not negative,>= 0,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,23,2026-09-20: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,24,2026-09-20: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,25,2026-09-21: used + remaining = total,150,0 + 150 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,26,2026-09-21: remaining is not negative,>= 0,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,27,2026-09-21: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,28,2026-09-21: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,29,2026-09-22: used + remaining = total,150,0 + 150 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,30,2026-09-22: remaining is not negative,>= 0,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,31,2026-09-22: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,32,2026-09-22: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,33,2026-09-23: used + remaining = total,150,0 + 150 = 150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,34,2026-09-23: remaining is not negative,>= 0,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,35,2026-09-23: total is a usable figure within the configured ceiling,0 < total <= 150,150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,36,2026-09-23: the fallback reports the configured limit unchanged,150 (source: rule_based),150,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,37,2026-09-24: used + remaining = total,48,0 + 48 = 48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,38,2026-09-24: remaining is not negative,>= 0,48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,39,2026-09-24: total is a usable figure within the configured ceiling,0 < total <= 150,48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,40,2026-09-24: the prophet figure carries the demand it was derived from,a forecastedDemand figure alongside source: prophet,forecastedDemand: 20.3,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,41,2026-09-25: used + remaining = total,45,0 + 45 = 45,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,42,2026-09-25: remaining is not negative,>= 0,45,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,43,2026-09-25: total is a usable figure within the configured ceiling,0 < total <= 150,45,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,44,2026-09-25: the prophet figure carries the demand it was derived from,a forecastedDemand figure alongside source: prophet,forecastedDemand: 18.1,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,45,2026-09-26: used + remaining = total,48,0 + 48 = 48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,46,2026-09-26: remaining is not negative,>= 0,48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,47,2026-09-26: total is a usable figure within the configured ceiling,0 < total <= 150,48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,48,2026-09-26: the prophet figure carries the demand it was derived from,a forecastedDemand figure alongside source: prophet,forecastedDemand: 20.4,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,49,2026-09-27: used + remaining = total,24,0 + 24 = 24,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,50,2026-09-27: remaining is not negative,>= 0,24,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,51,2026-09-27: total is a usable figure within the configured ceiling,0 < total <= 150,24,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,52,2026-09-27: the prophet figure carries the demand it was derived from,a forecastedDemand figure alongside source: prophet,forecastedDemand: 0.1,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,53,2026-09-28: used + remaining = total,48,0 + 48 = 48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,54,2026-09-28: remaining is not negative,>= 0,48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,55,2026-09-28: total is a usable figure within the configured ceiling,0 < total <= 150,48,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,56,2026-09-28: the prophet figure carries the demand it was derived from,a forecastedDemand figure alongside source: prophet,forecastedDemand: 20.5,pass
+8,RX-O8-TC-06,Capacity is reported consistently for every date the calendar offers,api,57,"at least one bookable date is gated by the model, not the fallback",one or more dates with source: prophet,5 of 14 dates,pass
+8,RX-O8-TC-06b,Used capacity reflects the bookings actually on that date,api,1,2026-09-15: reported used capacity matches the live orders on that date,40 orders,40 reported,pass
+8,RX-O8-TC-07,The daily capacity cap holds under concurrent booking,api,1,the capacity override is accepted,2xx,"200 {""success"":true,""data"":{""daily_capacity_limit"":1},""timestamp"":""2026-09-14T06:43:33.110Z""}",pass
 8,RX-O8-TC-07,The daily capacity cap holds under concurrent booking,api,2,exactly one of three concurrent bookings is accepted for a date with one slot,"1 accepted, 2 refused",1 accepted,pass
 8,RX-O8-TC-09,The Prophet model is trained and serving forecasts,api,1,the AI status endpoint answers,200,200,pass
 8,RX-O8-TC-09,The Prophet model is trained and serving forecasts,api,2,a Prophet model artifact is present,model_available: true,"model_available: true, phase: active",pass
 8,RX-O8-TC-09,The Prophet model is trained and serving forecasts,api,3,the forecast endpoint reports itself available,available: true,"available: true, phase: undefined",pass
-8,RX-O8-TC-11,The training corpus holds the bundled historical dataset,api,1,the training corpus is larger than a few days of live traffic,">= 1000 rows (bundled dataset is 6,806)",6938 rows,pass
-8,RX-O8-TC-11,The training corpus holds the bundled historical dataset,api,2,the calendar spans more than a couple of weeks,>= 60 days (bundled calendar is 365),373 days,pass
+8,RX-O8-TC-11,The training corpus holds the bundled historical dataset,api,1,the training corpus is larger than a few days of live traffic,">= 1000 rows (bundled dataset is 6,806)",6988 rows,pass
+8,RX-O8-TC-11,The training corpus holds the bundled historical dataset,api,2,the calendar spans more than a couple of weeks,>= 60 days (bundled calendar is 365),377 days,pass

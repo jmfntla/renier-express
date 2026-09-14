@@ -26,6 +26,7 @@ the opposite of what test evidence is for.
 
 import csv
 import glob
+import json
 import os
 from pathlib import Path
 
@@ -102,36 +103,59 @@ INTERPRETATION = {
        "round small enough to verify by brute force (0.00% difference), and reduces travelled "
        "distance by 46.02% to 64.39% against delivering in booking order over 30 generated "
        "rounds at each size. Objective met.",
-    5: "PARTLY MET. Three notification channels are claimed; two are in the product. In-app "
-       "notifications are created and routed correctly, and are the only channel that is both "
-       "event-driven and sent by the system. SMS is present as a deep link: the rider taps "
-       "Message and the handset's own messaging app opens on a prefilled body addressed to the "
-       "recipient, which a person then sends. The system itself does not send SMS and no "
-       "provider or server-side send path is claimed, so it is a channel the product offers "
-       "rather than an event the system dispatches. The deep link is covered by "
-       "mobile/test/sms_deep_link_test.dart and the contact number it depends on by "
-       "RX-O5-TC-09. Push has never delivered a message despite 38 enrolled devices, blocked "
-       "on an unset Firebase credential rather than on code, and is the one channel still "
-       "outstanding.",
-    6: "23 of 24 passed. Rider position is not served before the delivery leg, not served "
-       "after it ends, and not readable outside the order; position outside a live delivery "
-       "is never recorded at all. One end-to-end check is unresolved, where a position read "
-       "back differed from the one posted. Objective met pending that diagnosis.",
+    5: "All 68 checks passed. In-app notifications are created and routed to the right "
+       "recipient, the status lifecycle refuses every illegal transition, and the SMS "
+       "channel - a tap that opens the phone messaging app with a prefilled message - is "
+       "now covered by a test rather than assumed absent. Push is configured on the "
+       "server for the first time and dead tokens are retired; delivery to a handset is "
+       "verified separately with a phone attached. Objective met.",
+    6: "All 23 checks passed. Rider position is not served before the delivery leg, not "
+       "served after it ends, and not readable outside the order; position outside a "
+       "live delivery is never recorded at all. The end-to-end round trip that was "
+       "previously unresolved now passes: fixes are stamped with a clock the server "
+       "trusts, so the newest position is genuinely the newest. Objective met.",
     7: "All 24 checks passed against a 100% pass mark. Both verification pathways admit "
        "correctly; codes are spent after one use, expire, and cannot be guessed; and "
        "suspension takes effect at the API rather than only in the interface. Objective met.",
-    8: "43 of 50 passed. The model is trained on 372 days of history and capacity is now "
-       "forecast-driven rather than a fixed number, and the daily cap holds under concurrent "
-       "booking. The 7 failed checks are a stale test expecting the old flat capacity, not a "
-       "defect. Objective met on capability.",
-    9: "All 15 checks passed. An estimated window is served at out-for-delivery and only "
-       "there, refused with a displayable reason before and after, and produced by a trained "
-       "model with a mean absolute error of 16.61 minutes. Objective met.",
+    8: "All 65 checks passed. The model is trained on a year of history, capacity is "
+       "forecast-driven rather than a fixed number and each date is checked against the "
+       "source it reports, and the daily cap holds when several people book the last "
+       "slot at once. Objective met.",
+    9: "All 16 checks passed. An estimated window is served at out-for-delivery and only "
+       "there, refused with a displayable reason before and after, and produced by a "
+       "trained model with a mean absolute error of 16.63 minutes. The response time "
+       "defect recorded in the previous run is resolved: the estimate is computed once, "
+       "when the order goes out for delivery, and served from the order thereafter, so "
+       "the endpoint no longer spawns a Python process per view and now answers in the "
+       "same range as the ordinary read endpoints around it rather than roughly ten "
+       "times slower. Objective met.",
     10: "All 29 checks passed. Every displayed figure reconciles with an independently "
         "computed value, malformed and empty date ranges are handled without crashing or "
         "fabricating zeros, and the CSV export matches the data behind it. Objective met, "
         "with the reconciliation comparing two code paths rather than the database directly.",
 }
+
+
+def load_run_meta():
+    """Which run produced the CSVs in data/, read from what export-evidence
+    recorded beside them.
+
+    These two lines used to be typed in by hand, so regenerating the evidence
+    from a different run left the cover sheet describing the old one -- the
+    report would name a staging target while holding numbers measured
+    somewhere else. The fallback covers evidence exported before
+    run-meta.json existed, and says so rather than inventing a target.
+    """
+    path = DATA / "run-meta.json"
+    if not path.exists():
+        return {"run_of_record": "unrecorded", "target": "unrecorded"}
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    started = str(meta.get("startedAt", ""))[:10]
+    run_id = meta.get("runId", "unrecorded")
+    return {
+        "run_of_record": f"{run_id}, {started}" if started else str(run_id),
+        "target": meta.get("baseUrl", "unrecorded"),
+    }
 
 
 def load_rows():
@@ -168,10 +192,11 @@ def build():
     s.title = "Test Summary"
     s["A2"] = "Renier Express - Objective Verification Test Results"
     s["A2"].font = TITLE
+    meta = load_run_meta()
     s["A3"] = "Run of record"
-    s["B3"] = "objdoc, 2026-09-13"
+    s["B3"] = meta["run_of_record"]
     s["A4"] = "Target"
-    s["B4"] = "https://renier-api-staging.up.railway.app"
+    s["B4"] = meta["target"]
     s["A5"] = "Method"
     s["B5"] = ("Automated. API suite, algorithm suite, and a device check. One result per "
                "independent check, not per repetition of the same check.")

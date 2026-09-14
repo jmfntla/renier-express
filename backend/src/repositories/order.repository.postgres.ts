@@ -56,6 +56,9 @@ interface OrderRow {
   failed_attempt_count: number;
   payment_status: PaymentStatus | null;
   intraday_expires_at: string | null;
+  estimated_delivery_minutes: number | null;
+  eta_source: string | null;
+  eta_computed_at: string | Date | null;
   created_at: string;
   updated_at: string;
   cancelled_at: string | null;
@@ -100,12 +103,25 @@ function rowToOrder(row: OrderRow): Order {
     failedAttemptCount: row.failed_attempt_count,
     paymentStatus: row.payment_status ?? undefined,
     intradayExpiresAt: row.intraday_expires_at ?? undefined,
+    estimatedDeliveryMinutes: row.estimated_delivery_minutes ?? undefined,
+    etaSource: row.eta_source ?? undefined,
+    // TIMESTAMPTZ comes back as a Date; the ETA read path parses this as an
+    // ISO string, so normalize here rather than leaving the shape to the driver.
+    etaComputedAt: toIsoOrUndefined(row.eta_computed_at),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     cancelledAt: row.cancelled_at ?? undefined,
     cancelledBy: row.cancelled_by ?? undefined,
     cancellationReason: row.cancellation_reason ?? undefined,
   };
+}
+
+/** TIMESTAMPTZ columns come back as a JS Date (or ISO string); normalize to ISO. */
+function toIsoOrUndefined(value: string | Date | null): string | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  return value instanceof Date ? value.toISOString() : value;
 }
 
 /** DATE columns come back as a JS Date (or ISO string); normalize to YYYY-MM-DD. */
@@ -199,6 +215,13 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
     out.payment_status = patch.paymentStatus ?? null;
   if (patch.intradayExpiresAt !== undefined) {
     out.intraday_expires_at = patch.intradayExpiresAt;
+  }
+  if (patch.estimatedDeliveryMinutes !== undefined) {
+    out.estimated_delivery_minutes = patch.estimatedDeliveryMinutes;
+  }
+  if (patch.etaSource !== undefined) out.eta_source = patch.etaSource;
+  if (patch.etaComputedAt !== undefined) {
+    out.eta_computed_at = patch.etaComputedAt;
   }
   if (patch.cancelledAt !== undefined) out.cancelled_at = patch.cancelledAt;
   if (patch.cancelledBy !== undefined) out.cancelled_by = patch.cancelledBy;
