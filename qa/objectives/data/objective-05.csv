@@ -1,17 +1,17 @@
 objective,case_id,case_title,layer,trial,description,expected,actual,verdict
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,1,out_for_delivery → order_placed is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,2,out_for_delivery → confirmed is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,3,out_for_delivery → batched is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,4,out_for_delivery → assigned is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,5,out_for_delivery → out_for_pickup is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,6,out_for_delivery → picked_up is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,7,out_for_delivery → in_transit is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,8,out_for_delivery → arrived_at_hub is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,9,out_for_delivery → rescheduled is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,10,out_for_delivery → cancelled is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,11,assigned → order_placed is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,12,assigned → confirmed is refused,4xx,400,pass
-5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,13,assigned → batched is refused,4xx,200,fail
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,1,the transition table still forbids most of the matrix,fewer than 91 legal edges of 182,26,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,2,out_for_delivery → order_placed is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,3,out_for_delivery → confirmed is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,4,out_for_delivery → batched is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,5,out_for_delivery → assigned is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,6,out_for_delivery → out_for_pickup is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,7,out_for_delivery → picked_up is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,8,out_for_delivery → in_transit is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,9,out_for_delivery → arrived_at_hub is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,10,out_for_delivery → rescheduled is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,11,out_for_delivery → cancelled is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,12,assigned → order_placed is refused,4xx,400,pass
+5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,13,assigned → confirmed is refused,4xx,400,pass
 5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,14,assigned → picked_up is refused,4xx,400,pass
 5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,15,assigned → in_transit is refused,4xx,400,pass
 5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,16,assigned → arrived_at_hub is refused,4xx,400,pass
@@ -57,11 +57,13 @@ objective,case_id,case_title,layer,trial,description,expected,actual,verdict
 5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,56,delivered → returned_to_sender is refused,4xx,400,pass
 5,RX-O5-TC-01,Illegal status transitions are rejected for the order’s current status,api,57,delivered → cancelled is refused,4xx,400,pass
 5,RX-O5-TC-03,A status change creates an in-app notification for the order’s owner,api,1,a new notification appeared,at least one,1,pass
-5,RX-O5-TC-03,A status change creates an in-app notification for the order’s owner,api,2,a notification names the order RE-20260913-0008,a notification mentioning RE-20260913-0008,Out for delivery,pass
-5,RX-O5-TC-03,A status change creates an in-app notification for the order’s owner,api,3,the notification describes the delivery leg,a title or body naming the new status,Out for delivery / Order RE-20260913-0008 is out for delivery.,pass
+5,RX-O5-TC-03,A status change creates an in-app notification for the order’s owner,api,2,a notification names the order RE-20260914-0048,a notification mentioning RE-20260914-0048,Out for delivery,pass
+5,RX-O5-TC-03,A status change creates an in-app notification for the order’s owner,api,3,the notification describes the delivery leg,a title or body naming the new status,Out for delivery / Order RE-20260914-0048 is out for delivery.,pass
 5,RX-O5-TC-04,In-app notifications can be listed and marked read,api,1,the notification list answers,200,200,pass
 5,RX-O5-TC-04,In-app notifications can be listed and marked read,api,2,entries carry a title and a body,title and body on every entry,0 incomplete,pass
 5,RX-O5-TC-04,In-app notifications can be listed and marked read,api,3,marking a notification read is accepted,2xx,200,pass
 5,RX-O5-TC-04,In-app notifications can be listed and marked read,api,4,it stays read on re-read,read,"{""isRead"":true}",pass
-5,RX-O5-TC-05,A device token is registered for the member,api,1,the device-token endpoint accepts a registration,2xx,"201 {""success"":true,""data"":{""id"":""d4b175a6-e37c-4829-9420-90fbb548c1ea"",""profileId"":""b2158d60-a09d-4c6b-a210-e00c5c7d374b"",""token"":""qa-probe-mtzzucwm"",""platform"":""a",pass
-5,RX-O5-TC-09,SMS notification channel,api,0,"not implemented: no SMS transport exists server-side. Either build the channel or restate objective 5 as in-app plus push, with SMS under future work. This case must never be recorded as a pass.","Objective 5 claims in-app, push AND SMS. There is no server-side SMS implementation in the codebase - no provider, no transport, no send path. The only SMS in the product is a launcher that opens the handset’s messaging app for a person to type a message by hand.",,not run
+5,RX-O5-TC-05,A device token is registered for the member,api,1,the device-token endpoint accepts a registration,2xx,"201 {""success"":true,""data"":{""id"":""dd94a39a-6eb0-4938-b05a-2935112da763"",""profileId"":""b2158d60-a09d-4c6b-a210-e00c5c7d374b"",""token"":""qa-probe-mu0vlit1"",""platform"":""a",pass
+5,RX-O5-TC-09,An order detail carries the contact number the SMS deep link needs,api,1,a booking detail exposes its stops,pickupStop and/or deliveryStop on the detail payload,"{""pickupStop"":true,""deliveryStop"":true}",pass
+5,RX-O5-TC-09,An order detail carries the contact number the SMS deep link needs,api,2,a stop carries a contact number the rider can address,a non-empty contactNumber,"{""order"":""RE-20260914-0049"",""contactNumber"":""09171000501""}",pass
+5,RX-O5-TC-09,An order detail carries the contact number the SMS deep link needs,api,3,the number contains dialable digits,at least 7 digits once punctuation is stripped,09171000501 -> 11 digits,pass

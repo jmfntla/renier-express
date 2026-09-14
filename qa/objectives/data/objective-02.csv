@@ -206,10 +206,10 @@ objective,case_id,case_title,layer,trial,description,expected,actual,verdict
 2,RX-O2-TC-04b,Permitted roles pass the guard on their own routes,api,79,member → GET /settings,anything but 401/403,200 — backend/src/modules/settings/settings.controller.ts:20,pass
 2,RX-O2-TC-04b,Permitted roles pass the guard on their own routes,api,80,rider → GET /settings,anything but 401/403,200 — backend/src/modules/settings/settings.controller.ts:20,pass
 2,RX-O2-TC-04b,Permitted roles pass the guard on their own routes,api,81,rider → POST /upload/signature,anything but 401/403,400 — backend/src/modules/upload/upload.controller.ts:228,pass
-2,RX-O2-TC-05,A member cannot read another member’s booking by id,api,1,member → GET /bookings/a908d103-1504-4764-9b85-290960310490 (another member’s order),403 or 404,404,pass
-2,RX-O2-TC-05,A member cannot read another member’s booking by id,api,2,member → GET /bookings/a908d103-1504-4764-9b85-290960310490/tracking (another member’s order),403 or 404,404,pass
+2,RX-O2-TC-05,A member cannot read another member’s booking by id,api,1,member → GET /bookings/1fce175c-2e9f-436a-84a2-491e83bee40a (another member’s order),403 or 404,404,pass
+2,RX-O2-TC-05,A member cannot read another member’s booking by id,api,2,member → GET /bookings/1fce175c-2e9f-436a-84a2-491e83bee40a/tracking (another member’s order),403 or 404,404,pass
 2,RX-O2-TC-06,Logout-everywhere immediately revokes an already-issued token,api,1,the token works before logout-all,200,200,pass
-2,RX-O2-TC-06,Logout-everywhere immediately revokes an already-issued token,api,2,logout-all is accepted,2xx,"201 {""success"":true,""data"":{""message"":""Signed out on all devices.""},""timestamp"":""2026-09-13T15:53:30.418Z""}",pass
+2,RX-O2-TC-06,Logout-everywhere immediately revokes an already-issued token,api,2,logout-all is accepted,2xx,"201 {""success"":true,""data"":{""message"":""Signed out on all devices.""},""timestamp"":""2026-09-14T06:41:32.167Z""}",pass
 2,RX-O2-TC-06,Logout-everywhere immediately revokes an already-issued token,api,3,the same token is rejected after logout-all,401 Unauthorized,401,pass
 2,RX-O2-TC-10,Every guarded route rejects an anonymous caller,api,1,anonymous → GET /addresses,401 Unauthorized,401 — backend/src/modules/address/address.controller.ts:32,pass
 2,RX-O2-TC-10,Every guarded route rejects an anonymous caller,api,2,anonymous → POST /addresses,401 Unauthorized,401 — backend/src/modules/address/address.controller.ts:38,pass

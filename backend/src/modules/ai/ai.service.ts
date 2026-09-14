@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ClockService } from '../../common/clock/clock.service';
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { writeFileSync, unlinkSync } from 'fs';
@@ -74,6 +75,8 @@ export interface EtaEstimate {
   features?: Record<string, number>;
 }
 
+const execFileAsync = promisify(execFile);
+
 const FORECAST_CONFIG_KEY = 'ai_demand_forecast';
 const FORECAST_STALE_MS = 12 * 60 * 60 * 1000;
 
@@ -112,12 +115,27 @@ export class AiService {
     ];
   }
 
-  private runPython(script: string, args: string[]): string {
+  /**
+   * Run a Python model script and resolve with its stdout.
+   *
+   * Asynchronous on purpose. The synchronous variant this replaced blocked the
+   * Node event loop for the whole subprocess - interpreter start, artifact
+   * load and all - so a single prediction did not merely make its own caller
+   * wait, it stalled every other request the API was serving, including rider
+   * status updates. Rejects on a non-zero exit, same as before, so the
+   * existing try/catch fallbacks around each call site still apply.
+   */
+  private async runPython(script: string, args: string[]): Promise<string> {
     const scriptPath = join(process.cwd(), 'python', script);
-    return execFileSync(pythonCommand(), [scriptPath, ...args], {
-      encoding: 'utf8',
-      timeout: 120_000,
-    });
+    const { stdout } = await execFileAsync(
+      pythonCommand(),
+      [scriptPath, ...args],
+      {
+        encoding: 'utf8',
+        timeout: 120_000,
+      },
+    );
+    return stdout;
   }
 
   /**
@@ -204,8 +222,11 @@ export class AiService {
     }
 
     this.forecastRefreshInFlight = Promise.resolve()
-      .then(() => {
-        const raw = this.runPython('forecast.py', this.forecastPredictArgs());
+      .then(async () => {
+        const raw = await this.runPython(
+          'forecast.py',
+          this.forecastPredictArgs(),
+        );
         const result = JSON.parse(raw) as {
           success: boolean;
           forecast?: ForecastDay[];
@@ -360,8 +381,12 @@ export class AiService {
    * the rule-based default answers whenever the model cannot.
    *
    * An unknown order takes the same shape rather than throwing, so the one
-   * documented contract covers every call and `computeAndStoreEta` (which is
-   * fire-and-forget) has nothing to catch.
+   * documented contract covers every call.
+   *
+   * This is a read path and it reads: the estimate is computed once, when the
+   * order goes out for delivery, and served from the order's own columns
+   * thereafter. See `storedEta` for why serving the cache costs no accuracy,
+   * and why the stored minutes have to be rebased on every read.
    */
   async getEta(orderId: string): Promise<EtaEstimate> {
     const order = await this.orders.getById(orderId);
@@ -377,6 +402,90 @@ export class AiService {
       );
     }
 
+    const stored = this.storedEta(order);
+    if (stored) {
+      return stored;
+    }
+
+    // Cache miss: an order dispatched before this column existed, or one whose
+    // fire-and-forget write at dispatch has not landed yet. Compute it here and
+    // backfill, so only the first reader pays the subprocess.
+    const computed = await this.computeEta(order);
+    void this.storeEta(orderId, computed);
+    return computed;
+  }
+
+  /**
+   * Serve the estimate cached at dispatch, as minutes remaining from now.
+   *
+   * The stored column is minutes-to-arrival *as of `etaComputedAt`*, so it
+   * cannot be handed back verbatim - a recipient who opened the tracking page
+   * twenty minutes into the trip would be shown the same "45 min" they saw at
+   * dispatch, a number frozen in place. Reconstituting the absolute arrival
+   * instant and subtracting the current time gives a figure that counts down
+   * on its own, which is what a tracking page is for.
+   *
+   * This is not a loss of accuracy over recomputing per request. The feature
+   * vector - straight-line distance, cluster, batch size, route position - is
+   * fixed at dispatch, and the model takes no input describing where the rider
+   * currently is, so a fresh prediction mid-trip returns the same journey
+   * length again rather than a revised one. Per-request recomputation was
+   * paying for a Python interpreter to re-answer a settled question.
+   *
+   * Returns null when nothing usable is stored, leaving the caller to compute.
+   */
+  private storedEta(order: {
+    id: string;
+    estimatedDeliveryMinutes?: number;
+    etaSource?: string;
+    etaComputedAt?: string;
+  }): EtaEstimate | null {
+    const minutes = order.estimatedDeliveryMinutes;
+    if (typeof minutes !== 'number' || !order.etaComputedAt) {
+      return null;
+    }
+    const computedAtMs = Date.parse(order.etaComputedAt);
+    if (Number.isNaN(computedAtMs)) {
+      return null;
+    }
+
+    const arrivalMs = computedAtMs + minutes * 60_000;
+    const elapsedRemaining = Math.round(
+      (arrivalMs - this.clock.now().getTime()) / 60_000,
+    );
+    // Floored at one minute rather than allowed to reach zero or go negative.
+    // A rider running past the estimate is ordinary, and the order is still
+    // out for delivery, so the documented invariant holds - a live order
+    // always carries a number. "1 min" overstating a late arrival is the
+    // lesser fault against a countdown that would otherwise read "-12".
+    const remaining = Math.max(1, elapsedRemaining);
+
+    const source: EtaEstimate['source'] =
+      order.etaSource === 'xgboost' ? 'xgboost' : 'rule_based';
+
+    return {
+      orderId: order.id,
+      estimatedMinutes: remaining,
+      source,
+      confidence: source === 'xgboost' ? 'model' : null,
+      available: true,
+      reason: null,
+      message: null,
+    };
+  }
+
+  /**
+   * A fresh prediction for an order already known to be out for delivery.
+   * Spawns Python; callers are responsible for not doing so per page view.
+   */
+  private async computeEta(order: {
+    id: string;
+    pickupLatitude: number;
+    pickupLongitude: number;
+    dropoffLatitude: number;
+    dropoffLongitude: number;
+  }): Promise<EtaEstimate> {
+    const orderId = order.id;
     const defaultMinutes = this.store.getSystemConfig<number>(
       'default_delivery_window_minutes',
       60,
@@ -402,7 +511,7 @@ export class AiService {
       writeFileSync(inputPath, JSON.stringify(features));
 
       try {
-        const raw = this.runPython('estimate.py', [
+        const raw = await this.runPython('estimate.py', [
           '--mode',
           'predict',
           '--input',
@@ -454,29 +563,74 @@ export class AiService {
    * Compute the ETA once (at dispatch) and cache it on the order so member/rider
    * screens read a stored value instead of spawning a Python process per view.
    * Fire-and-forget: never throws, so it can't block a status transition.
+   *
+   * Deliberately computes fresh rather than going through `getEta`, which now
+   * prefers the cache: a parcel that is dispatched, fails, and goes back out
+   * must be re-estimated for the new trip, and reading the old column here
+   * would pin it to the first one forever.
    */
   async computeAndStoreEta(orderId: string): Promise<void> {
     try {
-      const eta = await this.getEta(orderId);
+      const order = await this.orders.getById(orderId);
       // Only a live order gets an estimate. Writing a null back would wipe the
       // value cached at dispatch, so a caller that reaches here off the
       // delivery leg leaves the stored ETA alone.
+      if (!order || order.currentStatus !== 'out_for_delivery') {
+        this.logger.log(
+          `No ETA to store for order ${orderId} (${order ? order.currentStatus : 'unknown order'})`,
+        );
+        return;
+      }
+      const eta = await this.computeEta(order);
       if (!eta.available || eta.estimatedMinutes === null) {
         this.logger.log(
           `No ETA to store for order ${orderId} (${eta.reason ?? 'unavailable'})`,
         );
         return;
       }
-      await this.orders.update(orderId, {
-        estimatedDeliveryMinutes: eta.estimatedMinutes,
-        etaSource: eta.source ?? undefined,
-        etaComputedAt: this.clock.now().toISOString(),
-      });
+      await this.storeEta(orderId, eta);
       this.logger.log(
         `Stored ETA ${eta.estimatedMinutes} min (${eta.source}) for order ${orderId}`,
       );
     } catch (error) {
       this.logger.warn(`computeAndStoreEta failed for ${orderId}: ${error}`);
+    }
+  }
+
+  /**
+   * Write an estimate to the order's cache columns. `etaComputedAt` is stamped
+   * now because the stored minutes are relative to the moment of computation -
+   * the pair is what lets a later read count down instead of repeating itself.
+   */
+  private async storeEta(orderId: string, eta: EtaEstimate): Promise<void> {
+    if (!eta.available || eta.estimatedMinutes === null) {
+      return;
+    }
+    // The model predicts a fraction (139.5); the column is whole minutes.
+    // Rounding here rather than letting Postgres round the cast keeps the
+    // in-memory store - which unit tests run against - holding the same value
+    // the database would, so the two cannot disagree about what was cached.
+    const minutes = Math.round(eta.estimatedMinutes);
+
+    // Mirrors the column's CHECK constraint. A prediction outside a plausible
+    // same-day leg is not worth caching, and catching it here means a broken
+    // model degrades to the slow-but-correct compute path instead of throwing
+    // a constraint violation on every dispatch.
+    if (minutes <= 0 || minutes > 720) {
+      this.logger.warn(
+        `Refusing to cache implausible ETA ${minutes} min for order ${orderId}`,
+      );
+      return;
+    }
+
+    try {
+      await this.orders.update(orderId, {
+        estimatedDeliveryMinutes: minutes,
+        etaSource: eta.source ?? undefined,
+        etaComputedAt: this.clock.now().toISOString(),
+      });
+    } catch (error) {
+      this.logger.warn(`Caching ETA for ${orderId} failed: ${error}`);
     }
   }
 
@@ -570,7 +724,10 @@ export class AiService {
     }
 
     try {
-      const raw = this.runPython('forecast.py', this.forecastPredictArgs());
+      const raw = await this.runPython(
+        'forecast.py',
+        this.forecastPredictArgs(),
+      );
       const result = JSON.parse(raw);
       if (result.success) {
         const stored = this.persistForecast(result.forecast as ForecastDay[]);
@@ -660,7 +817,7 @@ export class AiService {
 
       if (target === 'all' || target === 'prophet') {
         try {
-          const raw = this.runPython('forecast.py', [
+          const raw = await this.runPython('forecast.py', [
             '--mode',
             'train',
             '--input',
@@ -682,7 +839,7 @@ export class AiService {
             // Refresh the persisted forecast immediately so capacity
             // thresholds reflect the newly trained model.
             try {
-              const forecastRaw = this.runPython(
+              const forecastRaw = await this.runPython(
                 'forecast.py',
                 this.forecastPredictArgs(),
               );
@@ -707,7 +864,7 @@ export class AiService {
 
       if (target === 'all' || target === 'xgboost') {
         try {
-          const raw = this.runPython('estimate.py', [
+          const raw = await this.runPython('estimate.py', [
             '--mode',
             'train',
             '--input',

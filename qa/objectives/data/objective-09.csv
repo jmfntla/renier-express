@@ -1,9 +1,9 @@
 objective,case_id,case_title,layer,trial,description,expected,actual,verdict
-9,RX-O9-TC-04,An estimated delivery window is served once an order is out for delivery,api,1,the estimate endpoint answers for a live order,200,"200 {""orderId"":""db6d499e-2bc2-4105-971b-080aca7693fa"",""estimatedMinutes"":103,""source"":""xgboost"",""confidence"":""model"",""available"":true,""reason"":n",pass
+9,RX-O9-TC-04,An estimated delivery window is served once an order is out for delivery,api,1,the estimate endpoint answers for a live order,200,"200 {""orderId"":""db6d499e-2bc2-4105-971b-080aca7693fa"",""estimatedMinutes"":128,""source"":""xgboost"",""confidence"":""model"",""available"":true,""reason"":n",pass
 9,RX-O9-TC-04,An estimated delivery window is served once an order is out for delivery,api,2,it names the order it is estimating,db6d499e-2bc2-4105-971b-080aca7693fa,db6d499e-2bc2-4105-971b-080aca7693fa,pass
-9,RX-O9-TC-04,An estimated delivery window is served once an order is out for delivery,api,3,an estimate in minutes is present,a number,103,pass
-9,RX-O9-TC-04,An estimated delivery window is served once an order is out for delivery,api,4,the estimate is plausible for a same-day delivery leg (1 minute to 12 hours),0 < minutes <= 720,103,pass
-9,RX-O9-TC-04b,No delivery estimate is offered before the order is out for delivery,api,1,batched order is not given an arrival estimate,no estimate before out_for_delivery,none,pass
+9,RX-O9-TC-04,An estimated delivery window is served once an order is out for delivery,api,3,an estimate in minutes is present,a number,128,pass
+9,RX-O9-TC-04,An estimated delivery window is served once an order is out for delivery,api,4,the estimate is plausible for a same-day delivery leg (1 minute to 12 hours),0 < minutes <= 720,128,pass
+9,RX-O9-TC-04b,No delivery estimate is offered before the order is out for delivery,api,1,assigned order is not given an arrival estimate,no estimate before out_for_delivery,none,pass
 9,RX-O9-TC-04b,No delivery estimate is offered before the order is out for delivery,api,2,assigned order is not given an arrival estimate,no estimate before out_for_delivery,none,pass
 9,RX-O9-TC-04b,No delivery estimate is offered before the order is out for delivery,api,3,assigned order is not given an arrival estimate,no estimate before out_for_delivery,none,pass
 9,RX-O9-TC-04b,No delivery estimate is offered before the order is out for delivery,api,4,assigned order is not given an arrival estimate,no estimate before out_for_delivery,none,pass
@@ -13,4 +13,5 @@ objective,case_id,case_title,layer,trial,description,expected,actual,verdict
 9,RX-O9-TC-07,The XGBoost model is trained and producing the estimate,api,1,an XGBoost model artifact is present,model_available: true,"model_available: true, phase: active",pass
 9,RX-O9-TC-07,The XGBoost model is trained and producing the estimate,api,2,"the served estimate comes from the model, not the flat fallback",a model-backed source,xgboost,pass
 9,RX-O9-TC-07,The XGBoost model is trained and producing the estimate,api,3,the model reports a measured error figure,a MAE in minutes,16.63,pass
-9,RX-O9-TC-08,The estimate is served fast enough for a tracking page,api,1,worst-case latency under 3s (was 1733ms),< 3000ms,1733ms,pass
+9,RX-O9-TC-08,The estimate is served fast enough for a tracking page,api,1,typical latency under 1s (median was 687ms),< 1000ms,687ms,pass
+9,RX-O9-TC-08,The estimate is served fast enough for a tracking page,api,2,worst-case latency under 3s (was 693ms),< 3000ms,693ms,pass

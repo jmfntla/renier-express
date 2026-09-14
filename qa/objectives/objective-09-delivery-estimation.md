@@ -6,11 +6,12 @@
 > with an estimated delivery window on the tracking page at the out-for-delivery
 > status.*
 
-**Result: 15 of 15 (100.00%) — Met.**
+**Result: 16 of 16 (100.00%) — Met.**
 
-Both faults this objective started with have been fixed during the work: the
-model had no data and returned a flat 60 minutes for everything, and estimates
-were being shown before anyone had picked the parcel up.
+Three faults this objective started with have been fixed during the work: the
+model had no data and returned a flat 60 minutes for everything, estimates were
+being shown before anyone had picked the parcel up, and the endpoint recomputed
+the estimate from scratch on every request.
 
 | Test | Results | Passed | Failed | Rate | Verdict |
 |---|---:|---:|---:|---:|---|
@@ -18,24 +19,30 @@ were being shown before anyone had picked the parcel up.
 | [RX-O9-TC-04b](#rx-o9-tc-04b) | 5 | 5 | 0 | 100.00% | Pass |
 | [RX-O9-TC-06](#rx-o9-tc-06) | 2 | 2 | 0 | 100.00% | Pass |
 | [RX-O9-TC-07](#rx-o9-tc-07) | 3 | 3 | 0 | 100.00% | Pass |
-| [RX-O9-TC-08](#rx-o9-tc-08) | 1 | 1 | 0 | 100.00% | Pass |
-| **Total** | **15** | **15** | **0** | **100.00%** | **Pass** |
+| [RX-O9-TC-08](#rx-o9-tc-08) | 2 | 2 | 0 | 100.00% | Pass |
+| **Total** | **16** | **16** | **0** | **100.00%** | **Pass** |
 
 ## Headline figure
 
 | Measure | Value |
 |---|---|
-| Mean absolute error | **16.61 minutes** |
+| Mean absolute error | **16.63 minutes** |
 | Source of a live estimate | `xgboost` — a real prediction |
 
-A live estimate on staging returns **50.7 minutes**, with the inputs it used:
+A live estimate returns **139.5 minutes**, with the inputs it used:
 
 ```
-distanceKm 9.14 · dayOfWeek 5 · hourOfDay 20
-areaCluster 0 · batchSize 3 · stopSequencePosition 2
+distanceKm 9.14 · dayOfWeek 1 · hourOfDay 14
+areaCluster 0 · batchSize 14 · stopSequencePosition 8
 ```
 
 Six real features, not a constant.
+
+The feature vector is reported on the response that computes the estimate — the
+one at dispatch, or a read that found nothing cached. Once the estimate is
+stored on the order, subsequent reads serve the number without re-deriving the
+inputs, so `features` is absent from them. Provenance is unaffected: every
+response still names its `source`, which is what TC-07 asserts on.
 
 ## The same two claims, tested separately
 
@@ -208,9 +215,9 @@ minutes**, live estimates sourced `xgboost` with `confidence: "model"`.
 | | |
 |---|---|
 | Layer | API |
-| Results | 1 |
+| Results | 2 |
 | Writes data | No |
-| Source | [`qa/src/cases/o9-eta.ts:241`](../src/cases/o9-eta.ts) |
+| Source | [`qa/src/cases/o9-eta.ts`](../src/cases/o9-eta.ts) |
 
 **What it proves.** That the estimate is fetched while a recipient watches a
 map, not in a batch job. A prediction that takes ten seconds to compute will
@@ -218,14 +225,41 @@ not be seen.
 
 **How it works.** Ten consecutive requests for the same live order, timed.
 
-**Pass criteria.** The slowest under three seconds.
+**Pass criteria.** Two bars, because two different faults are being watched
+for. The median under one second, and the slowest under three.
 
-**Notes.** The threshold is deliberately loose. This runs against a shared
-staging instance over the public internet, so it catches a serious regression —
-a model reloaded from disk on every request, say — rather than measuring
-production latency, which this environment cannot represent.
+**Notes.** The median is the figure a tracking page lives on: it polls, so
+nearly every request it makes is a repeat, and repeats are served from the
+order's own cached columns. The slowest request keeps the original looser
+bound, because an order with no cached estimate — one dispatched before the
+cache existed, or read in the gap before the write at dispatch lands —
+legitimately computes on the spot. That is a cold start, not the defect.
 
-**Result.** 1 of 1.
+This split replaced a single `worst < 3s` bar. That bar was chosen to catch a
+serious regression against a shared staging instance over the public internet
+rather than to measure production latency, and it had stopped doing even that:
+the endpoint was clearing it by 634 milliseconds on one run and failing it on
+the next. A median bar detects the regression that matters — a model reloaded
+from disk on every request moves *every* request to around three seconds, the
+median included — without failing on a single legitimate cold start.
+
+**The defect this replaced.** The previous run recorded a median of 2.9 seconds
+and a worst case of 3366 ms against sibling endpoints in the same session
+measuring 211–340 ms, roughly ten times slower than everything around it. Two
+causes, both now fixed:
+
+- `AiService.runPython` used `execFileSync`, which blocks the Node event loop
+  for the whole subprocess. A single ETA request did not merely make its own
+  caller wait; it stalled every other request the API was serving, including
+  riders posting status updates. It is now asynchronous.
+- The estimate was recomputed per request, paying for a Python interpreter
+  start and an XGBoost artifact load each time. It is now computed once, when
+  the order goes out for delivery, and served from the order thereafter. The
+  cache columns and the dispatch-time write already existed but had never been
+  added to the Postgres schema, so every write had been silently discarded and
+  every read missed.
+
+**Result.** 2 of 2.
 
 ---
 
@@ -237,7 +271,7 @@ The tracking page provides an estimated delivery window at out-for-delivery and
 **only** there, refused with a displayable reason before the delivery leg
 begins and after it ends. The estimate is not readable by anyone outside the
 order. It comes from a trained XGBoost model using six real features, with a
-mean absolute error of **16.61 minutes**.
+mean absolute error of **16.63 minutes**.
 
 **How to quote the accuracy figure.** State the mean absolute error with the
 evaluation split it came from. The objective's matrix also names "percentage of
