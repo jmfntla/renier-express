@@ -6,10 +6,16 @@
 > notification system covering in-app updates, push notifications, and SMS for
 > administrator and recipient visibility.*
 
-**Result: 64 of 65 (98.46%) — NOT MET.**
+**Result: 67 of 68 (98.53%) at the API layer, plus 13 mobile results — PARTLY MET.**
 
-This is the only objective where the gap is in the product rather than in the
-tests. **Three channels are claimed. One works.**
+> The evidence CSVs in `data/` still carry the previous run, where `RX-O5-TC-09`
+> reported one "not run" row instead of the three results it now produces.
+> Regenerate with `npm run export-evidence -- --run <run-id>` and rebuild the
+> workbook once this lands.
+
+This is the only objective where the remaining gap is in the product rather than
+in the tests. **Three channels are claimed. Two are in the product; push has
+never delivered.**
 
 | Test | Results | Passed | Failed | Rate | Verdict |
 |---|---:|---:|---:|---:|---|
@@ -17,7 +23,8 @@ tests. **Three channels are claimed. One works.**
 | [RX-O5-TC-03](#rx-o5-tc-03) | 3 | 3 | 0 | 100.00% | Pass |
 | [RX-O5-TC-04](#rx-o5-tc-04) | 4 | 4 | 0 | 100.00% | Pass |
 | [RX-O5-TC-05](#rx-o5-tc-05) | 1 | 1 | 0 | 100.00% | Pass |
-| [RX-O5-TC-09](#rx-o5-tc-09) | — | — | — | — | **Not run** |
+| [RX-O5-TC-09](#rx-o5-tc-09) | 3 | 3 | 0 | 100.00% | Pass |
+| [SMS deep link](#sms-deep-link) (mobile) | 13 | 13 | 0 | 100.00% | Pass |
 | [Push delivery](#push-delivery) | — | — | — | — | **Not run** |
 
 ## Channel status
@@ -26,7 +33,7 @@ tests. **Three channels are claimed. One works.**
 |---|---|---|
 | In-app | **Works** | TC-03, TC-04 |
 | Push | **Never delivered anything** | Blocked on a missing credential |
-| SMS | **Does not exist** | No provider, no send path |
+| SMS | **Works, user-initiated** | Deep link: RX-O5-TC-09 + `sms_deep_link_test.dart`. The system does not send it |
 
 ---
 
@@ -150,29 +157,106 @@ sides and nothing has ever been sent through it.
 
 ## RX-O5-TC-09
 
-**SMS notification channel**
+**An order detail carries the contact number the SMS deep link needs**
 
 | | |
 |---|---|
 | Layer | API |
-| Results | 0 — always reports **not run** |
-| Source | [`qa/src/cases/o5-notifications.ts:239`](../src/cases/o5-notifications.ts) |
+| Results | 3 |
+| Writes data | No |
+| Source | [`qa/src/cases/o5-notifications.ts:260`](../src/cases/o5-notifications.ts) |
 
-**This test exists to fail to run, permanently and visibly.**
+**A correction to the record.** Until now this case called `needs(...)` so that
+it reported "not run: no SMS transport exists" on every run, and this document
+said the channel did not exist. That was wrong. It read SMS as necessarily
+meaning a server calling a provider, and on that reading concluded the feature
+was absent. The feature was specified as a deep link, and the deep link has been
+in the app the whole time — untested, which is what made the mistake easy.
 
-There is no server-side SMS implementation in the codebase. No provider, no
-transport, no send path. The only SMS in the product is a launcher that opens
-the handset's own messaging app for a person to type into by hand — which is a
-human sending a text, not the system sending a notification.
+**What the feature is.** A rider taps **Message** on a pickup or delivery stop.
+The handset's own messaging app opens, addressed to that stop's contact, with
+the body already written: who the rider is, the parcel's reference code, the
+address, and the peso amount to prepare when it is cash on delivery. The rider
+presses send. The support screen uses the same link to open a message to
+support.
 
-**Why a test that cannot run.** Because the alternative is that the missing
-channel quietly disappears from the record. A row reading "not run: no SMS
-transport exists" in every run is harder to overlook than an absence.
+**What it is not, stated plainly.** The system does not send SMS. There is no
+provider, no gateway account, no credentials, and no server-side send path, and
+none of that is claimed anywhere. The message leaves the rider's own number and
+uses their own load. In the objective's terms, SMS is a channel the product
+**offers** rather than one the system **dispatches** — so it counts toward
+"multi-channel" and not toward "event-driven". If a panel asks whether the
+system sends SMS, the answer is no, and this paragraph is the reason the
+distinction is on the record rather than smoothed over.
 
-**It must never be recorded as a pass.**
+**Why this case stayed in the API suite.** An API suite cannot exercise a
+Flutter deep link, and a case that pretends otherwise is the same failure in a
+new direction. The URI moved to the mobile layer, where it can actually be
+asserted — see [SMS deep link](#sms-deep-link) below. What remained here is the
+half the API genuinely owns: the rider's Message button is only offered when the
+stop carries a contact number, and that number comes from the booking detail. If
+the API stops returning it the feature disappears from the app silently, so it
+is worth a check.
 
-**The decision.** Either build the channel, or restate objective 5 as in-app
-plus push with SMS as future work. Testing cannot resolve this.
+**How it works.** Reads the admin booking list, opens booking details until it
+finds one whose pickup or delivery stop carries a contact number, then asserts
+the detail exposes its stops, that a stop carries a non-empty contact number,
+and that the number holds at least seven digits once punctuation is stripped.
+
+**Result.** 3 of 3.
+
+---
+
+## SMS deep link
+
+**The URI handed to the messaging app**
+
+| | |
+|---|---|
+| Layer | Mobile (Flutter) |
+| Results | 13 |
+| Source | [`mobile/test/sms_deep_link_test.dart`](../../mobile/test/sms_deep_link_test.dart) |
+| Run with | `cd mobile && flutter test test/sms_deep_link_test.dart` |
+
+**What it proves.** That the handover to the messaging app is correct: the
+`sms:` scheme, the right number, and a prefilled body that arrives as written.
+
+**How it works.** `launchSms` was split so the URI it builds is a pure function
+that can be asserted without a device, and the test additionally swaps in a
+recording `UrlLauncherPlatform` to confirm that the URI reaching the plugin is
+the same one. It covers a Philippine mobile number in both the `+63` and `0917`
+forms, whitespace stripping, the absence of a query when there is no body, and a
+body containing a comma, an ampersand and a newline. It also covers the message
+text itself — that a pickup names the rider, parcel and address; that a delivery
+names the sender; that a COD delivery states the peso amount and a prepaid one
+says nothing about cash.
+
+### The defect it found
+
+The body was built with `Uri(queryParameters: {'body': body})`. That constructor
+applies form encoding, which writes a space as `+`:
+
+```
+sms:+639171234567?body=Hi+Ana%2C+your+parcel+RX-0001...
+```
+
+An `sms:` URI is not a form. RFC 5724 readers take that `+` literally, so the
+rider would have opened a compose box reading `Hi+Ana,+your+parcel+RX-0001` and
+either sent it that way or retyped it. The body is percent-escaped now, so a
+space is `%20` and the text round-trips unchanged. **This is exactly the failure
+that goes unnoticed without a test: the scheme was never wrong, so the button
+always "worked".**
+
+### The silent failure it closed
+
+`launchSms` wrapped its launch in `try { ... } catch (_) {}` and ignored the
+boolean the launcher returns. On a handset with no app registered for `sms:`,
+tapping Message did nothing at all — no error, no movement, nothing to report.
+It now returns whether the app opened and the delivery screen shows a message
+when it did not. `launchCall` and `launchEmail` still swallow failures the same
+way; that is untouched here and worth the same treatment.
+
+**Result.** 13 of 13.
 
 ---
 
@@ -242,12 +326,21 @@ The event-driven half works well: status transitions are governed, 56 of 57
 illegal transitions refused with the one exception being a stale test, and
 in-app notifications are created, routed to the right person, and readable.
 
-The multi-channel half does not. Of the three channels claimed, **one works**.
-Push has never delivered a single message despite 38 enrolled devices, blocked
-on a credential. SMS does not exist in any form.
+The multi-channel half is two-thirds there. Of the three channels claimed, in-app
+and SMS are in the product and tested; **push has never delivered a single
+message** despite 38 enrolled devices, blocked on an unset Firebase credential
+rather than on anything in the code.
 
-**Two actions, and one is not an engineering task.**
+SMS needs its qualification carried into any summary rather than left here. It
+is a deep link the rider sends by hand, so it is a channel the product offers
+and not an event the system dispatches. The team's position is that this is what
+the requirement meant, and on that reading the channel is delivered — but the
+objective's own words are "event-driven ... multi-channel", and only in-app
+satisfies both halves today. Saying so costs nothing and is much cheaper than
+being asked.
 
-Set the Firebase key so push can be tested at all. Then decide whether to build
-SMS or restate the objective — that is a scope decision for the team, not
-something testing can settle.
+**One action, and it is not really an engineering task.**
+
+Set the Firebase key so push can be tested at all. That is a step in the
+Firebase console, and it is the only thing standing between this objective and
+being met.

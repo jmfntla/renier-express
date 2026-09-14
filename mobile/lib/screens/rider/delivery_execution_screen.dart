@@ -11,6 +11,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/sms_templates.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/map_fullscreen_page.dart';
@@ -1101,20 +1102,30 @@ class _StopInfoCard extends StatelessWidget {
   final String? senderName;
   final double? codAmount;
 
-  String _buildSmsBody() {
-    if (title == 'Pickup') {
-      return 'Hi $personName! I\'m $riderName, your Renier Express rider. '
-          'I\'m on my way to pick up parcel $referenceCode at $address. '
-          'Please have it ready. Thank you! – Renier Express';
+  /// Opens the rider's own SMS app on a prefilled message. If the handset has
+  /// nothing registered for `sms:`, say so — the old code swallowed that and
+  /// the button just appeared dead.
+  Future<void> _messageContact(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final opened = await launchSms(contactNumber!, body: _buildSmsBody());
+    if (!opened) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('No messaging app is available on this device.'),
+        ),
+      );
     }
-    final cod = codAmount != null && codAmount! > 0
-        ? ' Please prepare PHP ${codAmount!.toStringAsFixed(2)} for cash on delivery.'
-        : '';
-    final from = senderName != null ? ' from $senderName' : '';
-    return 'Hi $personName! I\'m $riderName, your Renier Express rider. '
-        'Your parcel $referenceCode$from is on its way to you.$cod '
-        'Please be available to receive your package. Thank you! – Renier Express';
   }
+
+  String _buildSmsBody() => buildRiderSmsBody(
+        title: title,
+        personName: personName,
+        riderName: riderName,
+        referenceCode: referenceCode,
+        address: address,
+        senderName: senderName,
+        codAmount: codAmount,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1197,8 +1208,7 @@ class _StopInfoCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () =>
-                        launchSms(contactNumber!, body: _buildSmsBody()),
+                    onPressed: () => _messageContact(context),
                     icon: const Icon(Icons.message_rounded, size: 16),
                     label: const Text('Message'),
                     style: OutlinedButton.styleFrom(

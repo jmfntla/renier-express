@@ -82,7 +82,7 @@ legal/support content) closed several of the most embarrassing gaps and is why t
 | Dimension | Score | Why |
 |---|---:|---|
 | **Core business purpose** (book → batch → route → deliver → prove) | **85%** | The happy path is complete and above-average. Routing intelligence and POD are genuinely production-quality. |
-| **Feature completeness vs. industry standard** | **78%** | Settings/pricing, notification prefs, analytics drilldown+export, account self-service all wired. Genuinely absent: ratings, chat, member reschedule, real text search, SMS/email, COD reconciliation ledger. |
+| **Feature completeness vs. industry standard** | **78%** | Settings/pricing, notification prefs, analytics drilldown+export, account self-service all wired. Genuinely absent: ratings, chat, member reschedule, real text search, server-sent SMS/email, COD reconciliation ledger. (SMS exists as a user-initiated deep link; the system does not send it.) |
 | **Polish / seamless UX** (onboarding, accounts, legal, support) | **80%** | Account self-service, legal/help/support content, saved addresses, availability toggle, notification-prefs screen all real. Remaining: initials-only avatars. |
 | **Multi-user concurrency & scale readiness** | **Needs hardening** | Analytics N+1 fixed; but full-table scans pervade rider/earnings, GPS growth is unbounded/unscoped, notification fan-out targets only the "first admin", and the default is in-memory mode. |
 | **Reliability / "no bugs" / hardening** | **55%** | POD robust + forgot-password real; but **no session refresh-and-retry** (401 → "invalid email or password"), **no payout ledger** (rate change rewrites history), FCM unverified on device, intraday auto-decline tracked-but-not-enforced. |
@@ -128,7 +128,8 @@ legal/support content) closed several of the most embarrassing gaps and is why t
   Filtering is status-chip only, no text query.
 - **COD reconciliation ledger** — discrepancies are *detected* and alerted well, but there's no
   record to settle or close, and `amountCollected` is never rolled up. Detection without settlement.
-- **Multi-channel notifications** — in-app + FCM only; no SMS/email, and **FCM has never been
+- **Multi-channel notifications** — in-app + FCM, plus a user-initiated SMS deep link the app
+  opens and a person sends; no server-sent SMS or email, and **FCM has never been
   verified on a real device**.
 - **Avatars** — initials-only across all three roles.
 

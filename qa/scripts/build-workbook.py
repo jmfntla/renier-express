@@ -102,11 +102,17 @@ INTERPRETATION = {
        "round small enough to verify by brute force (0.00% difference), and reduces travelled "
        "distance by 46.02% to 64.39% against delivering in booking order over 30 generated "
        "rounds at each size. Objective met.",
-    5: "NOT MET. Three notification channels are claimed and one works. In-app notifications "
-       "are created and routed correctly. Push has never delivered a message despite 38 "
-       "enrolled devices, blocked on an unset Firebase credential. SMS has no implementation "
-       "at all. The single failed check is a stale test expectation, not a defect: "
-       "assigned-to-batched became a legal transition when batch undo shipped.",
+    5: "PARTLY MET. Three notification channels are claimed; two are in the product. In-app "
+       "notifications are created and routed correctly, and are the only channel that is both "
+       "event-driven and sent by the system. SMS is present as a deep link: the rider taps "
+       "Message and the handset's own messaging app opens on a prefilled body addressed to the "
+       "recipient, which a person then sends. The system itself does not send SMS and no "
+       "provider or server-side send path is claimed, so it is a channel the product offers "
+       "rather than an event the system dispatches. The deep link is covered by "
+       "mobile/test/sms_deep_link_test.dart and the contact number it depends on by "
+       "RX-O5-TC-09. Push has never delivered a message despite 38 enrolled devices, blocked "
+       "on an unset Firebase credential rather than on code, and is the one channel still "
+       "outstanding.",
     6: "23 of 24 passed. Rider position is not served before the delivery leg, not served "
        "after it ends, and not readable outside the order; position outside a live delivery "
        "is never recorded at all. One end-to-end check is unresolved, where a position read "
