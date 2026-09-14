@@ -74,11 +74,16 @@ verdict, or the report stops meaning anything.
 app, fires a status change through the API, then polls the device's own
 notification shade.
 
-This cannot be folded into the API suite, and that is the whole point.
-`FcmService` returns `undefined` and logs `FCM disabled` when Firebase
-credentials are missing, so every push is a silent no-op while the API still
-answers 2xx. No server-side response distinguishes "sent" from "never
-attempted" - the only witness is the shade.
+This cannot be folded into the API suite, and that is the whole point. With no
+Firebase credentials the messaging client is never built, so every push is a
+silent no-op while the API still answers 2xx. `GET /admin/notifications/status`
+now says whether the server even tried - the script reads it before and after
+the run and quotes the counters, so a FAIL names its cause instead of guessing
+- but only the shade can say that a message reached the phone.
+
+The script refuses to run against a server on `PUSH_TRANSPORT=log`: that
+transport is configured and succeeds and sends nothing, so it would produce a
+green server and an empty shade.
 
 ```bash
 npm run push:check                        # app backgrounded

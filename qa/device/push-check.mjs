@@ -112,6 +112,24 @@ async function main() {
   console.log(`  app state: ${state}\n`);
 
   const adminToken = await login(process.env.QA_ADMIN_EMAIL, process.env.QA_ADMIN_PASSWORD);
+
+  // Ask the server what it thinks it can do before firing anything. A disabled
+  // client is the overwhelmingly likely cause of a FAIL, and reading it here
+  // turns the diagnosis from a guess into a quoted value.
+  const statusBefore = (await api('/admin/notifications/status', { token: adminToken })).data ?? {};
+  console.log(`  transport ${statusBefore.transport ?? 'unknown'}, configured ${statusBefore.configured}` +
+    (statusBefore.disabledReason ? ` (${statusBefore.disabledReason})` : '') +
+    `, ${statusBefore.activeDeviceTokens ?? '?'} device tokens on file`);
+  if (statusBefore.configured === false) {
+    console.log(`\n  Push is disabled on the server: ${statusBefore.disabledReason}.`);
+    console.log('  Nothing will reach the handset until that is fixed; see');
+    console.log('  docs/workflow/PUSH-NOTIFICATIONS.md. Running anyway so the in-app');
+    console.log('  control still gets exercised.\n');
+  } else if (statusBefore.transport === 'log') {
+    console.error('\n  The server is on PUSH_TRANSPORT=log, which never sends. This check');
+    console.error('  only means something against a server on the fcm transport.\n');
+    process.exit(2);
+  }
   const memberToken = await login(process.env.QA_MEMBER_EMAIL, process.env.QA_MEMBER_PASSWORD);
   const me = await api('/me', { token: memberToken });
   const myId = me.data?.id;
@@ -173,11 +191,25 @@ async function main() {
     `${n.title ?? ''} ${n.body ?? ''}`.includes(target.referenceCode),
   );
 
+  const statusAfter = (await api('/admin/notifications/status', { token: adminToken })).data ?? {};
+  const delta = (field) => (statusAfter[field] ?? 0) - (statusBefore[field] ?? 0);
+
   console.log();
   console.log(`  in-app notification created : ${inAppHit ? 'YES' : 'NO'}`);
   console.log(`  push arrived on the device  : ${after > before ? `YES after ${Math.round(waited / 1000)}s` : `NO (waited ${Math.round(waited / 1000)}s)`}`);
   if (after > before) {
     for (const title of postedTitles()) console.log(`     ${title}`);
+  }
+  console.log(
+    `  server-side this run        : attempted ${delta('attempted')}, succeeded ${delta('succeeded')}, ` +
+      `failed ${delta('failed')}, retired ${delta('retired')}, skipped ${delta('skippedDisabled')}`,
+  );
+  if (statusAfter.lastError && statusAfter.lastError !== statusBefore.lastError) {
+    console.log(`  last error                  : ${statusAfter.lastError}`);
+  }
+  if (delta('retired') > 0) {
+    console.log(`  (${delta('retired')} unreachable token(s) were retired — uninstalled apps or rotated`);
+    console.log('   registrations. Expected on a first real send; not a failure.)');
   }
 
   console.log();
@@ -193,11 +225,28 @@ async function main() {
   console.log('  FAIL — the event fired and the in-app notification was created, but no');
   console.log('  push reached the handset.');
   console.log();
-  console.log('  Check first: FcmService returns undefined and logs "Firebase Admin');
-  console.log('  credentials not configured; FCM disabled." when FIREBASE_PRIVATE_KEY is');
-  console.log('  absent or still contains "...". Every send is then a silent no-op and');
-  console.log('  the API still answers 2xx. Verify the deployed environment has a real');
-  console.log('  service-account key.\n');
+  if (statusAfter.configured === false) {
+    console.log(`  Cause: the server reports configured:false (${statusAfter.disabledReason}).`);
+    console.log('  Every send is a no-op and the API still answers 2xx. Set the three');
+    console.log('  FIREBASE_* variables on Railway — docs/workflow/PUSH-NOTIFICATIONS.md.');
+  } else if (delta('skippedDisabled') > 0) {
+    console.log('  Cause: the send was skipped because the client is disabled.');
+  } else if (delta('attempted') === 0) {
+    console.log('  Cause: no push was attempted at all. Either this member has no device');
+    console.log('  token on file (this handset may not be logged in as QA_MEMBER_EMAIL),');
+    console.log('  or their delivery.push preference is off.');
+  } else if (delta('retired') > 0 && delta('succeeded') === 0) {
+    console.log("  Cause: FCM rejected this device's token as unreachable and it has been");
+    console.log('  retired. Reopen the app to register a fresh token, then run again.');
+  } else if (delta('failed') > 0) {
+    console.log(`  Cause: FCM refused the send — ${statusAfter.lastError}`);
+  } else {
+    console.log('  The server believes it delivered: attempted', delta('attempted'), 'succeeded',
+      delta('succeeded'), '— so the message left the backend and did not surface.');
+    console.log('  Check POST_NOTIFICATIONS permission, battery optimisation for the app,');
+    console.log('  and whether the app is registered to the same Firebase project.');
+  }
+  console.log();
   process.exit(1);
 }
 

@@ -16,6 +16,11 @@ SM-A515F, Android 13, app v1.0.6, `POST_NOTIFICATIONS` granted):
 - `delivery.push` is `true` in the member's notification preferences
 - zero notifications reach the device shade
 
+Re-checked on 2026-09-13 against the same staging deployment: still
+`configured: false`, now `missing_credentials` (the `FIREBASE_*` variables are
+not set on Railway at all), with 38 device tokens on file and `attempted: 0`.
+No push has ever been attempted from that process.
+
 The cause is environment, not code. `FIREBASE_PRIVATE_KEY` on Railway is the
 literal placeholder from `backend/.env.example` — 61 characters, where a real
 service-account key is around 1700. Everything downstream behaves exactly as
@@ -53,7 +58,7 @@ From the downloaded JSON, on the backend service (**Variables**):
 **The `\n` escaping matters.** The JSON field contains real newlines; a Railway
 variable is a single line. Paste the value with its newlines written as the two
 characters `\` and `n`, exactly as they appear inside the JSON file, and wrap
-it in double quotes. `FcmService.createMessagingClient()` restores them:
+it in double quotes. `FcmPushTransport.createMessagingClient()` restores them:
 
 ```ts
 .replace(/\\n/g, '\n')   // \n escapes back to real newlines
@@ -71,7 +76,7 @@ It must keep its placeholder:
 FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 ```
 
-That placeholder is load-bearing. `createMessagingClient()` rejects any key
+That placeholder is load-bearing. `FcmPushTransport` rejects any key
 containing `...`:
 
 ```ts
@@ -80,6 +85,9 @@ if (!projectId || !clientEmail || !privateKey || privateKey.includes('...')) {
 
 Without that check, a developer who copies `.env.example` to `.env` hands
 firebase-admin a key it can only reject later, at send time, once per token.
+(A copy of `.env.example` now also sets `PUSH_TRANSPORT=log`, below, so the
+question does not arise locally — but the guard has to keep working for anyone
+whose `.env` predates that line.)
 The `...` elision is the signal that the file is a template — so if the
 placeholder is ever rewritten without it, this guard stops working and the
 `placeholder_private_key` reason below becomes unreachable.
@@ -94,12 +102,14 @@ this instance:
 
 ```json
 {
+  "transport": "fcm",
   "configured": false,
   "disabledReason": "placeholder_private_key",
   "activeDeviceTokens": 37,
   "attempted": 12,
   "succeeded": 0,
   "failed": 0,
+  "retired": 0,
   "skippedDisabled": 12,
   "lastAttemptAt": "2026-09-11T12:03:41.220Z",
   "lastSuccessAt": null,
@@ -107,8 +117,12 @@ this instance:
 }
 ```
 
-`configured: true` with a non-null `lastSuccessAt` is the only combination that
-means push is actually being delivered. `disabledReason` is one of:
+`attempted` always equals `succeeded + failed + retired + skippedDisabled`.
+
+`transport: "fcm"` and `configured: true` with a non-null `lastSuccessAt` is the
+only combination that means push is actually being delivered to real phones —
+`transport: "log"` is configured and succeeding too, and sends nothing.
+`disabledReason` is one of:
 
 | Reason | Fix |
 | --- | --- |
@@ -119,6 +133,103 @@ means push is actually being delivered. `disabledReason` is one of:
 The counters are in memory and reset on restart. That is deliberate: the
 question they answer is "has a push left *this* process", and a figure that
 survived a redeploy would answer a different, less useful one.
+
+### Dead tokens, and what the first real send does
+
+`device_tokens` has been accumulating for months against a channel that has
+never sent anything, so a meaningful share of the rows are uninstalled apps and
+rotated registrations. FCM only tells you which ones by refusing them, so the
+first real send is also the first time that cleanup runs.
+
+`FcmService.isDeadTokenError` decides. It retires a token on:
+
+| Code | Means |
+| --- | --- |
+| `messaging/registration-token-not-registered` | app uninstalled, or the token was revoked (`UNREGISTERED` / `NOT_FOUND` from the v1 API) |
+| `messaging/invalid-registration-token` | the legacy code for a malformed token |
+| `messaging/invalid-argument` **whose message names the registration token** | what the HTTP v1 API — the one firebase-admin v13 speaks — actually returns for a malformed token |
+
+The qualifier on the last row is the point of it: `INVALID_ARGUMENT` is also
+what an unusable message payload returns, so retiring on the bare code would
+empty the whole table the first time a caller sent a bad `data` key. Only the
+server's own message separates the two.
+
+`messaging/mismatched-credential` is deliberately **not** retired. It means the
+server is holding the wrong project's credentials — one mistyped Railway
+variable — and every token would fail it. Retiring on that would cost all 38
+rows over a misconfiguration, and each of those users would have to reopen the
+app to register again.
+
+Retirement is counted as `retired`, not `failed`, and does not touch
+`lastError`. So a healthy first send against a stale table reads:
+
+```json
+{ "attempted": 38, "succeeded": 21, "retired": 17, "failed": 0, "lastError": null }
+```
+
+That is cleanup, not breakage. `failed` and `lastError` are reserved for
+something an admin needs to act on.
+
+## Local development: `PUSH_TRANSPORT`
+
+Push has no local equivalent of a Firebase project, so a developer running the
+backend with no credentials used to get silent no-ops — the same invisibility
+this document exists to fix, just on a smaller stage. `PUSH_TRANSPORT` is the
+same lever as `MAIL_TRANSPORT`:
+
+| Value | Behaviour |
+| --- | --- |
+| `fcm` | Firebase Cloud Messaging, using the three `FIREBASE_*` variables. **The default when unset**, so Railway keeps really sending. |
+| `log` | Writes the push to the Nest logger and keeps it in an in-memory outbox. Sends nothing, needs nothing. |
+
+Mail defaults to `log` and push defaults to `fcm`, which is the one difference
+worth knowing. Mail defaults that way so an unconfigured deployment fails
+visibly; push already has `GET /admin/notifications/status` reporting exactly
+that, and if `log` were the default then the day a real service-account key
+reached Railway, an environment variable nobody set would still be swallowing
+every send. `backend/.env.example` carries `PUSH_TRANSPORT=log`, so a fresh
+local checkout gets the offline transport without anyone choosing it. A `.env`
+that predates that line keeps the `fcm` default and, with the placeholder key,
+keeps no-opping — add the line to pick up the outbox.
+
+An unknown value is a boot failure rather than a silent fallback, the same as
+`MAIL_TRANSPORT`.
+
+The outbox is what lets a suite assert on a push without a handset —
+`test/app.e2e-spec.ts` registers a device token, books an order, and checks
+that a push was addressed to that token carrying the new order's `orderId`:
+
+```ts
+push = moduleFixture.get(FcmService).transport as LogPushTransport;
+```
+
+What it cannot tell you is whether a phone would have shown it. Only
+`qa/device/push-check.mjs` answers that, and it refuses to run against a server
+on the `log` transport.
+
+## The three app states
+
+Android treats them as three different code paths, and only one of them works
+without the app doing something:
+
+| State | What handles it |
+| --- | --- |
+| background | The FCM SDK posts the `notification` payload to the tray itself. |
+| killed | Same — the system posts it and launches the app on tap, which reads it back through `FirebaseMessaging.instance.getInitialMessage()`. |
+| foreground | **Nothing, by default.** Android suppresses the tray entry and the message arrives on `FirebaseMessaging.onMessage` instead. |
+
+The foreground case is handled in `mobile/lib/services/push_notifications.dart`
+(`PushNotifications.showForeground`), which mirrors the message into the shade
+as a local notification on the `renier_express_alerts` channel, and shows a
+snackbar with an **Open** action. It matters more here than it sounds: an admin
+watching the app is exactly the person who would otherwise conclude that
+nothing arrived.
+
+Tapping any of the three resolves through one function,
+`resolveNotificationRoute` in `mobile/lib/services/notification_routes.dart`,
+which reads `orderId` / `batchId` / `profileId` out of the FCM `data` map and
+returns a per-role route. `mobile/test/notification_routing_test.dart` covers
+what it returns; a handset is what confirms the tap gets there at all.
 
 ### The startup log
 
