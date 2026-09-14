@@ -145,6 +145,15 @@ arrived". `--state killed` and `--state fore` cover the other app states.
 ## Scope
 
 Research objective 5 claims three notification channels: in-app, push and SMS.
-As of 2026-09-11 only in-app works. Push is implemented but has never been
-delivered (this document). **SMS has no implementation at all** — no provider,
-no service, no call sites.
+As of 2026-09-14 in-app works and SMS is in the app. Push is implemented but has
+never been delivered (this document).
+
+**SMS is a deep link, not a server-side send.** The rider taps Message on a stop
+and the handset's own messaging app opens on a prefilled body addressed to the
+contact; a person presses send. There is no provider, no gateway and no
+server-side send path, and none is claimed — so SMS is a channel the product
+offers rather than one the system dispatches. It is covered by
+`mobile/test/sms_deep_link_test.dart` and `RX-O5-TC-09`; see
+[objective-05-notifications.md](../../qa/objectives/objective-05-notifications.md).
+Push is the one channel of the three that is meant to be dispatched by the
+system and does not yet arrive.

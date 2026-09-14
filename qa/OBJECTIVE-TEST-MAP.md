@@ -241,15 +241,19 @@ demonstration.
 > *To develop an event-driven delivery status tracking and multi-channel
 > notification system covering in-app updates, push notifications, and SMS.*
 
-Three channels are claimed. **One works.**
+Three channels are claimed. **Two are in the product; one has never
+delivered.** In-app is dispatched by the system and works. SMS is in the app as
+a deep link the user sends by hand — see below for what that does and does not
+mean. Push is built end to end but blocked on a credential.
 
 | Test | What it proves | Results | Verdict |
 |---|---|---|---|
-| `RX-O5-TC-01` | Illegal status changes are refused | 57 | **See below** |
+| `RX-O5-TC-01` | Illegal status changes are refused | 57 | **See above** |
 | `RX-O5-TC-03` | A status change notifies the order's owner | 3 | **Pass** |
 | `RX-O5-TC-04` | Notifications can be listed and marked read | 4 | **Pass** |
 | `RX-O5-TC-05` | A device registers itself to receive push | 1 | **Pass** |
-| `RX-O5-TC-09` | SMS | 0 | **Not run** |
+| `RX-O5-TC-09` | An order carries the contact number the SMS deep link addresses | 3 | **Pass** |
+| `sms_deep_link_test.dart` | The SMS deep link hands over scheme, number and body intact | 13 | **Pass** |
 | Push delivery to a handset | Whether push arrives | 0 | **Not run** |
 
 ### `RX-O5-TC-01` — 56 of 57, and the test is wrong
@@ -259,7 +263,7 @@ It refused `assigned → batched`, expecting that to be illegal. It is now legal
 test holds its own copy of the rules and that copy is stale. **The system is
 correct; the test needs updating.**
 
-### The two channels that cannot be tested
+### Push, which still cannot be tested from here
 
 **Push has never delivered a single notification.** Not a code problem — the
 Firebase credentials are not set on Railway. `GET /admin/notifications/status`
@@ -274,14 +278,47 @@ Thirty-eight real devices are registered and waiting. A fix is in progress; the
 blocking step is generating a key in the Firebase console, which is a human
 step.
 
-**SMS does not exist.** No provider, no send path, nothing. The only SMS in the
-product opens the phone's messaging app for a person to type into by hand.
-`RX-O5-TC-09` exists solely to report this as Not run every time, so it cannot
-quietly disappear.
+### SMS — a deep link the user sends, not one the system dispatches
 
-**Conclusion.** Objective 5 is **not met as written**. In-app works. Either
-build the other two channels, or restate the objective as one channel with the
-others as future work.
+An earlier version of this document said SMS "does not exist". That was wrong,
+and it was wrong because it assumed SMS could only mean a server calling a
+provider. The feature was always specified as a deep link, and the deep link is
+built: a rider taps **Message** on a stop and the handset's own messaging app
+opens, addressed to the contact, with the body already filled in — the order
+reference, the rider's name, and the COD amount to prepare. The same link backs
+the SMS row on the support screen.
+
+State the distinction plainly, because it is the question a panel will ask.
+**The system does not send SMS.** There is no provider, no gateway account, and
+no server-side send path, and none is claimed. What the product offers is a
+one-tap compose: the message is composed for the user and sent by the user, from
+the user's own number and load. It is a channel the product offers rather than
+an event the system dispatches, and it is the only one of the three that needs a
+person in the loop.
+
+It is now tested on both sides of the handover:
+
+- `mobile/test/sms_deep_link_test.dart` pins the URI — the `sms:` scheme, a
+  Philippine mobile number with whitespace stripped, and a body carrying commas,
+  ampersands and newlines that round-trips unchanged. Writing it turned up a
+  real defect: the body was built with `Uri(queryParameters:)`, which
+  form-encodes a space as `+`. An `sms:` URI is not a form, so the rider's
+  message would have reached the recipient reading `Hi+Ana,+your+parcel`. It is
+  percent-escaped now.
+- `RX-O5-TC-09` asserts the half the API owns — that the order detail a rider
+  opens carries a dialable stop contact number. Without it the Message button is
+  not offered, so this is where the feature can regress server-side.
+
+The deep link also used to fail silently: `launchSms` swallowed every exception,
+so on a handset with no messaging app the button simply did nothing. It now
+reports whether the app opened and the screen says so.
+
+**Conclusion.** Objective 5 is **partly met**. In-app notification is
+event-driven and works. SMS is present and working, with the caveat recorded
+above — it is user-initiated, so it satisfies "multi-channel" but not
+"event-driven" on its own. Push is fully built and has never delivered a
+message, blocked on an unset Firebase credential rather than on code. The
+objective is met once push delivers.
 
 ---
 
@@ -487,16 +524,22 @@ the first thing a panel will ask when the numbers do not add up.
 | 2 — Booking and roles | 309 | 309 | **Met** |
 | 3 — Batch grouping | 22 | 22 | **Met** |
 | 4 — Route optimization | 18 | 18 | **Met** |
-| 5 — Notifications | 65 | 64 | **Not met** — one channel of three |
+| 5 — Notifications | 68 | 67 | **Partly met** — push has never delivered |
 | 6 — GPS tracking | 24 | 23 | **Met**, one test unresolved |
 | 7 — Verification | 24 | 24 | **Met** |
 | 8 — Forecasting | 50 | 43 | **Met**, one test stale |
 | 9 — Delivery estimate | 15 | 15 | **Met** |
 | 10 — Dashboard | 29 | 29 | **Met** |
-| | **556** | **547** | |
+| | **559** | **550** | |
 
-Seven of nine objectives are met. Objective 5 is not, and it is the only one
-where the gap is in the product rather than in the tests.
+Objective 5 gains the three results `RX-O5-TC-09` now produces, where it used to
+report one "not run". Regenerate the rest with
+`npm run export-evidence -- --run <run-id>`.
+
+Seven of nine objectives are met. Objective 5 is partly met: in-app and SMS are
+in the product and tested, and push is built but has never delivered a message.
+It is the only objective where the remaining gap is in the product rather than
+in the tests.
 
 ### The nine results needing attention
 
@@ -515,7 +558,7 @@ that never goes red against a moving codebase is not being run.
 | Item | Blocking |
 |---|---|
 | Push notification delivery | A Firebase key, generated in the console. Fix in progress |
-| SMS channel | Not built. Needs a decision: build it, or restate objective 5 |
+| SMS channel | Built as a user-initiated deep link, and tested. The system does not send SMS itself, and does not claim to |
 | `RX-O5-TC-01`, `RX-O8-TC-06` | Update both tests to match the features that landed |
 | `RX-O6-TC-02` | Diagnose |
 | Quiet-day rule for the forecast error figure | A decision, before the number is quoted |

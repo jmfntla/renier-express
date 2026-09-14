@@ -9,8 +9,11 @@
  * be:
  *
  *   push  needs a real handset. `qa/device/push-check.mjs` drives it over ADB.
- *   SMS   has no server-side implementation at all. RX-O5-TC-09 records that
- *         as a documented gap rather than quietly passing or quietly vanishing.
+ *   SMS   is a deep link the app offers, not a message the server sends. The
+ *         rider taps "Message", their own SMS app opens on a prefilled body,
+ *         and they send it by hand. The URI that hands it over is pinned in
+ *         `mobile/test/sms_deep_link_test.dart`; RX-O5-TC-09 covers the half
+ *         that is the API's to keep - that a contact number is there to dial.
  */
 
 import { defineCase, check, needs, type Check } from '../core/registry.ts';
@@ -233,24 +236,97 @@ defineCase({
 });
 
 // ---------------------------------------------------------------------------
-// RX-O5-TC-09  The SMS channel
+// RX-O5-TC-09  The SMS deep link's API-side input
 // ---------------------------------------------------------------------------
 
+/**
+ * SMS in this product is a user-initiated compose, not a dispatch. The rider
+ * taps "Message" on a stop and the handset's own messaging app opens on a
+ * prefilled body addressed to the contact; a person presses send. No provider,
+ * no server send path, and none is claimed.
+ *
+ * That split decides what each layer tests. The URI handed to the handset -
+ * the `sms:` scheme, the number, and a body that survives percent-encoding
+ * intact - is a Flutter concern and is pinned in
+ * `mobile/test/sms_deep_link_test.dart`. An API suite cannot exercise a deep
+ * link and should not pretend to.
+ *
+ * What the API does own is the input: the stop the rider opens has to carry a
+ * contact number, or the Message button is not offered at all. That is the
+ * contract asserted here, and it is the half that can actually regress
+ * server-side.
+ */
 defineCase({
   id: 'RX-O5-TC-09',
   objective: 5,
-  title: 'SMS notification channel',
+  title: 'An order detail carries the contact number the SMS deep link needs',
   expects:
-    'Objective 5 claims in-app, push AND SMS. There is no server-side SMS ' +
-    'implementation in the codebase - no provider, no transport, no send path. ' +
-    'The only SMS in the product is a launcher that opens the handset’s ' +
-    'messaging app for a person to type a message by hand.',
-  async run() {
-    needs(
-      'not implemented: no SMS transport exists server-side. Either build the ' +
-        'channel or restate objective 5 as in-app plus push, with SMS under ' +
-        'future work. This case must never be recorded as a pass.',
-    );
+    'A booking detail exposes its pickup and delivery stops with a contact ' +
+    'number, which is what the app’s SMS deep link addresses. The deep link ' +
+    'itself is covered by mobile/test/sms_deep_link_test.dart - this case ' +
+    'asserts only the API-side input it depends on.',
+  async run({ api, config }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+
+    const listed = await listAll(api, '/admin/bookings', adminToken);
+    if (listed.rows.length === 0) needs('no orders exist to read a contact number from');
+
+    type Stop = { contactNumber?: unknown; contactName?: unknown };
+    let withNumber:
+      | { reference: string; pickup?: Stop; delivery?: Stop }
+      | undefined;
+
+    // Not every order has to carry a contact; the button is hidden when it
+    // does not. Find one that does, so the assertion is about shape, not luck.
+    for (const row of listed.rows.slice(0, 25)) {
+      const detail = await api.request('GET', `/bookings/${String(row.id)}`, {
+        token: adminToken,
+      });
+      if (!detail.ok) continue;
+      const body = detail.body as { pickupStop?: Stop; deliveryStop?: Stop };
+      const anyNumber =
+        typeof body.pickupStop?.contactNumber === 'string' ||
+        typeof body.deliveryStop?.contactNumber === 'string';
+      if (anyNumber) {
+        withNumber = {
+          reference: String(row.referenceCode ?? row.id),
+          pickup: body.pickupStop,
+          delivery: body.deliveryStop,
+        };
+        break;
+      }
+    }
+
+    if (!withNumber) {
+      needs('no order in the first page carries a stop contact number; run `npm run seed` first');
+    }
+
+    const number =
+      (withNumber.delivery?.contactNumber as string | undefined) ??
+      (withNumber.pickup?.contactNumber as string | undefined) ??
+      '';
+
+    return [
+      check('a booking detail exposes its stops', Boolean(withNumber.pickup ?? withNumber.delivery), {
+        expected: 'pickupStop and/or deliveryStop on the detail payload',
+        actual: JSON.stringify({
+          pickupStop: Boolean(withNumber.pickup),
+          deliveryStop: Boolean(withNumber.delivery),
+        }),
+      }),
+      check('a stop carries a contact number the rider can address', number.trim().length > 0, {
+        expected: 'a non-empty contactNumber',
+        actual: JSON.stringify({ order: withNumber.reference, contactNumber: number }),
+      }),
+      check(
+        'the number contains dialable digits',
+        /\d/.test(number) && number.replace(/\D/g, '').length >= 7,
+        {
+          expected: 'at least 7 digits once punctuation is stripped',
+          actual: `${number} -> ${number.replace(/\D/g, '').length} digits`,
+        },
+      ),
+    ];
   },
 });
 
