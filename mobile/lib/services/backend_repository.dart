@@ -1378,7 +1378,11 @@ class BackendRepository {
     final data = <String, dynamic>{
       'lat': latitude,
       'lng': longitude,
-      'recordedAt': (recordedAt ?? DateTime.now()).toIso8601String(),
+      // .toUtc() before serialising: toIso8601String() on a local DateTime
+      // emits no zone designator, and the server reads a naive string in its
+      // own zone - which stamped every fix from a UTC+8 phone eight hours in
+      // the future and made stale positions outrank live ones.
+      'recordedAt': (recordedAt ?? DateTime.now()).toUtc().toIso8601String(),
     };
     if (accuracy != null) {
       data['accuracy'] = accuracy;

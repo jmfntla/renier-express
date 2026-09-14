@@ -23,6 +23,7 @@ import json
 import random
 import statistics
 import subprocess
+import sys
 
 import pytest
 
@@ -294,17 +295,46 @@ def test_solve_time_tracks_instance_size_and_exits_before_the_clock():
         solve_vrp({"hub": HUB_BULACAN, "stops": stops})
         measured[n] = time.perf_counter() - started
 
+    # Hand the same instance far more clock than it can want. The search stops
+    # on `solution_limit`, a count of solutions, so a bigger budget should buy
+    # essentially nothing; if the clock were still what ended the search, this
+    # run would stretch toward its new ceiling instead.
+    generous_ceiling = ceilings[25] * 4
+    started = time.perf_counter()
+    solve_vrp(
+        {
+            "hub": HUB_BULACAN,
+            "stops": scenario(25, seed=525),
+            "time_limit_seconds": generous_ceiling,
+        }
+    )
+    generous = time.perf_counter() - started
+
     print(
         f"\nSOLVE TIME at production defaults:  "
         f"2 stops {measured[2]:.3f}s (ceiling {ceilings[2]}s)   "
         f"25 stops {measured[25]:.3f}s (ceiling {ceilings[25]}s)   "
-        f"(was a flat 15s per batch, whatever the size)"
+        f"(was a flat 15s per batch, whatever the size)\n"
+        f"  same 25 stops given a {generous_ceiling}s ceiling: {generous:.3f}s "
+        f"({generous / max(measured[25], 1e-9):.2f}x the default run)"
     )
 
+    # Asserted as a ratio between two runs on the SAME machine, not as a
+    # fraction of the ceiling. The work is fixed by solution_limit while the
+    # wall clock is not: this test used to require `measured < ceiling / 2` and
+    # failed on a CI runner at 6.77s of a 13s ceiling that finishes in 1.4s on
+    # a developer laptop. That threshold measured the hardware. This ratio
+    # cancels it - quadrupling the budget changing nothing is precisely the
+    # claim that the clock is no longer the limit.
+    assert generous < measured[25] * 2 + 1, (
+        f"quadrupling the ceiling to {generous_ceiling}s changed the solve from "
+        f"{measured[25]:.2f}s to {generous:.2f}s; the clock is still what ends "
+        "the search, so the early exit is not firing"
+    )
     for n in (2, 25):
-        assert measured[n] < ceilings[n] / 2, (
-            f"{n} stops took {measured[n]:.2f}s of a {ceilings[n]}s ceiling; "
-            "the early exit is not firing"
+        assert measured[n] < ceilings[n], (
+            f"{n} stops took {measured[n]:.2f}s and its ceiling is "
+            f"{ceilings[n]}s; the solve ran to the clock"
         )
     assert measured[25] > measured[2], (
         f"solve time still does not track instance size: 2 stops "
@@ -352,7 +382,10 @@ def test_cli_contract_matches_what_the_backend_calls(tmp_path, python_root):
     )
 
     completed = subprocess.run(
-        [str(python_root / ".venv" / "bin" / "python"), "optimize.py", "--input", str(payload)],
+        # sys.executable, not the local venv: CI installs into the system
+        # interpreter and has no .venv, and the contract under test is "the
+        # script runs under whatever Python is driving it" either way.
+        [sys.executable, "optimize.py", "--input", str(payload)],
         cwd=python_root,
         capture_output=True,
         text=True,

@@ -18,6 +18,10 @@ import { Profile, RiderLocation } from '../../store/types';
 import { RecordLocationDto } from './dto/record-location.dto';
 
 const ACTIVE_CHECK_TTL_MS = 30_000;
+/** How far ahead of our own clock a phone's stamp may sit and still be trusted. */
+const CLOCK_SKEW_TOLERANCE_MS = 2 * 60 * 1000;
+/** An ISO-8601 string is only unambiguous with a zone designator: Z, +HH:MM, -HHMM. */
+const HAS_ZONE_DESIGNATOR = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 const RETENTION_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 @Injectable()
@@ -131,8 +135,56 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
       accuracy: dto.accuracy,
       heading: dto.heading,
       speed: dto.speed,
-      recordedAt: dto.recordedAt ?? this.clock.now().toISOString(),
+      recordedAt: this.resolveRecordedAt(dto.recordedAt),
     });
+  }
+
+  /**
+   * Decides which timestamp a fix is stored under.
+   *
+   * A client-supplied `recordedAt` is only worth honouring when it is
+   * unambiguous, and for a long while it was not. Dart's
+   * `DateTime.now().toIso8601String()` returns naive local wall-clock time
+   * with no zone designator - "2026-09-13T21:55:10.000" - and Postgres reads
+   * a naive string in the server's own zone. A phone in UTC+8 therefore
+   * stamped every fix eight hours into the future, and those fixes won every
+   * `ORDER BY recorded_at DESC` until the clock caught up: the recipient's
+   * tracking view and the admin fleet view both showed a stale position as
+   * the live one, silently and with no error anywhere.
+   *
+   * So anything ambiguous, unparseable, or implausibly far ahead falls back
+   * to server time. Falling back rather than refusing is deliberate - a rider
+   * running an older build should keep reporting a position, stamped by the
+   * clock we trust, instead of going dark mid-delivery.
+   */
+  private resolveRecordedAt(raw: string | undefined): string {
+    const now = this.clock.now();
+    if (raw === undefined) {
+      return now.toISOString();
+    }
+
+    const candidate = raw.trim();
+    if (!HAS_ZONE_DESIGNATOR.test(candidate)) {
+      this.logger.warn(
+        `Ignoring recordedAt "${candidate}": no timezone designator, so the instant it names is ambiguous`,
+      );
+      return now.toISOString();
+    }
+
+    const parsed = new Date(candidate);
+    if (Number.isNaN(parsed.getTime())) {
+      this.logger.warn(`Ignoring recordedAt "${candidate}": not a valid date`);
+      return now.toISOString();
+    }
+
+    if (parsed.getTime() > now.getTime() + CLOCK_SKEW_TOLERANCE_MS) {
+      this.logger.warn(
+        `Ignoring recordedAt "${candidate}": ahead of server time, which would outrank every real fix until the clock catches up`,
+      );
+      return now.toISOString();
+    }
+
+    return parsed.toISOString();
   }
 
   async getLatest(riderId: string): Promise<RiderLocation | undefined> {

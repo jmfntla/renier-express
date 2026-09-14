@@ -508,15 +508,36 @@ Independent of everything above.
 
 ## `mobile/android/app/src/main/AndroidManifest.xml` + `mobile/.env`
 
-- **F25 [MED] — Deep links do not work.** `.env` sets `APP_SCHEME=renierexpress` and `app.dart`'s
-  `/register` route reads `?code=` / `?token=`, but the manifest declares only `MAIN`/`LAUNCHER`:
+- **F25 [RESOLVED 2026-09-14] — Deep links are not supported; the dead config is gone.**
+  The original finding stands as reported: the manifest declared only `MAIN`/`LAUNCHER`, so
+  the verification command in the first draft of this plan could never succeed —
   ```
   adb shell am start -a android.intent.action.VIEW -d "renierexpress://register?code=..."
   -> Error: Activity not started, unable to resolve Intent
   ```
-  `APP_SCHEME` is referenced **nowhere** in `lib/` or `android/` — dead config. Add a
-  `VIEW`/`BROWSABLE` intent filter, or delete the setting and the query-param handling. Until
-  then an invite code can only be retyped by hand (see F20).
+  (reconfirmed on a connected SM-A515F). **Do not use that command as a check** — there is no
+  `renierexpress://` handler and none is planned.
+
+  Resolved by deleting the config rather than building the feature. `APP_SCHEME` is gone from
+  `mobile/.env.example` and `MOBILE_APP_SCHEME` from `backend/.env.example` and both context
+  docs' variable lists. Neither was read anywhere: no `lib/`, `android/`, or `backend/src`
+  reference existed, there is no `uni_links`/`app_links` dependency, and no
+  `CFBundleURLTypes` on iOS. Nothing regressed because nothing consumed them.
+
+  The rationale is that no flow emits a link to open. All three account mails
+  (`backend/src/modules/mail/mail.service.ts`) deliver a **6-digit code typed into the app** —
+  password reset, email verification, and email change — which is the settled design, not a
+  stopgap. A custom scheme only pays off once something mails a URL.
+
+  `app.dart:167` still reads `?code=` / `?token=` into `RegisterScreen.initialInviteCode`.
+  That is left in deliberately: it is inert (the only caller is a bare `context.go('/register')`),
+  it costs nothing, and it is the half that would be needed first if invite links are ever built.
+
+  **F20 is unchanged by this** — an invite code is still retyped by hand. If that becomes worth
+  fixing, the cheaper route is an `https://` App Link on a domain already owned, not a custom
+  scheme: it survives being pasted into clients that only linkify `http(s)`, and degrades to a
+  web page instead of a dead tap when the app is not installed. That is a product decision,
+  scoped separately from this config cleanup.
 - **F50 [INFO] — Already fixed in tree, not in the shipped APK.** The manifest sets
   `android:label="Renier Express"` as of `e8c975c`, but the installed 1.0.2 (vc3) predates it and
   the Android permission prompt reads "Allow **renier_express** to access…". Release-gating, not
@@ -547,8 +568,10 @@ Independent of everything above.
 
 - **F20 [MED]** — Codes are **case-sensitive, mixed-case, single-use and expire in 20 minutes**
   (`9369kuwCYF`, generated 08:01, expired 08:21). Someone has to relay that string and have it
-  typed correctly, first time, inside 20 minutes — with F25 ruling out a tappable link. Consider
-  a longer TTL, a case-insensitive unambiguous alphabet, or shipping the deep link.
+  typed correctly, first time, inside 20 minutes — and F25 is now resolved as *no tappable link*,
+  so hand-relaying the code is the only path. Consider a longer TTL or a case-insensitive
+  unambiguous alphabet first; a link would mean building `https://` App Links (see F25), which is
+  a larger piece of work than either.
 
 ## Permissions
 

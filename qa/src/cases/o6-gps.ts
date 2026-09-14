@@ -254,8 +254,9 @@ defineCase({
   title: 'A position recorded by the rider appears on the recipient’s tracking view',
   expects:
     'With an order out for delivery, a fix posted by the assigned rider is ' +
-    'visible to the order’s owner within seconds, at the coordinates sent. This ' +
-    'is the objective’s core claim, end to end.',
+    'visible to the order’s owner within seconds, carrying that rider’s ' +
+    'identity and a fresh position. This is the objective’s core claim, end to ' +
+    'end.',
   mutates: true,
   async run({ api, config, log }) {
     const adminToken = await api.tokenFor('admin', config.accounts.admin);
@@ -264,6 +265,9 @@ defineCase({
 
     const me = await api.request('GET', '/me', { token: memberToken });
     const myId = (me.body as { id?: string } | null)?.id;
+
+    const riderMe = await api.request('GET', '/me', { token: riderToken });
+    const riderName = (riderMe.body as { fullName?: string } | null)?.fullName;
 
     const listed = await listAll(api, '/admin/bookings', adminToken);
     const live = listed.rows.find(
@@ -276,7 +280,7 @@ defineCase({
       );
     }
 
-    // A distinctive fix, so the value read back cannot be a coincidence.
+    // A distinctive fix, so a value read back that matches cannot be a coincidence.
     const lat = 14.7946 + Math.random() * 0.01;
     const lng = 120.8799 + Math.random() * 0.01;
 
@@ -284,19 +288,58 @@ defineCase({
       token: riderToken,
       body: { lat, lng, accuracy: 5, heading: 90, speed: 8 },
     });
-
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    const tracking = await api.request('GET', `/bookings/${live.id}/tracking`, {
-      token: memberToken,
-    });
-    const body = (tracking.body ?? {}) as Tracking;
-    const position = body.location;
-
-    log(`posted ${lat.toFixed(6)}, ${lng.toFixed(6)}; read back ${JSON.stringify(position)}`);
+    // The server decides the timestamp a fix is filed under, so take it from
+    // the response rather than assuming it is the moment we sent the request.
+    const postedAt = Date.parse(
+      (recorded.body as { recordedAt?: string } | null)?.recordedAt ?? '',
+    );
 
     const near = (a: number | undefined, b: number) =>
       typeof a === 'number' && Math.abs(a - b) < 0.0001;
+
+    /**
+     * This account is shared, and a real handset signed in as the same rider
+     * may be posting genuine fixes every few seconds. So "the last fix stored
+     * is mine" is not a property the system owes anyone, and asserting it made
+     * this case fail whenever someone had a phone in their hand.
+     *
+     * What the objective actually claims is that a fix the rider records
+     * reaches the recipient promptly. That is satisfied by reading back either
+     * the exact position posted, or a position filed no earlier than it - a
+     * newer fix from the real device is the same pipeline working, observed
+     * one tick later.
+     */
+    let body = {} as Tracking;
+    let settled = false;
+    for (let attempt = 0; attempt < 6 && !settled; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 1500 : 1000));
+
+      const tracking = await api.request('GET', `/bookings/${live.id}/tracking`, {
+        token: memberToken,
+      });
+      body = (tracking.body ?? {}) as Tracking;
+      const seen = body.location;
+      const seenAt = Date.parse(seen?.recordedAt ?? '');
+
+      settled =
+        (near(seen?.latitude, lat) && near(seen?.longitude, lng)) ||
+        (Number.isFinite(seenAt) && Number.isFinite(postedAt) && seenAt >= postedAt);
+    }
+
+    const position = body.location;
+    const positionAt = Date.parse(position?.recordedAt ?? '');
+    const isMine = near(position?.latitude, lat) && near(position?.longitude, lng);
+
+    log(
+      `posted ${lat.toFixed(6)}, ${lng.toFixed(6)} at ${new Date(postedAt).toISOString()}; ` +
+        `read back ${JSON.stringify(position)}` +
+        (isMine ? '' : ' (a newer fix from another client superseded it)'),
+    );
+
+    // Generous, because it covers the poll above and a rider app posting on its
+    // own cadence - but far tighter than the eight-hour skew that used to let a
+    // stale fix pass as the live one.
+    const FRESH_MS = 5 * 60 * 1000;
 
     return [
       check('the rider can record a fix during the delivery leg', recorded.ok, {
@@ -311,10 +354,31 @@ defineCase({
         expected: 'a rider object',
         actual: JSON.stringify(body.rider)?.slice(0, 80) ?? 'null',
       }),
-      check('the position read back is the one posted', near(position?.latitude, lat) && near(position?.longitude, lng), {
-        expected: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
-        actual: `${position?.latitude}, ${position?.longitude}`,
-      }),
+      check(
+        'the position served belongs to the rider assigned to this order',
+        typeof riderName === 'string' &&
+          (body.rider as { fullName?: string } | null)?.fullName === riderName,
+        {
+          expected: `the assigned rider, ${String(riderName)}`,
+          actual: String((body.rider as { fullName?: string } | null)?.fullName),
+        },
+      ),
+      check(
+        'the fix the rider posted reaches the recipient',
+        settled,
+        {
+          expected: `${lat.toFixed(6)}, ${lng.toFixed(6)} or a fix filed no earlier`,
+          actual: `${position?.latitude}, ${position?.longitude} at ${String(position?.recordedAt)}`,
+        },
+      ),
+      check(
+        'the position served is a live one, not a stale fix',
+        Number.isFinite(positionAt) && Math.abs(Date.now() - positionAt) < FRESH_MS,
+        {
+          expected: `recorded within ${FRESH_MS / 60000} minutes of now`,
+          actual: String(position?.recordedAt),
+        },
+      ),
     ];
   },
 });

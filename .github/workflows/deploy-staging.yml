@@ -1,14 +1,30 @@
-name: Deploy staging
+name: Deploy staging (VPS - disabled)
 
-# Build the backend image on GitHub's runners (never on the RAM-limited VPS),
-# push it to GHCR, then tell Dokploy/Coolify to pull-and-redeploy via webhook.
+# DORMANT since 2026-09-13. Railway is the only staging deployment path;
+# deploy-staging-railway.yml owns it.
+#
+# Both workflows used to fire on the same trigger - push to main touching
+# backend/** - so every merge deployed twice: once here to GHCR + the VPS, and
+# once to Railway. The Railway workflow's own header warned about exactly this
+# ("Enable ONE of the two, not both"). Run #14 on commit e497f99 is the pair
+# running side by side, 6m28s here and 3m45s there, against one merge.
+#
+# Disabled by removing the push trigger rather than by deleting the file, so
+# the VPS path stays recoverable. Nothing else in the repo consumes the GHCR
+# image: the only references are deploy/vps/docker-compose.staging.yml and
+# deploy/vps/.env.staging.example, which are the revival instructions.
+#
+# To run it once by hand: Actions -> this workflow -> Run workflow.
+# To bring it back for good: restore the `push:` block below, and disable the
+# trigger in deploy-staging-railway.yml so the two do not double-deploy again.
+#
+# What it does when run: builds the backend image on GitHub's runners (never on
+# the RAM-limited VPS), pushes it to GHCR, then tells Dokploy/Coolify to
+# pull-and-redeploy via webhook.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - ".github/workflows/deploy-staging.yml"
+  # Manual only. Do not add a `push:` trigger without disabling the Railway
+  # workflow's, or merges deploy twice again.
   workflow_dispatch: {}
 
 concurrency:

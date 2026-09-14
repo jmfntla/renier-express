@@ -1,0 +1,23 @@
+objective,case_id,case_title,layer,trial,description,expected,actual,verdict
+3,RX-O3-TC-01,tight groups become separate clusters,python,1,test_tight_groups_become_separate_clusters,the assertions inside this test hold,,pass
+3,RX-O3-TC-01,every stop is assigned exactly once,python,2,test_every_stop_is_assigned_exactly_once,the assertions inside this test hold,,pass
+3,RX-O3-TC-02,distant outlier is absorbed into a cluster,python,1,test_distant_outlier_is_absorbed_into_a_cluster,the assertions inside this test hold,,pass
+3,RX-O3-TC-03,no cluster exceeds the configured cap[3],python,1,test_no_cluster_exceeds_the_configured_cap[3],the assertions inside this test hold,,pass
+3,RX-O3-TC-03,no cluster exceeds the configured cap[5],python,2,test_no_cluster_exceeds_the_configured_cap[5],the assertions inside this test hold,,pass
+3,RX-O3-TC-03,no cluster exceeds the configured cap[10],python,3,test_no_cluster_exceeds_the_configured_cap[10],the assertions inside this test hold,,pass
+3,RX-O3-TC-03,small input still produces a batch,python,4,test_small_input_still_produces_a_batch,the assertions inside this test hold,,pass
+3,RX-O3-TC-04,incompatible time windows do not share a cluster,python,1,test_incompatible_time_windows_do_not_share_a_cluster,the assertions inside this test hold,,pass
+3,RX-O3-TC-04,proximity still outranks the window,python,2,test_proximity_still_outranks_the_window,the assertions inside this test hold,,pass
+3,RX-O3-TC-04,a null window is compatible with anything,python,3,test_a_null_window_is_compatible_with_anything,the assertions inside this test hold,,pass
+3,RX-O3-TC-04,a window fragment below the minimum is not merged into another window,python,4,test_a_window_fragment_below_the_minimum_is_not_merged_into_another_window,the assertions inside this test hold,,pass
+3,RX-O3-TC-04,the cap is never breached to satisfy the minimum,python,5,test_the_cap_is_never_breached_to_satisfy_the_minimum,the assertions inside this test hold,,pass
+3,RX-O3-TC-04,target batches is not reached by mixing windows,python,6,test_target_batches_is_not_reached_by_mixing_windows,the assertions inside this test hold,,pass
+3,RX-O3-TC-06,same input produces the same batches,python,1,test_same_input_produces_the_same_batches,the assertions inside this test hold,,pass
+3,RX-O3-TC-07,no stops,python,1,test_no_stops,the assertions inside this test hold,,pass
+3,RX-O3-TC-07,single stop,python,2,test_single_stop,the assertions inside this test hold,,pass
+3,RX-O3-TC-07,identical coordinates,python,3,test_identical_coordinates,the assertions inside this test hold,,pass
+3,RX-O3-TC-07,missing coordinates are rejected,python,4,test_missing_coordinates_are_rejected,the assertions inside this test hold,,pass
+3,RX-O3-TC-08,cluster quality is reported,python,1,test_cluster_quality_is_reported,the assertions inside this test hold,,pass
+3,RX-O3-TC-08,adaptive epsilon is reported not assumed,python,2,test_adaptive_epsilon_is_reported_not_assumed,the assertions inside this test hold,,pass
+3,RX-O3-TC-09,a full day clusters quickly,python,1,test_a_full_day_clusters_quickly,the assertions inside this test hold,,pass
+3,RX-O3-TC-10,cli contract matches what the backend calls,python,1,test_cli_contract_matches_what_the_backend_calls,the assertions inside this test hold,,pass
