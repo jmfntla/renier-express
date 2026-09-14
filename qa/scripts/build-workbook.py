@@ -10,6 +10,13 @@ Structure mirrors the ISO 25010 evaluation workbook: a summary sheet that
 drills down, one sheet per objective ending in a totals row and an
 interpretation line, and the raw results behind everything.
 
+Recalculate after building, so the formulas carry cached values and anything
+reading the file without evaluating them still sees numbers:
+
+    PATH="/Applications/LibreOffice.app/Contents/MacOS:$PATH" \
+      python3 <xlsx-skill>/scripts/recalc.py \
+      qa/objectives/Renier-Express-Objective-Test-Results.xlsx 180
+
 Every count is a COUNTIFS against the Raw Results sheet rather than a number
 typed in, and every rate and total is a formula. Regenerate the CSVs after a
 new run, paste the rows into Raw Results, and the whole workbook follows. A
