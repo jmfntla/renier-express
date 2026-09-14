@@ -18,26 +18,7 @@
 
 import { defineCase, check, needs, type Check } from '../core/registry.ts';
 import { listAll } from '../core/paging.ts';
-
-/** The legal transition table, mirrored from common/constants/status-transitions.ts. */
-const TRANSITIONS: Record<string, string[]> = {
-  order_placed: ['confirmed', 'cancelled'],
-  confirmed: ['batched', 'cancelled'],
-  batched: ['assigned', 'cancelled'],
-  assigned: ['out_for_pickup', 'out_for_delivery', 'cancelled'],
-  out_for_pickup: ['picked_up', 'cancelled'],
-  picked_up: ['in_transit', 'arrived_at_hub'],
-  in_transit: ['arrived_at_hub', 'out_for_delivery', 'failed_attempt'],
-  arrived_at_hub: ['batched', 'out_for_delivery'],
-  out_for_delivery: ['delivered', 'failed_attempt', 'returned_to_sender'],
-  delivered: [],
-  failed_attempt: ['rescheduled', 'returned_to_sender'],
-  rescheduled: ['confirmed', 'batched'],
-  returned_to_sender: [],
-  cancelled: [],
-};
-
-const ALL_STATUSES = Object.keys(TRANSITIONS);
+import type { TransitionTable } from '../../scripts/extract-transitions.d.mts';
 
 function notifications(body: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(body)) return body as Array<Record<string, unknown>>;
@@ -51,15 +32,50 @@ function notifications(body: unknown): Array<Record<string, unknown>> {
 // RX-O5-TC-01  Illegal transitions are refused
 // ---------------------------------------------------------------------------
 
+/**
+ * The legal transition table, read out of the backend source at run time by
+ * `qa/scripts/extract-transitions.mjs` rather than copied into this file.
+ *
+ * A copy is what used to be here, and it went stale: `assigned -> batched` was
+ * added as the undo edge for unconfirming a batch, the copy did not follow, and
+ * RX-O5-TC-01 reported a defect against a system that was behaving correctly.
+ * RX-O2-TC-12 reads the access policy out of the controllers for the same
+ * reason.
+ *
+ * The case is not weakened by this. The table is a declaration; the case drives
+ * the running API and proves the two agree, so a backend that accepts an edge
+ * its own table forbids still fails. A table the suite cannot read is a failed
+ * case rather than a quieter one, and the case checks that what it read still
+ * forbids something before trusting it.
+ */
 defineCase({
   id: 'RX-O5-TC-01',
   objective: 5,
   title: 'Illegal status transitions are rejected for the order’s current status',
   expects:
-    'For an order at a known status, every transition the table does not permit ' +
-    'is refused. Read-only: a refused transition changes nothing, which is what ' +
-    'makes the whole illegal half of the matrix safe to run against live data.',
+    'For an order at a known status, every transition the backend’s own table ' +
+    'does not permit is refused. The table is re-read from source on each run, ' +
+    'so the case tracks the machine instead of a copy of it. Read-only: a ' +
+    'refused transition changes nothing, which is what makes the whole illegal ' +
+    'half of the matrix safe to run against live data.',
   async run({ api, config, log }) {
+    let transitions: TransitionTable;
+    try {
+      const { transitionsInSource } = await import('../../scripts/extract-transitions.mjs');
+      transitions = transitionsInSource();
+    } catch (error) {
+      return [
+        check('the transition table can be read from the backend source', false, {
+          expected: 'STATUS_TRANSITIONS, parsed from common/constants/status-transitions.ts',
+          actual: String(error).slice(0, 200),
+        }),
+      ];
+    }
+
+    const allStatuses = Object.keys(transitions);
+    const legalEdges = Object.values(transitions).reduce((sum, list) => sum + list.length, 0);
+    const possibleEdges = allStatuses.length * (allStatuses.length - 1);
+
     const adminToken = await api.tokenFor('admin', config.accounts.admin);
 
     const listed = await listAll(api, '/admin/bookings', adminToken);
@@ -70,18 +86,45 @@ defineCase({
     const byStatus = new Map<string, string>();
     for (const row of listed.rows) {
       const status = String(row.currentStatus);
-      if (TRANSITIONS[status] && !byStatus.has(status)) byStatus.set(status, String(row.id));
+      if (transitions[status] && !byStatus.has(status)) byStatus.set(status, String(row.id));
     }
     if (byStatus.size === 0) needs('no orders exist to exercise the transition table');
 
-    log(`covering ${byStatus.size} of ${ALL_STATUSES.length} statuses: ${[...byStatus.keys()].join(', ')}`);
+    log(`covering ${byStatus.size} of ${allStatuses.length} statuses: ${[...byStatus.keys()].join(', ')}`);
+    log(`table permits ${legalEdges} of ${possibleEdges} possible edges`);
 
     const checks: Check[] = [];
-    for (const [status, orderId] of byStatus) {
-      const allowed = TRANSITIONS[status] ?? [];
-      for (const target of ALL_STATUSES) {
-        if (allowed.includes(target) || target === status) continue;
 
+    // Everything below probes the edges the table refuses, so a table that
+    // refused nothing would leave this case asserting nothing at all. Say so
+    // out loud instead of trusting it: the machine is a lifecycle, and a
+    // lifecycle that permits most of its own matrix has stopped being one.
+    checks.push(
+      check('the transition table still forbids most of the matrix', legalEdges * 2 < possibleEdges, {
+        expected: `fewer than ${Math.floor(possibleEdges / 2)} legal edges of ${possibleEdges}`,
+        actual: `${legalEdges}`,
+      }),
+    );
+
+    for (const [status, orderId] of byStatus) {
+      const allowed = transitions[status] ?? [];
+      const illegal = allStatuses.filter(
+        (target) => target !== status && !allowed.includes(target),
+      );
+
+      // A covered status with nothing to refuse contributes no assertion. That
+      // can only mean the table opened up, and it should read as a failure.
+      if (illegal.length === 0) {
+        checks.push(
+          check(`${status} has illegal transitions to refuse`, false, {
+            expected: 'at least one target the table does not permit',
+            actual: `permits all ${allowed.length} other statuses`,
+          }),
+        );
+        continue;
+      }
+
+      for (const target of illegal) {
         const response = await api.request('PATCH', `/orders/${orderId}/status`, {
           token: adminToken,
           body: { toStatus: target },
