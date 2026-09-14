@@ -1,0 +1,25 @@
+objective,case_id,case_title,layer,trial,description,expected,actual,verdict
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,1,batched: tracking reports unavailable,available: false,available: false,pass
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,2,batched: no location is disclosed,location: null,null,pass
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,3,batched: no rider identity is disclosed,rider: null,null,pass
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,4,assigned: tracking reports unavailable,available: false,available: false,pass
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,5,assigned: no location is disclosed,location: null,null,pass
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,6,assigned: no rider identity is disclosed,rider: null,null,pass
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,7,out_for_pickup: tracking reports unavailable,available: false,available: false,pass
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,8,out_for_pickup: no location is disclosed,location: null,null,pass
+6,RX-O6-TC-01,No rider position is served before the order is out for delivery,api,9,out_for_pickup: no rider identity is disclosed,rider: null,null,pass
+6,RX-O6-TC-02,A position recorded by the rider appears on the recipient’s tracking view,api,1,the rider can record a fix during the delivery leg,2xx,"201 {""success"":true,""data"":{""id"":""a68e3c72-2d27-4243-b5ab-5f57f26f0d35"",""riderId"":""47db19bc-0b83-4b5e-924a-6e3a80ac5360"",""latitude"":14.794752090",pass
+6,RX-O6-TC-02,A position recorded by the rider appears on the recipient’s tracking view,api,2,the owner’s tracking view reports available,available: true,available: true (status out_for_delivery),pass
+6,RX-O6-TC-02,A position recorded by the rider appears on the recipient’s tracking view,api,3,the rider’s identity is disclosed to the recipient,a rider object,"{""firstName"":""Demo"",""fullName"":""Demo Rider"",""contactNumber"":""09170000002"",""vehic",pass
+6,RX-O6-TC-02,A position recorded by the rider appears on the recipient’s tracking view,api,4,the position read back is the one posted,"14.794752, 120.880933","14.4484355, 120.9667628",fail
+6,RX-O6-TC-03,An admin can read the assigned rider’s latest position,api,1,fleet view answers for rider rider@renierexpress.local,200,200,pass
+6,RX-O6-TC-05,Tracking stops once the order reaches a terminal status,api,1,delivered: tracking reports unavailable,available: false,available: false,pass
+6,RX-O6-TC-05,Tracking stops once the order reaches a terminal status,api,2,delivered: no location is disclosed,location: null,null,pass
+6,RX-O6-TC-05,Tracking stops once the order reaches a terminal status,api,3,cancelled: tracking reports unavailable,available: false,available: false,pass
+6,RX-O6-TC-05,Tracking stops once the order reaches a terminal status,api,4,cancelled: no location is disclosed,location: null,null,pass
+6,RX-O6-TC-06,A rider’s position is not readable by an unrelated or anonymous caller,api,1,a member cannot track an order belonging to someone else,403 or 404,404,pass
+6,RX-O6-TC-06,A rider’s position is not readable by an unrelated or anonymous caller,api,2,an anonymous caller is refused the tracking view,401,401,pass
+6,RX-O6-TC-06,A rider’s position is not readable by an unrelated or anonymous caller,api,3,a member cannot read the admin fleet view,403,403,pass
+6,RX-O6-TC-06,A rider’s position is not readable by an unrelated or anonymous caller,api,4,a rider cannot read the admin fleet view,403,403,pass
+6,RX-O6-TC-10,A rider with no active delivery cannot record a position at all,api,1,a rider on an active delivery may record a position,2xx while out_for_delivery,"201 {""success"":true,""data"":{""id"":""7d727d74-1f5a-4b6e-9895-1d341f050689"",""riderId"":""47db19bc-0b83-4b5e-924a-6e3a80ac5360"",""latitude"":14.7946,""lon",pass
+6,RX-O6-TC-12,GPS recording additionally requires the batch to be dated today,api,1,"a same-day live delivery exists, so GPS recording is reachable at all",at least one live delivery dated today,"9 live, none dated 2026-09-13. Run `npm run seed -- --same-day`",pass

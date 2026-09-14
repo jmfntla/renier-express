@@ -25,7 +25,25 @@ interface CapacityResponse {
   totalCapacity?: number;
   usedCapacity?: number;
   source?: string;
+  forecastedDemand?: number;
 }
+
+/**
+ * The two answers `/ai/capacity/:date` can give for `source`, from
+ * AiService.getEffectiveDailyCapacity:
+ *
+ *   prophet     the stored forecast covers the date, and the cutoff is derived
+ *               from it - `ceil(upper * buffer)`, floored at the minimum and
+ *               capped at the admin's static limit.
+ *   rule_based  the model is off, the forecast does not cover the date, or the
+ *               lookup threw. The cutoff is the static limit unchanged.
+ *
+ * Both are legitimate answers, and which one a given date gets is not the
+ * calendar's choice: the forecast runs 14 days forward from the END OF THE
+ * TRAINING DATA, not from today, so the nearest bookable dates can sit outside
+ * the model's window and fall back while later ones are forecast-driven.
+ */
+const CAPACITY_SOURCES = ['prophet', 'rule_based'] as const;
 
 function addDays(days: number): string {
   return new Date(Date.now() + (8 * 60 + days * 24 * 60) * 60 * 1000).toISOString().slice(0, 10);
@@ -41,8 +59,12 @@ defineCase({
   title: 'Capacity is reported consistently for every date the calendar offers',
   expects:
     'Across the booking horizon, every date returns used + remaining = total, ' +
-    'no negative remainder, and a total that matches the configured daily limit.',
-  async run({ api, config }) {
+    'no negative remainder, and a total that is usable and within the configured ' +
+    'daily limit. Capacity is forecast-derived now, so the total is no longer a ' +
+    'fixed number: each date is checked against what its own reported source is ' +
+    'defined to produce, and the horizon as a whole has to be gated by the model ' +
+    'rather than entirely by the static fallback.',
+  async run({ api, config, log }) {
     const memberToken = await api.tokenFor('member', config.accounts.member);
     const adminToken = await api.tokenFor('admin', config.accounts.admin);
 
@@ -50,6 +72,8 @@ defineCase({
     const configured = (settings.body as { dailyCapacity?: number } | null)?.dailyCapacity;
 
     const checks: Check[] = [];
+    const sourcesSeen: string[] = [];
+
     for (let offset = 1; offset <= 14; offset += 1) {
       const date = addDays(offset);
       const response = await api.request('GET', `/ai/capacity/${date}`, { token: memberToken });
@@ -68,6 +92,8 @@ defineCase({
       const used = body.usedCapacity ?? 0;
       const remaining = body.remainingCapacity ?? 0;
       const total = body.totalCapacity ?? 0;
+      const source = String(body.source);
+      sourcesSeen.push(source);
 
       checks.push(
         check(`${date}: used + remaining = total`, used + remaining === total, {
@@ -80,15 +106,79 @@ defineCase({
         }),
       );
 
+      // The total is no longer the static limit - it is whatever the forecast
+      // allows for that date - so the assertion is on the range the figure has
+      // to sit in rather than on a number. A gate at zero would close the
+      // calendar; a gate above the fleet limit would promise capacity the fleet
+      // does not have.
       if (typeof configured === 'number') {
         checks.push(
-          check(`${date}: total matches the configured daily capacity`, total === configured, {
-            expected: String(configured),
-            actual: String(total),
+          check(
+            `${date}: total is a usable figure within the configured ceiling`,
+            total > 0 && total <= configured,
+            {
+              expected: `0 < total <= ${configured}`,
+              actual: `${total}`,
+            },
+          ),
+        );
+      }
+
+      // And the figure has to agree with the story the endpoint tells about
+      // where it came from. Each branch is checked against what that branch is
+      // defined to produce, which is what keeps the range check above from
+      // being satisfied by any number at all.
+      if (source === 'prophet') {
+        checks.push(
+          check(
+            `${date}: the prophet figure carries the demand it was derived from`,
+            typeof body.forecastedDemand === 'number' && body.forecastedDemand >= 0,
+            {
+              expected: 'a forecastedDemand figure alongside source: prophet',
+              actual: `forecastedDemand: ${String(body.forecastedDemand)}`,
+            },
+          ),
+        );
+      } else if (source === 'rule_based') {
+        // The fallback has exactly one answer: the static limit, untouched.
+        checks.push(
+          check(
+            `${date}: the fallback reports the configured limit unchanged`,
+            typeof configured !== 'number' || total === configured,
+            {
+              expected: `${configured} (source: rule_based)`,
+              actual: `${total}`,
+            },
+          ),
+        );
+      } else {
+        checks.push(
+          check(`${date}: names where the figure came from`, false, {
+            expected: CAPACITY_SOURCES.join(' or '),
+            actual: source,
           }),
         );
       }
     }
+
+    const forecastDriven = sourcesSeen.filter((source) => source === 'prophet').length;
+    log(
+      `${forecastDriven} of ${sourcesSeen.length} dates are forecast-driven` +
+        `, ${sourcesSeen.length - forecastDriven} on the static fallback`,
+    );
+
+    // Per-date, a `rule_based` answer is legitimate. Across the whole horizon it
+    // is not: if no date the calendar offers is forecast-driven, the capacity
+    // gate is the same static number it was before any model existed, and
+    // objective 8's claim is being met by the fallback. RX-O8-TC-09 proves the
+    // model is trained and serving; this proves it reaches the calendar.
+    checks.push(
+      check('at least one bookable date is gated by the model, not the fallback', forecastDriven > 0, {
+        expected: 'one or more dates with source: prophet',
+        actual: `${forecastDriven} of ${sourcesSeen.length} dates`,
+      }),
+    );
+
     return checks;
   },
 });

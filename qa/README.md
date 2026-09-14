@@ -1,8 +1,14 @@
 # Objective verification suite
 
-Automated tests mapped one-to-one to the research objectives. Every test case
-carries the ID from the objective verification plan (`RX-O<objective>-TC-<nn>`),
-so a run's output can go into the paper's appendix without re-keying anything.
+Automated tests mapped one-to-one to the research objectives.
+
+**Start here: [OBJECTIVE-TEST-MAP.md](OBJECTIVE-TEST-MAP.md)** — every test,
+grouped by the objective it serves, with what each proves and what the last run
+said. Each objective then has its own document in
+[`objectives/`](objectives/), and its evidence — one CSV row per individual
+result — in [`objectives/data/`](objectives/data/).
+
+Everything below is how to run it.
 
 This is the **API layer** — the part that needs no phone and no emulator. It is
 one of four layers:
@@ -40,10 +46,15 @@ Every run writes `results/<run-id>-api.json` (for the aggregator) and
 ## One table for the appendix
 
 ```bash
-npm run qa           # API layer
-npm run qa:python    # objectives 3 and 4, writes results/python.xml
-npm run aggregate    # merges both into results/consolidated.md
+npm run qa              # API layer
+npm run qa:python       # objectives 3 and 4, writes results/python.xml
+npm run export-evidence # refresh objectives/data/*.csv from those two runs
+npm run aggregate       # merges both into results/consolidated.md
 ```
+
+`export-evidence` is what keeps the documents honest: every count quoted in
+`objectives/*.md` comes from the CSVs it writes, so prose and evidence move
+together or not at all.
 
 `consolidated.md` is one row per plan case id, grouped by objective, with the
 verdict and which layer produced it. Python tests carry their case id through
@@ -74,11 +85,16 @@ verdict, or the report stops meaning anything.
 app, fires a status change through the API, then polls the device's own
 notification shade.
 
-This cannot be folded into the API suite, and that is the whole point.
-`FcmService` returns `undefined` and logs `FCM disabled` when Firebase
-credentials are missing, so every push is a silent no-op while the API still
-answers 2xx. No server-side response distinguishes "sent" from "never
-attempted" - the only witness is the shade.
+This cannot be folded into the API suite, and that is the whole point. With no
+Firebase credentials the messaging client is never built, so every push is a
+silent no-op while the API still answers 2xx. `GET /admin/notifications/status`
+now says whether the server even tried - the script reads it before and after
+the run and quotes the counters, so a FAIL names its cause instead of guessing
+- but only the shade can say that a message reached the phone.
+
+The script refuses to run against a server on `PUSH_TRANSPORT=log`: that
+transport is configured and succeeds and sends nothing, so it would produce a
+green server and an empty shade.
 
 ```bash
 npm run push:check                        # app backgrounded

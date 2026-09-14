@@ -30,7 +30,15 @@ export class RecordLocationDto {
   @IsNumber()
   speed?: number;
 
-  @ApiPropertyOptional({ example: '2026-05-05T10:30:00.000Z' })
+  /**
+   * Must carry a timezone designator (Z or +HH:MM). A naive local string is
+   * ambiguous, so the server ignores it and stamps the fix with its own clock.
+   */
+  @ApiPropertyOptional({
+    example: '2026-05-05T10:30:00.000Z',
+    description:
+      'When the fix was taken, ISO-8601 with a timezone designator. Values without one, or ahead of server time, are ignored in favour of the server clock.',
+  })
   @IsOptional()
   @IsString()
   recordedAt?: string;

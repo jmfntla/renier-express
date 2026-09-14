@@ -26,16 +26,35 @@ Future<void> launchCall(String phone) async {
   } catch (_) {}
 }
 
-Future<void> launchSms(String phone, {String? body}) async {
+/// Builds the `sms:` URI that [launchSms] hands to the platform.
+///
+/// Split out from [launchSms] so the exact URI is testable without a device.
+///
+/// The body is escaped with [Uri.encodeComponent] rather than passed through
+/// `Uri(queryParameters: ...)`. That constructor applies form encoding, which
+/// writes a space as `+`; an `sms:` URI is not a form, and RFC 5724 readers
+/// take that `+` literally, so the recipient would see
+/// `Hi+Ana,+your+parcel...` in the compose box. Percent-escaping keeps spaces
+/// as `%20` and survives the round trip intact.
+Uri buildSmsUri(String phone, {String? body}) {
   final cleaned = phone.replaceAll(RegExp(r'\s'), '');
-  final uri = Uri(
+  return Uri(
     scheme: 'sms',
     path: cleaned,
-    queryParameters: body != null ? {'body': body} : null,
+    query: body != null ? 'body=${Uri.encodeComponent(body)}' : null,
   );
+}
+
+/// Opens the handset's own messaging app on a message the user then sends.
+///
+/// Returns false when no app on the device could handle the `sms:` URI, so the
+/// caller can say so. Nothing is sent on the user's behalf.
+Future<bool> launchSms(String phone, {String? body}) async {
   try {
-    await launchUrl(uri);
-  } catch (_) {}
+    return await launchUrl(buildSmsUri(phone, body: body));
+  } catch (_) {
+    return false;
+  }
 }
 
 Future<void> launchMapsLocation(double lat, double lng) async {

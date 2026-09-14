@@ -12,7 +12,8 @@
     "push:check": "node device/push-check.mjs",
     "aggregate": "tsx src/aggregate.ts",
     "qa:python": "cd python && ../../backend/python/.venv/bin/python -m pytest -q -s --junit-xml=../results/python.xml",
-    "access-drift": "tsx scripts/access-drift.mjs"
+    "access-drift": "tsx scripts/access-drift.mjs",
+    "export-evidence": "node scripts/export-evidence.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.2",

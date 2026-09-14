@@ -106,6 +106,88 @@ describe('GpsService', () => {
     );
   });
 
+  describe('the timestamp a fix is stored under', () => {
+    // The regression these cover: the rider app sent
+    // DateTime.now().toIso8601String(), which in Dart is naive local wall
+    // clock. Postgres read it in the server's zone, so a UTC+8 phone stamped
+    // its fixes eight hours ahead and they outranked every genuine fix in
+    // `ORDER BY recorded_at DESC` until the clock caught up.
+
+    it('ignores a naive local timestamp and stamps the fix with server time', async () => {
+      const { riderUser } = seedRiderWithDelivery('out_for_delivery');
+      const before = Date.now();
+
+      const location = await service.recordLocation(riderUser, {
+        lat: 14.55,
+        lng: 121.02,
+        // Exactly what an unfixed rider app sends from Manila.
+        recordedAt: '2026-09-13T21:55:10.000',
+      });
+
+      const stored = new Date(location.recordedAt).getTime();
+      expect(stored).toBeGreaterThanOrEqual(before);
+      expect(stored).toBeLessThanOrEqual(Date.now());
+    });
+
+    it('ignores a timestamp ahead of server time', async () => {
+      const { riderUser } = seedRiderWithDelivery('out_for_delivery');
+      const before = Date.now();
+
+      const location = await service.recordLocation(riderUser, {
+        lat: 14.55,
+        lng: 121.02,
+        recordedAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+      });
+
+      const stored = new Date(location.recordedAt).getTime();
+      expect(stored).toBeGreaterThanOrEqual(before);
+      expect(stored).toBeLessThanOrEqual(Date.now());
+    });
+
+    it('honours a zoned timestamp from a phone that was briefly offline', async () => {
+      const { riderUser } = seedRiderWithDelivery('out_for_delivery');
+      const takenAt = new Date(Date.now() - 90 * 1000).toISOString();
+
+      const location = await service.recordLocation(riderUser, {
+        lat: 14.55,
+        lng: 121.02,
+        recordedAt: takenAt,
+      });
+
+      expect(location.recordedAt).toBe(takenAt);
+    });
+
+    it('accepts a non-UTC offset and normalises it', async () => {
+      const { riderUser } = seedRiderWithDelivery('out_for_delivery');
+      const takenAt = new Date(Date.now() - 60 * 1000);
+      // The same instant written as Philippine wall clock with its offset:
+      // the digits read eight hours later, and the +08:00 says so.
+      const inManila = new Date(takenAt.getTime() + 8 * 60 * 60 * 1000)
+        .toISOString()
+        .replace('Z', '+08:00');
+
+      const location = await service.recordLocation(riderUser, {
+        lat: 14.55,
+        lng: 121.02,
+        recordedAt: inManila,
+      });
+
+      expect(new Date(location.recordedAt).getTime()).toBe(takenAt.getTime());
+    });
+
+    it('ignores an unparseable timestamp rather than failing the fix', async () => {
+      const { riderUser } = seedRiderWithDelivery('out_for_delivery');
+
+      const location = await service.recordLocation(riderUser, {
+        lat: 14.55,
+        lng: 121.02,
+        recordedAt: 'not-a-date+05:30',
+      });
+
+      expect(Number.isNaN(new Date(location.recordedAt).getTime())).toBe(false);
+    });
+  });
+
   it('rejects location recording outside the out-for-delivery status', async () => {
     const { riderUser, riderProfile } = seedRiderWithDelivery('assigned');
 

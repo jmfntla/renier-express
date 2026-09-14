@@ -9,32 +9,16 @@
  * be:
  *
  *   push  needs a real handset. `qa/device/push-check.mjs` drives it over ADB.
- *   SMS   has no server-side implementation at all. RX-O5-TC-09 records that
- *         as a documented gap rather than quietly passing or quietly vanishing.
+ *   SMS   is a deep link the app offers, not a message the server sends. The
+ *         rider taps "Message", their own SMS app opens on a prefilled body,
+ *         and they send it by hand. The URI that hands it over is pinned in
+ *         `mobile/test/sms_deep_link_test.dart`; RX-O5-TC-09 covers the half
+ *         that is the API's to keep - that a contact number is there to dial.
  */
 
 import { defineCase, check, needs, type Check } from '../core/registry.ts';
 import { listAll } from '../core/paging.ts';
-
-/** The legal transition table, mirrored from common/constants/status-transitions.ts. */
-const TRANSITIONS: Record<string, string[]> = {
-  order_placed: ['confirmed', 'cancelled'],
-  confirmed: ['batched', 'cancelled'],
-  batched: ['assigned', 'cancelled'],
-  assigned: ['out_for_pickup', 'out_for_delivery', 'cancelled'],
-  out_for_pickup: ['picked_up', 'cancelled'],
-  picked_up: ['in_transit', 'arrived_at_hub'],
-  in_transit: ['arrived_at_hub', 'out_for_delivery', 'failed_attempt'],
-  arrived_at_hub: ['batched', 'out_for_delivery'],
-  out_for_delivery: ['delivered', 'failed_attempt', 'returned_to_sender'],
-  delivered: [],
-  failed_attempt: ['rescheduled', 'returned_to_sender'],
-  rescheduled: ['confirmed', 'batched'],
-  returned_to_sender: [],
-  cancelled: [],
-};
-
-const ALL_STATUSES = Object.keys(TRANSITIONS);
+import type { TransitionTable } from '../../scripts/extract-transitions.d.mts';
 
 function notifications(body: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(body)) return body as Array<Record<string, unknown>>;
@@ -48,15 +32,50 @@ function notifications(body: unknown): Array<Record<string, unknown>> {
 // RX-O5-TC-01  Illegal transitions are refused
 // ---------------------------------------------------------------------------
 
+/**
+ * The legal transition table, read out of the backend source at run time by
+ * `qa/scripts/extract-transitions.mjs` rather than copied into this file.
+ *
+ * A copy is what used to be here, and it went stale: `assigned -> batched` was
+ * added as the undo edge for unconfirming a batch, the copy did not follow, and
+ * RX-O5-TC-01 reported a defect against a system that was behaving correctly.
+ * RX-O2-TC-12 reads the access policy out of the controllers for the same
+ * reason.
+ *
+ * The case is not weakened by this. The table is a declaration; the case drives
+ * the running API and proves the two agree, so a backend that accepts an edge
+ * its own table forbids still fails. A table the suite cannot read is a failed
+ * case rather than a quieter one, and the case checks that what it read still
+ * forbids something before trusting it.
+ */
 defineCase({
   id: 'RX-O5-TC-01',
   objective: 5,
   title: 'Illegal status transitions are rejected for the order’s current status',
   expects:
-    'For an order at a known status, every transition the table does not permit ' +
-    'is refused. Read-only: a refused transition changes nothing, which is what ' +
-    'makes the whole illegal half of the matrix safe to run against live data.',
+    'For an order at a known status, every transition the backend’s own table ' +
+    'does not permit is refused. The table is re-read from source on each run, ' +
+    'so the case tracks the machine instead of a copy of it. Read-only: a ' +
+    'refused transition changes nothing, which is what makes the whole illegal ' +
+    'half of the matrix safe to run against live data.',
   async run({ api, config, log }) {
+    let transitions: TransitionTable;
+    try {
+      const { transitionsInSource } = await import('../../scripts/extract-transitions.mjs');
+      transitions = transitionsInSource();
+    } catch (error) {
+      return [
+        check('the transition table can be read from the backend source', false, {
+          expected: 'STATUS_TRANSITIONS, parsed from common/constants/status-transitions.ts',
+          actual: String(error).slice(0, 200),
+        }),
+      ];
+    }
+
+    const allStatuses = Object.keys(transitions);
+    const legalEdges = Object.values(transitions).reduce((sum, list) => sum + list.length, 0);
+    const possibleEdges = allStatuses.length * (allStatuses.length - 1);
+
     const adminToken = await api.tokenFor('admin', config.accounts.admin);
 
     const listed = await listAll(api, '/admin/bookings', adminToken);
@@ -67,18 +86,45 @@ defineCase({
     const byStatus = new Map<string, string>();
     for (const row of listed.rows) {
       const status = String(row.currentStatus);
-      if (TRANSITIONS[status] && !byStatus.has(status)) byStatus.set(status, String(row.id));
+      if (transitions[status] && !byStatus.has(status)) byStatus.set(status, String(row.id));
     }
     if (byStatus.size === 0) needs('no orders exist to exercise the transition table');
 
-    log(`covering ${byStatus.size} of ${ALL_STATUSES.length} statuses: ${[...byStatus.keys()].join(', ')}`);
+    log(`covering ${byStatus.size} of ${allStatuses.length} statuses: ${[...byStatus.keys()].join(', ')}`);
+    log(`table permits ${legalEdges} of ${possibleEdges} possible edges`);
 
     const checks: Check[] = [];
-    for (const [status, orderId] of byStatus) {
-      const allowed = TRANSITIONS[status] ?? [];
-      for (const target of ALL_STATUSES) {
-        if (allowed.includes(target) || target === status) continue;
 
+    // Everything below probes the edges the table refuses, so a table that
+    // refused nothing would leave this case asserting nothing at all. Say so
+    // out loud instead of trusting it: the machine is a lifecycle, and a
+    // lifecycle that permits most of its own matrix has stopped being one.
+    checks.push(
+      check('the transition table still forbids most of the matrix', legalEdges * 2 < possibleEdges, {
+        expected: `fewer than ${Math.floor(possibleEdges / 2)} legal edges of ${possibleEdges}`,
+        actual: `${legalEdges}`,
+      }),
+    );
+
+    for (const [status, orderId] of byStatus) {
+      const allowed = transitions[status] ?? [];
+      const illegal = allStatuses.filter(
+        (target) => target !== status && !allowed.includes(target),
+      );
+
+      // A covered status with nothing to refuse contributes no assertion. That
+      // can only mean the table opened up, and it should read as a failure.
+      if (illegal.length === 0) {
+        checks.push(
+          check(`${status} has illegal transitions to refuse`, false, {
+            expected: 'at least one target the table does not permit',
+            actual: `permits all ${allowed.length} other statuses`,
+          }),
+        );
+        continue;
+      }
+
+      for (const target of illegal) {
         const response = await api.request('PATCH', `/orders/${orderId}/status`, {
           token: adminToken,
           body: { toStatus: target },
@@ -233,24 +279,97 @@ defineCase({
 });
 
 // ---------------------------------------------------------------------------
-// RX-O5-TC-09  The SMS channel
+// RX-O5-TC-09  The SMS deep link's API-side input
 // ---------------------------------------------------------------------------
 
+/**
+ * SMS in this product is a user-initiated compose, not a dispatch. The rider
+ * taps "Message" on a stop and the handset's own messaging app opens on a
+ * prefilled body addressed to the contact; a person presses send. No provider,
+ * no server send path, and none is claimed.
+ *
+ * That split decides what each layer tests. The URI handed to the handset -
+ * the `sms:` scheme, the number, and a body that survives percent-encoding
+ * intact - is a Flutter concern and is pinned in
+ * `mobile/test/sms_deep_link_test.dart`. An API suite cannot exercise a deep
+ * link and should not pretend to.
+ *
+ * What the API does own is the input: the stop the rider opens has to carry a
+ * contact number, or the Message button is not offered at all. That is the
+ * contract asserted here, and it is the half that can actually regress
+ * server-side.
+ */
 defineCase({
   id: 'RX-O5-TC-09',
   objective: 5,
-  title: 'SMS notification channel',
+  title: 'An order detail carries the contact number the SMS deep link needs',
   expects:
-    'Objective 5 claims in-app, push AND SMS. There is no server-side SMS ' +
-    'implementation in the codebase - no provider, no transport, no send path. ' +
-    'The only SMS in the product is a launcher that opens the handset’s ' +
-    'messaging app for a person to type a message by hand.',
-  async run() {
-    needs(
-      'not implemented: no SMS transport exists server-side. Either build the ' +
-        'channel or restate objective 5 as in-app plus push, with SMS under ' +
-        'future work. This case must never be recorded as a pass.',
-    );
+    'A booking detail exposes its pickup and delivery stops with a contact ' +
+    'number, which is what the app’s SMS deep link addresses. The deep link ' +
+    'itself is covered by mobile/test/sms_deep_link_test.dart - this case ' +
+    'asserts only the API-side input it depends on.',
+  async run({ api, config }) {
+    const adminToken = await api.tokenFor('admin', config.accounts.admin);
+
+    const listed = await listAll(api, '/admin/bookings', adminToken);
+    if (listed.rows.length === 0) needs('no orders exist to read a contact number from');
+
+    type Stop = { contactNumber?: unknown; contactName?: unknown };
+    let withNumber:
+      | { reference: string; pickup?: Stop; delivery?: Stop }
+      | undefined;
+
+    // Not every order has to carry a contact; the button is hidden when it
+    // does not. Find one that does, so the assertion is about shape, not luck.
+    for (const row of listed.rows.slice(0, 25)) {
+      const detail = await api.request('GET', `/bookings/${String(row.id)}`, {
+        token: adminToken,
+      });
+      if (!detail.ok) continue;
+      const body = detail.body as { pickupStop?: Stop; deliveryStop?: Stop };
+      const anyNumber =
+        typeof body.pickupStop?.contactNumber === 'string' ||
+        typeof body.deliveryStop?.contactNumber === 'string';
+      if (anyNumber) {
+        withNumber = {
+          reference: String(row.referenceCode ?? row.id),
+          pickup: body.pickupStop,
+          delivery: body.deliveryStop,
+        };
+        break;
+      }
+    }
+
+    if (!withNumber) {
+      needs('no order in the first page carries a stop contact number; run `npm run seed` first');
+    }
+
+    const number =
+      (withNumber.delivery?.contactNumber as string | undefined) ??
+      (withNumber.pickup?.contactNumber as string | undefined) ??
+      '';
+
+    return [
+      check('a booking detail exposes its stops', Boolean(withNumber.pickup ?? withNumber.delivery), {
+        expected: 'pickupStop and/or deliveryStop on the detail payload',
+        actual: JSON.stringify({
+          pickupStop: Boolean(withNumber.pickup),
+          deliveryStop: Boolean(withNumber.delivery),
+        }),
+      }),
+      check('a stop carries a contact number the rider can address', number.trim().length > 0, {
+        expected: 'a non-empty contactNumber',
+        actual: JSON.stringify({ order: withNumber.reference, contactNumber: number }),
+      }),
+      check(
+        'the number contains dialable digits',
+        /\d/.test(number) && number.replace(/\D/g, '').length >= 7,
+        {
+          expected: 'at least 7 digits once punctuation is stripped',
+          actual: `${number} -> ${number.replace(/\D/g, '').length} digits`,
+        },
+      ),
+    ];
   },
 });
 

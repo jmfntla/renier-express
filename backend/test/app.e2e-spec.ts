@@ -13,6 +13,11 @@ import { earliestBookablePickupDate } from './../src/common/utils/booking-cutoff
 import { AppStore } from './../src/store/app.store';
 import { MailTransport } from './../src/modules/mail/mail-transport';
 import { LogMailTransport } from './../src/modules/mail/transports/log.transport';
+import {
+  FcmService,
+  FcmStatus,
+} from './../src/modules/notification/fcm.service';
+import { LogPushTransport } from './../src/modules/notification/transports/log.transport';
 
 /**
  * End-to-end integration tests.
@@ -28,6 +33,10 @@ describe('Renier Express E2E', () => {
   // and every "sent" message is readable here -- which is how these tests get
   // at the codes a real member would read in their inbox.
   let mail: LogMailTransport;
+  // PUSH_TRANSPORT is pinned to `log` below, so every push this suite triggers
+  // lands in an in-memory outbox instead of needing a Firebase project.
+  let push: LogPushTransport;
+  let previousPushTransport: string | undefined;
 
   // Tokens and IDs populated during the auth flows and reused below.
   let memberToken: string;
@@ -54,12 +63,19 @@ describe('Renier Express E2E', () => {
     process.env.PERSISTENCE_MODE = 'memory';
     process.env.USE_IN_MEMORY_STORE = 'true';
 
+    // Unset, PUSH_TRANSPORT defaults to `fcm`, which without credentials
+    // disables itself and skips every send -- so the assertions below would
+    // pass against an app that pushes nothing. Pin it.
+    previousPushTransport = process.env.PUSH_TRANSPORT;
+    process.env.PUSH_TRANSPORT = 'log';
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
     store = moduleFixture.get(AppStore);
     mail = moduleFixture.get<LogMailTransport>(MailTransport);
+    push = moduleFixture.get(FcmService).transport as LogPushTransport;
     store.setSystemConfig('daily_cutoff_time', CUTOFF_TIME);
     // Keep capacity rule-based for the whole suite. Predictions activate when
     // a trained artifact is present in python/models/, which is true on a
@@ -96,6 +112,11 @@ describe('Renier Express E2E', () => {
       delete process.env.PERSISTENCE_MODE;
     } else {
       process.env.PERSISTENCE_MODE = previousPersistenceMode;
+    }
+    if (previousPushTransport === undefined) {
+      delete process.env.PUSH_TRANSPORT;
+    } else {
+      process.env.PUSH_TRANSPORT = previousPushTransport;
     }
   });
 
@@ -947,6 +968,100 @@ describe('Renier Express E2E', () => {
 
     it('requires auth', async () => {
       await request(app.getHttpServer()).get('/notifications').expect(401);
+    });
+  });
+
+  // ─── Push notifications ────────────────────────────────────────────────────
+
+  describe('Push notifications', () => {
+    const deviceToken = `e2e-device-token-${randomUUID()}`;
+
+    /**
+     * `notify()` persists the in-app row and pushes afterwards, both off the
+     * request's promise chain, so the HTTP response returns before either has
+     * happened. Poll rather than sleep.
+     */
+    async function waitForPush(orderId: string, timeoutMs = 5000) {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        const sent = push.outbox.find(
+          (message) =>
+            message.token === deviceToken && message.data?.orderId === orderId,
+        );
+        if (sent) return sent;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      return undefined;
+    }
+
+    it('registers a device token for the member', async () => {
+      await request(app.getHttpServer())
+        .post('/notifications/device-token')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ token: deviceToken, platform: 'android' })
+        .expect(201);
+    });
+
+    it('addresses a push to that device when the member books', async () => {
+      push.clear();
+
+      const booking = await request(app.getHttpServer())
+        .post('/bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          pickupAddress: '88 Push Street, Malolos, Bulacan',
+          pickupLat: 14.7942,
+          pickupLng: 120.88,
+          dropoffAddress: '12 Shade Avenue, Makati City',
+          dropoffLat: 14.5547,
+          dropoffLng: 121.0244,
+          recipientName: 'Push Recipient',
+          recipientContact: '09170000087',
+          preferredPickupDate: pickupDate,
+          preferredDeliveryDate: deliveryDate,
+          itemDescription: 'Push notification test item',
+        })
+        .expect(201);
+
+      // createBooking answers with the BookingDetail itself.
+      const orderId = (booking.body as { id: string }).id;
+      expect(orderId).toBeDefined();
+
+      const sent = await waitForPush(orderId);
+      expect(sent).toBeDefined();
+      expect(sent?.platform).toBe('android');
+      expect(sent?.title).toBe('Booking confirmed');
+      // The mobile app routes a tapped notification off data.orderId, so a
+      // push carrying the title but not the id opens the app at nothing in
+      // particular. That is the half of tap-through a server can assert.
+      expect(sent?.data?.orderId).toBe(orderId);
+      // FCM only carries strings in `data`.
+      for (const value of Object.values(sent?.data ?? {})) {
+        expect(typeof value).toBe('string');
+      }
+    });
+
+    it('reports the delivery on the admin status endpoint', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/admin/notifications/status')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      const status = ((res.body as { data?: FcmStatus }).data ??
+        res.body) as FcmStatus;
+      expect(status.transport).toBe('log');
+      expect(status.configured).toBe(true);
+      expect(status.disabledReason).toBeNull();
+      expect(status.succeeded).toBeGreaterThan(0);
+      expect(status.lastSuccessAt).not.toBeNull();
+      expect(status.skippedDisabled).toBe(0);
+      // The invariant the counters are meant to hold.
+      expect(status.attempted).toBe(
+        status.succeeded +
+          status.failed +
+          status.retired +
+          status.skippedDisabled,
+      );
     });
   });
 
