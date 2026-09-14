@@ -1,25 +1,36 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getMessaging, Messaging } from 'firebase-admin/messaging';
 import { DeviceTokenRepository } from '../../repositories/device-token.repository';
+import { PushDisabledReason, PushTransport } from './push-transport';
+import {
+  createPushTransport,
+  PushTransportName,
+} from './push-transport.factory';
 
-/**
- * Why the messaging client could not be built. Reported verbatim by
- * `GET /admin/notifications/status`, so each value names the fix.
- */
-export type FcmDisabledReason =
-  | 'placeholder_private_key'
-  | 'missing_credentials'
-  | 'initialization_failed';
+/** @deprecated Kept as the published name of {@link PushDisabledReason}. */
+export type FcmDisabledReason = PushDisabledReason;
 
 export interface FcmStatus {
+  /** Which transport is in use: `fcm` really sends, `log` never does. */
+  transport: PushTransportName;
   configured: boolean;
   disabledReason: FcmDisabledReason | null;
+  /**
+   * What specifically is wrong — which variables are unset, why the key will
+   * not parse. Never contains the credential itself.
+   */
+  disabledDetail: string | null;
   activeDeviceTokens: number;
   attempted: number;
   succeeded: number;
   failed: number;
+  /**
+   * Tokens FCM reported as permanently undeliverable and this process
+   * retired. Counted apart from `failed` so that the first real send against
+   * months of accumulated tokens — where a large share are uninstalls — reads
+   * as cleanup rather than as a broken push channel.
+   */
+  retired: number;
   skippedDisabled: number;
   lastAttemptAt: string | null;
   lastSuccessAt: string | null;
@@ -29,8 +40,12 @@ export interface FcmStatus {
 @Injectable()
 export class FcmService {
   private readonly logger = new Logger(FcmService.name);
-  private readonly messaging?: Messaging;
-  private disabledReason: FcmDisabledReason | null = null;
+
+  /**
+   * Public so a test or the e2e suite running on `PUSH_TRANSPORT=log` can read
+   * the outbox. Nothing in `src/` should reach past it to send.
+   */
+  readonly transport: PushTransport;
 
   /**
    * Per-send outcomes, in memory. Deliberately not a table: the question these
@@ -41,6 +56,7 @@ export class FcmService {
   private attempted = 0;
   private succeeded = 0;
   private failed = 0;
+  private retired = 0;
   private skippedDisabled = 0;
   private lastAttemptAt: string | null = null;
   private lastSuccessAt: string | null = null;
@@ -48,26 +64,32 @@ export class FcmService {
 
   constructor(
     private readonly deviceTokens: DeviceTokenRepository,
-    private readonly config: ConfigService,
+    config: ConfigService,
   ) {
-    this.messaging = this.createMessagingClient();
+    this.transport = createPushTransport(config);
   }
 
   /**
    * Whether push can be delivered at all, plus what has happened on this
-   * instance. Exists because a disabled FCM client is otherwise invisible:
+   * instance. Exists because a disabled transport is otherwise invisible:
    * every caller still gets its 2xx and every in-app notification still
    * appears, so nothing short of reading the server log says the phones are
    * getting nothing.
+   *
+   * `attempted` always equals
+   * `succeeded + failed + retired + skippedDisabled`.
    */
   async getStatus(): Promise<FcmStatus> {
     return {
-      configured: Boolean(this.messaging),
-      disabledReason: this.disabledReason,
+      transport: this.transport.name,
+      configured: this.transport.disabledReason === null,
+      disabledReason: this.transport.disabledReason,
+      disabledDetail: this.transport.disabledDetail,
       activeDeviceTokens: await this.deviceTokens.countActive(),
       attempted: this.attempted,
       succeeded: this.succeeded,
       failed: this.failed,
+      retired: this.retired,
       skippedDisabled: this.skippedDisabled,
       lastAttemptAt: this.lastAttemptAt,
       lastSuccessAt: this.lastSuccessAt,
@@ -93,35 +115,39 @@ export class FcmService {
     if (tokens.length === 0) {
       return;
     }
+    const payload = this.stringifyData(data);
 
     for (const deviceToken of tokens) {
       this.attempted += 1;
       this.lastAttemptAt = new Date().toISOString();
 
-      try {
-        if (!this.messaging) {
-          this.skippedDisabled += 1;
-          this.lastError = `FCM disabled (${this.disabledReason ?? 'unknown'})`;
-          this.logger.log(
-            `[FCM disabled] Push to ${deviceToken.platform}/${deviceToken.token.slice(0, 8)}...: ${title}`,
-          );
-          continue;
-        }
+      const disabledReason = this.transport.disabledReason;
+      if (disabledReason) {
+        this.skippedDisabled += 1;
+        this.lastError = `FCM disabled (${disabledReason})`;
+        this.logger.log(
+          `[FCM disabled] Push to ${deviceToken.platform}/${deviceToken.token.slice(0, 8)}...: ${title}`,
+        );
+        continue;
+      }
 
-        await this.messaging.send({
+      try {
+        await this.transport.send({
           token: deviceToken.token,
-          notification: { title, body },
-          data: this.stringifyData(data),
+          platform: deviceToken.platform,
+          title,
+          body,
+          data: payload,
         });
         this.succeeded += 1;
         this.lastSuccessAt = new Date().toISOString();
       } catch (error) {
-        this.failed += 1;
-        this.lastError = String(error);
-
         if (FcmService.isDeadTokenError(error)) {
           // The app was uninstalled or the token rotated. Retire it so every
-          // later push stops paying for a delivery that can never land.
+          // later push stops paying for a delivery that can never land. Not
+          // recorded in `lastError`: an admin reading the status endpoint
+          // needs that field to mean "something here needs looking at".
+          this.retired += 1;
           this.logger.log(
             `Retiring unreachable FCM token ${deviceToken.id} for ${profileId}`,
           );
@@ -135,6 +161,8 @@ export class FcmService {
           continue;
         }
 
+        this.failed += 1;
+        this.lastError = String(error);
         this.logger.error(
           `FCM send failed for token ${deviceToken.id}: ${error}`,
         );
@@ -143,16 +171,50 @@ export class FcmService {
   }
 
   /**
-   * firebase-admin reports a permanently undeliverable token either on the
-   * error itself or nested under `errorInfo`, depending on the failure path.
+   * Whether FCM has told us this token can never be delivered to again, as
+   * opposed to a send that failed for a reason worth retrying.
+   *
+   * Deliberately narrow. Every code here is a verdict about one token, so the
+   * worst a false positive costs is that one device re-registering on next
+   * launch. `messaging/mismatched-credential` is excluded for that reason: it
+   * means the server is holding the wrong project's credentials, and retiring
+   * on it would empty the whole table over a mistake in one Railway variable.
    */
   private static isDeadTokenError(error: unknown): boolean {
+    const { code, message } = FcmService.describeError(error);
+
+    if (
+      code === 'messaging/registration-token-not-registered' ||
+      code === 'messaging/invalid-registration-token'
+    ) {
+      return true;
+    }
+
+    // The HTTP v1 API — the one firebase-admin v13 talks — reports a
+    // malformed token as INVALID_ARGUMENT, which is also what an unusable
+    // message payload produces. Only the server's own message tells them
+    // apart, so retire on it only when the message names the token.
+    return (
+      code === 'messaging/invalid-argument' &&
+      /registration token/i.test(message)
+    );
+  }
+
+  /**
+   * firebase-admin reports the code either on the error itself or nested under
+   * `errorInfo`, depending on the failure path.
+   */
+  private static describeError(error: unknown): {
+    code: string | undefined;
+    message: string;
+  } {
     if (typeof error !== 'object' || error === null) {
-      return false;
+      return { code: undefined, message: String(error) };
     }
     const candidate = error as {
       code?: unknown;
-      errorInfo?: { code?: unknown };
+      message?: unknown;
+      errorInfo?: { code?: unknown; message?: unknown };
     };
     const code =
       typeof candidate.code === 'string'
@@ -160,74 +222,14 @@ export class FcmService {
         : typeof candidate.errorInfo?.code === 'string'
           ? candidate.errorInfo.code
           : undefined;
+    const message =
+      typeof candidate.message === 'string'
+        ? candidate.message
+        : typeof candidate.errorInfo?.message === 'string'
+          ? candidate.errorInfo.message
+          : '';
 
-    return (
-      code === 'messaging/registration-token-not-registered' ||
-      code === 'messaging/invalid-registration-token'
-    );
-  }
-
-  private createMessagingClient(): Messaging | undefined {
-    const projectId = this.config.get<string>('FIREBASE_PROJECT_ID');
-    const clientEmail = this.config.get<string>('FIREBASE_CLIENT_EMAIL');
-    const privateKey = this.config
-      .get<string>('FIREBASE_PRIVATE_KEY')
-      ?.replace(/\\n/g, '\n')
-      .replace(/^"|"$/g, '');
-
-    if (
-      !projectId ||
-      !clientEmail ||
-      !privateKey ||
-      privateKey.includes('...')
-    ) {
-      // `...` is the elision in the .env.example placeholder key. Treating it
-      // as "unset" is what keeps a developer copy of .env.example from
-      // handing firebase-admin a key it would only reject at send time.
-      this.disabledReason = privateKey?.includes('...')
-        ? 'placeholder_private_key'
-        : 'missing_credentials';
-      this.reportDisabled(
-        this.disabledReason === 'placeholder_private_key'
-          ? 'FIREBASE_PRIVATE_KEY is still the .env.example placeholder'
-          : 'FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY must all be set',
-      );
-      return undefined;
-    }
-
-    try {
-      const app =
-        getApps().find((candidate) => candidate.name === 'renier-express') ??
-        initializeApp(
-          {
-            credential: cert({ projectId, clientEmail, privateKey }),
-          },
-          'renier-express',
-        );
-
-      return getMessaging(app);
-    } catch (error) {
-      this.disabledReason = 'initialization_failed';
-      this.reportDisabled(
-        `Firebase Admin rejected the credentials: ${String(error)}`,
-      );
-      return undefined;
-    }
-  }
-
-  /**
-   * Says the consequence, not just the condition. In production this is an
-   * error: an environment serving real users with a dead push channel is a
-   * misconfiguration, not a development convenience.
-   */
-  private reportDisabled(cause: string): void {
-    const message = `FCM disabled: push notifications will not be delivered. ${cause}. See docs/workflow/PUSH-NOTIFICATIONS.md.`;
-
-    if (process.env.NODE_ENV === 'production') {
-      this.logger.error(message);
-      return;
-    }
-    this.logger.warn(message);
+    return { code, message };
   }
 
   private stringifyData(
