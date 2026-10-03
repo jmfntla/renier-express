@@ -113,7 +113,7 @@ class _AdminGenerateBatchesFlowScreenState
       ]);
       final previewSummary = results[0] as BatchPreviewSummary;
       final capacity = results[1] as CapacitySummary;
-      final riders = results[2] as List<AdminRiderSummary>;
+      final riders = (results[2] as List<AdminRiderSummary>).where((rider) => rider.canReceiveBatches).toList();
 
       if (!mounted) {
         return;
@@ -330,7 +330,7 @@ class _AdminGenerateBatchesFlowScreenState
             .where((batch) => !batch.isConfirmed)
             .toList()
           ..sort((left, right) => left.id.compareTo(right.id));
-    final riders = (results[1] as List<AdminRiderSummary>)
+    final riders = (results[1] as List<AdminRiderSummary>).where((rider) => rider.canReceiveBatches).toList()
       ..sort((left, right) => left.fullName.compareTo(right.fullName));
 
     final suggestions = <String, _SuggestedRider>{};

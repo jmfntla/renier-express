@@ -1087,4 +1087,123 @@ describe('Renier Express E2E', () => {
       expect(typeof res.body.xgboostEnabled).toBe('boolean');
     });
   });
+  describe('Admin rider management', () => {
+    beforeAll(async () => {
+      for (const role of ['admin', 'member', 'rider']) {
+        const response = await request(app.getHttpServer())
+          .post('/auth/login')
+          .send({
+            email: `${role}@renierexpress.local`,
+            password: `${role}123`,
+          })
+          .expect(201);
+        if (role === 'admin')
+          adminToken = (response.body as { accessToken: string }).accessToken;
+        if (role === 'member')
+          memberToken = (response.body as { accessToken: string }).accessToken;
+        if (role === 'rider')
+          riderToken = (response.body as { accessToken: string }).accessToken;
+      }
+    });
+    const input = {
+      fullName: 'New Rider',
+      contactNumber: '+63 917-123-4567',
+      email: ' NEW.RIDER@example.test ',
+      coverageZone: [' Makati '],
+      vehiclePlate: ' ABC 123 ',
+    };
+    let riderId: string;
+    let temporaryPassword: string;
+
+    it('creates a rider, preserving DTO normalization, and lists them', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/admin/riders')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(input)
+        .expect(201);
+      expect(response.body).toMatchObject({
+        fullName: 'New Rider',
+        email: 'new.rider@example.test',
+        contactNumber: '09171234567',
+        coverageZone: ['Makati'],
+        vehiclePlate: 'ABC 123',
+        isActive: true,
+      });
+      expect(response.body).not.toHaveProperty('password');
+      riderId = (response.body as { id: string }).id;
+      temporaryPassword = (response.body as { temporaryPassword: string })
+        .temporaryPassword;
+      const listed = await request(app.getHttpServer())
+        .get('/admin/riders')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(
+        (listed.body as { id: string }[]).find(
+          (row: { id: string }) => row.id === riderId,
+        ),
+      ).toMatchObject({ email: 'new.rider@example.test', isActive: true });
+      expect(JSON.stringify(listed.body)).not.toContain(temporaryPassword);
+    });
+
+    it('logs in using the generated password as a rider', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'new.rider@example.test', password: temporaryPassword })
+        .expect(201);
+      expect(
+        (response.body as { profile: { role: string } }).profile.role,
+      ).toBe('rider');
+    });
+
+    it('rejects empty coverage and client-supplied passwords', async () => {
+      for (const patch of [
+        { coverageZone: [] },
+        { coverageZone: ['   '] },
+        { password: 'Injected123!' },
+      ]) {
+        await request(app.getHttpServer())
+          .post('/admin/riders')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ ...input, email: 'other@example.test', ...patch })
+          .expect(400);
+      }
+    });
+
+    it('edits details and refuses an email edit', async () => {
+      await request(app.getHttpServer())
+        .patch(`/admin/riders/${riderId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          fullName: 'Edited Rider',
+          contactNumber: '09179876543',
+          vehiclePlate: '',
+        })
+        .expect(200);
+      await request(app.getHttpServer())
+        .patch(`/admin/riders/${riderId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ email: 'changed@example.test' })
+        .expect(400);
+    });
+
+    it.each([
+      ['post', '/admin/riders'],
+      ['patch', '/admin/riders/:id'],
+      ['post', '/admin/riders/:id/reactivate'],
+      ['post', '/admin/riders/:id/reset-password'],
+    ])(
+      'guards %s %s for every non-admin role and unauthenticated request',
+      async (method, path) => {
+        const url = path.replace(':id', riderId);
+        for (const token of [undefined, memberToken, riderToken]) {
+          const req =
+            method === 'patch'
+              ? request(app.getHttpServer()).patch(url)
+              : request(app.getHttpServer()).post(url);
+          if (token) req.set('Authorization', `Bearer ${token}`);
+          await req.send({}).expect(token ? 403 : 401);
+        }
+      },
+    );
+  });
 });

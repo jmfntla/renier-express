@@ -1,3 +1,4 @@
+import { isAssignableRider } from '../../common/utils/rider-eligibility';
 import {
   BadRequestException,
   Injectable,
@@ -145,6 +146,17 @@ export class BatchService {
     private readonly routeService: RouteService,
     private readonly settingsService: SettingsService,
   ) {}
+
+  private async requireAssignableRider(riderId: string) {
+    const rider = await this.riderProfiles.getById(riderId);
+    if (!rider) throw new NotFoundException('Rider not found');
+    const profile = await this.profiles.getById(rider.profileId);
+    if (!isAssignableRider(profile)) {
+      throw new BadRequestException(
+        'Suspended riders cannot be assigned batches.',
+      );
+    }
+  }
 
   private async transitionOrder(
     orderId: string,
@@ -1460,22 +1472,31 @@ export class BatchService {
     const date = dto.date.slice(0, 10);
     await this.clearDraftBatchesForDate(date);
 
-    const [allStops, allOrders, allRiderProfiles, allBatches] =
+    const [allStops, allOrders, allRiderProfiles, allBatches, allProfiles] =
       await Promise.all([
         this.stops.list(),
         this.orders.list(),
         this.riderProfiles.list(),
         this.batches.list(),
+        this.profiles.list(),
       ]);
 
     const orderById = new Map(
       allOrders.map((order) => [order.id, order] as const),
     );
     const stopById = new Map(allStops.map((s) => [s.id, s]));
+    const profileById = new Map(
+      allProfiles.map((profile) => [profile.id, profile]),
+    );
+    const activeRiders = allRiderProfiles.filter((rider) =>
+      isAssignableRider(profileById.get(rider.profileId)),
+    );
     const availableRiders =
       dto.availableRiderIds && dto.availableRiderIds.length > 0
-        ? allRiderProfiles.filter((r) => dto.availableRiderIds!.includes(r.id))
-        : allRiderProfiles.filter((r) => r.isAvailable);
+        ? activeRiders.filter((rider) =>
+            dto.availableRiderIds!.includes(rider.id),
+          )
+        : activeRiders.filter((rider) => rider.isAvailable);
 
     // A stop is only work if its order still wants it done. Matching on date
     // and "no batch yet" alone kept sweeping up the stops of cancelled orders,
@@ -1883,6 +1904,10 @@ export class BatchService {
 
   async update(batchId: string, dto: UpdateBatchDto) {
     const batch = await this.requireBatch(batchId);
+    const nextRiderId =
+      dto.assignedRiderId ??
+      (dto.isConfirmed ? batch.assignedRiderId : undefined);
+    if (nextRiderId) await this.requireAssignableRider(nextRiderId);
     const hadAssignedRiderId = batch.assignedRiderId;
     const wasConfirmed = batch.isConfirmed;
 
@@ -2014,6 +2039,8 @@ export class BatchService {
 
   async split(batchId: string, dto: SplitBatchDto) {
     const batch = await this.requireEditableBatch(batchId);
+    if (batch.assignedRiderId)
+      await this.requireAssignableRider(batch.assignedRiderId);
     const batchStops = (await this.stops.list()).filter(
       (stop) => stop.batchId === batch.id,
     );
@@ -2083,6 +2110,10 @@ export class BatchService {
     if (sourceStops.length === 0) {
       throw new BadRequestException('The source batch has no stops to merge.');
     }
+
+    const mergedRiderId =
+      targetBatch.assignedRiderId ?? sourceBatch.assignedRiderId;
+    if (mergedRiderId) await this.requireAssignableRider(mergedRiderId);
 
     for (const stop of sourceStops) {
       await this.stops.update(stop.id, {

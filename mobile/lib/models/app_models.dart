@@ -1250,6 +1250,8 @@ class AdminRiderSummary {
     required this.remainingStops,
     required this.completedToday,
     this.currentBatchId,
+    this.isActive = true,
+    this.vehiclePlate,
   });
 
   factory AdminRiderSummary.fromJson(Map<String, dynamic> json) {
@@ -1268,8 +1270,13 @@ class AdminRiderSummary {
       remainingStops: json['remainingStops'] as int? ?? 0,
       completedToday: json['completedToday'] as int? ?? 0,
       currentBatchId: json['currentBatchId'] as String?,
+      isActive: json['isActive'] as bool? ?? true,
+      vehiclePlate: json['vehiclePlate'] as String?,
     );
   }
+
+  /// An offline rider may be selected manually; suspension always blocks dispatch.
+  bool get canReceiveBatches => isActive;
 
   final String id;
   final String profileId;
@@ -1278,6 +1285,8 @@ class AdminRiderSummary {
   final String contactNumber;
   final List<String> coverageZone;
   final bool isAvailable;
+  final bool isActive;
+  final String? vehiclePlate;
   final String status;
   final int currentBatchStopCount;
   final int remainingStops;

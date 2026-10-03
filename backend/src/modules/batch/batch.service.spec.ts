@@ -60,6 +60,55 @@ describe('BatchService', () => {
     jest.restoreAllMocks();
   });
 
+  it('rejects manual assignment and confirmation for a suspended rider', async () => {
+    const rider = store.listRiderProfiles()[0];
+    store.getProfile(rider.profileId)!.isActive = false;
+    const batch = store.createBatch({
+      batchDate: '2026-10-03',
+      assignedHub: 'makati',
+      clusterLabel: 0,
+      isManuallyCreated: true,
+      isConfirmed: false,
+      isRouteOptimized: false,
+      stopCount: 0,
+    });
+    await expect(
+      service.update(batch.id, { assignedRiderId: rider.id }),
+    ).rejects.toThrow('Suspended riders cannot be assigned batches.');
+    store.getBatch(batch.id)!.assignedRiderId = rider.id;
+    await expect(
+      service.update(batch.id, { isConfirmed: true }),
+    ).rejects.toThrow('Suspended riders cannot be assigned batches.');
+  });
+
+  it('does not copy a suspended rider assignment when splitting or merging drafts', async () => {
+    const rider = store.listRiderProfiles()[0];
+    store.getProfile(rider.profileId)!.isActive = false;
+    const input = {
+      batchDate: '2026-10-03',
+      assignedHub: 'makati' as const,
+      assignedRiderId: rider.id,
+      clusterLabel: 0,
+      isManuallyCreated: true,
+      isConfirmed: false,
+      isRouteOptimized: false,
+      stopCount: 1,
+    };
+    const source = store.createBatch(input);
+    const target = store.createBatch({ ...input, assignedRiderId: undefined });
+    const stop = store.listStops()[0];
+    await stopRepository.update(stop.id, { batchId: source.id });
+    await expect(
+      service.split(source.id, { stopIds: [stop.id] }),
+    ).rejects.toThrow('Suspended riders cannot be assigned batches.');
+    await expect(
+      service.merge({ sourceBatchId: source.id, targetBatchId: target.id }),
+    ).rejects.toThrow('Suspended riders cannot be assigned batches.');
+    expect(store.getStop(stop.id)?.batchId).toBe(source.id);
+    expect(store.getBatch(source.id)).toBeDefined();
+    expect(store.getBatch(target.id)?.assignedRiderId).toBeUndefined();
+  });
+
   it('notifies the rider and sender when a batch is assigned and confirmed', async () => {
     const member = store
       .listProfiles()
@@ -462,6 +511,92 @@ describe('BatchService', () => {
     expect(store.getStop(stop.id)?.batchId).toBeUndefined();
     expect(store.getOrder(order.id)?.currentStatus).toBe('confirmed');
   });
+
+  it.each([false, true])(
+    'does not auto-assign a suspended fleet (explicit selection: %s)',
+    async (explicit) => {
+      const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
+      mockedExecFile.mockImplementation((...args: unknown[]) => {
+        const callback = args[args.length - 1] as (
+          error: Error | null,
+          stdout: string,
+          stderr: string,
+        ) => void;
+        callback(
+          new Error('ModuleNotFoundError: No module named sklearn'),
+          '',
+          '',
+        );
+        return {} as ReturnType<typeof execFile>;
+      });
+
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+
+      const order = store.createOrder({
+        referenceCode: 'RE-20260423-4501',
+        senderId: member.id,
+        recipientName: 'Carry Over',
+        recipientContact: '09170000014',
+        pickupAddress: 'Pickup',
+        pickupLatitude: 14.55,
+        pickupLongitude: 121.01,
+        dropoffAddress: 'Dropoff',
+        dropoffLatitude: 14.551,
+        dropoffLongitude: 121.011,
+        preferredPickupDate: '2026-04-24',
+        preferredDeliveryDate: '2026-04-25',
+        itemDescription: 'Carry-over delivery',
+        assignedHub: 'makati',
+        currentStatus: 'arrived_at_hub',
+        failedAttemptCount: 0,
+      });
+
+      store.createStop({
+        orderId: order.id,
+        type: 'delivery',
+        scheduledDate: '2026-04-25',
+        address: order.dropoffAddress,
+        latitude: order.dropoffLatitude,
+        longitude: order.dropoffLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        assignedHub: order.assignedHub,
+        isCompleted: false,
+        isPriority: false,
+      });
+
+      const riders = store.listRiderProfiles();
+      for (const rider of riders)
+        store.getProfile(rider.profileId)!.isActive = false;
+      const generated = await service.generate({
+        date: '2026-04-25',
+        ...(explicit
+          ? { availableRiderIds: riders.map((rider) => rider.id) }
+          : {}),
+      });
+      expect(generated.batches.length).toBeGreaterThan(0);
+      expect(generated.batches.every((batch) => !batch.assignedRiderId)).toBe(
+        true,
+      );
+
+      expect(store.getOrder(order.id)?.currentStatus).toBe('arrived_at_hub');
+      expect(
+        store.listOrderHistory(order.id).map((entry) => entry.toStatus),
+      ).not.toContain('batched');
+
+      const batch = store
+        .listBatches()
+        .find((item) => item.batchDate === '2026-04-25')!;
+      await service.delete(batch.id);
+
+      expect(store.getOrder(order.id)?.currentStatus).toBe('arrived_at_hub');
+      expect(
+        store.listOrderHistory(order.id).map((entry) => entry.toStatus),
+      ).not.toContain('batched');
+    },
+  );
 
   it('keeps carry-over orders at arrived_at_hub while a batch is still in draft review', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;

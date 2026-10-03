@@ -1,3 +1,14 @@
+import { randomUUID } from 'crypto';
+import * as bcrypt from 'bcryptjs';
+import { ConfigService } from '@nestjs/config';
+import { resolvePersistenceMode } from '../../common/utils/persistence-mode';
+import { generateTemporaryPassword } from '../../common/utils/temporary-password';
+import { UnitOfWork } from '../../repositories/unit-of-work';
+import { AuthService } from '../auth/auth.service';
+import { AuthCodeService } from '../auth/auth-code.service';
+import { UserService } from '../user/user.service';
+import { CreateRiderDto } from './dto/create-rider.dto';
+import { UpdateRiderDto } from './dto/update-rider.dto';
 import {
   BadRequestException,
   Injectable,
@@ -28,7 +39,101 @@ export class RiderService {
     private readonly profiles: ProfileRepository,
     private readonly ratings: RatingRepository,
     private readonly settingsService: SettingsService,
+    private readonly uow: UnitOfWork,
+    private readonly config: ConfigService,
+    private readonly auth: AuthService,
+    private readonly authCodes: AuthCodeService,
+    private readonly users: UserService,
   ) {}
+
+  async createRider(dto: CreateRiderDto) {
+    const zones = dto.coverageZone.map((zone) => zone.trim()).filter(Boolean);
+    if (zones.length === 0) {
+      throw new BadRequestException('Provide at least one coverage zone');
+    }
+    const temporaryPassword = generateTemporaryPassword();
+    const mode = resolvePersistenceMode(this.config);
+    const { profile, rider } = await this.uow.run(async () => {
+      await this.uow.lock(`rider-email:${dto.email}`);
+      if (await this.profiles.getByEmail(dto.email)) {
+        throw new BadRequestException('Email is already registered');
+      }
+      const profile = await this.profiles.create({
+        authId: randomUUID(),
+        role: 'rider',
+        registrationStatus: 'approved',
+        isActive: true,
+        email: dto.email,
+        fullName: dto.fullName,
+        contactNumber: dto.contactNumber,
+        password: mode === 'memory' ? temporaryPassword : undefined,
+        passwordHash:
+          mode === 'postgres'
+            ? await bcrypt.hash(temporaryPassword, 10)
+            : undefined,
+      });
+      const rider = await this.riderProfiles.create({
+        profileId: profile.id,
+        coverageZone: zones,
+        vehiclePlate: dto.vehiclePlate,
+      });
+      return { profile, rider };
+    });
+    // Send after commit: a transport failure must not abort an account transaction.
+    try {
+      await this.authCodes.issueAndSend(profile, 'email_verify');
+    } catch {
+      // Verification can be retried from the rider's Account screen.
+    }
+    return { ...(await this.adminRow(rider.id)), temporaryPassword };
+  }
+
+  private async requireRider(riderId: string) {
+    const rider = await this.riderProfiles.getById(riderId);
+    if (!rider || !(await this.profiles.getById(rider.profileId))) {
+      throw new NotFoundException('Rider not found');
+    }
+    return rider;
+  }
+
+  private async adminRow(riderId: string) {
+    return (await this.adminList()).find((row) => row.id === riderId)!;
+  }
+
+  async updateRider(riderId: string, dto: UpdateRiderDto) {
+    await this.uow.run(async () => {
+      const rider = await this.requireRider(riderId);
+      const patch = {
+        ...(dto.fullName != null ? { fullName: dto.fullName } : {}),
+        ...(dto.contactNumber != null
+          ? { contactNumber: dto.contactNumber }
+          : {}),
+      };
+      if (Object.keys(patch).length > 0)
+        await this.profiles.update(rider.profileId, patch);
+      if (dto.vehiclePlate != null)
+        await this.riderProfiles.updateVehiclePlate(rider.id, dto.vehiclePlate);
+    });
+    return this.adminRow(riderId);
+  }
+
+  async reactivateRider(riderId: string) {
+    const rider = await this.requireRider(riderId);
+    await this.users.reactivateMember(rider.profileId);
+    return this.adminRow(riderId);
+  }
+
+  async resetRiderPassword(riderId: string) {
+    const rider = await this.requireRider(riderId);
+    const temporaryPassword = generateTemporaryPassword();
+    await this.uow.run(() =>
+      this.auth.adminResetPassword(rider.profileId, temporaryPassword),
+    );
+    return {
+      message: 'Password reset. Give the new password to the rider.',
+      temporaryPassword,
+    };
+  }
 
   async setCoverageZone(riderId: string, dto: SetCoverageZoneDto) {
     const zones = dto.coverageZone
@@ -119,6 +224,8 @@ export class RiderService {
           contactNumber: profile?.contactNumber ?? '',
           coverageZone: rider.coverageZone,
           isAvailable: rider.isAvailable,
+          isActive: profile?.isActive === true,
+          vehiclePlate: rider.vehiclePlate,
           status,
           currentBatchId: currentBatch?.id,
           currentBatchStopCount: currentBatchStops.length,

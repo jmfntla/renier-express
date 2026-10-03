@@ -830,6 +830,77 @@ class BackendRepository {
     _invalidatePrefixes(_adminBatchPrefixes);
   }
 
+  Future<Map<String, dynamic>> createRider(
+    String accessToken, {
+    required String fullName,
+    required String contactNumber,
+    required String email,
+    required List<String> coverageZone,
+    String? vehiclePlate,
+  }) async {
+    final response =
+        await _apiClient.post(
+              '/admin/riders',
+              accessToken: accessToken,
+              data: {
+                'fullName': fullName,
+                'contactNumber': contactNumber,
+                'email': email,
+                'coverageZone': coverageZone,
+                'vehiclePlate': ?vehiclePlate,
+              },
+            )
+            as Map<String, dynamic>;
+    _invalidatePrefixes(const ['admin.riders']);
+    return response;
+  }
+
+  Future<void> updateRider(
+    String accessToken,
+    String riderId, {
+    String? fullName,
+    String? contactNumber,
+    String? vehiclePlate,
+  }) async {
+    await _apiClient.patch(
+      '/admin/riders/$riderId',
+      accessToken: accessToken,
+      data: {
+        'fullName': ?fullName,
+        'contactNumber': ?contactNumber,
+        'vehiclePlate': ?vehiclePlate,
+      },
+    );
+    _invalidatePrefixes(const ['admin.riders']);
+  }
+
+  Future<void> suspendRider(String accessToken, String riderId) async {
+    await _apiClient.post(
+      '/admin/riders/$riderId/suspend',
+      accessToken: accessToken,
+    );
+    _invalidatePrefixes(const ['admin.riders']);
+  }
+
+  Future<void> reactivateRider(String accessToken, String riderId) async {
+    await _apiClient.post(
+      '/admin/riders/$riderId/reactivate',
+      accessToken: accessToken,
+    );
+    _invalidatePrefixes(const ['admin.riders']);
+  }
+
+  Future<String> resetRiderPassword(String accessToken, String riderId) async {
+    final response =
+        await _apiClient.post(
+              '/admin/riders/$riderId/reset-password',
+              accessToken: accessToken,
+            )
+            as Map<String, dynamic>;
+    _invalidatePrefixes(const ['admin.riders']);
+    return response['temporaryPassword'] as String;
+  }
+
   Future<List<AdminRiderSummary>> adminRiders(
     String accessToken, {
     bool forceRefresh = false,
