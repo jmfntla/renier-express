@@ -9,6 +9,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_scroll.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -40,6 +41,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // can only come back as "invalid credentials", which reads as a wrong
     // password when the real problem is a typo in the address.
     if (!(_formKey.currentState?.validate() ?? false)) {
+      scrollToFirstFormError(_formKey.currentContext);
       return;
     }
 

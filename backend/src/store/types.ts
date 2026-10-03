@@ -58,6 +58,8 @@ export interface Profile {
    * untouched until the code comes back, so a mistyped address costs nothing.
    */
   pendingEmail?: string;
+  /** First reported onboarding completion, shared across devices; null means unseen. */
+  onboardingCompletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:renier_express/config/design_tokens.dart';
+import 'package:renier_express/config/maps_config.dart';
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
@@ -12,9 +13,11 @@ import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 
 class _StubRepository extends BackendRepository {
-  _StubRepository({required this.stubDetail}) : super(ApiClient());
+  _StubRepository({required this.stubDetail, this.stubTracking})
+    : super(ApiClient());
 
   BookingDetail stubDetail;
+  final DeliveryTracking? stubTracking;
 
   /// Every booking id `cancelBooking` was actually called with. The point of
   /// the F60 fix is that this stays empty until the dialog is confirmed.
@@ -28,6 +31,12 @@ class _StubRepository extends BackendRepository {
   }) async {
     return stubDetail;
   }
+
+  @override
+  Future<DeliveryTracking?> bookingTracking(
+    String accessToken,
+    String bookingId,
+  ) async => stubTracking;
 
   @override
   Future<void> cancelBooking(String accessToken, String bookingId) async {
@@ -63,6 +72,9 @@ String _isoDate(int offsetDays) {
 
 BookingDetail _booking({
   String status = 'confirmed',
+  double? estimatedDeliveryMinutes,
+  String? etaSource,
+  bool hasAssignedRider = false,
   bool paymentOnDelivery = false,
   double? codAmount,
   double deliveryFeeAmount = 100,
@@ -83,6 +95,9 @@ BookingDetail _booking({
     pickupDate: _isoDate(1),
     deliveryDate: _isoDate(2),
     status: status,
+    estimatedDeliveryMinutes: estimatedDeliveryMinutes,
+    etaSource: etaSource,
+    hasAssignedRider: hasAssignedRider,
     itemDescription: 'Diecast cars (x5)',
     history: history,
     paymentOnDelivery: paymentOnDelivery,

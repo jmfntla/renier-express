@@ -749,7 +749,6 @@ class _EtaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final minutes = (detail.estimatedDeliveryMinutes ?? 0).round();
-    final isModel = detail.etaSource == 'xgboost';
     return Row(
       children: [
         Container(
@@ -778,15 +777,6 @@ class _EtaCard extends StatelessWidget {
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                isModel
-                    ? 'Predicted from delivery history (AI)'
-                    : 'Standard delivery-window estimate',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
             ],
           ),
@@ -970,7 +960,7 @@ class _LiveTrackingSection extends StatelessWidget {
             Expanded(
               child: Text(
                 latestLocation == null
-                    ? 'The rider location will appear after the next delivery ping.'
+                    ? 'Waiting for the rider location.'
                     : 'Last updated ${formatTimestamp(latestLocation!.recordedAt)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -1000,30 +990,10 @@ class _LiveTrackingSection extends StatelessWidget {
                   riderLocation: latestLocation!,
                   destination: destination,
                 )
-              : _TrackingMapFallback(
-                  hasLocation: latestLocation != null,
-                  mapsConfigured: MapsConfig.isConfigured,
-                ),
+              : const _TrackingMapFallback(),
         ),
         const SizedBox(height: 14),
         _InfoLine(label: 'Dropoff destination', value: detail.dropoffAddress),
-        _InfoLine(
-          label: 'Destination coordinates',
-          value:
-              '${detail.dropoffLatitude.toStringAsFixed(5)}, ${detail.dropoffLongitude.toStringAsFixed(5)}',
-        ),
-        if (latestLocation != null) ...[
-          _InfoLine(
-            label: 'Rider coordinates',
-            value:
-                '${latestLocation!.latitude.toStringAsFixed(5)}, ${latestLocation!.longitude.toStringAsFixed(5)}',
-          ),
-          if (latestLocation!.accuracy != null)
-            _InfoLine(
-              label: 'GPS accuracy',
-              value: '${latestLocation!.accuracy!.toStringAsFixed(1)} m',
-            ),
-        ],
       ],
     );
   }
@@ -1171,22 +1141,10 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
 }
 
 class _TrackingMapFallback extends StatelessWidget {
-  const _TrackingMapFallback({
-    required this.hasLocation,
-    required this.mapsConfigured,
-  });
-
-  final bool hasLocation;
-  final bool mapsConfigured;
+  const _TrackingMapFallback();
 
   @override
   Widget build(BuildContext context) {
-    final message = !mapsConfigured
-        ? 'Add a valid Google Maps key to view the live map.'
-        : hasLocation
-        ? 'The live location is available below even if the map cannot render here.'
-        : 'Waiting for the rider to send the next GPS update.';
-
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
@@ -1219,7 +1177,7 @@ class _TrackingMapFallback extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                message,
+                'Your delivery details are shown below.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
