@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/backend_repository.dart';
 import '../services/session_storage.dart';
 import '../services/pod_outbox.dart';
+import '../services/pod_draft_store.dart';
 import '../services/push_notifications.dart';
 import '../services/upload_service.dart';
 
@@ -24,6 +25,9 @@ final uploadServiceProvider = Provider(
 
 /// Durable queue for proof of delivery captured without a connection.
 final podOutboxProvider = Provider((ref) => PodOutbox());
+
+/// Photo drafts are stored separately so they cannot complete a delivery.
+final podDraftStoreProvider = Provider((ref) => PodDraftStore());
 
 final unreadNotificationsProvider = StateProvider<bool>((ref) => false);
 
