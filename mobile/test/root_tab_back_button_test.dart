@@ -32,29 +32,35 @@ class _StubRepository extends BackendRepository {
 SessionUser _user({
   required UserRole role,
   RegistrationStatus registrationStatus = RegistrationStatus.approved,
+  bool isActive = true,
 }) => SessionUser(
   id: 'test-id',
   email: 'test@example.com',
   fullName: 'Test User',
   role: role,
   registrationStatus: registrationStatus,
-  isActive: true,
+  isActive: isActive,
   accessToken: '',
 );
 
 class _FakeSessionNotifier extends SessionNotifier {
-  _FakeSessionNotifier(SessionUser user, BackendRepository repo, Ref ref)
+  _FakeSessionNotifier(SessionUser? user, BackendRepository repo, Ref ref)
     : super(repo, ref) {
     state = user;
   }
 }
 
-Future<GoRouter> _pumpApp(WidgetTester tester, SessionUser user) async {
+Future<GoRouter> _pumpApp(
+  WidgetTester tester,
+  SessionUser? user, {
+  bool onboardingSeen = true,
+}) async {
   final repo = _StubRepository();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         backendRepositoryProvider.overrideWithValue(repo),
+        onboardingSeenProvider.overrideWith((ref) => onboardingSeen),
         sessionProvider.overrideWith(
           (ref) => _FakeSessionNotifier(user, repo, ref),
         ),
@@ -184,5 +190,102 @@ void main() {
     expect(await tester.binding.handlePopRoute(), isTrue);
     await _settle(tester);
     expect(_currentPath(router), '/member');
+  });
+
+  testWidgets('back from signed-out registration returns to login', (
+    tester,
+  ) async {
+    final router = await _pumpApp(tester, null);
+    expect(_currentPath(router), '/login');
+    router.go('/register');
+    await _settle(tester);
+    expect(_currentPath(router), '/register');
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await _settle(tester);
+    expect(_currentPath(router), '/login');
+  });
+
+  testWidgets(
+    'back from direct account and detail pages returns to role home',
+    (tester) async {
+      final cases = <(UserRole, String)>[
+        (UserRole.member, '/account/edit-profile'),
+        (UserRole.member, '/member/bookings/new'),
+        (UserRole.admin, '/admin/batches/test-batch'),
+        (UserRole.admin, '/admin/analytics'),
+        (UserRole.rider, '/rider/route'),
+      ];
+      for (final (role, path) in cases) {
+        final router = await _pumpApp(tester, _user(role: role));
+        router.go(path);
+        await _settle(tester);
+        expect(_currentPath(router), path);
+
+        expect(await tester.binding.handlePopRoute(), isTrue, reason: path);
+        await _settle(tester);
+        expect(_currentPath(router), '/${role.name}', reason: path);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets('back from a pushed account page returns to its source tab', (
+    tester,
+  ) async {
+    final router = await _pumpApp(tester, _user(role: UserRole.member));
+    router.go('/member/profile');
+    await _settle(tester);
+    router.push('/account/edit-profile');
+    await _settle(tester);
+    expect(_currentPath(router), '/account/edit-profile');
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await _settle(tester);
+    expect(_currentPath(router), '/member/profile');
+  });
+
+  testWidgets('back from login is not handled', (tester) async {
+    final router = await _pumpApp(tester, null);
+    expect(_currentPath(router), '/login');
+
+    expect(await tester.binding.handlePopRoute(), isFalse);
+    expect(_currentPath(router), '/login');
+  });
+
+  testWidgets('required onboarding cannot close the app or bypass the gate', (
+    tester,
+  ) async {
+    final router = await _pumpApp(
+      tester,
+      _user(role: UserRole.member),
+      onboardingSeen: false,
+    );
+    expect(_currentPath(router), '/member/onboarding');
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await _settle(tester);
+    expect(_currentPath(router), '/member/onboarding');
+  });
+
+  testWidgets('a blocked account cannot bypass its status screen with back', (
+    tester,
+  ) async {
+    for (final user in [
+      _user(
+        role: UserRole.member,
+        registrationStatus: RegistrationStatus.rejected,
+      ),
+      _user(role: UserRole.member, isActive: false),
+    ]) {
+      final router = await _pumpApp(tester, user);
+      final statusPath = _currentPath(router);
+      expect(statusPath, startsWith('/account-status/'));
+
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await _settle(tester);
+      expect(_currentPath(router), statusPath);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 }
