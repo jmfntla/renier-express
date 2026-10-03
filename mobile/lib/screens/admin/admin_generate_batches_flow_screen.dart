@@ -82,7 +82,12 @@ class _AdminGenerateBatchesFlowScreenState
     super.dispose();
   }
 
+  // A suggested rider does not commit a batch. Any unconfirmed draft can
+  // resume in review so the admin can confirm or discard the saved work.
+  bool _isUnconfirmedDraft(BatchSummary batch) => !batch.isConfirmed;
+
   Future<void> _loadPreview({bool forceRefresh = false}) async {
+    final selectedDate = _selectedDate;
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       if (!mounted) {
@@ -105,20 +110,37 @@ class _AdminGenerateBatchesFlowScreenState
       final results = await Future.wait([
         repository.batchPreviewSummary(
           token,
-          _selectedDate,
+          selectedDate,
           forceRefresh: forceRefresh,
         ),
-        repository.capacity(token, _selectedDate, forceRefresh: forceRefresh),
+        repository.capacity(token, selectedDate, forceRefresh: forceRefresh),
         repository.adminRiders(token),
+        repository.batches(
+          token,
+          date: _dateKey(selectedDate),
+          forceRefresh: forceRefresh,
+        ),
       ]);
       final previewSummary = results[0] as BatchPreviewSummary;
       final capacity = results[1] as CapacitySummary;
       final riders = (results[2] as List<AdminRiderSummary>).where((rider) => rider.canReceiveBatches).toList();
 
-      if (!mounted) {
+      if (!mounted || selectedDate != _selectedDate) {
+        return;
+      }
+      final hasDrafts = (results[3] as List<BatchSummary>).any(
+        _isUnconfirmedDraft,
+      );
+      if (hasDrafts) {
+        await _loadReviewData(forceRefresh: forceRefresh);
+      }
+      if (!mounted || selectedDate != _selectedDate) {
         return;
       }
       setState(() {
+        if (hasDrafts && _reviewBatches.isNotEmpty) {
+          _step = _GenerateFlowStep.review;
+        }
         _previewSummary = previewSummary;
         _capacity = capacity;
         // Only seed _riders if we haven't already done so from _loadReviewData.
@@ -126,7 +148,7 @@ class _AdminGenerateBatchesFlowScreenState
         _isPreviewLoading = false;
       });
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || selectedDate != _selectedDate) {
         return;
       }
       setState(() {
@@ -310,6 +332,7 @@ class _AdminGenerateBatchesFlowScreenState
   }
 
   Future<void> _loadReviewData({bool forceRefresh = false}) async {
+    final selectedDate = _selectedDate;
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) {
       return;
@@ -319,7 +342,7 @@ class _AdminGenerateBatchesFlowScreenState
     final results = await Future.wait([
       repository.batches(
         token,
-        date: _dateKey(_selectedDate),
+        date: _dateKey(selectedDate),
         forceRefresh: forceRefresh,
       ),
       repository.adminRiders(token, forceRefresh: forceRefresh),
@@ -327,7 +350,7 @@ class _AdminGenerateBatchesFlowScreenState
 
     final draftBatches =
         (results[0] as List<BatchSummary>)
-            .where((batch) => !batch.isConfirmed)
+            .where(_isUnconfirmedDraft)
             .toList()
           ..sort((left, right) => left.id.compareTo(right.id));
     final riders = (results[1] as List<AdminRiderSummary>).where((rider) => rider.canReceiveBatches).toList()
@@ -363,7 +386,7 @@ class _AdminGenerateBatchesFlowScreenState
       }
     }
 
-    if (!mounted) {
+    if (!mounted || selectedDate != _selectedDate) {
       return;
     }
     setState(() {
