@@ -13,7 +13,6 @@ import { RiderLocationRepository } from '../../repositories/rider-location.repos
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
-import { philippineDateKey } from '../../common/utils/philippine-time';
 import { Profile, RiderLocation } from '../../store/types';
 import { RecordLocationDto } from './dto/record-location.dto';
 
@@ -73,7 +72,9 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
   /**
    * Live tracking is scoped to the Out for Delivery status: a rider's
    * position is recorded only while at least one delivery stop in one of
-   * their batches for today belongs to an out-for-delivery order.
+   * their confirmed, assigned batches belongs to an out-for-delivery order.
+   * Batch dates are scheduling targets; a delivery worked late still needs
+   * tracking. Confirmation keeps recording aligned with the tracking read gate.
    */
   private async hasActiveOutForDelivery(riderId: string): Promise<boolean> {
     const cached = this.activeDeliveryCache.get(riderId);
@@ -82,12 +83,10 @@ export class GpsService implements OnModuleInit, OnModuleDestroy {
     }
 
     let active = false;
-    const todayBatches = await this.batches.listForRider(
-      riderId,
-      philippineDateKey(this.clock.now()),
-    );
-    if (todayBatches.length > 0) {
-      const batchIds = new Set(todayBatches.map((batch) => batch.id));
+    const riderBatches = await this.batches.listForRider(riderId);
+    const confirmedBatches = riderBatches.filter((batch) => batch.isConfirmed);
+    if (confirmedBatches.length > 0) {
+      const batchIds = new Set(confirmedBatches.map((batch) => batch.id));
       const openDeliveryStops = (await this.stops.list()).filter(
         (stop) =>
           stop.batchId &&
