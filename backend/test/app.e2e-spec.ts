@@ -1257,6 +1257,7 @@ describe('Renier Express E2E', () => {
       ['post', '/admin/riders'],
       ['patch', '/admin/riders/:id'],
       ['post', '/admin/riders/:id/reactivate'],
+      ['post', '/admin/riders/:id/suspend'],
       ['post', '/admin/riders/:id/reset-password'],
     ])(
       'guards %s %s for every non-admin role and unauthenticated request',
@@ -1272,5 +1273,43 @@ describe('Renier Express E2E', () => {
         }
       },
     );
+
+    it('suspends a rider and reports it inactive', async () => {
+      const login = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'new.rider@example.test', password: temporaryPassword })
+        .expect(201);
+      const newRiderToken = (login.body as { accessToken: string }).accessToken;
+      await request(app.getHttpServer())
+        .patch('/rider/availability')
+        .set('Authorization', `Bearer ${newRiderToken}`)
+        .send({ isAvailable: true })
+        .expect(200);
+
+      type Row = { id: string; isActive: boolean; status: string };
+      const rowFor = async () => {
+        const listed = await request(app.getHttpServer())
+          .get('/admin/riders')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        return (listed.body as Row[]).find((row) => row.id === riderId)!;
+      };
+      expect(await rowFor()).toMatchObject({
+        isActive: true,
+        status: 'available',
+      });
+
+      // No body at all: the mobile client sends none, so the optional DTO
+      // has to pass the global ValidationPipe without one.
+      const suspended = await request(app.getHttpServer())
+        .post(`/admin/riders/${riderId}/suspend`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(201);
+      expect(suspended.body).toMatchObject({ id: riderId, isActive: false });
+
+      const row = await rowFor();
+      expect(row.isActive).toBe(false);
+      expect(row.status).not.toBe('available');
+    });
   });
 });

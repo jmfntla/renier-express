@@ -1,5 +1,6 @@
 import { CreateRiderDto } from './dto/create-rider.dto';
 import { UpdateRiderDto } from './dto/update-rider.dto';
+import { VerifyUserDto } from '../user/dto/verify-user.dto';
 import {
   Body,
   Controller,
@@ -62,6 +63,27 @@ export class RiderController {
   @ApiOperation({ summary: 'Reactivate a rider (admin)' })
   reactivateRider(@Param('id', riderIdParam) id: string) {
     return this.riderService.reactivateRider(id);
+  }
+
+  @Post('admin/riders/:id/suspend')
+  @Roles('admin')
+  @ApiOperation({
+    summary: 'Suspend a rider and revoke their sessions (admin)',
+    description:
+      'Refused with 400 while the rider holds a confirmed batch with an ' +
+      'incomplete delivery stop; reassign or unconfirm it first. The body ' +
+      'is optional.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'rider_profiles.id',
+    example: EXAMPLE_ENTITY_ID,
+  })
+  suspendRider(
+    @Param('id', riderIdParam) id: string,
+    @Body() dto: VerifyUserDto,
+  ) {
+    return this.riderService.suspendRider(id, dto.rejectionReason);
   }
 
   @Post('admin/riders/:id/reset-password')

@@ -36,6 +36,7 @@ class _StubRepository extends BackendRepository {
   Map<String, String>? updatedRiderData;
   String? resetRiderId;
   String? reactivatedRiderId;
+  String? suspendedRiderId;
   String? createError;
 
   @override
@@ -86,6 +87,11 @@ class _StubRepository extends BackendRepository {
   @override
   Future<void> reactivateRider(String accessToken, String riderId) async {
     reactivatedRiderId = riderId;
+  }
+
+  @override
+  Future<void> suspendRider(String accessToken, String riderId) async {
+    suspendedRiderId = riderId;
   }
 
   final List<bool> adminBookingsForceRefresh = [];
@@ -451,6 +457,33 @@ void main() {
       await tester.tap(find.text('Reactivate'));
       await tester.pumpAndSettle();
       expect(repo.reactivatedRiderId, 'suspended');
+    });
+
+    testWidgets('Riders tab suspends an active rider', (tester) async {
+      final repo = _StubRepository(
+        stubRiders: [
+          AdminRiderSummary.fromJson({
+            'id': 'active-rider',
+            'profileId': 'active-rider-profile',
+            'fullName': 'Active Rider',
+            'isActive': true,
+          }),
+        ],
+      );
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rider-menu-active-rider')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Suspend'));
+      await tester.pumpAndSettle();
+      expect(repo.suspendedRiderId, isNull);
+      await tester.tap(find.text('Suspend'));
+      await tester.pumpAndSettle();
+      // The backend route takes rider_profiles.id, not the profile id.
+      expect(repo.suspendedRiderId, 'active-rider');
+      expect(repo.reactivatedRiderId, isNull);
     });
 
     testWidgets(
