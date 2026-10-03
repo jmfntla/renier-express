@@ -943,7 +943,7 @@ class _RouteHeroFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 250,
+      constraints: const BoxConstraints(minHeight: 250),
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
@@ -954,11 +954,12 @@ class _RouteHeroFallback extends StatelessWidget {
         ),
       ),
       child: Stack(
+        alignment: Alignment.bottomLeft,
         children: [
           Positioned.fill(child: CustomPaint(painter: _MapGridPainter())),
-          const Positioned(
-            left: 18,
-            bottom: 36,
+          // A non-positioned label gives the frame its height as text wraps.
+          const Padding(
+            padding: EdgeInsets.fromLTRB(18, 90, 18, 36),
             child: Text(
               'Manila',
               style: TextStyle(

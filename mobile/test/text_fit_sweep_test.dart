@@ -599,6 +599,29 @@ void _expectParagraphsFit(WidgetTester tester) {
         paragraph.text.toPlainText() == 'Renier Express' ||
         paragraph.text.toPlainText() == 'Renier\nExpress';
     if (isLaidOut) {
+      final stack = element.findAncestorRenderObjectOfType<RenderStack>();
+      // Stack can silently clip positioned text without a RenderFlex error.
+      // Horizontal scroll strips intentionally allow content beyond a frame.
+      final shouldCheckStackWidth =
+          stack != null &&
+          stack.clipBehavior != Clip.none &&
+          !_hasHorizontalScrollAncestor(element);
+      if (shouldCheckStackWidth) {
+        final bounds = MatrixUtils.transformRect(
+          paragraph.getTransformTo(stack),
+          paragraph.paintBounds,
+        );
+        expect(
+          bounds.left,
+          greaterThanOrEqualTo(-0.01),
+          reason: paragraph.text.toPlainText(),
+        );
+        expect(
+          bounds.right,
+          lessThanOrEqualTo(stack.size.width + 0.01),
+          reason: paragraph.text.toPlainText(),
+        );
+      }
       expect(
         paragraph.didExceedMaxLines,
         isFalse,
@@ -617,6 +640,22 @@ void _expectParagraphsFit(WidgetTester tester) {
       );
     }
   }
+}
+
+bool _hasHorizontalScrollAncestor(Element element) {
+  var hasHorizontalScroll = false;
+  element.visitAncestorElements((ancestor) {
+    final widget = ancestor.widget;
+    final isHorizontalScroll =
+        widget is Scrollable &&
+        axisDirectionToAxis(widget.axisDirection) == Axis.horizontal;
+    if (isHorizontalScroll) {
+      hasHorizontalScroll = true;
+      return false;
+    }
+    return true;
+  });
+  return hasHorizontalScroll;
 }
 
 void main() {

@@ -1,30 +1,30 @@
-TC-011 regression output on unchanged main e8f01cc85937526c006a097fff2472fc952a212e
+TC-011 regression output on unchanged main 49bd2e3ddbd5db3b286454da1d36a0ecdd54be54
 Only the final test files, font fixture and test-only map dependency were copied.
 Command: flutter test --dart-define=API_BASE_URL=https://example.test test/text_fit_sweep_test.dart test/admin_home_screen_test.dart test/login_screen_test.dart --machine
-254 failed, 46 passed. Sweep: 252 failed, 36 passed.
+256 failed, 44 passed. Sweep: 254 failed, 34 passed.
 Excerpts below are literal assertion output with absolute worktree paths shortened.
 Non-ASCII diagnostic glyphs are escaped to keep this report ASCII.
-
-LoginScreen fits at 320dp x1.0
-  Expected: null
-    Actual: FlutterError:<A RenderFlex overflowed by 170 pixels on the right.>
-  A RenderFlex overflowed by 170 pixels on the right.>
 
 AdminHomeScreen keeps the stat card sublabel intact when the title wraps
   Expected: null
     Actual: FlutterError:<A RenderFlex overflowed by 61 pixels on the right.>
   A RenderFlex overflowed by 61 pixels on the right.>
 
-LoginScreen fits at 320dp x1.3
+LoginScreen fits at 320dp x1.0
   Expected: null
-    Actual: FlutterError:<A RenderFlex overflowed by 300 pixels on the right.>
-  A RenderFlex overflowed by 300 pixels on the right.>
+    Actual: FlutterError:<A RenderFlex overflowed by 170 pixels on the right.>
+  A RenderFlex overflowed by 170 pixels on the right.>
 
 AdminHomeScreen invite code button wraps at 1.3x without overflow
   A RenderFlex overflowed by 61 pixels on the right.
   Row:file://lib/screens/admin/admin_home_screen.dart:360:40
   Expected: true
     Actual: <false>
+
+LoginScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 300 pixels on the right.>
+  A RenderFlex overflowed by 300 pixels on the right.>
 
 LoginScreen fits at 320dp x2.0
   A RenderFlex overflowed by 90 pixels on the right.
@@ -202,73 +202,73 @@ AccountStatusScreen rejected fits at 320dp x1.0
   Expected: false
     Actual: <true>
   Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#82b86] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#16124] \u2190 \u22ef
 
 AccountStatusScreen rejected fits at 320dp x1.3
   Expected: false
     Actual: <true>
   Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#c38a6] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#a78bc] \u2190 \u22ef
 
 AccountStatusScreen rejected fits at 320dp x2.0
   Expected: false
     Actual: <true>
   Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#4fb79] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#4c3b0] \u2190 \u22ef
 
 AccountStatusScreen rejected fits at 360dp x1.0
   Expected: false
     Actual: <true>
   Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#a93fc] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#94954] \u2190 \u22ef
 
 AccountStatusScreen rejected fits at 360dp x1.3
   Expected: false
     Actual: <true>
   Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#28764] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#57fdb] \u2190 \u22ef
 
 AccountStatusScreen rejected fits at 360dp x2.0
   Expected: false
     Actual: <true>
   Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#669b6] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#99a64] \u2190 \u22ef
 
 AccountStatusScreen suspended fits at 320dp x1.0
   Expected: false
     Actual: <true>
   Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#42b9f] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#6dc96] \u2190 \u22ef
 
 AccountStatusScreen suspended fits at 320dp x1.3
   Expected: false
     Actual: <true>
   Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#3dd22] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#f190d] \u2190 \u22ef
 
 AccountStatusScreen suspended fits at 320dp x2.0
   Expected: false
     Actual: <true>
   Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#28f9a] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#869af] \u2190 \u22ef
 
 AccountStatusScreen suspended fits at 360dp x1.0
   Expected: false
     Actual: <true>
   Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#acbb5] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#77913] \u2190 \u22ef
 
 AccountStatusScreen suspended fits at 360dp x1.3
   Expected: false
     Actual: <true>
   Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#3375b] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#7890d] \u2190 \u22ef
 
 AccountStatusScreen suspended fits at 360dp x2.0
   Expected: false
     Actual: <true>
   Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
-  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#5a2cc] \u2190 \u22ef
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#e6e43] \u2190 \u22ef
 
 AdminHomeScreen fits at 320dp x1.3
   Expected: null
@@ -727,7 +727,7 @@ MemberOrdersScreen fits at 320dp x1.0
   Expected: false
     Actual: <true>
   Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
-  Padding-[GlobalKey#da0ec] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  Padding-[GlobalKey#dc5a7] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
   \u2190 \u22ef
 
 MemberOrdersScreen fits at 320dp x1.3
@@ -744,14 +744,14 @@ MemberOrdersScreen fits at 360dp x1.0
   Expected: false
     Actual: <true>
   Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
-  Padding-[GlobalKey#3f32e] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  Padding-[GlobalKey#ba8b8] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
   \u2190 \u22ef
 
 MemberOrdersScreen fits at 360dp x1.3
   Expected: false
     Actual: <true>
   Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
-  Padding-[GlobalKey#d6767] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  Padding-[GlobalKey#88ec3] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
   \u2190 \u22ef
 
 MemberOrdersScreen fits at 360dp x2.0
@@ -891,6 +891,12 @@ RiderRouteScreen fits at 360dp x2.0
     Actual: 'Multiple exceptions (4) were detected during the running of the current test, and at
   least one was unexpected.'
 
+DeliveryExecutionScreen fits at 320dp x1.0
+  Expected: a value less than or equal to <288.01>
+    Actual: <355.5>
+     Which: is not a value less than or equal to <288.01>
+  Manila
+
 DeliveryExecutionScreen fits at 320dp x1.3
   Expected: null
     Actual: FlutterError:<A RenderFlex overflowed by 34 pixels on the right.>
@@ -905,6 +911,12 @@ DeliveryExecutionScreen fits at 320dp x2.0
   Expected: null
     Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
   least one was unexpected.'
+
+DeliveryExecutionScreen fits at 360dp x1.0
+  Expected: a value less than or equal to <328.01>
+    Actual: <355.5>
+     Which: is not a value less than or equal to <328.01>
+  Manila
 
 DeliveryExecutionScreen fits at 360dp x1.3
   Expected: false
@@ -1599,14 +1611,14 @@ MemberOrdersScreen empty fits at 320dp x1.0
   Expected: false
     Actual: <true>
   Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
-  Padding-[GlobalKey#62ba4] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  Padding-[GlobalKey#43262] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
   \u2190 \u22ef
 
 MemberOrdersScreen empty fits at 320dp x1.3
   Expected: false
     Actual: <true>
   Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
-  Padding-[GlobalKey#12592] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  Padding-[GlobalKey#0fa7e] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
   \u2190 \u22ef
 
 MemberOrdersScreen empty fits at 320dp x2.0
@@ -1620,21 +1632,21 @@ MemberOrdersScreen empty fits at 360dp x1.0
   Expected: false
     Actual: <true>
   Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
-  Padding-[GlobalKey#4299b] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  Padding-[GlobalKey#86661] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
   \u2190 \u22ef
 
 MemberOrdersScreen empty fits at 360dp x1.3
   Expected: false
     Actual: <true>
   Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
-  Padding-[GlobalKey#e3f9b] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  Padding-[GlobalKey#e035f] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
   \u2190 \u22ef
 
 MemberOrdersScreen empty fits at 360dp x2.0
   Expected: false
     Actual: <true>
   All RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
-  Padding-[GlobalKey#d2703] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  Padding-[GlobalKey#07f79] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
   \u2190 \u22ef
 
 RiderRouteScreen empty fits at 320dp x1.0

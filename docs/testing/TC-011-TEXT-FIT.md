@@ -1,7 +1,7 @@
 # TC-011: narrow phones and large text
 
 Validated locally on October 4, 2026 with Flutter 3.47.1 / Dart 3.13.1.
-Base: `main` at `e8f01cc85937526c006a097fff2472fc952a212e`.
+Base: `main` at `49bd2e3ddbd5db3b286454da1d36a0ecdd54be54`.
 Branch: `fix/text-fit`.
 
 ## Change
@@ -9,7 +9,7 @@ Branch: `fix/text-fit`.
 Text in the shared brand bars, wordmark, headings, pills and role screens now
 wraps within available width. Independent labels and actions can move to a new
 run. Text-bearing fixed-height headers, number badges, registration/pickup
-photo prompts and the booking map fallback grow with their contents. The
+photo prompts and the booking/execution map fallbacks grow with their contents. The
 onboarding welcome page can scroll, and every onboarding page is swept.
 The selected registration ID photo retains its bounded 140dp frame; only the
 text prompt grows.
@@ -24,7 +24,9 @@ the new invite-code regression also checks that its label actually wraps.
 and 360dp, each 740dp high, at 1.0x, 1.3x and 2.0x: 288 tests. It visits lazy
 vertical content and all onboarding pages. Each visit requires
 `tester.takeException()` to be null. Static paragraphs must not exceed their
-line count or fall below their intrinsic height. DashboardBrandBar and
+line count or fall below their intrinsic height. Paragraphs inside clipping
+Stacks must also stay within the frame horizontally, except in intentional
+horizontal scrolling strips. DashboardBrandBar and
 WordmarkLogo use the exact intrinsic-width comparison; other paragraphs allow
 0.01dp at a fractional glyph-width boundary.
 
@@ -42,9 +44,9 @@ not silently remove populated rows as the test ages.
 The original main suite passed all 162 tests before adding these regressions.
 The final regression harness was then copied to a separate worktree with
 unchanged main library sources, together with its test-only fixture/dependency.
-The focused run on that worktree failed 254 tests and passed 46: 252 sweep
+The focused run on that worktree failed 256 tests and passed 44: 254 sweep
 failures, the invite-code wrap test, and the existing stat-card test after
-removing its exception drain. The 36 sweep cases that already fit passed on
+removing its exception drain. The 34 sweep cases that already fit passed on
 main; they were not made to fail artificially.
 
 [Every failed case and its assertion output](TC-011-MAIN-FAILURES.txt) is saved
@@ -88,7 +90,7 @@ Expected: true
 | CreateBookingScreen | 5 | 1 |
 | BookingDetailScreen | 6 | 0 |
 | RiderRouteScreen | 6 | 0 |
-| DeliveryExecutionScreen | 4 | 2 |
+| DeliveryExecutionScreen | 6 | 0 |
 | RiderDeliveryHistoryScreen | 6 | 0 |
 | RiderEarningsScreen | 3 | 3 |
 | DashboardBrandBar | 4 | 2 |

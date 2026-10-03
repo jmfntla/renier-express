@@ -1168,6 +1168,7 @@ class _TrackingMapFallback extends StatelessWidget {
         : 'Waiting for the rider to send the next GPS update.';
 
     return Container(
+      constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
         borderRadius: const BorderRadius.all(AppRadii.md),
