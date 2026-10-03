@@ -44,6 +44,17 @@ export class PostgresRiderProfileRepository extends RiderProfileRepository {
     super();
   }
 
+  async updateVehiclePlate(
+    id: string,
+    vehiclePlate: string,
+  ): Promise<RiderProfile | undefined> {
+    const { rows } = await this.pg.query<RiderProfileRow>(
+      'UPDATE rider_profiles SET vehicle_plate = $1, updated_at = now() WHERE id = $2 RETURNING *',
+      [vehiclePlate, id],
+    );
+    return rows[0] ? rowToRider(rows[0]) : undefined;
+  }
+
   async list(): Promise<RiderProfile[]> {
     const { rows } = await this.pg.query<RiderProfileRow>(
       'SELECT * FROM rider_profiles ORDER BY created_at ASC',

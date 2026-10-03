@@ -904,6 +904,17 @@ export class AppStore {
     return rider;
   }
 
+  updateRiderVehiclePlate(
+    id: string,
+    vehiclePlate: string,
+  ): RiderProfile | undefined {
+    const rider = this.getRiderProfile(id);
+    if (!rider) return undefined;
+    rider.vehiclePlate = vehiclePlate;
+    rider.updatedAt = nowIso();
+    return rider;
+  }
+
   updateRiderCoverageZone(
     id: string,
     coverageZone: string[],
