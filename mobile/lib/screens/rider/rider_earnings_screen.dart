@@ -63,10 +63,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                 title: 'Earnings',
                 leading: IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 18,
-                  ),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
               Expanded(
@@ -77,10 +74,13 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                     children: [
                       Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  child: snapshot.connectionState == ConnectionState.waiting
+                        child:
+                            snapshot.connectionState == ConnectionState.waiting
                       ? const Padding(
                           padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
                         )
                       : snapshot.hasError
                       ? EmptyStateCard(
@@ -117,7 +117,9 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    currency.format(summary.todayEarningsPhp),
+                                          currency.format(
+                                            summary.todayEarningsPhp,
+                                          ),
                                     style: Theme.of(context)
                                         .textTheme
                                         .headlineMedium
@@ -129,7 +131,9 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     '${summary.todayCompleted} completed deliveries',
-                                    style: const TextStyle(color: Colors.white),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
                                   ),
                                 ],
                               ),
@@ -137,27 +141,29 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                             const SizedBox(height: 14),
                             SurfaceCard(
                               tint: AppColors.surfaceAlt,
-                              child: Row(
+                                    child: Wrap(
                                 children: [
                                   const Icon(
                                     Icons.verified_rounded,
                                     color: AppColors.teal,
                                   ),
                                   const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
+                                        Text(
                                       '${summary.totalCompleted} all-time completed deliveries',
                                       style: Theme.of(
                                         context,
                                       ).textTheme.titleMedium,
                                     ),
-                                  ),
                                   Text(
-                                    currency.format(summary.totalEarningsPhp),
+                                          currency.format(
+                                            summary.totalEarningsPhp,
+                                          ),
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleMedium
-                                        ?.copyWith(color: AppColors.primary),
+                                              ?.copyWith(
+                                                color: AppColors.primary,
+                                              ),
                                   ),
                                 ],
                               ),
@@ -165,12 +171,16 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                             const SizedBox(height: 18),
                             Text(
                               'Last 7 Days',
-                              style: Theme.of(context).textTheme.titleLarge,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
                             ),
                             const SizedBox(height: 10),
                             ...summary.history.map(
                               (day) => Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
+                                      padding: const EdgeInsets.only(
+                                        bottom: 10,
+                                      ),
                                 child: SurfaceCard(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,

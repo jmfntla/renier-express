@@ -255,8 +255,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 32),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
                       children: [
                         Text(
                           'Don\'t have an account? ',

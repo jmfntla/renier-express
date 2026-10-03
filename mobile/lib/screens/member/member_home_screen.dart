@@ -412,11 +412,9 @@ class _MemberOrderCard extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
+          child: Wrap(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Column(
                   children: [
                     Text(
                       booking.referenceCode,
@@ -456,7 +454,6 @@ class _MemberOrderCard extends StatelessWidget {
                       ),
                   ],
                 ),
-              ),
               if (showTrack)
                 TestKeys.semantics(
                   TestKeys.memberHomeTrackOrder(booking.id),

@@ -951,19 +951,17 @@ class _OptimizationBanner extends StatelessWidget {
       width: double.infinity,
       color: AppColors.amberTint,
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      child: Row(
+      child: Wrap(
         children: [
           const Icon(Icons.route_outlined, size: 16, color: AppColors.amber),
           const SizedBox(width: 8),
-          Expanded(
-            child: Text(
+          Text(
               'Route optimization needed',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
-          ),
           TextButton(
             onPressed: isOptimizing ? null : onRunOptimization,
             style: TextButton.styleFrom(
@@ -1195,11 +1193,13 @@ class _BatchRouteCard extends StatelessWidget {
                 color: accent,
               ),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: accent,
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -1385,7 +1385,7 @@ class _StopCard extends StatelessWidget {
                         children: [
                           Container(
                             width: 26,
-                            height: 26,
+                            constraints: const BoxConstraints(minHeight: 26),
                             decoration: BoxDecoration(
                               color: stop.isCompleted
                                   ? AppColors.teal
@@ -1840,7 +1840,6 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -2414,7 +2413,6 @@ class _SplitBinChip extends StatelessWidget {
               color: accent,
               fontWeight: FontWeight.w700,
             ),
-            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 2),
           Text(
@@ -2713,7 +2711,6 @@ class _MergeBatchChip extends StatelessWidget {
               color: fgColor,
               fontWeight: FontWeight.w700,
             ),
-            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 2),
           Text(

@@ -958,8 +958,8 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
             children: [
               // Navigator header (not shown for "all")
               if (_range != 'all') ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
                     IconButton(
                       onPressed: _prev,
@@ -1127,7 +1127,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                 child: Center(
                   child: Container(
                     width: 30,
-                    height: 30,
+                    constraints: const BoxConstraints(minHeight: 30),
                     margin: const EdgeInsets.symmetric(vertical: 2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
@@ -1363,11 +1363,15 @@ class _RatingPill extends StatelessWidget {
             color: color,
           ),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: unrated ? AppColors.textSecondary : AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: unrated
+                      ? AppColors.textSecondary
+                      : AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

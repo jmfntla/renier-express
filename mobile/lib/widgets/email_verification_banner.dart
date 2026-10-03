@@ -34,8 +34,7 @@ class EmailVerificationBanner extends ConsumerWidget {
           key: TestKeys.verifyEmailBanner,
           tint: AppColors.amberTint,
           borderColor: AppColors.amber,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Wrap(
             children: [
               const Icon(
                 Icons.mark_email_unread_outlined,
@@ -43,9 +42,7 @@ class EmailVerificationBanner extends ConsumerWidget {
                 size: 22,
               ),
               const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Column(
                   children: [
                     Text(
                       'Confirm your email',
@@ -61,7 +58,6 @@ class EmailVerificationBanner extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
               const SizedBox(width: 8),
               TextButton(
                 onPressed: () => context.push('/account/verify-email'),

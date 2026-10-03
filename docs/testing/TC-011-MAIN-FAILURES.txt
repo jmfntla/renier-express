@@ -1,0 +1,1674 @@
+TC-011 regression output on unchanged main e8f01cc85937526c006a097fff2472fc952a212e
+Only the final test files, font fixture and test-only map dependency were copied.
+Command: flutter test --dart-define=API_BASE_URL=https://example.test test/text_fit_sweep_test.dart test/admin_home_screen_test.dart test/login_screen_test.dart --machine
+254 failed, 46 passed. Sweep: 252 failed, 36 passed.
+Excerpts below are literal assertion output with absolute worktree paths shortened.
+Non-ASCII diagnostic glyphs are escaped to keep this report ASCII.
+
+LoginScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 170 pixels on the right.>
+  A RenderFlex overflowed by 170 pixels on the right.>
+
+AdminHomeScreen keeps the stat card sublabel intact when the title wraps
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 61 pixels on the right.>
+  A RenderFlex overflowed by 61 pixels on the right.>
+
+LoginScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 300 pixels on the right.>
+  A RenderFlex overflowed by 300 pixels on the right.>
+
+AdminHomeScreen invite code button wraps at 1.3x without overflow
+  A RenderFlex overflowed by 61 pixels on the right.
+  Row:file://lib/screens/admin/admin_home_screen.dart:360:40
+  Expected: true
+    Actual: <false>
+
+LoginScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 90 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:195:12
+  A RenderFlex overflowed by 604 pixels on the right.
+  Row:file://lib/screens/auth/login_screen.dart:258:28
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+LoginScreen fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 130 pixels on the right.>
+  A RenderFlex overflowed by 130 pixels on the right.>
+
+LoginScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 260 pixels on the right.>
+  A RenderFlex overflowed by 260 pixels on the right.>
+
+LoginScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 50 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:195:12
+  A RenderFlex overflowed by 564 pixels on the right.
+  Row:file://lib/screens/auth/login_screen.dart:258:28
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RegisterScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Create Account RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+RegisterScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Create Account RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+RegisterScreen fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Create Account RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+RegisterScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Create Account RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+RegisterScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Create Account RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+RegisterScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Create Account RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+ForgotPasswordScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Reset Password RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+ForgotPasswordScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Reset Password RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+ForgotPasswordScreen fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Reset Password RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+ForgotPasswordScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Reset Password RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+ForgotPasswordScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Reset Password RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+ForgotPasswordScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Reset Password RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+PendingApprovalScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 MediaQuery \u2190 Padding \u2190 SafeArea \u2190 \u22ef
+
+PendingApprovalScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 MediaQuery \u2190 Padding \u2190 SafeArea \u2190 \u22ef
+
+PendingApprovalScreen fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 MediaQuery \u2190 Padding \u2190 SafeArea \u2190 \u22ef
+
+PendingApprovalScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 MediaQuery \u2190 Padding \u2190 SafeArea \u2190 \u22ef
+
+PendingApprovalScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 MediaQuery \u2190 Padding \u2190 SafeArea \u2190 \u22ef
+
+PendingApprovalScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 MediaQuery \u2190 Padding \u2190 SafeArea \u2190 \u22ef
+
+VerifyEmailScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Confirm Email RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+VerifyEmailScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Confirm Email RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+VerifyEmailScreen fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Confirm Email RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+VerifyEmailScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Confirm Email RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+VerifyEmailScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Confirm Email RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+VerifyEmailScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Confirm Email RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AccountStatusScreen rejected fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#82b86] \u2190 \u22ef
+
+AccountStatusScreen rejected fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#c38a6] \u2190 \u22ef
+
+AccountStatusScreen rejected fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#4fb79] \u2190 \u22ef
+
+AccountStatusScreen rejected fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#a93fc] \u2190 \u22ef
+
+AccountStatusScreen rejected fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#28764] \u2190 \u22ef
+
+AccountStatusScreen rejected fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Registration Update RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#669b6] \u2190 \u22ef
+
+AccountStatusScreen suspended fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#42b9f] \u2190 \u22ef
+
+AccountStatusScreen suspended fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#3dd22] \u2190 \u22ef
+
+AccountStatusScreen suspended fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#28f9a] \u2190 \u22ef
+
+AccountStatusScreen suspended fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#acbb5] \u2190 \u22ef
+
+AccountStatusScreen suspended fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#3375b] \u2190 \u22ef
+
+AccountStatusScreen suspended fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Account Suspended RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Column \u2190
+  MediaQuery \u2190 Padding \u2190 SafeArea \u2190 KeyedSubtree-[GlobalKey#5a2cc] \u2190 \u22ef
+
+AdminHomeScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 63 pixels on the right.>
+  A RenderFlex overflowed by 63 pixels on the right.>
+
+AdminHomeScreen fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 220 pixels on the right.>
+  A RenderFlex overflowed by 220 pixels on the right.>
+
+AdminHomeScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 23 pixels on the right.>
+  A RenderFlex overflowed by 23 pixels on the right.>
+
+AdminHomeScreen fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 180 pixels on the right.>
+  A RenderFlex overflowed by 180 pixels on the right.>
+
+AdminProfileScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 4.1 pixels on the right.>
+  A RenderFlex overflowed by 4.1 pixels on the right.>
+
+AdminProfileScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 97 pixels on the right.
+  Row:file://lib/screens/admin/admin_profile_screen.dart:189:31
+  A RenderFlex overflowed by 0.700 pixels on the right.
+  Row:file://lib/widgets/email_verification_banner.dart:37:18
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminProfileScreen fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 57 pixels on the right.>
+  A RenderFlex overflowed by 57 pixels on the right.>
+
+AdminNotificationsScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 78 pixels on the right.>
+  A RenderFlex overflowed by 78 pixels on the right.>
+
+AdminNotificationsScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 166 pixels on the right.>
+  A RenderFlex overflowed by 166 pixels on the right.>
+
+AdminNotificationsScreen fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 370 pixels on the right.>
+  A RenderFlex overflowed by 370 pixels on the right.>
+
+AdminNotificationsScreen fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 38 pixels on the right.>
+  A RenderFlex overflowed by 38 pixels on the right.>
+
+AdminNotificationsScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 126 pixels on the right.>
+  A RenderFlex overflowed by 126 pixels on the right.>
+
+AdminNotificationsScreen fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 330 pixels on the right.>
+  A RenderFlex overflowed by 330 pixels on the right.>
+
+MemberHomeScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 63 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 34 pixels on the right.
+  Row:file://lib/screens/member/member_home_screen.dart:415:18
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+MemberHomeScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 220 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 168 pixels on the right.
+  Row:file://lib/screens/member/member_home_screen.dart:415:18
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+MemberHomeScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 23 pixels on the right.>
+  A RenderFlex overflowed by 23 pixels on the right.>
+
+MemberHomeScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 180 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 128 pixels on the right.
+  Row:file://lib/screens/member/member_home_screen.dart:415:18
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+MemberProfileScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 176 pixels on the right.>
+  A RenderFlex overflowed by 176 pixels on the right.>
+
+MemberProfileScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 306 pixels on the right.>
+  A RenderFlex overflowed by 306 pixels on the right.>
+
+MemberProfileScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 610 pixels on the right.
+  Row:file://lib/screens/member/member_profile_screen.dart:123:27
+  A RenderFlex overflowed by 0.700 pixels on the right.
+  Row:file://lib/widgets/email_verification_banner.dart:37:18
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+MemberProfileScreen fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 136 pixels on the right.>
+  A RenderFlex overflowed by 136 pixels on the right.>
+
+MemberProfileScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 266 pixels on the right.>
+  A RenderFlex overflowed by 266 pixels on the right.>
+
+MemberProfileScreen fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 570 pixels on the right.>
+  A RenderFlex overflowed by 570 pixels on the right.>
+
+MemberNotificationsScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 78 pixels on the right.>
+  A RenderFlex overflowed by 78 pixels on the right.>
+
+MemberNotificationsScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 166 pixels on the right.>
+  A RenderFlex overflowed by 166 pixels on the right.>
+
+MemberNotificationsScreen fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 370 pixels on the right.>
+  A RenderFlex overflowed by 370 pixels on the right.>
+
+MemberNotificationsScreen fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 38 pixels on the right.>
+  A RenderFlex overflowed by 38 pixels on the right.>
+
+MemberNotificationsScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 126 pixels on the right.>
+  A RenderFlex overflowed by 126 pixels on the right.>
+
+MemberNotificationsScreen fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 330 pixels on the right.>
+  A RenderFlex overflowed by 330 pixels on the right.>
+
+RiderHomeScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 54 pixels on the right.>
+  A RenderFlex overflowed by 54 pixels on the right.>
+
+RiderHomeScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 63 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 134 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:483:39
+  A RenderFlex overflowed by 61 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:978:21
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderHomeScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 220 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 57 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:1032:14
+  A RenderFlex overflowed by 320 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:483:39
+  A RenderFlex overflowed by 77 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:933:21
+  A RenderFlex overflowed by 209 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:978:21
+  Expected: null
+    Actual: 'Multiple exceptions (5) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderHomeScreen fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 14 pixels on the right.>
+  A RenderFlex overflowed by 14 pixels on the right.>
+
+RiderHomeScreen fits at 360dp x1.3
+  A RenderFlex overflowed by 23 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 94 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:483:39
+  A RenderFlex overflowed by 21 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:978:21
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderHomeScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 180 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 17 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:1032:14
+  A RenderFlex overflowed by 280 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:483:39
+  A RenderFlex overflowed by 37 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:933:21
+  A RenderFlex overflowed by 169 pixels on the right.
+  Row:file://lib/screens/rider/rider_home_screen.dart:978:21
+  Expected: null
+    Actual: 'Multiple exceptions (5) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderProfileScreen fits at 320dp x1.0
+  A RenderFlex overflowed by 77 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:1357:14
+  A RenderFlex overflowed by 11 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:961:17
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderProfileScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 127 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:1357:14
+  A RenderFlex overflowed by 62 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:961:17
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderProfileScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 245 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:1357:14
+  A RenderFlex overflowed by 179 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:961:17
+  A RenderFlex overflowed by 0.700 pixels on the right.
+  Row:file://lib/widgets/email_verification_banner.dart:37:18
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderProfileScreen fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 37 pixels on the right.>
+  A RenderFlex overflowed by 37 pixels on the right.>
+
+RiderProfileScreen fits at 360dp x1.3
+  A RenderFlex overflowed by 87 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:1357:14
+  A RenderFlex overflowed by 22 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:961:17
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderProfileScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 205 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:1357:14
+  A RenderFlex overflowed by 139 pixels on the right.
+  Row:file://lib/screens/rider/rider_profile_screen.dart:961:17
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderNotificationsScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 78 pixels on the right.>
+  A RenderFlex overflowed by 78 pixels on the right.>
+
+RiderNotificationsScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 166 pixels on the right.>
+  A RenderFlex overflowed by 166 pixels on the right.>
+
+RiderNotificationsScreen fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 370 pixels on the right.>
+  A RenderFlex overflowed by 370 pixels on the right.>
+
+RiderNotificationsScreen fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 38 pixels on the right.>
+  A RenderFlex overflowed by 38 pixels on the right.>
+
+RiderNotificationsScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 126 pixels on the right.>
+  A RenderFlex overflowed by 126 pixels on the right.>
+
+RiderNotificationsScreen fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 330 pixels on the right.>
+  A RenderFlex overflowed by 330 pixels on the right.>
+
+AdminOrdersScreen batches fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+MemberOrdersScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
+  Padding-[GlobalKey#da0ec] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  \u2190 \u22ef
+
+MemberOrdersScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 19 pixels on the right.>
+  A RenderFlex overflowed by 19 pixels on the right.>
+
+MemberOrdersScreen fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 142 pixels on the right.>
+  A RenderFlex overflowed by 142 pixels on the right.>
+
+MemberOrdersScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
+  Padding-[GlobalKey#3f32e] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  \u2190 \u22ef
+
+MemberOrdersScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
+  Padding-[GlobalKey#d6767] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  \u2190 \u22ef
+
+MemberOrdersScreen fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 102 pixels on the right.>
+  A RenderFlex overflowed by 102 pixels on the right.>
+
+CreateBookingScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  New Booking RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container
+  \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+CreateBookingScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  New Booking RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container
+  \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+CreateBookingScreen fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  New Booking RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container
+  \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+CreateBookingScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  New Booking RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container
+  \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+CreateBookingScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  New Booking RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container
+  \u2190 CenteredTitleBar \u2190 Column \u2190 _FormScope \u2190 WillPopScope \u2190 \u22ef
+
+BookingDetailScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 2.0 pixels on the bottom.>
+  A RenderFlex overflowed by 2.0 pixels on the bottom.>
+
+BookingDetailScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 33 pixels on the right.
+  Row:file://lib/screens/member/booking_detail_screen.dart:811:9
+  A RenderFlex overflowed by 18 pixels on the right.
+  Row:file://lib/screens/member/booking_detail_screen.dart:941:9
+  A RenderFlex overflowed by 67 pixels on the bottom.
+  Column:file://lib/screens/member/booking_detail_screen.dart:1185:18
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+BookingDetailScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 156 pixels on the right.
+  Row:file://lib/screens/member/booking_detail_screen.dart:811:9
+  A RenderFlex overflowed by 134 pixels on the right.
+  Row:file://lib/screens/member/booking_detail_screen.dart:941:9
+  A RenderFlex overflowed by 258 pixels on the bottom.
+  Column:file://lib/screens/member/booking_detail_screen.dart:1185:18
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+BookingDetailScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Booking Details RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<BookingDetail> \u2190 MediaQuery \u2190 \u22ef
+
+BookingDetailScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 36 pixels on the bottom.>
+  A RenderFlex overflowed by 36 pixels on the bottom.>
+
+BookingDetailScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 116 pixels on the right.
+  Row:file://lib/screens/member/booking_detail_screen.dart:811:9
+  A RenderFlex overflowed by 94 pixels on the right.
+  Row:file://lib/screens/member/booking_detail_screen.dart:941:9
+  A RenderFlex overflowed by 258 pixels on the bottom.
+  Column:file://lib/screens/member/booking_detail_screen.dart:1185:18
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderRouteScreen fits at 320dp x1.0
+  A RenderFlex overflowed by 6.0 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:416:11
+  A RenderFlex overflowed by 28 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:369:20
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderRouteScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 72 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:416:11
+  A RenderFlex overflowed by 120 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:369:20
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderRouteScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 226 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:416:11
+  A RenderFlex overflowed by 116 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:369:20
+  A RenderFlex overflowed by 336 pixels on the right.
+  Expected: null
+    Actual: 'Multiple exceptions (4) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderRouteScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  RE-20261004-MKT-01 RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<List<RouteStop>> \u2190 MediaQuery \u2190 \u22ef
+
+RiderRouteScreen fits at 360dp x1.3
+  A RenderFlex overflowed by 32 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:416:11
+  A RenderFlex overflowed by 80 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:369:20
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderRouteScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 186 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:416:11
+  A RenderFlex overflowed by 76 pixels on the right.
+  Row:file://lib/screens/rider/rider_route_screen.dart:369:20
+  A RenderFlex overflowed by 296 pixels on the right.
+  Expected: null
+    Actual: 'Multiple exceptions (4) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+DeliveryExecutionScreen fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 34 pixels on the right.>
+  A RenderFlex overflowed by 34 pixels on the right.>
+
+DeliveryExecutionScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 112 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:693:14
+  A RenderFlex overflowed by 105 pixels on the right.
+  Row:file://lib/screens/rider/delivery_execution_screen.dart:1176:22
+  A RenderFlex overflowed by 161 pixels on the right.
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+DeliveryExecutionScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Delivery 1 RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container \u2190
+  CenteredTitleBar \u2190 Column \u2190 FutureBuilder<BookingDetail> \u2190 MediaQuery \u2190 \u22ef
+
+DeliveryExecutionScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 72 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:693:14
+  A RenderFlex overflowed by 65 pixels on the right.
+  Row:file://lib/screens/rider/delivery_execution_screen.dart:1176:22
+  A RenderFlex overflowed by 121 pixels on the right.
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderDeliveryHistoryScreen fits at 320dp x1.0
+  A RenderFlex overflowed by 51 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:576:14
+  A RenderFlex overflowed by 84 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:327:37
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderDeliveryHistoryScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 43 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:460:11
+  A RenderFlex overflowed by 0.200 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:576:14
+  A RenderFlex overflowed by 129 pixels on the right.
+  A RenderFlex overflowed by 187 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:327:37
+  Expected: null
+    Actual: 'Multiple exceptions (4) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderDeliveryHistoryScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 198 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:460:11
+  A RenderFlex overflowed by 87 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:576:14
+  A RenderFlex overflowed by 115 pixels on the right.
+  A RenderFlex overflowed by 313 pixels on the right.
+  A RenderFlex overflowed by 428 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:327:37
+  Expected: null
+    Actual: 'Multiple exceptions (5) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderDeliveryHistoryScreen fits at 360dp x1.0
+  A RenderFlex overflowed by 11 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:576:14
+  A RenderFlex overflowed by 44 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:327:37
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderDeliveryHistoryScreen fits at 360dp x1.3
+  A RenderFlex overflowed by 3.5 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:460:11
+  A RenderFlex overflowed by 89 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:576:14
+  A RenderFlex overflowed by 147 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:327:37
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderDeliveryHistoryScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 158 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:460:11
+  A RenderFlex overflowed by 47 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:576:14
+  A RenderFlex overflowed by 75 pixels on the right.
+  A RenderFlex overflowed by 273 pixels on the right.
+  A RenderFlex overflowed by 388 pixels on the right.
+  Row:file://lib/screens/rider/rider_delivery_history_screen.dart:327:37
+  Expected: null
+    Actual: 'Multiple exceptions (5) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+RiderEarningsScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Earnings RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container \u2190
+  CenteredTitleBar \u2190 Column \u2190 FutureBuilder<RiderEarningsSummary> \u2190 MediaQuery \u2190 \u22ef
+
+RiderEarningsScreen fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 7.1 pixels on the right.>
+  A RenderFlex overflowed by 7.1 pixels on the right.>
+
+RiderEarningsScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Earnings RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container \u2190
+  CenteredTitleBar \u2190 Column \u2190 FutureBuilder<RiderEarningsSummary> \u2190 MediaQuery \u2190 \u22ef
+
+DashboardBrandBar fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 63 pixels on the right.>
+  A RenderFlex overflowed by 63 pixels on the right.>
+
+DashboardBrandBar fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 220 pixels on the right.>
+  A RenderFlex overflowed by 220 pixels on the right.>
+
+DashboardBrandBar fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 23 pixels on the right.>
+  A RenderFlex overflowed by 23 pixels on the right.>
+
+DashboardBrandBar fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 180 pixels on the right.>
+  A RenderFlex overflowed by 180 pixels on the right.>
+
+WordmarkLogo fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 90 pixels on the right.>
+  A RenderFlex overflowed by 90 pixels on the right.>
+
+WordmarkLogo fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 50 pixels on the right.>
+  A RenderFlex overflowed by 50 pixels on the right.>
+
+AdminBatchDetailScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 182 pixels on the right.>
+  A RenderFlex overflowed by 182 pixels on the right.>
+
+AdminBatchDetailScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  BATCH-001 RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container \u2190
+  CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminBatchDetailScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 85 pixels on the right.
+  Row:file://lib/screens/admin/admin_batch_detail_screen.dart:954:14
+  A RenderFlex overflowed by 68 pixels on the bottom.
+  Column:file://lib/screens/admin/admin_batch_detail_screen.dart:786:12
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminBatchDetailScreen fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 142 pixels on the right.>
+  A RenderFlex overflowed by 142 pixels on the right.>
+
+AdminBatchDetailScreen fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 262 pixels on the right.>
+  A RenderFlex overflowed by 262 pixels on the right.>
+
+AdminBatchDetailScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 45 pixels on the right.
+  Row:file://lib/screens/admin/admin_batch_detail_screen.dart:954:14
+  A RenderFlex overflowed by 68 pixels on the bottom.
+  Column:file://lib/screens/admin/admin_batch_detail_screen.dart:786:12
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminGenerateBatchesFlowScreen fits at 320dp x1.0
+  A RenderFlex overflowed by 104 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1125:24
+  A RenderFlex overflowed by 214 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1796:11
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminGenerateBatchesFlowScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 203 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1125:24
+  A RenderFlex overflowed by 354 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1796:11
+  A RenderFlex overflowed by 25 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1814:11
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminGenerateBatchesFlowScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 434 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1125:24
+  A RenderFlex overflowed by 678 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1796:11
+  A RenderFlex overflowed by 161 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1814:11
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminGenerateBatchesFlowScreen fits at 360dp x1.0
+  A RenderFlex overflowed by 64 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1125:24
+  A RenderFlex overflowed by 174 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1796:11
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminGenerateBatchesFlowScreen fits at 360dp x1.3
+  A RenderFlex overflowed by 163 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1125:24
+  A RenderFlex overflowed by 314 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1796:11
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminGenerateBatchesFlowScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 394 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1125:24
+  A RenderFlex overflowed by 638 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1796:11
+  A RenderFlex overflowed by 121 pixels on the right.
+  Row:file://lib/screens/admin/admin_generate_batches_flow_screen.dart:1814:11
+  Expected: null
+    Actual: 'Multiple exceptions (3) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminCreateOrderScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  New Manual Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminCreateOrderScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  New Manual Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminCreateOrderScreen fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  New Manual Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminCreateOrderScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  New Manual Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminCreateOrderScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  New Manual Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminCreateOrderScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  New Manual Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+MemberOnboardingScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 6.0 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:195:12
+  A RenderFlex overflowed by 40 pixels on the bottom.
+  Column:file://lib/screens/member/member_onboarding_screen.dart:151:14
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+MemberOnboardingScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 114 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:195:12
+  A RenderFlex overflowed by 670 pixels on the bottom.
+  Column:file://lib/screens/member/member_onboarding_screen.dart:151:14
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+MemberOnboardingScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 74 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:195:12
+  A RenderFlex overflowed by 510 pixels on the bottom.
+  Column:file://lib/screens/member/member_onboarding_screen.dart:151:14
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+DeliveryPodScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Proof of Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<BookingDetail> \u2190 Stack \u2190 \u22ef
+
+DeliveryPodScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Proof of Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<BookingDetail> \u2190 Stack \u2190 \u22ef
+
+DeliveryPodScreen fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Proof of Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<BookingDetail> \u2190 Stack \u2190 \u22ef
+
+DeliveryPodScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Proof of Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<BookingDetail> \u2190 Stack \u2190 \u22ef
+
+DeliveryPodScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Proof of Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<BookingDetail> \u2190 Stack \u2190 \u22ef
+
+DeliveryPodScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Proof of Delivery RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<BookingDetail> \u2190 Stack \u2190 \u22ef
+
+PickupProofScreen fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 8.0 pixels on the right.>
+  A RenderFlex overflowed by 8.0 pixels on the right.>
+
+PickupProofScreen fits at 320dp x1.3
+  A RenderFlex overflowed by 87 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:693:14
+  A RenderFlex overflowed by 49 pixels on the bottom.
+  Column:file://lib/screens/rider/pickup_proof_screen.dart:541:14
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+PickupProofScreen fits at 320dp x2.0
+  A RenderFlex overflowed by 272 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:693:14
+  A RenderFlex overflowed by 278 pixels on the bottom.
+  Column:file://lib/screens/rider/pickup_proof_screen.dart:541:14
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+PickupProofScreen fits at 360dp x1.3
+  A RenderFlex overflowed by 47 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:693:14
+  A RenderFlex overflowed by 28 pixels on the bottom.
+  Column:file://lib/screens/rider/pickup_proof_screen.dart:541:14
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+PickupProofScreen fits at 360dp x2.0
+  A RenderFlex overflowed by 232 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:693:14
+  A RenderFlex overflowed by 246 pixels on the bottom.
+  Column:file://lib/screens/rider/pickup_proof_screen.dart:541:14
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+PendingMemberShellScreen fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 PendingApprovalScreen \u2190 Expanded \u2190 Column \u2190 \u22ef
+
+PendingMemberShellScreen fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 PendingApprovalScreen \u2190 Expanded \u2190 Column \u2190 \u22ef
+
+PendingMemberShellScreen fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 PendingApprovalScreen \u2190 Expanded \u2190 Column \u2190 \u22ef
+
+PendingMemberShellScreen fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 PendingApprovalScreen \u2190 Expanded \u2190 Column \u2190 \u22ef
+
+PendingMemberShellScreen fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 PendingApprovalScreen \u2190 Expanded \u2190 Column \u2190 \u22ef
+
+PendingMemberShellScreen fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Registration Submitted RichText \u2190 Text \u2190 Column \u2190 Expanded \u2190 Row \u2190 Padding \u2190 AppTopBar \u2190 Semantics \u2190
+  Column \u2190 PendingApprovalScreen \u2190 Expanded \u2190 Column \u2190 \u22ef
+
+AdminHomeScreen empty fits at 320dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 76 pixels on the right.>
+  A RenderFlex overflowed by 76 pixels on the right.>
+
+AdminHomeScreen empty fits at 320dp x1.3
+  A RenderFlex overflowed by 63 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 153 pixels on the right.
+  Row:file://lib/screens/admin/admin_home_screen.dart:360:40
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminHomeScreen empty fits at 320dp x2.0
+  A RenderFlex overflowed by 220 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 332 pixels on the right.
+  Row:file://lib/screens/admin/admin_home_screen.dart:360:40
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminHomeScreen empty fits at 360dp x1.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 36 pixels on the right.>
+  A RenderFlex overflowed by 36 pixels on the right.>
+
+AdminHomeScreen empty fits at 360dp x1.3
+  A RenderFlex overflowed by 23 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 113 pixels on the right.
+  Row:file://lib/screens/admin/admin_home_screen.dart:360:40
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminHomeScreen empty fits at 360dp x2.0
+  A RenderFlex overflowed by 180 pixels on the right.
+  Row:file://lib/widgets/app_ui.dart:85:14
+  A RenderFlex overflowed by 292 pixels on the right.
+  Row:file://lib/screens/admin/admin_home_screen.dart:360:40
+  Expected: null
+    Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at
+  least one was unexpected.'
+
+AdminNotificationsScreen empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 MediaQuery \u2190 \u22ef
+
+AdminNotificationsScreen empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 MediaQuery \u2190 \u22ef
+
+AdminNotificationsScreen empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 MediaQuery \u2190 \u22ef
+
+MemberHomeScreen empty fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 63 pixels on the right.>
+  A RenderFlex overflowed by 63 pixels on the right.>
+
+MemberHomeScreen empty fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 220 pixels on the right.>
+  A RenderFlex overflowed by 220 pixels on the right.>
+
+MemberHomeScreen empty fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 23 pixels on the right.>
+  A RenderFlex overflowed by 23 pixels on the right.>
+
+MemberHomeScreen empty fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 180 pixels on the right.>
+  A RenderFlex overflowed by 180 pixels on the right.>
+
+MemberNotificationsScreen empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 Expanded \u2190 \u22ef
+
+MemberNotificationsScreen empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 Expanded \u2190 \u22ef
+
+MemberNotificationsScreen empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 Expanded \u2190 \u22ef
+
+RiderHomeScreen empty fits at 320dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 63 pixels on the right.>
+  A RenderFlex overflowed by 63 pixels on the right.>
+
+RiderHomeScreen empty fits at 320dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 220 pixels on the right.>
+  A RenderFlex overflowed by 220 pixels on the right.>
+
+RiderHomeScreen empty fits at 360dp x1.3
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 23 pixels on the right.>
+  A RenderFlex overflowed by 23 pixels on the right.>
+
+RiderHomeScreen empty fits at 360dp x2.0
+  Expected: null
+    Actual: FlutterError:<A RenderFlex overflowed by 180 pixels on the right.>
+  A RenderFlex overflowed by 180 pixels on the right.>
+
+RiderNotificationsScreen empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 Stack \u2190 \u22ef
+
+RiderNotificationsScreen empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 Stack \u2190 \u22ef
+
+RiderNotificationsScreen empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Notifications RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 NotificationsScreen \u2190 Stack \u2190 \u22ef
+
+AdminOrdersScreen batches empty fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches empty fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches empty fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen batches empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Batch Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members empty fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members empty fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members empty fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen members empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Member Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders empty fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders empty fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders empty fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen riders empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Rider Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders empty fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders empty fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders empty fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+AdminOrdersScreen orders empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Order Management RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 MediaQuery \u2190 Padding \u2190 \u22ef
+
+MemberOrdersScreen empty fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
+  Padding-[GlobalKey#62ba4] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  \u2190 \u22ef
+
+MemberOrdersScreen empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
+  Padding-[GlobalKey#12592] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  \u2190 \u22ef
+
+MemberOrdersScreen empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Orders RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190 Container \u2190
+  CenteredTitleBar-[<'member.orders.header'>] \u2190 Semantics \u2190 Column \u2190
+  FutureBuilder<List<BookingSummary>> \u2190 \u22ef
+
+MemberOrdersScreen empty fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
+  Padding-[GlobalKey#4299b] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  \u2190 \u22ef
+
+MemberOrdersScreen empty fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Ongoing RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
+  Padding-[GlobalKey#e3f9b] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  \u2190 \u22ef
+
+MemberOrdersScreen empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  All RichText \u2190 Text \u2190 SizedBox \u2190 DefaultTextStyle \u2190 _ChipRenderWidget \u2190 Builder \u2190
+  Padding-[GlobalKey#d2703] \u2190 Ink \u2190 AnimatedBuilder \u2190 Listener \u2190 RawGestureDetector \u2190 GestureDetector
+  \u2190 \u22ef
+
+RiderRouteScreen empty fits at 320dp x1.0
+  Expected: false
+    Actual: <true>
+  Today's Route RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<List<RouteStop>> \u2190 MediaQuery \u2190 \u22ef
+
+RiderRouteScreen empty fits at 320dp x1.3
+  Expected: false
+    Actual: <true>
+  Today's Route RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<List<RouteStop>> \u2190 MediaQuery \u2190 \u22ef
+
+RiderRouteScreen empty fits at 320dp x2.0
+  Expected: false
+    Actual: <true>
+  Today's Route RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<List<RouteStop>> \u2190 MediaQuery \u2190 \u22ef
+
+RiderRouteScreen empty fits at 360dp x1.0
+  Expected: false
+    Actual: <true>
+  Today's Route RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<List<RouteStop>> \u2190 MediaQuery \u2190 \u22ef
+
+RiderRouteScreen empty fits at 360dp x1.3
+  Expected: false
+    Actual: <true>
+  Today's Route RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<List<RouteStop>> \u2190 MediaQuery \u2190 \u22ef
+
+RiderRouteScreen empty fits at 360dp x2.0
+  Expected: false
+    Actual: <true>
+  Today's Route RichText \u2190 Text \u2190 Padding \u2190 Stack \u2190 Padding \u2190 DecoratedBox \u2190 ConstrainedBox \u2190
+  Container \u2190 CenteredTitleBar \u2190 Column \u2190 FutureBuilder<List<RouteStop>> \u2190 MediaQuery \u2190 \u22ef

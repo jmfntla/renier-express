@@ -1176,11 +1176,13 @@ class _StopInfoCard extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    actionLabel,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: accent,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      actionLabel,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),

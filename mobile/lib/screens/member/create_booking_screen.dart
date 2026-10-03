@@ -1867,8 +1867,6 @@ class _SavedAddressTile extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: AppColors.textTertiary,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   if (address.remarks != null &&
                       address.remarks!.isNotEmpty) ...[
@@ -1879,8 +1877,6 @@ class _SavedAddressTile extends StatelessWidget {
                         color: AppColors.textTertiary,
                         fontStyle: FontStyle.italic,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ],
@@ -2076,12 +2072,7 @@ class _AddressField extends StatelessWidget {
               ),
               child: value.isEmpty
                   ? null
-                  : Text(
-                      value,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
+                  : Text(value, style: Theme.of(context).textTheme.bodyLarge),
             ),
           );
         },
