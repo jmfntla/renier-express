@@ -1,8 +1,8 @@
 # TC-006: Terms of Service layout
 
-Verified on October 3, 2026, on `fix/terms-service-layout`, based on `main`
-at `49bd2e3`, in an isolated worktree. The original checkout and its unrelated
-uncommitted changes were preserved.
+Verified on October 3-4, 2026 (Philippine Time), on `fix/terms-service-layout`,
+based on `main` at `49bd2e3`, in an isolated worktree. The original checkout and
+its unrelated uncommitted changes were preserved.
 
 ## Change
 
@@ -59,11 +59,32 @@ in these widget tests.
   Existing Gradle, Android Gradle Plugin, and Kotlin support warnings were left
   alone. Dependency update notices were also left alone.
 
-## Remaining device check
+## Device checks and screenshots
 
-The Samsung phone is PIN-locked. An unlock was requested, but the locked device
-prevented opening Terms of Service from Register and a profile, and prevented
-capturing the requested screen screenshots. These manual navigation and visual
-checks remain unverified. No emulator is available on this host.
+After the Samsung SM-A515F was unlocked, manual checks passed at its existing
+phone-width configuration (1080x2400 pixels, density 450, or 384 logical pixels
+wide):
+
+- Opened Terms of Service from the signed-in rider profile.
+- Scrolled through the document: headings, dividers, hanging indents, and the
+  labelled contact rows render cleanly. There is no legal date at the end.
+- Signed out, opened Register, and tapped its Terms of Service link. The full
+  legal page opened while signed out. Its back button returned to Register.
+- Opened Privacy Policy from Register and scrolled to Policy updates. Its answer
+  ends with the original notification sentence and has no date.
+- Restored the phone's existing rider session after the signed-out check and
+  removed the temporary encrypted session backup.
+
+Screenshots:
+
+- [Terms from rider profile](screenshots/tc-006/terms-from-rider-profile.png)
+- [Booking Policy bullet alignment](screenshots/tc-006/terms-bullet-alignment.png)
+- [Contact rows without a date](screenshots/tc-006/terms-contact.png)
+- [Terms from signed-out Register](screenshots/tc-006/terms-from-register.png)
+- [Privacy Policy updates without a date](screenshots/tc-006/privacy-policy-updates.png)
+
+Admin and member profile entry points were inspected in source and left
+unchanged; the rider profile was the profile entry point exercised on the phone.
+No requested checks remain outstanding.
 
 No PR was opened, as requested.
