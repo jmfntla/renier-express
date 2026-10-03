@@ -49,6 +49,7 @@ import 'screens/rider/rider_route_screen.dart';
 import 'screens/rider/rider_shell_screen.dart';
 import 'services/notification_routes.dart';
 import 'services/push_notifications.dart';
+import 'widgets/app_root_back_guard.dart';
 
 /// Routes any signed-in member, rider or admin may open from their profile.
 /// They intentionally have no role prefix, so the role guard in the router's
@@ -67,6 +68,37 @@ const sharedAuthenticatedRoutes = <String>{
 
 bool isSharedAuthenticatedRoute(String path) =>
     sharedAuthenticatedRoutes.contains(path);
+
+String? _systemBackFallback(SessionUser? session, bool onboardingSeen) {
+  if (session == null) return '/login';
+
+  if (_mustStayOnStatusScreen(session) ||
+      _mustFinishOnboarding(session, onboardingSeen)) {
+    return null;
+  }
+
+  if (session.registrationStatus == RegistrationStatus.pending) {
+    return '/member';
+  }
+  return switch (session.role) {
+    UserRole.member => '/member',
+    UserRole.rider => '/rider',
+    UserRole.admin => '/admin',
+  };
+}
+
+// A suspended or rejected account has no reachable role home until its status
+// changes, so system back must not route around the status screen.
+bool _mustStayOnStatusScreen(SessionUser session) =>
+    !session.isActive ||
+    session.registrationStatus == RegistrationStatus.rejected;
+
+// A newly approved member must finish or explicitly skip onboarding before
+// the router permits the member home route.
+bool _mustFinishOnboarding(SessionUser session, bool onboardingSeen) =>
+    session.role == UserRole.member &&
+    session.registrationStatus == RegistrationStatus.approved &&
+    !onboardingSeen;
 
 class RenierExpressApp extends ConsumerStatefulWidget {
   const RenierExpressApp({super.key});
@@ -158,293 +190,316 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
         }
       },
       routes: [
-        GoRoute(
-          path: '/login',
-          builder: (context, state) => const LoginScreen(),
-        ),
-        GoRoute(
-          path: '/register',
-          builder: (context, state) => RegisterScreen(
-            initialInviteCode:
-                state.uri.queryParameters['code'] ??
-                state.uri.queryParameters['token'],
-          ),
-        ),
-        GoRoute(
-          path: '/forgot-password',
-          builder: (context, state) => ForgotPasswordScreen(
-            // Carried in `extra` rather than the query string so the address
-            // never holds the user's email.
-            initialEmail: state.extra is String ? state.extra! as String : null,
-          ),
-        ),
-        GoRoute(
-          path: '/account-status/:mode',
-          builder: (context, state) => AccountStatusScreen(
-            mode: state.pathParameters['mode'] ?? 'rejected',
-          ),
-        ),
         ShellRoute(
-          builder: (context, state, child) =>
-              MemberShellScreen(currentLocation: state.uri.path, child: child),
+          builder: (context, state, child) => AppRootBackGuard(
+            currentLocation: state.uri.path,
+            fallbackPath: _systemBackFallback(
+              ref.read(sessionProvider),
+              ref.read(onboardingSeenProvider),
+            ),
+            child: child,
+          ),
           routes: [
             GoRoute(
-              path: '/member',
-              pageBuilder: (context, state) {
-                final registrationStatus = ref
-                    .read(sessionProvider)
-                    ?.registrationStatus;
-                return NoTransitionPage(
-                  child: registrationStatus == RegistrationStatus.pending
-                      ? const PendingApprovalScreen(embeddedInShell: true)
-                      : const MemberHomeScreen(),
-                );
-              },
+              path: '/login',
+              builder: (context, state) => const LoginScreen(),
             ),
             GoRoute(
-              path: '/member/orders',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: MemberOrdersScreen()),
+              path: '/register',
+              builder: (context, state) => RegisterScreen(
+                initialInviteCode:
+                    state.uri.queryParameters['code'] ??
+                    state.uri.queryParameters['token'],
+              ),
             ),
             GoRoute(
-              path: '/member/notifications',
+              path: '/forgot-password',
+              builder: (context, state) => ForgotPasswordScreen(
+                // Carried in `extra` rather than the query string so the address
+                // never holds the user's email.
+                initialEmail: state.extra is String
+                    ? state.extra! as String
+                    : null,
+              ),
+            ),
+            GoRoute(
+              path: '/account-status/:mode',
+              builder: (context, state) => AccountStatusScreen(
+                mode: state.pathParameters['mode'] ?? 'rejected',
+              ),
+            ),
+            ShellRoute(
+              builder: (context, state, child) => MemberShellScreen(
+                currentLocation: state.uri.path,
+                child: child,
+              ),
+              routes: [
+                GoRoute(
+                  path: '/member',
+                  pageBuilder: (context, state) {
+                    final registrationStatus = ref
+                        .read(sessionProvider)
+                        ?.registrationStatus;
+                    return NoTransitionPage(
+                      child: registrationStatus == RegistrationStatus.pending
+                          ? const PendingApprovalScreen(embeddedInShell: true)
+                          : const MemberHomeScreen(),
+                    );
+                  },
+                ),
+                GoRoute(
+                  path: '/member/orders',
+                  pageBuilder: (context, state) =>
+                      const NoTransitionPage(child: MemberOrdersScreen()),
+                ),
+                GoRoute(
+                  path: '/member/notifications',
+                  pageBuilder: (context, state) => const NoTransitionPage(
+                    child: NotificationsScreen(
+                      title: 'Notifications',
+                      embeddedInShell: true,
+                      markAllReadLabel: 'Mark all as read',
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: '/member/profile',
+                  pageBuilder: (context, state) =>
+                      const NoTransitionPage(child: MemberProfileScreen()),
+                ),
+              ],
+            ),
+            GoRoute(
+              path: '/member/onboarding',
+              builder: (context, state) => const MemberOnboardingScreen(),
+            ),
+            GoRoute(
+              path: '/member/bookings/new',
+              builder: (context, state) => const CreateBookingScreen(),
+            ),
+            GoRoute(
+              path: '/member/bookings/:id',
+              builder: (context, state) =>
+                  BookingDetailScreen(bookingId: state.pathParameters['id']!),
+            ),
+            GoRoute(
+              path: '/terms-of-service',
+              builder: (context, state) => const TermsOfServiceScreen(),
+            ),
+            GoRoute(
+              path: '/member/saved-addresses',
+              builder: (context, state) => const SavedAddressesScreen(),
+            ),
+            GoRoute(
+              path: '/help-faqs',
+              builder: (context, state) => const HelpFaqsScreen(),
+            ),
+            GoRoute(
+              path: '/delivery-guidelines',
+              builder: (context, state) => const DeliveryGuidelinesScreen(),
+            ),
+            GoRoute(
+              path: '/privacy-policy',
+              builder: (context, state) => const PrivacyPolicyScreen(),
+            ),
+            GoRoute(
+              path: '/contact-support',
+              builder: (context, state) => const ContactSupportScreen(),
+            ),
+            GoRoute(
+              path: '/notification-preferences',
+              builder: (context, state) =>
+                  const NotificationPreferencesScreen(),
+            ),
+            GoRoute(
+              path: '/account/edit-profile',
+              builder: (context, state) => const EditProfileScreen(),
+            ),
+            GoRoute(
+              path: '/account/change-email',
+              builder: (context, state) => const ChangeEmailScreen(),
+            ),
+            GoRoute(
+              path: '/account/verify-email',
+              builder: (context, state) => const VerifyEmailScreen(),
+            ),
+            GoRoute(
+              path: '/account/change-password',
+              builder: (context, state) => const ChangePasswordScreen(),
+            ),
+            GoRoute(
+              path: '/admin/orders/new',
+              builder: (context, state) => const AdminCreateOrderScreen(),
+            ),
+            GoRoute(
+              path: '/admin/batches/generate',
               pageBuilder: (context, state) => const NoTransitionPage(
-                child: NotificationsScreen(
-                  title: 'Notifications',
-                  embeddedInShell: true,
-                  markAllReadLabel: 'Mark all as read',
-                ),
+                child: AdminGenerateBatchesFlowScreen(),
               ),
             ),
             GoRoute(
-              path: '/member/profile',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: MemberProfileScreen()),
-            ),
-          ],
-        ),
-        GoRoute(
-          path: '/member/onboarding',
-          builder: (context, state) => const MemberOnboardingScreen(),
-        ),
-        GoRoute(
-          path: '/member/bookings/new',
-          builder: (context, state) => const CreateBookingScreen(),
-        ),
-        GoRoute(
-          path: '/member/bookings/:id',
-          builder: (context, state) =>
-              BookingDetailScreen(bookingId: state.pathParameters['id']!),
-        ),
-        GoRoute(
-          path: '/terms-of-service',
-          builder: (context, state) => const TermsOfServiceScreen(),
-        ),
-        GoRoute(
-          path: '/member/saved-addresses',
-          builder: (context, state) => const SavedAddressesScreen(),
-        ),
-        GoRoute(
-          path: '/help-faqs',
-          builder: (context, state) => const HelpFaqsScreen(),
-        ),
-        GoRoute(
-          path: '/delivery-guidelines',
-          builder: (context, state) => const DeliveryGuidelinesScreen(),
-        ),
-        GoRoute(
-          path: '/privacy-policy',
-          builder: (context, state) => const PrivacyPolicyScreen(),
-        ),
-        GoRoute(
-          path: '/contact-support',
-          builder: (context, state) => const ContactSupportScreen(),
-        ),
-        GoRoute(
-          path: '/notification-preferences',
-          builder: (context, state) => const NotificationPreferencesScreen(),
-        ),
-        GoRoute(
-          path: '/account/edit-profile',
-          builder: (context, state) => const EditProfileScreen(),
-        ),
-        GoRoute(
-          path: '/account/change-email',
-          builder: (context, state) => const ChangeEmailScreen(),
-        ),
-        GoRoute(
-          path: '/account/verify-email',
-          builder: (context, state) => const VerifyEmailScreen(),
-        ),
-        GoRoute(
-          path: '/account/change-password',
-          builder: (context, state) => const ChangePasswordScreen(),
-        ),
-        GoRoute(
-          path: '/admin/orders/new',
-          builder: (context, state) => const AdminCreateOrderScreen(),
-        ),
-        GoRoute(
-          path: '/admin/batches/generate',
-          pageBuilder: (context, state) =>
-              const NoTransitionPage(child: AdminGenerateBatchesFlowScreen()),
-        ),
-        GoRoute(
-          path: '/admin/batches/:id/edit',
-          pageBuilder: (context, state) => NoTransitionPage(
-            child: AdminBatchDetailScreen(
-              batchId: state.pathParameters['id']!,
-              startInEditMode: true,
-            ),
-          ),
-        ),
-        GoRoute(
-          path: '/admin/analytics',
-          builder: (context, state) => const AdminAnalyticsScreen(),
-        ),
-        GoRoute(
-          path: '/admin/ai-insights',
-          builder: (context, state) => const AdminAiInsightsScreen(),
-        ),
-        GoRoute(
-          path: '/admin/invite-codes',
-          builder: (context, state) => const AdminInviteCodesScreen(),
-        ),
-        GoRoute(
-          path: '/admin/analytics/riders/:id',
-          builder: (context, state) {
-            final extra = state.extra as Map<String, dynamic>?;
-            return AdminRiderDetailScreen(
-              riderId: state.pathParameters['id']!,
-              from: extra?['from'] as String?,
-              to: extra?['to'] as String?,
-              riderName: extra?['name'] as String?,
-            );
-          },
-        ),
-        ShellRoute(
-          builder: (context, state, child) =>
-              AdminShellScreen(currentLocation: state.uri.path, child: child),
-          routes: [
-            GoRoute(
-              path: '/admin',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: AdminHomeScreen()),
-            ),
-            GoRoute(
-              path: '/admin/orders',
-              pageBuilder: (context, state) => NoTransitionPage(
-                child: AdminOrdersScreen(
-                  initialTab: state.uri.queryParameters['tab'] ?? 'batches',
-                ),
-              ),
-            ),
-            GoRoute(
-              path: '/admin/batches/:id',
+              path: '/admin/batches/:id/edit',
               pageBuilder: (context, state) => NoTransitionPage(
                 child: AdminBatchDetailScreen(
                   batchId: state.pathParameters['id']!,
-                  embeddedInShell: true,
+                  startInEditMode: true,
                 ),
               ),
             ),
             GoRoute(
-              path: '/admin/notifications',
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: NotificationsScreen(
-                  title: 'Notifications',
-                  embeddedInShell: true,
-                  markAllReadLabel: 'Mark all as read',
+              path: '/admin/analytics',
+              builder: (context, state) => const AdminAnalyticsScreen(),
+            ),
+            GoRoute(
+              path: '/admin/ai-insights',
+              builder: (context, state) => const AdminAiInsightsScreen(),
+            ),
+            GoRoute(
+              path: '/admin/invite-codes',
+              builder: (context, state) => const AdminInviteCodesScreen(),
+            ),
+            GoRoute(
+              path: '/admin/analytics/riders/:id',
+              builder: (context, state) {
+                final extra = state.extra as Map<String, dynamic>?;
+                return AdminRiderDetailScreen(
+                  riderId: state.pathParameters['id']!,
+                  from: extra?['from'] as String?,
+                  to: extra?['to'] as String?,
+                  riderName: extra?['name'] as String?,
+                );
+              },
+            ),
+            ShellRoute(
+              builder: (context, state, child) => AdminShellScreen(
+                currentLocation: state.uri.path,
+                child: child,
+              ),
+              routes: [
+                GoRoute(
+                  path: '/admin',
+                  pageBuilder: (context, state) =>
+                      const NoTransitionPage(child: AdminHomeScreen()),
                 ),
+                GoRoute(
+                  path: '/admin/orders',
+                  pageBuilder: (context, state) => NoTransitionPage(
+                    child: AdminOrdersScreen(
+                      initialTab: state.uri.queryParameters['tab'] ?? 'batches',
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: '/admin/batches/:id',
+                  pageBuilder: (context, state) => NoTransitionPage(
+                    child: AdminBatchDetailScreen(
+                      batchId: state.pathParameters['id']!,
+                      embeddedInShell: true,
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: '/admin/notifications',
+                  pageBuilder: (context, state) => const NoTransitionPage(
+                    child: NotificationsScreen(
+                      title: 'Notifications',
+                      embeddedInShell: true,
+                      markAllReadLabel: 'Mark all as read',
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: '/admin/profile',
+                  pageBuilder: (context, state) =>
+                      const NoTransitionPage(child: AdminProfileScreen()),
+                ),
+              ],
+            ),
+            GoRoute(
+              path: '/admin/bookings/:id',
+              builder: (context, state) =>
+                  BookingDetailScreen(bookingId: state.pathParameters['id']!),
+            ),
+            ShellRoute(
+              builder: (context, state, child) => RiderShellScreen(
+                currentLocation: state.uri.path,
+                child: child,
+              ),
+              routes: [
+                GoRoute(
+                  path: '/rider',
+                  pageBuilder: (context, state) =>
+                      const NoTransitionPage(child: RiderHomeScreen()),
+                ),
+                GoRoute(
+                  path: '/rider/history',
+                  pageBuilder: (context, state) => const NoTransitionPage(
+                    child: RiderDeliveryHistoryScreen(),
+                  ),
+                ),
+                GoRoute(
+                  path: '/rider/notifications',
+                  pageBuilder: (context, state) => const NoTransitionPage(
+                    child: NotificationsScreen(
+                      title: 'Notifications',
+                      embeddedInShell: true,
+                      markAllReadLabel: 'Mark all as read',
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: '/rider/profile',
+                  pageBuilder: (context, state) =>
+                      const NoTransitionPage(child: RiderProfileScreen()),
+                ),
+              ],
+            ),
+            GoRoute(
+              path: '/rider/route',
+              builder: (context, state) => RiderRouteScreen(
+                initialBatchId: state.uri.queryParameters['batchId'],
               ),
             ),
             GoRoute(
-              path: '/admin/profile',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: AdminProfileScreen()),
+              path: '/rider/execute/:orderId/:stopId',
+              builder: (context, state) => DeliveryExecutionScreen(
+                orderId: state.pathParameters['orderId']!,
+                stopId: state.pathParameters['stopId']!,
+                routeStop: state.extra is RouteStop
+                    ? state.extra! as RouteStop
+                    : null,
+              ),
+            ),
+            GoRoute(
+              path: '/rider/earnings',
+              builder: (context, state) => const RiderEarningsScreen(),
+            ),
+            GoRoute(
+              path: '/rider/bookings/:id',
+              builder: (context, state) =>
+                  BookingDetailScreen(bookingId: state.pathParameters['id']!),
+            ),
+            GoRoute(
+              path: '/rider/pod/:orderId/:stopId',
+              builder: (context, state) => DeliveryPodScreen(
+                orderId: state.pathParameters['orderId']!,
+                stopId: state.pathParameters['stopId']!,
+                routeStop: state.extra is RouteStop
+                    ? state.extra! as RouteStop
+                    : null,
+              ),
+            ),
+            GoRoute(
+              path: '/rider/pickup-proof/:orderId/:stopId',
+              builder: (context, state) => PickupProofScreen(
+                orderId: state.pathParameters['orderId']!,
+                stopId: state.pathParameters['stopId']!,
+                routeStop: state.extra is RouteStop
+                    ? state.extra! as RouteStop
+                    : null,
+              ),
             ),
           ],
-        ),
-        GoRoute(
-          path: '/admin/bookings/:id',
-          builder: (context, state) =>
-              BookingDetailScreen(bookingId: state.pathParameters['id']!),
-        ),
-        ShellRoute(
-          builder: (context, state, child) =>
-              RiderShellScreen(currentLocation: state.uri.path, child: child),
-          routes: [
-            GoRoute(
-              path: '/rider',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: RiderHomeScreen()),
-            ),
-            GoRoute(
-              path: '/rider/history',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: RiderDeliveryHistoryScreen()),
-            ),
-            GoRoute(
-              path: '/rider/notifications',
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: NotificationsScreen(
-                  title: 'Notifications',
-                  embeddedInShell: true,
-                  markAllReadLabel: 'Mark all as read',
-                ),
-              ),
-            ),
-            GoRoute(
-              path: '/rider/profile',
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: RiderProfileScreen()),
-            ),
-          ],
-        ),
-        GoRoute(
-          path: '/rider/route',
-          builder: (context, state) => RiderRouteScreen(
-            initialBatchId: state.uri.queryParameters['batchId'],
-          ),
-        ),
-        GoRoute(
-          path: '/rider/execute/:orderId/:stopId',
-          builder: (context, state) => DeliveryExecutionScreen(
-            orderId: state.pathParameters['orderId']!,
-            stopId: state.pathParameters['stopId']!,
-            routeStop: state.extra is RouteStop
-                ? state.extra! as RouteStop
-                : null,
-          ),
-        ),
-        GoRoute(
-          path: '/rider/earnings',
-          builder: (context, state) => const RiderEarningsScreen(),
-        ),
-        GoRoute(
-          path: '/rider/bookings/:id',
-          builder: (context, state) =>
-              BookingDetailScreen(bookingId: state.pathParameters['id']!),
-        ),
-        GoRoute(
-          path: '/rider/pod/:orderId/:stopId',
-          builder: (context, state) => DeliveryPodScreen(
-            orderId: state.pathParameters['orderId']!,
-            stopId: state.pathParameters['stopId']!,
-            routeStop: state.extra is RouteStop
-                ? state.extra! as RouteStop
-                : null,
-          ),
-        ),
-        GoRoute(
-          path: '/rider/pickup-proof/:orderId/:stopId',
-          builder: (context, state) => PickupProofScreen(
-            orderId: state.pathParameters['orderId']!,
-            stopId: state.pathParameters['stopId']!,
-            routeStop: state.extra is RouteStop
-                ? state.extra! as RouteStop
-                : null,
-          ),
         ),
       ],
     );
