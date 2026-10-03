@@ -59,5 +59,4 @@ export abstract class OrderRepository {
   abstract create(input: CreateOrderInput): Promise<Order>;
   abstract update(id: string, patch: UpdateOrderInput): Promise<Order>;
   abstract countForDeliveryDate(date: string): Promise<number>;
-  abstract countCreatedOnDate(date: Date): Promise<number>;
 }
