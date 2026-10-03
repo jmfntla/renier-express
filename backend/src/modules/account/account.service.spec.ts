@@ -6,6 +6,7 @@ import { Profile } from '../../store/types';
 import {
   inMemoryAuthCodeRepositoryProvider,
   inMemoryProfileRepositoryProvider,
+  inMemoryUnitOfWorkProvider,
 } from '../../repositories/testing';
 import { AuthCodeService } from '../auth/auth-code.service';
 import { MailService } from '../mail/mail.service';
@@ -31,6 +32,7 @@ describe('AccountService — email verification and change', () => {
         ClockService,
         AppStore,
         inMemoryProfileRepositoryProvider,
+        inMemoryUnitOfWorkProvider,
         inMemoryAuthCodeRepositoryProvider,
         logMailTransportProvider,
         MailService,

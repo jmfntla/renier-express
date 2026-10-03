@@ -112,4 +112,10 @@ export class AccountController {
       dto,
     );
   }
+
+  @Post('onboarding/complete')
+  @ApiOperation({ summary: "Record the account's first onboarding completion" })
+  completeOnboarding(@Req() request: { user: Profile }) {
+    return this.accountService.completeOnboarding(request.user);
+  }
 }
