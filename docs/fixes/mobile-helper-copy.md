@@ -308,3 +308,13 @@ semantically equivalent intended copy:
 No physical handset retest, release build, deployment, backend tests or workbook
 review was performed: the requested verification was Flutter analysis and the
 complete widget/unit suite, and this task changes visible copy only.
+
+## Follow-up copy removal (2026-10-04)
+
+The keep-decisions above for `All three dimensions or none` and the COD
+subtitle were reversed: the dimension subtitle and COD narration are now
+removed from the member form, and COD narration is removed from the admin
+form too. Booking-form example hints and the admin dashboard counter note
+were removed. Both member address hints retain `Tap to pick on the map`.
+The dimension validation rule is unchanged. The admin item-description
+example remains outside this follow-up scope.

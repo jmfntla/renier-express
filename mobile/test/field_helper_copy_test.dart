@@ -13,6 +13,7 @@ import 'package:renier_express/screens/auth/forgot_password_screen.dart';
 import 'package:renier_express/screens/auth/register_screen.dart';
 import 'package:renier_express/screens/auth/verify_email_screen.dart';
 import 'package:renier_express/screens/common/account_settings_screens.dart';
+import 'package:renier_express/screens/member/create_booking_screen.dart';
 import 'package:renier_express/screens/member/saved_addresses_screen.dart';
 import 'package:renier_express/screens/rider/delivery_pod_screen.dart';
 import 'package:renier_express/screens/rider/pickup_proof_screen.dart';
@@ -150,6 +151,18 @@ bool _hasFieldLabel(Widget widget, String label) =>
 Finder _field(String label) =>
     find.byWidgetPredicate((w) => _hasFieldLabel(w, label));
 
+// Remarks has no key or in-field label; it is the only unkeyed two-line input.
+// The keyed handling-notes input must not be mistaken for Remarks.
+bool _isUnkeyedFormField(Widget widget) =>
+    widget is TextFormField && widget.key == null;
+
+// Inspect the rendered input because TextFormField does not expose maxLines.
+bool _isTwoLineTextField(Widget widget) =>
+    widget is TextField && widget.maxLines == 2;
+
+Finder _keyedTextField(Key key) =>
+    find.descendant(of: find.byKey(key), matching: find.byType(TextField));
+
 // Exclude page headers when checking the text beside account form fields.
 List<String?> _cardText(WidgetTester tester, String label) => tester
     .widgetList<Text>(
@@ -265,7 +278,7 @@ void main() {
   });
 
   testWidgets(
-    'AdminCreateOrderScreen keeps address constraint and COD meaning',
+    'AdminCreateOrderScreen keeps address constraints without COD narration',
     (tester) async {
       await _pump(tester, const AdminCreateOrderScreen());
       expect(find.text('Sender'), findsOneWidget);
@@ -285,7 +298,7 @@ void main() {
       );
       expect(
         find.text('Rider collects item amount from recipient'),
-        findsOneWidget,
+        findsNothing,
       );
       await tester.tap(find.widgetWithText(SwitchListTile, 'Cash on Delivery'));
       await tester.pumpAndSettle();
@@ -296,6 +309,68 @@ void main() {
             ?.helperText,
         'Excludes delivery fee; max PHP 1,000,000',
       );
+    },
+  );
+
+  testWidgets('CreateBookingScreen drops field example hints', (tester) async {
+    await _pump(tester, const CreateBookingScreen());
+    expect(find.text('Remarks (optional)'), findsOneWidget);
+    expect(find.text('Item Description'), findsOneWidget);
+    expect(find.text('Special Handling'), findsOneWidget);
+    final remarks = find.descendant(
+      of: find.byWidgetPredicate(_isUnkeyedFormField),
+      matching: find.byWidgetPredicate(_isTwoLineTextField),
+    );
+    for (final field in [
+      remarks,
+      _keyedTextField(TestKeys.bookingItemDescription),
+      _keyedTextField(TestKeys.bookingHandlingNotes),
+    ]) {
+      expect(field, findsOneWidget);
+      expect(tester.widget<TextField>(field).decoration?.hintText, isNull);
+    }
+  });
+
+  testWidgets(
+    'CreateBookingScreen keeps the map affordance without an example address',
+    (tester) async {
+      await _pump(tester, const CreateBookingScreen());
+      for (final key in [
+        TestKeys.bookingPickupAddress,
+        TestKeys.bookingDropoffAddress,
+      ]) {
+        final decorator = find.descendant(
+          of: find.byKey(key),
+          matching: find.byType(InputDecorator),
+        );
+        expect(decorator, findsOneWidget);
+        final field = tester.widget<InputDecorator>(decorator);
+        expect(field.isEmpty, isTrue);
+        expect(field.decoration.hintText, 'Tap to pick on the map');
+        expect(
+          find.descendant(
+            of: decorator,
+            matching: find.text('Tap to pick on the map'),
+          ),
+          findsOneWidget,
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'CreateBookingScreen states the dimension rule only through validation',
+    (tester) async {
+      await _pump(tester, const CreateBookingScreen());
+      expect(find.text('Parcel Size & Weight'), findsOneWidget);
+      expect(find.text('Enter all three, or clear them all'), findsNothing);
+      final length = find.byKey(TestKeys.bookingItemLength);
+      await tester.ensureVisible(length);
+      await tester.pumpAndSettle();
+      await tester.enterText(length, '30');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter all three, or clear them all'), findsWidgets);
+      expect(find.text('All three dimensions or none'), findsNothing);
     },
   );
 

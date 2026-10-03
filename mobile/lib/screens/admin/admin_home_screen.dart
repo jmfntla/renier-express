@@ -288,8 +288,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                     context.go('/admin/orders?tab=orders'),
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            const _DashboardCounterNote(),
                             const SizedBox(height: 18),
                             Text(
                               'Quick Actions',
@@ -513,47 +511,6 @@ class _DashboardStatRow extends StatelessWidget {
             Expanded(child: right),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Explains the two counter pairings the admin cannot otherwise reconcile:
-/// pending bookings that a batch run for a given date will not touch, and a
-/// rider who is available while carrying no stops.
-class _DashboardCounterNote extends StatelessWidget {
-  const _DashboardCounterNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            size: 18,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Pending bookings count every unbatched booking due today or '
-              'later, so a booking for a later date is pending but not '
-              'schedulable today — a batch run only picks up the stops due on '
-              'the date you choose. Available riders are on shift and free to '
-              'take a batch, which is why one can show no stops yet.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-            ),
-          ),
-        ],
       ),
     );
   }

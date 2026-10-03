@@ -304,9 +304,6 @@ class _AdminCreateOrderScreenState
                       contentPadding: EdgeInsets.zero,
                       value: _paymentOnDelivery,
                       title: const Text('Cash on Delivery'),
-                      subtitle: const Text(
-                        'Rider collects item amount from recipient',
-                      ),
                       onChanged: (value) {
                         setState(() => _paymentOnDelivery = value);
                       },

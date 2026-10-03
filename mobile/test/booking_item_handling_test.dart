@@ -80,19 +80,31 @@ void main() {
       );
     });
 
-    testWidgets('cash on delivery still states who is charged', (tester) async {
+    testWidgets('cash on delivery keeps its switch without a subtitle', (
+      tester,
+    ) async {
       _useTallViewport(tester);
       await tester.pumpWidget(_wrap(const CreateBookingScreen()));
       await tester.pumpAndSettle();
 
-      final toggle = tester.widget<SwitchListTile>(
-        find.widgetWithText(SwitchListTile, 'Cash on Delivery'),
+      final toggleFinder = find.widgetWithText(
+        SwitchListTile,
+        'Cash on Delivery',
       );
-      expect(
-        (toggle.subtitle as Text).data,
-        'Rider collects item amount from recipient',
-      );
+      final toggle = tester.widget<SwitchListTile>(toggleFinder);
+      expect(toggle.subtitle, isNull);
       expect(find.text('Cash on Delivery'), findsOneWidget);
+      final switchFinder = find.descendant(
+        of: toggleFinder,
+        matching: find.byType(Switch),
+      );
+      expect(switchFinder, findsOneWidget);
+      expect(tester.widget<Switch>(switchFinder).value, isFalse);
+      await tester.ensureVisible(toggleFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(toggleFinder).value, isTrue);
     });
   });
 

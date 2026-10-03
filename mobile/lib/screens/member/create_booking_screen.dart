@@ -945,8 +945,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           fieldKey: TestKeys.bookingPickupAddress,
                           controller: _pickupAddressController,
                           icon: Icons.location_on_outlined,
-                          hintText:
-                              'Tap to pick on the map, e.g. 12 Rizal St, Bacoor',
+                          hintText: 'Tap to pick on the map',
                           onTap: () => _selectAddress(pickup: true),
                           errorText: _pickupCoverageError,
                           validator: (value) => _validateCoverageAddress(
@@ -1056,8 +1055,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           fieldKey: TestKeys.bookingDropoffAddress,
                           controller: _dropoffAddressController,
                           icon: Icons.location_on_outlined,
-                          hintText:
-                              'Tap to pick on the map, e.g. 88 Aguinaldo Hwy, Imus',
+                          hintText: 'Tap to pick on the map',
                           onTap: () => _selectAddress(pickup: false),
                           errorText: _dropoffCoverageError ?? _sameAddressError,
                           validator: (value) => _validateCoverageAddress(
@@ -1086,10 +1084,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           ),
                           validator: (value) =>
                               Validators.notes(value, label: 'Remarks'),
-                          decoration: const InputDecoration(
-                            hintText:
-                                'e.g. Blue gate beside the sari-sari store, ring twice',
-                          ),
                         ),
                         const SizedBox(height: 10),
                         _ImmediateSaveAddressButton(
@@ -1132,10 +1126,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               InputRules.itemDescriptionMaxLength,
                             ),
                             validator: Validators.itemDescription,
-                            decoration: const InputDecoration(
-                              hintText:
-                                  'e.g. Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
-                            ),
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -1148,12 +1138,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         Text(
                           'Parcel Size & Weight',
                           style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'All three dimensions or none',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textTertiary),
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -1259,10 +1243,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               value,
                               label: 'Handling notes',
                             ),
-                            decoration: const InputDecoration(
-                              hintText:
-                                  'e.g. Glass inside, do not stack anything on top',
-                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -1270,9 +1250,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           contentPadding: EdgeInsets.zero,
                           value: _paymentOnDelivery,
                           title: const Text('Cash on Delivery'),
-                          subtitle: const Text(
-                            'Rider collects item amount from recipient',
-                          ),
                           onChanged: (value) {
                             setState(() => _paymentOnDelivery = value);
                           },
