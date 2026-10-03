@@ -53,6 +53,10 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     _repository.clearCache();
     final session = await _repository.login(email, password);
     await _setSession(session, announceRouteChange: true);
+    // The login response does not carry the email-state fields, and the
+    // address may have been confirmed from another device, so fold in the
+    // real state rather than leaving the prompt to guess from this payload.
+    unawaited(refreshEmailState());
     await _registerDeviceToken();
   }
 
@@ -74,6 +78,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
       inviteCode: inviteCode,
     );
     await _setSession(registered, announceRouteChange: true);
+    unawaited(refreshEmailState());
     await _registerDeviceToken();
   }
 

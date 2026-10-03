@@ -57,6 +57,7 @@ const sharedAuthenticatedRoutes = <String>{
   '/account/edit-profile',
   '/account/change-email',
   '/account/change-password',
+  '/account/verify-email',
   '/notification-preferences',
   '/help-faqs',
   '/delivery-guidelines',
