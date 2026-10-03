@@ -11,7 +11,15 @@ export type CreateProfileInput = Omit<
 };
 
 export type UpdateProfileInput = Partial<
-  Omit<Profile, 'id' | 'authId' | 'createdAt' | 'emailVerifiedAt' | 'pendingEmail'>
+  Omit<
+    Profile,
+    | 'id'
+    | 'authId'
+    | 'createdAt'
+    | 'emailVerifiedAt'
+    | 'pendingEmail'
+    | 'onboardingCompletedAt'
+  >
 > & {
   /**
    * `null` clears the column, `undefined` leaves it alone. Both of these are
@@ -20,6 +28,8 @@ export type UpdateProfileInput = Partial<
    */
   emailVerifiedAt?: string | null;
   pendingEmail?: string | null;
+  /** The completion endpoint preserves the first timestamp. */
+  onboardingCompletedAt?: string | null;
 };
 
 /** Login-only credential lookup (never returned to clients). */
