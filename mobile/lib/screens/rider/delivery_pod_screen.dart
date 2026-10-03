@@ -686,13 +686,6 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           _buildDetailsSection(context, detail),
           const SizedBox(height: 16),
           _buildMetadataSection(context),
-          const SizedBox(height: 18),
-          Text(
-            'This will mark the delivery as complete and notify the sender.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-          ),
           const SizedBox(height: 10),
           if (_lastSubmitStep != null) ...[
             SurfaceCard(
@@ -743,8 +736,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'This is a Cash on Delivery order. '
-                              'Mark payment as Paid to complete delivery.',
+                              'COD payment required to complete delivery',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppColors.amber),
                             ),
@@ -1062,8 +1054,8 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 hintText: '2600.00',
                 prefixText: 'PHP ',
                 helperText: _paymentStatus == 'paid'
-                    ? 'Required for COD deliveries marked as paid.'
-                    : 'Optional if no payment was collected.',
+                    ? 'Required when marked Paid'
+                    : 'Optional when no payment collected',
               ),
             ),
             if (_hasCollectionShortfall(detail)) ...[
@@ -1080,8 +1072,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   labelText: 'Reason for short payment',
                   hintText: 'Recipient short on cash, sender to settle',
                   helperText:
-                      'Short of ${_formatPhp(_collectionShortfall(detail))}. '
-                      'This is reviewed against your cash remittance.',
+                      'Shortfall: ${_formatPhp(_collectionShortfall(detail))}',
                 ),
               ),
             ],

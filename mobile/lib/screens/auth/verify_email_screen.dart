@@ -141,9 +141,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'We sent a 6-digit code to $email. Entering it proves the '
-                    'address is yours, which is what lets you reset your own '
-                    'password later.',
+                    '6-digit code sent to $email',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),

@@ -268,6 +268,28 @@ Future<void> _usePhoneViewport(WidgetTester tester) async {
 
 void main() {
   group('AdminOrdersScreen', () {
+    testWidgets('AdminOrdersScreen keeps assignment heading without narration', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(_demoRepository(), initialLocation: '/admin/orders?tab=batches'),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Assign Rider').first);
+      await tester.tap(find.text('Assign Rider').first);
+      await tester.pumpAndSettle();
+      final heading = find.textContaining('Assign rider to ');
+      expect(heading, findsOneWidget);
+      final sheetColumn = find
+          .ancestor(of: heading, matching: find.byType(Column))
+          .first;
+      // Rider rows carry data, while the sheet needs only its assignment heading.
+      expect(
+        tester.widget<Column>(sheetColumn).children.whereType<Text>().length,
+        1,
+      );
+    });
+
     testWidgets('loads admin datasets on first open from the cached path', (
       tester,
     ) async {
