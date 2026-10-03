@@ -94,9 +94,16 @@ Future<GoRouter> _pumpApp(WidgetTester tester, SessionUser user) async {
 ///
 /// Not `currentConfiguration.uri`: an imperative push leaves that reading as
 /// the base location, so a push onto a working route looks identical to a push
-/// the role guard redirected away. The last match is what distinguishes them.
+/// the role guard redirected away. The leaf match is what distinguishes them.
+///
+/// `RouteMatchList.last`, not `matches.last`. These routes sit inside two
+/// nested ShellRoutes, so `matches` is a tree whose single top-level entry is
+/// the outer ShellRouteMatch: `matches.last.matchedLocation` reads the shell's
+/// own location ('/member') no matter what was pushed underneath it, which
+/// reports every working route as redirected away. `last` recurses into
+/// ShellRouteMatch.matches down to the leaf RouteMatch.
 String _currentPath(GoRouter router) =>
-    router.routerDelegate.currentConfiguration.matches.last.matchedLocation;
+    router.routerDelegate.currentConfiguration.last.matchedLocation;
 
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
