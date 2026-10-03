@@ -640,9 +640,8 @@ If POD already exists and order is already `delivered`, the existing POD is retu
 **Shows:**
 - Google Map with dual markers (rider + destination)
 - GPS status pill: "GPS Active" or "Waiting for GPS"
-- Last update timestamp
-- Rider + destination coordinates
-- Accuracy reading
+- "Last updated" timestamp when a rider location is available
+- Human-readable dropoff destination (no raw coordinates or GPS accuracy)
 - Fullscreen map and "Open in Maps" options
 
 **Refresh:** Member polls every **10 seconds** (or real-time via Supabase channel)
@@ -653,10 +652,11 @@ Live tracking stops when order reaches a terminal status (`delivered`, `cancelle
 
 ### 15.4 Map Fallback
 
-If Google Maps key is not configured:
-- Map UI degrades gracefully
-- Coordinates still displayed as text
-- Message: "The live location is available below even if the map cannot render here"
+If the live map is unavailable (including when Google Maps is not configured):
+- The map card shows "Map unavailable" and "Your delivery details are shown below."
+- The GPS status pill and dropoff destination remain visible
+- "Last updated" remains visible when a rider location is available
+- Configuration details, raw coordinates, and GPS accuracy are not shown to members
 
 ---
 
@@ -883,8 +883,8 @@ If Google Maps key is not configured:
 |----------|---------|
 | Same member books identical addresses twice | Both bookings accepted (no duplicate detection) |
 | Rider goes offline during active batch | Batch remains assigned; rider status changes to `offline`; admin may need to reassign |
-| GPS unavailable for rider | Live tracking shows "Waiting for GPS"; coordinates displayed as last known |
-| Google Maps key missing | All map features degrade gracefully; text coordinates shown; address search uses fallback |
+| GPS unavailable for rider | Without a recorded position, live tracking shows "Waiting for GPS" and the dropoff destination; a retained position shows "GPS Active" with "Last updated" |
+| Google Maps key missing | Map features degrade gracefully without configuration instructions; member live tracking keeps the destination and any "Last updated" timestamp; address search uses fallback; batch review keeps the stop sequence |
 | Python ML dependencies not installed | DBSCAN falls back to JavaScript; Prophet/XGBoost return defaults |
 | Batch generation run twice for same date | First run's drafts cleared; new drafts replace them |
 | Two admins generate batches simultaneously | Last write wins; first run's drafts may be overwritten |

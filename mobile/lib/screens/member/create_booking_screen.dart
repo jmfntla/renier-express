@@ -1153,7 +1153,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               hintText:
                                   'e.g. Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
                               helperText:
-                                  'Name the contents and the count so the rider can check the parcel.',
+                                  'Include the item names and quantities.',
                             ),
                           ),
                         ),
@@ -1170,8 +1170,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Optional, but it helps us reserve the right space. '
-                          'Fill in all three sides or leave them blank.',
+                          'Optional. Enter all three dimensions or leave them blank.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppColors.textTertiary),
                         ),
@@ -1297,8 +1296,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             decoration: const InputDecoration(
                               hintText:
                                   'e.g. Glass inside, do not stack anything on top',
-                              helperText:
-                                  'Anything the three options above do not cover.',
                             ),
                           ),
                         ),
@@ -1308,7 +1305,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           value: _paymentOnDelivery,
                           title: const Text('Cash on Delivery'),
                           subtitle: const Text(
-                            'The rider will collect the item amount from the recipient.',
+                            'Recipient pays the item amount on delivery.',
                           ),
                           onChanged: (value) {
                             setState(() => _paymentOnDelivery = value);
@@ -1355,7 +1352,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               prefixText: 'PHP ',
                               hintText: '1500.00',
                               helperText:
-                                  'What the recipient pays for the item itself, on top of the delivery fee.',
+                                  'Item amount only; delivery fee is added separately.',
                             ),
                             onChanged: (_) => setState(() {}),
                           ),
