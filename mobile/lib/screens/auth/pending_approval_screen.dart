@@ -8,6 +8,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/email_verification_banner.dart';
 
 class PendingApprovalScreen extends ConsumerStatefulWidget {
   const PendingApprovalScreen({super.key, this.embeddedInShell = false});
@@ -92,6 +93,10 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
             ],
           ),
         ),
+        // A member who just registered is holding a live confirmation code
+        // and lands here, not on a profile screen, so without this the one
+        // place that mentions the code is the email itself.
+        const EmailVerificationBanner(margin: EdgeInsets.only(top: 20)),
         const SizedBox(height: 20),
         SurfaceCard(
           child: Column(

@@ -107,7 +107,15 @@ void main() {
       expect(find.byKey(TestKeys.bookingItemLength), findsOneWidget);
       expect(find.byKey(TestKeys.bookingItemWeight), findsOneWidget);
       expect(find.byKey(TestKeys.bookingFragileToggle), findsOneWidget);
-      expect(find.byKey(TestKeys.bookingPerishableToggle), findsOneWidget);
+      expect(find.byKey(TestKeys.bookingUprightToggle), findsOneWidget);
+    });
+
+    testWidgets('Special Handling does not offer Perishable', (tester) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('Perishable'), findsNothing);
+      expect(find.byKey(TestKeys.bookingFragileToggle), findsOneWidget);
       expect(find.byKey(TestKeys.bookingUprightToggle), findsOneWidget);
     });
 

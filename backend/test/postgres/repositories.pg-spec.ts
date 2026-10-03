@@ -40,6 +40,22 @@ describe('Postgres repositories (integration)', () => {
     await closePg(pg);
   });
 
+  it('profile onboarding completion survives a round trip through Postgres', async () => {
+    const profile = await profiles.create(memberInput());
+    expect(profile).toHaveProperty('onboardingCompletedAt', null);
+    const completedAt = '2026-10-03T14:30:00.000Z';
+    const patch = {
+      onboardingCompletedAt: completedAt,
+    };
+
+    expect(await profiles.update(profile.id, patch)).toMatchObject({
+      onboardingCompletedAt: completedAt,
+    });
+    expect(await profiles.getById(profile.id)).toMatchObject({
+      onboardingCompletedAt: completedAt,
+    });
+  });
+
   describe('timestamps', () => {
     it('returns createdAt/updatedAt as ISO strings, not Date objects', async () => {
       const profile = await profiles.create(memberInput());

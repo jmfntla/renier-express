@@ -15,6 +15,7 @@ import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_scroll.dart';
 import 'address_picker_screen.dart';
 
 class CreateBookingScreen extends ConsumerStatefulWidget {
@@ -48,7 +49,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _remarksController = TextEditingController();
 
   bool _isFragile = false;
-  bool _isPerishable = false;
   bool _keepUpright = false;
 
   double _pickupLat = MapsConfig.fallbackPickup.latitude;
@@ -725,6 +725,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     // message renders under the delivery field.
     setState(_recomputeAddressErrors);
     if (!_formKey.currentState!.validate()) {
+      scrollToFirstFormError(_formKey.currentContext);
       return;
     }
 
@@ -1232,14 +1233,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                                   setState(() => _isFragile = value),
                             ),
                             _HandlingChip(
-                              chipKey: TestKeys.bookingPerishableToggle,
-                              label: 'Perishable',
-                              icon: Icons.icecream_outlined,
-                              selected: _isPerishable,
-                              onChanged: (value) =>
-                                  setState(() => _isPerishable = value),
-                            ),
-                            _HandlingChip(
                               chipKey: TestKeys.bookingUprightToggle,
                               label: 'Keep upright',
                               icon: Icons.arrow_upward_rounded,
@@ -1513,7 +1506,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       heightCm: Validators.parseDecimal(_itemHeightController.text),
       weightKg: Validators.parseDecimal(_itemWeightController.text),
       isFragile: _isFragile,
-      isPerishable: _isPerishable,
       keepUpright: _keepUpright,
       notes: notes.isEmpty ? null : notes,
     );

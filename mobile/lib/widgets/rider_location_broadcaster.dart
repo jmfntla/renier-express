@@ -4,10 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../models/app_models.dart';
 import '../providers/session_provider.dart';
 
+/// A batch date is a scheduling target, so late deliveries still need GPS.
+/// Only open delivery stops activate tracking; pickup remains untracked.
+bool hasActiveOutForDelivery(Iterable<RiderDeliveryItem> deliveries) =>
+    deliveries.any(
+      (stop) =>
+          stop.stopType == 'delivery' &&
+          !stop.isCompleted &&
+          stop.status == 'out_for_delivery',
+    );
+
 /// Invisible widget mounted in the rider shell that broadcasts the rider's
-/// GPS position while any delivery in today's route is out for delivery.
+/// GPS position while any assigned delivery is open and out for delivery.
 ///
 /// Live tracking is scoped to the Out for Delivery status: outside of it no
 /// position is sent (and the backend rejects stray reports as well).
@@ -54,14 +65,12 @@ class _RiderLocationBroadcasterState
       }
 
       final repository = ref.read(backendRepositoryProvider);
-      final stops = await repository.riderTodayRoute(token);
-      final hasActiveDelivery = stops.any(
-        (stop) =>
-            stop.type == 'DELIVERY' &&
-            !stop.isCompleted &&
-            stop.orderStatus == 'out_for_delivery',
+      // Refresh each tick instead of using the history's two-minute cache.
+      final history = await repository.riderDeliveries(
+        token,
+        forceRefresh: true,
       );
-      if (!hasActiveDelivery) {
+      if (!hasActiveOutForDelivery(history.deliveries)) {
         return;
       }
 

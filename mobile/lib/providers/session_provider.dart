@@ -30,7 +30,7 @@ final unreadNotificationsProvider = StateProvider<bool>((ref) => false);
 /// `true` means the member has already seen onboarding (or onboarding is not
 /// applicable for their role/status). Starts optimistic so returning users are
 /// never redirected unexpectedly; updated to `false` when a freshly-approved
-/// member logs in and SharedPreferences shows no prior completion.
+/// member has neither account completion nor a device-local offline fallback.
 final onboardingSeenProvider = StateProvider<bool>((ref) => true);
 
 class SessionNotifier extends StateNotifier<SessionUser?> {
@@ -53,6 +53,10 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     _repository.clearCache();
     final session = await _repository.login(email, password);
     await _setSession(session, announceRouteChange: true);
+    // The login response does not carry the email-state fields, and the
+    // address may have been confirmed from another device, so fold in the
+    // real state rather than leaving the prompt to guess from this payload.
+    unawaited(refreshEmailState());
     await _registerDeviceToken();
   }
 
@@ -74,6 +78,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
       inviteCode: inviteCode,
     );
     await _setSession(registered, announceRouteChange: true);
+    unawaited(refreshEmailState());
     await _registerDeviceToken();
   }
 
@@ -81,7 +86,42 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     final current = state;
     if (current == null) return;
     await _storage.markOnboardingComplete(current.id);
+    // The local flag is durable before attempting a network write, so offline
+    // completion still dismisses the carousel on this device.
+    // A profile refresh may replace the session object while storage writes;
+    // only an account/token change should stop this completion from syncing.
+    final active = state;
+    final stillCurrentSession =
+        active != null &&
+        active.id == current.id &&
+        active.accessToken == current.accessToken;
+    if (!stillCurrentSession) return;
     _ref.read(onboardingSeenProvider.notifier).state = true;
+    await _syncOnboardingCompletion(active);
+  }
+
+  Future<void> _syncOnboardingCompletion(SessionUser session) async {
+    final token = session.accessToken;
+    // A restored blob may have no usable token; retain the local fallback.
+    final canSync = token != null && token.isNotEmpty;
+    if (!canSync) return;
+    try {
+      final profile = await _repository.completeOnboarding(token);
+      final current = state;
+      // A late response must never update an account that signed in meanwhile.
+      final sameSession =
+          current != null &&
+          current.id == session.id &&
+          current.accessToken == token;
+      if (!sameSession) return;
+      final updated = current.copyWith(
+        onboardingCompletedAt: profile.onboardingCompletedAt,
+      );
+      state = updated;
+      await _storage.write(updated);
+    } catch (_) {
+      // The next session setup retries local completion missing on the server.
+    }
   }
 
   Future<void> updateProfile({
@@ -143,10 +183,19 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     }
     try {
       final profile = await _repository.me(token);
+      final latest = state;
+      // Preserve completion learned during this fetch and never revive a
+      // session that has logged out or switched accounts in the meantime.
+      final sameSession =
+          latest != null &&
+          latest.id == current.id &&
+          latest.accessToken == token;
+      if (!sameSession) return;
       await _setSession(
-        current.copyWith(
+        latest.copyWith(
           email: profile.email,
           emailVerifiedAt: profile.emailVerifiedAt,
+          onboardingCompletedAt: profile.onboardingCompletedAt,
           pendingEmail: profile.pendingEmail,
           clearPendingEmail: profile.pendingEmail == null,
         ),
@@ -229,16 +278,28 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
     SessionUser session, {
     bool announceRouteChange = false,
   }) async {
-    state = session;
-    await _storage.write(session);
+    // Only approved members see the carousel; pending/rejected routing stays
+    // ahead of onboarding in the router.
     final needsOnboarding =
         session.role == UserRole.member &&
         session.registrationStatus == RegistrationStatus.approved;
     if (needsOnboarding) {
-      final seen = await _storage.hasSeenOnboarding(session.id);
+      final localSeen = await _storage.hasSeenOnboarding(session.id);
+      // The account timestamp survives reinstall; the local flag covers a POST
+      // that could not reach the server and must never replay on this device.
+      final seen = session.onboardingCompletedAt != null || localSeen;
       _ref.read(onboardingSeenProvider.notifier).state = seen;
+      state = session;
+      await _storage.write(session);
+      final needsCompletionSync =
+          session.onboardingCompletedAt == null && localSeen;
+      if (needsCompletionSync) {
+        await _syncOnboardingCompletion(session);
+      }
     } else {
       _ref.read(onboardingSeenProvider.notifier).state = true;
+      state = session;
+      await _storage.write(session);
     }
     if (announceRouteChange) {
       _streamController.add(null);

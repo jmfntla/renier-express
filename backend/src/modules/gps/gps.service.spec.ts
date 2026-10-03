@@ -10,11 +10,13 @@ import {
   inMemoryStopRepositoryProvider,
 } from '../../repositories/testing';
 import { philippineDateKey } from '../../common/utils/philippine-time';
+import { BatchRepository } from '../../repositories/batch.repository';
 import { GpsService } from './gps.service';
 
 describe('GpsService', () => {
   let store: AppStore;
   let service: GpsService;
+  let batches: BatchRepository;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -32,9 +34,17 @@ describe('GpsService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(GpsService);
+    batches = moduleRef.get(BatchRepository);
   });
 
-  function seedRiderWithDelivery(orderStatus: 'out_for_delivery' | 'assigned') {
+  function seedRiderWithDelivery(
+    orderStatus: 'out_for_delivery' | 'assigned',
+    options: {
+      batchDate?: string;
+      isConfirmed?: boolean;
+      isCompleted?: boolean;
+    } = {},
+  ) {
     const member = store
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
@@ -63,12 +73,12 @@ describe('GpsService', () => {
       failedAttemptCount: 0,
     });
     const batch = store.createBatch({
-      batchDate: today,
+      batchDate: options.batchDate ?? today,
       assignedHub: 'makati',
       assignedRiderId: riderProfile.id,
       clusterLabel: 0,
       isManuallyCreated: true,
-      isConfirmed: true,
+      isConfirmed: options.isConfirmed ?? true,
       isRouteOptimized: false,
       stopCount: 1,
     });
@@ -83,16 +93,30 @@ describe('GpsService', () => {
       contactNumber: order.recipientContact,
       batchId: batch.id,
       assignedHub: 'makati',
-      isCompleted: false,
+      isCompleted: options.isCompleted ?? false,
       isPriority: false,
     });
 
-    return { riderUser, riderProfile };
+    return { riderUser, riderProfile, batch };
   }
 
   it('records the rider location while a delivery is out for delivery', async () => {
+    const { riderUser, riderProfile } =
+      seedRiderWithDelivery('out_for_delivery');
+
+    const location = await service.recordLocation(riderUser, {
+      lat: 14.55,
+      lng: 121.02,
+    });
+
+    expect(location.riderId).toBe(riderProfile.id);
+    expect(store.getLatestRiderLocation(riderProfile.id)?.latitude).toBe(14.55);
+  });
+
+  it('records the location for an out-for-delivery order on a batch dated another day', async () => {
     const { riderUser, riderProfile } = seedRiderWithDelivery(
       'out_for_delivery',
+      { batchDate: '2020-01-01' },
     );
 
     const location = await service.recordLocation(riderUser, {
@@ -101,9 +125,34 @@ describe('GpsService', () => {
     });
 
     expect(location.riderId).toBe(riderProfile.id);
-    expect(store.getLatestRiderLocation(riderProfile.id)?.latitude).toBe(
-      14.55,
+    expect(store.getLatestRiderLocation(riderProfile.id)?.latitude).toBe(14.55);
+  });
+
+  it('rejects when the only out-for-delivery stop is on an unconfirmed batch', async () => {
+    const { riderUser, riderProfile, batch } = seedRiderWithDelivery(
+      'out_for_delivery',
+      { isConfirmed: false },
     );
+    // Exercise the service's confirmation gate independently of the
+    // repositories, which currently filter drafts before returning them.
+    jest.spyOn(batches, 'listForRider').mockResolvedValue([batch]);
+
+    await expect(
+      service.recordLocation(riderUser, { lat: 14.55, lng: 121.02 }),
+    ).rejects.toThrow(BadRequestException);
+    expect(store.getLatestRiderLocation(riderProfile.id)).toBeUndefined();
+  });
+
+  it('rejects when the out-for-delivery stop is already completed', async () => {
+    const { riderUser, riderProfile } = seedRiderWithDelivery(
+      'out_for_delivery',
+      { isCompleted: true },
+    );
+
+    await expect(
+      service.recordLocation(riderUser, { lat: 14.55, lng: 121.02 }),
+    ).rejects.toThrow(BadRequestException);
+    expect(store.getLatestRiderLocation(riderProfile.id)).toBeUndefined();
   });
 
   describe('the timestamp a fix is stored under', () => {
@@ -198,9 +247,8 @@ describe('GpsService', () => {
   });
 
   it('prunes stale locations but keeps each rider latest fix', async () => {
-    const { riderUser, riderProfile } = seedRiderWithDelivery(
-      'out_for_delivery',
-    );
+    const { riderUser, riderProfile } =
+      seedRiderWithDelivery('out_for_delivery');
     const oldIso = new Date(Date.now() - 100 * 60 * 60 * 1000).toISOString();
     store.addRiderLocation({
       riderId: riderProfile.id,
@@ -212,9 +260,7 @@ describe('GpsService', () => {
       riderId: riderProfile.id,
       latitude: 14.2,
       longitude: 121.0,
-      recordedAt: new Date(
-        Date.now() - 99 * 60 * 60 * 1000,
-      ).toISOString(),
+      recordedAt: new Date(Date.now() - 99 * 60 * 60 * 1000).toISOString(),
     });
 
     const removed = await service.pruneOldLocations();

@@ -526,7 +526,6 @@ class _Field extends StatelessWidget {
         labelText: label,
         hintText: hintText,
         helperText: helperText,
-        helperMaxLines: 2,
         prefixText: prefixText,
         prefixIcon: Icon(icon, size: 20),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),

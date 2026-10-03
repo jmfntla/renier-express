@@ -59,7 +59,7 @@ class _AdminGenerateBatchesFlowScreenState
 
   static const List<String> _processingMessages = [
     'Filtering scheduled stops by hub...',
-    'Running DBSCAN clustering...',
+    'Grouping nearby stops into batches...',
     'Previewing route order...',
     'Finalizing...',
   ];
@@ -1185,6 +1185,13 @@ class _AdminGenerateBatchesFlowScreenState
                             ),
                         ],
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Set the number of stops per batch before generating.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                       const SizedBox(height: 14),
                       _BatchConstraintFields(
                         maxStops: _maxStopsPerBatch,
@@ -1241,7 +1248,7 @@ class _AdminGenerateBatchesFlowScreenState
         ),
         const SizedBox(height: 10),
         Text(
-          'Clustering pickup and delivery stops...',
+          'Grouping pickup and delivery stops into batches...',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(color: AppColors.textSecondary),
@@ -1444,7 +1451,7 @@ class _AdminGenerateBatchesFlowScreenState
                       Padding(
                         padding: const EdgeInsets.only(left: 30),
                         child: Text(
-                          'You cannot confirm until all stops are placed. Assign them manually to an existing batch, or tap "Regenerate Batches..." to re-run the clustering.',
+                          'You cannot confirm until all stops are placed. Assign them manually to an existing batch, or tap "Regenerate Batches..." to group the stops again.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppColors.textPrimary),
                         ),
@@ -2087,9 +2094,8 @@ class _ReviewMapPreview extends StatelessWidget {
                 }
                 if (!MapsConfig.isConfigured) {
                   return _ReviewMapFallback(
-                    title: 'Google Maps preview unavailable',
-                    message:
-                        'A map key is not configured in this environment, but the stop sequence is already ready.',
+                    title: 'Map preview unavailable',
+                    message: 'Review the stop sequence below.',
                     stops: detail.stops,
                   );
                 }
@@ -3473,7 +3479,7 @@ class _ManageUnassignedStopsSheetState
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Text(
-              'Batch required for each stop',
+              'These stops have no batch yet. Assign each one to a batch.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),

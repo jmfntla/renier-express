@@ -70,6 +70,8 @@ ThemeData buildAppTheme() {
     ),
     dividerColor: AppColors.border,
     inputDecorationTheme: InputDecorationTheme(
+      errorMaxLines: 4,
+      helperMaxLines: 4,
       filled: true,
       fillColor: AppColors.surface,
       labelStyle: body.bodyMedium?.copyWith(color: AppColors.textSecondary),
