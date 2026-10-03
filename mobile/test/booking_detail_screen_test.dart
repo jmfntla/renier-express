@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:renier_express/config/design_tokens.dart';
 import 'package:renier_express/config/test_keys.dart';
@@ -35,18 +36,18 @@ class _StubRepository extends BackendRepository {
 }
 
 class _FakeSessionNotifier extends SessionNotifier {
-  _FakeSessionNotifier(SessionUser user, BackendRepository repo, Ref ref)
+  _FakeSessionNotifier(SessionUser? user, BackendRepository repo, Ref ref)
     : super(repo, ref) {
     state = user;
   }
 }
 
-SessionUser _fakeMember() {
-  return const SessionUser(
+SessionUser _fakeMember({UserRole role = UserRole.member}) {
+  return SessionUser(
     id: 'member-1',
     email: 'member@renierexpress.local',
     fullName: 'Alice Member',
-    role: UserRole.member,
+    role: role,
     registrationStatus: RegistrationStatus.approved,
     isActive: true,
     accessToken: 'fake-token',
@@ -105,6 +106,62 @@ Widget _wrap(_StubRepository repo) {
   );
 }
 
+Widget _wrapRouter(
+  _StubRepository repo,
+  GoRouter router,
+  SessionUser? session,
+) {
+  return ProviderScope(
+    overrides: [
+      backendRepositoryProvider.overrideWithValue(repo),
+      sessionProvider.overrideWith(
+        (ref) => _FakeSessionNotifier(session, repo, ref),
+      ),
+    ],
+    child: MaterialApp.router(routerConfig: router),
+  );
+}
+
+GoRouter _bookingRouter({UserRole role = UserRole.rider}) {
+  final home = '/${role.name}';
+  return GoRouter(
+    initialLocation: home,
+    routes: [
+      // Match the app's shell home and separate, top-level details route.
+      ShellRoute(
+        builder: (context, state, child) => Scaffold(body: child),
+        routes: [
+          GoRoute(
+            path: home,
+            builder: (context, state) => Column(
+              children: [
+                Text('${role.name} home'),
+                const TextField(key: ValueKey('previous-screen-state')),
+              ],
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '$home/bookings/:id',
+        builder: (context, state) =>
+            BookingDetailScreen(bookingId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const Scaffold(body: Text('Login')),
+      ),
+    ],
+  );
+}
+
+Future<void> _tapBookingBack(WidgetTester tester) async {
+  await tester.tap(
+    find.widgetWithIcon(IconButton, Icons.arrow_back_ios_new_rounded),
+  );
+  await tester.pumpAndSettle();
+}
+
 /// The actions sit at the bottom of a long scroll view, below the fold at the
 /// default test viewport size.
 Future<void> _tapCancel(WidgetTester tester) async {
@@ -122,6 +179,125 @@ Color? _timelineDotColor(WidgetTester tester, String entryId) {
 }
 
 void main() {
+  group('BookingDetailScreen back navigation (TC-004)', () {
+    for (final role in [UserRole.rider, UserRole.admin, UserRole.member]) {
+      testWidgets('back after go-only entry lands on ${role.name} home', (
+        tester,
+      ) async {
+        final repo = _StubRepository(stubDetail: _booking());
+        final router = _bookingRouter(role: role);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          _wrapRouter(repo, router, _fakeMember(role: role)),
+        );
+        await tester.pumpAndSettle();
+
+        router.go('/${role.name}/bookings/booking-1');
+        await tester.pumpAndSettle();
+        expect(find.byType(BookingDetailScreen), findsOneWidget);
+        expect(router.canPop(), isFalse);
+
+        await _tapBookingBack(tester);
+
+        expect(find.text('${role.name} home'), findsOneWidget);
+        expect(find.byType(BookingDetailScreen), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('back after push returns to the previous screen', (
+      tester,
+    ) async {
+      final repo = _StubRepository(stubDetail: _booking());
+      final router = _bookingRouter();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        _wrapRouter(repo, router, _fakeMember(role: UserRole.rider)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('previous-screen-state')),
+        'preserved',
+      );
+
+      router.push('/rider/bookings/booking-1');
+      await tester.pumpAndSettle();
+      expect(find.byType(BookingDetailScreen), findsOneWidget);
+      expect(router.canPop(), isTrue);
+
+      await _tapBookingBack(tester);
+
+      expect(find.text('rider home'), findsOneWidget);
+      // A go('/rider') would replace the shell and lose this field's state.
+      expect(find.text('preserved'), findsOneWidget);
+      expect(find.byType(BookingDetailScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('back without a session lands on login', (tester) async {
+      final repo = _StubRepository(stubDetail: _booking());
+      final router = _bookingRouter();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_wrapRouter(repo, router, null));
+      router.go('/rider/bookings/booking-1');
+      await tester.pumpAndSettle();
+
+      await _tapBookingBack(tester);
+
+      expect(find.text('Login'), findsOneWidget);
+      expect(find.byType(BookingDetailScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('system back on a go-only entry keeps the last page mounted', (
+      tester,
+    ) async {
+      final repo = _StubRepository(stubDetail: _booking());
+      final router = _bookingRouter();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        _wrapRouter(repo, router, _fakeMember(role: UserRole.rider)),
+      );
+      router.go('/rider/bookings/booking-1');
+      await tester.pumpAndSettle();
+
+      // This is the delegate called by Android's router back dispatcher.
+      final handled = await router.routerDelegate.popRoute();
+      await tester.pumpAndSettle();
+
+      expect(handled, isFalse);
+      expect(find.byType(BookingDetailScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('system back after push preserves the previous screen', (
+      tester,
+    ) async {
+      final repo = _StubRepository(stubDetail: _booking());
+      final router = _bookingRouter();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        _wrapRouter(repo, router, _fakeMember(role: UserRole.rider)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('previous-screen-state')),
+        'preserved',
+      );
+      router.push('/rider/bookings/booking-1');
+      await tester.pumpAndSettle();
+
+      final handled = await router.routerDelegate.popRoute();
+      await tester.pumpAndSettle();
+
+      expect(handled, isTrue);
+      expect(find.text('rider home'), findsOneWidget);
+      expect(find.text('preserved'), findsOneWidget);
+      expect(find.byType(BookingDetailScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('BookingDetailScreen cancel confirmation (F60)', () {
     testWidgets('tapping Cancel Booking asks before cancelling anything', (
       tester,

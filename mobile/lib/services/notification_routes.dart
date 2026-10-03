@@ -1,5 +1,16 @@
 import '../models/app_models.dart';
 
+// Notification deep links arrive via go with no page underneath. Their back
+// action needs a role home (or login if the session has ended) to return to.
+String homeRouteFor(SessionUser? session) {
+  return switch (session?.role) {
+    UserRole.admin => '/admin',
+    UserRole.rider => '/rider',
+    UserRole.member => '/member',
+    null => '/login',
+  };
+}
+
 String notificationsRouteFor(SessionUser session) {
   return switch (session.role) {
     UserRole.admin => '/admin/notifications',
