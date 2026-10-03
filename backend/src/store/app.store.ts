@@ -28,7 +28,6 @@ import {
 } from './types';
 import {
   addDaysToDateKey,
-  matchesPhilippineDate,
   philippineDateKey,
 } from '../common/utils/philippine-time';
 
@@ -1334,15 +1333,6 @@ export class AppStore {
     const next = (this.referenceSequences.get(dateKey) ?? 0) + 1;
     this.referenceSequences.set(dateKey, next);
     return next;
-  }
-
-  generateReferenceCode(date: Date): string {
-    const dateKey = philippineDateKey(date);
-    const dateToken = dateKey.replace(/-/g, '');
-    const count = this.orders.filter((order) =>
-      matchesPhilippineDate(order.createdAt, dateKey),
-    ).length;
-    return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
   }
 
   transitionOrder(
