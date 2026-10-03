@@ -15,6 +15,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/pod_outbox.dart';
+import '../../services/pod_draft_store.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../utils/validators.dart';
@@ -55,6 +56,11 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   String? _gpsError;
   bool _hasSignature = false;
   bool _isSubmitting = false;
+  bool _isCapturingPhoto = false;
+  bool _isHandlingExit = false;
+  bool _photoIsPersisted = false;
+  String _initialAmountCollected = '';
+  String _initialPaymentStatus = 'paid';
   bool _isDrawingSignature = false;
   bool _gpsActive = false;
   bool _gpsStarted = false;
@@ -96,13 +102,17 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     final detail = await ref
         .read(backendRepositoryProvider)
         .bookingDetail(token, widget.orderId);
+    if (!mounted) return detail;
+    await _restorePhotoDraft(detail);
     if (mounted && (detail.totalCollectionAmount ?? 0) > 0) {
       setState(() {
         _paymentStatus = detail.paymentStatus ?? 'unpaid';
+        _initialPaymentStatus = _paymentStatus;
         if (_amountCollectedController.text.trim().isEmpty &&
             detail.totalCollectionAmount != null) {
           _amountCollectedController.text = detail.totalCollectionAmount!
               .toStringAsFixed(2);
+          _initialAmountCollected = _amountCollectedController.text;
         }
       });
     }
@@ -110,6 +120,72 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       _startGpsTracking();
     }
     return detail;
+  }
+
+  // A completed or otherwise inactive stop must never show an abandoned photo.
+  bool _canRestorePhotoDraft(BookingDetail detail) =>
+      detail.status == 'out_for_delivery';
+
+  Future<void> _restorePhotoDraft(BookingDetail detail) async {
+    final store = ref.read(podDraftStoreProvider);
+    if (!_canRestorePhotoDraft(detail)) {
+      await store.remove(widget.stopId);
+      return;
+    }
+    final draft = await store.load(widget.stopId);
+    if (!mounted || draft == null) return;
+    setState(() {
+      _photo = XFile.fromData(
+        draft.photoBytes,
+        name: 'pod-${widget.stopId}.jpg',
+        mimeType: 'image/jpeg',
+      );
+      _photoBytes = draft.photoBytes;
+      _capturedAt = draft.capturedAt;
+      _photoIsPersisted = true;
+    });
+  }
+
+  // Saved photos survive leaving. Only unpersisted rider input (or a failed
+  // photo save) needs a warning; automatic collection defaults are not edits.
+  bool get _hasUnsavedChanges =>
+      (_photo != null && !_photoIsPersisted) ||
+      _hasSignature ||
+      _useTestSignature ||
+      _receivedByController.text.trim().isNotEmpty ||
+      _remarksController.text.trim().isNotEmpty ||
+      _amountCollectedController.text.trim() != _initialAmountCollected ||
+      _shortfallReasonController.text.trim().isNotEmpty ||
+      _paymentStatus != _initialPaymentStatus;
+
+  // Do not dispose during capture/persistence or completion, or open a second
+  // discard dialog while the first is awaiting an answer.
+  bool get _isExitBlocked =>
+      _isCapturingPhoto || _isSubmitting || _isHandlingExit;
+
+  Future<void> _handleExit() async {
+    if (_isExitBlocked) return;
+    _isHandlingExit = true;
+    try {
+      if (_hasUnsavedChanges) {
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (_) => AppConfirmationDialog(
+            title: 'Leave Proof of Delivery?',
+            message: _photoIsPersisted
+                ? 'Your photo is saved on this device. The signature and other '
+                      'delivery details will be discarded.'
+                : 'Your unsaved proof of delivery will be discarded.',
+            confirmLabel: 'Leave Anyway',
+            destructive: true,
+          ),
+        );
+        if (!mounted || leave != true) return;
+      }
+      if (mounted) context.pop();
+    } finally {
+      _isHandlingExit = false;
+    }
   }
 
   void _syncSignatureState() {
@@ -126,6 +202,10 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   }
 
   bool get _canSubmit => !_isSubmitting && _photo != null && _hasSignature;
+
+  // Wait for the draft write before allowing completion to clear it.
+  bool get _canStartSubmission =>
+      _canSubmit && !_isCapturingPhoto && !_isHandlingExit;
 
   bool get _isTestMode => RuntimeEnv.env == 'test';
 
@@ -231,41 +311,51 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     }
   }
 
-  Future<void> _capturePhoto() async {
+  Future<void> _capturePhoto({bool useTestPhoto = false}) async {
+    if (_isExitBlocked) return;
+    setState(() => _isCapturingPhoto = true);
     try {
-      final photo = await _imagePicker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 82,
-        maxWidth: 1280,
-      );
-      if (photo == null) {
-        return;
-      }
+      final photo = useTestPhoto
+          ? XFile.fromData(
+              base64Decode(_testPhotoJpegBase64),
+              name: 'pod-test.jpg',
+              mimeType: 'image/jpeg',
+            )
+          : await _imagePicker.pickImage(
+              source: ImageSource.camera,
+              imageQuality: 82,
+              maxWidth: 1280,
+            );
+      if (photo == null) return;
+      final capturedAt = DateTime.now();
       final bytes = await photo.readAsBytes();
-      if (mounted) {
-        setState(() {
-          _photo = photo;
-          _photoBytes = bytes;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _photo = photo;
+        _photoBytes = bytes;
+        _capturedAt = capturedAt;
+        _photoIsPersisted = false;
+      });
+      await ref
+          .read(podDraftStoreProvider)
+          .save(
+            widget.stopId,
+            PodDraft(photoBytes: bytes, capturedAt: capturedAt),
+          );
+      if (mounted) setState(() => _photoIsPersisted = true);
     } catch (error) {
       if (mounted) {
-        _showError('Photo capture failed. ${_describeError(error)}');
+        _showError(
+          'Could not capture or save the delivery photo. '
+          '${_describeError(error)}',
+        );
       }
+    } finally {
+      if (mounted) setState(() => _isCapturingPhoto = false);
     }
   }
 
-  void _useTestPhoto() {
-    final bytes = base64Decode(_testPhotoJpegBase64);
-    setState(() {
-      _photo = XFile.fromData(
-        bytes,
-        name: 'pod-test.jpg',
-        mimeType: 'image/jpeg',
-      );
-      _photoBytes = bytes;
-    });
-  }
+  Future<void> _useTestPhoto() => _capturePhoto(useTestPhoto: true);
 
   void _useGeneratedSignature() {
     setState(() {
@@ -437,6 +527,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             ),
       );
 
+      await ref.read(podDraftStoreProvider).remove(widget.stopId);
       if (!mounted) {
         return;
       }
@@ -510,6 +601,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             ),
           );
 
+      await ref.read(podDraftStoreProvider).remove(widget.stopId);
       if (!mounted) {
         return true;
       }
@@ -570,76 +662,83 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppShell(
-      child: Stack(
-        children: [
-          FutureBuilder<BookingDetail>(
-            future: _detailFuture,
-            builder: (context, snapshot) {
-              final detail = snapshot.data;
-              return Column(
-                children: [
-                  CenteredTitleBar(
-                    title: 'Proof of Delivery',
-                    leading: IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        size: 18,
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_handleExit());
+      },
+      child: AppShell(
+        child: Stack(
+          children: [
+            FutureBuilder<BookingDetail>(
+              future: _detailFuture,
+              builder: (context, snapshot) {
+                final detail = snapshot.data;
+                return Column(
+                  children: [
+                    CenteredTitleBar(
+                      title: 'Proof of Delivery',
+                      leading: IconButton(
+                        onPressed: _handleExit,
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 18,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: EdgeInsets.zero,
-                      physics: _isDrawingSignature
-                          ? const NeverScrollableScrollPhysics()
-                          : const ClampingScrollPhysics(),
+                    Expanded(
+                      child: ListView(
+                        padding: EdgeInsets.zero,
+                        physics: _isDrawingSignature
+                            ? const NeverScrollableScrollPhysics()
+                            : const ClampingScrollPhysics(),
+                        children: [
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 80),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (snapshot.hasError)
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: EmptyStateCard(
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load delivery',
+                                message: describeError(ref, snapshot.error),
+                              ),
+                            )
+                          else if (detail != null)
+                            _buildContent(context, detail),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (_isSubmitting)
+              Container(
+                color: Colors.black.withValues(alpha: 0.38),
+                child: Center(
+                  child: SurfaceCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 20,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (snapshot.connectionState == ConnectionState.waiting)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 80),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        else if (snapshot.hasError)
-                          Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: EmptyStateCard(
-                              icon: Icons.error_outline_rounded,
-                              title: 'Unable to load delivery',
-                              message: describeError(ref, snapshot.error),
-                            ),
-                          )
-                        else if (detail != null)
-                          _buildContent(context, detail),
+                        const CircularProgressIndicator(),
+                        const SizedBox(height: 14),
+                        Text(_submitStep),
                       ],
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-          if (_isSubmitting)
-            Container(
-              color: Colors.black.withValues(alpha: 0.38),
-              child: Center(
-                child: SurfaceCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 20,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 14),
-                      Text(_submitStep),
-                    ],
-                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -686,13 +785,6 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           _buildDetailsSection(context, detail),
           const SizedBox(height: 16),
           _buildMetadataSection(context),
-          const SizedBox(height: 18),
-          Text(
-            'This will mark the delivery as complete and notify the sender.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-          ),
           const SizedBox(height: 10),
           if (_lastSubmitStep != null) ...[
             SurfaceCard(
@@ -721,7 +813,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             builder: (context) {
               final isCodOrder = (detail.totalCollectionAmount ?? 0) > 0;
               final codUnpaidBlocked = isCodOrder && _paymentStatus == 'unpaid';
-              final canSubmit = _canSubmit && !codUnpaidBlocked;
+              final canSubmit = _canStartSubmission && !codUnpaidBlocked;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -743,8 +835,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'This is a Cash on Delivery order. '
-                              'Mark payment as Paid to complete delivery.',
+                              'COD payment required to complete delivery',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppColors.amber),
                             ),
@@ -824,7 +915,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                           TestKeys.podCameraButton,
                           IconButton(
                             key: TestKeys.podCameraButton,
-                            onPressed: _capturePhoto,
+                            onPressed: _isCapturingPhoto ? null : _capturePhoto,
                             iconSize: 34,
                             style: IconButton.styleFrom(
                               backgroundColor: AppColors.primary,
@@ -840,7 +931,9 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                             TestKeys.podUseTestPhoto,
                             OutlinedButton(
                               key: TestKeys.podUseTestPhoto,
-                              onPressed: _useTestPhoto,
+                              onPressed: _isCapturingPhoto
+                                  ? null
+                                  : _useTestPhoto,
                               style: OutlinedButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 foregroundColor: AppColors.primary,
@@ -852,7 +945,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                       ],
                     )
                   : OutlinedButton.icon(
-                      onPressed: _capturePhoto,
+                      onPressed: _isCapturingPhoto ? null : _capturePhoto,
                       style: OutlinedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: AppColors.primary,
@@ -1062,8 +1155,8 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 hintText: '2600.00',
                 prefixText: 'PHP ',
                 helperText: _paymentStatus == 'paid'
-                    ? 'Required for COD deliveries marked as paid.'
-                    : 'Optional if no payment was collected.',
+                    ? 'Required when marked Paid'
+                    : 'Optional when no payment collected',
               ),
             ),
             if (_hasCollectionShortfall(detail)) ...[
@@ -1080,8 +1173,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   labelText: 'Reason for short payment',
                   hintText: 'Recipient short on cash, sender to settle',
                   helperText:
-                      'Short of ${_formatPhp(_collectionShortfall(detail))}. '
-                      'This is reviewed against your cash remittance.',
+                      'Shortfall: ${_formatPhp(_collectionShortfall(detail))}',
                 ),
               ),
             ],
@@ -1167,7 +1259,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
 }
 
 const _testPhotoJpegBase64 =
-    '/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQEBUQEBAVFQ8PEA8PDw8QDw8PDw8QFREWFhURFRUYHSggGBolGxUVITEhJSkrLi4uFx8zODMsNygtLisBCgoKDg0OGhAQGi0lHyUtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAAEAAQMBIgACEQEDEQH/xAAXAAADAQAAAAAAAAAAAAAAAAAAAQID/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEAMQAAAB6gD/xAAVEAEBAAAAAAAAAAAAAAAAAAABAP/aAAgBAQABPwCf/8QAFBEBAAAAAAAAAAAAAAAAAAAAEP/aAAgBAgEBPwCf/8QAFBEBAAAAAAAAAAAAAAAAAAAAEP/aAAgBAwEBPwCf/9k=';
+    '/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A/fyiiigD/9k=';
 
 const _testSignaturePngBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y1koX8AAAAASUVORK5CYII=';

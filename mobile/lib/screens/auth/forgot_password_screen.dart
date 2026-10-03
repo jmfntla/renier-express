@@ -8,6 +8,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_scroll.dart';
 import '../../widgets/verification_code_field.dart';
 
 /// Used only when the API answers without a message of its own. The wording of
@@ -75,6 +76,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       return;
     }
     if (!_requestFormKey.currentState!.validate()) {
+      scrollToFirstFormError(_requestFormKey.currentContext);
       return;
     }
 
@@ -111,6 +113,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       return;
     }
     if (!_resetFormKey.currentState!.validate()) {
+      scrollToFirstFormError(_resetFormKey.currentContext);
       return;
     }
 
@@ -184,13 +187,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 Text(
                   switch (_step) {
                     _Step.requestCode =>
-                      'Enter the email on your account and we will send you a '
-                          '6-digit code to set a new password with.',
+                      '6-digit reset code via registered email',
                     _Step.enterCode =>
                       _acknowledgement ?? _fallbackAcknowledgement,
                     _Step.done =>
-                      'Sign in with your new password. Anything already signed '
-                          'in on another device has been signed out.',
+                      'Other devices signed out; sign in with new password',
                   },
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppColors.textSecondary,
@@ -236,8 +237,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               validator: Validators.email,
               decoration: const InputDecoration(
                 hintText: 'juan.delacruz@gmail.com',
-                helperText: 'Use the email you registered with',
-                helperMaxLines: 2,
+                helperText: 'Registered email',
               ),
             ),
           ),
@@ -309,9 +309,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             autovalidateMode: AutovalidateMode.onUserInteraction,
             decoration: InputDecoration(
               hintText: 'At least 8 characters',
-              helperText:
-                  'Needs an uppercase letter, a lowercase letter, a number '
-                  'and a special character',
+              helperText: 'Uppercase, lowercase, number, special character',
               helperMaxLines: 2,
               suffixIcon: IconButton(
                 onPressed: () =>

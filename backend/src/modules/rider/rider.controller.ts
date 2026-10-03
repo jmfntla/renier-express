@@ -1,9 +1,12 @@
+import { CreateRiderDto } from './dto/create-rider.dto';
+import { UpdateRiderDto } from './dto/update-rider.dto';
 import {
   Body,
   Controller,
   Get,
   Param,
   Patch,
+  Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -33,6 +36,41 @@ export class RiderController {
   @ApiOperation({ summary: 'List all riders (admin)' })
   adminList() {
     return this.riderService.adminList();
+  }
+
+  @Post('admin/riders')
+  @Roles('admin')
+  @ApiOperation({
+    summary: 'Create an approved rider and return a temporary password once',
+  })
+  createRider(@Body() dto: CreateRiderDto) {
+    return this.riderService.createRider(dto);
+  }
+
+  @Patch('admin/riders/:id')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Edit rider details (admin)' })
+  updateRider(
+    @Param('id', riderIdParam) id: string,
+    @Body() dto: UpdateRiderDto,
+  ) {
+    return this.riderService.updateRider(id, dto);
+  }
+
+  @Post('admin/riders/:id/reactivate')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Reactivate a rider (admin)' })
+  reactivateRider(@Param('id', riderIdParam) id: string) {
+    return this.riderService.reactivateRider(id);
+  }
+
+  @Post('admin/riders/:id/reset-password')
+  @Roles('admin')
+  @ApiOperation({
+    summary: 'Generate a new rider password and revoke old sessions (admin)',
+  })
+  resetRiderPassword(@Param('id', riderIdParam) id: string) {
+    return this.riderService.resetRiderPassword(id);
   }
 
   @Patch('admin/riders/:id/coverage-zone')

@@ -72,6 +72,7 @@ class SessionUser {
     this.rejectionReason,
     this.emailVerifiedAt,
     this.pendingEmail,
+    this.onboardingCompletedAt,
   });
 
   factory SessionUser.fromProfileJson(
@@ -97,6 +98,7 @@ class SessionUser {
       rejectionReason: json['rejectionReason'] as String?,
       emailVerifiedAt: json['emailVerifiedAt'] as String?,
       pendingEmail: json['pendingEmail'] as String?,
+      onboardingCompletedAt: json['onboardingCompletedAt'] as String?,
     );
   }
 
@@ -118,6 +120,7 @@ class SessionUser {
       rejectionReason: json['rejectionReason'] as String?,
       emailVerifiedAt: json['emailVerifiedAt'] as String?,
       pendingEmail: json['pendingEmail'] as String?,
+      onboardingCompletedAt: json['onboardingCompletedAt'] as String?,
     );
   }
 
@@ -142,6 +145,9 @@ class SessionUser {
   /// that signs in until that code comes back.
   final String? pendingEmail;
 
+  /// The account's first completion; absent in sessions stored by older apps.
+  final String? onboardingCompletedAt;
+
   bool get emailVerified => emailVerifiedAt != null;
 
   SessionUser copyWith({
@@ -159,6 +165,7 @@ class SessionUser {
     String? rejectionReason,
     String? emailVerifiedAt,
     String? pendingEmail,
+    String? onboardingCompletedAt,
     // `?? this.x` cannot express "back to null", and both of these genuinely
     // go back to null -- pendingEmail once a change lands or is abandoned.
     bool clearPendingEmail = false,
@@ -177,6 +184,8 @@ class SessionUser {
       createdAt: createdAt ?? this.createdAt,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       emailVerifiedAt: emailVerifiedAt ?? this.emailVerifiedAt,
+      onboardingCompletedAt:
+          onboardingCompletedAt ?? this.onboardingCompletedAt,
       pendingEmail: clearPendingEmail
           ? null
           : (pendingEmail ?? this.pendingEmail),
@@ -207,6 +216,7 @@ class SessionUser {
       'rejectionReason': rejectionReason,
       'emailVerifiedAt': emailVerifiedAt,
       'pendingEmail': pendingEmail,
+      'onboardingCompletedAt': onboardingCompletedAt,
     };
   }
 }
@@ -366,6 +376,7 @@ class AccountProfile {
     this.avatarPath,
     this.emailVerifiedAt,
     this.pendingEmail,
+    this.onboardingCompletedAt,
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) {
@@ -378,6 +389,7 @@ class AccountProfile {
       avatarPath: json['avatarPath'] as String?,
       emailVerifiedAt: json['emailVerifiedAt'] as String?,
       pendingEmail: json['pendingEmail'] as String?,
+      onboardingCompletedAt: json['onboardingCompletedAt'] as String?,
     );
   }
 
@@ -389,6 +401,9 @@ class AccountProfile {
   final String? avatarPath;
   final String? emailVerifiedAt;
   final String? pendingEmail;
+
+  /// The account's first completion; absent in sessions stored by older apps.
+  final String? onboardingCompletedAt;
 
   bool get emailVerified => emailVerifiedAt != null;
 }
@@ -1250,6 +1265,8 @@ class AdminRiderSummary {
     required this.remainingStops,
     required this.completedToday,
     this.currentBatchId,
+    this.isActive = true,
+    this.vehiclePlate,
   });
 
   factory AdminRiderSummary.fromJson(Map<String, dynamic> json) {
@@ -1268,8 +1285,13 @@ class AdminRiderSummary {
       remainingStops: json['remainingStops'] as int? ?? 0,
       completedToday: json['completedToday'] as int? ?? 0,
       currentBatchId: json['currentBatchId'] as String?,
+      isActive: json['isActive'] as bool? ?? true,
+      vehiclePlate: json['vehiclePlate'] as String?,
     );
   }
+
+  /// An offline rider may be selected manually; suspension always blocks dispatch.
+  bool get canReceiveBatches => isActive;
 
   final String id;
   final String profileId;
@@ -1278,6 +1300,8 @@ class AdminRiderSummary {
   final String contactNumber;
   final List<String> coverageZone;
   final bool isAvailable;
+  final bool isActive;
+  final String? vehiclePlate;
   final String status;
   final int currentBatchStopCount;
   final int remainingStops;

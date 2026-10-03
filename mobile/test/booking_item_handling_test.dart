@@ -42,6 +42,60 @@ Future<void> _enter(WidgetTester tester, Key key, String text) async {
 }
 
 void main() {
+  group('CreateBookingScreen — field helper copy', () {
+    testWidgets('item description field carries no helper sentence', (
+      tester,
+    ) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Item Description'), findsOneWidget);
+      final field = find.descendant(
+        of: find.byKey(TestKeys.bookingItemDescription),
+        matching: find.byType(TextField),
+      );
+      expect(field, findsOneWidget);
+      expect(tester.widget<TextField>(field).decoration?.helperText, isNull);
+    });
+
+    testWidgets('validation errors still render under the fields', (
+      tester,
+    ) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+      await _enter(tester, TestKeys.bookingItemWeight, '150');
+
+      expect(find.text('Weight cannot exceed 100 kg'), findsOneWidget);
+      expect(find.text('Parcel Size & Weight'), findsOneWidget);
+      final itemField = find.descendant(
+        of: find.byKey(TestKeys.bookingItemDescription),
+        matching: find.byType(TextField),
+      );
+      // Exercise the error slot in the same form whose redundant helpers were cut.
+      expect(
+        tester.widget<TextField>(itemField).decoration?.helperText,
+        isNull,
+      );
+    });
+
+    testWidgets('cash on delivery still states who is charged', (tester) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+
+      final toggle = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'Cash on Delivery'),
+      );
+      expect(
+        (toggle.subtitle as Text).data,
+        'Rider collects item amount from recipient',
+      );
+      expect(find.text('Cash on Delivery'), findsOneWidget);
+    });
+  });
+
   group('CreateBookingScreen — item handling', () {
     testWidgets('offers size, weight and the handling flags', (tester) async {
       _useTallViewport(tester);
@@ -53,7 +107,15 @@ void main() {
       expect(find.byKey(TestKeys.bookingItemLength), findsOneWidget);
       expect(find.byKey(TestKeys.bookingItemWeight), findsOneWidget);
       expect(find.byKey(TestKeys.bookingFragileToggle), findsOneWidget);
-      expect(find.byKey(TestKeys.bookingPerishableToggle), findsOneWidget);
+      expect(find.byKey(TestKeys.bookingUprightToggle), findsOneWidget);
+    });
+
+    testWidgets('Special Handling does not offer Perishable', (tester) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('Perishable'), findsNothing);
+      expect(find.byKey(TestKeys.bookingFragileToggle), findsOneWidget);
       expect(find.byKey(TestKeys.bookingUprightToggle), findsOneWidget);
     });
 

@@ -97,26 +97,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 'Add DCPH ID Photo',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Choose how you want to upload your ID photo.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-              ),
               const SizedBox(height: 16),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.camera_alt_outlined),
                 title: const Text('Take a Photo'),
-                subtitle: const Text('Open the camera and capture your ID'),
                 onTap: () => Navigator.of(context).pop(ImageSource.camera),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.photo_library_outlined),
                 title: const Text('Choose Existing Photo'),
-                subtitle: const Text('Pick an ID photo from your gallery'),
                 onTap: () => Navigator.of(context).pop(ImageSource.gallery),
               ),
             ],
@@ -202,13 +193,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                 children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    'Join the trusted delivery service for DCPH collectors. Upload your DCPH ID photo for standard verification, or use an admin invite code if you do not have a photo available.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
                   const SizedBox(height: 16),
                   Text(
                     'DCPH Verification',
@@ -351,11 +335,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         },
                         decoration: const InputDecoration(
                           hintText: 'Ab3dE6fGh1',
-                          // F27: the default single helper line ellipsised this to
-                          // "Contact Renier Express on Facebook for i...", hiding
-                          // what the user is being told to ask for.
-                          helperText:
-                              'Contact Renier Express on Facebook for invite code',
+                          helperText: 'Invite codes: Renier Express on Facebook',
                           helperMaxLines: 2,
                         ),
                       ),
@@ -405,8 +385,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         validator: Validators.email,
                         decoration: const InputDecoration(
                           hintText: 'juan.delacruz@gmail.com',
-                          helperText: 'Your codes and receipts are sent here',
-                          helperMaxLines: 2,
                         ),
                       ),
                     ),
@@ -425,8 +403,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         validator: Validators.philippineMobile,
                         decoration: const InputDecoration(
                           hintText: '09171234567',
-                          helperText:
-                              'Philippine mobile number starting with 09',
+                          helperText: '11 digits, starting with 09',
                         ),
                       ),
                     ),
@@ -604,12 +581,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String _verificationBannerText() {
     final inviteCode = _inviteCodeController.text.trim();
     if (inviteCode.isNotEmpty) {
-      return 'Invite code registrations are auto-approved after successful verification. Codes expire after 20 minutes and can only be used once.';
+      return 'Auto-approved; code valid once, for 20 min';
     }
     if (_dcphIdPhoto != null) {
-      return 'Your DCPH ID photo will be reviewed before your booking access goes live.';
+      return 'Admin review required before booking';
     }
-    return 'Upload your DCPH ID photo first. If you do not have a photo, enter an admin invite code instead.';
+    return 'DCPH ID photo or admin invite code required';
   }
 
   String _normalizePhilippinePhoneNumber(String value) {

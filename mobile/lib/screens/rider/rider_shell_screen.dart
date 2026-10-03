@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/pod_outbox_drainer.dart';
 import '../../widgets/rider_location_broadcaster.dart';
+import '../../widgets/root_tab_back_guard.dart';
 
 /// The rule for root-tab app bars (QA F7), shared by all three role shells:
 ///
@@ -25,23 +26,27 @@ class RiderShellScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: _currentIndex,
-        items: const [
-          AppNavItem(icon: Icons.grid_view_rounded, label: 'Batches'),
-          AppNavItem(icon: Icons.history_rounded, label: 'History'),
-          AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
-          AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
-        ],
-        onTap: (index) => _onTap(context, index),
-      ),
-      child: Stack(
-        children: [
-          child,
-          const RiderLocationBroadcaster(),
-          const PodOutboxDrainer(),
-        ],
+    return RootTabBackGuard(
+      homePath: '/rider',
+      currentLocation: currentLocation,
+      child: AppShell(
+        bottomNavigationBar: AppNavBar(
+          currentIndex: _currentIndex,
+          items: const [
+            AppNavItem(icon: Icons.grid_view_rounded, label: 'Batches'),
+            AppNavItem(icon: Icons.history_rounded, label: 'History'),
+            AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
+            AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+          ],
+          onTap: (index) => _onTap(context, index),
+        ),
+        child: Stack(
+          children: [
+            child,
+            const RiderLocationBroadcaster(),
+            const PodOutboxDrainer(),
+          ],
+        ),
       ),
     );
   }

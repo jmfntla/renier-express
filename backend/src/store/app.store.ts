@@ -28,7 +28,6 @@ import {
 } from './types';
 import {
   addDaysToDateKey,
-  matchesPhilippineDate,
   philippineDateKey,
 } from '../common/utils/philippine-time';
 
@@ -724,6 +723,7 @@ export class AppStore {
       createdAt,
       updatedAt: createdAt,
       tokenVersion: 0,
+      onboardingCompletedAt: null,
       ...input,
     };
     this.profiles.push(profile);
@@ -900,6 +900,17 @@ export class AppStore {
       updatedAt: now,
     };
     this.riderProfiles.push(rider);
+    return rider;
+  }
+
+  updateRiderVehiclePlate(
+    id: string,
+    vehiclePlate: string,
+  ): RiderProfile | undefined {
+    const rider = this.getRiderProfile(id);
+    if (!rider) return undefined;
+    rider.vehiclePlate = vehiclePlate;
+    rider.updatedAt = nowIso();
     return rider;
   }
 
@@ -1334,15 +1345,6 @@ export class AppStore {
     const next = (this.referenceSequences.get(dateKey) ?? 0) + 1;
     this.referenceSequences.set(dateKey, next);
     return next;
-  }
-
-  generateReferenceCode(date: Date): string {
-    const dateKey = philippineDateKey(date);
-    const dateToken = dateKey.replace(/-/g, '');
-    const count = this.orders.filter((order) =>
-      matchesPhilippineDate(order.createdAt, dateKey),
-    ).length;
-    return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
   }
 
   transitionOrder(

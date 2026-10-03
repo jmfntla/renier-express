@@ -20,6 +20,7 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { RiderLocationRepository } from '../../repositories/rider-location.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
+import { ReferenceCodeRepository } from '../../repositories/reference-code.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { AppStore } from '../../store/app.store';
@@ -129,19 +130,21 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     private readonly riderProfiles: RiderProfileRepository,
     private readonly riderLocations: RiderLocationRepository,
     private readonly profiles: ProfileRepository,
+    private readonly referenceCodes: ReferenceCodeRepository,
     private readonly notificationService: NotificationService,
     private readonly routeService: RouteService,
     private readonly settingsService: SettingsService,
   ) {}
 
   /**
-   * Reference code from the repository count (works in every persistence
-   * mode); mirrors booking.service so intra-day orders get the same format.
+   * Draws from the same per-day counter as booking.service. Counting the
+   * day's orders instead handed out numbers the counter would later issue
+   * again, and the next regular booking died on orders_reference_code_key.
    */
   private async generateReferenceCode(date: Date): Promise<string> {
     const dateToken = philippineDateKey(date).replace(/-/g, '');
-    const count = await this.orders.countCreatedOnDate(date);
-    return `RE-${dateToken}-${String(count + 1).padStart(4, '0')}`;
+    const sequence = await this.referenceCodes.nextSequence(dateToken);
+    return `RE-${dateToken}-${String(sequence).padStart(4, '0')}`;
   }
 
   async createIntraday(user: Profile, dto: CreateIntradayDto) {

@@ -1,10 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { getCurrentTestRunId } from '../common/request-context';
 import { CAPACITY_CONSUMING_ORDER_STATUSES } from '../common/constants/status-transitions';
-import {
-  philippineDateKey,
-  philippineDayRangeUtc,
-} from '../common/utils/philippine-time';
 import { PgService } from '../postgres/pg.service';
 import { buildSet } from '../postgres/pg-helpers';
 import {
@@ -400,15 +396,6 @@ export class PostgresOrderRepository extends OrderRepository {
         WHERE preferred_delivery_date = $1
           AND current_status::text = ANY($2::text[])`,
       [date, CAPACITY_CONSUMING_ORDER_STATUSES],
-    );
-    return rows[0]?.count ?? 0;
-  }
-
-  async countCreatedOnDate(date: Date): Promise<number> {
-    const { start, end } = philippineDayRangeUtc(philippineDateKey(date));
-    const { rows } = await this.pg.query<{ count: number }>(
-      'SELECT count(*)::int AS count FROM orders WHERE created_at >= $1 AND created_at < $2',
-      [start.toISOString(), end.toISOString()],
     );
     return rows[0]?.count ?? 0;
   }

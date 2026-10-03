@@ -1,3 +1,11 @@
+import { ConfigService } from '@nestjs/config';
+import { UnitOfWork } from '../../repositories/unit-of-work';
+import { AuthService } from '../auth/auth.service';
+import { AuthCodeService } from '../auth/auth-code.service';
+import { UserService } from '../user/user.service';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { RegisterDto } from '../auth/dto/register.dto';
 import { Test } from '@nestjs/testing';
 import { ClockService } from '../../common/clock/clock.service';
 import { AppStore } from '../../store/app.store';
@@ -15,10 +23,28 @@ import { RiderService } from './rider.service';
 describe('RiderService', () => {
   let store: AppStore;
   let service: RiderService;
+  let authCodes: AuthCodeService;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
+        {
+          provide: ConfigService,
+          useValue: new ConfigService({ PERSISTENCE_MODE: 'memory' }),
+        },
+        {
+          provide: UnitOfWork,
+          useValue: {
+            run: (fn: () => Promise<unknown>) => fn(),
+            lock: () => Promise.resolve(),
+          },
+        },
+        { provide: AuthService, useValue: { adminResetPassword: jest.fn() } },
+        { provide: AuthCodeService, useValue: { issueAndSend: jest.fn() } },
+        {
+          provide: UserService,
+          useValue: { reactivateMember: jest.fn(), suspendMember: jest.fn() },
+        },
         ClockService,
         AppStore,
         inMemoryBatchRepositoryProvider,
@@ -34,6 +60,83 @@ describe('RiderService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(RiderService);
+    authCodes = moduleRef.get(AuthCodeService);
+  });
+
+  const input = {
+    email: 'new.rider@example.test',
+    fullName: 'New Rider',
+    contactNumber: '09171234567',
+    coverageZone: ['Makati'],
+    vehiclePlate: 'ABC 123',
+  };
+
+  it('creates an approved active rider with linked profile and strong password', async () => {
+    const result = await service.createRider(input);
+    const profile = store.getProfile(result.profileId)!;
+    expect(profile).toMatchObject({
+      role: 'rider',
+      registrationStatus: 'approved',
+      isActive: true,
+    });
+    expect(store.getRiderProfile(result.id)).toMatchObject({
+      profileId: profile.id,
+      vehiclePlate: input.vehiclePlate,
+    });
+    expect(
+      await validate(
+        plainToInstance(RegisterDto, {
+          email: input.email,
+          fullName: input.fullName,
+          contactNumber: input.contactNumber,
+          password: result.temporaryPassword,
+        }),
+      ),
+    ).toEqual([]);
+    expect(profile.password).toBe(result.temporaryPassword);
+    expect(result).not.toHaveProperty('password');
+  });
+
+  it('rejects duplicate emails', async () => {
+    await service.createRider(input);
+    await expect(service.createRider(input)).rejects.toThrow(
+      'Email is already registered',
+    );
+  });
+
+  it('keeps the rider account when email verification cannot be sent', async () => {
+    jest
+      .spyOn(authCodes, 'issueAndSend')
+      .mockRejectedValueOnce(new Error('Mail unavailable'));
+    const result = await service.createRider(input);
+    expect(store.getProfile(result.profileId)?.role).toBe('rider');
+  });
+
+  it('edits rider details without changing email', async () => {
+    const rider = await service.createRider(input);
+    await service.updateRider(rider.id, {
+      fullName: 'Edited Rider',
+      contactNumber: '09179876543',
+      vehiclePlate: 'XYZ 999',
+    });
+    expect(store.getProfile(rider.profileId)).toMatchObject({
+      fullName: 'Edited Rider',
+      contactNumber: '09179876543',
+      email: input.email,
+    });
+    expect(store.getRiderProfile(rider.id)?.vehiclePlate).toBe('XYZ 999');
+  });
+
+  it('returns rider not found for unknown ids', async () => {
+    await expect(service.updateRider('missing', {})).rejects.toThrow(
+      'Rider not found',
+    );
+    await expect(service.reactivateRider('missing')).rejects.toThrow(
+      'Rider not found',
+    );
+    await expect(service.resetRiderPassword('missing')).rejects.toThrow(
+      'Rider not found',
+    );
   });
 
   it('excludes draft rider batches from the rider delivery list', async () => {

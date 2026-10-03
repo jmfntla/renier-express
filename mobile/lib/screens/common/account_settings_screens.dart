@@ -6,6 +6,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_scroll.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/verification_code_field.dart';
 
@@ -21,7 +22,7 @@ class _AccountFormPage extends StatelessWidget {
     required this.iconTint,
     required this.iconBg,
     required this.headline,
-    required this.description,
+    this.description,
     required this.formKey,
     required this.children,
     required this.submitLabel,
@@ -36,7 +37,7 @@ class _AccountFormPage extends StatelessWidget {
   final Color iconTint;
   final Color iconBg;
   final String headline;
-  final String description;
+  final String? description;
   final GlobalKey<FormState> formKey;
   final List<Widget> children;
   final String submitLabel;
@@ -44,6 +45,9 @@ class _AccountFormPage extends StatelessWidget {
   final VoidCallback onSubmit;
   final String? serverError;
   final Widget? header;
+
+  // Only non-obvious instructions warrant a line beneath the form headline.
+  bool get _hasDescription => description != null;
 
   @override
   Widget build(BuildContext context) {
@@ -86,15 +90,17 @@ class _AccountFormPage extends StatelessWidget {
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              description,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: AppColors.textSecondary,
-                                    height: 1.45,
-                                  ),
-                            ),
+                            if (_hasDescription) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                description!,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: AppColors.textSecondary,
+                                      height: 1.45,
+                                    ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -256,27 +262,6 @@ class _ToggleVisibility extends StatelessWidget {
   }
 }
 
-/// A short note under a field explaining a rule before the user trips it.
-class _FieldHint extends StatelessWidget {
-  const _FieldHint(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: AppColors.textTertiary,
-          height: 1.4,
-        ),
-      ),
-    );
-  }
-}
-
 // ── Edit Profile ──────────────────────────────────────────────────────────────
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -312,7 +297,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      scrollToFirstFormError(_formKey.currentContext);
+      return;
+    }
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -358,9 +346,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       iconTint: AppColors.primary,
       iconBg: AppColors.primaryTint,
       headline: 'Your details',
-      description:
-          'This name and number is what riders and support see when they '
-          'need to reach you about a delivery.',
       formKey: _formKey,
       serverError: _serverError,
       submitLabel: 'Save Changes',
@@ -372,13 +357,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             EditableProfileAvatar(
               fullName: session?.fullName ?? '',
               radius: 44,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Tap the camera to change your photo',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
             ),
           ],
         ),
@@ -408,9 +386,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           // any rider can call.
           validator: (v) =>
               Validators.philippineMobile(v, label: 'Contact number'),
-        ),
-        const _FieldHint(
-          'Riders use this number to coordinate pickups and deliveries.',
         ),
       ],
     );
@@ -462,7 +437,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   Future<void> _requestCode() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_requestFormKey.currentState!.validate()) return;
+    if (!_requestFormKey.currentState!.validate()) {
+      scrollToFirstFormError(_requestFormKey.currentContext);
+      return;
+    }
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -497,7 +475,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   Future<void> _confirmCode() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_confirmFormKey.currentState!.validate()) return;
+    if (!_confirmFormKey.currentState!.validate()) {
+      scrollToFirstFormError(_confirmFormKey.currentContext);
+      return;
+    }
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -559,11 +540,8 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
       iconBg: AppColors.tealTint,
       headline: pending == null ? 'Update your email' : 'Confirm the new email',
       description: pending == null
-          ? 'You sign in with this address, so use one you can still open. '
-                'Your password confirms the change, and a code sent to the new '
-                'address completes it.'
-          : 'We sent a 6-digit code to $pending. The account keeps its current '
-                'address until you enter it.',
+          ? 'Confirmation via 6-digit code to new email'
+          : '6-digit code sent to $pending',
       formKey: pending == null ? _requestFormKey : _confirmFormKey,
       serverError: _serverError,
       submitLabel: pending == null ? 'Send Code' : 'Confirm New Email',
@@ -651,10 +629,6 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
         validator: (v) =>
             Validators.passwordPresent(v, label: 'Current password'),
       ),
-      const _FieldHint(
-        'Holding a signed-in phone is not enough to move an account to another '
-        'inbox, so your password is checked again here.',
-      ),
     ];
   }
 
@@ -670,9 +644,6 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
       TextButton(
         onPressed: _loading ? null : _cancelPending,
         child: const Text('Use a different email'),
-      ),
-      const _FieldHint(
-        'You will use the new email the next time you sign in.',
       ),
     ];
   }
@@ -718,7 +689,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      scrollToFirstFormError(_formKey.currentContext);
+      return;
+    }
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -763,9 +737,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       iconTint: AppColors.primary,
       iconBg: AppColors.primaryTint,
       headline: 'Choose a new password',
-      description:
-          'Pick something you do not use anywhere else. You stay signed in on '
-          'this device after the change.',
       formKey: _formKey,
       serverError: _serverError,
       submitLabel: 'Update Password',
@@ -800,9 +771,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           autovalidateMode: AutovalidateMode.onUserInteraction,
           decoration: InputDecoration(
             hintText: 'At least 8 characters',
-            helperText:
-                'Needs an uppercase letter, a lowercase letter, a number and '
-                'a special character',
+            helperText: 'Uppercase, lowercase, number, special character',
             helperMaxLines: 2,
             suffixIcon: _ToggleVisibility(
               obscure: _newObscure,

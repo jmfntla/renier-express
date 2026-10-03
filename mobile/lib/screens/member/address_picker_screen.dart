@@ -345,8 +345,8 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: _InlineNotice(
-                      icon: Icons.key_off_rounded,
-                      text: 'Map search needs a valid Google Maps key.',
+                      icon: Icons.map_outlined,
+                      text: 'Map search is unavailable.',
                     ),
                   ),
                 if (_searchError != null)

@@ -342,7 +342,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
             _Entry(
               q: 'Policy updates',
-              a: 'This Privacy Policy may be updated periodically. Significant changes will be communicated through an in-app notification. Last updated: June 2025.',
+              a: 'This Privacy Policy may be updated periodically. Significant changes will be communicated through an in-app notification.',
             ),
           ],
         ),
