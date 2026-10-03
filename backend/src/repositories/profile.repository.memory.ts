@@ -65,6 +65,7 @@ export class InMemoryProfileRepository extends ProfileRepository {
       isActive: taggedInput.isActive,
       testRunId: taggedInput.testRunId,
       emailVerifiedAt: taggedInput.emailVerifiedAt,
+      onboardingCompletedAt: taggedInput.onboardingCompletedAt ?? null,
     });
     profile.authId = taggedInput.authId;
     this.store.saveProfile(profile);

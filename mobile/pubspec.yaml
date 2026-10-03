@@ -71,6 +71,8 @@ dev_dependencies:
   # launchSms hands to the plugin without a device in the loop.
   url_launcher_platform_interface: ^2.3.2
   plugin_platform_interface: ^2.1.8
+  # Fake camera captures in the POD draft regression tests.
+  image_picker_platform_interface: ^2.11.1
   build_runner: ^2.4.13
   hive_generator: ^2.0.1
   flutter_launcher_icons: ^0.14.4

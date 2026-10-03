@@ -59,7 +59,7 @@ class _AdminGenerateBatchesFlowScreenState
 
   static const List<String> _processingMessages = [
     'Filtering scheduled stops by hub...',
-    'Running DBSCAN clustering...',
+    'Grouping nearby stops into batches...',
     'Previewing route order...',
     'Finalizing...',
   ];
@@ -113,7 +113,7 @@ class _AdminGenerateBatchesFlowScreenState
       ]);
       final previewSummary = results[0] as BatchPreviewSummary;
       final capacity = results[1] as CapacitySummary;
-      final riders = results[2] as List<AdminRiderSummary>;
+      final riders = (results[2] as List<AdminRiderSummary>).where((rider) => rider.canReceiveBatches).toList();
 
       if (!mounted) {
         return;
@@ -330,7 +330,7 @@ class _AdminGenerateBatchesFlowScreenState
             .where((batch) => !batch.isConfirmed)
             .toList()
           ..sort((left, right) => left.id.compareTo(right.id));
-    final riders = (results[1] as List<AdminRiderSummary>)
+    final riders = (results[1] as List<AdminRiderSummary>).where((rider) => rider.canReceiveBatches).toList()
       ..sort((left, right) => left.fullName.compareTo(right.fullName));
 
     final suggestions = <String, _SuggestedRider>{};
@@ -1083,7 +1083,6 @@ class _AdminGenerateBatchesFlowScreenState
 
   Widget _buildSelectDateStep() {
     final capacity = _capacity;
-    final isToday = _dateKey(_selectedDate) == _dateKey(philippineToday());
     final status = capacity == null
         ? _CapacityStatus.unknown
         : capacity.remainingCapacity <= 0
@@ -1106,13 +1105,6 @@ class _AdminGenerateBatchesFlowScreenState
             key: const PageStorageKey<String>('generate-batches-select-date'),
             padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
             children: [
-              Text(
-                'Select a date to group pickup and delivery stops',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
               const SizedBox(height: 22),
               OutlinedButton(
                 onPressed: _pickDate,
@@ -1158,33 +1150,6 @@ class _AdminGenerateBatchesFlowScreenState
                   totalCapacity: capacity?.totalCapacity ?? 0,
                   status: status,
                 ),
-              if (isToday) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.amberTint,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.info_outline_rounded,
-                        color: AppColors.amber,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'This will batch all unassigned pickup and delivery stops scheduled for this date.',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: AppColors.textPrimary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
               if (!_isPreviewLoading && _previewError == null) ...[
                 const SizedBox(height: 16),
                 SurfaceCard(
@@ -1225,7 +1190,7 @@ class _AdminGenerateBatchesFlowScreenState
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Override the automatic clustering result before generating.',
+                        'Set the number of stops per batch before generating.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -1286,7 +1251,7 @@ class _AdminGenerateBatchesFlowScreenState
         ),
         const SizedBox(height: 10),
         Text(
-          'Clustering pickup and delivery stops...',
+          'Grouping pickup and delivery stops into batches...',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(color: AppColors.textSecondary),
@@ -1489,7 +1454,7 @@ class _AdminGenerateBatchesFlowScreenState
                       Padding(
                         padding: const EdgeInsets.only(left: 30),
                         child: Text(
-                          'You cannot confirm until all stops are placed. Assign them manually to an existing batch, or tap "Regenerate Batches..." to re-run the clustering.',
+                          'You cannot confirm until all stops are placed. Assign them manually to an existing batch, or tap "Regenerate Batches..." to group the stops again.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppColors.textPrimary),
                         ),
@@ -2104,7 +2069,7 @@ class _ReviewMapPreview extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Pan and zoom the map, then tap a stop pin to inspect its reference code. Pickup stops are green and delivery stops are red.',
+                  'Tap pin for reference; pickup green, delivery red',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -2138,9 +2103,8 @@ class _ReviewMapPreview extends StatelessWidget {
                 }
                 if (!MapsConfig.isConfigured) {
                   return _ReviewMapFallback(
-                    title: 'Google Maps preview unavailable',
-                    message:
-                        'A map key is not configured in this environment, but the stop sequence is already ready.',
+                    title: 'Map preview unavailable',
+                    message: 'Review the stop sequence below.',
                     stops: detail.stops,
                   );
                 }
@@ -2498,7 +2462,6 @@ class _BatchConstraintFields extends StatelessWidget {
         _ConstraintStepper(
           keyPrefix: 'batch_constraints.max',
           label: 'Max Stops per Batch',
-          subtitle: 'Hard cap on stops in a single batch',
           value: maxStops,
           // The other field is left alone. Silently rewriting Min to Max - 1
           // discarded a number the admin had typed in, and did it on the very
@@ -2512,7 +2475,7 @@ class _BatchConstraintFields extends StatelessWidget {
         _ConstraintStepper(
           keyPrefix: 'batch_constraints.min',
           label: 'Min Stops per Batch',
-          subtitle: 'Absorb batches below this threshold',
+          subtitle: 'Merge smaller batches',
           value: minStops,
           onChanged: onMinChanged,
           min: 0,
@@ -2531,7 +2494,7 @@ class _ConstraintStepper extends StatelessWidget {
   const _ConstraintStepper({
     required this.keyPrefix,
     required this.label,
-    required this.subtitle,
+    this.subtitle,
     required this.value,
     required this.onChanged,
     required this.min,
@@ -2542,13 +2505,16 @@ class _ConstraintStepper extends StatelessWidget {
 
   final String keyPrefix;
   final String label;
-  final String subtitle;
+  final String? subtitle;
   final int value;
   final ValueChanged<int> onChanged;
   final int min;
   final int max;
   final String zeroLabel;
   final String? warningText;
+
+  // Keep a subtitle only when the label does not explain the control behavior.
+  bool get _hasSubtitle => subtitle != null;
 
   @override
   Widget build(BuildContext context) {
@@ -2568,13 +2534,15 @@ class _ConstraintStepper extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                  if (_hasSubtitle) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -2835,7 +2803,7 @@ class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Adjust constraints and re-run clustering. Current draft batches will be discarded.',
+            'Current drafts discarded on regeneration',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -2928,7 +2896,7 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Select which riders are actually available today. Batches will only be auto-assigned to those you confirm.',
+            'Auto-assignment limited to selected riders',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -3310,13 +3278,6 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
               'Confirm Batch Assignment',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Riders will be notified immediately after confirmation.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            ),
             const SizedBox(height: 16),
             Flexible(
               child: ListView.separated(
@@ -3529,7 +3490,7 @@ class _ManageUnassignedStopsSheetState
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Text(
-              'These stops were not clustered automatically. Assign each one to a batch.',
+              'These stops have no batch yet. Assign each one to a batch.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),

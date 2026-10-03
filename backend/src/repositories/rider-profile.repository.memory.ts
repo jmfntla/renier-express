@@ -12,6 +12,15 @@ export class InMemoryRiderProfileRepository extends RiderProfileRepository {
     super();
   }
 
+  updateVehiclePlate(
+    id: string,
+    vehiclePlate: string,
+  ): Promise<RiderProfile | undefined> {
+    return Promise.resolve(
+      this.store.updateRiderVehiclePlate(id, vehiclePlate),
+    );
+  }
+
   list(): Promise<RiderProfile[]> {
     return Promise.resolve(this.store.listRiderProfiles());
   }

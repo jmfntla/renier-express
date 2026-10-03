@@ -6,6 +6,7 @@ import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/root_tab_back_guard.dart';
 
 /// The rule for root-tab app bars (QA F7), shared by all three role shells:
 ///
@@ -45,29 +46,33 @@ class MemberShellScreen extends ConsumerWidget {
             AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
           ];
 
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: _currentIndex(isPending),
-        items: navItems,
-        onTap: (index) => _onTap(context, index, isPending),
-      ),
-      child: Column(
-        children: [
-          if (isPending && currentLocation != '/member')
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              color: AppColors.amberTint,
-              child: Text(
-                'Your account is pending verification. Profile updates are still available.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.amber,
-                  fontWeight: FontWeight.w600,
+    return RootTabBackGuard(
+      homePath: '/member',
+      currentLocation: currentLocation,
+      child: AppShell(
+        bottomNavigationBar: AppNavBar(
+          currentIndex: _currentIndex(isPending),
+          items: navItems,
+          onTap: (index) => _onTap(context, index, isPending),
+        ),
+        child: Column(
+          children: [
+            if (isPending && currentLocation != '/member')
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                color: AppColors.amberTint,
+                child: Text(
+                  'Your account is pending verification. Profile updates are still available.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.amber,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-          Expanded(child: child),
-        ],
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }

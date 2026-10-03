@@ -299,7 +299,7 @@ class _AdminBatchDetailScreenState
       return;
     }
 
-    final riders = [..._riders]
+    final riders = _riders.where((rider) => rider.canReceiveBatches).toList()
       ..sort((left, right) {
         final leftRank = left.status == 'available' ? 0 : 1;
         final rightRank = right.status == 'available' ? 0 : 1;

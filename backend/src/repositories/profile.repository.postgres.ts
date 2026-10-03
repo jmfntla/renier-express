@@ -28,6 +28,7 @@ interface ProfileRow {
   token_version: number;
   email_verified_at: string | null;
   pending_email: string | null;
+  onboarding_completed_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +52,7 @@ function rowToProfile(row: ProfileRow): Profile {
     tokenVersion: row.token_version ?? 0,
     emailVerifiedAt: row.email_verified_at ?? undefined,
     pendingEmail: row.pending_email ?? undefined,
+    onboardingCompletedAt: row.onboarding_completed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -87,6 +89,9 @@ function patchToRow(patch: UpdateProfileInput): Record<string, unknown> {
   }
   if (patch.pendingEmail !== undefined) {
     out.pending_email = patch.pendingEmail ?? null;
+  }
+  if (patch.onboardingCompletedAt !== undefined) {
+    out.onboarding_completed_at = patch.onboardingCompletedAt;
   }
   out.updated_at = new Date().toISOString();
   return out;
@@ -184,8 +189,9 @@ export class PostgresProfileRepository extends ProfileRepository {
       `INSERT INTO profiles
          (auth_id, test_run_id, role, full_name, contact_number, email,
           password_hash, registration_status, dcph_id_photo_path, avatar_path,
-          rejection_reason, invite_link_id, is_active, email_verified_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+          rejection_reason, invite_link_id, is_active, email_verified_at,
+          onboarding_completed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
        RETURNING *`,
       [
         input.authId,
@@ -202,6 +208,7 @@ export class PostgresProfileRepository extends ProfileRepository {
         input.inviteLinkId ?? null,
         input.isActive,
         input.emailVerifiedAt ?? null,
+        input.onboardingCompletedAt ?? null,
       ],
     );
     return rowToProfile(rows[0]);

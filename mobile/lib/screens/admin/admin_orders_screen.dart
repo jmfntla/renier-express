@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +10,8 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/backend_repository.dart';
+import '../../utils/api_exception.dart';
+import '../../utils/validators.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../utils/status_palette.dart';
@@ -551,12 +554,128 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
     );
   }
 
+  bool _riderActionBusy = false;
+
+  Future<void> _editRider([AdminRiderSummary? rider]) async {
+    if (_riderActionBusy) return;
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null) return;
+    final repository = ref.read(backendRepositoryProvider);
+    final password = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          _RiderFormDialog(rider: rider, repository: repository, token: token),
+    );
+    if (!mounted || password == null) return;
+    // Present the secret before refreshing: a failed list reload must not hide it.
+    if (password.isNotEmpty) await _showRiderPassword(password);
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _showRiderPassword(String password) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Temporary password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(password),
+            const SizedBox(height: 16),
+            const Text(
+              "Give this password to the rider securely. It won't be shown again.",
+            ),
+          ],
+        ),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.copy),
+            label: const Text('Copy password'),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: password));
+              if (dialogContext.mounted) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  const SnackBar(content: Text('Password copied')),
+                );
+              }
+            },
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _riderAction(AdminRiderSummary rider, String action) async {
+    if (_riderActionBusy) return;
+    if (action == 'edit') return _editRider(rider);
+    final verb = action == 'reset'
+        ? 'Reset password'
+        : rider.isActive
+        ? 'Suspend'
+        : 'Reactivate';
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: '$verb?',
+      message: action == 'reset'
+          ? 'Generate a new password for ${rider.fullName}? Their current sessions will end.'
+          : '$verb ${rider.fullName}?',
+      confirmLabel: verb,
+      destructive: action == 'reset' || rider.isActive,
+    );
+    if (!confirmed || !mounted) return;
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null) return;
+    setState(() => _riderActionBusy = true);
+    try {
+      final repository = ref.read(backendRepositoryProvider);
+      if (action == 'reset') {
+        final password = await repository.resetRiderPassword(token, rider.id);
+        if (mounted) await _showRiderPassword(password);
+      } else if (rider.isActive) {
+        await repository.suspendRider(token, rider.id);
+      } else {
+        await repository.reactivateRider(token, rider.id);
+      }
+      if (mounted) await _refresh();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is ApiException
+                  ? error.userMessage
+                  : describeError(ref, error),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _riderActionBusy = false);
+    }
+  }
+
   Widget _buildRiderTab(List<AdminRiderSummary> riders) {
     final filtered = _filteredRiders(riders);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed: _riderActionBusy ? null : () => _editRider(),
+            icon: const Icon(Icons.add),
+            label: const Text('Add Rider'),
+          ),
+        ),
+        const SizedBox(height: 12),
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
           controller: _searchController,
@@ -591,7 +710,12 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
           ...filtered.map(
             (rider) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _RiderManagementCard(rider: rider),
+              child: _RiderManagementCard(
+                rider: rider,
+                onAction: _riderActionBusy
+                    ? null
+                    : (action) => _riderAction(rider, action),
+              ),
             ),
           ),
       ],
@@ -1519,13 +1643,6 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
               'Assign rider to ${batch.displayCode}',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Choose the rider who should handle this batch. Confirming the assignment will also mark the batch ready for route work.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            ),
             const SizedBox(height: 16),
             if (riders.isEmpty)
               const EmptyStateCard(
@@ -1761,21 +1878,25 @@ class _MemberManagementCard extends StatelessWidget {
 }
 
 class _RiderManagementCard extends StatelessWidget {
-  const _RiderManagementCard({required this.rider});
+  const _RiderManagementCard({required this.rider, this.onAction});
 
   final AdminRiderSummary rider;
+  final ValueChanged<String>? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final palette = statusStyleFor(rider.status);
+    final palette = statusStyleFor(rider.isActive ? rider.status : 'suspended');
     final subtitle = rider.coverageZone.isEmpty
         ? 'Coverage zone not set'
         : rider.coverageZone.join(', ');
-    final statusText = switch (rider.status) {
-      'on_route' => 'On Route (${rider.currentBatchStopCount} deliveries)',
-      'offline' => 'Offline',
-      _ => 'Available',
-    };
+    final statusText = !rider.isActive
+        ? 'Suspended'
+        : switch (rider.status) {
+            'on_route' =>
+              'On Route (${rider.currentBatchStopCount} deliveries)',
+            'offline' => 'Offline',
+            _ => 'Available',
+          };
 
     return _ManagementCardFrame(
       child: Row(
@@ -1807,27 +1928,43 @@ class _RiderManagementCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 _InfoLine(icon: Icons.call_outlined, text: rider.contactNumber),
+                if (rider.vehiclePlate?.isNotEmpty == true)
+                  _InfoLine(
+                    icon: Icons.directions_bike,
+                    text: rider.vehiclePlate!,
+                  ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: palette.foreground,
-                        shape: BoxShape.circle,
+                if (!rider.isActive)
+                  InfoPill(
+                    label: 'Suspended',
+                    icon: palette.icon,
+                    backgroundColor: palette.background,
+                    foregroundColor: palette.foreground,
+                  )
+                else
+                  Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: palette.foreground,
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      statusText,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: palette.foreground,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          statusText,
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                color: palette.foreground,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 if (rider.currentBatchId != null) ...[
                   const SizedBox(height: 8),
                   // `/admin/riders` carries the current batch's uuid and no
@@ -1844,6 +1981,22 @@ class _RiderManagementCard extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+          PopupMenuButton<String>(
+            key: ValueKey('rider-menu-${rider.id}'),
+            enabled: onAction != null,
+            onSelected: onAction,
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'edit', child: Text('Edit')),
+              PopupMenuItem(
+                value: 'toggle',
+                child: Text(rider.isActive ? 'Suspend' : 'Reactivate'),
+              ),
+              const PopupMenuItem(
+                value: 'reset',
+                child: Text('Reset password'),
+              ),
+            ],
           ),
         ],
       ),
@@ -2449,7 +2602,7 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Select a reason — this will be sent to the applicant.',
+              'Reason sent to applicant',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
@@ -2591,4 +2744,211 @@ String _memberStatusLabel(String status) {
     'suspended' => 'Suspended',
     _ => 'Verified',
   };
+}
+
+class _RiderFormDialog extends StatefulWidget {
+  const _RiderFormDialog({
+    this.rider,
+    required this.repository,
+    required this.token,
+  });
+  final AdminRiderSummary? rider;
+  final BackendRepository repository;
+  final String token;
+
+  @override
+  State<_RiderFormDialog> createState() => _RiderFormDialogState();
+}
+
+class _RiderFormDialogState extends State<_RiderFormDialog> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late final TextEditingController _plate;
+  final _email = TextEditingController();
+  final _zones = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.rider?.fullName);
+    _phone = TextEditingController(text: widget.rider?.contactNumber);
+    _plate = TextEditingController(text: widget.rider?.vehiclePlate);
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [_name, _phone, _plate, _email, _zones]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  // Registration names are stricter than parcel contact names; mirror RegisterDto.
+  bool _isRegistrationName(String value) =>
+      RegExp(r"^[A-Za-z]+(?:[ '-][A-Za-z]+)*$").hasMatch(value.trim());
+
+  // The server accepts either national or +63 format and removes spaces/hyphens.
+  bool _isRegistrationPhone(String value) => RegExp(
+    r'^(?:\+63|0)9\d{9}$',
+  ).hasMatch(value.trim().replaceAll(RegExp(r'[\s-]'), ''));
+
+  List<String> get _coverageZones => _zones.text
+      .split(',')
+      .map((zone) => zone.trim())
+      .where((zone) => zone.isNotEmpty)
+      .toList();
+
+  Future<void> _submit() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      String password = '';
+      final rider = widget.rider;
+      if (rider == null) {
+        final result = await widget.repository.createRider(
+          widget.token,
+          fullName: _name.text.trim(),
+          contactNumber: _phone.text.trim(),
+          email: _email.text.trim().toLowerCase(),
+          coverageZone: _coverageZones,
+          vehiclePlate: _plate.text.trim(),
+        );
+        password = result['temporaryPassword'] as String;
+      } else {
+        await widget.repository.updateRider(
+          widget.token,
+          rider.id,
+          fullName: _name.text.trim(),
+          contactNumber: _phone.text.trim(),
+          vehiclePlate: _plate.text.trim(),
+        );
+      }
+      if (mounted) Navigator.pop(context, password);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error is ApiException
+              ? error.userMessage
+              : friendlyError(error, devMode: false);
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final creating = widget.rider == null;
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text(creating ? 'Add Rider' : 'Edit Rider'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Form(
+              key: _form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    key: const ValueKey('rider-fullName'),
+                    controller: _name,
+                    enabled: !_saving,
+                    decoration: const InputDecoration(labelText: 'Full name'),
+                    validator: (value) => _isRegistrationName(value ?? '')
+                        ? null
+                        : 'Full name must contain letters only and may include spaces, apostrophes, or hyphens',
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const ValueKey('rider-contactNumber'),
+                    controller: _phone,
+                    enabled: !_saving,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Contact number',
+                    ),
+                    validator: (value) => _isRegistrationPhone(value ?? '')
+                        ? null
+                        : 'Enter a valid Philippine mobile number',
+                  ),
+                  if (creating) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      key: const ValueKey('rider-email'),
+                      controller: _email,
+                      enabled: !_saving,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'Email'),
+                      validator: (value) =>
+                          InputRules.email.hasMatch((value ?? '').trim())
+                          ? null
+                          : 'Enter a valid email address',
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      key: const ValueKey('rider-coverageZone'),
+                      controller: _zones,
+                      enabled: !_saving,
+                      decoration: const InputDecoration(
+                        labelText: 'Coverage zones',
+                        helperText: 'Separate areas with commas (maximum 20)',
+                      ),
+                      validator: (_) => _coverageZones.isEmpty
+                          ? 'Provide at least one coverage zone'
+                          : _coverageZones.length > 20
+                          ? 'Provide no more than 20 coverage zones'
+                          : null,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const ValueKey('rider-vehiclePlate'),
+                    controller: _plate,
+                    enabled: !_saving,
+                    decoration: const InputDecoration(
+                      labelText: 'Vehicle plate (optional)',
+                    ),
+                  ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: _saving ? null : _submit,
+            child: Text(
+              _saving
+                  ? 'Saving...'
+                  : creating
+                  ? 'Create Rider'
+                  : 'Save',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

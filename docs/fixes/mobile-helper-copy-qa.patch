@@ -1,0 +1,164 @@
+--- a/qa/test-cases/scenarios/rider/QC-S-RDR-015-dino-captures-a-signed-paid-delivery.md
++++ b/qa/test-cases/scenarios/rider/QC-S-RDR-015-dino-captures-a-signed-paid-delivery.md
+@@ -33,12 +33,12 @@
+ | # | What the person does | What they should see or experience | Check |
+ |---|---|---|---|
+ | 1 | Dino opens the stop and taps `Capture POD & Complete` | Screen `Proof of Delivery` with the reference, `Cora Reyes`, the address and `Sender: Maria Santos`. A cash card says `Cash to collect from recipient`, `Item: PHP 0.00`, `Delivery fee: PHP 100.00`, `Total due: PHP 100.00` | |
+-| 2 | He looks at the Paid and Unpaid switch and the green button | `Unpaid` is selected (the order has no payment status yet). An amber box reads `This is a Cash on Delivery order. Mark payment as Paid to complete delivery.` `Complete Delivery` is greyed out. The field `Amount Collected` already holds `100.00` with the helper `Optional if no payment was collected.` | |
++| 2 | He looks at the Paid and Unpaid switch and the green button | `Unpaid` is selected (the order has no payment status yet). An amber box reads `COD payment required to complete delivery` `Complete Delivery` is greyed out. The field `Amount Collected` already holds `100.00` with the helper `Optional when no payment collected` | |
+ | 3 | He taps the round camera button and takes a photo of the parcel at the door | The camera opens. Back on the screen the photo fills the camera area with the caption `Delivery photo ready` and a button `Retake Photo` | |
+ | 4 | He checks the green button | Still greyed out (no signature, payment still Unpaid) | |
+ | 5 | Cora signs in the box labelled `Recipient Signature` | The words `Sign here` disappear, the box border turns green and `Clear` becomes enabled | |
+ | 6 | He types `Cora Reyes` in `Received By` and `Left with recipient at the gate` in `Rider Remarks (Optional)` | The text is accepted; digits cannot be typed in the name box | |
+-| 7 | He taps `Paid` after Cora hands over the PHP 100.00 | The amber box disappears. The helper under the amount changes to `Required for COD deliveries marked as paid.` `Complete Delivery` is enabled | |
++| 7 | He taps `Paid` after Cora hands over the PHP 100.00 | The amber box disappears. The helper under the amount changes to `Required when marked Paid` `Complete Delivery` is enabled | |
+ | 8 | He taps `Complete Delivery` | Dialog `Complete This Delivery?` with `Received by: Cora Reyes`, `Remarks: Left with recipient at the gate` and `This cannot be undone. The sender will be notified.` Buttons `Cancel` and `Yes, Complete` | |
+ | 9 | He taps `Yes, Complete` | A dark overlay with a spinner steps through `Exporting recipient signature...`, `Uploading delivery photo...`, `Uploading recipient signature...` and `Completing delivery...` | |
+ | 10 | He waits | A snackbar `POD submitted for <reference>.` The POD screen and the stop screen close and he is back on Route | |
+--- a/qa/test-cases/scenarios/rider/QC-S-RDR-001-recipient-short-on-cash-cod-delivery.md
++++ b/qa/test-cases/scenarios/rider/QC-S-RDR-001-recipient-short-on-cash-cod-delivery.md
+@@ -38,8 +38,8 @@
+ |---|---|---|---|
+ | 1 | Dino opens the delivery stop and taps Capture POD & Complete | The POD screen opens. A cash card shows `Item`, `Delivery fee` and `Total due: PHP 1600.00` | |
+ | 2 | He takes the parcel photo with the camera and the recipient signs on the signature pad | A photo thumbnail and the signature are shown. The Complete Delivery button is still greyed out while payment is Unpaid (next step) | |
+-| 3 | He sees that Unpaid is selected (the order has no stored payment status, so the screen opens as Unpaid) and the green button is greyed out with an amber box `This is a Cash on Delivery order. Mark payment as Paid to complete delivery.` He taps Paid and looks at Amount Collected | The amber box disappears and the button enables. The field is pre-filled with the total (`1600.00`). The helper reads `Required for COD deliveries marked as paid.` No short-payment field is visible | |
+-| 4 | He changes Amount Collected to `1500.00` | A new field `Reason for short payment` appears. Its helper reads `Short of PHP 100.00. This is reviewed against your cash remittance.` | |
++| 3 | He sees that Unpaid is selected (the order has no stored payment status, so the screen opens as Unpaid) and the green button is greyed out with an amber box `COD payment required to complete delivery` He taps Paid and looks at Amount Collected | The amber box disappears and the button enables. The field is pre-filled with the total (`1600.00`). The helper reads `Required when marked Paid` No short-payment field is visible | |
++| 4 | He changes Amount Collected to `1500.00` | A new field `Reason for short payment` appears. Its helper reads `Shortfall: PHP 100.00` | |
+ | 5 | He leaves the reason empty and taps Complete Delivery, then taps `Yes, Complete` in the confirmation | The confirmation (`Complete This Delivery?`) appears first, then after confirming the app shows the error `Only PHP 1500.00 of PHP 1600.00 was collected. Give a reason for the shortfall to continue.` The delivery is not completed and the rider stays on the screen | |
+ | 6 | He types `Recipient short on cash, will pay the balance to the sender` in the reason box and submits again | The progress overlay runs, then the snackbar `POD submitted for <reference>.` appears and the screen closes | |
+ | 7 | He checks the stop and the order | The stop shows Done / Delivered; order status is Delivered | |
+@@ -52,7 +52,7 @@
+ - Dino enters more than the total (for example `1700.00`): `Amount collected is more than the PHP 1600.00 due on this order.
+   Check the figure and try again.` (client) or `Amount collected (PHP 1700.00) is more than the PHP 1600.00 due on this order.`
+   (server). See QC-POD-001.
+-- Dino marks the order Unpaid: the app blocks it with `This is a Cash on Delivery order. Mark payment as Paid to complete delivery.`
++- Dino marks the order Unpaid: the app blocks it with `COD payment required to complete delivery`
+ - The signal drops while submitting: the delivery is queued and sent later; see the offline POD scenario in the rider set.
+ - Dino clears the Amount Collected box and submits: `Enter the amount collected before completing delivery.`
+
+--- a/qa/test-cases/scenarios/rider/QC-S-RDR-020-dino-marks-a-cod-order-unpaid-in-the-app.md
++++ b/qa/test-cases/scenarios/rider/QC-S-RDR-020-dino-marks-a-cod-order-unpaid-in-the-app.md
+@@ -34,10 +34,10 @@
+
+ | # | What the person does | What they should see or experience | Check |
+ |---|---|---|---|
+-| 1 | Dino opens `Capture POD & Complete` for ORDER-K | The cash card reads `Item: PHP 1200.00`, `Delivery fee: PHP 100.00`, `Total due: PHP 1300.00`. `Unpaid` is already selected, an amber box reads `This is a Cash on Delivery order. Mark payment as Paid to complete delivery.` and `Complete Delivery` is greyed out. `Amount Collected` holds `1300.00` with the helper `Optional if no payment was collected.` | |
++| 1 | Dino opens `Capture POD & Complete` for ORDER-K | The cash card reads `Item: PHP 1200.00`, `Delivery fee: PHP 100.00`, `Total due: PHP 1300.00`. `Unpaid` is already selected, an amber box reads `COD payment required to complete delivery` and `Complete Delivery` is greyed out. `Amount Collected` holds `1300.00` with the helper `Optional when no payment collected` | |
+ | 2 | He takes the photo and the customer signs for the parcel | Photo and signature accepted but `Complete Delivery` is still greyed out because of Unpaid | |
+ | 3 | He taps `Complete Delivery` several times | Nothing happens. The amber box stays | |
+-| 4 | He taps `Paid`, then `Unpaid` again, as the customer changes her mind | `Paid`: the amber box disappears, the helper becomes `Required for COD deliveries marked as paid.` and the button enables. `Unpaid`: the box and the greyed button return | |
++| 4 | He taps `Paid`, then `Unpaid` again, as the customer changes her mind | `Paid`: the amber box disappears, the helper becomes `Required when marked Paid` and the button enables. `Unpaid`: the box and the greyed button return | |
+ | 5 | He leaves it on `Unpaid` and goes back to the stop screen | The order is still `Out For Delivery`. The offered buttons are `Capture POD & Complete` and `Mark Failed Attempt`; the failed-attempt path is the sanctioned way out (see the not-at-home and refused-parcel scenarios) | |
+ | 6 | Jun and the admins check their apps | No `Delivery completed` notice for Jun, no `POD submitted` and no cash alert for Liza or Gab | |
+ | 7 | Tester checks ORDER-K through the API | Still `out_for_delivery`, no proof, payment status empty | |
+--- a/qa/test-cases/scenarios/member/QC-S-MEM-055-maria-requests-same-day-pickup-near-an-available-rider.md
++++ b/qa/test-cases/scenarios/member/QC-S-MEM-055-maria-requests-same-day-pickup-near-an-available-rider.md
+@@ -38,7 +38,7 @@
+
+ | # | What the person does | What they should see or experience | Check |
+ |---|---|---|---|
+-| 1 | Maria opens `Book a Delivery` and turns on `Request same-day pickup` | The switch subtitle becomes `Pickup is today. Choose the delivery date below while a nearby rider accepts within 10 minutes.` The Pickup box shows `Today` and cannot be changed. The submit button now reads `Request Same-Day Pickup` | |
++| 1 | Maria opens `Book a Delivery` and turns on `Request same-day pickup` | The switch subtitle becomes `Today; rider acceptance within 10 min` The Pickup box shows `Today` and cannot be changed. The submit button now reads `Request Same-Day Pickup` | |
+ | 2 | She chooses her saved sender address, Teresa Villanueva's saved recipient address in Makati, an item description `Signed contract, A4 envelope`, and sets Delivery to tomorrow | The form accepts everything. The Preferred Time Window is still shown but a same-day request does not send it | |
+ | 3 | She taps `Request Same-Day Pickup` | The button reads `Submitting...`. A snackbar says `Same-day pickup request sent to a nearby rider.` and the form closes | |
+ | 4 | She opens the Orders tab and then the new card | The order has a reference `RE-...`, pill `Order Placed` (not Confirmed), her recipient and delivery date. `Status History` has an `Order Placed` entry. `Cancel Booking` is offered. She received no `Booking confirmed` notification and Liza received no `New booking` one | |
+--- a/qa/test-cases/scenarios/member/QC-S-MEM-033-jun-books-a-cash-on-delivery-parcel.md
++++ b/qa/test-cases/scenarios/member/QC-S-MEM-033-jun-books-a-cash-on-delivery-parcel.md
+@@ -35,7 +35,7 @@
+ | # | What the person does | What they should see or experience | Check |
+ |---|---|---|---|
+ | 1 | Jun taps Home > `Book a Delivery`, picks his saved sender and recipient addresses and types the item description `Sealed die-cast car set, 12 pieces` | The form shows `Flat delivery fee: PHP 100.00` and `Recipient total due: PHP 100.00` while Cash on Delivery is still off | |
+-| 2 | He turns on the `Cash on Delivery` switch (`The rider will collect the item amount from the recipient.`) | A new box `Item Amount to Collect` appears with the prefix `PHP` and the hint `1500.00`, plus `What the recipient pays for the item itself, on top of the delivery fee.` The total is still `PHP 100.00` because no amount is typed | |
++| 2 | He turns on the `Cash on Delivery` switch (`Rider collects item amount from recipient`) | A new box `Item Amount to Collect` appears with the prefix `PHP` and the hint `1500.00`, plus `Excludes delivery fee` The total is still `PHP 100.00` because no amount is typed | |
+ | 3 | He taps `Create Booking` without typing an amount | A red line `Enter the item amount to collect` appears under the box. Nothing is sent | |
+ | 4 | He types `0` | The line changes to `Amount must be more than zero` | |
+ | 5 | He types `1500` | The error clears and `Recipient total due: PHP 1600.00` updates as he types | |
+--- a/qa/test-cases/scenarios/member/QC-S-MEM-002-ana-registers-with-an-id-photo-and-waits-for-approval.md
++++ b/qa/test-cases/scenarios/member/QC-S-MEM-002-ana-registers-with-an-id-photo-and-waits-for-approval.md
+@@ -34,9 +34,9 @@
+
+ | # | What the person does | What they should see or experience | Check |
+ |---|---|---|---|
+-| 1 | Ana opens the app and taps Register at the bottom of the login screen (below "Don't have an account?") | The Create Account screen opens. The blue note reads `Upload your DCPH ID photo first. If you do not have a photo, enter an admin invite code instead.` | |
++| 1 | Ana opens the app and taps Register at the bottom of the login screen (below "Don't have an account?") | The Create Account screen opens. The blue note reads `DCPH ID photo or admin invite code required` | |
+ | 2 | She taps the photo box (`Tap to take or upload your DCPH ID photo`) | A bottom sheet titled `Add DCPH ID Photo` offers `Take a Photo` and `Choose Existing Photo` | |
+-| 3 | She taps `Take a Photo`, allows the camera when Android asks, and captures the ID | The photo shows as a thumbnail in the box with a small X in its corner. The note changes to `Your DCPH ID photo will be reviewed before your booking access goes live.` | |
++| 3 | She taps `Take a Photo`, allows the camera when Android asks, and captures the ID | The photo shows as a thumbnail in the box with a small X in its corner. The note changes to `Admin review required before booking` | |
+ | 4 | She types Full Name `Ana Reyes`, her email, Phone Number `09175550142`, a password with all five kinds of character, and the same password in Confirm Password. She does not tick the terms box yet | The "Password must include" checklist ticks its five rows (8 characters, uppercase, lowercase, number, special character) as she types | |
+ | 5 | She taps Register without ticking `I agree to the Terms of Service and Privacy Policy` | A message box appears under the checkbox: `You need to accept the terms to continue.` Nothing is sent. Her photo and fields are still on screen | |
+ | 6 | She ticks the box and taps Register | The button reads `Registering...` and is disabled. Behind the scenes the app first asks the API for an upload ticket, uploads the photo, then registers (POST /auth/register returns 201 with `nextStep` of `pending_approval`) | |
+--- a/qa/test-cases/scenarios/member/QC-S-MEM-016-maria-changes-her-password-while-signed-in.md
++++ b/qa/test-cases/scenarios/member/QC-S-MEM-016-maria-changes-her-password-while-signed-in.md
+@@ -34,7 +34,7 @@
+
+ | # | What the person does | What they should see or experience | Check |
+ |---|---|---|---|
+-| 1 | On phone B Maria opens Profile > Account Settings > Change Password | The `Change Password` screen opens: `Choose a new password`, with `Pick something you do not use anywhere else. You stay signed in on this device after the change.` and three boxes: Current password, New password, Confirm new password | |
++| 1 | On phone B Maria opens Profile > Account Settings > Change Password | The `Change Password` screen opens: `Choose a new password`, with three boxes: Current password, New password, Confirm new password | |
+ | 2 | She types a wrong current password and a valid new password twice, then taps `Update Password` | A red message box shows `Current password is incorrect`. The screen stays open; her fields remain | |
+ | 3 | She goes back to Orders and pulls to refresh | Orders load normally: the failed attempt revoked nothing and the password is unchanged | |
+ | 4 | She returns to Change Password, types her correct current password and the same value as the new password | A red line under New password says `Must differ from current password`. Nothing is sent | |
+--- a/qa/test-cases/scenarios/member/QC-S-MEM-003-carlo-joins-with-a-valid-invite-before-it-expires.md
++++ b/qa/test-cases/scenarios/member/QC-S-MEM-003-carlo-joins-with-a-valid-invite-before-it-expires.md
+@@ -37,7 +37,7 @@
+ |---|---|---|---|
+ | 1 | Liza opens the admin Home screen and taps `Generate Invite Code` | While it works the button reads `Generating Invite Code...`. A dialog titled `Invite Code Generated` shows a 10-character code (upper case, lower case and digits), `Expires in 20:00` counting down, and `Codes are case-sensitive and single-use.` | |
+ | 2 | Liza taps Copy | The dialog closes and a snackbar says `Invite code copied to clipboard`. She sends the code to Carlo. Note T | |
+-| 3 | Carlo opens the app, taps Register, and types only the first 9 characters of the code in the invite box, then fills in the rest of the form: Full Name `Carlo Mendoza`, his email, Phone `09285550177`, a strong password twice, and ticks the terms box. He adds no photo | Under the invite box a red line says `Enter the full 10-character invite code`. The blue note above has changed to `Invite code registrations are auto-approved after successful verification. Codes expire after 20 minutes and can only be used once.` | |
++| 3 | Carlo opens the app, taps Register, and types only the first 9 characters of the code in the invite box, then fills in the rest of the form: Full Name `Carlo Mendoza`, his email, Phone `09285550177`, a strong password twice, and ticks the terms box. He adds no photo | Under the invite box a red line says `Enter the full 10-character invite code`. The blue note above has changed to `Auto-approved; code valid once, for 20 min` | |
+ | 4 | He taps Register anyway | Nothing is sent; the form stays as it is and the same invite error shows | |
+ | 5 | He retypes the code correctly (the box accepts only letters and digits and stops at 10 characters) and taps Register | The button reads `Registering...`. No upload happens because there is no photo. After a moment the app leaves the Create Account screen | |
+ | 6 | He looks at the first screen he reaches | A welcome screen reads `You're verified,` and `Carlo.` with `Your DCPH membership is confirmed. You can now book collectible deliveries through Renier Express.` There is no `Registration Submitted` screen. A Skip link sits at the top right | |
+--- a/qa/test-cases/scenarios/member/QC-S-MEM-012-maria-requests-a-password-reset-code.md
++++ b/qa/test-cases/scenarios/member/QC-S-MEM-012-maria-requests-a-password-reset-code.md
+@@ -34,12 +34,12 @@
+
+ | # | What the person does | What they should see or experience | Check |
+ |---|---|---|---|
+-| 1 | At the login screen Maria types her email and taps `Forgot Password?` | The `Reset Password` screen opens with her email already in the Email box and the heading `Forgot your password?` and `Enter the email on your account and we will send you a 6-digit code to set a new password with.` | |
++| 1 | At the login screen Maria types her email and taps `Forgot Password?` | The `Reset Password` screen opens with her email already in the Email box and the heading `Forgot your password?` and `6-digit reset code via registered email` | |
+ | 2 | She taps `Send Code` | The button reads `Sending code...`. Then the heading becomes `Check your email`, the text under it reads `If an account exists for that email, we have sent it a 6-digit reset code. It expires in 10 minutes.` and a green card says `Sent to` followed by her email | |
+ | 3 | She switches to her email app | A mail with subject `Your Renier Express password reset code` has arrived. It says `Reset your password`, shows a large 6-digit code, and says the code expires in 10 minutes and can be used once | |
+ | 4 | She goes back to the app and types the code with a space in the middle, as she copied it, and a new password `maria123` | The code box keeps only digits, so `048 213` is accepted as six digits. Under the password box a red line says `Add an uppercase letter` | |
+ | 5 | She fixes it to a new password with an uppercase letter, a number and a special character, and types a different value in Confirm new password | The confirm box shows `Passwords do not match`. Nothing is sent | |
+-| 6 | She retypes the confirmation correctly and taps `Set New Password` | The button reads `Updating...`. The heading becomes `Password updated`, with `Sign in with your new password. Anything already signed in on another device has been signed out.` and a green card `Your password has been changed.` She is not signed in yet | |
++| 6 | She retypes the confirmation correctly and taps `Set New Password` | The button reads `Updating...`. The heading becomes `Password updated`, with `Other devices signed out; sign in with new password` and a green card `Your password has been changed.` She is not signed in yet | |
+ | 7 | She taps `Back to Login` and signs in with the OLD password | A red message box says `Invalid credentials` | |
+ | 8 | She signs in with the NEW password | Login succeeds and she lands on member home (no welcome screens if she has seen them on this phone). Her Notifications tab holds `Password changed` with `Your password was reset using a code sent to your email. If this was not you, contact support immediately.` | |
+ | 9 | On phone A the tester pulls down on the Orders list | The list becomes `Unable to load orders` with `Your session has expired. Please sign in again.` The reset revoked every session that existed before it | |
+--- a/qa/test-cases/scenarios/cross-role/QC-S-X-017-dino-submits-pod-offline-and-liza-waits-for-cash-figures.md
++++ b/qa/test-cases/scenarios/cross-role/QC-S-X-017-dino-submits-pod-offline-and-liza-waits-for-cash-figures.md
+@@ -36,7 +36,7 @@
+
+ | # | What the person does | What they should see or experience | Check |
+ |---|---|---|---|
+-| 1 | Dino (rider) opens ORDER-U's POD screen online, takes the photo, gets the signature, taps `Paid`, enters `1500.00` and the reason `Recipient short on cash, will pay the balance to the sender`, then turns on airplane mode | The `Reason for short payment` box appears once the amount is below 1600 (helper `Short of PHP 100.00. This is reviewed against your cash remittance.`) | |
++| 1 | Dino (rider) opens ORDER-U's POD screen online, takes the photo, gets the signature, taps `Paid`, enters `1500.00` and the reason `Recipient short on cash, will pay the balance to the sender`, then turns on airplane mode | The `Reason for short payment` box appears once the amount is below 1600 (helper `Shortfall: PHP 100.00`) | |
+ | 2 | Dino taps `Complete Delivery` and `Yes, Complete` | A snackbar `Saved offline. <reference> will be submitted automatically once you have signal.` and he is returned to Route. His route banner reads `Offline` with a long dash and the last-synced time | |
+ | 3 | Maria (member) opens her booking at 4:30 PM | Status still `Out For Delivery`. No `Delivery completed` notice and no Proof of Delivery section | |
+ | 4 | Liza (admin) opens Alerts and then reads positions and shortfalls through the API | No `POD submitted` or `Payment discrepancy` alert for ORDER-U. Dino's `collectedPhp` is still C0 and the shortfall list has no row for ORDER-U. The system shows nothing about the cash Dino is carrying | |
+--- a/qa/test-cases/scenarios/cross-role/QC-S-X-002-one-parcel-moves-from-booking-through-signed-delivery.md
++++ b/qa/test-cases/scenarios/cross-role/QC-S-X-002-one-parcel-moves-from-booking-through-signed-delivery.md
+@@ -44,8 +44,8 @@
+ |---|---|---|---|
+ | 1 | Day 0. Maria opens `Book a Delivery`, picks her saved sender and Teresa's saved recipient address, types `Hot Wheels 1:64 diecast cars (x5) in a padded box`, leaves Cash on Delivery off, keeps pickup tomorrow and delivery the day after, and taps `Create Booking` | Snackbar `Booking created successfully.` In Orders a new card `RE-YYYYMMDD-NNNN` with pill `Confirmed`. Note the reference | |
+ | 2 | Maria checks her Notifications tab and Liza checks hers | Maria has `Booking confirmed` / `Your booking RE-... is confirmed.` Liza has `New booking` / `Booking RE-... was created by Maria Santos`. Liza's Orders list shows the order as Confirmed | |
+-| 3 | Day 1. Liza opens Manage > Batches, taps the + button, selects the pickup date and taps `Continue` | The `Generate Batches` screen says `Select a date to group pickup and delivery stops` and counts this order's pickup stop as pending (the delivery stop is dated a day later and is not counted). After processing, `Review Batches` shows one draft batch coded `RE-YYYYMMDD-MKT-NN` with 1 stop and a proposed rider | |
+-| 4 | Liza makes sure Dino is the rider (Assign Rider > `Use Rider` if the draft chose someone else), taps `Confirm & Assign` and then `Confirm` in `Confirm Batch Assignment` (`Riders will be notified immediately after confirmation.`) | The success screen reads `1 batches created successfully!` and `Riders have been notified`. Behind the scenes the batch is confirmed and its route optimised | |
++| 3 | Day 1. Liza opens Manage > Batches, taps the + button, selects the pickup date and taps `Continue` | The `Generate Batches` screen counts this order's pickup stop as pending (the delivery stop is dated a day later and is not counted). After processing, `Review Batches` shows one draft batch coded `RE-YYYYMMDD-MKT-NN` with 1 stop and a proposed rider | |
++| 4 | Liza makes sure Dino is the rider (Assign Rider > `Use Rider` if the draft chose someone else), taps `Confirm & Assign` and then `Confirm` in `Confirm Batch Assignment` | The success screen reads `1 batches created successfully!` and `Riders have been notified`. Behind the scenes the batch is confirmed and its route optimised | |
+ | 5 | Dino opens his phone | Notifications: `Batch confirmed` / `Batch RE-YYYYMMDD-MKT-NN is confirmed and ready for route optimization.` and `Route optimized` (its text shows the batch's internal id rather than the code). Home shows `Assigned Batches (1)` | |
+ | 6 | Maria opens her notifications and the order | New: `Order assigned to batch` / `Order RE-... is now scheduled in batch RE-YYYYMMDD-MKT-NN.` and `Route scheduled` / `Order RE-... is on an optimized route for` the pickup date. Pill `Assigned`. Status History (newest first) `Assigned (Pickup)`, `Batched (Pickup)`, `Confirmed` | |
+ | 7 | Dino opens the batch route | `Ongoing Stops` lists `1. Pickup` for Maria's reference with her shop address and `Teresa Villanueva` as the other end. The card's main button is `Mark Out for Pickup` | |
+--- a/qa/test-cases/features/pod/QC-POD-001-over-collection-is-refused-on-cod-delivery.md
++++ b/qa/test-cases/features/pod/QC-POD-001-over-collection-is-refused-on-cod-delivery.md
+@@ -50,7 +50,7 @@
+ | 5 | Case E: clear Amount Collected and submit | The app shows `Enter the amount collected before completing delivery.`; the API returns 400 `Enter the amount collected before completing delivery` |
+ | 6 | Case D: amount `1599.99` with the reason `short change`, submit | Success; the order is Delivered; the stored POD has `collectionShortfallReason` = `short change`; every admin gets a persistent `Payment discrepancy` alert |
+ | 7 | On a fresh order run Case B (`1600.00`, no reason) | Success; the order is Delivered; no discrepancy alert, no shortfall reason stored |
+-| 8 | On a fresh order run Case F (Unpaid, no amount) through the API | Success; every admin gets a persistent `Payment not collected` alert; in the app the Unpaid choice is blocked for COD with `This is a Cash on Delivery order. Mark payment as Paid to complete delivery.` |
++| 8 | On a fresh order run Case F (Unpaid, no amount) through the API | Success; every admin gets a persistent `Payment not collected` alert; in the app the Unpaid choice is blocked for COD with `COD payment required to complete delivery` |
+ | 9 | Repeat the same successful call from step 6 or 7 once more | 200 with the existing POD; no second POD, no second history row (idempotent) |
+
+ ## Postconditions

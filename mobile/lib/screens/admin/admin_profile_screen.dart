@@ -493,7 +493,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Flat delivery fee applied to every booking, regardless of distance. For COD orders this is collected from the recipient along with the item amount.',
+                'Flat fee; COD paid by recipient',
                 style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -609,12 +609,6 @@ class _CapacityDialogState extends State<_CapacityDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Set the maximum number of stops accepted per day. This controls the capacity shown during booking and batch generation.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            ),
             const SizedBox(height: 16),
             TextFormField(
               controller: widget.controller,

@@ -8,6 +8,7 @@ import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
 import 'package:renier_express/services/api_client.dart';
+import 'package:renier_express/utils/api_exception.dart';
 import 'package:renier_express/services/backend_repository.dart';
 
 class _StubRepository extends BackendRepository {
@@ -30,6 +31,62 @@ class _StubRepository extends BackendRepository {
   /// "No orders found".
   final int? stubOrdersTotal;
   final bool stubOrdersHasMore;
+
+  Map<String, dynamic>? createdRiderData;
+  Map<String, String>? updatedRiderData;
+  String? resetRiderId;
+  String? reactivatedRiderId;
+  String? createError;
+
+  @override
+  Future<Map<String, dynamic>> createRider(
+    String accessToken, {
+    required String fullName,
+    required String contactNumber,
+    required String email,
+    required List<String> coverageZone,
+    String? vehiclePlate,
+  }) async {
+    if (createError != null) throw ApiException(createError!);
+    createdRiderData = {
+      'id': 'new-rider',
+      'fullName': fullName,
+      'contactNumber': contactNumber,
+      'email': email,
+      'coverageZone': coverageZone,
+      'vehiclePlate': vehiclePlate,
+      'isActive': true,
+    };
+    stubRiders.add(AdminRiderSummary.fromJson(createdRiderData!));
+    return {...createdRiderData!, 'temporaryPassword': 'Temporary123!'};
+  }
+
+  @override
+  Future<void> updateRider(
+    String accessToken,
+    String riderId, {
+    String? fullName,
+    String? contactNumber,
+    String? vehiclePlate,
+  }) async {
+    updatedRiderData = {
+      'id': riderId,
+      'fullName': fullName!,
+      'contactNumber': contactNumber!,
+      'vehiclePlate': vehiclePlate!,
+    };
+  }
+
+  @override
+  Future<String> resetRiderPassword(String accessToken, String riderId) async {
+    resetRiderId = riderId;
+    return 'ResetPassword123!';
+  }
+
+  @override
+  Future<void> reactivateRider(String accessToken, String riderId) async {
+    reactivatedRiderId = riderId;
+  }
 
   final List<bool> adminBookingsForceRefresh = [];
   final List<bool> adminMembersForceRefresh = [];
@@ -106,7 +163,10 @@ String _isoDate(int offsetDays) {
   return DateTime.now().add(Duration(days: offsetDays)).toIso8601String();
 }
 
-_StubRepository _demoRepository({int? ordersTotal, bool ordersHasMore = false}) {
+_StubRepository _demoRepository({
+  int? ordersTotal,
+  bool ordersHasMore = false,
+}) {
   return _StubRepository(
     stubOrdersTotal: ordersTotal,
     stubOrdersHasMore: ordersHasMore,
@@ -268,6 +328,203 @@ Future<void> _usePhoneViewport(WidgetTester tester) async {
 
 void main() {
   group('AdminOrdersScreen', () {
+    testWidgets('Riders tab shows Add Rider and suspended actions', (
+      tester,
+    ) async {
+      final repo = _StubRepository(
+        stubRiders: [
+          AdminRiderSummary.fromJson({
+            'id': 'suspended-rider',
+            'fullName': 'Suspended Rider',
+            'isActive': false,
+          }),
+        ],
+      );
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Add Rider'), findsOneWidget);
+      expect(find.text('Suspended'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('rider-menu-suspended-rider')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Reactivate'), findsOneWidget);
+    });
+
+    testWidgets('creates a rider and displays its password once', (
+      tester,
+    ) async {
+      final repo = _StubRepository(stubRiders: []);
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add Rider'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('rider-fullName')),
+        'New Rider',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('rider-contactNumber')),
+        '+639171234567',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('rider-email')),
+        'new.rider@example.test',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('rider-coverageZone')),
+        'Makati, Pasay',
+      );
+      await tester.tap(find.text('Create Rider'));
+      await tester.pumpAndSettle();
+      expect(repo.createdRiderData?['fullName'], 'New Rider');
+      expect(repo.createdRiderData?['coverageZone'], ['Makati', 'Pasay']);
+      expect(find.text('Temporary password'), findsOneWidget);
+      expect(find.text('Temporary123!'), findsOneWidget);
+      expect(find.text('Copy password'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('New Rider'), findsOneWidget);
+      expect(find.text('Temporary123!'), findsNothing);
+    });
+
+    testWidgets('edit and reset actions call rider-scoped repository methods', (
+      tester,
+    ) async {
+      final repo = _demoRepository();
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      final id = repo.stubRiders.first.id;
+      await tester.tap(find.byKey(ValueKey('rider-menu-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rider-email')), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('rider-fullName')),
+        'Edited Rider',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('rider-vehiclePlate')),
+        'XYZ 999',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(repo.updatedRiderData?['id'], id);
+      expect(repo.updatedRiderData?['fullName'], 'Edited Rider');
+      expect(repo.updatedRiderData?['vehiclePlate'], 'XYZ 999');
+      await tester.tap(find.byKey(ValueKey('rider-menu-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset password'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset password'));
+      await tester.pumpAndSettle();
+      expect(repo.resetRiderId, id);
+      expect(find.text('ResetPassword123!'), findsOneWidget);
+    });
+
+    testWidgets('reactivation requires confirmation', (tester) async {
+      final repo = _StubRepository(
+        stubRiders: [
+          AdminRiderSummary.fromJson({
+            'id': 'suspended',
+            'fullName': 'Suspended Rider',
+            'isActive': false,
+          }),
+        ],
+      );
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rider-menu-suspended')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reactivate'));
+      await tester.pumpAndSettle();
+      expect(repo.reactivatedRiderId, isNull);
+      await tester.tap(find.text('Reactivate'));
+      await tester.pumpAndSettle();
+      expect(repo.reactivatedRiderId, 'suspended');
+    });
+
+    testWidgets(
+      'form validates fields and preserves the server error message',
+      (tester) async {
+        final repo = _StubRepository(stubRiders: [])
+          ..createError = 'Email is already registered';
+        await tester.pumpWidget(
+          _wrap(repo, initialLocation: '/admin/orders?tab=riders'),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add Rider'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Create Rider'));
+        await tester.pumpAndSettle();
+        expect(repo.createdRiderData, isNull);
+        expect(find.text('Provide at least one coverage zone'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const ValueKey('rider-fullName')),
+          'New Rider',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('rider-contactNumber')),
+          '09171234567',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('rider-email')),
+          'new@example.test',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('rider-coverageZone')),
+          'Makati',
+        );
+        await tester.tap(find.text('Create Rider'));
+        await tester.pumpAndSettle();
+        expect(find.text('Email is already registered'), findsOneWidget);
+        expect(find.text('Temporary password'), findsNothing);
+      },
+    );
+
+    testWidgets('rider cards fit a phone viewport with the action menu', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(_demoRepository(), initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Add Rider'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('AdminOrdersScreen keeps assignment heading without narration', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(_demoRepository(), initialLocation: '/admin/orders?tab=batches'),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Assign Rider').first);
+      await tester.tap(find.text('Assign Rider').first);
+      await tester.pumpAndSettle();
+      final heading = find.textContaining('Assign rider to ');
+      expect(heading, findsOneWidget);
+      final sheetColumn = find
+          .ancestor(of: heading, matching: find.byType(Column))
+          .first;
+      // Rider rows carry data, while the sheet needs only its assignment heading.
+      expect(
+        tester.widget<Column>(sheetColumn).children.whereType<Text>().length,
+        1,
+      );
+    });
+
     testWidgets('loads admin datasets on first open from the cached path', (
       tester,
     ) async {

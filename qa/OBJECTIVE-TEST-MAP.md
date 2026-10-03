@@ -338,7 +338,7 @@ As much about when tracking is **off** as when it is on.
 | `RX-O6-TC-06` | Strangers and logged-out callers cannot see a rider | 4 | **Pass** |
 | `RX-O6-TC-10` | A rider not on a delivery cannot record a location at all | 1 | **Pass** |
 | `RX-O6-TC-03` | An admin can see an assigned rider's last position | 1 | **Pass** |
-| `RX-O6-TC-12` | The undocumented extra condition, recorded | 1 | **Pass** |
+| `RX-O6-TC-12` | A confirmed active delivery on another date can record GPS | Pending | **Awaiting deploy and re-run** |
 | `RX-O6-TC-02` | A recorded position reaches the recipient's map | 4 | **3 of 4** |
 
 `RX-O6-TC-10` is the strongest privacy result here. A rider's location is not
@@ -353,16 +353,20 @@ The likely cause is the test rather than the system: it posts a location as one
 rider, then reads an order that may be assigned to a different rider. **Not yet
 confirmed either way, and it is not being written up as passing until it is.**
 
-### An extra condition the objective does not mention
+### Tracking follows delivery activity across batch dates
 
-The objective says tracking activates at Out for Delivery. The code requires
-more: the delivery round must also be **dated today**. A parcel out for
-delivery on any other date is visible to the recipient while its rider is
-refused with a message that names the wrong reason. **A delivery worked a day
-late hits this.**
+The recording rule now follows assignment and status: a rider needs a
+**confirmed assigned batch**, from any date, with an **open delivery stop**
+whose order is **out_for_delivery**. A delivery worked a day late can still
+record GPS. Pickup remains untracked, and tracking viewers remain unchanged.
+`RX-O6-TC-12` now posts a fix as the assigned rider, checks that the other-day
+booking exposes that fix, and requires no active delivery dated today so the
+old gate cannot pass by accident. Its updated staging result is pending deploy
+and re-run; the previous pass measured the old condition.
 
-**Conclusion.** Objective 6 is met on the privacy and activation rules. One
-test is unresolved and the date condition should be stated in the paper.
+**Conclusion.** Objective 6's privacy and activation checks remain in place.
+`RX-O6-TC-02` is unresolved, and the rewritten date regression awaits staging
+verification.
 
 ---
 

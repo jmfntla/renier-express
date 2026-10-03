@@ -6,6 +6,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_scroll.dart';
 
 class SavedAddressesScreen extends ConsumerStatefulWidget {
   const SavedAddressesScreen({super.key});
@@ -510,7 +511,6 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Label',
                   hintText: 'Home',
-                  helperText: 'What you will recognise this entry by',
                 ),
                 validator: (v) => Validators.required(v, label: 'Label'),
               ),
@@ -528,7 +528,6 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
                   labelText: 'Address',
                   hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
                   helperText: 'House or unit number, street, barangay, city',
-                  helperMaxLines: 2,
                 ),
                 validator: (v) => Validators.address(v, label: 'Address'),
               ),
@@ -596,7 +595,10 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
         ),
         FilledButton(
           onPressed: () {
-            if (!_formKey.currentState!.validate()) return;
+            if (!_formKey.currentState!.validate()) {
+              scrollToFirstFormError(_formKey.currentContext);
+              return;
+            }
             final address = SavedAddress(
               id:
                   widget.existing?.id ??

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../services/notification_routes.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
@@ -400,6 +402,18 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
     }
   }
 
+  // Pushed bookings have a previous page; notification go entries do not.
+  // Never pop the last page, which would leave the root navigator empty.
+  bool _canReturnToPreviousScreen() => context.canPop();
+
+  void _handleBack() {
+    if (_canReturnToPreviousScreen()) {
+      context.pop();
+    } else {
+      context.go(homeRouteFor(ref.read(sessionProvider)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppShell(
@@ -412,7 +426,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
               CenteredTitleBar(
                 title: 'Booking Details',
                 leading: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _handleBack,
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
@@ -735,7 +749,6 @@ class _EtaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final minutes = (detail.estimatedDeliveryMinutes ?? 0).round();
-    final isModel = detail.etaSource == 'xgboost';
     return Row(
       children: [
         Container(
@@ -764,15 +777,6 @@ class _EtaCard extends StatelessWidget {
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                isModel
-                    ? 'Predicted from delivery history (AI)'
-                    : 'Standard delivery-window estimate',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
             ],
           ),
@@ -951,7 +955,7 @@ class _LiveTrackingSection extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
                 latestLocation == null
-                    ? 'The rider location will appear after the next delivery ping.'
+                    ? 'Waiting for the rider location.'
                     : 'Last updated ${formatTimestamp(latestLocation!.recordedAt)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -981,29 +985,9 @@ class _LiveTrackingSection extends StatelessWidget {
                   destination: destination,
                 ),
                 )
-              : _TrackingMapFallback(
-                  hasLocation: latestLocation != null,
-                  mapsConfigured: MapsConfig.isConfigured,
-                ),
+              : const _TrackingMapFallback(),
         const SizedBox(height: 14),
         _InfoLine(label: 'Dropoff destination', value: detail.dropoffAddress),
-        _InfoLine(
-          label: 'Destination coordinates',
-          value:
-              '${detail.dropoffLatitude.toStringAsFixed(5)}, ${detail.dropoffLongitude.toStringAsFixed(5)}',
-        ),
-        if (latestLocation != null) ...[
-          _InfoLine(
-            label: 'Rider coordinates',
-            value:
-                '${latestLocation!.latitude.toStringAsFixed(5)}, ${latestLocation!.longitude.toStringAsFixed(5)}',
-          ),
-          if (latestLocation!.accuracy != null)
-            _InfoLine(
-              label: 'GPS accuracy',
-              value: '${latestLocation!.accuracy!.toStringAsFixed(1)} m',
-            ),
-        ],
       ],
     );
   }
@@ -1151,22 +1135,10 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
 }
 
 class _TrackingMapFallback extends StatelessWidget {
-  const _TrackingMapFallback({
-    required this.hasLocation,
-    required this.mapsConfigured,
-  });
-
-  final bool hasLocation;
-  final bool mapsConfigured;
+  const _TrackingMapFallback();
 
   @override
   Widget build(BuildContext context) {
-    final message = !mapsConfigured
-        ? 'Add a valid Google Maps key to view the live map.'
-        : hasLocation
-        ? 'The live location is available below even if the map cannot render here.'
-        : 'Waiting for the rider to send the next GPS update.';
-
     return Container(
       constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
@@ -1200,7 +1172,7 @@ class _TrackingMapFallback extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                message,
+                'Your delivery details are shown below.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
