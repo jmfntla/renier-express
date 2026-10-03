@@ -303,6 +303,16 @@ class BackendRepository {
     return response;
   }
 
+  Future<AccountProfile> completeOnboarding(String accessToken) async {
+    final response =
+        await _apiClient.post(
+              '/me/onboarding/complete',
+              accessToken: accessToken,
+            )
+            as Map<String, dynamic>;
+    return AccountProfile.fromJson(response);
+  }
+
   Future<AccountProfile> me(String accessToken) async {
     final response = await _apiClient.get(
       '/me',

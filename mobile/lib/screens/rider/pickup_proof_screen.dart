@@ -553,7 +553,7 @@ class _PickupCameraPlaceholder extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'A pickup photo is required before this stop can be marked as picked up.',
+            'Pickup photo required',
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),

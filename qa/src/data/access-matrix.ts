@@ -107,6 +107,7 @@ export const ACCESS_MATRIX: RoutePolicy[] = [
   { method: 'GET', path: '/health', url: '/health', policy: 'public', source: 'backend/src/app.controller.ts:18' },
   { method: 'GET', path: '/invite-codes/:token', url: '/invite-codes/qa-nonexistent-token', policy: 'public', source: 'backend/src/modules/auth/auth.controller.ts:117' },
   { method: 'GET', path: '/invites/:token', url: '/invites/qa-nonexistent-token', policy: 'public', source: 'backend/src/modules/auth/auth.controller.ts:124' },
+  { method: 'POST', path: '/me/onboarding/complete', url: '/me/onboarding/complete', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:116' },
   { method: 'GET', path: '/me', url: '/me', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:30' },
   { method: 'DELETE', path: '/me/change-email', url: '/me/change-email', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:76' },
   { method: 'POST', path: '/me/change-email', url: '/me/change-email', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:58' },

@@ -724,6 +724,7 @@ export class AppStore {
       createdAt,
       updatedAt: createdAt,
       tokenVersion: 0,
+      onboardingCompletedAt: null,
       ...input,
     };
     this.profiles.push(profile);

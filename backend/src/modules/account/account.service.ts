@@ -11,6 +11,7 @@ import { signAuthToken } from '../../common/auth/jwt';
 import { AppStore } from '../../store/app.store';
 import { Profile } from '../../store/types';
 import { ProfileRepository } from '../../repositories/profile.repository';
+import { UnitOfWork } from '../../repositories/unit-of-work';
 import {
   PersistenceMode,
   resolvePersistenceMode,
@@ -40,6 +41,7 @@ export class AccountService {
     private readonly configService: ConfigService,
     private readonly uploadService: UploadService,
     private readonly authCodes: AuthCodeService,
+    private readonly unitOfWork: UnitOfWork,
   ) {
     this.mode = resolvePersistenceMode(configService);
   }
@@ -59,6 +61,26 @@ export class AccountService {
       throw new NotFoundException('Profile not found');
     }
     return this.withAvatarUrl(profile);
+  }
+
+  async completeOnboarding(user: Profile) {
+    return this.unitOfWork.run(async () => {
+      // Two devices may complete together; serialize the read and first write.
+      await this.unitOfWork.lock(`profile-onboarding:${user.id}`);
+      const profile = await this.profiles.getById(user.id);
+      if (!profile) {
+        throw new NotFoundException('Profile not found');
+      }
+      // Completion is permanent, so retries must preserve the original time.
+      const alreadyCompleted = profile.onboardingCompletedAt != null;
+      if (alreadyCompleted) {
+        return this.withAvatarUrl(profile);
+      }
+      const updated = await this.profiles.update(user.id, {
+        onboardingCompletedAt: new Date().toISOString(),
+      });
+      return this.withAvatarUrl(updated);
+    });
   }
 
   getNotificationPreferences(user: Profile) {

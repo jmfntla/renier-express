@@ -21,6 +21,18 @@ SessionUser _session(UserRole role) {
 }
 
 void main() {
+  group('homeRouteFor', () {
+    test('returns the home for each session role', () {
+      expect(homeRouteFor(_session(UserRole.rider)), '/rider');
+      expect(homeRouteFor(_session(UserRole.admin)), '/admin');
+      expect(homeRouteFor(_session(UserRole.member)), '/member');
+    });
+
+    test('returns login when the session has ended', () {
+      expect(homeRouteFor(null), '/login');
+    });
+  });
+
   group('resolveNotificationRoute', () {
     test('opens the named order, per role', () {
       const data = {'orderId': 'order-42'};

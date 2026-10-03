@@ -7,6 +7,7 @@ import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/auth/forgot_password_screen.dart';
+import 'package:renier_express/screens/auth/pending_approval_screen.dart';
 import 'package:renier_express/screens/auth/verify_email_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
@@ -65,6 +66,16 @@ class _StubRepository extends BackendRepository {
   }
 
   @override
+  Future<List<NotificationItem>> notifications(
+    String accessToken, {
+    bool forceRefresh = false,
+    int? limit,
+    int? offset,
+  }) async {
+    return const [];
+  }
+
+  @override
   Future<AccountProfile> me(String accessToken) async {
     return const AccountProfile(
       id: 'test-id',
@@ -75,13 +86,16 @@ class _StubRepository extends BackendRepository {
   }
 }
 
-SessionUser _user({String? emailVerifiedAt}) {
+SessionUser _user({
+  String? emailVerifiedAt,
+  RegistrationStatus registrationStatus = RegistrationStatus.approved,
+}) {
   return SessionUser(
     id: 'test-id',
     email: 'test@example.com',
     fullName: 'Test User',
     role: UserRole.member,
-    registrationStatus: RegistrationStatus.approved,
+    registrationStatus: registrationStatus,
     isActive: true,
     accessToken: 'fake-token',
     emailVerifiedAt: emailVerifiedAt,
@@ -299,6 +313,42 @@ void main() {
           const Scaffold(body: EmailVerificationBanner()),
           repo,
           session: _user(emailVerifiedAt: '2026-09-10T00:00:00Z'),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(TestKeys.verifyEmailBanner), findsNothing);
+    });
+  });
+
+  // A member who registers lands on the pending screen holding a live code,
+  // and the three profile screens that carry the banner are not where they
+  // are. The screen has to prompt them itself.
+  group('PendingApprovalScreen', () {
+    testWidgets('prompts an unconfirmed member', (tester) async {
+      final repo = _StubRepository();
+      await tester.pumpWidget(
+        _wrap(
+          const PendingApprovalScreen(),
+          repo,
+          session: _user(registrationStatus: RegistrationStatus.pending),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(TestKeys.verifyEmailBanner), findsOneWidget);
+    });
+
+    testWidgets('shows no prompt once confirmed', (tester) async {
+      final repo = _StubRepository();
+      await tester.pumpWidget(
+        _wrap(
+          const PendingApprovalScreen(),
+          repo,
+          session: _user(
+            registrationStatus: RegistrationStatus.pending,
+            emailVerifiedAt: '2026-09-10T00:00:00Z',
+          ),
         ),
       );
       await tester.pump();

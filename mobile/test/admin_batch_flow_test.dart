@@ -338,6 +338,32 @@ void main() {
     );
   }
 
+  testWidgets(
+    'AdminGenerateBatchesFlowScreen keeps constraint labels without repeated cap copy',
+    (tester) async {
+      tester.view.physicalSize = const Size(600, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await tester.pumpWidget(
+        _wrap(makeRepo(), const AdminGenerateBatchesFlowScreen()),
+      );
+      await tester.pumpAndSettle();
+      final maxLabel = find.text('Max Stops per Batch');
+      await tester.ensureVisible(maxLabel);
+      expect(maxLabel, findsOneWidget);
+      expect(find.text('Min Stops per Batch'), findsOneWidget);
+      final labelColumn = find
+          .ancestor(of: maxLabel, matching: find.byType(Column))
+          .first;
+      // The cap is already named by the label; only that label belongs here.
+      expect(tester.widget<Column>(labelColumn).children.length, 1);
+      expect(find.text('Merge smaller batches'), findsOneWidget);
+    },
+  );
+
   testWidgets('generate batches review screen renders batch cards', (
     tester,
   ) async {

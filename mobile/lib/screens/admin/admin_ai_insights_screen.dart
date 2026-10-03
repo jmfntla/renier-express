@@ -25,8 +25,11 @@ class _AiInsights {
   final ForecastSummary forecast;
 }
 
+enum _AiInsightsAction { retrainModels }
+
 class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
   late Future<_AiInsights> _future;
+  // Replace the menu while a retrain is running so it cannot be submitted twice.
   bool _isRetraining = false;
 
   @override
@@ -88,7 +91,33 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('AI Insights')),
+      appBar: AppBar(
+        title: const Text('AI Insights'),
+        actions: [
+          if (_isRetraining)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            PopupMenuButton<_AiInsightsAction>(
+              tooltip: 'More options',
+              onSelected: (_) => _retrain(),
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: _AiInsightsAction.retrainModels,
+                  child: Text('Retrain models'),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: FutureBuilder<_AiInsights>(
         future: _future,
         builder: (context, snapshot) {
@@ -119,8 +148,6 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
                   _buildXgboostCard(snapshot.data!.status),
                   const SizedBox(height: 14),
                   _ForecastChart(forecast: snapshot.data!.forecast),
-                  const SizedBox(height: 20),
-                  _buildRetrainButton(),
                 ],
               ],
             ),
@@ -133,7 +160,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
   Widget _buildProphetCard(AiStatusSummary s) {
     return _ModelCard(
       icon: Icons.trending_up_rounded,
-      title: 'Prophet — Demand Forecast',
+      title: 'Demand Forecast',
       phase: s.prophetPhase,
       metrics: [
         _MetricTile(
@@ -149,19 +176,17 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
               : '±${(s.prophetMape! * 100).toStringAsFixed(0)}%',
         ),
       ],
-      dataLabel: 'Trained on ${_count(s.prophetDaysCollected)} days of history',
-      lastRetrain: s.prophetLastRetrain,
     );
   }
 
   Widget _buildXgboostCard(AiStatusSummary s) {
     return _ModelCard(
       icon: Icons.schedule_rounded,
-      title: 'XGBoost — Delivery ETA',
+      title: 'Delivery ETA',
       phase: s.xgboostPhase,
       metrics: [
         _MetricTile(
-          label: 'Avg error (MAE)',
+          label: 'Avg error',
           value: s.xgboostMae == null
               ? '—'
               : '${s.xgboostMae!.toStringAsFixed(1)} min',
@@ -173,29 +198,6 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
               : '${(s.xgboostWithin30! * 100).toStringAsFixed(0)}%',
         ),
       ],
-      dataLabel:
-          'Trained on ${_count(s.xgboostDeliveriesCollected)} deliveries',
-      lastRetrain: s.xgboostLastRetrain,
-    );
-  }
-
-  Widget _buildRetrainButton() {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        onPressed: _isRetraining ? null : _retrain,
-        icon: _isRetraining
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.refresh_rounded),
-        label: Text(_isRetraining ? 'Retraining…' : 'Retrain Models'),
-      ),
     );
   }
 }
@@ -247,27 +249,15 @@ class _ModelCard extends StatelessWidget {
     required this.title,
     required this.phase,
     required this.metrics,
-    required this.dataLabel,
-    required this.lastRetrain,
   });
 
   final IconData icon;
   final String title;
   final String phase;
   final List<_MetricTile> metrics;
-  final String dataLabel;
-  final String? lastRetrain;
 
-  String? get _phaseExplanation => switch (phase) {
-    'active' => null,
-    'training' =>
-      'Training now. Predictions use the standard estimate until it finishes.',
-    'disabled' =>
-      'Turned off by an admin. Predictions use the standard estimate.',
-    _ =>
-      'No trained model on the server, and none is being built. Predictions '
-          'use the standard estimate — use Retrain Models to build one.',
-  };
+  // Retained accuracy data must not imply an inactive prediction is live.
+  bool get _hasActivePredictions => phase == 'active';
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +297,7 @@ class _ModelCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        metrics[i].value,
+                        _hasActivePredictions ? metrics[i].value : '—',
                         style: Theme.of(context)
                             .textTheme
                             .headlineSmall
@@ -326,45 +316,6 @@ class _ModelCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              const Icon(
-                Icons.dataset_rounded,
-                size: 14,
-                color: AppColors.textTertiary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  dataLabel,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                ),
-              ),
-            ],
-          ),
-          if (lastRetrain != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Last retrained: ${_formatStamp(lastRetrain!)}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textTertiary,
-                  ),
-            ),
-          ],
-          // A card with no metrics needs to say why, or the dashes read as a
-          // number the screen failed to load.
-          if (_phaseExplanation != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              _phaseExplanation!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textTertiary,
-                  ),
-            ),
-          ],
         ],
       ),
     );
@@ -380,10 +331,8 @@ class _ForecastChart extends StatelessWidget {
     if (!forecast.available || forecast.days.isEmpty) {
       return const EmptyStateCard(
         icon: Icons.query_stats_rounded,
-        title: 'Forecast warming up',
-        message:
-            'The demand model is being rebuilt. The 14-day forecast appears '
-            'here as soon as it finishes — pull down to refresh.',
+        title: 'Forecast not ready yet',
+        message: 'Pull down to refresh.',
       );
     }
 
@@ -394,30 +343,10 @@ class _ForecastChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              '14-Day Demand Forecast',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            if (forecast.stale) ...[
-              const SizedBox(width: 8),
-              Text(
-                '(cached)',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textTertiary,
-                    ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 4),
         Text(
-          'Expected deliveries per day (bar), with upper capacity band.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
+          '14-Day Demand Forecast',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
         ),
         const SizedBox(height: 10),
@@ -504,17 +433,6 @@ class _ForecastBar extends StatelessWidget {
   }
 }
 
-/// 6806 -> "6,806".
-String _count(int value) {
-  final digits = value.toString();
-  final buffer = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
-    buffer.write(digits[i]);
-  }
-  return buffer.toString();
-}
-
 const _months = [
   '',
   'Jan',
@@ -538,10 +456,4 @@ String _formatDay(String key) {
   } catch (_) {
     return key;
   }
-}
-
-String _formatStamp(String stamp) {
-  // Accepts an ISO timestamp or a plain date; show a friendly date.
-  final datePart = stamp.length >= 10 ? stamp.substring(0, 10) : stamp;
-  return _formatDay(datePart);
 }

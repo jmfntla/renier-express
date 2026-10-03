@@ -428,62 +428,107 @@ defineCase({
 });
 
 // ---------------------------------------------------------------------------
-// RX-O6-TC-12  The undocumented precondition
+// RX-O6-TC-12  Delivery activity is independent of the batch date
 // ---------------------------------------------------------------------------
+
+interface GpsDelivery {
+  orderId: string;
+  batchId?: string;
+  stopType: string;
+  status: string;
+  isCompleted: boolean;
+}
+
+// Scheduling dates do not end a delivery; its open stop and order status do.
+function isOpenOutForDeliveryStop(stop: GpsDelivery): boolean {
+  return stop.stopType === 'delivery' && !stop.isCompleted && stop.status === 'out_for_delivery';
+}
 
 defineCase({
   id: 'RX-O6-TC-12',
   objective: 6,
-  title: 'GPS recording additionally requires the batch to be dated today',
+  title: 'GPS records for a confirmed out-for-delivery batch dated another day',
   expects:
-    'Objective 6 states tracking activates when a delivery reaches Out for ' +
-    'Delivery. The implementation requires more than that: hasActiveOutForDelivery ' +
-    'inspects only batches dated TODAY, so an order out for delivery on a batch ' +
-    'dated any other day is visible to the recipient while the rider is refused ' +
-    'with "Live GPS tracking is recorded only while a delivery is out for ' +
-    'delivery" - a message that does not describe the actual reason. This case ' +
-    'records the real precondition so the paper states it accurately, and so a ' +
-    'delivery worked a day late is a known gap rather than a surprise.',
+    'The assigned rider can record a position while a confirmed batch from ' +
+    'any date has an open delivery stop whose order is out_for_delivery. ' +
+    'The fixture must have no active delivery dated today, so success proves ' +
+    'the old date gate is gone. Pickup remains untracked.',
+  mutates: true,
   async run({ api, config, log }) {
     const adminToken = await api.tokenFor('admin', config.accounts.admin);
+    const riderToken = await api.tokenFor('rider', config.accounts.rider);
     const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-    const listed = await listAll(api, '/admin/bookings', adminToken);
-    const live = listed.rows.filter((row) => row.currentStatus === 'out_for_delivery');
-    if (live.length === 0) needs('no order is out for delivery; run `npm run seed -- --same-day`');
-
-    const sameDay = live.filter(
-      (row) => String(row.preferredDeliveryDate ?? '').slice(0, 10) === today,
-    );
-    const otherDay = live.length - sameDay.length;
-
-    log(
-      `${live.length} order(s) out for delivery: ${sameDay.length} dated today, ` +
-        `${otherDay} dated another day`,
-    );
-
-    // Only the first of these is a claim about the system. A live delivery
-    // dated other than today is an odd state that QA seeding can produce and
-    // ordinary operation mostly does not, so it is logged, not failed - the
-    // question it raises belongs with the team, not in a red test.
-    if (otherDay > 0) {
-      log(
-        `OBSERVATION: ${otherDay} order(s) are out for delivery on a batch not ` +
-          `dated today. Their riders cannot record GPS, and the 400 they receive ` +
-          `says "only while a delivery is out for delivery", which is not the ` +
-          `actual reason. A delivery worked a day late would hit this.`,
-      );
-    }
-
-    return [
-      check(
-        'a same-day live delivery exists, so GPS recording is reachable at all',
-        sameDay.length > 0,
-        {
-          expected: 'at least one live delivery dated today',
-          actual: `${live.length} live, none dated ${today}. Run \`npm run seed -- --same-day\``,
-        },
-      ),
+    const profile = await api.request('GET', '/rider/profile', { token: riderToken });
+    const history = await api.request('GET', '/rider/deliveries', { token: riderToken });
+    const batches = await api.request('GET', '/admin/batches', { token: adminToken });
+    const checks = [
+      check('the test rider profile is readable', profile.ok, { actual: String(profile.status) }),
+      check('the rider delivery history is readable', history.ok, { actual: String(history.status) }),
+      check('batch confirmation and assignment are readable', batches.ok, { actual: String(batches.status) }),
     ];
+    if (checks.some((result) => !result.pass)) return checks;
+
+    const riderId = (profile.body as { id: string }).id;
+    const batchRows = batches.body as Array<{
+      id: string;
+      batchDate: string;
+      isConfirmed: boolean;
+      assignedRiderId?: string;
+    }>;
+    const confirmedBatches = new Map(
+      batchRows
+        .filter((batch) => batch.isConfirmed && batch.assignedRiderId === riderId)
+        .map((batch) => [batch.id, batch]),
+    );
+    const deliveries = (history.body as { deliveries: GpsDelivery[] }).deliveries;
+    const active = deliveries.filter(
+      (stop) => isOpenOutForDeliveryStop(stop) && confirmedBatches.has(stop.batchId ?? ''),
+    );
+    const sameDay = active.filter(
+      (stop) => confirmedBatches.get(stop.batchId!)!.batchDate.slice(0, 10) === today,
+    );
+    if (sameDay.length > 0) {
+      needs('the test rider has an active delivery dated today; use a rider whose only active deliveries are on other dates to isolate the date gate');
+    }
+    const late = active[0];
+    if (!late) needs('the test rider needs a confirmed batch dated another day with an open out_for_delivery stop');
+
+    log(`rider ${riderId}, order ${late.orderId}, batch dated ${confirmedBatches.get(late.batchId!)!.batchDate}`);
+    const lat = 14.7946 + Math.random() * 0.01;
+    const lng = 120.8799 + Math.random() * 0.01;
+    const recorded = await api.request('POST', '/gps/location', {
+      token: riderToken,
+      body: { lat, lng, accuracy: 8, recordedAt: new Date().toISOString() },
+    });
+    checks.push(
+      check('the rider records a fix with only an other-day active delivery', recorded.ok, {
+        expected: '2xx',
+        actual: `${recorded.status} ${recorded.text.slice(0, 140)}`,
+      }),
+    );
+    if (!recorded.ok) return checks;
+    checks.push(
+      check('the fix belongs to the assigned rider', (recorded.body as { riderId?: string }).riderId === riderId, {
+        expected: riderId,
+        actual: String((recorded.body as { riderId?: string }).riderId),
+      }),
+    );
+
+    const tracking = await api.request('GET', `/bookings/${late.orderId}/tracking`, { token: adminToken });
+    const body = (tracking.body ?? {}) as Tracking;
+    checks.push(
+      check('the other-day booking remains trackable', tracking.ok && body.available === true, {
+        expected: '200, available: true',
+        actual: `${tracking.status}, available: ${String(body.available)}`,
+      }),
+      check('the booking tracking view carries the newly recorded fix',
+        Math.abs((body.location?.latitude ?? NaN) - lat) < 0.000001 &&
+        Math.abs((body.location?.longitude ?? NaN) - lng) < 0.000001, {
+          expected: `${lat}, ${lng}`,
+          actual: JSON.stringify(body.location),
+        }),
+    );
+    return checks;
   },
 });
