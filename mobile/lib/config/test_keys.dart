@@ -188,7 +188,6 @@ class TestKeys {
   static const bookingItemHeight = ValueKey('booking.item_height');
   static const bookingItemWeight = ValueKey('booking.item_weight');
   static const bookingFragileToggle = ValueKey('booking.fragile_toggle');
-  static const bookingPerishableToggle = ValueKey('booking.perishable_toggle');
   static const bookingUprightToggle = ValueKey('booking.upright_toggle');
   static const bookingHandlingNotes = ValueKey('booking.handling_notes');
   static const bookingTimeWindow = ValueKey('booking.time_window');

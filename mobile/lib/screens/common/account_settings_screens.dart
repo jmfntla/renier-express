@@ -6,6 +6,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_scroll.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/verification_code_field.dart';
 
@@ -312,7 +313,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      scrollToFirstFormError(_formKey.currentContext);
+      return;
+    }
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -462,7 +466,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   Future<void> _requestCode() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_requestFormKey.currentState!.validate()) return;
+    if (!_requestFormKey.currentState!.validate()) {
+      scrollToFirstFormError(_requestFormKey.currentContext);
+      return;
+    }
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -497,7 +504,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   Future<void> _confirmCode() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_confirmFormKey.currentState!.validate()) return;
+    if (!_confirmFormKey.currentState!.validate()) {
+      scrollToFirstFormError(_confirmFormKey.currentContext);
+      return;
+    }
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -718,7 +728,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     setState(() => _serverError = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      scrollToFirstFormError(_formKey.currentContext);
+      return;
+    }
 
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -803,7 +816,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             helperText:
                 'Needs an uppercase letter, a lowercase letter, a number and '
                 'a special character',
-            helperMaxLines: 2,
             suffixIcon: _ToggleVisibility(
               obscure: _newObscure,
               onToggle: () => setState(() => _newObscure = !_newObscure),
