@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../services/notification_routes.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
@@ -400,6 +402,18 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
     }
   }
 
+  // Pushed bookings have a previous page; notification go entries do not.
+  // Never pop the last page, which would leave the root navigator empty.
+  bool _canReturnToPreviousScreen() => context.canPop();
+
+  void _handleBack() {
+    if (_canReturnToPreviousScreen()) {
+      context.pop();
+    } else {
+      context.go(homeRouteFor(ref.read(sessionProvider)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppShell(
@@ -412,7 +426,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
               CenteredTitleBar(
                 title: 'Booking Details',
                 leading: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _handleBack,
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
