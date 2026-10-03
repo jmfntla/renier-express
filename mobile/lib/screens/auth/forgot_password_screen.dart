@@ -8,6 +8,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_scroll.dart';
 import '../../widgets/verification_code_field.dart';
 
 /// Used only when the API answers without a message of its own. The wording of
@@ -75,6 +76,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       return;
     }
     if (!_requestFormKey.currentState!.validate()) {
+      scrollToFirstFormError(_requestFormKey.currentContext);
       return;
     }
 
@@ -111,6 +113,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       return;
     }
     if (!_resetFormKey.currentState!.validate()) {
+      scrollToFirstFormError(_resetFormKey.currentContext);
       return;
     }
 
@@ -237,7 +240,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               decoration: const InputDecoration(
                 hintText: 'juan.delacruz@gmail.com',
                 helperText: 'Use the email you registered with',
-                helperMaxLines: 2,
               ),
             ),
           ),
@@ -312,7 +314,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               helperText:
                   'Needs an uppercase letter, a lowercase letter, a number '
                   'and a special character',
-              helperMaxLines: 2,
               suffixIcon: IconButton(
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),

@@ -351,12 +351,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         },
                         decoration: const InputDecoration(
                           hintText: 'Ab3dE6fGh1',
-                          // F27: the default single helper line ellipsised this to
-                          // "Contact Renier Express on Facebook for i...", hiding
-                          // what the user is being told to ask for.
                           helperText:
                               'Contact Renier Express on Facebook for invite code',
-                          helperMaxLines: 2,
                         ),
                       ),
                     ),
@@ -406,7 +402,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         decoration: const InputDecoration(
                           hintText: 'juan.delacruz@gmail.com',
                           helperText: 'Your codes and receipts are sent here',
-                          helperMaxLines: 2,
                         ),
                       ),
                     ),
