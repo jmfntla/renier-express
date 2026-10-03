@@ -11,6 +11,8 @@ wraps within available width. Independent labels and actions can move to a new
 run. Text-bearing fixed-height headers, number badges, registration/pickup
 photo prompts and the booking map fallback grow with their contents. The
 onboarding welcome page can scroll, and every onboarding page is swept.
+The selected registration ID photo retains its bounded 140dp frame; only the
+text prompt grows.
 The login Register gesture and admin invite-code action retain their existing
 keys and tappable widgets. No text-scale cap, backend or CI changes were made.
 The admin-home exception drain was replaced with a null-exception assertion;

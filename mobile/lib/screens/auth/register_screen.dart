@@ -186,6 +186,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A selected photo's expanding Stack needs a bounded frame; only the text
+    // prompt grows with the font size.
+    final hasSelectedIdPhoto = _dcphIdPhoto != null;
     return AppShell(
       child: Form(
         key: _formKey,
@@ -232,6 +235,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     child: GestureDetector(
                       onTap: _isSubmitting ? null : _chooseDcphIdPhotoSource,
                       child: Container(
+                        height: hasSelectedIdPhoto ? 140 : null,
                         constraints: const BoxConstraints(minHeight: 140),
                         decoration: BoxDecoration(
                           color: AppColors.surfaceAlt,
