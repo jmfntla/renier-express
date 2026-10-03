@@ -369,7 +369,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(length, '30');
       await tester.pumpAndSettle();
-      expect(find.text('Enter all three, or clear them all'), findsWidgets);
+      expect(find.text('Enter all three, or clear them all'), findsOneWidget);
       expect(find.text('All three dimensions or none'), findsNothing);
     },
   );

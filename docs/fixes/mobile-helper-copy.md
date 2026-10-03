@@ -318,3 +318,11 @@ form too. Booking-form example hints and the admin dashboard counter note
 were removed. Both member address hints retain `Tap to pick on the map`.
 The dimension validation rule is unchanged. The admin item-description
 example remains outside this follow-up scope.
+
+### Shared dimension feedback (2026-10-04)
+
+Length, Width and Height now display one shared validation error below the
+row, rather than repeating errors below each input. Numeric limits and the
+all-three-or-none rule still block invalid bookings; the first numeric error
+names its field, and feedback updates as dimensions are corrected or cleared.
+Weight retains its separate validation feedback.

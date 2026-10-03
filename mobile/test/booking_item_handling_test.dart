@@ -152,7 +152,7 @@ void main() {
       expect(current().selected, isFalse);
     });
 
-    testWidgets('one dimension on its own asks for the other two', (
+    testWidgets('partial dimensions show one shared error until corrected', (
       tester,
     ) async {
       _useTallViewport(tester);
@@ -163,12 +163,71 @@ void main() {
       // not a parcel the form should let through.
       await _enter(tester, TestKeys.bookingItemLength, '30');
 
-      expect(find.text('Enter all three, or clear them all'), findsWidgets);
+      expect(find.text('Enter all three, or clear them all'), findsOneWidget);
 
       await _enter(tester, TestKeys.bookingItemWidth, '20');
+      expect(find.text('Enter all three, or clear them all'), findsOneWidget);
       await _enter(tester, TestKeys.bookingItemHeight, '15');
 
       expect(find.text('Enter all three, or clear them all'), findsNothing);
+      for (final key in [
+        TestKeys.bookingItemLength,
+        TestKeys.bookingItemWidth,
+        TestKeys.bookingItemHeight,
+      ]) {
+        await _enter(tester, key, '');
+      }
+      expect(find.text('Enter all three, or clear them all'), findsNothing);
+      await _enter(tester, TestKeys.bookingItemHeight, '15');
+      expect(find.text('Enter all three, or clear them all'), findsOneWidget);
+      await _enter(tester, TestKeys.bookingItemHeight, '');
+      await _enter(tester, TestKeys.bookingItemWidth, '20');
+      expect(find.text('Enter all three, or clear them all'), findsOneWidget);
+    });
+
+    testWidgets('dimension group reports one numeric error at a time', (
+      tester,
+    ) async {
+      _useTallViewport(tester);
+      await tester.pumpWidget(_wrap(const CreateBookingScreen()));
+      await tester.pumpAndSettle();
+      await _enter(tester, TestKeys.bookingItemLength, '0');
+      await _enter(tester, TestKeys.bookingItemWidth, '301');
+      await _enter(tester, TestKeys.bookingItemHeight, '0');
+
+      expect(find.text('Length must be more than zero'), findsOneWidget);
+      expect(find.text('Width cannot exceed 300 cm'), findsNothing);
+      expect(find.text('Height must be more than zero'), findsNothing);
+      expect(find.text('Enter all three, or clear them all'), findsNothing);
+      final group = find.ancestor(
+        of: find.byKey(TestKeys.bookingItemLength),
+        matching: find.byType(FormField<void>),
+      );
+      expect(group, findsOneWidget);
+      final groupState = tester.state<FormFieldState<void>>(group);
+      expect(groupState.hasError, isTrue);
+      for (final key in [
+        TestKeys.bookingItemLength,
+        TestKeys.bookingItemWidth,
+        TestKeys.bookingItemHeight,
+      ]) {
+        final input = find.descendant(
+          of: find.byKey(key),
+          matching: find.byType(TextField),
+        );
+        expect(tester.widget<TextField>(input).decoration?.errorText, isNull);
+      }
+
+      await _enter(tester, TestKeys.bookingItemLength, '30');
+      expect(find.text('Length must be more than zero'), findsNothing);
+      expect(find.text('Width cannot exceed 300 cm'), findsOneWidget);
+      await _enter(tester, TestKeys.bookingItemWidth, '20');
+      expect(find.text('Width cannot exceed 300 cm'), findsNothing);
+      expect(find.text('Height must be more than zero'), findsOneWidget);
+      await _enter(tester, TestKeys.bookingItemHeight, '15');
+      expect(find.text('Height must be more than zero'), findsNothing);
+      expect(groupState.hasError, isFalse);
+      expect(groupState.validate(), isTrue);
     });
 
     testWidgets('all three sides blank is accepted as undeclared', (
