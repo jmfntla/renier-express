@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../widgets/app_ui.dart';
+import '../../widgets/root_tab_back_guard.dart';
 
 /// The rule for root-tab app bars (QA F7), shared by all three role shells:
 ///
@@ -23,24 +24,27 @@ class AdminShellScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppShell(
-      bottomNavigationBar: AppNavBar(
-        currentIndex: _currentIndex,
-        items: const [
-          AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-          AppNavItem(icon: Icons.grid_view_rounded, label: 'Manage'),
-          AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
-          AppNavItem(icon: Icons.tune_rounded, label: 'Settings'),
-        ],
-        onTap: (index) => _onTap(context, index),
+    return RootTabBackGuard(
+      homePath: '/admin',
+      currentLocation: currentLocation,
+      child: AppShell(
+        bottomNavigationBar: AppNavBar(
+          currentIndex: _currentIndex,
+          items: const [
+            AppNavItem(icon: Icons.home_outlined, label: 'Home'),
+            AppNavItem(icon: Icons.grid_view_rounded, label: 'Manage'),
+            AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
+            AppNavItem(icon: Icons.tune_rounded, label: 'Settings'),
+          ],
+          onTap: (index) => _onTap(context, index),
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 
   int get _currentIndex {
-    if (
-        currentLocation.startsWith('/admin/orders') ||
+    if (currentLocation.startsWith('/admin/orders') ||
         currentLocation.startsWith('/admin/batches')) {
       return 1;
     }
