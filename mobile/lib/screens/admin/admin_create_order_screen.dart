@@ -179,38 +179,6 @@ class _AdminCreateOrderScreenState
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
-                    // Info banner
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryTint,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.info_outline_rounded,
-                            size: 18,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'This order skips the member booking form and '
-                              'joins the pending pool for its pickup date, '
-                              'ready for the next batch run. It does not send '
-                              'a rider out the way a member same-day request '
-                              'does.',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.textPrimary),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
                     _SectionLabel(label: 'Sender'),
                     const SizedBox(height: 10),
                     _Field(
@@ -231,7 +199,6 @@ class _AdminCreateOrderScreenState
                       hintText: '09171234567',
                       keyboardType: TextInputType.phone,
                       inputFormatters: InputFormatters.phone(),
-                      helperText: 'The rider calls this number at pickup',
                       validator: (value) => Validators.philippineMobile(
                         value,
                         label: 'Sender contact',
@@ -251,8 +218,6 @@ class _AdminCreateOrderScreenState
                       inputFormatters: InputFormatters.maxLength(
                         InputRules.addressMaxLength,
                       ),
-                      helperText:
-                          'House or unit number, street, barangay, city',
                       // Editing this address can make the delivery address
                       // below a duplicate, or stop being one, and only that
                       // field carries the message, so it is re-checked here.
@@ -282,7 +247,7 @@ class _AdminCreateOrderScreenState
                       inputFormatters: InputFormatters.maxLength(
                         InputRules.addressMaxLength,
                       ),
-                      helperText: 'Must be a different place from the pickup',
+                      helperText: 'Different from pickup address',
                       validator: _validateDropoffAddress,
                     ),
                     const SizedBox(height: 10),
@@ -313,7 +278,6 @@ class _AdminCreateOrderScreenState
                       hintText: '09281234567',
                       keyboardType: TextInputType.phone,
                       inputFormatters: InputFormatters.phone(),
-                      helperText: 'The rider calls this number on arrival',
                       validator: (value) => Validators.philippineMobile(
                         value,
                         label: 'Recipient contact',
@@ -333,9 +297,6 @@ class _AdminCreateOrderScreenState
                       inputFormatters: InputFormatters.maxLength(
                         InputRules.itemDescriptionMaxLength,
                       ),
-                      helperText:
-                          'Left blank, the order is filed as '
-                          '"Admin-created delivery"',
                       validator: Validators.optionalItemDescription,
                     ),
                     const SizedBox(height: 12),
@@ -344,7 +305,7 @@ class _AdminCreateOrderScreenState
                       value: _paymentOnDelivery,
                       title: const Text('Cash on Delivery'),
                       subtitle: const Text(
-                        'The rider will collect the item amount from the recipient.',
+                        'Rider collects item amount from recipient',
                       ),
                       onChanged: (value) {
                         setState(() => _paymentOnDelivery = value);
@@ -378,9 +339,7 @@ class _AdminCreateOrderScreenState
                         // time, so "1.2.3" typed left to right was accepted
                         // and then failed to parse on submit.
                         inputFormatters: InputFormatters.decimal(),
-                        helperText:
-                            'Item value only, without the delivery fee. Up to '
-                            'PHP 1,000,000.',
+                        helperText: 'Excludes delivery fee; max PHP 1,000,000',
                         validator: _validateCodAmount,
                         prefixText: 'PHP ',
                         onChanged: (_) => setState(() {}),

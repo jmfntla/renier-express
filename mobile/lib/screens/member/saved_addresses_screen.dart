@@ -511,7 +511,6 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Label',
                   hintText: 'Home',
-                  helperText: 'What you will recognise this entry by',
                 ),
                 validator: (v) => Validators.required(v, label: 'Label'),
               ),

@@ -833,12 +833,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           'Pickup Details',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Where should the rider pick up the parcel?',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textTertiary),
-                        ),
                         const SizedBox(height: 14),
                         // Saved sender address button — always visible
                         TestKeys.semantics(
@@ -854,9 +848,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             title: const Text('Request same-day pickup'),
                             subtitle: Text(
                               _isIntraday
-                                  ? 'Pickup is today. Choose the delivery date below while a nearby rider accepts within 10 minutes.'
+                                  ? 'Today; rider acceptance within 10 min'
                                   : _intradayRefusalReason ??
-                                        'Standard bookings start tomorrow.',
+                                        'Standard pickup from tomorrow',
                             ),
                             onChanged: (value) async {
                               final now = philippineToday();
@@ -935,8 +929,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           ),
                           decoration: const InputDecoration(
                             hintText: '09171234567',
-                            helperText:
-                                'The rider calls this number on pickup.',
                             prefixIcon: Icon(
                               Icons.phone_outlined,
                               color: AppColors.teal,
@@ -981,12 +973,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         Text(
                           'Delivery Details',
                           style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Who receives the parcel and where?',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textTertiary),
                         ),
                         const SizedBox(height: 14),
 
@@ -1053,8 +1039,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             ),
                             decoration: const InputDecoration(
                               hintText: '09181234567',
-                              helperText:
-                                  'The rider calls this number on arrival.',
                               prefixIcon: Icon(
                                 Icons.phone_outlined,
                                 color: AppColors.primary,
@@ -1105,8 +1089,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           decoration: const InputDecoration(
                             hintText:
                                 'e.g. Blue gate beside the sari-sari store, ring twice',
-                            helperText:
-                                'Landmarks, gate codes, or the best time to knock.',
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -1153,8 +1135,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             decoration: const InputDecoration(
                               hintText:
                                   'e.g. Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
-                              helperText:
-                                  'Include the item names and quantities.',
                             ),
                           ),
                         ),
@@ -1171,7 +1151,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Optional. Enter all three dimensions or leave them blank.',
+                          'All three dimensions or none',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppColors.textTertiary),
                         ),
@@ -1239,13 +1219,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           'Special Handling',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Tell the rider how to carry it. These show on the '
-                          'stop card before the parcel is picked up.',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textTertiary),
-                        ),
                         const SizedBox(height: 10),
                         Wrap(
                           spacing: 8,
@@ -1298,7 +1271,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           value: _paymentOnDelivery,
                           title: const Text('Cash on Delivery'),
                           subtitle: const Text(
-                            'Recipient pays the item amount on delivery.',
+                            'Rider collects item amount from recipient',
                           ),
                           onChanged: (value) {
                             setState(() => _paymentOnDelivery = value);
@@ -1344,8 +1317,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             decoration: const InputDecoration(
                               prefixText: 'PHP ',
                               hintText: '1500.00',
-                              helperText:
-                                  'Item amount only; delivery fee is added separately.',
+                              helperText: 'Excludes delivery fee',
                             ),
                             onChanged: (_) => setState(() {}),
                           ),
@@ -1729,13 +1701,6 @@ class _SavedAddressPickerSheet extends StatelessWidget {
                     ? 'Saved Sender Addresses'
                     : 'Saved Recipient Addresses',
                 style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Tap an address to fill in the form.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
               const SizedBox(height: 16),
               if (addresses.isEmpty)

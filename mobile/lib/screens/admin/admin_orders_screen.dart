@@ -1532,13 +1532,6 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
               'Assign rider to ${batch.displayCode}',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Choose the rider who should handle this batch. Confirming the assignment will also mark the batch ready for route work.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            ),
             const SizedBox(height: 16),
             if (riders.isEmpty)
               const EmptyStateCard(
@@ -2471,7 +2464,7 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Select a reason — this will be sent to the applicant.',
+              'Reason sent to applicant',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
