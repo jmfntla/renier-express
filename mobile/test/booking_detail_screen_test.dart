@@ -194,6 +194,80 @@ Color? _timelineDotColor(WidgetTester tester, String entryId) {
 }
 
 void main() {
+  group('BookingDetailScreen implementation-detail copy', () {
+    for (final source in <String?>['xgboost', null]) {
+      testWidgets('ETA card shows no model provenance caption ($source)', (
+        tester,
+      ) async {
+        final repo = _StubRepository(
+          stubDetail: _booking(
+            status: 'out_for_delivery',
+            estimatedDeliveryMinutes: 42,
+            etaSource: source,
+          ),
+        );
+
+        await tester.pumpWidget(_wrap(repo));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Estimated delivery time'), findsOneWidget);
+        expect(find.text('~42 min'), findsOneWidget);
+        expect(find.text('Predicted from delivery history (AI)'), findsNothing);
+        expect(find.text('Standard delivery-window estimate'), findsNothing);
+      });
+    }
+
+    testWidgets('live tracking omits raw coordinates', (tester) async {
+      final repo = _StubRepository(
+        stubDetail: _booking(
+          status: 'out_for_delivery',
+          hasAssignedRider: true,
+        ),
+        stubTracking: const DeliveryTracking(
+          available: true,
+          status: 'out_for_delivery',
+          location: RiderLocationSnapshot(
+            id: 'location-1',
+            riderId: 'rider-1',
+            latitude: 14.59951,
+            longitude: 120.98444,
+            accuracy: 12,
+            recordedAt: '2026-10-03T06:00:00.000Z',
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      expect(find.text('GPS Active'), findsOneWidget);
+      expect(find.textContaining('Last updated'), findsOneWidget);
+      expect(find.text('Dropoff destination'), findsOneWidget);
+      expect(find.text('Marilao, Bulacan'), findsWidgets);
+      expect(find.text('Destination coordinates'), findsNothing);
+      expect(find.text('Rider coordinates'), findsNothing);
+      expect(find.text('GPS accuracy'), findsNothing);
+      expect(find.text('14.75830, 120.94810'), findsNothing);
+      expect(find.text('14.59951, 120.98444'), findsNothing);
+      expect(find.text('12.0 m'), findsNothing);
+    });
+
+    testWidgets('map fallback never mentions an API key', (tester) async {
+      // Tests do not load the bundled environment, so the map is unavailable.
+      expect(MapsConfig.isConfigured, isFalse);
+      final repo = _StubRepository(
+        stubDetail: _booking(status: 'out_for_delivery'),
+      );
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Map unavailable'), findsOneWidget);
+      expect(find.text('Waiting for GPS'), findsOneWidget);
+      expect(find.textContaining('Google Maps key'), findsNothing);
+    });
+  });
+
   group('BookingDetailScreen back navigation (TC-004)', () {
     for (final role in [UserRole.rider, UserRole.admin, UserRole.member]) {
       testWidgets('back after go-only entry lands on ${role.name} home', (
