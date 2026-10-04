@@ -945,8 +945,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           fieldKey: TestKeys.bookingPickupAddress,
                           controller: _pickupAddressController,
                           icon: Icons.location_on_outlined,
-                          hintText:
-                              'Tap to pick on the map, e.g. 12 Rizal St, Bacoor',
+                          hintText: 'Tap to pick on the map',
                           onTap: () => _selectAddress(pickup: true),
                           errorText: _pickupCoverageError,
                           validator: (value) => _validateCoverageAddress(
@@ -1056,8 +1055,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           fieldKey: TestKeys.bookingDropoffAddress,
                           controller: _dropoffAddressController,
                           icon: Icons.location_on_outlined,
-                          hintText:
-                              'Tap to pick on the map, e.g. 88 Aguinaldo Hwy, Imus',
+                          hintText: 'Tap to pick on the map',
                           onTap: () => _selectAddress(pickup: false),
                           errorText: _dropoffCoverageError ?? _sameAddressError,
                           validator: (value) => _validateCoverageAddress(
@@ -1086,10 +1084,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           ),
                           validator: (value) =>
                               Validators.notes(value, label: 'Remarks'),
-                          decoration: const InputDecoration(
-                            hintText:
-                                'e.g. Blue gate beside the sari-sari store, ring twice',
-                          ),
                         ),
                         const SizedBox(height: 10),
                         _ImmediateSaveAddressButton(
@@ -1132,10 +1126,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               InputRules.itemDescriptionMaxLength,
                             ),
                             validator: Validators.itemDescription,
-                            decoration: const InputDecoration(
-                              hintText:
-                                  'e.g. Hot Wheels 1:64 cars (x5), Tomica diecast (x3)',
-                            ),
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -1149,55 +1139,61 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           'Parcel Size & Weight',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'All three dimensions or none',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textTertiary),
-                        ),
                         const SizedBox(height: 10),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: _MeasurementField(
-                                fieldKey: TestKeys.bookingItemLength,
-                                controller: _itemLengthController,
-                                label: 'Length',
-                                hintText: '30',
-                                suffix: 'cm',
-                                validator: (value) =>
-                                    _validateDimension(value, label: 'Length'),
-                                onChanged: _onDimensionChanged,
-                              ),
+                        // All three sides share one validation slot so
+                        // feedback stays readable and the inputs stay aligned.
+                        FormField<void>(
+                          validator: (_) => _validateDimensions(),
+                          builder: (state) => InputDecorator(
+                            decoration: InputDecoration(
+                              errorText: state.errorText,
+                              errorMaxLines: 2,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              focusedErrorBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
+                              isDense: true,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _MeasurementField(
-                                fieldKey: TestKeys.bookingItemWidth,
-                                controller: _itemWidthController,
-                                label: 'Width',
-                                hintText: '20',
-                                suffix: 'cm',
-                                validator: (value) =>
-                                    _validateDimension(value, label: 'Width'),
-                                onChanged: _onDimensionChanged,
-                              ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _MeasurementField(
+                                    fieldKey: TestKeys.bookingItemLength,
+                                    controller: _itemLengthController,
+                                    label: 'Length',
+                                    hintText: '30',
+                                    suffix: 'cm',
+                                    onChanged: _onDimensionChanged,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _MeasurementField(
+                                    fieldKey: TestKeys.bookingItemWidth,
+                                    controller: _itemWidthController,
+                                    label: 'Width',
+                                    hintText: '20',
+                                    suffix: 'cm',
+                                    onChanged: _onDimensionChanged,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _MeasurementField(
+                                    fieldKey: TestKeys.bookingItemHeight,
+                                    controller: _itemHeightController,
+                                    label: 'Height',
+                                    hintText: '15',
+                                    suffix: 'cm',
+                                    onChanged: _onDimensionChanged,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _MeasurementField(
-                                fieldKey: TestKeys.bookingItemHeight,
-                                controller: _itemHeightController,
-                                label: 'Height',
-                                hintText: '15',
-                                suffix: 'cm',
-                                validator: (value) =>
-                                    _validateDimension(value, label: 'Height'),
-                                onChanged: _onDimensionChanged,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 10),
                         _MeasurementField(
@@ -1259,10 +1255,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               value,
                               label: 'Handling notes',
                             ),
-                            decoration: const InputDecoration(
-                              hintText:
-                                  'e.g. Glass inside, do not stack anything on top',
-                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -1270,9 +1262,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           contentPadding: EdgeInsets.zero,
                           value: _paymentOnDelivery,
                           title: const Text('Cash on Delivery'),
-                          subtitle: const Text(
-                            'Rider collects item amount from recipient',
-                          ),
                           onChanged: (value) {
                             setState(() => _paymentOnDelivery = value);
                           },
@@ -1469,25 +1458,29 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   /// A parcel is sized by three sides or by none. Two out of three measures
   /// nothing, and a booking recorded as 30 x 20 x nothing would show up to the
   /// rider as a measured parcel that cannot be measured.
-  String? _validateDimension(String? value, {required String label}) {
-    final error = Validators.optionalMeasurement(
-      value,
-      label: label,
-      max: InputRules.dimensionMaxCm,
-      unit: 'cm',
-    );
-    if (error != null) {
-      return error;
+  String? _validateDimensions() {
+    for (final (controller, label) in [
+      (_itemLengthController, 'Length'),
+      (_itemWidthController, 'Width'),
+      (_itemHeightController, 'Height'),
+    ]) {
+      final error = Validators.optionalMeasurement(
+        controller.text,
+        label: label,
+        max: InputRules.dimensionMaxCm,
+        unit: 'cm',
+      );
+      if (error != null) {
+        return error;
+      }
     }
-    if ((value ?? '').trim().isEmpty && _hasAnyDimension) {
-      return 'Enter all three, or clear them all';
-    }
-    return null;
+    return _hasIncompleteDimensions
+        ? 'Enter all three, or clear them all'
+        : null;
   }
 
-  /// Typing in one dimension changes whether the other two are required, so
-  /// all three re-validate together. Without this, filling in Length leaves
-  /// Width and Height silently blank until the next submit.
+  /// Each edit re-validates the shared dimension FormField as well as the
+  /// rest of the form, so its error clears on completion or clearing all sides.
   void _onDimensionChanged(String _) {
     setState(() {});
     _formKey.currentState?.validate();
@@ -1497,6 +1490,13 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       _itemLengthController.text.trim().isNotEmpty ||
       _itemWidthController.text.trim().isNotEmpty ||
       _itemHeightController.text.trim().isNotEmpty;
+
+  // Undeclared dimensions are valid, but a partial set cannot size a parcel.
+  bool get _hasIncompleteDimensions =>
+      _hasAnyDimension &&
+      (_itemLengthController.text.trim().isEmpty ||
+          _itemWidthController.text.trim().isEmpty ||
+          _itemHeightController.text.trim().isEmpty);
 
   ItemHandling _collectHandling() {
     final notes = _handlingNotesController.text.trim();
@@ -1863,7 +1863,7 @@ class _MeasurementField extends StatelessWidget {
     required this.label,
     required this.hintText,
     required this.suffix,
-    required this.validator,
+    this.validator,
     this.onChanged,
   });
 
@@ -1872,7 +1872,7 @@ class _MeasurementField extends StatelessWidget {
   final String label;
   final String hintText;
   final String suffix;
-  final FormFieldValidator<String> validator;
+  final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged;
 
   @override

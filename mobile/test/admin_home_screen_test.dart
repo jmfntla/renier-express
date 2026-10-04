@@ -235,7 +235,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('explains the pending gap and the idle available rider', (
+    testWidgets('names the idle available rider activity in its sublabel', (
       tester,
     ) async {
       await _usePhoneViewport(tester);
@@ -244,14 +244,39 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('not schedulable today'), findsOneWidget);
-      expect(
-        find.textContaining('Available riders are on shift'),
-        findsOneWidget,
-      );
       // "Available Riders 1" next to a bare "0 in transit today" was the
       // contradiction; the sublabel now names what the zero is.
       expect(find.text('No deliveries in transit'), findsOneWidget);
+    });
+
+    testWidgets('admin dashboard shows no counter explainer paragraph', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(_StubRepository(stubAnalytics: _analytics())),
+      );
+      await tester.pumpAndSettle();
+
+      for (final title in const [
+        'Total Deliveries',
+        'Active Batches',
+        'Available Riders',
+        'Pending Bookings',
+      ]) {
+        expect(find.text(title), findsOneWidget);
+      }
+      final quickActions = find.text('Quick Actions');
+      expect(quickActions, findsOneWidget);
+      expect(
+        tester.getTopLeft(quickActions).dy,
+        greaterThan(tester.getBottomLeft(find.text('Pending Bookings')).dy),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining('Pending bookings count every unbatched booking'),
+        findsNothing,
+      );
     });
 
     testWidgets('counts moving deliveries once riders are out', (tester) async {
