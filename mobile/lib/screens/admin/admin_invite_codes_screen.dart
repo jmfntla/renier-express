@@ -9,6 +9,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../widgets/app_ui.dart';
 
 /// Every invite code the admins have generated, live and expired, with whether
@@ -85,7 +86,7 @@ class _AdminInviteCodesScreenState
       return false;
     }
     final expiresAt = DateTime.tryParse(invite.expiresAt);
-    return expiresAt == null || expiresAt.isAfter(DateTime.now());
+    return expiresAt == null || expiresAt.isAfter(SimulatedClock.now());
   }
 
   List<InviteCodeSummary> _visible(List<InviteCodeSummary> all) {
@@ -276,7 +277,7 @@ class _InviteCodeCard extends StatelessWidget {
     if (expiresAt == null) {
       return 'Live';
     }
-    final remaining = expiresAt.difference(DateTime.now());
+    final remaining = expiresAt.difference(SimulatedClock.now());
     if (remaining.isNegative) {
       return 'Expired';
     }

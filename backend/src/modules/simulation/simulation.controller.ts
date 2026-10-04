@@ -27,10 +27,13 @@ import { RiderProfileRepository } from '../../repositories/rider-profile.reposit
 import { Profile } from '../../store/types';
 import {
   AdvanceClockDto,
+  RollbackRestorePointDto,
   SetClockDto,
+  StartRestorePointDto,
   StartRunDto,
   TeardownDto,
 } from './dto/simulation.dto';
+import { RestorePointService } from './restore-point.service';
 import { SEED_EMAIL_DOMAIN, ScenarioRunner } from './scenario.runner';
 
 /**
@@ -70,6 +73,7 @@ export class SimulationController {
     private readonly clock: ClockService,
     private readonly configService: ConfigService,
     private readonly runner: ScenarioRunner,
+    private readonly restorePoints: RestorePointService,
     private readonly orders: OrderRepository,
     private readonly batches: BatchRepository,
     private readonly profiles: ProfileRepository,
@@ -134,8 +138,24 @@ export class SimulationController {
   }
 
   @Post('runs')
-  @ApiOperation({ summary: 'Start a seeding run in the background' })
-  startRun(@Body() dto: StartRunDto) {
+  @ApiOperation({
+    summary: 'Start a seeding run in the background',
+    description:
+      'With `visibility: "live"` the rows are written untagged so the admin ' +
+      'app can see them, which also means teardown-by-tag cannot remove ' +
+      'them — so that mode requires an open restore point to undo it.',
+  })
+  async startRun(@Body() dto: StartRunDto) {
+    if (dto.visibility === 'live' && !dto.dryRun) {
+      const open = await this.restorePoints.open();
+      if (!open) {
+        throw new BadRequestException(
+          'Live mode writes untagged rows, which teardown-by-tag will not ' +
+            'match. Open a restore point first so the run can be rolled ' +
+            'back, or use the default tagged mode.',
+        );
+      }
+    }
     return this.runner.start(dto);
   }
 
@@ -174,16 +194,87 @@ export class SimulationController {
     return { tag: dto.tag, total, counts };
   }
 
+  // ----------------------------------------------------------- restore points
+
+  @Get('restore-points')
+  @ApiOperation({
+    summary: 'Restore points, newest first',
+    description:
+      'The open one — at most one at a time — carries a live count of the ' +
+      'row changes journalled so far.',
+  })
+  listRestorePoints() {
+    return this.restorePoints.list();
+  }
+
+  @Post('restore-points')
+  @ApiOperation({
+    summary: 'Open a restore point — the start of a simulation',
+    description:
+      'From here until it is rolled back or released, the previous contents ' +
+      'of every changed row are journalled, whoever makes the change. That ' +
+      'includes work done by hand through the admin app or a rider handset, ' +
+      'which is exactly what teardown-by-tag cannot undo.',
+  })
+  startRestorePoint(
+    @Req() request: { user: Profile },
+    @Body() dto: StartRestorePointDto,
+  ) {
+    return this.restorePoints.start(dto.label, this.actorLabel(request.user));
+  }
+
+  @Post('restore-points/:id/rollback')
+  @ApiOperation({
+    summary: 'Roll back to a restore point — the end of a simulation',
+    description:
+      'Replays the journal backwards: inserts are deleted, updates and ' +
+      'deletes are restored from their previous contents. One transaction, ' +
+      'no TRUNCATE, and a row that was not changed inside the window is ' +
+      'never touched.',
+  })
+  async rollbackRestorePoint(
+    @Req() request: { user: Profile },
+    @Param('id') id: string,
+    @Body() dto: RollbackRestorePointDto,
+  ) {
+    const { point, result } = await this.restorePoints.rollback(
+      id,
+      dto.confirmLabel,
+      this.actorLabel(request.user),
+    );
+    return { restorePoint: point, ...result };
+  }
+
+  @Post('restore-points/:id/release')
+  @ApiOperation({
+    summary: 'Close a restore point and keep the changes',
+    description:
+      'Discards the journal without applying it. For when the simulation ' +
+      'produced something worth keeping.',
+  })
+  async releaseRestorePoint(
+    @Req() request: { user: Profile },
+    @Param('id') id: string,
+  ) {
+    const { point, discarded } = await this.restorePoints.release(
+      id,
+      this.actorLabel(request.user),
+    );
+    return { restorePoint: point, discarded };
+  }
+
   @Get('state')
   @ApiOperation({ summary: 'Read-only snapshot for the control panel' })
   async state() {
     const simulatedToday = philippineDateKey(this.clock.now());
-    const [allOrders, todayBatches, riders, pending] = await Promise.all([
-      this.orders.list(),
-      this.batches.listForDate(simulatedToday),
-      this.riderProfiles.list(),
-      this.profiles.listByRegistrationStatus('pending'),
-    ]);
+    const [allOrders, todayBatches, riders, pending, restorePoint] =
+      await Promise.all([
+        this.orders.list(),
+        this.batches.listForDate(simulatedToday),
+        this.riderProfiles.list(),
+        this.profiles.listByRegistrationStatus('pending'),
+        this.restorePoints.open(),
+      ]);
 
     const byStatus: Record<string, number> = {};
     const byTag: Record<string, number> = {};
@@ -218,7 +309,17 @@ export class SimulationController {
         this.configService.get<string>('DATABASE_URL'),
       ),
       simulatedToday,
-      orders: { total: allOrders.length, byStatus, byTag },
+      restorePoint: restorePoint ?? null,
+      orders: {
+        total: allOrders.length,
+        byStatus,
+        byTag,
+        // Counted separately because this is the number that makes a seeding
+        // run look like it failed: these rows exist, but every ordinary
+        // caller — the admin app, Swagger, the reports — is scoped to
+        // `test_run_id IS NULL` and cannot see any of them.
+        hiddenByTag: allOrders.filter((order) => !!order.testRunId).length,
+      },
       batchesToday: todayBatches.length,
       pendingApprovals: pending.length,
       riders: riderRows,

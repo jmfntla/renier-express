@@ -14,6 +14,7 @@ import '../../services/notification_routes.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
@@ -298,7 +299,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
       return;
     }
 
-    final now = DateTime.now();
+    final now = SimulatedClock.now();
     final today = DateTime(now.year, now.month, now.day);
     final current = DateTime.tryParse(detail.deliveryDate);
     final initial = current != null && current.isAfter(today)

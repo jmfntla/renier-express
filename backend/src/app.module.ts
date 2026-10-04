@@ -26,6 +26,7 @@ import { ReconciliationModule } from './modules/reconciliation/reconciliation.mo
 import { AccountModule } from './modules/account/account.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { SimulationModule } from './modules/simulation/simulation.module';
+import { SimulationJournalGuardService } from './modules/simulation/simulation-journal-guard.service';
 import { TestSupportModule } from './modules/test-support/test-support.module';
 import { ClockModule } from './common/clock/clock.module';
 import { StoreModule } from './store/store.module';
@@ -87,6 +88,11 @@ import { RepositoriesModule } from './repositories/repositories.module';
     AppService,
     SystemConfigBootstrapService,
     NotificationPreferencesBootstrapService,
+    // Registered unconditionally, unlike SimulationModule above. The
+    // simulation journal is attached to the schema as triggers, so it outlives
+    // the process that switched it on — an environment that boots with the
+    // flag off has to actively take them back off.
+    SimulationJournalGuardService,
   ],
 })
 export class AppModule {}

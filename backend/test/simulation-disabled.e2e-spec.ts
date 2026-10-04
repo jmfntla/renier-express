@@ -30,6 +30,16 @@ describe('simulation routes are absent when the flag is off', () => {
     ['post', '/simulation/teardown'],
     ['get', '/simulation/state'],
     ['get', '/simulation/actors'],
+    ['get', '/simulation/restore-points'],
+    ['post', '/simulation/restore-points'],
+    [
+      'post',
+      '/simulation/restore-points/00000000-0000-0000-0000-000000000000/rollback',
+    ],
+    [
+      'post',
+      '/simulation/restore-points/00000000-0000-0000-0000-000000000000/release',
+    ],
   ];
 
   let app: INestApplication<App>;

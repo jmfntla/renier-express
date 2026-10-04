@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { isPostPickupStatus } from '../../common/constants/status-transitions';
-import { getCurrentTestRunId } from '../../common/request-context';
+import {
+  getCurrentTestRunId,
+  isSeedingRun,
+} from '../../common/request-context';
 import { ClockService } from '../../common/clock/clock.service';
 import { ConfigService } from '@nestjs/config';
 import { assignNearestHub } from '../../common/utils/hub-assignment';
@@ -99,7 +102,19 @@ export class BookingService {
     const deliveryDateKey = deliveryDate.slice(0, 10);
     const today = philippineDateKey(this.clock.now());
     const cutoffTime = this.settingsService.getCutoffTime();
-    const minimumPickupDate = getCurrentTestRunId()
+    // Simulation books "today" for each simulated day, so it is exempt from
+    // the earliest-bookable rule.
+    //
+    // Two conditions, not one. The run tag covers a caller driving the API
+    // over HTTP — the e2e and QA suites building a same-day fleet scenario —
+    // and is only readable at all while SIMULATION_ENABLED is on, because the
+    // middleware that reads the header is gated on the same flag. The seeding
+    // flag covers the scenario runner, which needs the exemption whether or
+    // not it is tagging its rows: a live-visibility run writes untagged rows,
+    // and keyed on the tag alone it would silently book nothing for the
+    // current day and produce no settled history, batches or proofs at all.
+    const simulating = isSeedingRun() || !!getCurrentTestRunId();
+    const minimumPickupDate = simulating
       ? today
       : earliestBookablePickupDate(cutoffTime, this.clock.now());
 

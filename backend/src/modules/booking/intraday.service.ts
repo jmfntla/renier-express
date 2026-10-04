@@ -13,7 +13,10 @@ import {
   isSameLocation,
   SAME_ADDRESS_MESSAGE,
 } from '../../common/utils/distinct-addresses';
-import { getCurrentTestRunId } from '../../common/request-context';
+import {
+  getCurrentTestRunId,
+  isSeedingRun,
+} from '../../common/request-context';
 import { ClockService } from '../../common/clock/clock.service';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
@@ -90,12 +93,15 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     return Math.round(amount * 100) / 100;
   }
 
-  private normalizePaymentOnDelivery(dto: Pick<
-    CreateIntradayDto,
-    'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
-  >) {
+  private normalizePaymentOnDelivery(
+    dto: Pick<
+      CreateIntradayDto,
+      'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
+    >,
+  ) {
     const paymentOnDelivery = dto.paymentOnDelivery === true;
-    const codAmount = dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
+    const codAmount =
+      dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
     const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
 
     if (!paymentOnDelivery) {
@@ -159,14 +165,8 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (
-      !isWithinRenierExpressCoverage(
-        dto.pickupLatitude,
-        dto.pickupLongitude,
-      ) ||
-      !isWithinRenierExpressCoverage(
-        dto.dropoffLatitude,
-        dto.dropoffLongitude,
-      )
+      !isWithinRenierExpressCoverage(dto.pickupLatitude, dto.pickupLongitude) ||
+      !isWithinRenierExpressCoverage(dto.dropoffLatitude, dto.dropoffLongitude)
     ) {
       throw new BadRequestException(RENIER_EXPRESS_COVERAGE_MESSAGE);
     }
@@ -184,12 +184,10 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(SAME_ADDRESS_MESSAGE);
     }
 
-    const declaredSides = [
-      dto.itemLengthCm,
-      dto.itemWidthCm,
-      dto.itemHeightCm,
-    ];
-    const declaredSideCount = declaredSides.filter((side) => side != null).length;
+    const declaredSides = [dto.itemLengthCm, dto.itemWidthCm, dto.itemHeightCm];
+    const declaredSideCount = declaredSides.filter(
+      (side) => side != null,
+    ).length;
     if (declaredSideCount > 0 && declaredSideCount < declaredSides.length) {
       throw new BadRequestException(
         'Declare all three parcel dimensions (length, width and height) or leave them all blank',
@@ -204,7 +202,11 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     // already pushes pickup to a later day. The simulation harness books
     // against its own clock, so it skips the cutoff exactly as
     // BookingService.validateBookingDates does.
-    if (!getCurrentTestRunId() && isPastDailyCutoff(cutoffTime, now)) {
+    // Same exemption as the pickup-date rule in BookingService, and for the
+    // same two callers: a tagged request over HTTP, and the scenario runner,
+    // which needs it even when it is writing untagged rows.
+    const simulating = isSeedingRun() || !!getCurrentTestRunId();
+    if (!simulating && isPastDailyCutoff(cutoffTime, now)) {
       throw new BadRequestException(
         `Same-day pickup closes at the daily ${cutoffTime} cutoff. Please book a scheduled pickup instead.`,
       );
@@ -244,7 +246,10 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       // A last-known fix never expires in storage, so only a recent one is
       // evidence of where the rider is standing right now.
       const recordedAtMs = Date.parse(location.recordedAt);
-      if (!Number.isFinite(recordedAtMs) || recordedAtMs < freshLocationCutoffMs) {
+      if (
+        !Number.isFinite(recordedAtMs) ||
+        recordedAtMs < freshLocationCutoffMs
+      ) {
         continue;
       }
 
@@ -551,7 +556,10 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    return { order: await this.orders.getById(order.id), rescheduledTo: tomorrow };
+    return {
+      order: await this.orders.getById(order.id),
+      rescheduledTo: tomorrow,
+    };
   }
 
   /** Sweeps all pending insertions past their response deadline. */

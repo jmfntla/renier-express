@@ -15,6 +15,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 
@@ -51,7 +52,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
   @override
   void initState() {
     super.initState();
-    _capturedAt = DateTime.now();
+    _capturedAt = SimulatedClock.now();
     _remarksController.addListener(_syncFormState);
     _detailFuture = _loadDetail();
     _captureLocation();
