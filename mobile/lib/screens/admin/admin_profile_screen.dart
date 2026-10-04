@@ -114,9 +114,11 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(describeError(ref, e))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(describeError(ref, e)),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _exportingCsv = false);
@@ -173,20 +175,14 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                           children: [
                             Text(
                               name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
+                              style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 3),
                             Text(
                               email,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: AppColors.textSecondary,
-                                        ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: AppColors.textSecondary),
                             ),
                             if (contactNumber.isNotEmpty) ...[
                               const SizedBox(height: 2),
@@ -198,17 +194,14 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                                     color: AppColors.textTertiary,
                                   ),
                                   const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            contactNumber,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodySmall
-                                                        ?.copyWith(
-                                              color: AppColors.textTertiary,
-                                            ),
-                                          ),
-                                        ),
+                                  Text(
+                                    contactNumber,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ],
@@ -447,9 +440,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                 ),
                 validator: (v) {
                   final value = (v ?? '').trim();
-                  final match = RegExp(
-                    r'^([01]\d|2[0-3]):[0-5]\d$',
-                  ).hasMatch(value);
+                  final match = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$')
+                      .hasMatch(value);
                   return match ? null : 'Use 24-hour HH:mm (e.g. 20:00)';
                 },
               ),
@@ -562,14 +554,15 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
         _settings = updated;
         _currentCapacity = updated.dailyCapacity;
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(successLabel)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(successLabel)));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(describeError(ref, e))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(describeError(ref, e)),
+          ),
+        );
       }
     }
   }

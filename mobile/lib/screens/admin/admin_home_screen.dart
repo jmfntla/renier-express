@@ -373,19 +373,13 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                         ),
                                       ),
                                       const SizedBox(width: 10),
-                                      const Flexible(
-                                        child: Text(
-                                          'Generating Invite Code...',
-                                        ),
-                                      ),
+                                      const Text('Generating Invite Code...'),
                                     ] else ...[
                                       const Icon(
                                         Icons.person_add_alt_1_rounded,
                                       ),
                                       const SizedBox(width: 8),
-                                      const Flexible(
-                                        child: Text('Generate Invite Code'),
-                                      ),
+                                      const Text('Generate Invite Code'),
                                     ],
                                   ],
                                 ),
@@ -574,7 +568,8 @@ class _DashboardStatCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               subLabel,
-
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: subLabelColor),

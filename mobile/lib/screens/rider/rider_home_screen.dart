@@ -483,7 +483,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                         ),
                                       ),
                                       const SizedBox(height: 14),
-                                      Wrap(
+                                      Row(
                                         children: [
                                           Text(
                                             '$remainingStops',
@@ -494,12 +494,14 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                             ),
                                           ),
                                           const SizedBox(width: 10),
-                                          const Text(
+                                          const Expanded(
+                                            child: Text(
                                               'stops remaining',
                                               style: TextStyle(
                                                 color: Colors.white,
                                               ),
                                             ),
+                                          ),
                                           TestKeys.semantics(
                                             TestKeys.riderContinueDelivery,
                                             ElevatedButton(
@@ -931,7 +933,7 @@ class _AssignedBatchCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Wrap(
+                    Row(
                       children: [
                         Text(
                           '$deliveries',
@@ -976,7 +978,7 @@ class _AssignedBatchCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
+                    Row(
                       children: [
                         _TinyPill(
                           label: hub,
@@ -985,7 +987,7 @@ class _AssignedBatchCard extends StatelessWidget {
                               : AppColors.primaryTint,
                           foreground: accent,
                         ),
-
+                        const Spacer(),
                         OutlinedButton(
                           onPressed: onTap,
                           style: OutlinedButton.styleFrom(
@@ -1037,13 +1039,11 @@ class _TinyPill extends StatelessWidget {
             Icon(icon, size: 13, color: foreground),
             const SizedBox(width: 5),
           ],
-          Flexible(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

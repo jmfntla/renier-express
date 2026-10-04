@@ -69,9 +69,9 @@ class _MemberOnboardingScreenState
       body: SafeArea(
         child: Column(
           children: [
-            // Skip retains its minimum tap height and grows with the text.
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+            // Skip button row — fixed height keeps layout stable across pages
+            SizedBox(
+              height: 48,
               child: Align(
                 alignment: Alignment.centerRight,
                 child: AnimatedOpacity(
@@ -146,14 +146,9 @@ class _WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Padding(
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 36),
       child: Column(
-              mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const WordmarkLogo(),
@@ -177,9 +172,6 @@ class _WelcomePage extends StatelessWidget {
             ),
           ),
         ],
-      ),
-          ),
-        ),
       ),
     );
   }
@@ -222,9 +214,9 @@ class _HowToBookPage extends StatelessWidget {
             child: Text(
               'Booking in 3 steps',
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           const SizedBox(height: 28),
@@ -298,9 +290,9 @@ class _GoodToKnowPage extends StatelessWidget {
             child: Text(
               'App features',
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           const SizedBox(height: 28),
@@ -379,7 +371,7 @@ class _BookingStep extends StatelessWidget {
       children: [
         Container(
           width: 36,
-          constraints: const BoxConstraints(minHeight: 36),
+          height: 36,
           alignment: Alignment.center,
           decoration: const BoxDecoration(
             color: AppColors.primaryTint,
@@ -439,7 +431,10 @@ class _InfoRow extends StatelessWidget {
         Container(
           width: 36,
           height: 36,
-          decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: iconBg,
+            shape: BoxShape.circle,
+          ),
           child: Icon(icon, color: iconColor, size: 18),
         ),
         const SizedBox(width: 14),

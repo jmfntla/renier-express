@@ -943,7 +943,7 @@ class _RouteHeroFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 250),
+      height: 250,
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
@@ -954,12 +954,11 @@ class _RouteHeroFallback extends StatelessWidget {
         ),
       ),
       child: Stack(
-        alignment: Alignment.bottomLeft,
         children: [
           Positioned.fill(child: CustomPaint(painter: _MapGridPainter())),
-          // A non-positioned label gives the frame its height as text wraps.
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 90, 18, 36),
+          const Positioned(
+            left: 18,
+            bottom: 36,
             child: Text(
               'Manila',
               style: TextStyle(
@@ -1177,13 +1176,11 @@ class _StopInfoCard extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(
-                    child: Text(
-                      actionLabel,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  Text(
+                    actionLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(width: 6),
