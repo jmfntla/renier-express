@@ -144,12 +144,19 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                             setState(() => _searchQuery = value),
                         decoration: InputDecoration(
                           isDense: true,
-                          hintText: 'Search by reference, recipient, address',
-                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                                hintText:
+                                    'Search by reference, recipient, address',
+                                prefixIcon: const Icon(
+                                  Icons.search_rounded,
+                                  size: 20,
+                                ),
                           suffixIcon: _searchQuery.isEmpty
                               ? null
                               : IconButton(
-                                  icon: const Icon(Icons.clear_rounded, size: 18),
+                                        icon: const Icon(
+                                          Icons.clear_rounded,
+                                          size: 18,
+                                        ),
                                   onPressed: () {
                                     _searchController.clear();
                                     setState(() => _searchQuery = '');
@@ -199,8 +206,9 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                           padding: const EdgeInsets.only(bottom: 12),
                           child: _OrderHistoryCard(
                             order: order,
-                            onTap: () =>
-                                context.push('/member/bookings/${order.id}'),
+                                  onTap: () => context.push(
+                                    '/member/bookings/${order.id}',
+                                  ),
                           ),
                         ),
                       ),
@@ -222,8 +230,11 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
     return orders.where((order) {
       final status = order.status;
       final matchesFilter = switch (_filter) {
-        'active' =>
-          !['delivered', 'cancelled', 'failed_attempt'].contains(status),
+        'active' => ![
+          'delivered',
+          'cancelled',
+          'failed_attempt',
+        ].contains(status),
         'delivered' => status == 'delivered',
         'cancelled' => status == 'cancelled',
         _ => true,
@@ -313,8 +324,7 @@ class _FilterRow extends StatelessWidget {
                   width: double.infinity,
                   child: Text(
                     items[index].$2,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontSize: 13,
@@ -365,16 +375,14 @@ class _OrderHistoryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
                 children: [
-                  Expanded(
-                    child: Text(
+                  Text(
                       order.referenceCode,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: AppColors.textTertiary,
                       ),
                     ),
-                  ),
                   InfoPill(
                     label: formatStatusLabel(order.status),
                     backgroundColor: status.background,

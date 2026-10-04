@@ -324,7 +324,7 @@ class _RiderDeliveryHistoryScreenState
                                       ],
                                     ),
                                     const SizedBox(height: 20),
-                                    Row(
+                                    Wrap(
                                       children: [
                                         Text(
                                           'Assigned Orders',
@@ -457,9 +457,7 @@ class _HistoryStats extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          Wrap(
             children: [
               Text(
                 '${tally.total}',
@@ -539,8 +537,7 @@ class _StatNumber extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -576,11 +573,13 @@ class _FilterChip extends StatelessWidget {
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: foreground,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: foreground,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
           const SizedBox(width: 2),
@@ -663,8 +662,7 @@ class _RiderDeliveryCard extends StatelessWidget {
                           // ever had room for the origin (F47).
                           Text(
                             delivery.target.addressLine,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 4),

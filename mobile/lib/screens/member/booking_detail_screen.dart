@@ -812,19 +812,15 @@ class _SummaryCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Wrap(
           children: [
-            Expanded(
-              child: Text(
+            Text(
                 detail.referenceCode,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
-            ),
             const SizedBox(width: 10),
             TestKeys.semantics(
               TestKeys.bookingDetailStatus,
@@ -942,7 +938,7 @@ class _LiveTrackingSection extends StatelessWidget {
           onActionTap: () => unawaited(onRefresh()),
         ),
         const SizedBox(height: 12),
-        Row(
+        Wrap(
           children: [
             InfoPill(
               label: latestLocation == null ? 'Waiting for GPS' : 'GPS Active',
@@ -957,14 +953,12 @@ class _LiveTrackingSection extends StatelessWidget {
                   : Icons.location_searching_rounded,
             ),
             const SizedBox(width: 10),
-            Expanded(
-              child: Text(
+            Text(
                 latestLocation == null
                     ? 'Waiting for the rider location.'
                     : 'Last updated ${formatTimestamp(latestLocation!.recordedAt)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-            ),
           ],
         ),
         if (rider != null) ...[
@@ -983,15 +977,15 @@ class _LiveTrackingSection extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 14),
-        SizedBox(
+        canShowMap
+            ? SizedBox(
           height: 220,
-          child: canShowMap
-              ? _TrackingMapPreview(
+                child: _TrackingMapPreview(
                   riderLocation: latestLocation!,
                   destination: destination,
+                ),
                 )
               : const _TrackingMapFallback(),
-        ),
         const SizedBox(height: 14),
         _InfoLine(label: 'Dropoff destination', value: detail.dropoffAddress),
       ],
@@ -1146,6 +1140,7 @@ class _TrackingMapFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
         borderRadius: const BorderRadius.all(AppRadii.md),
@@ -1773,10 +1768,7 @@ class _HandlingSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (handling.hasAnyFlag) ...[
-          Text(
-            'Handling',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          Text('Handling', style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -1969,7 +1961,6 @@ class _RiderCard extends StatelessWidget {
                 Text(
                   rider.fullName.isEmpty ? 'Your rider' : rider.fullName,
                   style: theme.textTheme.titleSmall,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
