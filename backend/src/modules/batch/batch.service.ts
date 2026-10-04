@@ -134,6 +134,22 @@ export class BatchService {
     return `RE-${datePart}-${hubPart}-${seqPart}`;
   }
 
+  // Generation releases unconfirmed drafts before clustering. Preview must
+  // therefore count their stops as available, while preserving confirmed work
+  // and drafts belonging to another date.
+  private static isStopAvailableForGeneration(
+    stop: Stop,
+    date: string,
+    batchById: ReadonlyMap<string, Batch>,
+  ): boolean {
+    if (stop.scheduledDate !== date) return false;
+    if (!stop.batchId) return true;
+    const batch = batchById.get(stop.batchId);
+    return (
+      batch !== undefined && batch.batchDate === date && !batch.isConfirmed
+    );
+  }
+
   constructor(
     private readonly store: AppStore,
     private readonly batches: BatchRepository,
@@ -1484,6 +1500,7 @@ export class BatchService {
     const orderById = new Map(
       allOrders.map((order) => [order.id, order] as const),
     );
+    const batchById = new Map(allBatches.map((batch) => [batch.id, batch]));
     const stopById = new Map(allStops.map((s) => [s.id, s]));
     const profileById = new Map(
       allProfiles.map((profile) => [profile.id, profile]),
@@ -1509,8 +1526,7 @@ export class BatchService {
 
     const eligibleStops = allStops.filter(
       (stop) =>
-        stop.scheduledDate === date &&
-        !stop.batchId &&
+        BatchService.isStopAvailableForGeneration(stop, date, batchById) &&
         isDispatchable(stop) &&
         isInCurrentTestRunScope(stop),
     );
@@ -1772,10 +1788,12 @@ export class BatchService {
 
   async previewSummary(dateValue: string) {
     const date = dateValue.slice(0, 10);
-    const [stopRows, allOrders] = await Promise.all([
+    const [stopRows, allOrders, dateBatches] = await Promise.all([
       this.stops.list(),
       this.orders.list(),
+      this.batches.listForDate(date),
     ]);
+    const batchById = new Map(dateBatches.map((batch) => [batch.id, batch]));
     // Counted with the same rule generate() batches by, so the preview the
     // admin approves matches the batches they get.
     const batchableOrderIds = new Set(
@@ -1785,8 +1803,7 @@ export class BatchService {
     );
     const stops = stopRows.filter(
       (stop) =>
-        stop.scheduledDate === date &&
-        !stop.batchId &&
+        BatchService.isStopAvailableForGeneration(stop, date, batchById) &&
         batchableOrderIds.has(stop.orderId) &&
         isInCurrentTestRunScope(stop),
     );
