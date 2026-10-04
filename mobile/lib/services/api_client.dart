@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/runtime_env.dart';
 import '../utils/api_exception.dart';
+import '../utils/simulated_clock.dart';
 
 class ApiClient {
   ApiClient()
@@ -169,12 +170,18 @@ class ApiClient {
           ),
         );
         stopwatch.stop();
+        _adoptSimulatedClock(response.headers);
         _logApi(
           '$method $path -> ${response.statusCode ?? 200} in ${stopwatch.elapsedMilliseconds}ms via $baseUrl',
         );
         return _unwrap(response.data);
       } on DioException catch (error) {
         stopwatch.stop();
+        // A 4xx carries the header too, and a session that is mostly rejected
+        // requests should still follow the simulated clock.
+        if (error.response != null) {
+          _adoptSimulatedClock(error.response!.headers);
+        }
         if (_isConnectivityIssue(error)) {
           _logApi(
             '$method $path connectivity issue after ${stopwatch.elapsedMilliseconds}ms via $baseUrl: ${error.message ?? error.type.name}',
@@ -194,6 +201,19 @@ class ApiClient {
       lastConnectivityError,
       attemptedUrls: _baseUrls,
     );
+  }
+
+  /// Business-time drift, in milliseconds, as the backend reports it.
+  ///
+  /// Only sent while the backend has `SIMULATION_ENABLED=true`; see
+  /// [SimulatedClock]. Read off every response, so a clock moved in the
+  /// control panel reaches the app on its next poll instead of needing a
+  /// restart. Mirrors `SIMULATED_CLOCK_HEADER` in
+  /// `backend/src/common/simulation-request.middleware.ts`.
+  static const String simulatedClockHeader = 'x-simulated-clock-offset-ms';
+
+  void _adoptSimulatedClock(Headers headers) {
+    SimulatedClock.adoptFromHeader(headers.value(simulatedClockHeader));
   }
 
   Options _options(

@@ -39,6 +39,16 @@ describe('simulation routes when the flag is on', () => {
     ['post', '/simulation/clock/advance'],
     ['post', '/simulation/runs'],
     ['post', '/simulation/teardown'],
+    ['get', '/simulation/restore-points'],
+    ['post', '/simulation/restore-points'],
+    [
+      'post',
+      '/simulation/restore-points/00000000-0000-0000-0000-000000000000/rollback',
+    ],
+    [
+      'post',
+      '/simulation/restore-points/00000000-0000-0000-0000-000000000000/release',
+    ],
   ] as Array<['get' | 'post', string]>)(
     '%s %s is registered but rejects an unauthenticated caller',
     async (method, route) => {
@@ -47,6 +57,19 @@ describe('simulation routes when the flag is on', () => {
       expect([401, 403]).toContain(response.status);
     },
   );
+
+  it('offers restore points and the visibility choice in the panel', async () => {
+    // These two are the only answers to "my seeded orders are not in the app"
+    // and "how do I undo this". A panel that does not surface them leaves the
+    // operator at the same two dead ends the endpoints were added to fix.
+    const page = await request(app.getHttpServer()).get('/simulation');
+    expect(page.text).toContain('id="rpStartBtn"');
+    expect(page.text).toContain('id="rpRollbackBtn"');
+    expect(page.text).toContain('id="visibility"');
+
+    const script = await request(app.getHttpServer()).get('/simulation/app.js');
+    expect(script.text).toContain('/restore-points');
+  });
 
   it('serves the control panel without a token so it can render a login form', async () => {
     const response = await request(app.getHttpServer()).get('/simulation');

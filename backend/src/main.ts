@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { execFileSync } from 'child_process';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -6,9 +6,13 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { ClockService } from './common/clock/clock.service';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
-import { runWithRequestContext } from './common/request-context';
+import {
+  SIMULATED_CLOCK_HEADER,
+  simulationRequestMiddleware,
+} from './common/simulation-request.middleware';
 import { resolvePersistenceMode } from './common/utils/persistence-mode';
 
 function assertRequiredConfig() {
@@ -78,17 +82,20 @@ async function bootstrap() {
   app.enableCors({
     origin: corsOrigins.length > 0 ? corsOrigins : true,
     credentials: false,
+    // A browser client cannot read a response header it has not been told
+    // about, so the clock header below would be invisible to one without this.
+    exposedHeaders: [SIMULATED_CLOCK_HEADER],
   });
-  app.use((request: Request, _response: Response, next: NextFunction) => {
-    const raw = request.headers['x-test-run-id'];
-    const testRunId = Array.isArray(raw) ? raw[0] : raw;
-    runWithRequestContext(
-      {
-        testRunId: testRunId?.trim() || undefined,
-      },
-      next,
-    );
-  });
+
+  // See simulation-request.middleware.ts: announces the simulated clock on
+  // every response so a client can follow it, and gates the run-tag read
+  // scoping behind the same flag that gates the rest of the harness.
+  app.use(
+    simulationRequestMiddleware(
+      app.get(ClockService),
+      process.env.SIMULATION_ENABLED === 'true',
+    ),
+  );
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

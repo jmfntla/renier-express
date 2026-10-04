@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/app_models.dart';
 import '../utils/coverage_zone.dart';
 import '../utils/philippine_time.dart';
+import '../utils/simulated_clock.dart';
 import 'api_client.dart';
 import 'offline_cache_storage.dart';
 
@@ -1463,7 +1464,9 @@ class BackendRepository {
       // emits no zone designator, and the server reads a naive string in its
       // own zone - which stamped every fix from a UTC+8 phone eight hours in
       // the future and made stale positions outrank live ones.
-      'recordedAt': (recordedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      'recordedAt': (recordedAt ?? SimulatedClock.now())
+          .toUtc()
+          .toIso8601String(),
     };
     if (accuracy != null) {
       data['accuracy'] = accuracy;

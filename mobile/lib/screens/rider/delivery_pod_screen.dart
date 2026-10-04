@@ -18,6 +18,7 @@ import '../../services/pod_outbox.dart';
 import '../../services/pod_draft_store.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 
@@ -73,7 +74,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
   @override
   void initState() {
     super.initState();
-    _capturedAt = DateTime.now();
+    _capturedAt = SimulatedClock.now();
     _signatureControl = HandSignatureControl();
     _signatureControl.addListener(_syncSignatureState);
     _remarksController.addListener(_syncFormState);
@@ -289,7 +290,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             accuracy: position.accuracy,
             heading: position.heading,
             speed: position.speed,
-            recordedAt: DateTime.now(),
+            recordedAt: SimulatedClock.now(),
           );
 
       if (mounted) {
@@ -327,7 +328,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               maxWidth: 1280,
             );
       if (photo == null) return;
-      final capturedAt = DateTime.now();
+      final capturedAt = SimulatedClock.now();
       final bytes = await photo.readAsBytes();
       if (!mounted) return;
       setState(() {
@@ -589,7 +590,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               photoBytes: photoBytes,
               signatureBytes: signatureBytes,
               paymentStatus: _paymentStatus,
-              capturedAt: DateTime.now().toIso8601String(),
+              capturedAt: SimulatedClock.now().toIso8601String(),
               amountCollected: _parseMoney(_amountCollectedController.text),
               collectionShortfallReason:
                   _shortfallReasonController.text.trim().isEmpty

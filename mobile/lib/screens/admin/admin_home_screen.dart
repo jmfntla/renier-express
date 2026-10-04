@@ -13,6 +13,7 @@ import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
+import '../../widgets/simulated_clock_banner.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
   const AdminHomeScreen({super.key});
@@ -24,7 +25,10 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
     with LiveRefreshMixin {
   late Future<_AdminDashboardData> _dashboardFuture;
-  final DateTime _selectedDate = philippineToday();
+  /// A getter, not a field initialised once. The dashboard's "Today" has to
+  /// follow the simulated clock when an admin moves it, and an app left open
+  /// across midnight should not keep calling yesterday today either.
+  DateTime get _selectedDate => philippineToday();
   bool _isGeneratingInviteCode = false;
 
   @override
@@ -204,6 +208,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                 hasUnread: ref.watch(unreadNotificationsProvider),
               ),
             ),
+            const SimulatedClockBanner(),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _refresh,

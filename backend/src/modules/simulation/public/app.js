@@ -3,6 +3,11 @@
   let token = null;
   let pollTimer = null;
   let activeRunId = null;
+  let openRestorePoint = null;
+  // Keeps the 5s state poll from re-enabling the restore-point buttons
+  // underneath a rollback that is still running. The endpoint refuses a second
+  // one anyway, but an error toast is a worse answer than a disabled button.
+  let restoreInFlight = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -106,42 +111,219 @@
     });
   });
 
+  // Each of these reports its own failure. An unhandled rejection here looks
+  // exactly like a button that does nothing, which is the hardest kind of
+  // breakage to diagnose from the outside.
   $('setBtn').addEventListener('click', async () => {
-    if (!$('absTarget').value) return;
-    // The input is naive local time; treat it as Philippine wall clock.
-    const result = await api('/clock/set', {
-      method: 'POST',
-      body: JSON.stringify({ target: $('absTarget').value + ':00+08:00' }),
-    });
-    renderClock(result);
-    renderCatchUp(result.caughtUp);
-    refreshState();
+    if (!$('absTarget').value) {
+      $('catchUp').textContent = 'Pick a date and time first.';
+      return;
+    }
+    try {
+      // The input is naive local time; treat it as Philippine wall clock.
+      const result = await api('/clock/set', {
+        method: 'POST',
+        body: JSON.stringify({ target: $('absTarget').value + ':00+08:00' }),
+      });
+      renderClock(result);
+      renderCatchUp(result.caughtUp);
+      refreshState();
+    } catch (error) {
+      $('catchUp').textContent = 'Error: ' + error.message;
+    }
   });
 
   $('resetBtn').addEventListener('click', async () => {
-    const result = await api('/clock/reset', { method: 'POST' });
-    renderClock(result);
-    renderCatchUp(result.caughtUp);
-    refreshState();
+    try {
+      const result = await api('/clock/reset', { method: 'POST' });
+      renderClock(result);
+      renderCatchUp(result.caughtUp);
+      refreshState();
+    } catch (error) {
+      $('catchUp').textContent = 'Error: ' + error.message;
+    }
   });
 
   $('tickBtn').addEventListener('click', async () => {
-    const result = await api('/tick', { method: 'POST' });
-    renderCatchUp(result.caughtUp);
-    refreshState();
+    try {
+      const result = await api('/tick', { method: 'POST' });
+      renderCatchUp(result.caughtUp);
+      refreshState();
+    } catch (error) {
+      $('catchUp').textContent = 'Error: ' + error.message;
+    }
+  });
+
+  // -------------------------------------------------------- restore points --
+  function renderRestorePoint(point) {
+    openRestorePoint = point || null;
+    const chip = $('railRp');
+    const hasOpen = !!openRestorePoint;
+    $('rpRollbackBtn').disabled = !hasOpen || restoreInFlight;
+    $('rpReleaseBtn').disabled = !hasOpen || restoreInFlight;
+    $('rpStartBtn').disabled = hasOpen || restoreInFlight;
+
+    if (!hasOpen) {
+      chip.className = 'chip';
+      chip.textContent = 'restore point: none';
+      $('rpStatus').textContent =
+        'No restore point open. Nothing is being recorded, so nothing can be ' +
+        'rolled back.';
+      return;
+    }
+    chip.className = 'chip hot';
+    chip.textContent =
+      'RECORDING · ' + openRestorePoint.journaledRows + ' change(s)';
+    $('rpStatus').textContent =
+      'Recording since ' + new Date(openRestorePoint.openedAt).toLocaleString() +
+      ' — "' + openRestorePoint.label + '" opened by ' +
+      (openRestorePoint.openedBy || 'unknown') + '. ' +
+      openRestorePoint.journaledRows + ' row change(s) can be undone.';
+  }
+
+  async function refreshRestorePoints() {
+    try {
+      const points = await api('/restore-points');
+      $('rpList').innerHTML = points.map((point) =>
+        '<tr><td>' + esc(point.label) + '</td><td>' +
+        (point.status === 'open' ? '<b>open</b>' : esc(point.status)) +
+        '</td><td>' + new Date(point.openedAt).toLocaleString() + '</td><td>' +
+        esc(point.openedBy || '—') + '</td><td class="num">' +
+        (point.status === 'open'
+          ? point.journaledRows
+          : point.revertedRows ?? '—') +
+        '</td></tr>').join('')
+        || '<tr><td colspan="5">No restore point has been opened yet.</td></tr>';
+    } catch (error) {
+      $('rpList').innerHTML =
+        '<tr><td colspan="5">Unavailable: ' + esc(error.message) + '</td></tr>';
+    }
+  }
+
+  async function startRestorePoint(label) {
+    const point = await api('/restore-points', {
+      method: 'POST',
+      body: JSON.stringify({ label }),
+    });
+    renderRestorePoint(point);
+    refreshRestorePoints();
+    return point;
+  }
+
+  $('rpStartBtn').addEventListener('click', async () => {
+    const label = $('rpLabel').value.trim();
+    if (label.length < 3) {
+      $('rpStatus').textContent = 'Give the restore point a label first.';
+      return;
+    }
+    $('rpStartBtn').disabled = true;
+    try {
+      await startRestorePoint(label);
+    } catch (error) {
+      $('rpStatus').textContent =
+        'Could not open a restore point: ' + error.message;
+      $('rpStartBtn').disabled = false;
+    }
+  });
+
+  $('rpRollbackBtn').addEventListener('click', async () => {
+    if (!openRestorePoint) return;
+    const label = openRestorePoint.label;
+    const typed = window.prompt(
+      'Roll the database back to "' + label + '".\n\n' +
+      openRestorePoint.journaledRows + ' row change(s) made since it opened ' +
+      'will be undone — including anything done by hand in the app.\n\n' +
+      'Type the label to confirm:');
+    if (typed !== label) { return; }
+    restoreInFlight = true;
+    $('rpRollbackBtn').disabled = true;
+    $('rpStatus').textContent = 'Rolling back…';
+    try {
+      const result = await api(
+        '/restore-points/' + openRestorePoint.id + '/rollback',
+        { method: 'POST', body: JSON.stringify({ confirmLabel: typed }) });
+      const counts = Object.entries(result.counts || {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([table, n]) => '  ' + table + ': ' + n).join('\n');
+      $('runLog').textContent =
+        'Rolled back to "' + label + '" — ' + result.reverted +
+        ' row change(s) reverted\n\n' + counts +
+        (result.foreignKeysSuspended === false
+          ? '\n\nNote: foreign-key triggers could not be suspended (the ' +
+            'database role is not a superuser). Verify the restored state.'
+          : '');
+      restoreInFlight = false;
+      renderRestorePoint(null);
+      refreshRestorePoints();
+      refreshState();
+      refreshActors();
+    } catch (error) {
+      restoreInFlight = false;
+      $('rpStatus').textContent = 'Rollback failed: ' + error.message;
+      $('rpRollbackBtn').disabled = false;
+    }
+  });
+
+  $('rpReleaseBtn').addEventListener('click', async () => {
+    if (!openRestorePoint) return;
+    const label = openRestorePoint.label;
+    if (!window.confirm(
+      'Close "' + label + '" and KEEP every change made since it opened?\n\n' +
+      'The recording is discarded, so this cannot be rolled back afterwards.')) {
+      return;
+    }
+    restoreInFlight = true;
+    $('rpReleaseBtn').disabled = true;
+    try {
+      const result = await api(
+        '/restore-points/' + openRestorePoint.id + '/release',
+        { method: 'POST' });
+      restoreInFlight = false;
+      $('runLog').textContent =
+        'Released "' + label + '" — ' + result.discarded +
+        ' recorded change(s) discarded. The data stands as it is.';
+      renderRestorePoint(null);
+      refreshRestorePoints();
+    } catch (error) {
+      restoreInFlight = false;
+      $('rpStatus').textContent = 'Could not release: ' + error.message;
+      $('rpReleaseBtn').disabled = false;
+    }
   });
 
   // ----------------------------------------------------------------- runs --
   $('runBtn').addEventListener('click', async () => {
     const tag = $('tag').value.trim();
     if (!tag) { $('runLog').textContent = 'Enter a run tag first.'; return; }
+    const visibility = $('visibility').value;
+    const dryRun = $('dryRun').checked;
     $('runBtn').disabled = true;
     try {
+      // Live rows are untagged, so teardown cannot find them afterwards. The
+      // restore point is the only undo they have, so open one here rather than
+      // letting the run start with no way back.
+      if (visibility === 'live' && !dryRun && !openRestorePoint) {
+        const label = 'seed ' + tag;
+        if (!window.confirm(
+          'Live rows are written untagged so the admin app can see them, ' +
+          'which means teardown by tag will not remove them.\n\n' +
+          'Open a restore point "' + label + '" first so this run can be ' +
+          'rolled back?')) {
+          $('runLog').textContent =
+            'Cancelled. Either open a restore point, or switch Visibility to ' +
+            'Tagged so teardown can remove the run.';
+          return;
+        }
+        $('rpLabel').value = label;
+        await startRestorePoint(label);
+      }
+
       const run = await api('/runs', {
         method: 'POST',
         body: JSON.stringify({
           tag,
-          dryRun: $('dryRun').checked,
+          visibility,
+          dryRun,
           seed: Number($('seed').value),
           daysBack: Number($('daysBack').value),
           daysForward: Number($('daysForward').value),
@@ -158,6 +340,18 @@
       $('runBtn').disabled = false;
     }
   });
+
+  function renderSeedNote() {
+    $('seedNote').textContent = $('visibility').value === 'live'
+      ? 'Live: rows are written untagged, so they show up in the admin app, ' +
+        'Swagger and the reports exactly like real ones. Teardown by tag will ' +
+        'not match them — undo the run by rolling back a restore point.'
+      : 'Tagged: every row carries the run tag, which is what teardown ' +
+        'deletes — but it also hides the rows from the admin app, Swagger and ' +
+        'the reports, which only ever read untagged rows. A tagged run that ' +
+        'reports 168 orders shows as 0 in the app. Use Live to see them.';
+  }
+  $('visibility').addEventListener('change', renderSeedNote);
 
   async function pollRun() {
     if (!activeRunId) return;
@@ -213,6 +407,7 @@
     try {
       const state = await api('/state');
       renderClock(state.clock);
+      renderRestorePoint(state.restorePoint);
       $('simDate').textContent = state.simulatedToday;
       $('railMode').textContent = 'store: ' + state.persistence;
       $('railDb').textContent = 'db: ' + state.databaseHost;
@@ -232,10 +427,16 @@
 
       const tags = Object.entries(state.orders.byTag)
         .map(([tag, n]) => tag + ' (' + n + ')').join(', ');
+      const hidden = state.orders.hiddenByTag || 0;
       $('stateSummary').textContent =
         state.orders.total + ' orders total · ' + state.batchesToday +
         ' batch(es) on ' + state.simulatedToday + ' · ' +
-        state.pendingApprovals + ' pending approval(s) · by tag: ' + tags;
+        state.pendingApprovals + ' pending approval(s) · by tag: ' + tags +
+        (hidden > 0
+          ? ' — ' + hidden + ' of these carry a run tag and are therefore ' +
+            'INVISIBLE to the admin app, Swagger and the reports. Seed with ' +
+            'Visibility: Live if you want to see seeded data in the app.'
+          : '');
     } catch (error) {
       $('stateSummary').textContent = 'State unavailable: ' + error.message;
     }
@@ -260,8 +461,10 @@
   }
 
   function start() {
+    renderSeedNote();
     refreshState();
     refreshActors();
+    refreshRestorePoints();
     pollTimer = setInterval(refreshState, 5000);
   }
 })();

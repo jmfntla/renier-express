@@ -17,6 +17,7 @@ import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { Order, OrderStatus, Profile } from '../../store/types';
+import { SeedVisibility } from './dto/simulation.dto';
 import { BatchService } from '../batch/batch.service';
 import { BookingService } from '../booking/booking.service';
 import { PickupProofService } from '../pickup-proof/pickup-proof.service';
@@ -40,6 +41,7 @@ export interface RunState {
   id: string;
   tag: string;
   scenario: string;
+  visibility: SeedVisibility;
   dryRun: boolean;
   status: 'running' | 'done' | 'failed';
   startedAt: string;
@@ -52,6 +54,13 @@ export interface RunState {
 
 export interface ScenarioOptions {
   tag: string;
+  /**
+   * `tagged` stamps every row with the run tag — teardown-by-tag works, but
+   * the rows are hidden from every ordinary caller. `live` writes untagged
+   * rows that show up in the admin app, undone by rolling a restore point
+   * back. See {@link SeedVisibility}.
+   */
+  visibility?: SeedVisibility;
   dryRun?: boolean;
   seed?: number;
   /** Simulated days of settled history to generate before "today". */
@@ -169,6 +178,7 @@ export class ScenarioRunner {
       id: randomUUID(),
       tag: options.tag,
       scenario: 'baseline',
+      visibility: options.visibility ?? 'tagged',
       dryRun: options.dryRun === true,
       status: 'running',
       startedAt: new Date().toISOString(),
@@ -211,7 +221,24 @@ export class ScenarioRunner {
       run,
       `Scenario baseline | tag=${run.tag} | seed=${run.seed} | ` +
         `${daysBack}d history + ${daysForward}d ahead | ${memberCount} members | ` +
-        `~${ordersPerDay} orders/day${run.dryRun ? ' | DRY RUN' : ''}`,
+        `~${ordersPerDay} orders/day | visibility=${run.visibility}` +
+        `${run.dryRun ? ' | DRY RUN' : ''}`,
+    );
+
+    // Said out loud, because the alternative is a run log reporting 168 orders
+    // next to an admin screen reporting none, with nothing connecting the two.
+    this.emit(
+      run,
+      run.visibility === 'live'
+        ? 'Live mode: rows are written untagged, so they appear in the admin ' +
+            'app, Swagger and every report exactly like real ones. ' +
+            'Teardown-by-tag will NOT match them — roll the open restore ' +
+            'point back to undo this run.'
+        : `Tagged mode: every row carries test_run_id=${run.tag}, which hides ` +
+            'it from the admin app, Swagger and the reports. Only a caller ' +
+            `sending X-Test-Run-Id: ${run.tag} can see it. Re-run with ` +
+            'visibility=live if you want to see this data in the app.',
+      'warn',
     );
 
     if (run.dryRun) {
@@ -235,47 +262,69 @@ export class ScenarioRunner {
     }
     this.emit(run, `Acting as admin ${admin.email}`);
 
-    // Every write inside this callback inherits the run tag through
-    // AsyncLocalStorage, including writes made by services this runner calls
-    // but does not control. That is what makes teardown a scoped delete
-    // rather than a guess about which rows are ours.
+    // In tagged mode every write inside this callback inherits the run tag
+    // through AsyncLocalStorage, including writes made by services this runner
+    // calls but does not control. That is what makes teardown a scoped delete
+    // rather than a guess about which rows are ours. In live mode the context
+    // carries no tag, so the same writes land as ordinary rows.
+    //
+    // `seeding` is separate from the tag on purpose: it is what buys the
+    // same-day-booking and past-cutoff exemptions, which live mode needs and
+    // an ordinary tagged request must not have. See RequestContextState.
+    const seedTag = this.seedTag(run);
     const clockOffsetBefore = this.clock.offsetMs;
     try {
-      await runWithRequestContext({ testRunId: run.tag }, async () => {
-        const base = new Date(Date.now() + clockOffsetBefore);
+      await runWithRequestContext(
+        { testRunId: seedTag, seeding: true },
+        async () => {
+          const base = new Date(Date.now() + clockOffsetBefore);
 
-        const riders = await this.seedRiders(run);
-        const members = await this.seedMembers(run, memberCount, random);
+          const riders = await this.seedRiders(run);
+          const members = await this.seedMembers(run, memberCount, random);
 
-        for (let day = -daysBack; day <= daysForward; day += 1) {
-          this.clock.setOffsetMs(
-            philippineDayAt(base, day, 9).getTime() - Date.now(),
-            `scenario:${run.tag}`,
-          );
-          const todayKey = philippineDateKey(this.clock.now());
+          for (let day = -daysBack; day <= daysForward; day += 1) {
+            this.clock.setOffsetMs(
+              philippineDayAt(base, day, 9).getTime() - Date.now(),
+              `scenario:${run.tag}`,
+            );
+            const todayKey = philippineDateKey(this.clock.now());
 
-          const created = await this.bookForDay(
-            run,
-            members,
-            ordersPerDay,
-            random,
-            todayKey,
-          );
-          run.counts.orders = (run.counts.orders ?? 0) + created;
+            const created = await this.bookForDay(
+              run,
+              members,
+              ordersPerDay,
+              random,
+              todayKey,
+            );
+            run.counts.orders = (run.counts.orders ?? 0) + created.length;
 
-          // Only days at or before "today" get operated on; later days stay
-          // as pending bookings, which is what a real forward book looks like.
-          if (day <= 0) {
-            await this.operateDay(run, admin, riders, todayKey, day, random);
+            // Only days at or before "today" get operated on; later days stay
+            // as pending bookings, which is what a real forward book looks like.
+            if (day <= 0) {
+              await this.operateDay(
+                run,
+                admin,
+                riders,
+                todayKey,
+                day,
+                random,
+                created,
+              );
+            }
           }
-        }
-      });
+        },
+      );
     } finally {
       // Land the clock back where the operator left it rather than wherever
       // the loop happened to stop.
       this.clock.setOffsetMs(clockOffsetBefore, `scenario:${run.tag}:restore`);
       this.emit(run, `Clock restored to offset ${clockOffsetBefore}ms.`);
     }
+  }
+
+  /** The run tag to stamp on rows, or undefined in live mode. */
+  private seedTag(run: RunState): string | undefined {
+    return run.visibility === 'live' ? undefined : run.tag;
   }
 
   private async seedRiders(run: RunState): Promise<Profile[]> {
@@ -288,7 +337,7 @@ export class ScenarioRunner {
       if (!profile) {
         profile = await this.profiles.create({
           authId: randomUUID(),
-          testRunId: run.tag,
+          testRunId: this.seedTag(run),
           role: 'rider',
           fullName: rider.fullName,
           contactNumber: rider.contactNumber,
@@ -350,7 +399,7 @@ export class ScenarioRunner {
       if (!profile) {
         profile = await this.profiles.create({
           authId: randomUUID(),
-          testRunId: run.tag,
+          testRunId: this.seedTag(run),
           role: 'member',
           fullName: MEMBER_NAMES[index],
           contactNumber: `099900002${String(index + 10).padStart(2, '0')}`,
@@ -394,17 +443,25 @@ export class ScenarioRunner {
     return created;
   }
 
+  /**
+   * Books a simulated day and returns the ids it created.
+   *
+   * Ids rather than a count, because the follow-up work has to know *which*
+   * orders this run just made. Reading them back out by run tag only works in
+   * tagged mode, and even there it conflates this day's orders with every
+   * earlier day's.
+   */
   private async bookForDay(
     run: RunState,
     members: Profile[],
     ordersPerDay: number,
     random: () => number,
     todayKey: string,
-  ): Promise<number> {
+  ): Promise<string[]> {
     const approved = members.filter(
       (member) => member.registrationStatus === 'approved',
     );
-    let created = 0;
+    const created: string[] = [];
 
     for (let index = 0; index < ordersPerDay; index += 1) {
       const member = approved[Math.floor(random() * approved.length)];
@@ -415,7 +472,7 @@ export class ScenarioRunner {
       const paymentOnDelivery = random() < 0.4;
 
       try {
-        await this.bookingService.createBooking(member, {
+        const booking = await this.bookingService.createBooking(member, {
           pickupAddress: pickup.address,
           pickupLat: pickup.latitude,
           pickupLng: pickup.longitude,
@@ -433,7 +490,7 @@ export class ScenarioRunner {
             ? Math.round(500 + random() * 3000)
             : undefined,
         });
-        created += 1;
+        created.push(booking.id);
       } catch (error) {
         this.emit(
           run,
@@ -443,7 +500,7 @@ export class ScenarioRunner {
       }
     }
 
-    this.emit(run, `${todayKey}: booked ${created} order(s)`);
+    this.emit(run, `${todayKey}: booked ${created.length} order(s)`);
     return created;
   }
 
@@ -454,11 +511,11 @@ export class ScenarioRunner {
     todayKey: string,
     dayOffset: number,
     random: () => number,
+    orderIds: string[],
   ): Promise<void> {
-    const dayOrders = (await this.orders.list()).filter(
-      (order) =>
-        order.testRunId === run.tag && order.preferredDeliveryDate === todayKey,
-    );
+    const dayOrders = (
+      await Promise.all(orderIds.map((id) => this.orders.getById(id)))
+    ).filter((order): order is Order => !!order);
     if (dayOrders.length === 0) {
       return;
     }

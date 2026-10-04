@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'simulated_clock.dart';
+
 const Duration _philippineOffset = Duration(hours: 8);
 
 DateTime _toPhilippineWallClock(DateTime instant) {
@@ -18,7 +20,13 @@ DateTime _toPhilippineWallClock(DateTime instant) {
   );
 }
 
-DateTime philippineNow() => _toPhilippineWallClock(DateTime.now());
+/// Philippine wall-clock "now", from [SimulatedClock] rather than the device.
+///
+/// Everything date-shaped in the app funnels through here or
+/// [philippineToday], which is what makes the staging control panel's clock
+/// visible in the UI at all. Against a backend with simulation off the offset
+/// is zero and this is the device clock.
+DateTime philippineNow() => _toPhilippineWallClock(SimulatedClock.now());
 
 DateTime philippineToday() {
   final now = philippineNow();

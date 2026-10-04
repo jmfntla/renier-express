@@ -147,6 +147,78 @@ describe('scenario runner', () => {
     expect(clock.offsetMs).toBe(0);
   });
 
+  it('writes untagged rows in live mode so the admin side can see them', async () => {
+    // The bug this closes: a run reports "booked 168 orders" and the admin app
+    // shows none, because every repository list is scoped to
+    // `test_run_id IS NULL` unless the caller sends the run tag as a header —
+    // which only the seeder ever does.
+    const before = (await orders.list()).filter(
+      (order) => !order.testRunId,
+    ).length;
+
+    const run = await waitFor(
+      runner.start({
+        tag: 'sim-live-mode-spec',
+        visibility: 'live',
+        daysBack: 1,
+        daysForward: 0,
+        memberCount: 4,
+        ordersPerDay: 2,
+      }),
+    );
+
+    expect(run.error).toBeUndefined();
+    expect(run.status).toBe('done');
+    expect(run.visibility).toBe('live');
+
+    const all = await orders.list();
+    const untagged = all.filter((order) => !order.testRunId);
+    expect(untagged.length).toBeGreaterThan(before);
+    // Proof the seeding exemption still applies without a tag: the run booked
+    // the simulated day and then operated on it. Keyed off the tag, this is
+    // where a live run silently produced nothing but pending bookings.
+    expect(
+      untagged.some((order) =>
+        [
+          'assigned',
+          'out_for_pickup',
+          'picked_up',
+          'in_transit',
+          'arrived_at_hub',
+          'out_for_delivery',
+          'delivered',
+          'failed_attempt',
+          'returned_to_sender',
+          'cancelled',
+        ].includes(order.currentStatus),
+      ),
+    ).toBe(true);
+    // Nothing from this run carries the tag, so teardown would not find it —
+    // which is why the endpoint requires an open restore point for this mode.
+    expect(
+      all.filter((order) => order.testRunId === 'sim-live-mode-spec'),
+    ).toHaveLength(0);
+    expect(
+      (await profiles.list()).filter(
+        (profile) => profile.testRunId === 'sim-live-mode-spec',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('says in the run log which rows a tagged run will hide', async () => {
+    const run = await waitFor(
+      runner.start({
+        tag: 'sim-log-note-spec',
+        dryRun: true,
+        daysBack: 0,
+        daysForward: 0,
+      }),
+    );
+    const messages = run.events.map((event) => event.message).join('\n');
+    expect(messages).toContain('Tagged mode');
+    expect(messages).toMatch(/hides it from the admin app/);
+  });
+
   it('refuses a teardown tag too short to be a real one', async () => {
     await expect(runner.teardown('sim')).rejects.toThrow(
       /at least 8 characters/,
