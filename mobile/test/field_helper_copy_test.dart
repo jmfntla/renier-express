@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
@@ -93,7 +94,22 @@ class _CopySession extends SessionNotifier {
   }
 }
 
-Future<void> _pump(WidgetTester tester, Widget screen) async {
+/// Pumps a fixed budget rather than waiting for a settled frame.
+///
+/// [DeliveryPodScreen] starts a `Timer.periodic` for a COD order
+/// (`_startGpsTracking`), and a live timer means `pumpAndSettle` never settles
+/// - it times out after its own deadline instead of failing on the copy under
+/// test.
+Future<void> _pumpFrames(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget screen, {
+  bool settle = true,
+}) async {
   tester.view.physicalSize = const Size(600, 3200);
   tester.view.devicePixelRatio = 1;
   addTearDown(() {
@@ -120,7 +136,11 @@ Future<void> _pump(WidgetTester tester, Widget screen) async {
       child: MaterialApp.router(routerConfig: router),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await _pumpFrames(tester);
+  }
 }
 
 // Target the field's stable label; helper copy must never identify the field.
@@ -142,6 +162,14 @@ List<String?> _cardText(WidgetTester tester, String label) => tester
     .toList();
 
 void main() {
+  // DeliveryPodScreen awaits the POD photo draft store while it loads, and the
+  // store calls SharedPreferences.getInstance(). Without the mock that channel
+  // has no implementation, the detail future ends in an error, and the screen
+  // shows "Unable to load delivery" instead of the copy under test.
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('RegisterScreen keeps email label without helper narration', (
     tester,
   ) async {
@@ -277,6 +305,7 @@ void main() {
     await _pump(
       tester,
       const DeliveryPodScreen(orderId: 'order-1', stopId: 'stop-1'),
+      settle: false,
     );
     expect(find.text('POD Details'), findsOneWidget);
     expect(
@@ -288,7 +317,7 @@ void main() {
     );
     await tester.ensureVisible(_field('Amount Collected'));
     await tester.enterText(_field('Amount Collected'), '2500');
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('Reason for short payment'), findsOneWidget);
     expect(
       tester
@@ -299,7 +328,7 @@ void main() {
     );
     await tester.ensureVisible(find.text('Unpaid'));
     await tester.tap(find.text('Unpaid'));
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(
       tester
           .widget<TextField>(_field('Amount Collected'))

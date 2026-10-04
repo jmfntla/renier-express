@@ -527,7 +527,6 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Address',
                   hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
-                  helperText: 'House or unit number, street, barangay, city',
                 ),
                 validator: (v) => Validators.address(v, label: 'Address'),
               ),
