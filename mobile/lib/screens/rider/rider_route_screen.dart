@@ -120,9 +120,11 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(describeError(ref, error)),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _isMarkingArrivedAtHub = false);
@@ -367,13 +369,11 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
             return Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-
+                const Spacer(),
                 ?trailing,
               ],
             );
@@ -413,7 +413,7 @@ class _RouteSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
+          Row(
             children: [
               Icon(
                 allDone ? Icons.check_circle_rounded : Icons.route_rounded,
@@ -421,7 +421,8 @@ class _RouteSummaryCard extends StatelessWidget {
                 size: 22,
               ),
               const SizedBox(width: 10),
-              Text(
+              Expanded(
+                child: Text(
                   allDone
                       ? 'All stops completed'
                       : 'Current: ${(progress.currentKind ?? StopKind.delivery).title} stop',
@@ -429,6 +430,7 @@ class _RouteSummaryCard extends StatelessWidget {
                     context,
                   ).textTheme.titleMedium?.copyWith(color: accent),
                 ),
+              ),
               // The figure and the bar are both the completed count, which is
               // what the home screen's batch card reports too. The current
               // stop's position is a different number and gets its own line
@@ -619,6 +621,7 @@ class _RouteStopCard extends StatelessWidget {
                                       color: AppColors.textSecondary,
                                       fontWeight: FontWeight.w600,
                                     ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -797,6 +800,8 @@ class _StopAddressRow extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ],
@@ -824,7 +829,7 @@ class _SequenceBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 32,
-      constraints: const BoxConstraints(minHeight: 32),
+      height: 32,
       decoration: BoxDecoration(
         color: isCompleted
             ? AppColors.tealTint

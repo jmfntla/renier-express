@@ -1032,7 +1032,8 @@ class _ManageTabBar extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             item.$2,
-
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
                                   color: selected == item.$1
@@ -1124,14 +1125,24 @@ class _FilterDropdown extends StatelessWidget {
         for (final item in items)
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(item.$2, style: labelStyle),
+            child: Text(
+              item.$2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
           ),
       ],
       items: [
         for (final item in items)
           DropdownMenuItem<String>(
             value: item.$1,
-            child: Text(item.$2, style: labelStyle),
+            child: Text(
+              item.$2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
           ),
       ],
       decoration: InputDecoration(
@@ -1202,7 +1213,8 @@ class _DateFilterButton extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(
                   context,
                 ).textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
@@ -1397,7 +1409,8 @@ class _BatchManagementCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 batch.assignedRiderName ?? 'Not assigned',
-
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: batch.assignedRiderName == null
                                       ? AppColors.primary
@@ -1611,7 +1624,7 @@ class _StopIndicator extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               label,
-
+              maxLines: 1,
               softWrap: false,
               style: Theme.of(
                 context,
@@ -1754,6 +1767,8 @@ class _MemberManagementCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     InfoPill(
@@ -1793,6 +1808,8 @@ class _MemberManagementCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textTertiary,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -2059,6 +2076,8 @@ class _AdminOrderManagementCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -2080,6 +2099,8 @@ class _AdminOrderManagementCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -2113,7 +2134,8 @@ class _AdminOrderManagementCard extends StatelessWidget {
                     ),
                     child: Text(
                       order.batchId!,
-
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w700,
