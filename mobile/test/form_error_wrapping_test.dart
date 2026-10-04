@@ -64,7 +64,7 @@ void main() {
     _expectMultipleLines(tester, _longHelper);
   });
 
-  testWidgets('a dimension error wraps inside a one-third-width column', (
+  testWidgets('one dimension error stays readable across the shared row', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 600);
@@ -90,27 +90,25 @@ void main() {
     await tester.tap(find.byKey(TestKeys.bookingSubmit));
     await tester.pumpAndSettle();
 
+    final error = find.text('Length cannot exceed 300 cm');
+    expect(error, findsOneWidget);
+    expect(find.text('Enter all three, or clear them all'), findsNothing);
+    final paragraph = tester.renderObject<RenderParagraph>(error);
+    expect(paragraph.didExceedMaxLines, isFalse);
+    final length = find.byKey(TestKeys.bookingItemLength);
+    expect(paragraph.size.width, greaterThan(tester.getSize(length).width));
     for (final key in [
       TestKeys.bookingItemLength,
       TestKeys.bookingItemWidth,
       TestKeys.bookingItemHeight,
     ]) {
-      final error = find.descendant(
-        of: find.byKey(key),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Text &&
-              (widget.data == 'Length cannot exceed 300 cm' ||
-                  widget.data == 'Enter all three, or clear them all'),
-        ),
+      final field = find.byKey(key);
+      final input = find.descendant(
+        of: field,
+        matching: find.byType(TextField),
       );
-      expect(error, findsOneWidget);
-      final paragraph = tester.renderObject<RenderParagraph>(error);
-      expect(
-        paragraph.didExceedMaxLines,
-        isFalse,
-        reason: '$key clips its rule',
-      );
+      expect(tester.widget<TextField>(input).decoration?.errorText, isNull);
+      expect(tester.getBottomLeft(field).dy, tester.getBottomLeft(length).dy);
     }
     await tester.ensureVisible(find.byKey(TestKeys.bookingItemLength));
     await tester.pumpAndSettle();

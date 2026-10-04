@@ -195,11 +195,24 @@ void main() {
       _expectNotVerticallyClipped(_paragraph(tester, 'Not yet batched'));
       _expectNotVerticallyClipped(_paragraph(tester, '37'));
 
-      // At this scale the "Generate Invite Code" button's Row overflows to the
-      // right — a separate, pre-existing bug in the quick actions below the
-      // grid, not the stat cards. Drain it so it does not fail the assertions
-      // above; the default-scale test still asserts the screen is clean.
-      tester.takeException();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('invite code button wraps at 1.3x without overflow', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(
+          _StubRepository(stubAnalytics: _analytics()),
+          textScaler: const TextScaler.linear(1.3),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final label = _paragraph(tester, 'Generate Invite Code');
+      expect(_wrapsToMoreThanOneLine(label), isTrue);
+      _expectNotVerticallyClipped(label);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('keeps every stat card intact at the default text scale', (
@@ -222,7 +235,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('explains the pending gap and the idle available rider', (
+    testWidgets('names the idle available rider activity in its sublabel', (
       tester,
     ) async {
       await _usePhoneViewport(tester);
@@ -231,14 +244,39 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('not schedulable today'), findsOneWidget);
-      expect(
-        find.textContaining('Available riders are on shift'),
-        findsOneWidget,
-      );
       // "Available Riders 1" next to a bare "0 in transit today" was the
       // contradiction; the sublabel now names what the zero is.
       expect(find.text('No deliveries in transit'), findsOneWidget);
+    });
+
+    testWidgets('admin dashboard shows no counter explainer paragraph', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(_StubRepository(stubAnalytics: _analytics())),
+      );
+      await tester.pumpAndSettle();
+
+      for (final title in const [
+        'Total Deliveries',
+        'Active Batches',
+        'Available Riders',
+        'Pending Bookings',
+      ]) {
+        expect(find.text(title), findsOneWidget);
+      }
+      final quickActions = find.text('Quick Actions');
+      expect(quickActions, findsOneWidget);
+      expect(
+        tester.getTopLeft(quickActions).dy,
+        greaterThan(tester.getBottomLeft(find.text('Pending Bookings')).dy),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining('Pending bookings count every unbatched booking'),
+        findsNothing,
+      );
     });
 
     testWidgets('counts moving deliveries once riders are out', (tester) async {

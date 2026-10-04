@@ -19,7 +19,13 @@ class _AdminFlowStubRepository extends BackendRepository {
     required this.batchesForReview,
     required this.riders,
     required this.batchDetailsById,
+    this.hasDraftsOnEntry = false,
+    this.batchesOnEntryByDate = const {},
   }) : super(ApiClient());
+
+  final bool hasDraftsOnEntry;
+  final Map<String, List<BatchSummary>> batchesOnEntryByDate;
+  bool generationCalled = false;
 
   final List<BookingSummary> bookings;
   final BatchPreviewSummary previewSummary;
@@ -73,6 +79,7 @@ class _AdminFlowStubRepository extends BackendRepository {
     int? maxStopsPerBatch,
     int? minStopsPerBatch,
   }) async {
+    generationCalled = true;
     return generationResult;
   }
 
@@ -82,7 +89,8 @@ class _AdminFlowStubRepository extends BackendRepository {
     String? date,
     bool forceRefresh = false,
   }) async {
-    return batchesForReview;
+    if (hasDraftsOnEntry || generationCalled) return batchesForReview;
+    return batchesOnEntryByDate[date] ?? const [];
   }
 
   @override
@@ -217,8 +225,15 @@ void main() {
     completedToday: 0,
   );
 
-  _AdminFlowStubRepository makeRepo() {
+  _AdminFlowStubRepository makeRepo({
+    bool hasDraftsOnEntry = false,
+    String? draftsDate,
+  }) {
     return _AdminFlowStubRepository(
+      hasDraftsOnEntry: hasDraftsOnEntry,
+      batchesOnEntryByDate: {
+        ?draftsDate: [draftBatch, secondDraftBatch],
+      },
       bookings: [
         BookingSummary(
           id: 'order-1',
@@ -337,6 +352,110 @@ void main() {
       },
     );
   }
+
+  testWidgets('opening the flow with existing drafts resumes at review', (
+    tester,
+  ) async {
+    final repo = makeRepo(hasDraftsOnEntry: true);
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Review Batches'), findsOneWidget);
+    expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('B-2026-0407-002'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('B-2026-0407-001'), findsWidgets);
+    expect(find.text('B-2026-0407-002'), findsOneWidget);
+    expect(repo.generationCalled, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opening the flow with no drafts stays on date selection', (
+    tester,
+  ) async {
+    final repo = makeRepo();
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Review Batches'), findsNothing);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(_continueButton(tester).onPressed, isNotNull);
+    expect(repo.generationCalled, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('picking a date with existing drafts resumes at review', (
+    tester,
+  ) async {
+    final today = philippineToday();
+    final target = addPhilippineDays(today, 1);
+    final repo = makeRepo(
+      draftsDate: formatPhilippineCalendarDate(target, 'yyyy-MM-dd'),
+    );
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Review Batches'), findsNothing);
+
+    await tester.tap(
+      find.text(formatPhilippineCalendarDate(today, 'MMMM d, yyyy')),
+    );
+    await tester.pumpAndSettle();
+    if (target.month != today.month) {
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DatePickerDialog),
+        matching: find.text('${target.day}'),
+      ),
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Review Batches'), findsOneWidget);
+    expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+    expect(repo.generationCalled, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('confirmed batches do not resume the draft review', (
+    tester,
+  ) async {
+    final repo = makeRepo(hasDraftsOnEntry: true);
+    repo.batchesForReview
+      ..clear()
+      ..add(
+        BatchSummary(
+          id: draftBatch.id,
+          hub: draftBatch.hub,
+          stopCount: draftBatch.stopCount,
+          status: 'assigned',
+          batchDate: batchDate,
+          isConfirmed: true,
+          isRouteOptimized: false,
+        ),
+      );
+    await tester.pumpWidget(
+      _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Review Batches'), findsNothing);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(repo.generationCalled, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'AdminGenerateBatchesFlowScreen keeps constraint labels without repeated cap copy',

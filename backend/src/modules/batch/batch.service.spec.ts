@@ -750,6 +750,99 @@ describe('BatchService', () => {
     ).toBe(false);
   });
 
+  describe('preview with abandoned drafts', () => {
+    const date = '2026-06-19';
+
+    beforeEach(() => {
+      jest.mocked(execFile).mockImplementation((...args: unknown[]) => {
+        const callback = args[args.length - 1] as (
+          error: Error,
+          stdout: string,
+          stderr: string,
+        ) => void;
+        callback(new Error('Python unavailable'), '', '');
+        return {} as ReturnType<typeof execFile>;
+      });
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+      for (const assignedHub of ['bulacan', 'makati'] as const) {
+        const order = store.createOrder({
+          referenceCode: `RE-20260619-${assignedHub}`,
+          senderId: member.id,
+          recipientName: 'Draft Preview',
+          recipientContact: '09170000301',
+          pickupAddress: 'Pickup',
+          pickupLatitude: 14.55,
+          pickupLongitude: 121.01,
+          dropoffAddress: 'Dropoff',
+          dropoffLatitude: 14.551,
+          dropoffLongitude: 121.011,
+          preferredPickupDate: date,
+          preferredDeliveryDate: date,
+          itemDescription: 'Draft preview check',
+          assignedHub,
+          currentStatus: 'confirmed',
+          failedAttemptCount: 0,
+        });
+        for (const type of ['pickup', 'delivery'] as const) {
+          store.createStop({
+            orderId: order.id,
+            type,
+            scheduledDate: date,
+            address:
+              type === 'pickup' ? order.pickupAddress : order.dropoffAddress,
+            latitude: order.pickupLatitude,
+            longitude: order.pickupLongitude,
+            contactName: order.recipientName,
+            contactNumber: order.recipientContact,
+            assignedHub,
+            isCompleted: false,
+            isPriority: false,
+          });
+        }
+      }
+    });
+
+    it('preview counts stops held by unconfirmed drafts', async () => {
+      const before = await service.previewSummary(date);
+      expect(before.stopCount).toBe(4);
+      const generated = await service.generate({ date });
+      expect(generated.batches).toHaveLength(2);
+      expect(generated.unassignedStops).toHaveLength(0);
+      // GET /admin/batches?date= exposes the confirmation flag used on resume.
+      expect(await service.list(date)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ isConfirmed: false }),
+        ]),
+      );
+
+      expect(await service.previewSummary(date)).toEqual(before);
+    });
+
+    it('preview still excludes stops in confirmed batches', async () => {
+      const before = await service.previewSummary(date);
+      const generated = await service.generate({ date });
+      const batch = generated.batches[0];
+      const confirmedStops = store
+        .listStops()
+        .filter((stop) => stop.batchId === batch.id);
+      const rider = store.listRiderProfiles()[0];
+      await service.update(batch.id, {
+        assignedRiderId: rider.id,
+        isConfirmed: true,
+      });
+
+      // The other hub remains a draft: only the confirmed batch leaves preview.
+      const preview = await service.previewSummary(date);
+      expect(preview.stopCount).toBeGreaterThan(0);
+      expect(preview.stopCount).toBe(before.stopCount - confirmedStops.length);
+      expect(preview.pickupCount).toBe(1);
+      expect(preview.deliveryCount).toBe(1);
+      expect(preview.orderCount).toBe(1);
+    });
+  });
+
   it('never merges a batch past maxStopsPerBatch while absorbing undersized ones', async () => {
     const mockedExecFile = execFile as jest.MockedFunction<typeof execFile>;
     (mockedExecFile as jest.MockedFunction<any>).mockImplementation(

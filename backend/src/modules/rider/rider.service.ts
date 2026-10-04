@@ -96,6 +96,30 @@ export class RiderService {
     return rider;
   }
 
+  /**
+   * A rider is on an active route while they hold a confirmed batch with at
+   * least one delivery stop still incomplete. Those parcels have no other
+   * owner, so the rider may neither go offline nor be suspended until the
+   * batch is finished, reassigned or unconfirmed. Draft batches and fully
+   * delivered ones do not count: keying off "has a batch" would lock out any
+   * rider with delivery history.
+   */
+  private async isOnActiveRoute(riderId: string): Promise<boolean> {
+    const riderBatches = await this.batches.listForRider(riderId);
+    const confirmedBatchIds = new Set(
+      riderBatches.filter((b) => b.isConfirmed).map((b) => b.id),
+    );
+    if (confirmedBatchIds.size === 0) return false;
+    const allStops = await this.stops.list();
+    return allStops.some(
+      (stop) =>
+        stop.batchId != null &&
+        confirmedBatchIds.has(stop.batchId) &&
+        stop.type === 'delivery' &&
+        !stop.isCompleted,
+    );
+  }
+
   private async adminRow(riderId: string) {
     return (await this.adminList()).find((row) => row.id === riderId)!;
   }
@@ -120,6 +144,24 @@ export class RiderService {
   async reactivateRider(riderId: string) {
     const rider = await this.requireRider(riderId);
     await this.users.reactivateMember(rider.profileId);
+    return this.adminRow(riderId);
+  }
+
+  async suspendRider(riderId: string, reason?: string) {
+    await this.uow.run(async () => {
+      const rider = await this.requireRider(riderId);
+      if (await this.isOnActiveRoute(rider.id)) {
+        throw new BadRequestException(
+          'Cannot suspend a rider who is on an active route. Reassign or unconfirm their batch first.',
+        );
+      }
+      // Clear availability too, or a rider suspended while online reports
+      // "available" in the admin list and snaps back online on reactivation.
+      await this.riderProfiles.updateAvailability(rider.id, false);
+      // profiles.is_active is what assignment and auth read, and suspendMember
+      // bumps the token version so live rider sessions are revoked.
+      await this.users.suspendMember(rider.profileId, reason);
+    });
     return this.adminRow(riderId);
   }
 
@@ -277,26 +319,10 @@ export class RiderService {
       throw new NotFoundException('Rider profile not found');
     }
 
-    if (!dto.isAvailable) {
-      const riderBatches = await this.batches.listForRider(rider.id);
-      const confirmedBatchIds = new Set(
-        riderBatches.filter((b) => b.isConfirmed).map((b) => b.id),
+    if (!dto.isAvailable && (await this.isOnActiveRoute(rider.id))) {
+      throw new BadRequestException(
+        'Cannot go offline while on an active route',
       );
-      if (confirmedBatchIds.size > 0) {
-        const allStops = await this.stops.list();
-        const hasActiveRoute = allStops.some(
-          (stop) =>
-            stop.batchId != null &&
-            confirmedBatchIds.has(stop.batchId) &&
-            stop.type === 'delivery' &&
-            !stop.isCompleted,
-        );
-        if (hasActiveRoute) {
-          throw new BadRequestException(
-            'Cannot go offline while on an active route',
-          );
-        }
-      }
     }
 
     const updated = await this.riderProfiles.updateAvailability(
