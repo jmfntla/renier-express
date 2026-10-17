@@ -42,6 +42,11 @@ class InputRules {
 
   static const int notesMaxLength = 300;
 
+  /// Mirrors `REJECTION_REASON_MAX_LENGTH`. The reason is required: the
+  /// applicant reads it on the rejected screen and fixes their registration
+  /// from it.
+  static const int rejectionReasonMaxLength = 500;
+
   /// Mirrors the `IsStrongPassword({minLength: 8})` on `RegisterDto` and
   /// `ResetPasswordDto`. Change-password still accepts 6 server-side; the app
   /// holds every *new* password to the one rule, because a form that lets an
@@ -214,6 +219,18 @@ class Validators {
     final trimmed = (value ?? '').trim();
     if (trimmed.length > InputRules.notesMaxLength) {
       return '$label must be ${InputRules.notesMaxLength} characters or fewer';
+    }
+    return null;
+  }
+
+  /// Mirrors `RejectMemberDto`: present once trimmed, and within the cap.
+  static String? rejectionReason(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) {
+      return 'Give the reason for rejecting this registration';
+    }
+    if (trimmed.length > InputRules.rejectionReasonMaxLength) {
+      return 'Reason must be ${InputRules.rejectionReasonMaxLength} characters or fewer';
     }
     return null;
   }
