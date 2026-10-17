@@ -115,7 +115,7 @@ export class UserService {
     return updated;
   }
 
-  async rejectMember(profileId: string, reason?: string) {
+  async rejectMember(profileId: string, reason: string) {
     const profile = await this.profiles.getById(profileId);
     if (!profile) {
       throw new NotFoundException('Member not found');
@@ -127,7 +127,7 @@ export class UserService {
     this.notificationService.notify(
       updated.id,
       'Registration rejected',
-      reason ?? 'Your registration needs revision before approval.',
+      reason,
       { profileId: updated.id },
     );
     return updated;

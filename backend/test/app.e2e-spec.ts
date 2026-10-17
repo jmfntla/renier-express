@@ -946,6 +946,77 @@ describe('Renier Express E2E', () => {
         expect(res.body.registrationStatus).toBe('approved');
       }
     });
+
+    describe('rejecting a registration', () => {
+      let rejectMemberId: string;
+
+      beforeAll(async () => {
+        await request(app.getHttpServer())
+          .post('/auth/register')
+          .send({
+            fullName: 'Rejection Candidate',
+            email: 'rejection.candidate@example.com',
+            contactNumber: '09170008888',
+            password: 'Testpass123!',
+            dcphIdPhotoPath: 'dcph-ids/rejection-candidate.jpg',
+          })
+          .expect(201);
+        const listRes = await request(app.getHttpServer())
+          .get('/admin/members')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        rejectMemberId = listRes.body.find(
+          (m: { email: string }) =>
+            m.email === 'rejection.candidate@example.com',
+        ).id;
+      });
+
+      it.each([
+        ['no reason', {}],
+        ['an empty reason', { rejectionReason: '' }],
+        ['a blank reason', { rejectionReason: '   ' }],
+      ])('refuses %s with 400', async (_label, body) => {
+        const res = await request(app.getHttpServer())
+          .post(`/admin/members/${rejectMemberId}/reject`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send(body)
+          .expect(400);
+
+        expect(JSON.stringify(res.body)).toContain(
+          'Give the reason for rejecting this registration',
+        );
+      });
+
+      it('refuses a reason over 500 characters', async () => {
+        await request(app.getHttpServer())
+          .post(`/admin/members/${rejectMemberId}/reject`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ rejectionReason: 'a'.repeat(501) })
+          .expect(400);
+      });
+
+      it('leaves the member pending after a refused rejection', async () => {
+        const listRes = await request(app.getHttpServer())
+          .get('/admin/members')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        const member = listRes.body.find(
+          (m: { id: string }) => m.id === rejectMemberId,
+        );
+        expect(member.registrationStatus).toBe('pending');
+      });
+
+      it('rejects with a trimmed reason', async () => {
+        const res = await request(app.getHttpServer())
+          .post(`/admin/members/${rejectMemberId}/reject`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ rejectionReason: '  ID photo is blurry  ' })
+          .expect(201);
+
+        expect(res.body.registrationStatus).toBe('rejected');
+        expect(res.body.rejectionReason).toBe('ID photo is blurry');
+      });
+    });
   });
 
   // ─── Rider — Route ─────────────────────────────────────────────────────────
