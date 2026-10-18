@@ -4,6 +4,7 @@ import { BookingModule } from '../booking/booking.module';
 import { PickupProofModule } from '../pickup-proof/pickup-proof.module';
 import { PodModule } from '../pod/pod.module';
 import { StatusModule } from '../status/status.module';
+import { RestorePointService } from './restore-point.service';
 import { ScenarioRunner } from './scenario.runner';
 import {
   SimulationController,
@@ -11,7 +12,8 @@ import {
 } from './simulation.controller';
 
 /**
- * Testing harness: a simulated clock, a scenario seeder and a control panel.
+ * Testing harness: a simulated clock, a scenario seeder, restore points and a
+ * control panel.
  *
  * Registered by AppModule only when SIMULATION_ENABLED=true, so in every other
  * environment these routes do not exist at all rather than existing and
@@ -26,6 +28,6 @@ import {
     PickupProofModule,
   ],
   controllers: [SimulationController, SimulationUiController],
-  providers: [ScenarioRunner],
+  providers: [ScenarioRunner, RestorePointService],
 })
 export class SimulationModule {}

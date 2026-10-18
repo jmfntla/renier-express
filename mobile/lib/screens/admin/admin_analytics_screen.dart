@@ -8,6 +8,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../widgets/app_ui.dart';
 
 class AdminAnalyticsScreen extends ConsumerStatefulWidget {
@@ -69,7 +70,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2024),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      lastDate: SimulatedClock.now().add(const Duration(days: 1)),
       initialDateRange: initial,
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(

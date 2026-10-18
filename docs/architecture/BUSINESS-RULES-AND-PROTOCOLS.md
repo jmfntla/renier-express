@@ -64,12 +64,13 @@
 - Polls for approval/rejection notification every 15 seconds
 - Sees "Registration Submitted" screen with steps: Profile Review → Community Verification → Approval Notice
 - If approved → session updates, member proceeds to home
-- If rejected → session updates, rejection reason displayed (extracted from notification body)
+- If rejected → session updates, the admin's rejection reason is displayed (`profile.rejectionReason`, also the notification body)
 
-### 2.4 Account Suspension
+### 2.4 Registration Rejection & Account Suspension
 
 | Scenario | Trigger | Effect | Recovery |
 |----------|---------|--------|----------|
+| Admin rejects registration | Admin action with a **required** reason (`POST /admin/members/:id/reject`, `rejectionReason`: trimmed, 1–500 characters) | `registrationStatus = rejected`; reason stored on `profile.rejectionReason` and sent as the notification body; member sees it on the rejected screen | Member reviews the reason and coordinates with the admin team; no in-app resubmission |
 | Admin suspends member | Admin action with optional reason | `isActive = false`; login blocked ("Your account is suspended"); persistent alert sent | Admin reactivates → `isActive = true`; reactivation notification sent |
 
 ### 2.5 Login Constraints
@@ -817,6 +818,7 @@ If the live map is unavailable (including when Google Maps is not configured):
 | Member books intraday, rider available | Rider notified with 10-min expiry alert |
 | Suspended member tries to book | Blocked at login: "Your account is suspended" |
 | Pending member tries to book | Blocked: member features inaccessible until approved |
+| Admin rejects a registration without a reason (missing, empty or whitespace) | 400: "Give the reason for rejecting this registration"; member stays `pending` |
 | Admin books for today | Allowed (admin bypass on date restriction) |
 | Admin books, capacity full | Still rejected (capacity applies to admins too) |
 

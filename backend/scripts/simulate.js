@@ -15,7 +15,26 @@
  *   node scripts/simulate.js actors
  *   node scripts/simulate.js seed --tag sim-2026-09-08-a --dry-run
  *   node scripts/simulate.js seed --tag sim-2026-09-08-a --days-back 14
+ *   node scripts/simulate.js seed --tag sim-2026-09-08-a --visibility live
  *   node scripts/simulate.js teardown --tag sim-2026-09-08-a
+ *   node scripts/simulate.js points
+ *   node scripts/simulate.js start --label "before the insertion test"
+ *   node scripts/simulate.js rollback
+ *   node scripts/simulate.js release
+ *
+ * Seeding visibility:
+ *   --visibility tagged  (default) every row carries the run tag. Teardown
+ *                        removes them, but the admin app, Swagger and the
+ *                        reports cannot see them: they read untagged rows
+ *                        only. This is why a run can report 168 orders while
+ *                        the app shows none.
+ *   --visibility live    rows are untagged and appear everywhere the real ones
+ *                        do. Teardown by tag will NOT match them, so this
+ *                        requires an open restore point to undo.
+ *
+ * Restore points frame a simulation: `start` begins recording the previous
+ * contents of every changed row, `rollback` undoes all of it, `release` keeps
+ * it. Unlike teardown this covers changes made by hand through the app.
  *
  * Environment:
  *   SIM_API_URL        base URL (default http://localhost:3000)
@@ -222,16 +241,22 @@ async function main() {
 
     case 'seed': {
       if (!args.tag) throw new Error('Pass --tag <run-tag>.');
+      if (args.visibility && !['tagged', 'live'].includes(args.visibility)) {
+        throw new Error('--visibility must be "tagged" or "live".');
+      }
       const run = await call(token, '/runs', 'POST', {
         tag: args.tag,
         dryRun: args.dryRun === true,
+        ...(args.visibility ? { visibility: args.visibility } : {}),
         ...(args.seed ? { seed: Number(args.seed) } : {}),
         ...(args.daysBack ? { daysBack: Number(args.daysBack) } : {}),
         ...(args.daysForward ? { daysForward: Number(args.daysForward) } : {}),
         ...(args.members ? { memberCount: Number(args.members) } : {}),
         ...(args.perDay ? { ordersPerDay: Number(args.perDay) } : {}),
       });
-      console.log(`Run ${run.id} started (tag ${run.tag}).\n`);
+      console.log(
+        `Run ${run.id} started (tag ${run.tag}, visibility ${run.visibility}).\n`,
+      );
       await pollRun(token, run.id);
       break;
     }
@@ -246,6 +271,79 @@ async function main() {
       for (const [table, count] of Object.entries(result.counts)) {
         if (count > 0) console.log(`  ${table}: ${count}`);
       }
+      break;
+    }
+
+    case 'points': {
+      const points = await call(token, '/restore-points');
+      if (points.length === 0) {
+        console.log('No restore point has been opened yet.');
+        break;
+      }
+      for (const point of points) {
+        const rows =
+          point.status === 'open' ? point.journaledRows : point.revertedRows;
+        console.log(
+          `${point.status.padEnd(11)} ${point.openedAt}  ` +
+            `${String(rows ?? '-').padStart(6)} row change(s)  ${point.label}`,
+        );
+      }
+      break;
+    }
+
+    case 'start': {
+      if (!args.label) throw new Error('Pass --label "<what this marks>".');
+      const point = await call(token, '/restore-points', 'POST', {
+        label: args.label,
+      });
+      console.log(
+        `Restore point "${point.label}" open (${point.id}).\n` +
+          'Every row change from now on is recorded until you roll back or ' +
+          'release it.',
+      );
+      break;
+    }
+
+    case 'rollback': {
+      const open = (await call(token, '/restore-points')).find(
+        (point) => point.status === 'open',
+      );
+      if (!open) throw new Error('No restore point is open.');
+      const result = await call(
+        token,
+        `/restore-points/${open.id}/rollback`,
+        'POST',
+        { confirmLabel: open.label },
+      );
+      console.log(
+        `Rolled back to "${open.label}": ${result.reverted} row change(s) reverted.`,
+      );
+      for (const [table, count] of Object.entries(result.counts || {})) {
+        console.log(`  ${table}: ${count}`);
+      }
+      if (result.foreignKeysSuspended === false) {
+        console.warn(
+          'Foreign-key triggers could not be suspended (the database role is ' +
+            'not a superuser). Verify the restored state.',
+        );
+      }
+      break;
+    }
+
+    case 'release': {
+      const open = (await call(token, '/restore-points')).find(
+        (point) => point.status === 'open',
+      );
+      if (!open) throw new Error('No restore point is open.');
+      const result = await call(
+        token,
+        `/restore-points/${open.id}/release`,
+        'POST',
+      );
+      console.log(
+        `Released "${open.label}": ${result.discarded} recorded change(s) ` +
+          'discarded. The data stands as it is.',
+      );
       break;
     }
 

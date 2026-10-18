@@ -10,6 +10,7 @@ import {
   EXAMPLE_ENTITY_ID,
   parseEntityId,
 } from '../../common/pipes/parse-entity-id.pipe';
+import { RejectMemberDto } from './dto/reject-member.dto';
 import { VerifyUserDto } from './dto/verify-user.dto';
 
 const memberIdParam = parseEntityId('That member link is not valid.');
@@ -66,9 +67,14 @@ export class UserController {
   }
 
   @Post(':id/reject')
-  @ApiOperation({ summary: 'Reject a member registration' })
+  @ApiOperation({
+    summary: 'Reject a member registration',
+    description:
+      'Requires a non-blank rejectionReason (trimmed, at most 500 characters). ' +
+      'The member sees it on the rejected screen and in the notification.',
+  })
   @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
-  reject(@Param('id', memberIdParam) id: string, @Body() dto: VerifyUserDto) {
+  reject(@Param('id', memberIdParam) id: string, @Body() dto: RejectMemberDto) {
     return this.userService.rejectMember(id, dto.rejectionReason);
   }
 

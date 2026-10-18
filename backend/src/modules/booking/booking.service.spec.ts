@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { ClockService } from '../../common/clock/clock.service';
+import { runWithRequestContext } from '../../common/request-context';
 import { ConfigModule } from '@nestjs/config';
 import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
@@ -192,6 +193,40 @@ describe('BookingService', () => {
     };
     const result = await service.createBooking(member, dto);
     expect(result.referenceCode).toContain('RE-');
+  });
+
+  it('exempts an untagged seeding run from the earliest-pickup rule', async () => {
+    // The exemption used to be granted on the run tag alone. A
+    // live-visibility seeding run carries no tag, so it was refused for every
+    // same-day booking it tried — and since only days at or before the
+    // simulated "today" get operated on, the run produced no settled history,
+    // no batches and no proofs while reporting success.
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const today = () => ({
+      ...bookingDto(),
+      preferredPickupDate: philippineDateKey(),
+      preferredDeliveryDate: philippineDateKey(),
+    });
+
+    await expect(service.createBooking(member, today())).rejects.toThrow(
+      /at least tomorrow/,
+    );
+
+    const seeded = await runWithRequestContext({ seeding: true }, () =>
+      service.createBooking(member, today()),
+    );
+    expect(seeded.referenceCode).toContain('RE-');
+
+    // Still granted on the tag too, which is how the e2e and QA suites build
+    // a same-day scenario over HTTP. Reachable only while simulation is
+    // enabled: the middleware that reads the header is gated on the flag.
+    const tagged = await runWithRequestContext(
+      { testRunId: 'sim-over-http' },
+      () => service.createBooking(member, today()),
+    );
+    expect(tagged.referenceCode).toContain('RE-');
   });
 
   it('rejects bookings outside the Renier Express coverage area', async () => {

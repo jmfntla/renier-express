@@ -13,6 +13,7 @@ import '../../utils/philippine_time.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
+import '../../widgets/simulated_clock_banner.dart';
 
 class MemberHomeScreen extends ConsumerStatefulWidget {
   const MemberHomeScreen({super.key});
@@ -136,6 +137,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                 hasUnread: ref.watch(unreadNotificationsProvider),
               ),
             ),
+            const SimulatedClockBanner(),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _refresh,
@@ -412,9 +414,11 @@ class _MemberOrderCard extends StatelessWidget {
               ),
             ],
           ),
-          child: Wrap(
+          child: Row(
             children: [
-              Column(
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       booking.referenceCode,
@@ -454,6 +458,7 @@ class _MemberOrderCard extends StatelessWidget {
                       ),
                   ],
                 ),
+              ),
               if (showTrack)
                 TestKeys.semantics(
                   TestKeys.memberHomeTrackOrder(booking.id),

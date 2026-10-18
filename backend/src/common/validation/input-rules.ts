@@ -44,6 +44,16 @@ export const ITEM_DESCRIPTION_MIN_LENGTH = 3;
 export const ITEM_DESCRIPTION_MAX_LENGTH = 500;
 
 /**
+ * A rejected applicant reads this on their account status screen and fixes
+ * their registration from it, so an empty or whitespace-only reason is refused
+ * rather than leaving them with nothing to act on. The cap keeps it to a note,
+ * not an essay.
+ */
+export const REJECTION_REASON_MAX_LENGTH = 500;
+export const REJECTION_REASON_REQUIRED_MESSAGE =
+  'Give the reason for rejecting this registration';
+
+/**
  * A single parcel's declared value. High enough not to get in a real sender's
  * way, low enough that a stray keypress ("150000000") is caught here rather
  * than by a rider holding an impossible amount of cash.

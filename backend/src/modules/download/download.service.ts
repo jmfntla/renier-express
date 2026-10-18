@@ -78,11 +78,45 @@ export class DownloadService {
     };
   }
 
+  /** Numeric version segments of a tag, e.g. `mobile-v1.0.10` -> [1, 0, 10]. */
+  private versionKey(tagName: string): number[] {
+    const raw = tagName.slice(this.tagPrefix().length);
+    // Read only the leading numeric run, so a suffix like `-rc1` cannot poison
+    // the comparison with NaN. Such a tag then sorts with its own release and
+    // the publish timestamp breaks the tie.
+    const core = /^\d+(?:\.\d+)*/.exec(raw)?.[0];
+    return core ? core.split('.').map(Number) : [];
+  }
+
+  /** Comparator putting the newest release first. */
+  private byNewestFirst(a: GithubRelease, b: GithubRelease): number {
+    const left = this.versionKey(a.tag_name);
+    const right = this.versionKey(b.tag_name);
+    for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
+      const diff = (right[i] ?? 0) - (left[i] ?? 0);
+      if (diff !== 0) {
+        return diff;
+      }
+    }
+    // Equal, or neither tag carried a version: fall back to when each was
+    // published. NaN from an unparseable timestamp would make the sort
+    // incoherent, so it degrades to "leave these two alone" instead.
+    return Date.parse(b.published_at) - Date.parse(a.published_at) || 0;
+  }
+
   /**
    * Newest non-draft release whose tag matches the mobile prefix.
    *
    * Deliberately not `/releases/latest`: that endpoint ignores prereleases and
    * is blind to tag prefixes, so a backend or docs tag would shadow the APK.
+   *
+   * The version comparison is ours and not the listing's order. GitHub does
+   * not document `/releases` as newest-first, and it is not: with 1.0.10
+   * published 31 minutes after 1.0.9, the list came back 1.0.9, 1.0.10, 1.0.8,
+   * and taking the first match served testers 1.0.9 for a release that had
+   * already shipped. Every release up to 1.0.9 happened to come back first, so
+   * reading the order held by luck until the patch number reached two digits -
+   * which is also why a string comparison is not the fix here.
    */
   private async findRelease(): Promise<{
     release: GithubRelease;
@@ -108,22 +142,37 @@ export class DownloadService {
 
     const releases = (await response.json()) as GithubRelease[];
     const prefix = this.tagPrefix();
-    for (const release of releases) {
-      if (release.draft || !release.tag_name.startsWith(prefix)) {
-        continue;
-      }
-      const asset = release.assets.find((candidate) =>
-        candidate.name.toLowerCase().endsWith('.apk'),
+    const candidates = releases
+      .filter(
+        (release) => !release.draft && release.tag_name.startsWith(prefix),
+      )
+      .map((release) => ({
+        release,
+        asset: release.assets.find((candidate) =>
+          candidate.name.toLowerCase().endsWith('.apk'),
+        ),
+      }))
+      // A release whose APK never uploaded is not a candidate, so it cannot
+      // win the sort and strand the previous build behind it.
+      .filter(
+        (candidate): candidate is { release: GithubRelease; asset: GithubAsset } =>
+          Boolean(candidate.asset),
+      )
+      .sort((a, b) => this.byNewestFirst(a.release, b.release));
+
+    const newest = candidates[0];
+    if (!newest) {
+      throw new ServiceUnavailableException(
+        'No Android build has been published yet.',
       );
-      if (asset) {
-        this.cached = { at: Date.now(), release, asset };
-        return { release, asset };
-      }
     }
 
-    throw new ServiceUnavailableException(
-      'No Android build has been published yet.',
-    );
+    this.cached = {
+      at: Date.now(),
+      release: newest.release,
+      asset: newest.asset,
+    };
+    return { release: newest.release, asset: newest.asset };
   }
 
   /**

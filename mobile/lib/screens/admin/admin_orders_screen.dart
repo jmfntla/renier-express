@@ -247,14 +247,22 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
 
     final messenger = ScaffoldMessenger.of(context);
 
-    if (result.approved) {
-      await ref.read(backendRepositoryProvider).approveMember(token, member.id);
-      showSuccessSnackBarOn(messenger, '${member.fullName} approved');
-    } else {
-      await ref
-          .read(backendRepositoryProvider)
-          .rejectMember(token, member.id, rejectionReason: result.reason);
-      showSuccessSnackBarOn(messenger, '${member.fullName} rejected');
+    try {
+      if (result.approved) {
+        await ref
+            .read(backendRepositoryProvider)
+            .approveMember(token, member.id);
+        showSuccessSnackBarOn(messenger, '${member.fullName} approved');
+      } else {
+        await ref
+            .read(backendRepositoryProvider)
+            .rejectMember(token, member.id, rejectionReason: result.reason!);
+        showSuccessSnackBarOn(messenger, '${member.fullName} rejected');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      showErrorSnackBarOn(messenger, describeError(ref, error));
+      return;
     }
 
     await _refresh();
@@ -1032,7 +1040,8 @@ class _ManageTabBar extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             item.$2,
-
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
                                   color: selected == item.$1
@@ -1124,14 +1133,24 @@ class _FilterDropdown extends StatelessWidget {
         for (final item in items)
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(item.$2, style: labelStyle),
+            child: Text(
+              item.$2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
           ),
       ],
       items: [
         for (final item in items)
           DropdownMenuItem<String>(
             value: item.$1,
-            child: Text(item.$2, style: labelStyle),
+            child: Text(
+              item.$2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
+            ),
           ),
       ],
       decoration: InputDecoration(
@@ -1202,7 +1221,8 @@ class _DateFilterButton extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(
                   context,
                 ).textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
@@ -1397,7 +1417,8 @@ class _BatchManagementCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 batch.assignedRiderName ?? 'Not assigned',
-
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: batch.assignedRiderName == null
                                       ? AppColors.primary
@@ -1611,7 +1632,7 @@ class _StopIndicator extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               label,
-
+              maxLines: 1,
               softWrap: false,
               style: Theme.of(
                 context,
@@ -1754,6 +1775,8 @@ class _MemberManagementCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     InfoPill(
@@ -1793,6 +1816,8 @@ class _MemberManagementCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textTertiary,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -2059,6 +2084,8 @@ class _AdminOrderManagementCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -2080,6 +2107,8 @@ class _AdminOrderManagementCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -2113,7 +2142,8 @@ class _AdminOrderManagementCard extends StatelessWidget {
                     ),
                     child: Text(
                       order.batchId!,
-
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w700,
@@ -2566,10 +2596,20 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
     super.dispose();
   }
 
+  /// Only shown once the admin has typed, so choosing "Other reason" does not
+  /// open on an error.
+  bool _customEdited = false;
+
+  String? get _customError {
+    if (!_useCustom || !_customEdited) return null;
+    return Validators.rejectionReason(_customController.text);
+  }
+
   String? get _effectiveReason {
     if (_useCustom) {
       final text = _customController.text.trim();
-      return text.isEmpty ? null : text;
+      if (Validators.rejectionReason(text) != null) return null;
+      return text;
     }
     return _selectedPreset;
   }
@@ -2702,18 +2742,22 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
             if (_useCustom) ...[
               const SizedBox(height: 10),
               TextField(
+                key: TestKeys.adminRejectionReasonField,
                 controller: _customController,
                 maxLines: 3,
                 autofocus: true,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
+                maxLength: InputRules.rejectionReasonMaxLength,
+                onChanged: (_) => setState(() => _customEdited = true),
+                decoration: InputDecoration(
                   hintText: 'Describe the reason for rejection…',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: _customError,
                 ),
               ),
             ],
             const SizedBox(height: 20),
             FilledButton(
+              key: TestKeys.adminConfirmRejection,
               onPressed: canSubmit ? _submit : null,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,

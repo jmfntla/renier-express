@@ -115,6 +115,14 @@ export class AppStore {
     ai_retrain_new_rows_threshold: 50,
   };
 
+  /**
+   * The seeded defaults, kept so the cache can be rebuilt rather than merely
+   * overwritten. See [[rehydrateSystemConfigFrom]].
+   */
+  private readonly systemConfigDefaults: Record<string, unknown> = {
+    ...this.systemConfig,
+  };
+
   /** Optional write-through sink attached in postgres mode (see bootstrap). */
   private configPersistence?: (key: string, value: unknown) => void;
   private configHydration?: { promise: Promise<void>; resolve: () => void };
@@ -1169,6 +1177,18 @@ export class AppStore {
     return next;
   }
 
+  /**
+   * Rebuild the preference cache from the database. Same reasoning as
+   * [[rehydrateSystemConfigFrom]]: a preference row created inside a
+   * simulation window is gone after a rollback, and merging would keep it.
+   */
+  rehydrateNotificationPreferencesFrom(
+    entries: Record<string, NotificationPreferences>,
+  ): void {
+    this.notificationPreferences.clear();
+    this.hydrateNotificationPreferences(entries);
+  }
+
   hydrateNotificationPreferences(
     entries: Record<string, NotificationPreferences>,
   ): void {
@@ -1281,6 +1301,22 @@ export class AppStore {
         this.systemConfig[key] = value;
       }
     }
+  }
+
+  /**
+   * Rebuild the config cache from the database, dropping keys the database no
+   * longer has.
+   *
+   * [[hydrateSystemConfig]] only merges, which is right at boot and wrong
+   * after a simulation rollback: a key the window *created* is gone from the
+   * database afterwards, and a merge would leave the cache holding the value
+   * the rollback just undid. The simulated clock offset is exactly that case —
+   * the row is deleted, but the process keeps reading the moved clock out of
+   * memory until it restarts.
+   */
+  rehydrateSystemConfigFrom(entries: Record<string, unknown>): void {
+    this.systemConfig = { ...this.systemConfigDefaults };
+    this.hydrateSystemConfig(entries);
   }
 
   /**

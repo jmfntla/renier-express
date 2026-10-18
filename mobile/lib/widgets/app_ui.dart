@@ -76,7 +76,7 @@ class DashboardBrandBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 56),
+      height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -84,17 +84,15 @@ class DashboardBrandBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-              ),
+          Text(
+            title,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
             ),
           ),
-          const SizedBox(width: 12),
+          const Spacer(),
           trailing ?? const SizedBox.shrink(),
         ],
       ),
@@ -204,15 +202,13 @@ class WordmarkLogo extends StatelessWidget {
           color: AppColors.primary,
         ),
         const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            'Renier\nExpress',
-            style: GoogleFonts.plusJakartaSans(
-              height: 0.9,
-              fontSize: compact ? 18 : 22,
-              fontWeight: FontWeight.w800,
-              color: AppColors.primary,
-            ),
+        Text(
+          'Renier\nExpress',
+          style: GoogleFonts.plusJakartaSans(
+            height: 0.9,
+            fontSize: compact ? 18 : 22,
+            fontWeight: FontWeight.w800,
+            color: AppColors.primary,
           ),
         ),
       ],
@@ -372,62 +368,43 @@ class AppTopBar extends StatelessWidget {
         AppSpacing.md,
         AppSpacing.md,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Larger fonts and actions need separate runs so the heading retains
-          // enough width to wrap without consuming the entire screen height.
-          final needsStackedActions =
-              actions.isNotEmpty &&
-              constraints.maxWidth < 400 &&
-              MediaQuery.textScalerOf(context).scale(20) > 20;
-          final titleContent = Column(
-            crossAxisAlignment: leading == null
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.center,
-            children: [
-              Text(
-                title,
-
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 20,
-                  height: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 2),
+      child: Row(
+        children: [
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: leading == null
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              children: [
                 Text(
-                  subtitle!,
-
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 20,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-              ],
-            ],
-          );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  if (leading != null) ...[
-                    leading!,
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                  Expanded(child: titleContent),
-                  if (!needsStackedActions) ...actions,
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
-              ),
-              if (needsStackedActions)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(children: actions),
-                ),
-            ],
-          );
-        },
+              ],
+            ),
+          ),
+          ...actions,
+        ],
       ),
     );
   }
@@ -466,7 +443,7 @@ class CenteredTitleBar extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 56),
+      height: 56,
       padding: EdgeInsets.symmetric(horizontal: edgePadding),
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -482,7 +459,8 @@ class CenteredTitleBar extends StatelessWidget {
             child: Text(
               title,
               textAlign: TextAlign.center,
-
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -540,9 +518,9 @@ class StopCountSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasBreakdown = pickupCount > 0 || deliveryCount > 0;
-    final totalText = Wrap(
-      crossAxisAlignment: WrapCrossAlignment.end,
-
+    final totalText = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Text(
           '$totalStops',
@@ -564,7 +542,8 @@ class StopCountSummary extends StatelessWidget {
       ],
     );
 
-    final compactBreakdown = Wrap(
+    final compactBreakdown = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         if (pickupCount > 0)
           Text(
@@ -627,12 +606,7 @@ class StopCountSummary extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Counts and labels need separate lines when scaled text narrows the row.
-        final needsStackedBreakdown =
-            !hasBreakdown ||
-            constraints.maxWidth < 340 ||
-            MediaQuery.textScalerOf(context).scale(14) > 14;
-        if (needsStackedBreakdown) {
+        if (!hasBreakdown || constraints.maxWidth < 340) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -723,13 +697,11 @@ class InfoPill extends StatelessWidget {
             Icon(icon, size: 14, color: foregroundColor),
             const SizedBox(width: 6),
           ],
-          Flexible(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: foregroundColor,
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: foregroundColor,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

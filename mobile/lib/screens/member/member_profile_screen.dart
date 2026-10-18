@@ -116,24 +116,18 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           const SizedBox(height: 14),
                           Text(
                             fullName,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
+                            style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
-                                Wrap(
-                                  alignment: WrapAlignment.center,
-
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 email,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color: AppColors.textSecondary,
-                                          ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: AppColors.textSecondary),
                               ),
                               if (isApproved) ...[
                                 const SizedBox(width: 6),
@@ -147,8 +141,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           ),
                           if (contactNumber.isNotEmpty) ...[
                             const SizedBox(height: 4),
-                                  Wrap(
-                                    alignment: WrapAlignment.center,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
                                   Icons.phone_outlined,
@@ -158,12 +152,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 const SizedBox(width: 4),
                                 Text(
                                   contactNumber,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: AppColors.textTertiary,
-                                            ),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: AppColors.textTertiary),
                                 ),
                               ],
                             ),
@@ -375,9 +365,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(54),
                           foregroundColor: AppColors.primary,
-                                side: const BorderSide(
-                                  color: AppColors.primary,
-                                ),
+                          side: const BorderSide(color: AppColors.primary),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),

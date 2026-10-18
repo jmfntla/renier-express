@@ -254,6 +254,13 @@ class TestKeys {
   static ValueKey<String> adminPendingReject(String memberId) =>
       ValueKey('admin.members.reject.$memberId');
 
+  static const adminRejectionReasonField = ValueKey(
+    'admin.members.rejection.reason',
+  );
+  static const adminConfirmRejection = ValueKey(
+    'admin.members.rejection.confirm',
+  );
+
   static ValueKey<String> adminMemberSuspend(String memberId) =>
       ValueKey('admin.members.suspend.$memberId');
 

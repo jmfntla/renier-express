@@ -11,9 +11,11 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
+import '../../widgets/simulated_clock_banner.dart';
 import '../../widgets/offline_banner.dart';
 
 class RiderHomeScreen extends ConsumerStatefulWidget {
@@ -351,6 +353,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                 hasUnread: ref.watch(unreadNotificationsProvider),
               ),
             ),
+            const SimulatedClockBanner(),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _refresh,
@@ -480,7 +483,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                         ),
                                       ),
                                       const SizedBox(height: 14),
-                                      Wrap(
+                                      Row(
                                         children: [
                                           Text(
                                             '$remainingStops',
@@ -491,12 +494,14 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                             ),
                                           ),
                                           const SizedBox(width: 10),
-                                          const Text(
+                                          const Expanded(
+                                            child: Text(
                                               'stops remaining',
                                               style: TextStyle(
                                                 color: Colors.white,
                                               ),
                                             ),
+                                          ),
                                           TestKeys.semantics(
                                             TestKeys.riderContinueDelivery,
                                             ElevatedButton(
@@ -666,7 +671,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
       }
 
       final expiresAt = DateTime.tryParse(data['expiresAt'] as String? ?? '');
-      if (expiresAt != null && !expiresAt.isAfter(DateTime.now())) {
+      if (expiresAt != null && !expiresAt.isAfter(SimulatedClock.now())) {
         continue;
       }
 
@@ -717,7 +722,7 @@ class _IntradayAlertBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final remaining = alert.expiresAt?.difference(DateTime.now());
+    final remaining = alert.expiresAt?.difference(SimulatedClock.now());
     final countdown = remaining == null
         ? 'Respond soon'
         : '${remaining.inMinutes.clamp(0, 99).toString().padLeft(2, '0')}:${(remaining.inSeconds % 60).clamp(0, 59).toString().padLeft(2, '0')} left';
@@ -928,7 +933,7 @@ class _AssignedBatchCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Wrap(
+                    Row(
                       children: [
                         Text(
                           '$deliveries',
@@ -973,7 +978,7 @@ class _AssignedBatchCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
+                    Row(
                       children: [
                         _TinyPill(
                           label: hub,
@@ -982,7 +987,7 @@ class _AssignedBatchCard extends StatelessWidget {
                               : AppColors.primaryTint,
                           foreground: accent,
                         ),
-
+                        const Spacer(),
                         OutlinedButton(
                           onPressed: onTap,
                           style: OutlinedButton.styleFrom(
@@ -1034,13 +1039,11 @@ class _TinyPill extends StatelessWidget {
             Icon(icon, size: 13, color: foreground),
             const SizedBox(width: 5),
           ],
-          Flexible(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

@@ -2,14 +2,32 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
+  Length,
   Matches,
   Max,
   Min,
 } from 'class-validator';
+
+/**
+ * Whether seeded rows carry the run tag.
+ *
+ * `tagged` is the historical behaviour and what teardown-by-tag needs. It also
+ * means the rows are invisible to every ordinary caller: the repositories scope
+ * reads to `test_run_id IS NULL` unless the request sends `X-Test-Run-Id`, and
+ * the mobile app only sends that when `TEST_RUN_ID` is baked into the build. A
+ * run that reports "booked 168 orders" next to an admin screen showing none is
+ * this setting, not a failed seed.
+ *
+ * `live` writes untagged rows, so the seeded world shows up everywhere the real
+ * one does. It requires an open restore point, because rolling that back is
+ * then the only way to undo the run.
+ */
+export type SeedVisibility = 'tagged' | 'live';
 
 export class AdvanceClockDto {
   @ApiPropertyOptional({
@@ -94,6 +112,42 @@ export class StartRunDto {
   @Min(1)
   @Max(60)
   ordersPerDay?: number;
+
+  @ApiPropertyOptional({
+    example: 'live',
+    enum: ['tagged', 'live'],
+    description:
+      '`tagged` (default) stamps every row with the run tag, which keeps ' +
+      'teardown-by-tag working but hides the rows from the admin app and ' +
+      'Swagger. `live` writes them untagged so they appear everywhere, and ' +
+      'requires an open restore point to undo the run.',
+  })
+  @IsOptional()
+  @IsIn(['tagged', 'live'])
+  visibility?: SeedVisibility;
+}
+
+export class StartRestorePointDto {
+  @ApiProperty({
+    example: 'before the intra-day insertion test',
+    description:
+      'What this restore point marks. Shown in the panel, and required back ' +
+      'verbatim as `confirmLabel` to roll it back.',
+  })
+  @IsString()
+  @Length(3, 120)
+  label!: string;
+}
+
+export class RollbackRestorePointDto {
+  @ApiProperty({
+    example: 'before the intra-day insertion test',
+    description:
+      'Must equal the restore point label. Guards against rolling back the ' +
+      'wrong window.',
+  })
+  @IsString()
+  confirmLabel!: string;
 }
 
 export class TeardownDto {

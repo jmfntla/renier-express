@@ -114,6 +114,7 @@
       <span class="chip" id="railMode">store: ?</span>
       <span class="chip" id="railDb">db: ?</span>
       <span class="chip" id="railTag">tag: none</span>
+      <span class="chip" id="railRp">restore point: none</span>
       <span class="chip ok" id="railClock">clock: real time</span>
       <button id="signOut">Sign out</button>
     </div>
@@ -149,12 +150,48 @@
       <pre id="catchUp" style="margin-top:10px">No catch-up work run yet.</pre>
     </section>
 
+    <section class="wide">
+      <h2>Restore point — the start and end of a simulation</h2>
+      <div class="row">
+        <div class="field" style="flex:1;min-width:240px">
+          <label for="rpLabel">What this restore point marks</label>
+          <input id="rpLabel" placeholder="before the intra-day insertion test" />
+        </div>
+        <button class="primary" id="rpStartBtn" style="align-self:end">Start simulation</button>
+        <button class="danger" id="rpRollbackBtn" style="align-self:end" disabled>Roll back to this point</button>
+        <button id="rpReleaseBtn" style="align-self:end" disabled>Keep changes &amp; close</button>
+      </div>
+      <p class="note" id="rpStatus">No restore point open.</p>
+      <table style="margin-top:12px">
+        <thead>
+          <tr><th>Label</th><th>Status</th><th>Opened</th><th>By</th><th class="num">Row changes</th></tr>
+        </thead>
+        <tbody id="rpList"></tbody>
+      </table>
+      <p class="note">
+        While a restore point is open the previous contents of every changed
+        row are recorded, whoever changes them. Rolling back undoes all of it —
+        including work you did by hand in the admin app or on a rider's
+        handset, which teardown by tag cannot touch. A row that was not changed
+        inside the window is never touched.
+      </p>
+    </section>
+
     <section>
       <h2>Seed a scenario</h2>
       <div class="row">
         <div class="field" style="flex:1">
           <label for="tag">Run tag (every row written carries it)</label>
           <input id="tag" placeholder="sim-2026-09-08-a" />
+        </div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1;min-width:240px">
+          <label for="visibility">Visibility of the seeded rows</label>
+          <select id="visibility">
+            <option value="live">Live — untagged, visible in the admin app</option>
+            <option value="tagged">Tagged — hidden from the app, removed by teardown</option>
+          </select>
         </div>
       </div>
       <div class="row">
@@ -171,6 +208,7 @@
         <button class="primary" id="runBtn">Start run</button>
         <button class="danger" id="teardownBtn">Tear down this tag</button>
       </div>
+      <p class="note" id="seedNote"></p>
       <p class="note">
         Dry run writes nothing and reports the planned row counts. Teardown
         deletes only rows carrying the tag, in foreign-key order, in one

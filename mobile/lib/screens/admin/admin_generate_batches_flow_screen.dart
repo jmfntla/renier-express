@@ -1141,15 +1141,13 @@ class _AdminGenerateBatchesFlowScreenState
                   children: [
                     const Icon(Icons.calendar_today_rounded),
                     const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        formatPhilippineCalendarDate(
-                          _selectedDate,
-                          'MMMM d, yyyy',
-                        ),
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    Text(
+                      formatPhilippineCalendarDate(
+                        _selectedDate,
+                        'MMMM d, yyyy',
+                      ),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -1187,13 +1185,12 @@ class _AdminGenerateBatchesFlowScreenState
                             color: AppColors.primary,
                           ),
                           const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Batch Constraints',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
+                          Text(
+                            'Batch Constraints',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
+                          const Spacer(),
                           if (_maxStopsPerBatch > 0 || _minStopsPerBatch > 0)
                             TextButton(
                               onPressed: () => setState(() {
@@ -1784,16 +1781,13 @@ class _GeneratePreviewCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Divider(height: 1),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
+          Row(
             children: [
               Text(
                 'Daily Capacity',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-
+              const Spacer(),
               Text(
                 '$totalCapacity stops / day',
                 style: Theme.of(
@@ -1805,13 +1799,10 @@ class _GeneratePreviewCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Divider(height: 1),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
+          Row(
             children: [
               Text('Status', style: Theme.of(context).textTheme.titleMedium),
-
+              const Spacer(),
               InfoPill(
                 label: statusLabel,
                 backgroundColor: colors.$1,
@@ -2264,7 +2255,7 @@ class _ReviewBatchCard extends StatelessWidget {
                             selectedRider == null
                                 ? 'Assign Rider'
                                 : selectedRider!.fullName,
-
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ),
@@ -2412,6 +2403,8 @@ class _ReviewBatchCard extends StatelessWidget {
                                 selectedRider == null
                                     ? 'Assign Rider'
                                     : selectedRider!.fullName,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
                               ),
                             ),
                           ),
@@ -2553,9 +2546,9 @@ class _ConstraintStepper extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   if (_hasSubtitle) ...[
                     const SizedBox(height: 2),
@@ -2614,11 +2607,7 @@ class _ConstraintStepper extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Icon(
-                Icons.info_outline_rounded,
-                size: 13,
-                color: AppColors.amber,
-              ),
+              Icon(Icons.info_outline_rounded, size: 13, color: AppColors.amber),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
@@ -3660,12 +3649,18 @@ class _UnassignedStopRow extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(displayAddress, style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            displayAddress,
+            style: Theme.of(context).textTheme.bodyMedium,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           if (stop.contactName.trim().isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
@@ -3689,6 +3684,7 @@ class _UnassignedStopRow extends StatelessWidget {
                         value: batch.id,
                         child: Text(
                           '${batch.displayCode} · ${batch.stopCount} stops',
+                          overflow: TextOverflow.ellipsis,
                         ),
                       );
                     }).toList(),
@@ -3785,6 +3781,7 @@ class _UnassignedStopCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -3811,7 +3808,10 @@ class _UnassignedStopCard extends StatelessWidget {
             items: reviewBatches.map((batch) {
               return DropdownMenuItem<String>(
                 value: batch.id,
-                child: Text('${batch.displayCode} - ${batch.stopCount} stops'),
+                child: Text(
+                  '${batch.displayCode} - ${batch.stopCount} stops',
+                  overflow: TextOverflow.ellipsis,
+                ),
               );
             }).toList(),
             onChanged: onBatchSelected,

@@ -291,8 +291,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
                 if (_items.isNotEmpty)
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       TestKeys.semantics(
                         TestKeys.notificationsClearAll,
