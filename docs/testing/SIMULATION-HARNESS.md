@@ -4,6 +4,10 @@ Seeded test data and a movable clock for staging, so time-triggered behaviour
 can be tested in seconds instead of waited out — without deleting anything that
 was already there.
 
+**Walking through it for the first time?** Start with
+[TUTORIAL-SIMULATION-HARNESS.md](../tutorials/TUTORIAL-SIMULATION-HARNESS.md).
+This file is the reference: what each piece is and why it works the way it does.
+
 Four pieces:
 
 | Piece | Where |
