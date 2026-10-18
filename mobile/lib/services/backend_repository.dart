@@ -558,15 +558,12 @@ class BackendRepository {
   Future<void> rejectMember(
     String accessToken,
     String memberId, {
-    String? rejectionReason,
+    required String rejectionReason,
   }) async {
     await _apiClient.post(
       '/admin/members/$memberId/reject',
       accessToken: accessToken,
-      data: {
-        if (rejectionReason != null && rejectionReason.trim().isNotEmpty)
-          'rejectionReason': rejectionReason.trim(),
-      },
+      data: {'rejectionReason': rejectionReason.trim()},
     );
     _invalidatePrefixes(_adminMemberPrefixes);
   }

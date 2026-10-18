@@ -247,14 +247,22 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
 
     final messenger = ScaffoldMessenger.of(context);
 
-    if (result.approved) {
-      await ref.read(backendRepositoryProvider).approveMember(token, member.id);
-      showSuccessSnackBarOn(messenger, '${member.fullName} approved');
-    } else {
-      await ref
-          .read(backendRepositoryProvider)
-          .rejectMember(token, member.id, rejectionReason: result.reason);
-      showSuccessSnackBarOn(messenger, '${member.fullName} rejected');
+    try {
+      if (result.approved) {
+        await ref
+            .read(backendRepositoryProvider)
+            .approveMember(token, member.id);
+        showSuccessSnackBarOn(messenger, '${member.fullName} approved');
+      } else {
+        await ref
+            .read(backendRepositoryProvider)
+            .rejectMember(token, member.id, rejectionReason: result.reason!);
+        showSuccessSnackBarOn(messenger, '${member.fullName} rejected');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      showErrorSnackBarOn(messenger, describeError(ref, error));
+      return;
     }
 
     await _refresh();
@@ -2588,10 +2596,20 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
     super.dispose();
   }
 
+  /// Only shown once the admin has typed, so choosing "Other reason" does not
+  /// open on an error.
+  bool _customEdited = false;
+
+  String? get _customError {
+    if (!_useCustom || !_customEdited) return null;
+    return Validators.rejectionReason(_customController.text);
+  }
+
   String? get _effectiveReason {
     if (_useCustom) {
       final text = _customController.text.trim();
-      return text.isEmpty ? null : text;
+      if (Validators.rejectionReason(text) != null) return null;
+      return text;
     }
     return _selectedPreset;
   }
@@ -2724,18 +2742,22 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
             if (_useCustom) ...[
               const SizedBox(height: 10),
               TextField(
+                key: TestKeys.adminRejectionReasonField,
                 controller: _customController,
                 maxLines: 3,
                 autofocus: true,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
+                maxLength: InputRules.rejectionReasonMaxLength,
+                onChanged: (_) => setState(() => _customEdited = true),
+                decoration: InputDecoration(
                   hintText: 'Describe the reason for rejection…',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: _customError,
                 ),
               ),
             ],
             const SizedBox(height: 20),
             FilledButton(
+              key: TestKeys.adminConfirmRejection,
               onPressed: canSubmit ? _submit : null,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,

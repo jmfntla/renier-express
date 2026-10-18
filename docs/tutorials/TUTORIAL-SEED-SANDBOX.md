@@ -1,5 +1,12 @@
 # Sandbox — Usage Guide
 
+> **Superseded.** These scripts talk to Supabase directly, so they do not work
+> against Postgres staging at all, and `sandbox:end` deletes everything created
+> after the session started — including other people's work. Use
+> [TUTORIAL-SIMULATION-HARNESS.md](TUTORIAL-SIMULATION-HARNESS.md) instead:
+> same idea, scoped undo, and it runs against the deployed API. Kept for
+> reference until the seed scripts are ported off Supabase.
+
 The sandbox is a session-based testing environment. You **start** a session to seed realistic sample data, use the app normally, and **end** the session to wipe everything as if it never happened — including any orders, batches, status updates, new registrations, or profile changes you made during the session.
 
 All commands run from the `backend/` directory and require `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.

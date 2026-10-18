@@ -95,6 +95,24 @@ class _StubRepository extends BackendRepository {
   }
 
   final List<bool> adminBookingsForceRefresh = [];
+  final List<({String memberId, String reason})> rejections = [];
+
+  @override
+  Future<String?> getMemberDcphPhotoUrl(
+    String accessToken,
+    String memberId,
+  ) async {
+    return null;
+  }
+
+  @override
+  Future<void> rejectMember(
+    String accessToken,
+    String memberId, {
+    required String rejectionReason,
+  }) async {
+    rejections.add((memberId: memberId, reason: rejectionReason));
+  }
   final List<bool> adminMembersForceRefresh = [];
   final List<bool> adminRidersForceRefresh = [];
   final List<({String? date, bool forceRefresh})> batchRequests = [];
@@ -740,6 +758,57 @@ void main() {
       // by 92px at this width. Assert it explicitly so a regression reads as a
       // layout failure rather than a mystery finder miss.
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('rejecting a registration requires a reason', (tester) async {
+      final repo = _demoRepository();
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      final review = find.byKey(TestKeys.adminPendingApprove('member-2'));
+      await tester.ensureVisible(review);
+      await tester.pumpAndSettle();
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Reject Registration'));
+      await tester.tap(find.text('Reject Registration'));
+      await tester.pumpAndSettle();
+
+      FilledButton confirm() => tester.widget<FilledButton>(
+        find.byKey(TestKeys.adminConfirmRejection),
+      );
+
+      expect(confirm().onPressed, isNull);
+
+      await tester.tap(find.text('Other reason…'));
+      await tester.pumpAndSettle();
+      expect(confirm().onPressed, isNull);
+
+      final field = find.byKey(TestKeys.adminRejectionReasonField);
+      await tester.enterText(field, '   ');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Give the reason for rejecting this registration'),
+        findsOneWidget,
+      );
+      expect(confirm().onPressed, isNull);
+
+      await tester.enterText(field, '  Selfie does not match the ID  ');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Give the reason for rejecting this registration'),
+        findsNothing,
+      );
+      expect(confirm().onPressed, isNotNull);
+
+      await tester.ensureVisible(find.byKey(TestKeys.adminConfirmRejection));
+      await tester.tap(find.byKey(TestKeys.adminConfirmRejection));
+      await tester.pumpAndSettle();
+
+      expect(repo.rejections, [
+        (memberId: 'member-2', reason: 'Selfie does not match the ID'),
+      ]);
     });
   });
 }
