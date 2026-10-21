@@ -8,8 +8,9 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/notification_routes.dart';
+import '../../utils/date_display.dart';
 import '../../utils/error_messages.dart';
-import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../widgets/app_ui.dart';
 
 class MemberNotificationsScreen extends ConsumerStatefulWidget {
@@ -25,6 +26,7 @@ class _MemberNotificationsScreenState
   static const _pageSize = 20;
 
   final List<NotificationItem> _items = <NotificationItem>[];
+  Map<String, BookingSummary> _bookingsById = {};
   bool _initialLoading = true;
   bool _loadingMore = false;
   bool _hasMore = true;
@@ -47,6 +49,7 @@ class _MemberNotificationsScreenState
     if (token == null) {
       setState(() {
         _items.clear();
+        _bookingsById.clear();
         _initialLoading = false;
         _hasMore = false;
         _nextOffset = 0;
@@ -58,9 +61,16 @@ class _MemberNotificationsScreenState
       _error = null;
     });
     try {
+      final bookingsFuture = _loadBookings(token);
       final page = await ref
           .read(backendRepositoryProvider)
-          .notifications(token, limit: _pageSize, offset: 0, forceRefresh: true);
+          .notifications(
+            token,
+            limit: _pageSize,
+            offset: 0,
+            forceRefresh: true,
+          );
+      final bookings = await bookingsFuture;
       if (!mounted) {
         return;
       }
@@ -68,6 +78,7 @@ class _MemberNotificationsScreenState
         _items
           ..clear()
           ..addAll(page);
+        _bookingsById = bookings;
         _hasMore = page.length == _pageSize;
         _nextOffset = page.length;
         _initialLoading = false;
@@ -80,6 +91,19 @@ class _MemberNotificationsScreenState
         _error = error;
         _initialLoading = false;
       });
+    }
+  }
+
+  Future<Map<String, BookingSummary>> _loadBookings(String token) async {
+    try {
+      // Reuse the same cached list as member home, never fetch per card.
+      final page = await ref
+          .read(backendRepositoryProvider)
+          .memberBookings(token);
+      return {for (final booking in page.items) booking.id: booking};
+    } catch (_) {
+      // Booking details are optional; notifications still work without them.
+      return {};
     }
   }
 
@@ -197,6 +221,7 @@ class _MemberNotificationsScreenState
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppStatusColors.error),
             child: const Text('Clear all'),
           ),
         ],
@@ -311,12 +336,17 @@ class _MemberNotificationsScreenState
                               (item) => Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: Dismissible(
-                                  key: ValueKey('notification-dismiss-${item.id}'),
+                                  key: ValueKey(
+                                    'notification-dismiss-${item.id}',
+                                  ),
                                   direction: DismissDirection.endToStart,
                                   onDismissed: (_) => _dismiss(item),
                                   background: const _DismissBackground(),
                                   child: _NotificationCard(
                                     item: item,
+                                    booking:
+                                        _bookingsById[item.data?['orderId']
+                                            ?.toString()],
                                     onTap: () => _openNotification(item),
                                   ),
                                 ),
@@ -360,11 +390,11 @@ class _MemberNotificationsScreenState
   }
 
   List<_NotificationSection> _groupNotifications(List<NotificationItem> items) {
-    final now = philippineNow();
+    final now = SimulatedClock.now().toLocal();
     final sections = <String, List<NotificationItem>>{};
 
     for (final item in items) {
-      final parsed = parsePhilippineDisplayDateTime(item.createdAt);
+      final parsed = DateTime.tryParse(item.createdAt)?.toLocal();
       final label = _sectionLabel(parsed, now);
       sections.putIfAbsent(label, () => <NotificationItem>[]).add(item);
     }
@@ -378,8 +408,8 @@ class _MemberNotificationsScreenState
     if (value == null) {
       return 'Earlier';
     }
-    final today = DateTime(now.year, now.month, now.day);
-    final current = DateTime(value.year, value.month, value.day);
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final current = DateTime.utc(value.year, value.month, value.day);
     final difference = today.difference(current).inDays;
 
     if (difference <= 0) {
@@ -391,7 +421,7 @@ class _MemberNotificationsScreenState
     if (difference < 7) {
       return 'This Week';
     }
-    return DateFormat('MMMM yyyy').format(value);
+    return DateFormat('MMMM yyyy', 'en_US').format(value);
   }
 }
 
@@ -460,7 +490,7 @@ class _NotificationsHeader extends StatelessWidget {
                         key: TestKeys.notificationsMarkAllRead,
                         onPressed: onMarkAllRead,
                         style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
+                          foregroundColor: AppColors.textSecondary,
                           padding: EdgeInsets.zero,
                         ),
                         child: const Text('Mark All Read'),
@@ -484,7 +514,7 @@ class _DismissBackground extends StatelessWidget {
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: BoxDecoration(
-        color: AppColors.primary,
+        color: AppStatusColors.error,
         borderRadius: BorderRadius.circular(16),
       ),
       child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
@@ -493,14 +523,36 @@ class _DismissBackground extends StatelessWidget {
 }
 
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.item, required this.onTap});
+  const _NotificationCard({
+    required this.item,
+    required this.onTap,
+    this.booking,
+  });
 
   final NotificationItem item;
+  final BookingSummary? booking;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final meta = _notificationPresentation(item);
+    final recipient = booking?.recipientName.trim();
+    final title = recipient == null || recipient.isEmpty
+        ? item.title
+        : recipient;
+    final reference = booking?.referenceCode.trim();
+    final orderId = item.data?['orderId']?.toString();
+    final orderReference = reference == null || reference.isEmpty
+        ? orderId
+        : reference;
+    // Keep the reference in one quiet line, rather than repeating it in prose.
+    var body = item.body;
+    for (final value in {reference, orderId}) {
+      if (value != null && value.isNotEmpty) {
+        body = body.replaceAll(value, '');
+      }
+    }
+    body = body.replaceAll(RegExp(r' {2,}'), ' ').trim();
 
     return TestKeys.semantics(
       TestKeys.notificationItem(item.id),
@@ -543,24 +595,40 @@ class _NotificationCard extends StatelessWidget {
                         ],
                         Expanded(
                           child: Text(
-                            item.title,
-                            style: Theme.of(context).textTheme.titleMedium,
+                            title,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: item.isRead
+                                      ? FontWeight.w400
+                                      : FontWeight.w700,
+                                ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          _formatTimestamp(item.createdAt),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textTertiary),
                         ),
                       ],
                     ),
+                    if (orderReference != null &&
+                        orderReference.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Order $orderReference',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     Text(
-                      item.body,
+                      body,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _formatTimestamp(item.createdAt),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textTertiary,
                       ),
                     ),
                   ],
@@ -574,61 +642,101 @@ class _NotificationCard extends StatelessWidget {
   }
 
   _NotificationPresentation _notificationPresentation(NotificationItem item) {
-    final title = item.title.toLowerCase();
-    if (title.contains('delivered')) {
+    final data = item.data;
+    switch (data?['type']) {
+      case 'intraday_insertion':
+        return const _NotificationPresentation(
+          icon: Icons.local_shipping_outlined,
+          background: AppColors.surfaceAlt,
+          foreground: AppColors.textSecondary,
+        );
+    }
+
+    // Status changes carry orderId/status without a notification type.
+    switch (data?['status']) {
+      case 'delivered':
+        return const _NotificationPresentation(
+          icon: Icons.check_circle_outline_rounded,
+          background: AppStatusColors.successTint,
+          foreground: AppStatusColors.success,
+        );
+      case 'failed_attempt':
+        return const _NotificationPresentation(
+          icon: Icons.warning_amber_rounded,
+          background: AppStatusColors.warningTint,
+          foreground: AppStatusColors.warning,
+        );
+      case 'returned_to_sender':
+        return const _NotificationPresentation(
+          icon: Icons.warning_amber_rounded,
+          background: AppStatusColors.errorTint,
+          foreground: AppStatusColors.error,
+        );
+      case 'out_for_delivery':
+      case 'out_for_pickup':
+        return const _NotificationPresentation(
+          icon: Icons.local_shipping_outlined,
+          background: AppColors.surfaceAlt,
+          foreground: AppColors.textSecondary,
+        );
+      case 'picked_up':
+      case 'in_transit':
+      case 'arrived_at_hub':
+        return const _NotificationPresentation(
+          icon: Icons.inventory_2_outlined,
+          background: AppStatusColors.inProgressTint,
+          foreground: AppStatusColors.inProgress,
+        );
+      case 'order_placed':
+      case 'confirmed':
+      case 'batched':
+      case 'assigned':
+        return const _NotificationPresentation(
+          icon: Icons.assignment_outlined,
+          background: AppColors.surfaceAlt,
+          foreground: AppColors.textSecondary,
+        );
+      case 'rescheduled':
+        return const _NotificationPresentation(
+          icon: Icons.local_shipping_outlined,
+          background: AppStatusColors.warningTint,
+          foreground: AppStatusColors.warning,
+        );
+      case 'cancelled':
+        return const _NotificationPresentation(
+          icon: Icons.cancel_outlined,
+          background: AppStatusColors.neutralTint,
+          foreground: AppStatusColors.neutral,
+        );
+    }
+
+    if (data?.containsKey('podId') ?? false) {
       return const _NotificationPresentation(
         icon: Icons.check_circle_outline_rounded,
-        background: AppColors.tealTint,
-        foreground: AppColors.teal,
+        background: AppStatusColors.successTint,
+        foreground: AppStatusColors.success,
       );
     }
-    if (title.contains('picked up')) {
-      return const _NotificationPresentation(
-        icon: Icons.check_circle_outline_rounded,
-        background: AppColors.tealTint,
-        foreground: AppColors.teal,
-      );
-    }
-    if (title.contains('failed')) {
-      return const _NotificationPresentation(
-        icon: Icons.warning_amber_rounded,
-        background: AppColors.amberTint,
-        foreground: AppColors.amber,
-      );
-    }
-    if (title.contains('delivery') || title.contains('rider')) {
+    if (data?.containsKey('batchId') ?? false) {
       return const _NotificationPresentation(
         icon: Icons.local_shipping_outlined,
         background: AppColors.surfaceAlt,
         foreground: AppColors.textSecondary,
       );
     }
-    if (title.contains('booking')) {
-      return const _NotificationPresentation(
-        icon: Icons.assignment_outlined,
-        background: AppColors.surfaceAlt,
-        foreground: AppColors.textSecondary,
-      );
-    }
     return const _NotificationPresentation(
-      icon: Icons.inventory_2_outlined,
-      background: AppColors.amberTint,
-      foreground: AppColors.amber,
+      icon: Icons.notifications_none_rounded,
+      background: AppColors.surfaceAlt,
+      foreground: AppColors.textSecondary,
     );
   }
 
   String _formatTimestamp(String raw) {
-    final parsed = parsePhilippineDisplayDateTime(raw);
+    final parsed = DateTime.tryParse(raw);
     if (parsed == null) {
       return raw;
     }
-    final now = philippineNow();
-    final today = DateTime(now.year, now.month, now.day);
-    final current = DateTime(parsed.year, parsed.month, parsed.day);
-    if (today.difference(current).inDays == 0) {
-      return DateFormat('h:mm a').format(parsed);
-    }
-    return DateFormat('MMM d, h:mm a').format(parsed);
+    return formatCardTimestamp(parsed);
   }
 }
 
