@@ -50,7 +50,7 @@ void main() {
       await tester.pumpWidget(_wrap(const CreateBookingScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Item Description'), findsOneWidget);
+      expect(find.text('Item Description *'), findsOneWidget);
       final field = find.descendant(
         of: find.byKey(TestKeys.bookingItemDescription),
         matching: find.byType(TextField),
@@ -115,7 +115,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Parcel Size & Weight'), findsOneWidget);
-      expect(find.text('Special Handling'), findsOneWidget);
+      expect(find.text('Special Handling (optional)'), findsOneWidget);
       expect(find.byKey(TestKeys.bookingItemLength), findsOneWidget);
       expect(find.byKey(TestKeys.bookingItemWeight), findsOneWidget);
       expect(find.byKey(TestKeys.bookingFragileToggle), findsOneWidget);

@@ -187,7 +187,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, const RegisterScreen());
-    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Email *'), findsOneWidget);
     final email = find.descendant(
       of: find.byKey(TestKeys.registerEmail),
       matching: find.byType(TextField),
@@ -260,22 +260,23 @@ void main() {
     );
   });
 
-  testWidgets('SavedAddressesScreen keeps address format and plain label', (
-    tester,
-  ) async {
-    await _pump(tester, const SavedAddressesScreen());
-    await tester.tap(find.byIcon(Icons.add).first);
-    await tester.pumpAndSettle();
-    expect(find.text('Label'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(_field('Label')).decoration?.helperText,
-      isNull,
-    );
-    expect(
-      tester.widget<TextField>(_field('Address')).decoration?.helperText,
-      isNull,
-    );
-  });
+  testWidgets(
+    'SavedAddressesScreen labels required fields and keeps map picker',
+    (tester) async {
+      await _pump(tester, const SavedAddressesScreen());
+      await tester.tap(find.byIcon(Icons.add).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Label *'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(_field('Label *')).decoration?.helperText,
+        isNull,
+      );
+      expect(
+        tester.widget<TextField>(_field('Address *')).decoration?.helperText,
+        isNull,
+      );
+    },
+  );
 
   testWidgets(
     'AdminCreateOrderScreen keeps address constraints without COD narration',
@@ -315,8 +316,8 @@ void main() {
   testWidgets('CreateBookingScreen drops field example hints', (tester) async {
     await _pump(tester, const CreateBookingScreen());
     expect(find.text('Remarks (optional)'), findsOneWidget);
-    expect(find.text('Item Description'), findsOneWidget);
-    expect(find.text('Special Handling'), findsOneWidget);
+    expect(find.text('Item Description *'), findsOneWidget);
+    expect(find.text('Special Handling (optional)'), findsOneWidget);
     final remarks = find.descendant(
       of: find.byWidgetPredicate(_isUnkeyedFormField),
       matching: find.byWidgetPredicate(_isTwoLineTextField),

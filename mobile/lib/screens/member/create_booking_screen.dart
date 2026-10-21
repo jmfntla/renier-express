@@ -79,12 +79,23 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   List<SavedAddress> _senderAddresses = [];
   List<SavedAddress> _recipientAddresses = [];
   SavedAddress? _selectedSenderAddress;
+  String? _preselectedPickupLabel;
   SavedAddress? _selectedRecipientAddress;
 
   bool get _isTestMode => RuntimeEnv.env == 'test';
 
   String? get _userId => ref.read(sessionProvider)?.id;
   String? get _token => ref.read(sessionProvider)?.accessToken;
+
+  String get _cutoffLabel {
+    final parts = _cutoffTime.split(':');
+    final hour = int.tryParse(parts.first) ?? 20;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    return formatPhilippineCalendarDate(
+      DateTime(2000, 1, 1, hour, minute),
+      'h:mm a',
+    );
+  }
 
   DateTime get _earliestPickupDate {
     final today = philippineToday();
@@ -198,32 +209,25 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
           _senderAddresses = sender;
           _recipientAddresses = recipient;
         });
-        _applyDefaultSenderAddress();
+        _preselectSenderAddress();
       }
     } catch (_) {
       // Saved addresses are optional convenience; silently ignore errors.
     }
   }
 
-  /// Default the pickup point to the booking user's saved/default sender
-  /// address so different members produce distinct pickup coordinates.
-  ///
-  /// Only applies when no pickup address has been chosen yet (so it never
-  /// clobbers a manual selection) and the user actually has a saved address.
-  /// Falls back to [MapsConfig.fallbackPickup] otherwise.
-  void _applyDefaultSenderAddress() {
-    if (_senderAddresses.isEmpty) return;
-    // Respect any pickup address the user already picked manually.
-    if (_pickupAddressController.text.trim().isNotEmpty) return;
-
-    // Prefer an explicitly-labelled default ("Default"/"Home"), else the
-    // first saved sender address.
-    final defaultAddress = _senderAddresses.firstWhere((a) {
-      final label = a.label.toLowerCase();
-      return label.contains('default') || label.contains('home');
-    }, orElse: () => _senderAddresses.first);
-
-    _applySavedAddress(defaultAddress, isSender: true);
+  /// Preselect a saved pickup only while the member has not chosen one.
+  void _preselectSenderAddress() {
+    if (_senderAddresses.isEmpty ||
+        _pickupAddressController.text.trim().isNotEmpty) {
+      return;
+    }
+    final address = _senderAddresses.firstWhere(
+      (a) => a.label.toLowerCase().contains('home'),
+      orElse: () => _senderAddresses.first,
+    );
+    _applySavedAddress(address, isSender: true);
+    setState(() => _preselectedPickupLabel = address.label);
   }
 
   @override
@@ -310,6 +314,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     setState(() {
       controller.text = selection.address;
       if (pickup) {
+        _preselectedPickupLabel = null;
         _pickupLat = selection.latitude;
         _pickupLng = selection.longitude;
         _selectedSenderAddress = _findMatchingSavedAddress(isSender: true);
@@ -377,6 +382,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   void _applySavedAddress(SavedAddress address, {required bool isSender}) {
     setState(() {
       if (isSender) {
+        _preselectedPickupLabel = null;
         _senderNameController.text = address.personName;
         _senderContactController.text = address.contactNumber;
         _pickupAddressController.text = address.address;
@@ -435,7 +441,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         ? _pickupAddressController.text
         : _dropoffAddressController.text;
 
-    return name.trim().isNotEmpty &&
+    final lat = isSender ? _pickupLat : _dropoffLat;
+    final lng = isSender ? _pickupLng : _dropoffLng;
+    return lat.isFinite &&
+        lng.isFinite &&
+        lat.abs() <= 90 &&
+        lng.abs() <= 180 &&
+        (lat != 0 || lng != 0) &&
+        !looksLikeCoordinatePair(address) &&
+        name.trim().isNotEmpty &&
         contact.trim().isNotEmpty &&
         address.trim().isNotEmpty;
   }
@@ -443,6 +457,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   void _refreshSavedSelection({required bool isSender}) {
     setState(() {
       if (isSender) {
+        _preselectedPickupLabel = null;
         _selectedSenderAddress = _findMatchingSavedAddress(isSender: true);
       } else {
         _selectedRecipientAddress = _findMatchingSavedAddress(isSender: false);
@@ -525,29 +540,56 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       text: data.isSender ? 'My Address' : data.name,
     );
 
+    final labelFormKey = GlobalKey<FormState>();
     final saved = await showDialog<SavedAddress>(
       context: dialogContext,
       builder: (ctx) => AlertDialog(
         title: Text(
           data.isSender ? 'Save Sender Address?' : 'Save Recipient Address?',
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Save "${data.address}" for quick use next time?',
-              style: Theme.of(ctx).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: labelController,
-              decoration: const InputDecoration(
-                hintText: 'Label (e.g. Home, Office)',
-                border: OutlineInputBorder(),
+        content: Form(
+          key: labelFormKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Save "${data.address}" for quick use next time?',
+                style: Theme.of(ctx).textTheme.bodyMedium,
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              const Text('* Required'),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: labelController,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: InputFormatters.maxLength(40),
+                validator: (value) {
+                  final required = Validators.required(value, label: 'Label');
+                  if (required != null) return required;
+                  final addresses = data.isSender
+                      ? _senderAddresses
+                      : _recipientAddresses;
+                  for (final address in addresses) {
+                    if (address.label.trim().toLowerCase() ==
+                        value!.trim().toLowerCase()) {
+                      return 'You already have an address called ${address.label.trim()}. '
+                          'Use a different name, such as ${address.label.trim()}, Malolos.';
+                    }
+                  }
+                  return null;
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Label *',
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  hintText: 'Each name must be different (e.g. Home, Office)',
+                  hintMaxLines: 2,
+                  errorMaxLines: 5,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -556,13 +598,12 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
           ),
           FilledButton(
             onPressed: () {
+              if (!labelFormKey.currentState!.validate()) return;
               Navigator.pop(
                 ctx,
                 SavedAddress(
                   id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  label: labelController.text.trim().isEmpty
-                      ? (data.isSender ? 'My Address' : data.name)
-                      : labelController.text.trim(),
+                  label: labelController.text.trim(),
                   personName: data.name,
                   contactNumber: data.contact,
                   address: data.address,
@@ -828,6 +869,8 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        const Text('* Required'),
+                        const SizedBox(height: 12),
                         // ── Pickup / Sender section ─────────────────────
                         Text(
                           'Pickup Details',
@@ -878,6 +921,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         const SizedBox(height: 14),
                         _SavedAddressChip(
                           selected: _selectedSenderAddress,
+                          preselectedLabel: _preselectedPickupLabel,
                           savedCount: _senderAddresses.length,
                           isSender: true,
                           onTap: () => _showSavedAddressPicker(isSender: true),
@@ -885,7 +929,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         const SizedBox(height: 14),
 
                         Text(
-                          'Sender Name',
+                          'Sender Name *',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
@@ -911,7 +955,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Sender Phone',
+                          'Sender Phone *',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
@@ -937,7 +981,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Pickup Address',
+                          'Pickup Address *',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
@@ -985,7 +1029,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         const SizedBox(height: 14),
 
                         Text(
-                          'Recipient Name',
+                          'Recipient Name *',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
@@ -1016,7 +1060,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Recipient Phone',
+                          'Recipient Phone *',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
@@ -1047,7 +1091,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Delivery Address',
+                          'Delivery Address *',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
@@ -1106,7 +1150,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Item Description',
+                          'Item Description *',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
@@ -1212,7 +1256,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         const SizedBox(height: 18),
 
                         Text(
-                          'Special Handling',
+                          'Special Handling (optional)',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 10),
@@ -1244,6 +1288,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                           TextFormField(
                             key: TestKeys.bookingHandlingNotes,
                             controller: _handlingNotesController,
+                            decoration: const InputDecoration(
+                              labelText: 'Handling notes (optional)',
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
+                            ),
                             maxLines: 2,
                             textCapitalization: TextCapitalization.sentences,
                             autovalidateMode:
@@ -1282,7 +1331,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                         if (_paymentOnDelivery) ...[
                           const SizedBox(height: 14),
                           Text(
-                            'Item Amount to Collect',
+                            'Item Amount to Collect *',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 8),
@@ -1340,12 +1389,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             Expanded(
                               child: _DateStub(
                                 fieldKey: TestKeys.bookingPickupDate,
-                                label: 'Pickup',
+                                label: 'Pickup *',
                                 value: _isIntraday
-                                    ? 'Today'
+                                    ? formatPhilippineCalendarDate(
+                                        philippineToday(),
+                                        'MMM d',
+                                      )
                                     : formatPhilippineCalendarDate(
                                         _pickupDate,
-                                        'MMM d, yyyy',
+                                        'MMM d',
                                       ),
                                 onTap: _pickPickupDate,
                               ),
@@ -1354,10 +1406,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                             Expanded(
                               child: _DateStub(
                                 fieldKey: TestKeys.bookingDeliveryDate,
-                                label: 'Delivery',
+                                label: 'Delivery *',
                                 value: formatPhilippineCalendarDate(
                                   _deliveryDate,
-                                  'MMM d, yyyy',
+                                  'MMM d',
                                 ),
                                 onTap: _pickDeliveryDate,
                               ),
@@ -1376,7 +1428,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  'Past the $_cutoffTime daily cutoff — next-day slots are closed. Earliest pickup: ${formatPhilippineCalendarDate(_earliestPickupDate, 'MMM d, yyyy')}.',
+                                  'Past the $_cutoffLabel daily cutoff — next-day slots are closed. Earliest pickup: ${formatPhilippineCalendarDate(_earliestPickupDate, 'MMM d')}.',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ),
@@ -1420,6 +1472,14 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     final address = value?.trim() ?? '';
     if (address.isEmpty) {
       return requiredMessage;
+    }
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude.abs() > 90 ||
+        longitude.abs() > 180 ||
+        (latitude == 0 && longitude == 0) ||
+        looksLikeCoordinatePair(address)) {
+      return 'Pick this address on the map before booking.';
     }
     final coverage = _coverageErrorFor(address, latitude, longitude);
     if (coverage != null) {
@@ -1529,12 +1589,14 @@ class _SavedAddressChip extends StatelessWidget {
     required this.isSender,
     required this.onTap,
     this.selected,
+    this.preselectedLabel,
   });
 
   final int savedCount;
   final bool isSender;
   final VoidCallback onTap;
   final SavedAddress? selected;
+  final String? preselectedLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1546,8 +1608,11 @@ class _SavedAddressChip extends StatelessWidget {
     final Color iconColor = AppColors.teal;
     final Color textColor = AppColors.teal;
     final Color chevronColor = AppColors.teal;
-    final String mainText =
-        'Select Saved ${isSender ? "Sender" : "Recipient"} Address';
+    final String mainText = preselectedLabel != null
+        ? 'Preselected: $preselectedLabel - Change'
+        : selected != null
+        ? '${selected!.label} - Change'
+        : 'Select Saved ${isSender ? "Sender" : "Recipient"} Address';
     final IconData leadIcon = isSelected
         ? Icons.bookmark_rounded
         : Icons.bookmark_border_rounded;
@@ -1892,7 +1957,8 @@ class _MeasurementField extends StatelessWidget {
         validator: validator,
         onChanged: onChanged,
         decoration: InputDecoration(
-          labelText: label,
+          labelText: '$label (optional)',
+          floatingLabelBehavior: FloatingLabelBehavior.always,
           hintText: hintText,
           suffixText: suffix,
           isDense: true,
@@ -2073,7 +2139,7 @@ class _TimeWindowPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Preferred Time Window',
+          'Preferred Time Window (optional)',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),

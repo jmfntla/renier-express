@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/screens/member/address_picker_screen.dart';
+import 'package:renier_express/services/places_service.dart';
 
 // Regression guards for the 2026-09-08 sweep:
 //   F32 - the search field autofocused, so the map opened under the keyboard
@@ -101,5 +102,117 @@ void main() {
 
     expect(find.text('Address is required.'), findsNothing);
     expect(find.text(_unnamedPinMessage), findsNothing);
+  });
+
+  testWidgets('readout hides coordinates for a named or unnamed pin', (
+    tester,
+  ) async {
+    _useTallViewport(tester);
+    await tester.pumpWidget(_wrap(_picker()));
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned location'), findsOneWidget);
+    expect(find.text('14.40810, 121.04150'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _wrap(_picker(initialAddress: '14.40810, 121.04150')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('14.40810, 121.04150'), findsNothing);
+    final search = tester.widget<TextField>(find.byKey(TestKeys.addressSearch));
+    expect(search.controller!.text, isEmpty);
+  });
+
+  testWidgets('typing a nickname cannot confirm an unresolved pin', (
+    tester,
+  ) async {
+    _useTallViewport(tester);
+    await tester.pumpWidget(_wrap(_picker()));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(TestKeys.addressSearch),
+      "JT's Apartment",
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(TestKeys.addressUseAddress));
+    expect(
+      find.text('Choose a search result or pick the address on the map.'),
+      findsOneWidget,
+    );
+    expect(find.text('Pinned location'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('editing search text cannot rename an existing pin', (
+    tester,
+  ) async {
+    _useTallViewport(tester);
+    const original = '123 Valero Street, Makati';
+    await tester.pumpWidget(_wrap(_picker(initialAddress: original)));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(TestKeys.addressSearch),
+      'A different place',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(original), findsOneWidget);
+    await _tap(tester, find.byKey(TestKeys.addressUseAddress));
+    expect(
+      find.text('Choose a search result or pick the address on the map.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets(
+    'named pin confirmation returns its actual address and coordinates',
+    (tester) async {
+      _useTallViewport(tester);
+      AddressSelection? selection;
+      await tester.pumpWidget(
+        _wrap(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                selection = await Navigator.of(context).push<AddressSelection>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        _picker(initialAddress: '123 Valero Street, Makati'),
+                  ),
+                );
+              },
+              child: const Text('Open picker'),
+            ),
+          ),
+        ),
+      );
+      await _tap(tester, find.text('Open picker'));
+      expect(find.text('14.40810, 121.04150'), findsNothing);
+      await _tap(tester, find.byKey(TestKeys.addressUseAddress));
+      expect(selection!.address, '123 Valero Street, Makati');
+      expect(selection!.latitude, 14.4081);
+      expect(selection!.longitude, 121.0415);
+    },
+  );
+
+  testWidgets('zero coordinates cannot be confirmed', (tester) async {
+    _useTallViewport(tester);
+    await tester.pumpWidget(
+      _wrap(
+        const AddressPickerScreen(
+          title: 'Pickup Address',
+          initialAddress: '123 Valero Street, Makati',
+          initialLatitude: 0,
+          initialLongitude: 0,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(TestKeys.addressUseAddress));
+    expect(
+      find.text('Pick this address on the map before saving.'),
+      findsOneWidget,
+    );
+    expect(find.byType(AddressPickerScreen), findsOneWidget);
   });
 }
