@@ -61,7 +61,7 @@ class DemoRepository {
       type: 'DELIVERY',
       contactName: 'Ana Cruz',
       address: 'Paranaque City',
-      status: 'Out for Delivery',
+      status: 'Out for delivery',
       orderStatus: 'out_for_delivery',
       referenceCode: 'RE-20260423-0001',
       batchId: 'BATCH-001',

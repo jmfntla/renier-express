@@ -182,7 +182,7 @@ class _WelcomePage extends StatelessWidget {
 //   Step 1 of 3 — pickup address, recipient info, item description
 //   Step 2 of 3 — delivery date (capacity calendar) + time window
 //   Step 3 of 3 — confirm and submit
-// Icon matches the "Book a Delivery" hero card on the member home screen.
+// Icon matches the "Book a delivery" hero card on the member home screen.
 
 class _HowToBookPage extends StatelessWidget {
   const _HowToBookPage();
@@ -214,9 +214,9 @@ class _HowToBookPage extends StatelessWidget {
             child: Text(
               'Booking in 3 steps',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(height: 28),
@@ -235,7 +235,7 @@ class _HowToBookPage extends StatelessWidget {
             description:
                 'Choose an available batch date from the calendar. '
                 'Select a morning, afternoon, or evening time window. '
-                'Flat ₱100 per booking.',
+                'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
           ),
           const SizedBox(height: 20),
           _BookingStep(
@@ -290,9 +290,9 @@ class _GoodToKnowPage extends StatelessWidget {
             child: Text(
               'App features',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(height: 28),
@@ -301,8 +301,7 @@ class _GoodToKnowPage extends StatelessWidget {
             iconColor: AppColors.primary,
             iconBg: AppColors.primaryTint,
             title: 'Batch deliveries',
-            description:
-                'We batch your order together with other orders.',
+            description: 'We batch your order together with other orders.',
           ),
           const SizedBox(height: 20),
           _InfoRow(
@@ -431,10 +430,7 @@ class _InfoRow extends StatelessWidget {
         Container(
           width: 36,
           height: 36,
-          decoration: BoxDecoration(
-            color: iconBg,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
           child: Icon(icon, color: iconColor, size: 18),
         ),
         const SizedBox(width: 14),
@@ -505,7 +501,7 @@ class _LastPageActions extends StatelessWidget {
           width: double.infinity,
           child: ElevatedButton(
             onPressed: onBook,
-            child: const Text('Book a Delivery'),
+            child: const Text('Book a delivery'),
           ),
         ),
         const SizedBox(height: 10),

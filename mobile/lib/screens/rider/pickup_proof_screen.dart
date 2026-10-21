@@ -170,7 +170,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
         message: [
           if (_remarksController.text.trim().isNotEmpty)
             'Remarks: ${_remarksController.text.trim()}',
-          'This will save proof of pickup and move the stop to Picked Up.',
+          'This will save proof of pickup and move the stop to picked up.',
         ].join('\n\n'),
         confirmLabel: 'Yes, Submit',
       ),

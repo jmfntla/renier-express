@@ -8,8 +8,10 @@ import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../utils/date_display.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
@@ -35,8 +37,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
   }
 
   @override
-  Future<void> onLiveRefresh() =>
-      _refresh(silent: true, forceRefresh: true);
+  Future<void> onLiveRefresh() => _refresh(silent: true, forceRefresh: true);
 
   Future<List<BookingSummary>> _loadBookings({bool forceRefresh = false}) {
     final session = ref.read(sessionProvider);
@@ -123,7 +124,26 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
         final allActiveBookings = bookings
             .where((booking) => !_isDoneState(booking.status))
             .toList();
-        final activeBookings = allActiveBookings.take(3).toList();
+        final now = SimulatedClock.now();
+        final waitingBookings = allActiveBookings
+            .where((booking) => _isWaitingForRider(booking, now))
+            .toList();
+        final attentionBookings = [
+          for (final status in const ['failed_attempt', 'out_for_delivery'])
+            ...allActiveBookings.where((booking) => booking.status == status),
+          ...waitingBookings,
+          ...allActiveBookings.where(
+            (booking) => booking.status == 'out_for_pickup',
+          ),
+        ];
+        final ongoingBookings = allActiveBookings
+            .where(
+              (booking) =>
+                  !_needsAttention(booking.status) &&
+                  !_isWaitingForRider(booking, now),
+            )
+            .toList();
+        final activeBookings = ongoingBookings.take(3).toList();
         final recentBookings = bookings
             .where((booking) => _isDoneState(booking.status))
             .take(3)
@@ -196,7 +216,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Book a Delivery',
+                                            'Book a delivery',
                                             style: TextStyle(
                                               color: Colors.white,
                                               fontSize: 20,
@@ -220,9 +240,31 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                             ),
                           ),
                           const SizedBox(height: 22),
+                          if (attentionBookings.isNotEmpty) ...[
+                            const _SectionTitle(title: 'Needs your attention'),
+                            const SizedBox(height: 12),
+                            ...attentionBookings.map(
+                              (booking) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _MemberOrderCard(
+                                  booking: booking,
+                                  showTrack: true,
+                                  actionLabel:
+                                      booking.status == 'failed_attempt'
+                                      ? 'Reschedule'
+                                      : booking.status == 'out_for_delivery'
+                                      ? 'Track'
+                                      : null,
+                                  message: _attentionMessage(booking),
+                                  onTrack: () => _openBookingDetail(booking.id),
+                                  onTap: () => _openBookingDetail(booking.id),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                          ],
                           _SectionTitle(
-                            title:
-                                'Ongoing Orders (${allActiveBookings.length})',
+                            title: 'Ongoing Orders (${ongoingBookings.length})',
                             titleKey: TestKeys.memberHomeActiveSection,
                             actionLabel: 'View All',
                             actionKey: TestKeys.memberHomeViewAllActive,
@@ -247,9 +289,9 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               const EmptyStateCard(
                                 key: TestKeys.memberHomeEmptyActive,
                                 icon: Icons.inventory_2_outlined,
-                                title: 'No active orders',
+                                title: 'No ongoing orders',
                                 message:
-                                    'Track cards will appear here once bookings are moving.',
+                                    'Your other active bookings will appear here.',
                               ),
                             )
                           else
@@ -307,12 +349,50 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
     );
   }
 
-  bool _isDoneState(String status) {
-    final normalized = status.toLowerCase();
-    return normalized.contains('deliver') ||
-        normalized.contains('cancel') ||
-        normalized.contains('fail');
+  bool _isDoneState(String status) =>
+      const {'delivered', 'cancelled', 'returned_to_sender'}.contains(status);
+
+  bool _isWaitingForRider(BookingSummary booking, DateTime now) {
+    final deadline = DateTime.tryParse(booking.intradayExpiresAt ?? '');
+    return booking.status == 'order_placed' &&
+        deadline != null &&
+        deadline.isAfter(now);
   }
+
+  String? _attentionMessage(BookingSummary booking) {
+    if (booking.status == 'out_for_pickup') {
+      return 'Have the parcel ready';
+    }
+    if (booking.status == 'out_for_delivery') {
+      final computedAt = DateTime.tryParse(booking.etaComputedAt ?? '');
+      final minutes = booking.estimatedDeliveryMinutes;
+      if (computedAt != null &&
+          minutes != null &&
+          minutes.isFinite &&
+          minutes >= 0) {
+        final arrival = computedAt.add(
+          Duration(
+            milliseconds: (minutes * Duration.millisecondsPerMinute).round(),
+          ),
+        );
+        return 'Estimated arrival ${formatTime(arrival)}';
+      }
+    }
+    if (booking.status == 'order_placed') {
+      final deadline = DateTime.tryParse(booking.intradayExpiresAt ?? '');
+      if (deadline != null) {
+        return 'Waiting for a rider to accept. '
+            'Response due by ${formatTime(deadline)}.';
+      }
+    }
+    return null;
+  }
+
+  bool _needsAttention(String status) => const {
+    'failed_attempt',
+    'out_for_delivery',
+    'out_for_pickup',
+  }.contains(status);
 
   void _setUnreadFlag(bool hasUnread) {
     ref.read(unreadNotificationsProvider.notifier).state = hasUnread;
@@ -372,12 +452,16 @@ class _MemberOrderCard extends StatelessWidget {
   const _MemberOrderCard({
     required this.booking,
     this.showTrack = false,
+    this.actionLabel = 'Track',
+    this.message,
     this.onTrack,
     this.onTap,
   });
 
   final BookingSummary booking;
   final bool showTrack;
+  final String? actionLabel;
+  final String? message;
   final VoidCallback? onTrack;
   final VoidCallback? onTap;
 
@@ -456,10 +540,17 @@ class _MemberOrderCard extends StatelessWidget {
                               ),
                         ),
                       ),
+                    if (message != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        message!,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ],
                 ),
               ),
-              if (showTrack)
+              if (showTrack && actionLabel != null)
                 TestKeys.semantics(
                   TestKeys.memberHomeTrackOrder(booking.id),
                   TextButton(
@@ -473,10 +564,10 @@ class _MemberOrderCard extends StatelessWidget {
                         vertical: 8,
                       ),
                     ),
-                    child: const Text('Track'),
+                    child: Text(actionLabel!),
                   ),
                 )
-              else
+              else if (!showTrack)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,

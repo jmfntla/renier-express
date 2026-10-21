@@ -124,6 +124,25 @@ void main() {
   });
 
   group('the rider action offered at a stop', () {
+    test(
+      'rider action captions use sentence case and preserve POD acronym',
+      () {
+        const labels = {
+          'out_for_pickup': 'Mark out for pickup',
+          'submit_pop': 'Capture proof of pickup',
+          'picked_up': 'Mark picked up',
+          'arrived_at_hub': 'Mark as arrived at hub',
+          'out_for_delivery': 'Mark out for delivery',
+          'failed_attempt': 'Mark failed attempt',
+          'rescheduled': 'Reschedule delivery',
+          'submit_pod': 'Capture POD & complete',
+        };
+        for (final entry in labels.entries) {
+          expect(riderActionLabel(entry.key), entry.value);
+        }
+      },
+    );
+
     test('a pickup stop never offers POD, whatever the order has done', () {
       final action = riderPrimaryAction(StopKind.pickup, 'out_for_delivery');
       expect(action, isNot('submit_pod'));
@@ -135,7 +154,7 @@ void main() {
         riderPrimaryAction(StopKind.pickup, 'out_for_pickup'),
         'submit_pop',
       );
-      expect(riderActionLabel('submit_pop'), 'Capture Proof of Pickup');
+      expect(riderActionLabel('submit_pop'), 'Capture proof of pickup');
     });
 
     test('a delivery stop out for delivery captures POD', () {
@@ -143,7 +162,7 @@ void main() {
         riderPrimaryAction(StopKind.delivery, 'out_for_delivery'),
         'submit_pod',
       );
-      expect(riderActionLabel('submit_pod'), 'Capture POD & Complete');
+      expect(riderActionLabel('submit_pod'), 'Capture POD & complete');
     });
 
     test('only a delivery stop offers the failed-attempt fallback', () {
@@ -151,10 +170,7 @@ void main() {
         riderSecondaryAction(StopKind.delivery, 'out_for_delivery'),
         'failed_attempt',
       );
-      expect(
-        riderSecondaryAction(StopKind.pickup, 'out_for_delivery'),
-        isNull,
-      );
+      expect(riderSecondaryAction(StopKind.pickup, 'out_for_delivery'), isNull);
     });
   });
 

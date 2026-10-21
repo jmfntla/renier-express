@@ -49,7 +49,9 @@ class _AdminRiderDetailScreenState
         deliveriesByDate: const [],
       );
     }
-    return ref.read(backendRepositoryProvider).riderAnalytics(
+    return ref
+        .read(backendRepositoryProvider)
+        .riderAnalytics(
           token,
           widget.riderId,
           from: widget.from,
@@ -68,7 +70,10 @@ class _AdminRiderDetailScreenState
     try {
       final parts = key.split('-');
       final d = DateTime(
-          int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+        int.parse(parts[2]),
+      );
       const months = [
         '',
         'Jan',
@@ -94,9 +99,7 @@ class _AdminRiderDetailScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(widget.riderName ?? 'Rider Detail'),
-      ),
+      appBar: AppBar(title: Text(widget.riderName ?? 'Rider Detail')),
       body: FutureBuilder<RiderAnalyticsSummary>(
         future: _future,
         builder: (context, snapshot) {
@@ -163,10 +166,7 @@ class _AdminRiderDetailScreenState
             foregroundColor: Colors.white,
             child: Text(
               _initials(data.riderName),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(width: 14),
@@ -177,8 +177,8 @@ class _AdminRiderDetailScreenState
                 Text(
                   data.riderName,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 if (rangeLabel.isNotEmpty) ...[
                   const SizedBox(height: 3),
@@ -193,8 +193,8 @@ class _AdminRiderDetailScreenState
                       Text(
                         rangeLabel,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -231,7 +231,7 @@ class _AdminRiderDetailScreenState
           iconBg: AppColors.primaryTint,
         ),
         _StatCard(
-          label: 'Failed Attempts',
+          label: 'Failed attempts',
           value: '${data.failedAttempts}',
           icon: Icons.cancel_outlined,
           iconTint: AppColors.amber,
@@ -260,9 +260,9 @@ class _AdminRiderDetailScreenState
       children: [
         Text(
           'Daily Deliveries',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         SurfaceCard(
@@ -318,9 +318,9 @@ class _StatCard extends StatelessWidget {
           const Spacer(),
           Text(
             value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -350,9 +350,9 @@ class _DailyBar extends StatelessWidget {
             width: 52,
             child: Text(
               date,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
           ),
           const SizedBox(width: 8),
@@ -385,9 +385,9 @@ class _DailyBar extends StatelessWidget {
             child: Text(
               '$count',
               textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],

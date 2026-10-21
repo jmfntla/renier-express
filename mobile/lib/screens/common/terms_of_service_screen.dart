@@ -33,10 +33,10 @@ class TermsOfServiceScreen extends StatelessWidget {
           'All bookings are subject to daily capacity limits and delivery area coverage.',
         ),
         _TosBulletList([
-          'Bookings for next-day delivery must be placed before the daily cutoff time of 8:00 PM (Philippine Time).',
+          'Bookings for next-day delivery must be placed before the daily cutoff shown on the booking form.',
           'Same-day (intraday) bookings are accepted subject to rider availability.',
           'Bookings outside our covered service area will not be accepted.',
-          'Once a booking is assigned to a batch or picked up by a rider, cancellation is no longer possible.',
+          'You can cancel a booking until the rider sets out for pickup, while it is placed, confirmed, batched, or assigned.',
         ]),
       ],
     ),
@@ -45,7 +45,7 @@ class TermsOfServiceScreen extends StatelessWidget {
       heading: 'Payments & Fees',
       blocks: [
         _TosParagraph(
-          'A flat delivery fee of PHP 100 applies to each booking regardless of distance within the coverage area.',
+          'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
         ),
         _TosParagraph(
           'For Cash on Delivery (COD) orders, the recipient pays the declared item amount plus the delivery fee upon receipt. Renier Express is not responsible for incorrect item amounts entered by the sender. Disputes regarding COD collection must be raised within 24 hours of delivery.',

@@ -11,6 +11,7 @@ import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/member/booking_detail_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
+import 'package:renier_express/utils/simulated_clock.dart';
 
 class _StubRepository extends BackendRepository {
   _StubRepository({required this.stubDetail, this.stubTracking})
@@ -80,6 +81,9 @@ BookingDetail _booking({
   double deliveryFeeAmount = 100,
   double totalCollectionAmount = 100,
   List<BookingHistoryEntry> history = const [],
+  PodSummary? pod,
+  PickupProofSummary? pickupProof,
+  bool canRate = false,
 }) {
   return BookingDetail(
     id: 'booking-1',
@@ -100,6 +104,9 @@ BookingDetail _booking({
     hasAssignedRider: hasAssignedRider,
     itemDescription: 'Diecast cars (x5)',
     history: history,
+    pod: pod,
+    pickupProof: pickupProof,
+    canRate: canRate,
     paymentOnDelivery: paymentOnDelivery,
     codAmount: codAmount,
     deliveryFeeAmount: deliveryFeeAmount,
@@ -115,9 +122,7 @@ Widget _wrap(_StubRepository repo) {
         (ref) => _FakeSessionNotifier(_fakeMember(), repo, ref),
       ),
     ],
-    child: const MaterialApp(
-      home: BookingDetailScreen(bookingId: 'booking-1'),
-    ),
+    child: const MaterialApp(home: BookingDetailScreen(bookingId: 'booking-1')),
   );
 }
 
@@ -177,8 +182,7 @@ Future<void> _tapBookingBack(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// The actions sit at the bottom of a long scroll view, below the fold at the
-/// default test viewport size.
+/// Keep action taps independent of the detail page's scroll position.
 Future<void> _tapCancel(WidgetTester tester) async {
   await tester.ensureVisible(find.byKey(TestKeys.bookingCancel));
   await tester.pumpAndSettle();
@@ -194,6 +198,169 @@ Color? _timelineDotColor(WidgetTester tester, String entryId) {
 }
 
 void main() {
+  group('BookingDetailScreen website alignment', () {
+    for (final status in [
+      'order_placed',
+      'confirmed',
+      'batched',
+      'assigned',
+      'out_for_pickup',
+      'picked_up',
+      'in_transit',
+      'arrived_at_hub',
+      'out_for_delivery',
+      'failed_attempt',
+      'delivered',
+      'cancelled',
+      'returned_to_sender',
+    ]) {
+      testWidgets('cancel permission matches backend for $status', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _wrap(_StubRepository(stubDetail: _booking(status: status))),
+        );
+        await tester.pumpAndSettle();
+        final cancellable = const {
+          'order_placed',
+          'confirmed',
+          'batched',
+          'assigned',
+        }.contains(status);
+        expect(
+          find.byKey(TestKeys.bookingCancel),
+          cancellable ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    testWidgets('status leads ETA and rider before booking information', (
+      tester,
+    ) async {
+      final repo = _StubRepository(
+        stubDetail: _booking(
+          status: 'out_for_delivery',
+          estimatedDeliveryMinutes: 42,
+          hasAssignedRider: true,
+        ),
+        stubTracking: const DeliveryTracking(
+          available: true,
+          status: 'out_for_delivery',
+          rider: TrackedRider(
+            firstName: 'Rico',
+            fullName: 'Rico Rider',
+            contactNumber: '09170000002',
+          ),
+        ),
+      );
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+      final ordered = [
+        find.byKey(TestKeys.bookingDetailStatus),
+        find.text('Estimated delivery time'),
+        find.text('Rico Rider'),
+        find.text('RE-2026-0042'),
+      ];
+      var previousY = -1.0;
+      for (final finder in ordered) {
+        expect(finder, findsOneWidget);
+        final y = tester.getTopLeft(finder).dy;
+        expect(y, greaterThan(previousY));
+        previousY = y;
+      }
+      expect(find.text('Out for delivery'), findsOneWidget);
+      expect(find.text('Call rider'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('allowed actions precede booking information', (tester) async {
+      await tester.pumpWidget(_wrap(_StubRepository(stubDetail: _booking())));
+      await tester.pumpAndSettle();
+      final summaryY = tester.getTopLeft(find.text('RE-2026-0042')).dy;
+      expect(
+        tester.getTopLeft(find.text('Reschedule Delivery')).dy,
+        lessThan(summaryY),
+      );
+      expect(
+        tester.getTopLeft(find.byKey(TestKeys.bookingCancel)).dy,
+        lessThan(summaryY),
+      );
+    });
+
+    for (final recent in [false, true]) {
+      testWidgets(
+        'delivery proof precedes pickup and hides coordinates ($recent)',
+        (tester) async {
+          SimulatedClock.adopt(
+            DateTime.utc(
+              2026,
+              10,
+              recent ? 2 : 5,
+              4,
+            ).difference(DateTime.now().toUtc()),
+          );
+          addTearDown(SimulatedClock.reset);
+          await tester.pumpWidget(
+            _wrap(
+              _StubRepository(
+                stubDetail: _booking(
+                  status: 'delivered',
+                  pod: const PodSummary(
+                    id: 'pod',
+                    photoPath: '',
+                    signaturePath: '',
+                    paymentStatus: 'paid',
+                    capturedAt: '2026-10-02T02:25:00.000Z',
+                    latitude: 14.7583,
+                    longitude: 120.9481,
+                  ),
+                  pickupProof: const PickupProofSummary(
+                    id: 'pickup-proof',
+                    photoPath: '',
+                    capturedAt: '2026-10-01T02:25:00.000Z',
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester.getTopLeft(find.text('Proof of Delivery')).dy,
+            lessThan(tester.getTopLeft(find.text('Proof of Pickup')).dy),
+          );
+          expect(find.text('Open in Maps'), findsOneWidget);
+          expect(find.text('14.75830, 120.94810'), findsNothing);
+          expect(
+            find.text(recent ? 'Today, 10:25 AM' : 'Oct 2, 10:25 AM'),
+            findsOneWidget,
+          );
+          expect(
+            find.text(recent ? 'Yesterday, 10:25 AM' : 'Oct 1, 10:25 AM'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('rating identifies required stars and an optional comment', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          _StubRepository(
+            stubDetail: _booking(status: 'delivered', canRate: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Rating *'), findsOneWidget);
+      expect(find.text('* Required'), findsOneWidget);
+      final comment = tester.widget<TextField>(find.byType(TextField));
+      expect(comment.decoration?.labelText, 'Comment (optional)');
+    });
+  });
+
   group('BookingDetailScreen implementation-detail copy', () {
     for (final source in <String?>['xgboost', null]) {
       testWidgets('ETA card shows no model provenance caption ($source)', (

@@ -501,7 +501,7 @@ class _HistoryStats extends StatelessWidget {
               // here because a tile labelled "Current" beside "Completed"
               // reads as a date range rather than a state.
               _StatNumber(
-                label: 'In Progress',
+                label: 'In progress',
                 value: tally.inProgress.toString(),
                 color: AppColors.amber,
               ),
@@ -610,7 +610,7 @@ class _RiderDeliveryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // Keyed on the row's own status, not on its stop kind: the pill and the
     // meta line used to be decided by two helpers that both fell through to
-    // the stop kind, so "Out For Delivery" was amber on a pickup row and red
+    // the stop kind, so "Out for delivery" was amber on a pickup row and red
     // on the delivery row under it (F46).
     final palette = statusStyleFor(delivery.status);
     return InkWell(

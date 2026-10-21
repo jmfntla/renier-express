@@ -234,6 +234,9 @@ class BookingSummary {
     this.dropoffAddress,
     this.batchId,
     this.assignedHub,
+    this.intradayExpiresAt,
+    this.estimatedDeliveryMinutes,
+    this.etaComputedAt,
   });
 
   factory BookingSummary.fromJson(Map<String, dynamic> json) {
@@ -249,6 +252,10 @@ class BookingSummary {
       dropoffAddress: json['dropoffAddress'] as String?,
       batchId: json['batchId'] as String?,
       assignedHub: json['assignedHub'] as String?,
+      intradayExpiresAt: json['intradayExpiresAt'] as String?,
+      estimatedDeliveryMinutes: (json['estimatedDeliveryMinutes'] as num?)
+          ?.toDouble(),
+      etaComputedAt: json['etaComputedAt'] as String?,
     );
   }
 
@@ -263,6 +270,9 @@ class BookingSummary {
   final String? dropoffAddress;
   final String? batchId;
   final String? assignedHub;
+  final String? intradayExpiresAt;
+  final double? estimatedDeliveryMinutes;
+  final String? etaComputedAt;
 }
 
 class BookingHistoryEntry {
@@ -409,11 +419,7 @@ class AccountProfile {
 }
 
 class BookingRating {
-  const BookingRating({
-    required this.stars,
-    this.comment,
-    this.createdAt,
-  });
+  const BookingRating({required this.stars, this.comment, this.createdAt});
 
   factory BookingRating.fromJson(Map<String, dynamic> json) {
     return BookingRating(
@@ -673,6 +679,7 @@ class BookingDetail {
   final PickupProofSummary? pickupProof;
   final List<BookingHistoryEntry> history;
   final PodSummary? pod;
+
   /// Whether a rider is assigned. Their identity comes from the per-booking
   /// tracking call, which resolves it server-side.
   final bool hasAssignedRider;
@@ -929,7 +936,8 @@ class BatchSummary {
   final double? centroidLng;
 
   String get displayCode => batchCode ?? id;
-  String get displayStatus => statusLabel ?? _batchStatusLabelFor(status);
+  String get displayStatus =>
+      formatStatusLabel(statusLabel ?? _batchStatusLabelFor(status));
 }
 
 class BatchGenerationResult {
@@ -1128,7 +1136,8 @@ class BatchDetail {
   final double? estimatedDurationHours;
 
   String get displayCode => batchCode ?? id;
-  String get displayStatus => statusLabel ?? _batchStatusLabelFor(status);
+  String get displayStatus =>
+      formatStatusLabel(statusLabel ?? _batchStatusLabelFor(status));
 }
 
 // The backend derives one status per batch and serves both halves of it. The
@@ -1158,7 +1167,7 @@ String? _batchStatusLabelFrom(Map<String, dynamic> json) {
 String _batchStatusLabelFor(String status) {
   return switch (status.toLowerCase()) {
     'draft' => 'Unassigned',
-    'active' => 'In Progress',
+    'active' => 'In progress',
     _ => formatStatusLabel(status),
   };
 }
@@ -1543,21 +1552,21 @@ String riderStopIdleMessage(
 String riderActionLabel(String action) {
   switch (action) {
     case 'out_for_pickup':
-      return 'Mark Out for Pickup';
+      return 'Mark out for pickup';
     case 'submit_pop':
-      return 'Capture Proof of Pickup';
+      return 'Capture proof of pickup';
     case 'picked_up':
-      return 'Mark Picked Up';
+      return 'Mark picked up';
     case 'arrived_at_hub':
-      return 'Mark as Arrived at Hub';
+      return 'Mark as arrived at hub';
     case 'out_for_delivery':
-      return 'Mark Out for Delivery';
+      return 'Mark out for delivery';
     case 'failed_attempt':
-      return 'Mark Failed Attempt';
+      return 'Mark failed attempt';
     case 'rescheduled':
-      return 'Reschedule Delivery';
+      return 'Reschedule delivery';
     case 'submit_pod':
-      return 'Capture POD & Complete';
+      return 'Capture POD & complete';
     default:
       return formatStatusLabel(action);
   }
@@ -1744,8 +1753,7 @@ class RouteProgress {
 
   bool get isComplete => total > 0 && completed >= total;
 
-  double get fraction =>
-      total <= 0 ? 0 : (completed / total).clamp(0.0, 1.0);
+  double get fraction => total <= 0 ? 0 : (completed / total).clamp(0.0, 1.0);
 }
 
 class NotificationItem {
@@ -2181,14 +2189,19 @@ class AdminDashboardSummary {
       failedToday: todaysSummary['failedToday'] as int? ?? 0,
       completionRatePercent: json['completionRatePercent'] as int? ?? 0,
       trainingDataCount: json['trainingDataCount'] as int? ?? 0,
-      weeklyVolume: (json['weeklyVolume'] as List<dynamic>?)
-              ?.map((e) =>
-                  WeeklyVolumePoint.fromJson(e as Map<String, dynamic>))
+      weeklyVolume:
+          (json['weeklyVolume'] as List<dynamic>?)
+              ?.map(
+                (e) => WeeklyVolumePoint.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           const [],
-      riderLeaderboard: (json['riderLeaderboard'] as List<dynamic>?)
-              ?.map((e) =>
-                  RiderLeaderboardEntry.fromJson(e as Map<String, dynamic>))
+      riderLeaderboard:
+          (json['riderLeaderboard'] as List<dynamic>?)
+              ?.map(
+                (e) =>
+                    RiderLeaderboardEntry.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           const [],
       dateRangeFrom: dateRange?['from'] as String?,
@@ -2252,9 +2265,11 @@ class RiderAnalyticsSummary {
       failedAttempts: json['failedAttempts'] as int? ?? 0,
       completionRate: json['completionRate'] as int? ?? 0,
       batchesAssigned: json['batchesAssigned'] as int? ?? 0,
-      deliveriesByDate: (json['deliveriesByDate'] as List<dynamic>?)
-              ?.map((e) =>
-                  RiderDailyDelivery.fromJson(e as Map<String, dynamic>))
+      deliveriesByDate:
+          (json['deliveriesByDate'] as List<dynamic>?)
+              ?.map(
+                (e) => RiderDailyDelivery.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           const [],
       dateRangeFrom: dateRange?['from'] as String?,
@@ -2448,11 +2463,13 @@ class BatchPreviewSummary {
 }
 
 String formatStatusLabel(String value) {
-  return value
+  final words = value
       .split('_')
       .where((part) => part.isNotEmpty)
-      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
-      .join(' ');
+      .join(' ')
+      .trim()
+      .toLowerCase();
+  return words.isEmpty ? '' : '${words[0].toUpperCase()}${words.substring(1)}';
 }
 
 class CreateBookingInput {
@@ -2692,12 +2709,10 @@ class BusinessSettings {
       cutoffTime: json['cutoffTime'] as String,
       dailyCapacity: (json['dailyCapacity'] as num).toInt(),
       isPastCutoff: json['isPastCutoff'] as bool? ?? false,
-      earliestBookablePickupDate:
-          json['earliestBookablePickupDate'] as String?,
-      coverageAreas:
-          ((json['coverageAreas'] as List<dynamic>?) ?? const [])
-              .map((item) => CoverageArea.fromJson(item as Map<String, dynamic>))
-              .toList(),
+      earliestBookablePickupDate: json['earliestBookablePickupDate'] as String?,
+      coverageAreas: ((json['coverageAreas'] as List<dynamic>?) ?? const [])
+          .map((item) => CoverageArea.fromJson(item as Map<String, dynamic>))
+          .toList(),
     );
   }
 

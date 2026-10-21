@@ -254,7 +254,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
   }
 
   String _date(String raw) {
-    return formatPhilippineRaw(raw, 'MMM d, yyyy');
+    return formatPhilippineRaw(raw, 'MMM d');
   }
 
   /// The `YYYY-MM-DD` key both ends of the API compare dates on.
@@ -465,8 +465,18 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                             : Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _FullWidthCard(
-                                    child: _SummaryCard(detail: detail),
+                                  TestKeys.semantics(
+                                    TestKeys.bookingDetailStatus,
+                                    Semantics(
+                                      header: true,
+                                      child: Text(
+                                        formatStatusLabel(detail.status),
+                                        key: TestKeys.bookingDetailStatus,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.headlineSmall,
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(height: 16),
                                   if (detail.estimatedDeliveryMinutes != null &&
@@ -476,6 +486,63 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                     ),
                                     const SizedBox(height: 16),
                                   ],
+                                  if (_tracking?.rider != null) ...[
+                                    _FullWidthCard(
+                                      child: _RiderCard(
+                                        rider: _tracking!.rider!,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                  ],
+                                  // Rescheduling is the reversible action, so
+                                  // it is the filled primary; cancelling is
+                                  // irreversible and sits below it as the
+                                  // lower-emphasis outlined control (F60).
+                                  if (_canReschedule(detail.status)) ...[
+                                    const SizedBox(height: 16),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton.icon(
+                                        onPressed: _isRescheduling
+                                            ? null
+                                            : () => _rescheduleBooking(detail),
+                                        icon: const Icon(
+                                          Icons.event_repeat_rounded,
+                                          size: 18,
+                                        ),
+                                        label: Text(
+                                          _isRescheduling
+                                              ? 'Rescheduling...'
+                                              : 'Reschedule Delivery',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (_canCancel(detail.status)) ...[
+                                    const SizedBox(height: 16),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: TestKeys.semantics(
+                                        TestKeys.bookingCancel,
+                                        OutlinedButton(
+                                          key: TestKeys.bookingCancel,
+                                          onPressed: _isCancelling
+                                              ? null
+                                              : () => _cancelBooking(detail),
+                                          child: Text(
+                                            _isCancelling
+                                                ? 'Cancelling...'
+                                                : 'Cancel Booking',
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 16),
+                                  _FullWidthCard(
+                                    child: _SummaryCard(detail: detail),
+                                  ),
+                                  const SizedBox(height: 16),
                                   _FullWidthCard(
                                     child: Column(
                                       crossAxisAlignment:
@@ -543,7 +610,6 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                     _FullWidthCard(
                                       child: _LiveTrackingSection(
                                         detail: detail,
-                                        rider: _tracking?.rider,
                                         latestLocation: _latestRiderLocation,
                                         isLoading: _isTrackingLoading,
                                         errorMessage: _trackingError,
@@ -583,17 +649,6 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                       ],
                                     ),
                                   ),
-                                  if (detail.pickupProof != null) ...[
-                                    const SizedBox(height: 16),
-                                    _FullWidthCard(
-                                      child: _PickupProofSection(
-                                        proof: detail.pickupProof!,
-                                        capturedAt: _formatTimestamp(
-                                          detail.pickupProof!.capturedAt,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
                                   if (detail.pod != null) ...[
                                     const SizedBox(height: 16),
                                     _FullWidthCard(
@@ -605,6 +660,17 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                           capturedAt: _formatTimestamp(
                                             detail.pod!.capturedAt,
                                           ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (detail.pickupProof != null) ...[
+                                    const SizedBox(height: 16),
+                                    _FullWidthCard(
+                                      child: _PickupProofSection(
+                                        proof: detail.pickupProof!,
+                                        capturedAt: _formatTimestamp(
+                                          detail.pickupProof!.capturedAt,
                                         ),
                                       ),
                                     ),
@@ -629,50 +695,6 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                       ),
                                     ),
                                   ],
-                                  // Rescheduling is the reversible action, so
-                                  // it is the filled primary; cancelling is
-                                  // irreversible and sits below it as the
-                                  // lower-emphasis outlined control (F60).
-                                  if (_canReschedule(detail.status)) ...[
-                                    const SizedBox(height: 16),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: ElevatedButton.icon(
-                                        onPressed: _isRescheduling
-                                            ? null
-                                            : () => _rescheduleBooking(detail),
-                                        icon: const Icon(
-                                          Icons.event_repeat_rounded,
-                                          size: 18,
-                                        ),
-                                        label: Text(
-                                          _isRescheduling
-                                              ? 'Rescheduling...'
-                                              : 'Reschedule Delivery',
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  if (_canCancel(detail.status)) ...[
-                                    const SizedBox(height: 16),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: TestKeys.semantics(
-                                        TestKeys.bookingCancel,
-                                        OutlinedButton(
-                                          key: TestKeys.bookingCancel,
-                                          onPressed: _isCancelling
-                                              ? null
-                                              : () => _cancelBooking(detail),
-                                          child: Text(
-                                            _isCancelling
-                                                ? 'Cancelling...'
-                                                : 'Cancel Booking',
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
                                 ],
                               ),
                       ),
@@ -693,7 +715,6 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
       'confirmed',
       'batched',
       'assigned',
-      'out_for_pickup',
     }.contains(status);
   }
 
@@ -724,7 +745,20 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
   }
 
   String _formatTimestamp(String raw) {
-    return formatPhilippineRaw(raw, 'MMM d, yyyy h:mm a');
+    final parsed = parsePhilippineDisplayDateTime(raw);
+    if (parsed == null) {
+      return raw;
+    }
+    final day = DateUtils.dateOnly(parsed);
+    final today = philippineToday();
+    final String? relativeDay = day == today
+        ? 'Today'
+        : day == addPhilippineDays(today, -1)
+        ? 'Yesterday'
+        : null;
+    return relativeDay == null
+        ? formatPhilippineRaw(raw, 'MMM d, h:mm a')
+        : '$relativeDay, ${formatPhilippineRaw(raw, 'h:mm a')}';
   }
 }
 
@@ -826,17 +860,6 @@ class _SummaryCard extends StatelessWidget {
                 ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
             ),
-            const SizedBox(width: 10),
-            TestKeys.semantics(
-              TestKeys.bookingDetailStatus,
-              InfoPill(
-                key: TestKeys.bookingDetailStatus,
-                label: formatStatusLabel(detail.status),
-                backgroundColor: statusStyleFor(detail.status).background,
-                foregroundColor: statusStyleFor(detail.status).foreground,
-                icon: statusStyleFor(detail.status).icon,
-              ),
-            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -879,7 +902,7 @@ class _SummaryCard extends StatelessWidget {
   }
 
   String _date(String raw) {
-    return formatPhilippineRaw(raw, 'MMM d, yyyy');
+    return formatPhilippineRaw(raw, 'MMM d');
   }
 
   String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
@@ -915,11 +938,9 @@ class _LiveTrackingSection extends StatelessWidget {
     required this.errorMessage,
     required this.onRefresh,
     required this.formatTimestamp,
-    this.rider,
   });
 
   final BookingDetail detail;
-  final TrackedRider? rider;
   final RiderLocationSnapshot? latestLocation;
   final bool isLoading;
   final String? errorMessage;
@@ -968,10 +989,6 @@ class _LiveTrackingSection extends StatelessWidget {
             ),
           ],
         ),
-        if (rider != null) ...[
-          const SizedBox(height: 14),
-          _RiderCard(rider: rider!),
-        ],
         if (isLoading) ...[
           const SizedBox(height: 12),
           const LinearProgressIndicator(minHeight: 4),
@@ -1346,8 +1363,6 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
   @override
   Widget build(BuildContext context) {
     final target = LatLng(widget.latitude, widget.longitude);
-    final coordinates =
-        '${widget.latitude.toStringAsFixed(5)}, ${widget.longitude.toStringAsFixed(5)}';
     final marker = Marker(
       markerId: const MarkerId('pod'),
       position: target,
@@ -1402,7 +1417,7 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                coordinates,
+                'Delivery location',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -1498,6 +1513,8 @@ class _RateDeliveryCardState extends State<_RateDeliveryCard> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
+        Text('Rating *', style: Theme.of(context).textTheme.bodyMedium),
+        Text('* Required', style: Theme.of(context).textTheme.bodySmall),
         Row(
           children: [
             for (var i = 1; i <= 5; i++)
@@ -1523,7 +1540,7 @@ class _RateDeliveryCardState extends State<_RateDeliveryCard> {
           maxLines: 4,
           maxLength: 500,
           decoration: const InputDecoration(
-            hintText: 'Add a comment (optional)',
+            labelText: 'Comment (optional)',
             border: OutlineInputBorder(),
           ),
         ),
@@ -1774,10 +1791,7 @@ class _HandlingSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (handling.hasAnyFlag) ...[
-          Text(
-            'Handling',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          Text('Handling', style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -1917,7 +1931,7 @@ String _resolveHistoryLabel(
         ? sorted.sublist(0, idx)
         : <BookingHistoryEntry>[];
     final isDeliveryPhase = beforeThis.any((e) => e.toStatus == 'picked_up');
-    final phase = isDeliveryPhase ? 'Delivery' : 'Pickup';
+    final phase = isDeliveryPhase ? 'delivery' : 'pickup';
     final label = entry.toStatus == 'batched' ? 'Batched' : 'Assigned';
     return '$label ($phase)';
   }
@@ -1990,10 +2004,10 @@ class _RiderCard extends StatelessWidget {
             ),
           ),
           if (contact != null && contact.isNotEmpty)
-            IconButton(
-              tooltip: 'Call ${rider.firstName}',
+            TextButton.icon(
               onPressed: () => unawaited(launchCall(contact)),
               icon: const Icon(Icons.phone_rounded, size: 20),
+              label: const Text('Call rider'),
             ),
         ],
       ),

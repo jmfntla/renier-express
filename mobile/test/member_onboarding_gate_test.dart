@@ -129,6 +129,26 @@ void main() {
     expect(find.byType(MemberOnboardingScreen), findsOneWidget);
     expect(find.byType(MemberHomeScreen), findsNothing);
   });
+  testWidgets('booking explanation reads the current fee from the form', (
+    tester,
+  ) async {
+    final container = await tester.runAsync(
+      () => _login(_Repository(_profile())),
+    );
+    addTearDown(container!.dispose);
+    await _mount(tester, container);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(
+        'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('100 per booking'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('pending member never reaches carousel', (tester) async {
     final container = await tester.runAsync(
       () => _login(_Repository(_profile(pending: true))),
