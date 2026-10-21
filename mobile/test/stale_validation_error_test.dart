@@ -51,6 +51,28 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+// Registration now reaches consent only after its three validated steps.
+Future<void> _reachRegistrationReview(WidgetTester tester) async {
+  await tester.enterText(
+    find.byKey(TestKeys.registerFullName),
+    'Juan Dela Cruz',
+  );
+  await tester.enterText(
+    find.byKey(TestKeys.registerEmail),
+    'juan@example.test',
+  );
+  await tester.enterText(find.byKey(TestKeys.registerContact), '09171234567');
+  await _tap(tester, find.text('Next'));
+  await tester.enterText(find.byKey(TestKeys.registerPassword), 'SecurePass1!');
+  await tester.enterText(
+    find.byKey(TestKeys.registerConfirmPassword),
+    'SecurePass1!',
+  );
+  await _tap(tester, find.text('Next'));
+  await tester.enterText(find.byKey(TestKeys.registerInviteCode), 'Ab3dE6fGh1');
+  await _tap(tester, find.text('Next'));
+}
+
 void main() {
   group('CreateBookingScreen — stale validation errors (F38)', () {
     testWidgets('COD amount error clears as soon as a valid amount is typed', (
@@ -150,6 +172,7 @@ void main() {
       await tester.pumpWidget(_wrap(const RegisterScreen()));
       await tester.pumpAndSettle();
 
+      await _reachRegistrationReview(tester);
       await _tap(tester, find.byKey(TestKeys.registerSubmit));
       expect(find.text(termsError), findsOneWidget);
 
@@ -166,6 +189,7 @@ void main() {
       await tester.pumpWidget(_wrap(const RegisterScreen()));
       await tester.pumpAndSettle();
 
+      await _reachRegistrationReview(tester);
       await _tap(tester, find.byKey(TestKeys.registerSubmit));
       expect(find.text(termsError), findsOneWidget);
 

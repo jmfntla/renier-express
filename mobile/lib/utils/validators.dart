@@ -17,6 +17,12 @@ class InputRules {
   /// `09XXXXXXXXX` — the only mobile format Philippine carriers issue.
   static final RegExp philippineMobile = RegExp(r'^09\d{9}$');
 
+  /// Matches RegisterDto.fullName exactly: ASCII letters, with a single
+  /// separator between letter groups. The DTO has no length bounds.
+  static final RegExp registrationName = RegExp(
+    r"^[A-Za-z]+(?:[ '-][A-Za-z]+)*$",
+  );
+
   /// Starts with a letter; then letters, digits, spaces and the punctuation a
   /// name actually carries. Enough for "Ma. Cristina O'Brien-Santos" and for
   /// the unit and branch numbers recipients really are identified by
@@ -128,6 +134,39 @@ class _DecimalTextInputFormatter extends TextInputFormatter {
   }
 }
 
+/// The five checks shared by new-password validation and its live checklist.
+enum PasswordRule {
+  minimumLength,
+  uppercase,
+  lowercase,
+  number,
+  symbol;
+
+  String get label => switch (this) {
+    minimumLength => 'At least ${InputRules.passwordMinLength} characters',
+    uppercase => 'One uppercase letter',
+    lowercase => 'One lowercase letter',
+    number => 'One number',
+    symbol => 'One special character',
+  };
+
+  String get errorMessage => switch (this) {
+    minimumLength => label,
+    uppercase => 'Add an uppercase letter',
+    lowercase => 'Add a lowercase letter',
+    number => 'Add a number',
+    symbol => 'Add a special character',
+  };
+
+  bool isMetBy(String password) => switch (this) {
+    minimumLength => password.length >= InputRules.passwordMinLength,
+    uppercase => RegExp(r'[A-Z]').hasMatch(password),
+    lowercase => RegExp(r'[a-z]').hasMatch(password),
+    number => RegExp(r'\d').hasMatch(password),
+    symbol => RegExp(r'[^A-Za-z0-9]').hasMatch(password),
+  };
+}
+
 /// The validators themselves. Each returns `null` when the value is acceptable
 /// and a sentence the user can act on when it is not — never a rule restated
 /// ("invalid format"), always the thing to change.
@@ -137,6 +176,19 @@ class Validators {
   static String? required(String? value, {required String label}) {
     if ((value ?? '').trim().isEmpty) {
       return '$label is required';
+    }
+    return null;
+  }
+
+  /// Registration has a stricter DTO than booking/address contact names.
+  /// Do not apply the contact-name length limits or Unicode allowances here.
+  static String? registrationName(String? value, {String label = 'Full name'}) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) {
+      return '$label is required';
+    }
+    if (!InputRules.registrationName.hasMatch(trimmed)) {
+      return 'Use letters (A-Z), with single spaces, apostrophes or hyphens between letter groups.';
     }
     return null;
   }
@@ -291,20 +343,10 @@ class Validators {
     if (password.isEmpty) {
       return '$label is required';
     }
-    if (password.length < InputRules.passwordMinLength) {
-      return 'At least ${InputRules.passwordMinLength} characters';
-    }
-    if (!RegExp(r'[A-Z]').hasMatch(password)) {
-      return 'Add an uppercase letter';
-    }
-    if (!RegExp(r'[a-z]').hasMatch(password)) {
-      return 'Add a lowercase letter';
-    }
-    if (!RegExp(r'\d').hasMatch(password)) {
-      return 'Add a number';
-    }
-    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(password)) {
-      return 'Add a special character';
+    for (final rule in PasswordRule.values) {
+      if (!rule.isMetBy(password)) {
+        return rule.errorMessage;
+      }
     }
     return null;
   }

@@ -52,6 +52,19 @@ class TestKeys {
   static const registerConfirmPassword = ValueKey('register.confirm_password');
   static const registerTerms = ValueKey('register.terms');
   static const registerSubmit = ValueKey('register.submit');
+  static const registerNext = ValueKey('register.next');
+  static const registerBack = ValueKey('register.back');
+  static const registerHeaderBack = ValueKey('register.header_back');
+  static const registerReviewEditDetails = ValueKey(
+    'register.review.edit_details',
+  );
+  static const registerReviewEditPassword = ValueKey(
+    'register.review.edit_password',
+  );
+  static const registerReviewEditMembership = ValueKey(
+    'register.review.edit_membership',
+  );
+  static const registerStepIndicator = ValueKey('register.step_indicator');
   static const pendingApprovalHeader = ValueKey('pending.approval.header');
   static const pendingApprovalStatus = ValueKey('pending.approval.status');
 
@@ -155,7 +168,9 @@ class TestKeys {
 
   static const riderProfileHeader = ValueKey('rider.profile.header');
   static const riderProfileEdit = ValueKey('rider.profile.edit');
-  static const riderProfileAvailabilityToggle = ValueKey('rider.profile.availability_toggle');
+  static const riderProfileAvailabilityToggle = ValueKey(
+    'rider.profile.availability_toggle',
+  );
   static const riderProfileChangeEmail = ValueKey('rider.profile.change_email');
   static const riderProfileChangePassword = ValueKey(
     'rider.profile.change_password',
