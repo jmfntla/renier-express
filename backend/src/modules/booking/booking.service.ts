@@ -616,7 +616,7 @@ export class BookingService {
       user.id,
       'Booking confirmed',
       `Your booking ${order.referenceCode} is confirmed.`,
-      { orderId: order.id },
+      { orderId: order.id, status: 'confirmed' },
       false,
       'booking',
     );

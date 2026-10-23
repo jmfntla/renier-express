@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
+import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/notification_routes.dart';
+import '../../utils/date_display.dart';
 import '../../utils/error_messages.dart';
-import '../../utils/philippine_time.dart';
+import '../../utils/simulated_clock.dart';
 import '../../widgets/app_ui.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -31,6 +34,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   static const _pageSize = 20;
 
   final List<NotificationItem> _items = <NotificationItem>[];
+  Map<String, BookingSummary> _bookingsById = {};
+
+  // Promote these to TestKeys when its owner updates the shared catalog.
+  static const _backKey = ValueKey('notifications.back');
+  static const _clearCancelKey = ValueKey('notifications.clear_all.cancel');
+  static const _clearConfirmKey = ValueKey('notifications.clear_all.confirm');
   bool _initialLoading = true;
   bool _loadingMore = false;
   bool _hasMore = true;
@@ -53,6 +62,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (token == null) {
       setState(() {
         _items.clear();
+        _bookingsById.clear();
         _initialLoading = false;
         _hasMore = false;
         _nextOffset = 0;
@@ -65,6 +75,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       _error = null;
     });
     try {
+      final bookingsFuture = ref.read(sessionProvider)?.role == UserRole.member
+          ? _loadBookings(token)
+          : Future.value(<String, BookingSummary>{});
       final page = await ref
           .read(backendRepositoryProvider)
           .notifications(
@@ -73,10 +86,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             offset: 0,
             forceRefresh: true,
           );
+      final bookings = await bookingsFuture;
       if (!mounted) {
         return;
       }
       setState(() {
+        _bookingsById = bookings;
         _items
           ..clear()
           ..addAll(page);
@@ -93,6 +108,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         _error = error;
         _initialLoading = false;
       });
+    }
+  }
+
+  Future<Map<String, BookingSummary>> _loadBookings(String token) async {
+    try {
+      // Reuse the same cached list as member home, never fetch per card.
+      final page = await ref
+          .read(backendRepositoryProvider)
+          .memberBookings(token);
+      return {for (final booking in page.items) booking.id: booking};
+    } catch (_) {
+      // Booking details are optional; notifications still work without them.
+      return {};
     }
   }
 
@@ -210,13 +238,24 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           'undone.',
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+          TestKeys.semantics(
+            _clearCancelKey,
+            TextButton(
+              key: _clearCancelKey,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Clear all'),
+          TestKeys.semantics(
+            _clearConfirmKey,
+            TextButton(
+              key: _clearConfirmKey,
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(
+                foregroundColor: AppStatusColors.error,
+              ),
+              child: const Text('Clear all'),
+            ),
           ),
         ],
       ),
@@ -273,16 +312,29 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final hasUnread = _items.any((item) => !item.isRead);
+    final isMember = ref.watch(sessionProvider)?.role == UserRole.member;
+    final sections = _groupNotifications(_items);
     final content = Column(
       children: [
-        CenteredTitleBar(
-          title: widget.title,
-          leading: widget.embeddedInShell
-              ? null
-              : IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                ),
+        TestKeys.semantics(
+          TestKeys.memberNotificationsHeader,
+          CenteredTitleBar(
+            key: TestKeys.memberNotificationsHeader,
+            title: widget.title,
+            leading: widget.embeddedInShell
+                ? null
+                : TestKeys.semantics(
+                    _backKey,
+                    IconButton(
+                      key: _backKey,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 18,
+                      ),
+                    ),
+                  ),
+          ),
         ),
         Expanded(
           child: RefreshIndicator(
@@ -291,14 +343,17 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
                 if (_items.isNotEmpty)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
                       TestKeys.semantics(
                         TestKeys.notificationsClearAll,
                         TextButton(
                           key: TestKeys.notificationsClearAll,
                           onPressed: _clearAll,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppStatusColors.error,
+                          ),
                           child: const Text('Clear all'),
                         ),
                       ),
@@ -308,6 +363,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           TextButton(
                             key: TestKeys.notificationsMarkAllRead,
                             onPressed: _markAllRead,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.textSecondary,
+                            ),
                             child: Text(widget.markAllReadLabel),
                           ),
                         ),
@@ -325,79 +383,52 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     message: describeError(ref, _error),
                   )
                 else if (_items.isEmpty)
-                  const EmptyStateCard(
-                    icon: Icons.notifications_none_rounded,
-                    title: 'No notifications yet',
-                    message:
-                        'Core events will appear here once the workflow is active.',
+                  TestKeys.semantics(
+                    TestKeys.memberNotificationsEmpty,
+                    const EmptyStateCard(
+                      key: TestKeys.memberNotificationsEmpty,
+                      icon: Icons.notifications_none_rounded,
+                      title: 'No notifications yet',
+                      message:
+                          'Core events will appear here once the workflow is active.',
+                    ),
                   )
                 else ...[
-                  ..._items.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Dismissible(
-                        key: ValueKey('notification-dismiss-${item.id}'),
-                        direction: DismissDirection.endToStart,
-                        onDismissed: (_) => _dismiss(item),
-                        background: const _DismissBackground(),
-                        child: TestKeys.semantics(
-                          TestKeys.notificationItem(item.id),
-                          InkWell(
-                            key: TestKeys.notificationItem(item.id),
-                            onTap: () => _openNotification(item),
-                            borderRadius: BorderRadius.circular(16),
-                            child: SurfaceCard(
-                              tint: item.isRead
-                                  ? null
-                                  : const Color(0xFFFFF3F4),
-                              borderColor: item.isRead
-                                  ? null
-                                  : const Color(0xFFF5C2C7),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    margin: const EdgeInsets.only(top: 6),
-                                    decoration: BoxDecoration(
-                                      color: item.isRead
-                                          ? const Color(0xFFD0D5DD)
-                                          : const Color(0xFFD33F49),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          item.title,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.titleMedium,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(item.body),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          _formatTimestamp(item.createdAt),
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.bodySmall,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                  ...sections.expand(
+                    (section) => [
+                      Text(
+                        section.label,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ...section.items.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: TestKeys.semantics(
+                            ValueKey('notification-dismiss-${item.id}'),
+                            Dismissible(
+                              key: ValueKey('notification-dismiss-${item.id}'),
+                              direction: DismissDirection.endToStart,
+                              onDismissed: (_) => _dismiss(item),
+                              background: const _DismissBackground(),
+                              child: _NotificationCard(
+                                item: item,
+                                isMember: isMember,
+                                booking: isMember
+                                    ? _bookingsById[item.data?['orderId']
+                                          ?.toString()]
+                                    : null,
+                                onTap: () => _openNotification(item),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                    ],
                   ),
                   if (_hasMore)
                     Padding(
@@ -439,8 +470,39 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return AppShell(child: content);
   }
 
-  String _formatTimestamp(String raw) {
-    return formatPhilippineRaw(raw, 'MMM d, h:mm a');
+  List<_NotificationSection> _groupNotifications(List<NotificationItem> items) {
+    final now = SimulatedClock.now().toLocal();
+    final sections = <String, List<NotificationItem>>{};
+
+    for (final item in items) {
+      final parsed = DateTime.tryParse(item.createdAt)?.toLocal();
+      final label = _sectionLabel(parsed, now);
+      sections.putIfAbsent(label, () => <NotificationItem>[]).add(item);
+    }
+
+    return sections.entries
+        .map((entry) => _NotificationSection(entry.key, entry.value))
+        .toList();
+  }
+
+  String _sectionLabel(DateTime? value, DateTime now) {
+    if (value == null) {
+      return 'Earlier';
+    }
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final current = DateTime.utc(value.year, value.month, value.day);
+    final difference = today.difference(current).inDays;
+
+    if (difference <= 0) {
+      return 'Today';
+    }
+    if (difference == 1) {
+      return 'Yesterday';
+    }
+    if (difference < 7) {
+      return 'This Week';
+    }
+    return DateFormat('MMMM yyyy', 'en_US').format(value);
   }
 }
 
@@ -453,10 +515,256 @@ class _DismissBackground extends StatelessWidget {
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: BoxDecoration(
-        color: const Color(0xFFD33F49),
+        color: AppStatusColors.error,
         borderRadius: BorderRadius.circular(16),
       ),
       child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
     );
   }
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({
+    required this.item,
+    required this.onTap,
+    required this.isMember,
+    this.booking,
+  });
+
+  final NotificationItem item;
+  final BookingSummary? booking;
+  final bool isMember;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = _notificationPresentation(item);
+    final recipient = booking?.recipientName.trim();
+    final title = recipient == null || recipient.isEmpty
+        ? item.title
+        : recipient;
+    final reference = booking?.referenceCode.trim();
+    final orderId = item.data?['orderId']?.toString();
+    final orderReference = reference == null || reference.isEmpty
+        ? orderId
+        : reference;
+    // Keep the reference in one quiet line, rather than repeating it in prose.
+    var body = item.body;
+    for (final value in {if (isMember) reference, if (isMember) orderId}) {
+      if (value != null && value.isNotEmpty) {
+        body = body.replaceAll(value, '');
+      }
+    }
+    body = body.replaceAll(RegExp(r' {2,}'), ' ').trim();
+
+    return TestKeys.semantics(
+      TestKeys.notificationItem(item.id),
+      InkWell(
+        key: TestKeys.notificationItem(item.id),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: SurfaceCard(
+          tint: item.isRead ? null : const Color(0xFFFFF3F4),
+          borderColor: item.isRead ? null : const Color(0xFFF5C2C7),
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: meta.background,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(meta.icon, color: meta.foreground, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!item.isRead) ...[
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(top: 6, right: 8),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: item.isRead
+                                      ? FontWeight.w400
+                                      : FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (isMember &&
+                        orderReference != null &&
+                        orderReference.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Order $orderReference',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                      body,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _formatTimestamp(item.createdAt),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  _NotificationPresentation _notificationPresentation(NotificationItem item) {
+    final data = item.data;
+    switch (data?['type']) {
+      case 'intraday_insertion':
+        return const _NotificationPresentation(
+          icon: Icons.local_shipping_outlined,
+          background: AppColors.surfaceAlt,
+          foreground: AppColors.textSecondary,
+        );
+    }
+
+    // Status changes carry orderId/status without a notification type.
+    switch (data?['status']) {
+      case 'delivered':
+        return const _NotificationPresentation(
+          icon: Icons.check_circle_outline_rounded,
+          background: AppStatusColors.successTint,
+          foreground: AppStatusColors.success,
+        );
+      case 'failed_attempt':
+        return const _NotificationPresentation(
+          icon: Icons.warning_amber_rounded,
+          background: AppStatusColors.warningTint,
+          foreground: AppStatusColors.warning,
+        );
+      case 'returned_to_sender':
+        return const _NotificationPresentation(
+          icon: Icons.warning_amber_rounded,
+          background: AppStatusColors.errorTint,
+          foreground: AppStatusColors.error,
+        );
+      case 'out_for_delivery':
+      case 'out_for_pickup':
+        return const _NotificationPresentation(
+          icon: Icons.local_shipping_outlined,
+          background: AppColors.surfaceAlt,
+          foreground: AppColors.textSecondary,
+        );
+      case 'picked_up':
+      case 'in_transit':
+      case 'arrived_at_hub':
+        return const _NotificationPresentation(
+          icon: Icons.inventory_2_outlined,
+          background: AppStatusColors.inProgressTint,
+          foreground: AppStatusColors.inProgress,
+        );
+      case 'order_placed':
+      case 'confirmed':
+      case 'batched':
+      case 'assigned':
+        return const _NotificationPresentation(
+          icon: Icons.assignment_outlined,
+          background: AppColors.surfaceAlt,
+          foreground: AppColors.textSecondary,
+        );
+      case 'rescheduled':
+        return const _NotificationPresentation(
+          icon: Icons.local_shipping_outlined,
+          background: AppStatusColors.warningTint,
+          foreground: AppStatusColors.warning,
+        );
+      case 'cancelled':
+        return const _NotificationPresentation(
+          icon: Icons.cancel_outlined,
+          background: AppStatusColors.neutralTint,
+          foreground: AppStatusColors.neutral,
+        );
+    }
+
+    if (data?.containsKey('podId') ?? false) {
+      return const _NotificationPresentation(
+        icon: Icons.check_circle_outline_rounded,
+        background: AppStatusColors.successTint,
+        foreground: AppStatusColors.success,
+      );
+    }
+    if (data?.containsKey('batchId') ?? false) {
+      return const _NotificationPresentation(
+        icon: Icons.local_shipping_outlined,
+        background: AppColors.surfaceAlt,
+        foreground: AppColors.textSecondary,
+      );
+    }
+    return const _NotificationPresentation(
+      icon: Icons.notifications_none_rounded,
+      background: AppColors.surfaceAlt,
+      foreground: AppColors.textSecondary,
+    );
+  }
+
+  String _formatTimestamp(String raw) {
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) {
+      return raw;
+    }
+    return formatCardTimestamp(parsed);
+  }
+}
+
+class _NotificationSection {
+  const _NotificationSection(this.label, this.items);
+
+  final String label;
+  final List<NotificationItem> items;
+}
+
+class _NotificationPresentation {
+  const _NotificationPresentation({
+    required this.icon,
+    required this.background,
+    required this.foreground,
+  });
+
+  final IconData icon;
+  final Color background;
+  final Color foreground;
 }

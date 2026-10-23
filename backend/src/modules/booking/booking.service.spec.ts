@@ -36,6 +36,7 @@ describe('BookingService', () => {
   let store: AppStore;
   let service: BookingService;
   let aiService: AiService;
+  let notifications: NotificationService;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -74,6 +75,7 @@ describe('BookingService', () => {
     store = moduleRef.get(AppStore);
     service = moduleRef.get(BookingService);
     aiService = moduleRef.get(AiService);
+    notifications = moduleRef.get(NotificationService);
   });
 
   const bookingDto = () => {
@@ -125,6 +127,24 @@ describe('BookingService', () => {
     ).toHaveLength(2);
     expect(store.listOrderHistory(result.id).at(-1)?.toStatus).toBe(
       'confirmed',
+    );
+  });
+
+  it('includes the confirmed status and order id in booking notifications', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const notify = jest.spyOn(notifications, 'notify');
+
+    const result = await service.createBooking(member, bookingDto());
+
+    expect(notify).toHaveBeenCalledWith(
+      member.id,
+      'Booking confirmed',
+      `Your booking ${result.referenceCode} is confirmed.`,
+      { orderId: result.id, status: 'confirmed' },
+      false,
+      'booking',
     );
   });
 
@@ -303,13 +323,13 @@ describe('BookingService', () => {
       itemLengthCm: 30,
       itemWidthCm: 20,
       itemHeightCm: 15,
-      itemWeightKg: 2.5,
+      itemWeightKg: 1.5,
       isFragile: true,
       handlingNotes: 'Glass inside',
     });
 
     expect(result.itemLengthCm).toBe(30);
-    expect(result.itemWeightKg).toBe(2.5);
+    expect(result.itemWeightKg).toBe(1.5);
     expect(result.isFragile).toBe(true);
     expect(result.isPerishable).toBe(false);
     expect(result.keepUpright).toBe(false);
