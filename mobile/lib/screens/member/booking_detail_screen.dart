@@ -11,6 +11,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/notification_routes.dart';
+import '../../utils/date_display.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/launcher_utils.dart';
 import '../../utils/philippine_time.dart';
@@ -784,6 +785,26 @@ class _EtaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final minutes = (detail.estimatedDeliveryMinutes ?? 0).round();
+    final computedAt = DateTime.tryParse(detail.etaComputedAt ?? '');
+    final arrival = computedAt
+        ?.add(
+          Duration(
+            milliseconds:
+                ((detail.estimatedDeliveryMinutes ?? 0) *
+                        Duration.millisecondsPerMinute)
+                    .round(),
+          ),
+        )
+        .toLocal();
+    final now = SimulatedClock.now().toLocal();
+    final isToday =
+        arrival != null &&
+        arrival.year == now.year &&
+        arrival.month == now.month &&
+        arrival.day == now.day;
+    final estimate = arrival == null
+        ? '~$minutes min'
+        : 'Arrives around ${isToday ? formatTime(arrival) : formatDateTime(arrival)}';
     return Row(
       children: [
         Container(
@@ -808,7 +829,7 @@ class _EtaCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '~$minutes min',
+                estimate,
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),

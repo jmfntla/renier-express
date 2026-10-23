@@ -581,7 +581,7 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Label *',
                   floatingLabelBehavior: FloatingLabelBehavior.always,
-                  hintText: 'Use a different name for each address',
+                  hintText: 'Each name must be different',
                   errorMaxLines: 5,
                 ),
                 validator: _validateLabel,

@@ -74,6 +74,7 @@ String _isoDate(int offsetDays) {
 BookingDetail _booking({
   String status = 'confirmed',
   double? estimatedDeliveryMinutes,
+  String? etaComputedAt,
   String? etaSource,
   bool hasAssignedRider = false,
   bool paymentOnDelivery = false,
@@ -100,6 +101,7 @@ BookingDetail _booking({
     deliveryDate: _isoDate(2),
     status: status,
     estimatedDeliveryMinutes: estimatedDeliveryMinutes,
+    etaComputedAt: etaComputedAt,
     etaSource: etaSource,
     hasAssignedRider: hasAssignedRider,
     itemDescription: 'Diecast cars (x5)',
@@ -198,7 +200,91 @@ Color? _timelineDotColor(WidgetTester tester, String entryId) {
 }
 
 void main() {
+  test('BookingDetail parses the optional ETA computation timestamp', () {
+    final json = <String, dynamic>{
+      'id': 'booking-1',
+      'estimatedDeliveryMinutes': 45,
+      'etaComputedAt': '2026-10-02T03:52:00+08:00',
+    };
+    final detail = BookingDetail.fromJson(json);
+    expect(detail.etaComputedAt, json['etaComputedAt']);
+    expect(detail.estimatedDeliveryMinutes, 45);
+    expect(
+      BookingDetail.fromJson({'id': 'legacy-booking'}).etaComputedAt,
+      isNull,
+    );
+    expect(
+      BookingDetail.fromJson({
+        'id': 'booking-1',
+        'etaComputedAt': null,
+      }).etaComputedAt,
+      isNull,
+    );
+  });
+
   group('BookingDetailScreen website alignment', () {
+    for (final nextDay in [false, true]) {
+      testWidgets('arrival uses cached computation time (next day: $nextDay)', (
+        tester,
+      ) async {
+        final now = DateTime(2026, 10, 2, nextDay ? 23 : 4);
+        SimulatedClock.adopt(now.difference(DateTime.now()));
+        addTearDown(SimulatedClock.reset);
+        final computedAt = DateTime(2026, 10, 2, nextDay ? 23 : 3, 52);
+        await tester.pumpWidget(
+          _wrap(
+            _StubRepository(
+              stubDetail: _booking(
+                status: 'out_for_delivery',
+                estimatedDeliveryMinutes: 45,
+                etaComputedAt: computedAt.toUtc().toIso8601String(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final arrival = find.text(
+          nextDay ? 'Arrives around Oct 3, 12:37 AM' : 'Arrives around 4:37 AM',
+        );
+        expect(arrival, findsOneWidget);
+        expect(find.text('~45 min'), findsNothing);
+        expect(
+          tester.getTopLeft(arrival).dy,
+          greaterThan(
+            tester.getTopLeft(find.byKey(TestKeys.bookingDetailStatus)).dy,
+          ),
+        );
+        expect(
+          tester.getTopLeft(arrival).dy,
+          lessThan(tester.getTopLeft(find.text('RE-2026-0042')).dy),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final timestamp in <String?>[null, 'invalid']) {
+      testWidgets('ETA falls back to duration for timestamp $timestamp', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _wrap(
+            _StubRepository(
+              stubDetail: _booking(
+                status: 'out_for_delivery',
+                estimatedDeliveryMinutes: 45,
+                etaComputedAt: timestamp,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Estimated delivery time'), findsOneWidget);
+        expect(find.text('~45 min'), findsOneWidget);
+        expect(find.textContaining('Arrives around'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     for (final status in [
       'order_placed',
       'confirmed',

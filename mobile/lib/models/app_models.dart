@@ -581,6 +581,7 @@ class BookingDetail {
     this.rating,
     this.canRate = false,
     this.estimatedDeliveryMinutes,
+    this.etaComputedAt,
     this.etaSource,
   });
 
@@ -647,6 +648,7 @@ class BookingDetail {
       canRate: json['canRate'] as bool? ?? false,
       estimatedDeliveryMinutes: (json['estimatedDeliveryMinutes'] as num?)
           ?.toDouble(),
+      etaComputedAt: json['etaComputedAt'] as String?,
       etaSource: json['etaSource'] as String?,
     );
   }
@@ -694,6 +696,9 @@ class BookingDetail {
 
   /// Cached XGBoost delivery ETA in minutes (set once the order is dispatched).
   final double? estimatedDeliveryMinutes;
+
+  /// Timestamp anchoring the cached delivery ETA.
+  final String? etaComputedAt;
 
   /// 'xgboost' when model-derived, 'rule_based' for the static fallback.
   final String? etaSource;
