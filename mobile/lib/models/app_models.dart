@@ -2578,6 +2578,10 @@ class AdminCreateOrderInput {
     required this.preferredPickupDate,
     required this.preferredDeliveryDate,
     required this.itemDescription,
+    required this.itemLengthCm,
+    required this.itemWidthCm,
+    required this.itemHeightCm,
+    required this.itemWeightKg,
     this.timeWindowPreference,
     this.paymentOnDelivery = false,
     this.codAmount,
@@ -2597,6 +2601,10 @@ class AdminCreateOrderInput {
   final DateTime preferredPickupDate;
   final DateTime preferredDeliveryDate;
   final String itemDescription;
+  final double itemLengthCm;
+  final double itemWidthCm;
+  final double itemHeightCm;
+  final double itemWeightKg;
   final TimeWindowPreference? timeWindowPreference;
   final bool paymentOnDelivery;
   final double? codAmount;
@@ -2617,6 +2625,10 @@ class AdminCreateOrderInput {
       'preferredPickupDate': preferredPickupDate.toIso8601String(),
       'preferredDeliveryDate': preferredDeliveryDate.toIso8601String(),
       'itemDescription': itemDescription,
+      'itemLengthCm': itemLengthCm,
+      'itemWidthCm': itemWidthCm,
+      'itemHeightCm': itemHeightCm,
+      'itemWeightKg': itemWeightKg,
       'paymentOnDelivery': paymentOnDelivery,
       if (codAmount != null) 'codAmount': codAmount,
       if (deliveryFeeAmount != null) 'deliveryFeeAmount': deliveryFeeAmount,

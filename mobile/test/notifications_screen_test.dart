@@ -359,9 +359,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(TestKeys.notificationsClearAll));
           await tester.pumpAndSettle();
-          final confirm = find.byKey(
-            const ValueKey('notifications.clear_all.confirm'),
-          );
+          final confirm = find.byKey(TestKeys.notificationsClearAllConfirm);
           final button = tester.widget<TextButton>(confirm);
           expect(
             button.style!.foregroundColor!.resolve({}),
@@ -747,7 +745,7 @@ void main() {
         );
         expect(container.read(unreadNotificationsProvider), isTrue);
         await tester.drag(
-          find.byKey(const ValueKey('notification-dismiss-notification-1')),
+          find.byKey(TestKeys.notificationDismiss('notification-1')),
           const Offset(-800, 0),
         );
         await tester.pumpAndSettle();
@@ -765,9 +763,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(TestKeys.notificationsClearAll));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('notifications.clear_all.cancel')),
-      );
+      for (final key in [
+        TestKeys.notificationsClearAllCancel,
+        TestKeys.notificationsClearAllConfirm,
+      ]) {
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.identifier == TestKeys.identifierFor(key),
+          ),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(find.byKey(TestKeys.notificationsClearAllCancel));
       await tester.pumpAndSettle();
       expect(api.deletes, isEmpty);
       expect(_card('notification-1'), findsOneWidget);
@@ -818,7 +827,7 @@ void main() {
             findsOneWidget,
           );
         }
-        await tester.tap(find.byKey(const ValueKey('notifications.back')));
+        await tester.tap(find.byKey(TestKeys.notificationsBack));
         await tester.pumpAndSettle();
         expect(find.byType(NotificationsScreen), findsNothing);
         expect(find.text('Open updates'), findsOneWidget);

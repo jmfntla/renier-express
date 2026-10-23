@@ -36,10 +36,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   final List<NotificationItem> _items = <NotificationItem>[];
   Map<String, BookingSummary> _bookingsById = {};
 
-  // Promote these to TestKeys when its owner updates the shared catalog.
-  static const _backKey = ValueKey('notifications.back');
-  static const _clearCancelKey = ValueKey('notifications.clear_all.cancel');
-  static const _clearConfirmKey = ValueKey('notifications.clear_all.confirm');
   bool _initialLoading = true;
   bool _loadingMore = false;
   bool _hasMore = true;
@@ -239,17 +235,17 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         ),
         actions: [
           TestKeys.semantics(
-            _clearCancelKey,
+            TestKeys.notificationsClearAllCancel,
             TextButton(
-              key: _clearCancelKey,
+              key: TestKeys.notificationsClearAllCancel,
               onPressed: () => Navigator.of(context).pop(false),
               child: const Text('Cancel'),
             ),
           ),
           TestKeys.semantics(
-            _clearConfirmKey,
+            TestKeys.notificationsClearAllConfirm,
             TextButton(
-              key: _clearConfirmKey,
+              key: TestKeys.notificationsClearAllConfirm,
               onPressed: () => Navigator.of(context).pop(true),
               style: TextButton.styleFrom(
                 foregroundColor: AppStatusColors.error,
@@ -324,9 +320,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             leading: widget.embeddedInShell
                 ? null
                 : TestKeys.semantics(
-                    _backKey,
+                    TestKeys.notificationsBack,
                     IconButton(
-                      key: _backKey,
+                      key: TestKeys.notificationsBack,
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(
                         Icons.arrow_back_ios_new_rounded,
@@ -408,9 +404,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         (item) => Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: TestKeys.semantics(
-                            ValueKey('notification-dismiss-${item.id}'),
+                            TestKeys.notificationDismiss(item.id),
                             Dismissible(
-                              key: ValueKey('notification-dismiss-${item.id}'),
+                              key: TestKeys.notificationDismiss(item.id),
                               direction: DismissDirection.endToStart,
                               onDismissed: (_) => _dismiss(item),
                               background: const _DismissBackground(),

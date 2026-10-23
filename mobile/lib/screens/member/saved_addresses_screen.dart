@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../services/places_service.dart';
@@ -292,12 +293,16 @@ class _AddressTab extends StatelessWidget {
         Positioned(
           bottom: 20,
           right: 16,
-          child: FloatingActionButton(
-            heroTag: isSender ? 'fab_sender' : 'fab_recipient',
-            onPressed: onAdd,
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            child: const Icon(Icons.add),
+          child: TestKeys.semantics(
+            TestKeys.savedAddressesAdd,
+            FloatingActionButton(
+              key: TestKeys.savedAddressesAdd,
+              heroTag: isSender ? 'fab_sender' : 'fab_recipient',
+              onPressed: onAdd,
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              child: const Icon(Icons.add),
+            ),
           ),
         ),
       ],
@@ -572,103 +577,128 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
             children: [
               const Text('* Required'),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _labelCtrl,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                inputFormatters: InputFormatters.maxLength(_labelMaxLength),
-                decoration: const InputDecoration(
-                  labelText: 'Label *',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  hintText: 'Each name must be different',
-                  errorMaxLines: 5,
-                ),
-                validator: _validateLabel,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _addressCtrl,
-                readOnly: true,
-                onTap: _pickAddress,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                maxLines: 2,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                inputFormatters: InputFormatters.maxLength(
-                  InputRules.addressMaxLength,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Address *',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  hintText: 'Tap to pick on the map',
-                  suffixIcon: Icon(Icons.map_outlined),
-                  errorMaxLines: 3,
-                ),
-                validator: (v) =>
-                    !_hasCoordinates ||
-                        v == null ||
-                        v.trim().isEmpty ||
-                        looksLikeCoordinatePair(v)
-                    ? 'Pick this address on the map before saving.'
-                    : Validators.address(v, label: 'Address'),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _nameCtrl,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                inputFormatters: InputFormatters.personName(),
-                decoration: InputDecoration(
-                  labelText: widget.isSender
-                      ? 'Your name *'
-                      : 'Recipient name *',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  hintText: widget.isSender ? 'Juan Dela Cruz' : 'Maria Santos',
-                ),
-                validator: (v) => Validators.personName(
-                  v,
-                  label: widget.isSender ? 'Your name' : 'Recipient name',
+              TestKeys.semantics(
+                TestKeys.savedAddressesDialogLabel,
+                TextFormField(
+                  key: TestKeys.savedAddressesDialogLabel,
+                  controller: _labelCtrl,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  inputFormatters: InputFormatters.maxLength(_labelMaxLength),
+                  decoration: const InputDecoration(
+                    labelText: 'Label *',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: 'Each name must be different',
+                    errorMaxLines: 5,
+                  ),
+                  validator: _validateLabel,
                 ),
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _contactCtrl,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.next,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                inputFormatters: InputFormatters.phone(),
-                decoration: InputDecoration(
-                  labelText: widget.isSender
-                      ? 'Your contact *'
-                      : 'Recipient contact *',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  hintText: widget.isSender ? '09171234567' : '09281234567',
-                ),
-                // "At least 7 characters" let "1234567" through, and the whole
-                // point of saving a contact is that a rider can ring it.
-                validator: (v) => Validators.philippineMobile(
-                  v,
-                  label: widget.isSender ? 'Your contact' : 'Recipient contact',
+              TestKeys.semantics(
+                TestKeys.savedAddressesDialogAddress,
+                TextFormField(
+                  key: TestKeys.savedAddressesDialogAddress,
+                  controller: _addressCtrl,
+                  readOnly: true,
+                  onTap: _pickAddress,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  maxLines: 2,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  inputFormatters: InputFormatters.maxLength(
+                    InputRules.addressMaxLength,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Address *',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: 'Tap to pick on the map',
+                    suffixIcon: Icon(Icons.map_outlined),
+                    errorMaxLines: 3,
+                  ),
+                  validator: (v) =>
+                      !_hasCoordinates ||
+                          v == null ||
+                          v.trim().isEmpty ||
+                          looksLikeCoordinatePair(v)
+                      ? 'Pick this address on the map before saving.'
+                      : Validators.address(v, label: 'Address'),
                 ),
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _remarksCtrl,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.done,
-                maxLines: 2,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                inputFormatters: InputFormatters.maxLength(
-                  InputRules.notesMaxLength,
+              TestKeys.semantics(
+                TestKeys.savedAddressesDialogName,
+                TextFormField(
+                  key: TestKeys.savedAddressesDialogName,
+                  controller: _nameCtrl,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  inputFormatters: InputFormatters.personName(),
+                  decoration: InputDecoration(
+                    labelText: widget.isSender
+                        ? 'Your name *'
+                        : 'Recipient name *',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: widget.isSender
+                        ? 'Juan Dela Cruz'
+                        : 'Maria Santos',
+                  ),
+                  validator: (v) => Validators.personName(
+                    v,
+                    label: widget.isSender ? 'Your name' : 'Recipient name',
+                  ),
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Notes (optional)',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  hintText: 'Green gate beside the sari-sari store, ring twice',
+              ),
+              const SizedBox(height: 12),
+              TestKeys.semantics(
+                TestKeys.savedAddressesDialogContact,
+                TextFormField(
+                  key: TestKeys.savedAddressesDialogContact,
+                  controller: _contactCtrl,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  inputFormatters: InputFormatters.phone(),
+                  decoration: InputDecoration(
+                    labelText: widget.isSender
+                        ? 'Your contact *'
+                        : 'Recipient contact *',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: widget.isSender ? '09171234567' : '09281234567',
+                  ),
+                  // "At least 7 characters" let "1234567" through, and the whole
+                  // point of saving a contact is that a rider can ring it.
+                  validator: (v) => Validators.philippineMobile(
+                    v,
+                    label: widget.isSender
+                        ? 'Your contact'
+                        : 'Recipient contact',
+                  ),
                 ),
-                validator: (v) => Validators.notes(v, label: 'Notes'),
+              ),
+              const SizedBox(height: 12),
+              TestKeys.semantics(
+                TestKeys.savedAddressesDialogNotes,
+                TextFormField(
+                  key: TestKeys.savedAddressesDialogNotes,
+                  controller: _remarksCtrl,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
+                  maxLines: 2,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  inputFormatters: InputFormatters.maxLength(
+                    InputRules.notesMaxLength,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Notes (optional)',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText:
+                        'Green gate beside the sari-sari store, ring twice',
+                  ),
+                  validator: (v) => Validators.notes(v, label: 'Notes'),
+                ),
               ),
             ],
           ),
@@ -676,33 +706,41 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
       ),
       actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 22),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+        TestKeys.semantics(
+          TestKeys.savedAddressesDialogCancel,
+          TextButton(
+            key: TestKeys.savedAddressesDialogCancel,
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
         ),
-        FilledButton(
-          onPressed: () {
-            if (!_formKey.currentState!.validate()) {
-              scrollToFirstFormError(_formKey.currentContext);
-              return;
-            }
-            final address = SavedAddress(
-              id:
-                  widget.existing?.id ??
-                  DateTime.now().millisecondsSinceEpoch.toString(),
-              label: _labelCtrl.text.trim(),
-              personName: _nameCtrl.text.trim(),
-              contactNumber: _contactCtrl.text.trim(),
-              address: _addressCtrl.text.trim(),
-              lat: _latitude!,
-              lng: _longitude!,
-              remarks: _remarksCtrl.text.trim().isNotEmpty
-                  ? _remarksCtrl.text.trim()
-                  : null,
-            );
-            Navigator.of(context).pop(address);
-          },
-          child: Text(isEditing ? 'Save' : 'Add'),
+        TestKeys.semantics(
+          TestKeys.savedAddressesDialogSave,
+          FilledButton(
+            key: TestKeys.savedAddressesDialogSave,
+            onPressed: () {
+              if (!_formKey.currentState!.validate()) {
+                scrollToFirstFormError(_formKey.currentContext);
+                return;
+              }
+              final address = SavedAddress(
+                id:
+                    widget.existing?.id ??
+                    DateTime.now().millisecondsSinceEpoch.toString(),
+                label: _labelCtrl.text.trim(),
+                personName: _nameCtrl.text.trim(),
+                contactNumber: _contactCtrl.text.trim(),
+                address: _addressCtrl.text.trim(),
+                lat: _latitude!,
+                lng: _longitude!,
+                remarks: _remarksCtrl.text.trim().isNotEmpty
+                    ? _remarksCtrl.text.trim()
+                    : null,
+              );
+              Navigator.of(context).pop(address);
+            },
+            child: Text(isEditing ? 'Save' : 'Add'),
+          ),
         ),
       ],
     );

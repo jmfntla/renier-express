@@ -21,6 +21,8 @@ import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/widgets/app_ui.dart';
 
+import 'booking_test_support.dart';
+
 class _CopyRepository extends BackendRepository {
   _CopyRepository() : super(ApiClient());
 
@@ -151,15 +153,6 @@ bool _hasFieldLabel(Widget widget, String label) =>
 Finder _field(String label) =>
     find.byWidgetPredicate((w) => _hasFieldLabel(w, label));
 
-// Remarks has no key or in-field label; it is the only unkeyed two-line input.
-// The keyed handling-notes input must not be mistaken for Remarks.
-bool _isUnkeyedFormField(Widget widget) =>
-    widget is TextFormField && widget.key == null;
-
-// Inspect the rendered input because TextFormField does not expose maxLines.
-bool _isTwoLineTextField(Widget widget) =>
-    widget is TextField && widget.maxLines == 2;
-
 Finder _keyedTextField(Key key) =>
     find.descendant(of: find.byKey(key), matching: find.byType(TextField));
 
@@ -282,55 +275,92 @@ void main() {
     'AdminCreateOrderScreen keeps address constraints without COD narration',
     (tester) async {
       await _pump(tester, const AdminCreateOrderScreen());
+      expect(find.text('Step 1 of 4: Addresses'), findsOneWidget);
       expect(find.text('Sender'), findsOneWidget);
       expect(
         tester
-            .widget<TextField>(_field('Sender Contact'))
+            .widget<TextField>(
+              _keyedTextField(TestKeys.adminCreateOrderSenderContact),
+            )
             .decoration
             ?.helperText,
         isNull,
       );
       expect(
         tester
-            .widget<TextField>(_field('Dropoff Address'))
+            .widget<TextField>(
+              _keyedTextField(TestKeys.adminCreateOrderDropoffAddress),
+            )
             .decoration
             ?.helperText,
         'Different from pickup address',
       );
+      for (final (key, value) in [
+        (TestKeys.adminCreateOrderSenderName, 'Juan Dela Cruz'),
+        (TestKeys.adminCreateOrderSenderContact, '09171234567'),
+        (
+          TestKeys.adminCreateOrderPickupAddress,
+          '24 Rizal Street, Malolos, Bulacan',
+        ),
+        (
+          TestKeys.adminCreateOrderDropoffAddress,
+          '88 Katipunan Avenue, Quezon City',
+        ),
+        (TestKeys.adminCreateOrderRecipientName, 'Maria Santos'),
+        (TestKeys.adminCreateOrderRecipientContact, '09181234567'),
+      ]) {
+        await enterBooking(tester, key, value);
+      }
+      await tapBooking(tester, TestKeys.adminCreateOrderNext);
+      expect(find.text('Step 2 of 4: Parcel'), findsOneWidget);
       expect(
         find.text('Rider collects item amount from recipient'),
         findsNothing,
       );
-      await tester.tap(find.widgetWithText(SwitchListTile, 'Cash on Delivery'));
-      await tester.pumpAndSettle();
+      await tapBooking(tester, TestKeys.adminCreateOrderPaymentOnDelivery);
+      expect(
+        find.text('Rider collects item amount from recipient'),
+        findsNothing,
+      );
       expect(
         tester
-            .widget<TextField>(_field('Item Amount to Collect'))
+            .widget<TextField>(
+              _keyedTextField(TestKeys.adminCreateOrderCodAmount),
+            )
             .decoration
             ?.helperText,
         'Excludes delivery fee; max PHP 1,000,000',
       );
+      expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('CreateBookingScreen drops field example hints', (tester) async {
-    await _pump(tester, const CreateBookingScreen());
-    expect(find.text('Remarks (optional)'), findsOneWidget);
-    expect(find.text('Item Description *'), findsOneWidget);
-    expect(find.text('Special Handling (optional)'), findsOneWidget);
-    final remarks = find.descendant(
-      of: find.byWidgetPredicate(_isUnkeyedFormField),
-      matching: find.byWidgetPredicate(_isTwoLineTextField),
-    );
-    for (final field in [
-      remarks,
-      _keyedTextField(TestKeys.bookingItemDescription),
-      _keyedTextField(TestKeys.bookingHandlingNotes),
-    ]) {
-      expect(field, findsOneWidget);
-      expect(tester.widget<TextField>(field).decoration?.hintText, isNull);
-    }
-  });
+  testWidgets(
+    'CreateBookingScreen keeps optional fields free of example hints',
+    (tester) async {
+      await _pump(tester, const CreateBookingScreen());
+      expect(find.text('Remarks (optional)'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(_keyedTextField(TestKeys.bookingRemarks))
+            .decoration
+            ?.hintText,
+        isNull,
+      );
+      await reachBookingParcel(tester);
+      expect(find.text('Item Description *'), findsOneWidget);
+      expect(find.text('Special Handling (optional)'), findsOneWidget);
+      for (final key in [
+        TestKeys.bookingItemDescription,
+        TestKeys.bookingHandlingNotes,
+      ]) {
+        expect(
+          tester.widget<TextField>(_keyedTextField(key)).decoration?.hintText,
+          isNull,
+        );
+      }
+    },
+  );
 
   testWidgets(
     'CreateBookingScreen keeps the map affordance without an example address',
@@ -359,21 +389,18 @@ void main() {
     },
   );
 
-  testWidgets(
-    'CreateBookingScreen states the dimension rule only through validation',
-    (tester) async {
-      await _pump(tester, const CreateBookingScreen());
-      expect(find.text('Parcel Size & Weight'), findsOneWidget);
-      expect(find.text('Enter all three, or clear them all'), findsNothing);
-      final length = find.byKey(TestKeys.bookingItemLength);
-      await tester.ensureVisible(length);
-      await tester.pumpAndSettle();
-      await tester.enterText(length, '30');
-      await tester.pumpAndSettle();
-      expect(find.text('Enter all three, or clear them all'), findsOneWidget);
-      expect(find.text('All three dimensions or none'), findsNothing);
-    },
-  );
+  testWidgets('CreateBookingScreen states parcel limits before validation', (
+    tester,
+  ) async {
+    await _pump(tester, const CreateBookingScreen());
+    await reachBookingParcel(tester);
+    expect(find.text('Parcel Size & Weight'), findsOneWidget);
+    expect(find.text('Max 100 x 100 x 100 cm, up to 2 kg'), findsOneWidget);
+    await enterBooking(tester, TestKeys.bookingItemLength, '101');
+    expect(find.text('Each side can be at most 100 cm.'), findsOneWidget);
+    await enterBooking(tester, TestKeys.bookingItemLength, '100');
+    expect(find.text('Each side can be at most 100 cm.'), findsNothing);
+  });
 
   testWidgets('DeliveryPodScreen keeps paid amount requirement and shortfall', (
     tester,
