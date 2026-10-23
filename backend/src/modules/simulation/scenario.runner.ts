@@ -485,6 +485,10 @@ export class ScenarioRunner {
           preferredPickupDate: todayKey,
           preferredDeliveryDate: todayKey,
           itemDescription: ITEMS[Math.floor(random() * ITEMS.length)],
+          itemLengthCm: Math.round((10 + random() * 50) * 10) / 10,
+          itemWidthCm: Math.round((10 + random() * 50) * 10) / 10,
+          itemHeightCm: Math.round((10 + random() * 50) * 10) / 10,
+          itemWeightKg: Math.round((0.2 + random() * 1.8) * 100) / 100,
           paymentOnDelivery,
           codAmount: paymentOnDelivery
             ? Math.round(500 + random() * 3000)

@@ -69,8 +69,8 @@ class InputRules {
   /// amount of cash.
   static const double codAmountMax = 1000000;
 
-  static const double dimensionMaxCm = 300;
-  static const double weightMaxKg = 100;
+  static const double dimensionMaxCm = 100;
+  static const double weightMaxKg = 2;
 
   static final RegExp email = RegExp(
     r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$",
@@ -302,6 +302,32 @@ class Validators {
     }
     if (amount > max) {
       return 'Amount cannot exceed ${max.toStringAsFixed(0)}';
+    }
+    return null;
+  }
+
+  /// Creation requires all four measurements; older order models stay nullable.
+  static String? parcelMeasurement(
+    String? value, {
+    required String label,
+    bool isWeight = false,
+  }) {
+    final raw = (value ?? '').trim();
+    if (raw.isEmpty) return '$label is required.';
+    final parsed = double.tryParse(raw);
+    if (parsed == null || !parsed.isFinite) return '$label must be a number.';
+    if (parsed <= 0) return '$label must be more than zero.';
+    final minimum = isWeight ? 0.01 : 0.1;
+    final unit = isWeight ? 'kg' : 'cm';
+    if (parsed < minimum) return '$label must be at least $minimum $unit.';
+    final max = isWeight ? InputRules.weightMaxKg : InputRules.dimensionMaxCm;
+    if (parsed > max) {
+      return isWeight
+          ? 'Weight can be at most 2 kg.'
+          : 'Each side can be at most 100 cm.';
+    }
+    if (!RegExp(r'^\d*(\.\d{0,2})?$').hasMatch(raw)) {
+      return '$label must have at most 2 decimal places.';
     }
     return null;
   }

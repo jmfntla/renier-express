@@ -7,6 +7,8 @@ import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/screens/auth/register_screen.dart';
 import 'package:renier_express/screens/member/create_booking_screen.dart';
 
+import 'booking_test_support.dart';
+
 // Regression guards for the 2026-09-08 sweep:
 //   F38 — create_booking_screen: "Enter the item amount to collect" (and the
 //         item description error) stayed red after a valid value was typed.
@@ -81,6 +83,7 @@ void main() {
       _useTallViewport(tester);
       await tester.pumpWidget(_wrap(const CreateBookingScreen()));
       await tester.pumpAndSettle();
+      await reachBookingParcel(tester);
 
       await _tap(
         tester,
@@ -93,7 +96,7 @@ void main() {
       );
       expect(codField, findsOneWidget);
 
-      await _tap(tester, find.byKey(TestKeys.bookingSubmit));
+      await _tap(tester, find.byKey(TestKeys.bookingNext));
       expect(find.text('Enter the item amount to collect'), findsOneWidget);
 
       // The bug: this used to leave the error rendered until the next submit.
@@ -116,6 +119,7 @@ void main() {
       _useTallViewport(tester);
       await tester.pumpWidget(_wrap(const CreateBookingScreen()));
       await tester.pumpAndSettle();
+      await reachBookingParcel(tester);
 
       await _tap(
         tester,
@@ -127,7 +131,7 @@ void main() {
         matching: find.byType(TextField),
       );
 
-      await _tap(tester, find.byKey(TestKeys.bookingSubmit));
+      await _tap(tester, find.byKey(TestKeys.bookingNext));
       expect(find.text('Enter the item amount to collect'), findsOneWidget);
 
       await tester.enterText(codField, '2500');
@@ -148,8 +152,9 @@ void main() {
       _useTallViewport(tester);
       await tester.pumpWidget(_wrap(const CreateBookingScreen()));
       await tester.pumpAndSettle();
+      await reachBookingParcel(tester);
 
-      await _tap(tester, find.byKey(TestKeys.bookingSubmit));
+      await _tap(tester, find.byKey(TestKeys.bookingNext));
       expect(find.text('Item description is required'), findsOneWidget);
 
       await tester.enterText(

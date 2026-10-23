@@ -10,6 +10,29 @@ appId: com.renierexpress.renier_express
 - tapOn:
     id: "member.home.book_delivery"
 - assertVisible:
+    id: "booking.step_indicator"
+- assertVisible: "Step 1 of 4: Addresses"
+- scrollUntilVisible:
+    element:
+      id: "booking.pickup_address"
+    direction: DOWN
+- tapOn:
+    id: "booking.pickup_address"
+- tapOn:
+    id: "address.search"
+- inputText: "Quezon City"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "address.use_address"
+    direction: DOWN
+- tapOn:
+    id: "address.use_address"
+- scrollUntilVisible:
+    element:
+      id: "booking.recipient_name"
+    direction: DOWN
+- assertVisible:
     id: "booking.recipient_name"
 - tapOn:
     id: "booking.recipient_name"
@@ -40,6 +63,9 @@ appId: com.renierexpress.renier_express
     direction: DOWN
 - tapOn:
     id: "address.use_address"
+- tapOn:
+    id: "booking.next"
+- assertVisible: "Step 2 of 4: Parcel"
 - scrollUntilVisible:
     element:
       id: "booking.item_description"
@@ -50,9 +76,42 @@ appId: com.renierexpress.renier_express
 - hideKeyboard
 - scrollUntilVisible:
     element:
-      id: "booking.submit"
+      id: "booking.item_length"
     direction: DOWN
 - tapOn:
+    id: "booking.item_length"
+- inputText: "30"
+- hideKeyboard
+- tapOn:
+    id: "booking.item_width"
+- inputText: "20"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "booking.item_height"
+    direction: DOWN
+- tapOn:
+    id: "booking.item_height"
+- inputText: "15"
+- hideKeyboard
+- tapOn:
+    id: "booking.item_weight"
+- inputText: "1.5"
+- hideKeyboard
+- tapOn:
+    id: "booking.next"
+- assertVisible: "Step 3 of 4: Schedule"
+- tapOn:
+    id: "booking.next"
+- assertVisible: "Step 4 of 4: Review"
+- tapOn:
     id: "booking.submit"
+- repeat:
+    while:
+      visible:
+        id: "booking.save_address.cancel"
+    commands:
+      - tapOn:
+          id: "booking.save_address.cancel"
 - assertVisible:
     id: "member.home.book_delivery"

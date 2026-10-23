@@ -1,4 +1,10 @@
 import { Test } from '@nestjs/testing';
+import { BadRequestException } from '@nestjs/common';
+import {
+  ItemHandlingDto,
+  ITEM_DIMENSION_MAX_CM,
+  ITEM_WEIGHT_MAX_KG,
+} from './dto/item-handling.dto';
 import { ClockService } from '../../common/clock/clock.service';
 import { runWithRequestContext } from '../../common/request-context';
 import { ConfigModule } from '@nestjs/config';
@@ -95,6 +101,10 @@ describe('BookingService', () => {
       preferredPickupDate: tomorrow.toISOString(),
       preferredDeliveryDate: nextDay.toISOString(),
       itemDescription: 'Documents',
+      itemLengthCm: 30,
+      itemWidthCm: 20,
+      itemHeightCm: 15,
+      itemWeightKg: 1.5,
       itemPhotoPath: 'item-photos/order-1/sample.jpg',
       paymentOnDelivery: true,
       codAmount: 1500,
@@ -336,33 +346,112 @@ describe('BookingService', () => {
     expect(result.handlingNotes).toBe('Glass inside');
   });
 
-  it('defaults the handling flags to false when nothing is declared', async () => {
+  it('defaults undeclared handling flags to false on a measured parcel', async () => {
     const member = store
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
-
     const result = await service.createBooking(member, bookingDto());
-
-    // Undeclared is not zero: the dimensions stay absent so no screen can
-    // render a parcel that measures nothing.
-    expect(result.itemLengthCm).toBeUndefined();
-    expect(result.itemWeightKg).toBeUndefined();
+    expect(result.itemLengthCm).toBe(30);
+    expect(result.itemWeightKg).toBe(1.5);
     expect(result.isFragile).toBe(false);
+    expect(result.isPerishable).toBe(false);
+    expect(result.keepUpright).toBe(false);
   });
 
-  it('refuses a partial set of dimensions', async () => {
-    const member = store
-      .listProfiles()
-      .find((profile) => profile.role === 'member')!;
+  const invalidMeasurements: [keyof ItemHandlingDto, unknown, string][] = [];
+  for (const [field, label, minimum, maximum, unit] of [
+    ['itemLengthCm', 'Length', 0.1, ITEM_DIMENSION_MAX_CM, 'cm'],
+    ['itemWidthCm', 'Width', 0.1, ITEM_DIMENSION_MAX_CM, 'cm'],
+    ['itemHeightCm', 'Height', 0.1, ITEM_DIMENSION_MAX_CM, 'cm'],
+    ['itemWeightKg', 'Weight', 0.01, ITEM_WEIGHT_MAX_KG, 'kg'],
+  ] as const) {
+    for (const value of [undefined, null, '', '   ']) {
+      invalidMeasurements.push([field, value, `${label} is required.`]);
+    }
+    for (const value of [NaN, Infinity, -Infinity, true, 'bad', 1.001]) {
+      invalidMeasurements.push([
+        field,
+        value,
+        `${label} must be a number with at most 2 decimal places.`,
+      ]);
+    }
+    invalidMeasurements.push([
+      field,
+      0,
+      `${label} must be at least ${minimum} ${unit}.`,
+    ]);
+    invalidMeasurements.push([
+      field,
+      maximum + 0.01,
+      unit === 'kg'
+        ? `Weight can be at most ${ITEM_WEIGHT_MAX_KG} kg.`
+        : `Each side can be at most ${ITEM_DIMENSION_MAX_CM} cm.`,
+    ]);
+  }
 
-    await expect(
-      service.createBooking(member, {
-        ...bookingDto(),
-        itemLengthCm: 30,
-        itemWidthCm: 20,
-      }),
-    ).rejects.toThrow(/all three parcel dimensions/);
-  });
+  describe.each(['member', 'admin'] as const)(
+    '%s internal creation parcel validation',
+    (role) => {
+      const create = (
+        user: Parameters<BookingService['createBooking']>[0],
+        dto: Parameters<BookingService['createBooking']>[1],
+      ) =>
+        role === 'admin'
+          ? service.createAdminBooking(user, dto)
+          : service.createBooking(user, dto);
+
+      it.each(invalidMeasurements)(
+        'rejects %s=%p with the DTO message',
+        async (field, value, message) => {
+          const user = store
+            .listProfiles()
+            .find((profile) => profile.role === role)!;
+          const orderCount = store.listOrders().length;
+          await expect(
+            create(user, { ...bookingDto(), [field]: value }),
+          ).rejects.toThrow(new BadRequestException(message));
+          expect(store.listOrders()).toHaveLength(orderCount);
+        },
+      );
+
+      it('rejects a wholly undeclared parcel', async () => {
+        const user = store
+          .listProfiles()
+          .find((profile) => profile.role === role)!;
+        await expect(
+          create(user, {
+            ...bookingDto(),
+            itemLengthCm: undefined,
+            itemWidthCm: undefined,
+            itemHeightCm: undefined,
+            itemWeightKg: undefined,
+          }),
+        ).rejects.toThrow(new BadRequestException('Length is required.'));
+      });
+
+      it.each([
+        {
+          itemLengthCm: 0.1,
+          itemWidthCm: 0.1,
+          itemHeightCm: 0.1,
+          itemWeightKg: 0.01,
+        },
+        {
+          itemLengthCm: ITEM_DIMENSION_MAX_CM,
+          itemWidthCm: ITEM_DIMENSION_MAX_CM,
+          itemHeightCm: ITEM_DIMENSION_MAX_CM,
+          itemWeightKg: ITEM_WEIGHT_MAX_KG,
+        },
+      ])('accepts the inclusive parcel boundaries %p', async (handling) => {
+        const user = store
+          .listProfiles()
+          .find((profile) => profile.role === role)!;
+        await expect(
+          create(user, { ...bookingDto(), ...handling }),
+        ).resolves.toMatchObject(handling);
+      });
+    },
+  );
 
   it('cancels a batched order and removes its stops from the batch', async () => {
     const member = store
@@ -727,10 +816,9 @@ describe('BookingService', () => {
       capturedAt: new Date().toISOString(),
     });
 
-    await expect(service.getBooking(rider, order.id)).resolves.toMatchObject({
-      id: order.id,
-      pickupProof: expect.objectContaining({ riderId: riderProfile.id }),
-    });
+    const detail = await service.getBooking(rider, order.id);
+    expect(detail.id).toBe(order.id);
+    expect(detail.pickupProof?.riderId).toBe(riderProfile.id);
   });
 
   it('allows the assigned rider to view an active booking before proof exists', async () => {

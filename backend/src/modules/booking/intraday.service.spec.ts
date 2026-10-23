@@ -22,6 +22,10 @@ import {
 } from '../../common/utils/philippine-time';
 import { SettingsService } from '../settings/settings.service';
 import { IntradayService } from './intraday.service';
+import {
+  ITEM_DIMENSION_MAX_CM,
+  ITEM_WEIGHT_MAX_KG,
+} from './dto/item-handling.dto';
 
 describe('IntradayService', () => {
   let store: AppStore;
@@ -134,6 +138,10 @@ describe('IntradayService', () => {
       dropoffLatitude: 14.56,
       dropoffLongitude: 121.05,
       itemDescription: 'Box',
+      itemLengthCm: 30,
+      itemWidthCm: 20,
+      itemHeightCm: 15,
+      itemWeightKg: 1.5,
       ...overrides,
     } as Parameters<IntradayService['createIntraday']>[1];
   }
@@ -150,6 +158,7 @@ describe('IntradayService', () => {
     const deliveryDate = addDaysToDateKey(philippineDateKey(), 2);
 
     const result = await service.createIntraday(member, {
+      ...memberDto(),
       recipientName: 'Ana',
       recipientContact: '09170000009',
       pickupAddress: 'Makati pickup',
@@ -187,6 +196,7 @@ describe('IntradayService', () => {
 
     await expect(
       service.createIntraday(member, {
+        ...memberDto(),
         recipientName: 'Ana',
         recipientContact: '09170000009',
         pickupAddress: 'Makati pickup',
@@ -207,6 +217,7 @@ describe('IntradayService', () => {
     createEligibleRider();
 
     const result = await service.createIntraday(member, {
+      ...memberDto(),
       recipientName: 'Ana',
       recipientContact: '09170000009',
       pickupAddress: 'Makati pickup',
@@ -216,6 +227,7 @@ describe('IntradayService', () => {
       dropoffLatitude: 14.56,
       dropoffLongitude: 121.05,
       itemDescription: 'Box',
+      itemWeightKg: 1.5,
       itemLengthCm: 30,
       itemWidthCm: 20,
       itemHeightCm: 15,
@@ -234,6 +246,7 @@ describe('IntradayService', () => {
     const { riderUser, batch } = createEligibleRider();
 
     const result = await service.createIntraday(member, {
+      ...memberDto(),
       recipientName: 'Ana',
       recipientContact: '09170000009',
       pickupAddress: 'Makati pickup',
@@ -272,6 +285,7 @@ describe('IntradayService', () => {
 
     await expect(
       service.createIntraday(member, {
+        ...memberDto(),
         recipientName: 'Ana',
         recipientContact: '09170000009',
         pickupAddress: 'Makati pickup',
@@ -330,6 +344,87 @@ describe('IntradayService', () => {
       /none is close enough to your pickup address/,
     );
   });
+
+  const invalidMeasurements: [string, unknown, string][] = [];
+  for (const [field, label, minimum, maximum, unit] of [
+    ['itemLengthCm', 'Length', 0.1, ITEM_DIMENSION_MAX_CM, 'cm'],
+    ['itemWidthCm', 'Width', 0.1, ITEM_DIMENSION_MAX_CM, 'cm'],
+    ['itemHeightCm', 'Height', 0.1, ITEM_DIMENSION_MAX_CM, 'cm'],
+    ['itemWeightKg', 'Weight', 0.01, ITEM_WEIGHT_MAX_KG, 'kg'],
+  ] as const) {
+    for (const value of [undefined, null, '', '   ']) {
+      invalidMeasurements.push([field, value, `${label} is required.`]);
+    }
+    for (const value of [NaN, Infinity, -Infinity, true, 'bad', 1.001]) {
+      invalidMeasurements.push([
+        field,
+        value,
+        `${label} must be a number with at most 2 decimal places.`,
+      ]);
+    }
+    invalidMeasurements.push([
+      field,
+      0,
+      `${label} must be at least ${minimum} ${unit}.`,
+    ]);
+    invalidMeasurements.push([
+      field,
+      maximum + 0.01,
+      unit === 'kg'
+        ? `Weight can be at most ${ITEM_WEIGHT_MAX_KG} kg.`
+        : `Each side can be at most ${ITEM_DIMENSION_MAX_CM} cm.`,
+    ]);
+  }
+
+  it.each(invalidMeasurements)(
+    'rejects internal parcel %s=%p with the DTO message',
+    async (field, value, message) => {
+      createEligibleRider();
+      const orderCount = store.listOrders().length;
+      await expect(
+        service.createIntraday(member(), memberDto({ [field]: value })),
+      ).rejects.toThrow(new BadRequestException(message));
+      expect(store.listOrders()).toHaveLength(orderCount);
+    },
+  );
+
+  it('rejects a wholly undeclared same-day parcel', async () => {
+    createEligibleRider();
+    await expect(
+      service.createIntraday(
+        member(),
+        memberDto({
+          itemLengthCm: undefined,
+          itemWidthCm: undefined,
+          itemHeightCm: undefined,
+          itemWeightKg: undefined,
+        }),
+      ),
+    ).rejects.toThrow(new BadRequestException('Length is required.'));
+  });
+
+  it.each([
+    {
+      itemLengthCm: 0.1,
+      itemWidthCm: 0.1,
+      itemHeightCm: 0.1,
+      itemWeightKg: 0.01,
+    },
+    {
+      itemLengthCm: ITEM_DIMENSION_MAX_CM,
+      itemWidthCm: ITEM_DIMENSION_MAX_CM,
+      itemHeightCm: ITEM_DIMENSION_MAX_CM,
+      itemWeightKg: ITEM_WEIGHT_MAX_KG,
+    },
+  ])(
+    'accepts the inclusive same-day parcel boundaries %p',
+    async (handling) => {
+      createEligibleRider();
+      await expect(
+        service.createIntraday(member(), memberDto(handling)),
+      ).resolves.toMatchObject({ order: handling });
+    },
+  );
 
   it('auto-declines overdue insertions and queues them for the next day', async () => {
     const order = createPendingInsertion(

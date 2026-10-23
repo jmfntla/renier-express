@@ -554,6 +554,63 @@ describe('Renier Express E2E', () => {
       await request(app.getHttpServer()).get('/bookings').expect(401);
     });
 
+    it('requires bounded parcel measurements on member, admin and intraday creation', async () => {
+      const base = {
+        pickupAddress: '123 Quezon Ave, QC',
+        pickupLat: 14.6349,
+        pickupLng: 121.0312,
+        dropoffAddress: '456 Ayala Ave, Makati',
+        dropoffLat: 14.5547,
+        dropoffLng: 121.0244,
+        pickupLatitude: 14.6349,
+        pickupLongitude: 121.0312,
+        dropoffLatitude: 14.5547,
+        dropoffLongitude: 121.0244,
+        recipientName: 'Test Recipient',
+        recipientContact: '09170000099',
+        preferredPickupDate: pickupDate,
+        preferredDeliveryDate: deliveryDate,
+        itemDescription: 'Validation parcel',
+        itemLengthCm: 100,
+        itemWidthCm: 100,
+        itemHeightCm: 100,
+        itemWeightKg: 2,
+      };
+      for (const [path, token] of [
+        ['/bookings', memberToken],
+        ['/admin/bookings', adminToken],
+        ['/bookings/intraday', memberToken],
+      ]) {
+        for (const field of [
+          'itemLengthCm',
+          'itemWidthCm',
+          'itemHeightCm',
+          'itemWeightKg',
+        ]) {
+          const payload: Record<string, unknown> = { ...base };
+          delete payload[field];
+          const missing: { body: unknown } = await request(app.getHttpServer())
+            .post(path)
+            .set('Authorization', `Bearer ${token}`)
+            .send(payload)
+            .expect(400);
+          expect(JSON.stringify(missing.body)).toContain('is required.');
+          const oversized: { body: unknown } = await request(
+            app.getHttpServer(),
+          )
+            .post(path)
+            .set('Authorization', `Bearer ${token}`)
+            .send({ ...base, [field]: field === 'itemWeightKg' ? 2.01 : 101 })
+            .expect(400);
+          expect(JSON.stringify(oversized.body)).toContain(
+            field === 'itemWeightKg'
+              ? 'Weight can be at most 2 kg.'
+              : 'Each side can be at most 100 cm.',
+          );
+        }
+      }
+    });
+
     it('creates a booking', async () => {
       const res = await request(app.getHttpServer())
         .post('/bookings')
@@ -570,6 +627,10 @@ describe('Renier Express E2E', () => {
           preferredPickupDate: pickupDate,
           preferredDeliveryDate: deliveryDate,
           itemDescription: 'Hot Wheels diecast x5',
+          itemLengthCm: 30,
+          itemWidthCm: 20,
+          itemHeightCm: 15,
+          itemWeightKg: 1.5,
           timeWindowPreference: 'morning',
         })
         .expect(201);
@@ -725,6 +786,10 @@ describe('Renier Express E2E', () => {
           preferredPickupDate: pickupDate,
           preferredDeliveryDate: deliveryDate,
           itemDescription: 'Tomica diecast x3',
+          itemLengthCm: 30,
+          itemWidthCm: 20,
+          itemHeightCm: 15,
+          itemWeightKg: 1.5,
         });
 
       const res = await request(app.getHttpServer())
@@ -852,6 +917,10 @@ describe('Renier Express E2E', () => {
             preferredPickupDate: today,
             preferredDeliveryDate: today,
             itemDescription: `Fleet balance parcel ${index}`,
+            itemLengthCm: 30,
+            itemWidthCm: 20,
+            itemHeightCm: 15,
+            itemWeightKg: 1.5,
           })
           .expect(201);
       }
@@ -1060,6 +1129,10 @@ describe('Renier Express E2E', () => {
           preferredPickupDate: pickupDate,
           preferredDeliveryDate: deliveryDate,
           itemDescription: 'Status test item',
+          itemLengthCm: 30,
+          itemWidthCm: 20,
+          itemHeightCm: 15,
+          itemWeightKg: 1.5,
         });
 
       activeOrderId = bookingRes.body.order?.id;
@@ -1158,6 +1231,10 @@ describe('Renier Express E2E', () => {
           preferredPickupDate: pickupDate,
           preferredDeliveryDate: deliveryDate,
           itemDescription: 'Push notification test item',
+          itemLengthCm: 30,
+          itemWidthCm: 20,
+          itemHeightCm: 15,
+          itemWeightKg: 1.5,
         })
         .expect(201);
 

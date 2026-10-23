@@ -12,6 +12,8 @@ import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/services/places_service.dart';
 
+import 'booking_test_support.dart';
+
 SavedAddress _address(
   String id,
   String label, {
@@ -41,13 +43,17 @@ class _Repository extends BackendRepository {
   final List<SavedAddress> recipients;
   final List<SavedAddress> created = [];
   final List<SavedAddress> updated = [];
+  final List<bool> refreshRequests = [];
 
   @override
   Future<List<SavedAddress>> savedAddresses(
     String accessToken, {
     required bool isSender,
     bool forceRefresh = false,
-  }) async => isSender ? [...senders, ...created] : recipients;
+  }) async {
+    refreshRequests.add(forceRefresh);
+    return isSender ? [...senders, ...created] : recipients;
+  }
 
   @override
   Future<SavedAddress> createSavedAddress(
@@ -297,11 +303,13 @@ void main() {
     await _pump(tester, const CreateBookingScreen(), repo);
     expect(find.text('Preselected: Home - Change'), findsOneWidget);
     expect(find.text('Default'), findsNothing);
+    expect(repo.refreshRequests, [true, true]);
     await _tap(tester, find.text('Preselected: Home - Change'));
     expect(find.text('Office'), findsOneWidget);
     await _tap(tester, find.text('Office'));
     expect(find.text('Preselected: Home - Change'), findsNothing);
     expect(find.text('Office - Change'), findsOneWidget);
+    expect(repo.refreshRequests, [true, true]);
   });
 
   testWidgets(
@@ -316,15 +324,25 @@ void main() {
         'Recipient Name *',
         'Recipient Phone *',
         'Delivery Address *',
-        'Item Description *',
       ]) {
         expect(find.text(label), findsOneWidget);
       }
+      expect(find.text('Remarks (optional)'), findsOneWidget);
+      final name = find.descendant(
+        of: find.byKey(TestKeys.bookingRecipientName),
+        matching: find.byType(TextField),
+      );
+      expect(
+        tester.widget<TextField>(name).decoration?.hintText,
+        'Maria Santos',
+      );
+      await reachBookingParcel(tester);
+      expect(find.text('Item Description *'), findsOneWidget);
       for (final label in [
-        'Length (optional)',
-        'Width (optional)',
-        'Height (optional)',
-        'Weight (optional)',
+        'Length (cm) *',
+        'Width (cm) *',
+        'Height (cm) *',
+        'Weight (kg) *',
         'Handling notes (optional)',
       ]) {
         expect(_field(label), findsOneWidget);
@@ -336,21 +354,16 @@ void main() {
           FloatingLabelBehavior.always,
         );
       }
-      expect(find.text('Remarks (optional)'), findsOneWidget);
-      expect(find.text('Preferred Time Window (optional)'), findsOneWidget);
-      final name = find.descendant(
-        of: find.byKey(TestKeys.bookingRecipientName),
-        matching: find.byType(TextField),
-      );
-      expect(
-        tester.widget<TextField>(name).decoration?.hintText,
-        'Maria Santos',
-      );
+
       await _tap(
         tester,
         find.widgetWithText(SwitchListTile, 'Cash on Delivery'),
       );
       expect(find.text('Item Amount to Collect *'), findsOneWidget);
+      await enterBooking(tester, TestKeys.bookingCodAmount, '250');
+      await fillBookingParcel(tester);
+      await tapBooking(tester, TestKeys.bookingNext);
+      expect(find.text('Preferred Time Window (optional)'), findsOneWidget);
       final date = find.descendant(
         of: find.byKey(TestKeys.bookingPickupDate),
         matching: find.byType(Text),

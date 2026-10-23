@@ -20,6 +20,109 @@ class TestKeys {
     );
   }
 
+  static const adminCreateOrderStepIndicator = ValueKey(
+    'admin.create_order.step_indicator',
+  );
+  static const adminCreateOrderNext = ValueKey('admin.create_order.next');
+  static const adminCreateOrderBack = ValueKey('admin.create_order.back');
+  static const adminCreateOrderHeaderBack = ValueKey(
+    'admin.create_order.header_back',
+  );
+  static const adminCreateOrderSubmit = ValueKey('admin.create_order.submit');
+  static const adminCreateOrderReviewEditAddresses = ValueKey(
+    'admin.create_order.review.edit_addresses',
+  );
+  static const adminCreateOrderReviewEditParcel = ValueKey(
+    'admin.create_order.review.edit_parcel',
+  );
+  static const adminCreateOrderReviewEditSchedule = ValueKey(
+    'admin.create_order.review.edit_schedule',
+  );
+  static const adminCreateOrderSenderName = ValueKey(
+    'admin.create_order.sender_name',
+  );
+  static const adminCreateOrderSenderContact = ValueKey(
+    'admin.create_order.sender_contact',
+  );
+  static const adminCreateOrderPickupAddress = ValueKey(
+    'admin.create_order.pickup_address',
+  );
+  static const adminCreateOrderDropoffAddress = ValueKey(
+    'admin.create_order.dropoff_address',
+  );
+  static const adminCreateOrderRecipientName = ValueKey(
+    'admin.create_order.recipient_name',
+  );
+  static const adminCreateOrderRecipientContact = ValueKey(
+    'admin.create_order.recipient_contact',
+  );
+  static const adminCreateOrderItemDescription = ValueKey(
+    'admin.create_order.item_description',
+  );
+  static const adminCreateOrderItemLength = ValueKey(
+    'admin.create_order.item_length',
+  );
+  static const adminCreateOrderItemWidth = ValueKey(
+    'admin.create_order.item_width',
+  );
+  static const adminCreateOrderItemHeight = ValueKey(
+    'admin.create_order.item_height',
+  );
+  static const adminCreateOrderItemWeight = ValueKey(
+    'admin.create_order.item_weight',
+  );
+  static const adminCreateOrderPaymentOnDelivery = ValueKey(
+    'admin.create_order.payment_on_delivery',
+  );
+  static const adminCreateOrderCodAmount = ValueKey(
+    'admin.create_order.cod_amount',
+  );
+  static const adminCreateOrderPickupDate = ValueKey(
+    'admin.create_order.pickup_date',
+  );
+  static const adminCreateOrderDeliveryDate = ValueKey(
+    'admin.create_order.delivery_date',
+  );
+  static const savedAddressesAdd = ValueKey('saved_addresses.add');
+  static const savedAddressesDialogLabel = ValueKey(
+    'saved_addresses.dialog.label',
+  );
+  static const savedAddressesDialogAddress = ValueKey(
+    'saved_addresses.dialog.address',
+  );
+  static const savedAddressesDialogName = ValueKey(
+    'saved_addresses.dialog.name',
+  );
+  static const savedAddressesDialogContact = ValueKey(
+    'saved_addresses.dialog.contact',
+  );
+  static const savedAddressesDialogNotes = ValueKey(
+    'saved_addresses.dialog.notes',
+  );
+  static const savedAddressesDialogCancel = ValueKey(
+    'saved_addresses.dialog.cancel',
+  );
+  static const savedAddressesDialogSave = ValueKey(
+    'saved_addresses.dialog.save',
+  );
+  static const onboardingNext = ValueKey('onboarding.next');
+  static const onboardingSkip = ValueKey('onboarding.skip');
+  static const onboardingBookDelivery = ValueKey('onboarding.book_delivery');
+  static const onboardingExploreFirst = ValueKey('onboarding.explore_first');
+  static const notificationsBack = ValueKey('notifications.back');
+  static const notificationsClearAllCancel = ValueKey(
+    'notifications.clear_all.cancel',
+  );
+  static const notificationsClearAllConfirm = ValueKey(
+    'notifications.clear_all.confirm',
+  );
+
+  static ValueKey<String> notificationDismiss(String notificationId) =>
+      ValueKey('notification-dismiss-$notificationId');
+
+  static ValueKey<String> adminCreateOrderTimeWindowOption(String window) =>
+      ValueKey('admin.create_order.time_window.$window');
+
   static const loginEmail = ValueKey('login.email');
   static const loginPassword = ValueKey('login.password');
   static const loginSubmit = ValueKey('login.submit');
@@ -192,6 +295,48 @@ class TestKeys {
     'rider.profile.privacy_policy',
   );
   static const riderProfileLogout = ValueKey('rider.profile.logout');
+
+  static const bookingStepIndicator = ValueKey('booking.step_indicator');
+  static const bookingNext = ValueKey('booking.next');
+  static const bookingBack = ValueKey('booking.back');
+  static const bookingHeaderBack = ValueKey('booking.header_back');
+  static const bookingReviewEditAddresses = ValueKey(
+    'booking.review.edit_addresses',
+  );
+  static const bookingReviewEditParcel = ValueKey('booking.review.edit_parcel');
+  static const bookingReviewEditSchedule = ValueKey(
+    'booking.review.edit_schedule',
+  );
+  static const bookingSenderName = ValueKey('booking.sender_name');
+  static const bookingSenderContact = ValueKey('booking.sender_contact');
+  static const bookingSavedSender = ValueKey('booking.saved_sender');
+  static const bookingSavedRecipient = ValueKey('booking.saved_recipient');
+  static const bookingSaveSender = ValueKey('booking.save_sender');
+  static const bookingSaveRecipient = ValueKey('booking.save_recipient');
+  static const bookingRemarks = ValueKey('booking.remarks');
+  static const bookingCodToggle = ValueKey('booking.cod_toggle');
+  static const bookingCodAmount = ValueKey('booking.cod_amount');
+  static const bookingSaveAddressLabel = ValueKey('booking.save_address.label');
+  static const bookingSaveAddressCancel = ValueKey(
+    'booking.save_address.cancel',
+  );
+  static const bookingSaveAddressConfirm = ValueKey(
+    'booking.save_address.confirm',
+  );
+  static ValueKey<String> bookingSavedAddress(
+    String id, {
+    required bool isSender,
+  }) => ValueKey(
+    'booking.saved_address.${isSender ? "sender" : "recipient"}.$id',
+  );
+  static ValueKey<String> bookingDeleteSavedAddress(
+    String id, {
+    required bool isSender,
+  }) => ValueKey(
+    'booking.saved_address.delete.${isSender ? "sender" : "recipient"}.$id',
+  );
+  static ValueKey<String> bookingTimeWindowOption(String value) =>
+      ValueKey('booking.time_window.$value');
 
   static const bookingPickupAddress = ValueKey('booking.pickup_address');
   static const bookingRecipientName = ValueKey('booking.recipient_name');

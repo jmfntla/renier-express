@@ -25,6 +25,10 @@ const validPayload = () => ({
   preferredPickupDate: '2026-05-05T08:00:00.000Z',
   preferredDeliveryDate: '2026-05-05T17:00:00.000Z',
   itemDescription: 'Documents and a laptop charger',
+  itemLengthCm: 30,
+  itemWidthCm: 20,
+  itemHeightCm: 15,
+  itemWeightKg: 1.5,
 });
 
 describe('CreateBookingDto', () => {
@@ -90,9 +94,9 @@ describe('CreateBookingDto', () => {
   });
 
   it('trims before length-checking, so whitespace is not an address', () => {
-    expect(failingFields({ ...validPayload(), pickupAddress: '     ' })).toContain(
-      'pickupAddress',
-    );
+    expect(
+      failingFields({ ...validPayload(), pickupAddress: '     ' }),
+    ).toContain('pickupAddress');
   });
 
   it('caps free text so nothing unbounded reaches the database', () => {
@@ -145,10 +149,10 @@ describe('CreateBookingDto', () => {
     expect(failingFields({ ...validPayload(), itemWidthCm: -5 })).toContain(
       'itemWidthCm',
     );
-    expect(failingFields({ ...validPayload(), itemHeightCm: 301 })).toContain(
+    expect(failingFields({ ...validPayload(), itemHeightCm: 101 })).toContain(
       'itemHeightCm',
     );
-    expect(failingFields({ ...validPayload(), itemWeightKg: 101 })).toContain(
+    expect(failingFields({ ...validPayload(), itemWeightKg: 2.01 })).toContain(
       'itemWeightKg',
     );
   });
@@ -160,7 +164,7 @@ describe('CreateBookingDto', () => {
         itemLengthCm: 30,
         itemWidthCm: 20,
         itemHeightCm: 15,
-        itemWeightKg: 2.5,
+        itemWeightKg: 1.5,
         isFragile: true,
         isPerishable: false,
         keepUpright: true,
@@ -169,16 +173,17 @@ describe('CreateBookingDto', () => {
     ).toEqual([]);
   });
 
-  it('treats an empty string for an optional number as undeclared', () => {
-    // A form that renders an untouched dimension field sends "", not null.
-    // Without the transform that failed @IsNumber instead of being ignored.
+  it('rejects an empty required measurement while leaving optional notes undeclared', () => {
+    // Blank measurements must fail required validation, including form-encoded input.
     const dto = plainToInstance(CreateBookingDto, {
       ...validPayload(),
       itemLengthCm: '',
       handlingNotes: '   ',
     });
 
-    expect(validateSync(dto, { whitelist: true })).toEqual([]);
+    expect(
+      validateSync(dto, { whitelist: true }).map((e) => e.property),
+    ).toContain('itemLengthCm');
     expect(dto.itemLengthCm).toBeUndefined();
     expect(dto.handlingNotes).toBeUndefined();
   });
@@ -186,10 +191,10 @@ describe('CreateBookingDto', () => {
   it('parses a numeric string, so a form-encoded client is not rejected', () => {
     const dto = plainToInstance(CreateBookingDto, {
       ...validPayload(),
-      itemWeightKg: '2.5',
+      itemWeightKg: '1.5',
     });
 
     expect(validateSync(dto, { whitelist: true })).toEqual([]);
-    expect(dto.itemWeightKg).toBe(2.5);
+    expect(dto.itemWeightKg).toBe(1.5);
   });
 });

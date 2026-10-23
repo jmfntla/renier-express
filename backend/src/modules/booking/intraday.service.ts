@@ -32,6 +32,7 @@ import { NotificationService } from '../notification/notification.service';
 import { RouteService } from '../route/route.service';
 import { SettingsService } from '../settings/settings.service';
 import { CreateIntradayDto } from './dto/create-intraday.dto';
+import { normalizeItemHandling } from './booking.service';
 import {
   addDaysToDateKey,
   philippineDateKey,
@@ -184,15 +185,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(SAME_ADDRESS_MESSAGE);
     }
 
-    const declaredSides = [dto.itemLengthCm, dto.itemWidthCm, dto.itemHeightCm];
-    const declaredSideCount = declaredSides.filter(
-      (side) => side != null,
-    ).length;
-    if (declaredSideCount > 0 && declaredSideCount < declaredSides.length) {
-      throw new BadRequestException(
-        'Declare all three parcel dimensions (length, width and height) or leave them all blank',
-      );
-    }
+    const handling = normalizeItemHandling(dto);
 
     const now = this.clock.now();
     const cutoffTime = this.settingsService.getCutoffTime();
@@ -303,14 +296,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
       preferredPickupDate: today,
       preferredDeliveryDate: deliveryDate,
       itemDescription: dto.itemDescription,
-      itemLengthCm: dto.itemLengthCm,
-      itemWidthCm: dto.itemWidthCm,
-      itemHeightCm: dto.itemHeightCm,
-      itemWeightKg: dto.itemWeightKg,
-      isFragile: dto.isFragile === true,
-      isPerishable: dto.isPerishable === true,
-      keepUpright: dto.keepUpright === true,
-      handlingNotes: dto.handlingNotes,
+      ...handling,
       assignedHub,
       currentStatus: 'order_placed',
       failedAttemptCount: 0,

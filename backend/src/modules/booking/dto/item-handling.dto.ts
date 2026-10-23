@@ -1,26 +1,27 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsDefined,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
-/**
- * Declared parcel handling, shared by the scheduled and same-day booking DTOs
- * so the two paths cannot drift into accepting different bounds for the same
- * column.
- *
- * Bounds match the CHECK constraint added in `0007_item_handling.sql`: a
- * dimension is a measurement, so zero is not "unknown" -- it is wrong, and
- * rejecting it here turns a constraint violation (a 500) into a field error
- * the member can act on.
+/** Creation requires a declared parcel no larger than 100 cm per side and 2 kg.
+ * Storage stays nullable for historical orders; these rules apply only to input.
  */
-export const ITEM_DIMENSION_MAX_CM = 300;
-export const ITEM_WEIGHT_MAX_KG = 100;
+export const ITEM_DIMENSION_MAX_CM = 100;
+export const ITEM_WEIGHT_MAX_KG = 2;
 export const HANDLING_NOTES_MAX_LENGTH = 300;
 
 /**
  * An empty or whitespace-only string means "left blank", which for an optional
- * numeric field is undefined rather than NaN. Without this a client that sends
- * `""` for an untouched dimension field fails `@IsNumber` instead of being
- * treated as undeclared.
+ * numeric field is undefined rather than NaN. Required measurements still
+ * fail `@IsDefined`; other optional numeric fields reuse this transform.
  */
 export function optionalNumber({ value }: { value: unknown }): unknown {
   if (value === null || value === undefined) {
@@ -47,49 +48,82 @@ export function optionalTrimmedString({ value }: { value: unknown }): unknown {
 }
 
 export class ItemHandlingDto {
-  @ApiPropertyOptional({
+  @ApiProperty({
     example: 30,
-    description: 'Longest side in centimetres. Omit when undeclared.',
+    minimum: 0.1,
+    maximum: ITEM_DIMENSION_MAX_CM,
+    description: 'Required length in cm.',
   })
-  @IsOptional()
   @Transform(optionalNumber)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.1)
-  @Max(ITEM_DIMENSION_MAX_CM)
+  @IsDefined({ message: 'Length is required.' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Length must be a number with at most 2 decimal places.' },
+  )
+  @Min(0.1, { message: 'Length must be at least 0.1 cm.' })
+  @Max(ITEM_DIMENSION_MAX_CM, { message: 'Each side can be at most 100 cm.' })
   itemLengthCm?: number;
 
-  @ApiPropertyOptional({ example: 20 })
-  @IsOptional()
+  @ApiProperty({
+    example: 20,
+    minimum: 0.1,
+    maximum: ITEM_DIMENSION_MAX_CM,
+    description: 'Required width in cm.',
+  })
   @Transform(optionalNumber)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.1)
-  @Max(ITEM_DIMENSION_MAX_CM)
+  @IsDefined({ message: 'Width is required.' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Width must be a number with at most 2 decimal places.' },
+  )
+  @Min(0.1, { message: 'Width must be at least 0.1 cm.' })
+  @Max(ITEM_DIMENSION_MAX_CM, { message: 'Each side can be at most 100 cm.' })
   itemWidthCm?: number;
 
-  @ApiPropertyOptional({ example: 15 })
-  @IsOptional()
+  @ApiProperty({
+    example: 15,
+    minimum: 0.1,
+    maximum: ITEM_DIMENSION_MAX_CM,
+    description: 'Required height in cm.',
+  })
   @Transform(optionalNumber)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.1)
-  @Max(ITEM_DIMENSION_MAX_CM)
+  @IsDefined({ message: 'Height is required.' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Height must be a number with at most 2 decimal places.' },
+  )
+  @Min(0.1, { message: 'Height must be at least 0.1 cm.' })
+  @Max(ITEM_DIMENSION_MAX_CM, { message: 'Each side can be at most 100 cm.' })
   itemHeightCm?: number;
 
-  @ApiPropertyOptional({ example: 2.5, description: 'Declared weight in kilograms.' })
-  @IsOptional()
+  @ApiProperty({
+    example: 1.5,
+    minimum: 0.01,
+    maximum: ITEM_WEIGHT_MAX_KG,
+    description: 'Required weight in kg.',
+  })
   @Transform(optionalNumber)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.01)
-  @Max(ITEM_WEIGHT_MAX_KG)
+  @IsDefined({ message: 'Weight is required.' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Weight must be a number with at most 2 decimal places.' },
+  )
+  @Min(0.01, { message: 'Weight must be at least 0.01 kg.' })
+  @Max(ITEM_WEIGHT_MAX_KG, { message: 'Weight can be at most 2 kg.' })
   itemWeightKg?: number;
 
-  @ApiPropertyOptional({ example: true, description: 'Contents are breakable.' })
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Contents are breakable.',
+  })
   @IsOptional()
   @IsBoolean()
   isFragile?: boolean;
 
   @ApiPropertyOptional({
     example: false,
-    description: 'Time- or temperature-sensitive contents (food, flowers, medicine).',
+    description:
+      'Time- or temperature-sensitive contents (food, flowers, medicine).',
   })
   @IsOptional()
   @IsBoolean()
