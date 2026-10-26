@@ -5,12 +5,19 @@ import 'package:go_router/go_router.dart';
 
 import '../../config/design_tokens.dart';
 import '../../config/maps_config.dart';
+import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/date_display.dart';
 import '../../utils/philippine_time.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_scroll.dart';
+import '../../widgets/booking_steps/booking_step_header.dart';
+import '../../widgets/booking_steps/booking_stage_scaffold.dart';
+import '../../widgets/booking_steps/booking_review_section.dart';
+import '../../widgets/booking_steps/parcel_measurements.dart';
 
 class AdminCreateOrderScreen extends ConsumerStatefulWidget {
   const AdminCreateOrderScreen({super.key});
@@ -24,7 +31,15 @@ class _AdminCreateOrderScreenState
     extends ConsumerState<AdminCreateOrderScreen> {
   static const double _flatDeliveryFeePhp = 100;
 
-  final _formKey = GlobalKey<FormState>();
+  static const _stepTitles = ['Addresses', 'Parcel', 'Schedule', 'Review'];
+  final _formKeys = List.generate(3, (_) => GlobalKey<FormState>());
+  final _scrollControllers = List.generate(4, (_) => ScrollController());
+  int _step = 0;
+  bool _editingFromReview = false;
+  final _lengthCtrl = TextEditingController();
+  final _widthCtrl = TextEditingController();
+  final _heightCtrl = TextEditingController();
+  final _weightCtrl = TextEditingController();
   final _senderNameCtrl = TextEditingController();
   final _senderContactCtrl = TextEditingController();
   final _pickupAddrCtrl = TextEditingController();
@@ -60,6 +75,13 @@ class _AdminCreateOrderScreenState
 
   @override
   void dispose() {
+    for (final controller in _scrollControllers) {
+      controller.dispose();
+    }
+    _lengthCtrl.dispose();
+    _widthCtrl.dispose();
+    _heightCtrl.dispose();
+    _weightCtrl.dispose();
     _senderNameCtrl.dispose();
     _senderContactCtrl.dispose();
     _pickupAddrCtrl.dispose();
@@ -104,7 +126,14 @@ class _AdminCreateOrderScreenState
   }
 
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_isSubmitting) return;
+    for (var stage = 0; stage < _formKeys.length; stage++) {
+      if (!(_formKeys[stage].currentState?.validate() ?? false)) {
+        _editStage(stage);
+        scrollToFirstFormError(_formKeys[stage].currentContext);
+        return;
+      }
+    }
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null) return;
 
@@ -134,6 +163,10 @@ class _AdminCreateOrderScreenState
         itemDescription: _itemDescCtrl.text.trim().isEmpty
             ? 'Admin-created delivery'
             : _itemDescCtrl.text.trim(),
+        itemLengthCm: Validators.parseDecimal(_lengthCtrl.text)!,
+        itemWidthCm: Validators.parseDecimal(_widthCtrl.text)!,
+        itemHeightCm: Validators.parseDecimal(_heightCtrl.text)!,
+        itemWeightKg: Validators.parseDecimal(_weightCtrl.text)!,
         timeWindowPreference: _timeWindow,
         paymentOnDelivery: _paymentOnDelivery,
         codAmount: _paymentOnDelivery
@@ -159,229 +192,382 @@ class _AdminCreateOrderScreenState
     }
   }
 
+  void _goBack() {
+    if (_isSubmitting) return;
+    if (_step == 0) {
+      context.pop();
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _step--;
+      _editingFromReview = false;
+    });
+  }
+
+  void _next() {
+    final form = _formKeys[_step];
+    if (!(form.currentState?.validate() ?? false)) {
+      scrollToFirstFormError(form.currentContext);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _step = _editingFromReview ? 3 : _step + 1;
+      _editingFromReview = false;
+    });
+    _scrollControllers[_step].jumpTo(0);
+  }
+
+  void _editStage(int stage) {
+    if (_isSubmitting) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _step = stage;
+      _editingFromReview = true;
+    });
+    _scrollControllers[stage].jumpTo(0);
+  }
+
+  Widget _stage(int stage, List<Widget> children) {
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (stage < 3) ...[
+          const Text('* Required'),
+          const SizedBox(height: 12),
+        ],
+        ...children,
+      ],
+    );
+    return SingleChildScrollView(
+      controller: _scrollControllers[stage],
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      child: stage < 3 ? Form(key: _formKeys[stage], child: content) : content,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+  Widget build(BuildContext context) => PopScope(
+    // The successful API response still returns true to the calling screen.
+    canPop: _step == 0 && !_isSubmitting,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop) _goBack();
+    },
+    child: Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: BookingStageNavigation(
+        nextKey: _step == 3
+            ? TestKeys.adminCreateOrderSubmit
+            : TestKeys.adminCreateOrderNext,
+        nextLabel: _isSubmitting
+            ? 'Creating...'
+            : _step == 3
+            ? 'Create Order'
+            : _editingFromReview
+            ? 'Save and review'
+            : 'Next',
+        onNext: _isSubmitting ? null : (_step == 3 ? _submit : _next),
+        backKey: TestKeys.adminCreateOrderBack,
+        onBack: _step > 0 && !_isSubmitting ? _goBack : null,
+      ),
       body: SafeArea(
         child: Column(
           children: [
             CenteredTitleBar(
               title: 'New Manual Delivery',
-              leading: IconButton(
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              ),
-            ),
-            Expanded(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  children: [
-                    _SectionLabel(label: 'Sender'),
-                    const SizedBox(height: 10),
-                    _Field(
-                      controller: _senderNameCtrl,
-                      label: 'Sender Name',
-                      icon: Icons.person_outline_rounded,
-                      hintText: 'Juan Dela Cruz',
-                      textCapitalization: TextCapitalization.words,
-                      inputFormatters: InputFormatters.personName(),
-                      validator: (value) =>
-                          Validators.personName(value, label: 'Sender name'),
-                    ),
-                    const SizedBox(height: 10),
-                    _Field(
-                      controller: _senderContactCtrl,
-                      label: 'Sender Contact',
-                      icon: Icons.phone_outlined,
-                      hintText: '09171234567',
-                      keyboardType: TextInputType.phone,
-                      inputFormatters: InputFormatters.phone(),
-                      validator: (value) => Validators.philippineMobile(
-                        value,
-                        label: 'Sender contact',
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    _SectionLabel(label: 'Pickup'),
-                    const SizedBox(height: 10),
-                    _Field(
-                      controller: _pickupAddrCtrl,
-                      label: 'Pickup Address',
-                      icon: Icons.place_outlined,
-                      hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
-                      maxLines: 2,
-                      textCapitalization: TextCapitalization.words,
-                      inputFormatters: InputFormatters.maxLength(
-                        InputRules.addressMaxLength,
-                      ),
-                      // Editing this address can make the delivery address
-                      // below a duplicate, or stop being one, and only that
-                      // field carries the message, so it is re-checked here.
-                      onChanged: (_) => _revalidateDropoffAddress(),
-                      validator: (value) =>
-                          Validators.address(value, label: 'Pickup address'),
-                    ),
-                    const SizedBox(height: 10),
-                    _DateTile(
-                      label: 'Pickup Date',
-                      date: _pickupDate,
-                      onTap: () => _pickDate(isPickup: true),
-                    ),
-                    const SizedBox(height: 20),
-
-                    _SectionLabel(label: 'Delivery'),
-                    const SizedBox(height: 10),
-                    _Field(
-                      fieldKey: _dropoffAddrFieldKey,
-                      controller: _dropoffAddrCtrl,
-                      label: 'Dropoff Address',
-                      icon: Icons.adjust_rounded,
-                      hintText:
-                          '88 Katipunan Ave., Brgy. Loyola Heights, Quezon City',
-                      maxLines: 2,
-                      textCapitalization: TextCapitalization.words,
-                      inputFormatters: InputFormatters.maxLength(
-                        InputRules.addressMaxLength,
-                      ),
-                      helperText: 'Different from pickup address',
-                      validator: _validateDropoffAddress,
-                    ),
-                    const SizedBox(height: 10),
-                    _DateTile(
-                      label: 'Delivery Date',
-                      date: _deliveryDate,
-                      onTap: () => _pickDate(isPickup: false),
-                    ),
-                    const SizedBox(height: 20),
-
-                    _SectionLabel(label: 'Recipient'),
-                    const SizedBox(height: 10),
-                    _Field(
-                      controller: _recipientNameCtrl,
-                      label: 'Recipient Name',
-                      icon: Icons.person_outline_rounded,
-                      hintText: 'Maria Santos',
-                      textCapitalization: TextCapitalization.words,
-                      inputFormatters: InputFormatters.personName(),
-                      validator: (value) =>
-                          Validators.personName(value, label: 'Recipient name'),
-                    ),
-                    const SizedBox(height: 10),
-                    _Field(
-                      controller: _recipientContactCtrl,
-                      label: 'Recipient Contact',
-                      icon: Icons.phone_outlined,
-                      hintText: '09281234567',
-                      keyboardType: TextInputType.phone,
-                      inputFormatters: InputFormatters.phone(),
-                      validator: (value) => Validators.philippineMobile(
-                        value,
-                        label: 'Recipient contact',
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    _SectionLabel(label: 'Preferences'),
-                    const SizedBox(height: 10),
-                    _Field(
-                      controller: _itemDescCtrl,
-                      label: 'Item Description (optional)',
-                      icon: Icons.inventory_2_outlined,
-                      hintText: 'Hot Wheels 1:64 cars (x5), boxed',
-                      maxLines: 2,
-                      textCapitalization: TextCapitalization.sentences,
-                      inputFormatters: InputFormatters.maxLength(
-                        InputRules.itemDescriptionMaxLength,
-                      ),
-                      validator: Validators.optionalItemDescription,
-                    ),
-                    const SizedBox(height: 12),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _paymentOnDelivery,
-                      title: const Text('Cash on Delivery'),
-                      onChanged: (value) {
-                        setState(() => _paymentOnDelivery = value);
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceAlt,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    if (_paymentOnDelivery) ...[
-                      const SizedBox(height: 10),
-                      _Field(
-                        controller: _codAmountCtrl,
-                        label: 'Item Amount to Collect',
-                        icon: Icons.payments_outlined,
-                        hintText: '2500.00',
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.done,
-                        // The old allow-pattern judged characters one at a
-                        // time, so "1.2.3" typed left to right was accepted
-                        // and then failed to parse on submit.
-                        inputFormatters: InputFormatters.decimal(),
-                        helperText: 'Excludes delivery fee; max PHP 1,000,000',
-                        validator: _validateCodAmount,
-                        prefixText: 'PHP ',
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryTint,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _TimeWindowPicker(
-                      value: _timeWindow,
-                      onChanged: (v) => setState(() => _timeWindow = v),
-                    ),
-                  ],
+              leading: TestKeys.semantics(
+                TestKeys.adminCreateOrderHeaderBack,
+                IconButton(
+                  key: TestKeys.adminCreateOrderHeaderBack,
+                  onPressed: _isSubmitting ? null : _goBack,
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: ElevatedButton(
-                onPressed: _isSubmitting ? null : _submit,
-                child: _isSubmitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Create Order'),
+            Expanded(
+              child: BookingStageScaffold(
+                header: BookingStepHeader(
+                  step: _step,
+                  titles: _stepTitles,
+                  indicatorKey: TestKeys.adminCreateOrderStepIndicator,
+                ),
+                child: IndexedStack(
+                  index: _step,
+                  children: [
+                    _stage(0, _addressFields()),
+                    _stage(1, _parcelFields()),
+                    _stage(2, _scheduleFields()),
+                    _stage(3, _reviewFields()),
+                  ],
+                ),
               ),
             ),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  List<Widget> _addressFields() => [
+    _SectionLabel(label: 'Sender'),
+    const SizedBox(height: 10),
+    _Field(
+      key: TestKeys.adminCreateOrderSenderName,
+      controller: _senderNameCtrl,
+      label: 'Sender Name *',
+      icon: Icons.person_outline_rounded,
+      hintText: 'Juan Dela Cruz',
+      textCapitalization: TextCapitalization.words,
+      inputFormatters: InputFormatters.personName(),
+      validator: (value) => Validators.personName(value, label: 'Sender name'),
+    ),
+    const SizedBox(height: 10),
+    _Field(
+      key: TestKeys.adminCreateOrderSenderContact,
+      controller: _senderContactCtrl,
+      label: 'Sender Contact *',
+      icon: Icons.phone_outlined,
+      hintText: '09171234567',
+      keyboardType: TextInputType.phone,
+      inputFormatters: InputFormatters.phone(),
+      validator: (value) =>
+          Validators.philippineMobile(value, label: 'Sender contact'),
+    ),
+    const SizedBox(height: 20),
+
+    _SectionLabel(label: 'Pickup'),
+    const SizedBox(height: 10),
+    _Field(
+      key: TestKeys.adminCreateOrderPickupAddress,
+      controller: _pickupAddrCtrl,
+      label: 'Pickup Address *',
+      icon: Icons.place_outlined,
+      hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
+      maxLines: 2,
+      textCapitalization: TextCapitalization.words,
+      inputFormatters: InputFormatters.maxLength(InputRules.addressMaxLength),
+      // Editing this address can make the delivery address
+      // below a duplicate, or stop being one, and only that
+      // field carries the message, so it is re-checked here.
+      onChanged: (_) => _revalidateDropoffAddress(),
+      validator: (value) => Validators.address(value, label: 'Pickup address'),
+    ),
+    const SizedBox(height: 20),
+
+    _SectionLabel(label: 'Delivery'),
+    const SizedBox(height: 10),
+    _Field(
+      fieldKey: _dropoffAddrFieldKey,
+      key: TestKeys.adminCreateOrderDropoffAddress,
+      controller: _dropoffAddrCtrl,
+      label: 'Dropoff Address *',
+      icon: Icons.adjust_rounded,
+      hintText: '88 Katipunan Ave., Brgy. Loyola Heights, Quezon City',
+      maxLines: 2,
+      textCapitalization: TextCapitalization.words,
+      inputFormatters: InputFormatters.maxLength(InputRules.addressMaxLength),
+      helperText: 'Different from pickup address',
+      validator: _validateDropoffAddress,
+    ),
+    const SizedBox(height: 20),
+
+    _SectionLabel(label: 'Recipient'),
+    const SizedBox(height: 10),
+    _Field(
+      key: TestKeys.adminCreateOrderRecipientName,
+      controller: _recipientNameCtrl,
+      label: 'Recipient Name *',
+      icon: Icons.person_outline_rounded,
+      hintText: 'Maria Santos',
+      textCapitalization: TextCapitalization.words,
+      inputFormatters: InputFormatters.personName(),
+      validator: (value) =>
+          Validators.personName(value, label: 'Recipient name'),
+    ),
+    const SizedBox(height: 10),
+    _Field(
+      key: TestKeys.adminCreateOrderRecipientContact,
+      controller: _recipientContactCtrl,
+      label: 'Recipient Contact *',
+      icon: Icons.phone_outlined,
+      hintText: '09281234567',
+      keyboardType: TextInputType.phone,
+      inputFormatters: InputFormatters.phone(),
+      validator: (value) =>
+          Validators.philippineMobile(value, label: 'Recipient contact'),
+    ),
+    const SizedBox(height: 20),
+  ];
+
+  List<Widget> _parcelFields() => [
+    ParcelMeasurements(
+      lengthController: _lengthCtrl,
+      widthController: _widthCtrl,
+      heightController: _heightCtrl,
+      weightController: _weightCtrl,
+      lengthKey: TestKeys.adminCreateOrderItemLength,
+      widthKey: TestKeys.adminCreateOrderItemWidth,
+      heightKey: TestKeys.adminCreateOrderItemHeight,
+      weightKey: TestKeys.adminCreateOrderItemWeight,
+    ),
+    const SizedBox(height: 20),
+    _SectionLabel(label: 'Parcel'),
+    const SizedBox(height: 10),
+    _Field(
+      key: TestKeys.adminCreateOrderItemDescription,
+      controller: _itemDescCtrl,
+      label: 'Item Description (optional)',
+      icon: Icons.inventory_2_outlined,
+      hintText: 'Hot Wheels 1:64 cars (x5), boxed',
+      maxLines: 2,
+      textCapitalization: TextCapitalization.sentences,
+      inputFormatters: InputFormatters.maxLength(
+        InputRules.itemDescriptionMaxLength,
+      ),
+      validator: Validators.optionalItemDescription,
+    ),
+    const SizedBox(height: 12),
+    TestKeys.semantics(
+      TestKeys.adminCreateOrderPaymentOnDelivery,
+      SwitchListTile(
+        key: TestKeys.adminCreateOrderPaymentOnDelivery,
+        contentPadding: EdgeInsets.zero,
+        value: _paymentOnDelivery,
+        title: const Text('Cash on Delivery'),
+        onChanged: (value) {
+          setState(() => _paymentOnDelivery = value);
+        },
+      ),
+    ),
+    const SizedBox(height: 10),
+    Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+    ),
+    if (_paymentOnDelivery) ...[
+      const SizedBox(height: 10),
+      _Field(
+        key: TestKeys.adminCreateOrderCodAmount,
+        controller: _codAmountCtrl,
+        label: 'Item Amount to Collect *',
+        icon: Icons.payments_outlined,
+        hintText: '2500.00',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.done,
+        // The old allow-pattern judged characters one at a
+        // time, so "1.2.3" typed left to right was accepted
+        // and then failed to parse on submit.
+        inputFormatters: InputFormatters.decimal(),
+        helperText: 'Excludes delivery fee; max PHP 1,000,000',
+        validator: _validateCodAmount,
+        prefixText: 'PHP ',
+        onChanged: (_) => setState(() {}),
+      ),
+    ],
+    const SizedBox(height: 10),
+    Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+    ),
+    const SizedBox(height: 10),
+  ];
+
+  List<Widget> _scheduleFields() => [
+    _DateTile(
+      key: TestKeys.adminCreateOrderPickupDate,
+      label: 'Pickup Date *',
+      date: _pickupDate,
+      onTap: () => _pickDate(isPickup: true),
+    ),
+    const SizedBox(height: 16),
+    _DateTile(
+      key: TestKeys.adminCreateOrderDeliveryDate,
+      label: 'Delivery Date *',
+      date: _deliveryDate,
+      onTap: () => _pickDate(isPickup: false),
+    ),
+    const SizedBox(height: 16),
+    _TimeWindowPicker(
+      value: _timeWindow,
+      onChanged: (v) => setState(() => _timeWindow = v),
+    ),
+  ];
+
+  List<Widget> _reviewFields() => [
+    BookingReviewSection(
+      title: 'Addresses',
+      editLabel: 'Edit addresses',
+      editKey: TestKeys.adminCreateOrderReviewEditAddresses,
+      onEdit: () => _editStage(0),
+      children: [
+        Text('Sender: ${_senderNameCtrl.text.trim()}'),
+        Text('Sender contact: ${_senderContactCtrl.text.trim()}'),
+        Text('Pickup: ${_pickupAddrCtrl.text.trim()}'),
+        const SizedBox(height: 8),
+        Text('Recipient: ${_recipientNameCtrl.text.trim()}'),
+        Text('Recipient contact: ${_recipientContactCtrl.text.trim()}'),
+        Text('Dropoff: ${_dropoffAddrCtrl.text.trim()}'),
+      ],
+    ),
+    BookingReviewSection(
+      title: 'Parcel',
+      editLabel: 'Edit parcel',
+      editKey: TestKeys.adminCreateOrderReviewEditParcel,
+      onEdit: () => _editStage(1),
+      children: [
+        Text(
+          _itemDescCtrl.text.trim().isEmpty
+              ? 'Admin-created delivery'
+              : _itemDescCtrl.text.trim(),
+        ),
+        Text(
+          'Size: ${_lengthCtrl.text} x ${_widthCtrl.text} x ${_heightCtrl.text} cm',
+        ),
+        Text('Weight: ${_weightCtrl.text} kg'),
+        Text('Cash on delivery: ${_paymentOnDelivery ? "Yes" : "No"}'),
+        if (_paymentOnDelivery)
+          Text(
+            'Item amount: ${_formatPhp(Validators.parseDecimal(_codAmountCtrl.text) ?? 0)}',
+          ),
+      ],
+    ),
+    BookingReviewSection(
+      title: 'Schedule',
+      editLabel: 'Edit schedule',
+      editKey: TestKeys.adminCreateOrderReviewEditSchedule,
+      onEdit: () => _editStage(2),
+      children: [
+        Text('Pickup: ${formatShortDate(_pickupDate)}'),
+        Text('Delivery: ${formatShortDate(_deliveryDate)}'),
+        Text(
+          'Time window: ${_timeWindow == null ? "No preference" : _timeWindow!.name[0].toUpperCase() + _timeWindow!.name.substring(1)}',
+        ),
+      ],
+    ),
+    const SizedBox(height: 12),
+    Text('Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}'),
+    Text(
+      'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+      style: Theme.of(context).textTheme.titleMedium,
+    ),
+  ];
 
   String? _validateDropoffAddress(String? value) {
     final shape = Validators.address(value, label: 'Dropoff address');
@@ -466,6 +652,7 @@ class _SectionLabel extends StatelessWidget {
 
 class _Field extends StatelessWidget {
   const _Field({
+    super.key,
     required this.controller,
     required this.label,
     required this.icon,
@@ -503,39 +690,43 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      key: fieldKey,
-      controller: controller,
-      keyboardType: keyboardType,
-      maxLines: maxLines,
-      textCapitalization: textCapitalization,
-      textInputAction: textInputAction,
-      validator: validator,
-      // A validated field re-checks itself on every keystroke, so a corrected
-      // value clears its error there and then rather than at the next submit
-      // (F38/F30).
-      autovalidateMode: validator == null
-          ? null
-          : AutovalidateMode.onUserInteraction,
-      onChanged: onChanged,
-      inputFormatters: inputFormatters,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hintText,
-        helperText: helperText,
-        prefixText: prefixText,
-        prefixIcon: Icon(icon, size: 20),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+    return TestKeys.semantics(
+      key!,
+      TextFormField(
+        key: fieldKey,
+        controller: controller,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        textCapitalization: textCapitalization,
+        textInputAction: textInputAction,
+        validator: validator,
+        // A validated field re-checks itself on every keystroke, so a corrected
+        // value clears its error there and then rather than at the next submit
+        // (F38/F30).
+        autovalidateMode: validator == null
+            ? null
+            : AutovalidateMode.onUserInteraction,
+        onChanged: onChanged,
+        inputFormatters: inputFormatters,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hintText,
+          helperText: helperText,
+          prefixText: prefixText,
+          prefixIcon: Icon(icon, size: 20),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          ),
+          filled: true,
+          fillColor: AppColors.surface,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
-        ),
-        filled: true,
-        fillColor: AppColors.surface,
       ),
     );
   }
@@ -543,6 +734,7 @@ class _Field extends StatelessWidget {
 
 class _DateTile extends StatelessWidget {
   const _DateTile({
+    super.key,
     required this.label,
     required this.date,
     required this.onTap,
@@ -554,50 +746,53 @@ class _DateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.calendar_today_rounded,
-              size: 18,
-              color: AppColors.textSecondary,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    formatPhilippineCalendarDate(date, 'MMMM d, yyyy'),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+    return TestKeys.semantics(
+      key!,
+      InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.calendar_today_rounded,
+                size: 18,
+                color: AppColors.textSecondary,
               ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.textTertiary,
-              size: 20,
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formatShortDate(date),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textTertiary,
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -622,7 +817,7 @@ class _TimeWindowPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Preferred Time Window',
+          'Preferred Time Window (optional)',
           style: Theme.of(
             context,
           ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -635,48 +830,54 @@ class _TimeWindowPicker extends StatelessWidget {
             return Expanded(
               child: Padding(
                 padding: EdgeInsets.only(right: opt == options.last ? 0 : 8),
-                child: InkWell(
-                  onTap: () => onChanged(selected ? null : pref),
-                  borderRadius: BorderRadius.circular(10),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.primaryTint
-                          : AppColors.surface,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: selected ? AppColors.primary : AppColors.border,
+                child: TestKeys.semantics(
+                  TestKeys.adminCreateOrderTimeWindowOption(pref.name),
+                  InkWell(
+                    key: TestKeys.adminCreateOrderTimeWindowOption(pref.name),
+                    onTap: () => onChanged(selected ? null : pref),
+                    borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 6,
                       ),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          icon,
-                          size: 18,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? AppColors.primaryTint
+                            : AppColors.surface,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
                           color: selected
                               ? AppColors.primary
-                              : AppColors.textSecondary,
+                              : AppColors.border,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          label,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: selected
-                                    ? AppColors.primary
-                                    : AppColors.textSecondary,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.normal,
-                              ),
-                        ),
-                      ],
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            icon,
+                            size: 18,
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.textSecondary,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: selected
+                                      ? AppColors.primary
+                                      : AppColors.textSecondary,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.normal,
+                                ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

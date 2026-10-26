@@ -129,6 +129,10 @@ describe('Booking reference codes', () => {
       preferredPickupDate: addDaysToDateKey(philippineDateKey(), 2),
       preferredDeliveryDate: addDaysToDateKey(philippineDateKey(), 3),
       itemDescription: 'Documents',
+      itemLengthCm: 30,
+      itemWidthCm: 20,
+      itemHeightCm: 15,
+      itemWeightKg: 1.5,
       paymentOnDelivery: false,
     };
   }
@@ -144,6 +148,10 @@ describe('Booking reference codes', () => {
       dropoffLatitude: 14.56,
       dropoffLongitude: 121.05,
       itemDescription: 'Box',
+      itemLengthCm: 30,
+      itemWidthCm: 20,
+      itemHeightCm: 15,
+      itemWeightKg: 1.5,
     });
     const first = await bookings.createBooking(member(), regularDto());
     const second = await bookings.createBooking(member(), regularDto());

@@ -44,7 +44,13 @@ import {
   PaginationQueryDto,
 } from '../../common/dto/pagination.dto';
 import { CreateBookingDto } from './dto/create-booking.dto';
-import { ItemHandlingDto } from './dto/item-handling.dto';
+import { isNumber } from 'class-validator';
+import {
+  ItemHandlingDto,
+  ITEM_DIMENSION_MAX_CM,
+  ITEM_WEIGHT_MAX_KG,
+  optionalNumber,
+} from './dto/item-handling.dto';
 import {
   addDaysToDateKey,
   philippineDateKey,
@@ -53,6 +59,76 @@ import {
   earliestBookablePickupDate,
   isPastDailyCutoff,
 } from '../../common/utils/booking-cutoff';
+
+/** Validate internal callers as well as HTTP clients before storing a parcel. */
+export function normalizeItemHandling(dto: ItemHandlingDto) {
+  const measurement = (
+    raw: unknown,
+    label: string,
+    minimum: number,
+    maximum: number,
+    unit: string,
+  ): number => {
+    const value = optionalNumber({ value: raw });
+    if (value == null) {
+      throw new BadRequestException(`${label} is required.`);
+    }
+    if (!isNumber(value, { maxDecimalPlaces: 2 })) {
+      throw new BadRequestException(
+        `${label} must be a number with at most 2 decimal places.`,
+      );
+    }
+    const number = value;
+    if (number < minimum) {
+      throw new BadRequestException(
+        `${label} must be at least ${minimum} ${unit}.`,
+      );
+    }
+    if (number > maximum) {
+      throw new BadRequestException(
+        unit === 'kg'
+          ? `Weight can be at most ${ITEM_WEIGHT_MAX_KG} kg.`
+          : `Each side can be at most ${ITEM_DIMENSION_MAX_CM} cm.`,
+      );
+    }
+    return number;
+  };
+
+  return {
+    itemLengthCm: measurement(
+      dto.itemLengthCm,
+      'Length',
+      0.1,
+      ITEM_DIMENSION_MAX_CM,
+      'cm',
+    ),
+    itemWidthCm: measurement(
+      dto.itemWidthCm,
+      'Width',
+      0.1,
+      ITEM_DIMENSION_MAX_CM,
+      'cm',
+    ),
+    itemHeightCm: measurement(
+      dto.itemHeightCm,
+      'Height',
+      0.1,
+      ITEM_DIMENSION_MAX_CM,
+      'cm',
+    ),
+    itemWeightKg: measurement(
+      dto.itemWeightKg,
+      'Weight',
+      0.01,
+      ITEM_WEIGHT_MAX_KG,
+      'kg',
+    ),
+    isFragile: dto.isFragile === true,
+    isPerishable: dto.isPerishable === true,
+    keepUpright: dto.keepUpright === true,
+    handlingNotes: dto.handlingNotes,
+  };
+}
 
 @Injectable()
 export class BookingService {
@@ -189,36 +265,6 @@ export class BookingService {
     ) {
       throw new BadRequestException(SAME_ADDRESS_MESSAGE);
     }
-  }
-
-  /**
-   * Declared handling, normalized for storage.
-   *
-   * Dimensions are all-or-nothing on purpose: two sides out of three size
-   * nothing, and a parcel recorded as 30 x 20 x null would show up in the app
-   * as a measured parcel that cannot be measured. The flags always resolve to
-   * a boolean so "not declared" and "declared false" read the same downstream,
-   * which is what the rider's stop card needs.
-   */
-  private normalizeItemHandling(dto: ItemHandlingDto) {
-    const declared = [dto.itemLengthCm, dto.itemWidthCm, dto.itemHeightCm];
-    const declaredCount = declared.filter((side) => side != null).length;
-    if (declaredCount > 0 && declaredCount < declared.length) {
-      throw new BadRequestException(
-        'Declare all three parcel dimensions (length, width and height) or leave them all blank',
-      );
-    }
-
-    return {
-      itemLengthCm: dto.itemLengthCm,
-      itemWidthCm: dto.itemWidthCm,
-      itemHeightCm: dto.itemHeightCm,
-      itemWeightKg: dto.itemWeightKg,
-      isFragile: dto.isFragile === true,
-      isPerishable: dto.isPerishable === true,
-      keepUpright: dto.keepUpright === true,
-      handlingNotes: dto.handlingNotes,
-    };
   }
 
   private async generateReferenceCode(date: Date): Promise<string> {
@@ -505,6 +551,7 @@ export class BookingService {
       dto.dropoffLng,
     );
     this.validateDistinctAddresses(dto);
+    const handling = normalizeItemHandling(dto);
 
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
 
@@ -521,7 +568,6 @@ export class BookingService {
       );
       const referenceCode = await this.generateReferenceCode(this.clock.now());
       const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
-      const handling = this.normalizeItemHandling(dto);
 
       const order = await this.orders.create({
         referenceCode,
@@ -616,7 +662,7 @@ export class BookingService {
       user.id,
       'Booking confirmed',
       `Your booking ${order.referenceCode} is confirmed.`,
-      { orderId: order.id },
+      { orderId: order.id, status: 'confirmed' },
       false,
       'booking',
     );
@@ -633,6 +679,7 @@ export class BookingService {
       dto.dropoffLng,
     );
     this.validateDistinctAddresses(dto);
+    const handling = normalizeItemHandling(dto);
     const deliveryDate = dto.preferredDeliveryDate.slice(0, 10);
 
     const confirmed = await this.unitOfWork.run(async () => {
@@ -645,7 +692,6 @@ export class BookingService {
       );
       const referenceCode = await this.generateReferenceCode(this.clock.now());
       const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
-      const handling = this.normalizeItemHandling(dto);
 
       const order = await this.orders.create({
         referenceCode,

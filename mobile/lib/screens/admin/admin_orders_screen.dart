@@ -437,7 +437,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                   ('all', 'All Status'),
                   ('draft', 'Unassigned'),
                   ('assigned', 'Assigned'),
-                  ('active', 'In Progress'),
+                  ('active', 'In progress'),
                   ('completed', 'Completed'),
                 ],
                 onChanged: (value) {
@@ -793,7 +793,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                 value: _orderFilter,
                 items: const [
                   ('all', 'All Status'),
-                  ('active', 'Pending / In Transit'),
+                  ('active', 'Pending / In transit'),
                   ('completed', 'Delivered'),
                   ('failed', 'Failed'),
                   ('cancelled', 'Cancelled'),

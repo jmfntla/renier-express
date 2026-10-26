@@ -1,11 +1,15 @@
+# Requires E2E_INVITE_CODE: a valid, unused admin invite code (auto-approves).
+# The DCPH ID photo registration path is not automated by this flow.
 appId: com.renierexpress.renier_express
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Login to Your Account"
+- assertVisible:
+    id: "login.register_link"
 - tapOn:
     id: "login.register_link"
-- assertVisible: "Create Account"
+- assertVisible:
+    id: "register.step_indicator"
 - tapOn:
     id: "register.full_name"
 - inputText: ${E2E_MEMBER_NAME}
@@ -15,6 +19,15 @@ appId: com.renierexpress.renier_express
 - tapOn:
     id: "register.contact"
 - inputText: ${E2E_MEMBER_CONTACT}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "register.next"
+    direction: DOWN
+- tapOn:
+    id: "register.next"
+- assertVisible:
+    id: "register.password"
 - tapOn:
     id: "register.password"
 - inputText: ${E2E_MEMBER_PASSWORD}
@@ -29,6 +42,29 @@ appId: com.renierexpress.renier_express
 - hideKeyboard
 - scrollUntilVisible:
     element:
+      id: "register.next"
+    direction: DOWN
+- tapOn:
+    id: "register.next"
+# Verification requires a DCPH ID photo or a valid, unused admin invite code.
+- scrollUntilVisible:
+    element:
+      id: "register.invite_code"
+    direction: DOWN
+- tapOn:
+    id: "register.invite_code"
+- inputText: ${E2E_INVITE_CODE}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "register.next"
+    direction: DOWN
+- tapOn:
+    id: "register.next"
+- assertVisible:
+    id: "register.review.edit_details"
+- scrollUntilVisible:
+    element:
       id: "register.terms"
     direction: DOWN
 - tapOn:
@@ -39,7 +75,8 @@ appId: com.renierexpress.renier_express
     direction: DOWN
 - tapOn:
     id: "register.submit"
+- assertVisible: "Your DCPH membership is confirmed.*"
+- assertVisible: "Skip"
+- tapOn: "Skip"
 - assertVisible:
-    id: "pending.approval.header"
-- assertVisible:
-    id: "pending.approval.status"
+    id: "member.home.book_delivery"

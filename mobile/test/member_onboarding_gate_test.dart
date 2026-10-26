@@ -129,6 +129,50 @@ void main() {
     expect(find.byType(MemberOnboardingScreen), findsOneWidget);
     expect(find.byType(MemberHomeScreen), findsNothing);
   });
+  testWidgets('booking explanation describes four stages and the current fee', (
+    tester,
+  ) async {
+    final container = await tester.runAsync(
+      () => _login(_Repository(_profile())),
+    );
+    addTearDown(container!.dispose);
+    await _mount(tester, container);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Booking in 4 steps'), findsOneWidget);
+    for (final stage in ['Addresses', 'Parcel', 'Schedule', 'Review']) {
+      expect(find.text(stage), findsOneWidget);
+    }
+    for (final number in ['1', '2', '3', '4']) {
+      expect(find.text(number), findsOneWidget);
+    }
+    for (final description in [
+      'Pick your pickup and the recipient\'s delivery address on the map.',
+      'Describe what you\'re sending, its size (up to 100 x 100 x 100 cm) '
+          'and weight (up to 2 kg).',
+      'Choose a date and a morning, afternoon or evening window.',
+      'Check everything, see the current fee, and confirm.',
+    ]) {
+      expect(find.text(description), findsOneWidget);
+    }
+    for (final oldCopy in [
+      'Booking in 3 steps',
+      'Your details',
+      'Pick a date',
+      'Confirm',
+    ]) {
+      expect(find.text(oldCopy), findsNothing);
+    }
+    expect(
+      find.textContaining(
+        'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('100 per booking'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('pending member never reaches carousel', (tester) async {
     final container = await tester.runAsync(
       () => _login(_Repository(_profile(pending: true))),

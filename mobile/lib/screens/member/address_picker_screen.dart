@@ -49,6 +49,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
   bool _isLocating = false;
   bool _isResolvingPin = false;
   String? _searchError;
+  int _selectionRequest = 0;
 
   @override
   void initState() {
@@ -58,7 +59,9 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
       latitude: widget.initialLatitude,
       longitude: widget.initialLongitude,
     );
-    _queryController.text = widget.initialAddress;
+    _queryController.text = _hasUsableAddress(widget.initialAddress)
+        ? widget.initialAddress
+        : '';
 
     // The screen opens on a pin nobody has named yet - either the caller had no
     // address, or it carries the raw coordinates of the fallback pin. Resolve it
@@ -74,21 +77,33 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
     return address.isNotEmpty && !looksLikeCoordinatePair(address);
   }
 
-  Future<void> _resolveInitialPin() async {
+  Future<void> _resolveInitialPin() => _resolvePin(_selection.latLng);
+
+  Future<void> _resolvePin(LatLng position) async {
+    if (!mounted) return;
+    final request = ++_selectionRequest;
+    _debounce?.cancel();
+    setState(() {
+      _isResolvingPin = true;
+      _isSearching = false;
+      _selection = AddressSelection(
+        address: '',
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      _queryController.clear();
+      _predictions = const [];
+    });
     try {
-      final address = await _placesService.reverseGeocode(_selection.latLng);
-      if (!mounted) {
-        return;
-      }
-      if (address != null && address.trim().isNotEmpty) {
-        await _setSelection(_selection.copyWith(address: address));
-      }
+      final address = await _placesService.reverseGeocode(position);
+      if (!mounted || request != _selectionRequest) return;
+      await _setSelection(_selection.copyWith(address: address ?? ''));
     } catch (error) {
-      if (mounted) {
+      if (mounted && request == _selectionRequest) {
         setState(() => _searchError = _cleanError(error));
       }
     } finally {
-      if (mounted) {
+      if (mounted && request == _selectionRequest) {
         setState(() => _isResolvingPin = false);
       }
     }
@@ -145,22 +160,27 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
 
   Future<void> _choosePrediction(PlacesPrediction prediction) async {
     FocusScope.of(context).unfocus();
+    _debounce?.cancel();
+    final request = ++_selectionRequest;
     setState(() {
       _queryController.text = prediction.description;
       _predictions = const [];
       _isSearching = true;
+      _isResolvingPin = false;
       _searchError = null;
     });
 
     try {
       final details = await _placesService.details(prediction.placeId);
+      if (!mounted || request != _selectionRequest) return;
+      setState(() => _isResolvingPin = false);
       await _setSelection(details);
     } catch (error) {
-      if (mounted) {
+      if (mounted && request == _selectionRequest) {
         setState(() => _searchError = _cleanError(error));
       }
     } finally {
-      if (mounted) {
+      if (mounted && request == _selectionRequest) {
         setState(() => _isSearching = false);
       }
     }
@@ -173,9 +193,9 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
 
     setState(() {
       _selection = selection;
-      if (selection.address.trim().isNotEmpty) {
-        _queryController.text = selection.address;
-      }
+      _queryController.text = _hasUsableAddress(selection.address)
+          ? selection.address
+          : '';
     });
   }
 
@@ -184,25 +204,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
       return;
     }
 
-    final current = _queryController.text.trim();
-    var address = _hasUsableAddress(current) ? current : '';
-    try {
-      address = await _placesService.reverseGeocode(position) ?? address;
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(_cleanError(error))));
-      }
-    }
-
-    await _setSelection(
-      AddressSelection(
-        address: address,
-        latitude: position.latitude,
-        longitude: position.longitude,
-      ),
-    );
+    await _resolvePin(position);
   }
 
   bool _isSameLatLng(LatLng a, LatLng b) {
@@ -229,18 +231,8 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
 
       final position = await Geolocator.getCurrentPosition();
       final latLng = LatLng(position.latitude, position.longitude);
-      final address = await _placesService.reverseGeocode(latLng) ?? '';
-      await _setSelection(
-        AddressSelection(
-          address: address,
-          latitude: position.latitude,
-          longitude: position.longitude,
-        ),
-      );
-      if (address.isEmpty && mounted) {
-        // Nothing to show but the pin, so do not leave the previous address
-        // sitting above a different set of coordinates.
-        setState(_queryController.clear);
+      await _resolvePin(latLng);
+      if (!_hasUsableAddress(_selection.address) && mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text(_unnamedPinMessage)));
@@ -259,7 +251,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
   }
 
   void _confirm() {
-    if (_isResolvingPin) {
+    if (_isResolvingPin || _isSearching || _isLocating) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Still finding the address for this pin.'),
@@ -270,9 +262,15 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
 
     final address = _queryController.text.trim();
     if (address.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Address is required.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            looksLikeCoordinatePair(_selection.address)
+                ? _unnamedPinMessage
+                : 'Address is required.',
+          ),
+        ),
+      );
       return;
     }
     // The caller writes whatever comes back straight into the booking's pickup
@@ -285,7 +283,30 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
       return;
     }
 
-    Navigator.of(context).pop(_selection.copyWith(address: address));
+    if (!_hasUsableAddress(_selection.address) ||
+        address != _selection.address.trim()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Choose a search result or pick the address on the map.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!_selection.latitude.isFinite ||
+        !_selection.longitude.isFinite ||
+        _selection.latitude.abs() > 90 ||
+        _selection.longitude.abs() > 180 ||
+        (_selection.latitude == 0 && _selection.longitude == 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pick this address on the map before saving.'),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pop(_selection);
   }
 
   @override
@@ -320,6 +341,8 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                     textInputAction: TextInputAction.search,
                     onChanged: _onQueryChanged,
                     decoration: InputDecoration(
+                      labelText: 'Search address (optional)',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
                       hintText: 'Search address',
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _queryController.text.isEmpty
@@ -420,12 +443,6 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${_selection.latitude.toStringAsFixed(5)}, ${_selection.longitude.toStringAsFixed(5)}',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.textSecondary),
-                            ),
                           ],
                         ),
                       ),
@@ -471,11 +488,8 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
   }
 
   String get _selectedAddressLabel {
-    final address = _queryController.text.trim();
-    if (address.isNotEmpty) {
-      return address;
-    }
-    return _isResolvingPin ? 'Finding this address...' : 'Selected address';
+    if (_hasUsableAddress(_selection.address)) return _selection.address.trim();
+    return _isResolvingPin ? 'Locating address...' : 'Pinned location';
   }
 
   String _cleanError(Object error) {

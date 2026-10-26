@@ -1,0 +1,112 @@
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { BookingController } from '../booking.controller';
+import { CreateBookingDto } from './create-booking.dto';
+import { CreateIntradayDto } from './create-intraday.dto';
+import { ItemHandlingDto } from './item-handling.dto';
+
+const parcel = {
+  itemLengthCm: 30,
+  itemWidthCm: 20,
+  itemHeightCm: 15,
+  itemWeightKg: 1.5,
+};
+const fields = Object.keys(parcel);
+
+// Filter to the inherited fields so the same contract is exercised on both
+// endpoint DTOs, independently of their differing address/date field names.
+function parcelErrors(dtoType: typeof ItemHandlingDto, payload: object) {
+  return validateSync(plainToInstance(dtoType, payload), {
+    whitelist: true,
+  }).filter((error) => fields.includes(error.property));
+}
+
+describe.each([CreateBookingDto, CreateIntradayDto])(
+  '%p parcel contract',
+  (dtoType) => {
+    it('requires every measurement, including null and blank input', () => {
+      for (const field of fields) {
+        for (const missing of [undefined, null, '', '   ']) {
+          const errors = parcelErrors(dtoType, { ...parcel, [field]: missing });
+          expect(errors.map((error) => error.property)).toContain(field);
+          expect(
+            errors.find((error) => error.property === field)?.constraints
+              ?.isDefined,
+          ).toMatch(/is required\./);
+        }
+      }
+      expect(parcelErrors(dtoType, {})).toHaveLength(4);
+    });
+
+    it('accepts exactly 100 x 100 x 100 cm and 2 kg', () => {
+      expect(
+        parcelErrors(dtoType, {
+          itemLengthCm: 100,
+          itemWidthCm: 100,
+          itemHeightCm: 100,
+          itemWeightKg: 2,
+        }),
+      ).toEqual([]);
+    });
+
+    it('rejects 101 cm on any side and 2.01 kg', () => {
+      for (const field of fields) {
+        const errors = parcelErrors(dtoType, {
+          ...parcel,
+          [field]: field === 'itemWeightKg' ? 2.01 : 101,
+        });
+        expect(errors.map((error) => error.property)).toEqual([field]);
+        expect(errors[0].constraints?.max).toBe(
+          field === 'itemWeightKg'
+            ? 'Weight can be at most 2 kg.'
+            : 'Each side can be at most 100 cm.',
+        );
+      }
+    });
+
+    it('keeps minimums and two decimal places', () => {
+      for (const field of fields) {
+        for (const invalid of [0, -1, 0.001, 1.234, NaN, Infinity, 'junk']) {
+          expect(
+            parcelErrors(dtoType, { ...parcel, [field]: invalid }).map(
+              (e) => e.property,
+            ),
+          ).toContain(field);
+        }
+      }
+      expect(
+        parcelErrors(dtoType, {
+          itemLengthCm: 0.1,
+          itemWidthCm: 0.1,
+          itemHeightCm: 0.1,
+          itemWeightKg: 0.01,
+        }),
+      ).toEqual([]);
+      expect(
+        parcelErrors(dtoType, { ...parcel, itemLengthCm: 0.09 }).map(
+          (e) => e.property,
+        ),
+      ).toContain('itemLengthCm');
+    });
+
+    it('parses valid numeric strings', () => {
+      expect(
+        parcelErrors(dtoType, {
+          itemLengthCm: '100',
+          itemWidthCm: '20.25',
+          itemHeightCm: '15',
+          itemWeightKg: '2',
+        }),
+      ).toEqual([]);
+    });
+  },
+);
+
+it('admin creation uses the same validated DTO as member scheduled creation', () => {
+  const adminParameters: unknown[] = Reflect.getMetadata(
+    'design:paramtypes',
+    BookingController.prototype,
+    'createAdminBooking',
+  ) as unknown[];
+  expect(adminParameters[1]).toBe(CreateBookingDto);
+});

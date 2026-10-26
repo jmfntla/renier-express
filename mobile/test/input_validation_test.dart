@@ -20,7 +20,10 @@ void main() {
 
   group('Validators.personName', () {
     test('accepts Filipino names with punctuation', () {
-      expect(Validators.personName("Ma. Cristina O'Brien-Santos", label: 'Name'), isNull);
+      expect(
+        Validators.personName("Ma. Cristina O'Brien-Santos", label: 'Name'),
+        isNull,
+      );
       expect(Validators.personName('Juan Dela Cruz', label: 'Name'), isNull);
       expect(Validators.personName('Niña Reyes', label: 'Name'), isNull);
     });
@@ -36,7 +39,10 @@ void main() {
       // their own names.
       expect(Validators.personName('Store 5', label: 'Name'), isNull);
       expect(Validators.personName('Rm 302 Maria', label: 'Name'), isNull);
-      expect(Validators.personName('Juan Dela Cruz Jr.', label: 'Name'), isNull);
+      expect(
+        Validators.personName('Juan Dela Cruz Jr.', label: 'Name'),
+        isNull,
+      );
     });
 
     test('rejects symbols, punctuation-only, and all-digit input', () {
@@ -51,6 +57,90 @@ void main() {
     });
   });
 
+  group('Validators.registrationName', () {
+    test('matches the registration DTO, including trimming and separators', () {
+      for (final name in [
+        'Juan Dela Cruz',
+        "Cristina O'Brien-Santos",
+        '  Jose Rizal  ',
+        'A',
+        'A' * 150,
+      ]) {
+        expect(Validators.registrationName(name), isNull, reason: name);
+      }
+    });
+
+    test('rejects punctuation, digits, Unicode and repeated separators', () {
+      for (final name in [
+        'Jose P. Rizal',
+        'Store 5',
+        'Jose, Rizal',
+        'Jose #Rizal',
+        'Ni\u00f1a Reyes',
+        'Jos\u00e9 Rizal',
+        '\u674e',
+        'Juan  Cruz',
+        'Juan--Cruz',
+        'Juan - Cruz',
+        '-Juan',
+        "Juan'",
+        'Juan\nCruz',
+        'Juan\tCruz',
+      ]) {
+        expect(Validators.registrationName(name), isNotNull, reason: name);
+      }
+      // Registration must tighten without changing booking/address contacts.
+      expect(Validators.personName('Jose P. Rizal', label: 'Name'), isNull);
+      expect(Validators.personName('Store 5', label: 'Name'), isNull);
+    });
+
+    test('requires a name and explains the accepted shape', () {
+      expect(Validators.registrationName(null), 'Full name is required');
+      expect(Validators.registrationName('   '), 'Full name is required');
+      expect(
+        Validators.registrationName('Jose P. Rizal'),
+        'Use letters (A-Z), with single spaces, apostrophes or hyphens between letter groups.',
+      );
+    });
+  });
+
+  group('PasswordRule and Validators.password', () {
+    test('exposes all five individual checks', () {
+      expect(PasswordRule.values, hasLength(5));
+      expect(PasswordRule.minimumLength.isMetBy('Ab1!'), isFalse);
+      expect(PasswordRule.minimumLength.isMetBy('Abcdef1!'), isTrue);
+      expect(PasswordRule.uppercase.isMetBy('abc'), isFalse);
+      expect(PasswordRule.uppercase.isMetBy('A'), isTrue);
+      expect(PasswordRule.lowercase.isMetBy('ABC'), isFalse);
+      expect(PasswordRule.lowercase.isMetBy('a'), isTrue);
+      expect(PasswordRule.number.isMetBy('abc'), isFalse);
+      expect(PasswordRule.number.isMetBy('1'), isTrue);
+      expect(PasswordRule.symbol.isMetBy('Abc123'), isFalse);
+      expect(PasswordRule.symbol.isMetBy('!'), isTrue);
+      expect(PasswordRule.symbol.isMetBy(' '), isTrue);
+    });
+
+    test('reports each missing rule and keeps existing password behaviour', () {
+      expect(Validators.password(''), 'Password is required');
+      expect(Validators.password('Ab1!'), 'At least 8 characters');
+      expect(Validators.password('abcdef1!'), 'Add an uppercase letter');
+      expect(Validators.password('ABCDEF1!'), 'Add a lowercase letter');
+      expect(Validators.password('Abcdefg!'), 'Add a number');
+      expect(Validators.password('Abcdefg1'), 'Add a special character');
+      expect(Validators.password('Abcdef1!'), isNull);
+      expect(Validators.password('Abcdef1 '), isNull);
+      expect(Validators.passwordPresent('old'), isNull);
+      expect(
+        Validators.confirmPassword('Abcdef1 ', original: 'Abcdef1 '),
+        isNull,
+      );
+      expect(
+        Validators.confirmPassword('Abcdef1', original: 'Abcdef1 '),
+        'Passwords do not match',
+      );
+    });
+  });
+
   group('Validators.money', () {
     test('accepts a positive amount', () {
       expect(Validators.money('1500.50', emptyMessage: 'required'), isNull);
@@ -62,10 +152,7 @@ void main() {
       expect(Validators.money('', emptyMessage: 'required'), 'required');
       expect(Validators.money('12.3.4', emptyMessage: 'required'), 'required');
       expect(Validators.money('abc', emptyMessage: 'required'), 'required');
-      expect(
-        Validators.money('1000001', emptyMessage: 'required'),
-        isNotNull,
-      );
+      expect(Validators.money('1000001', emptyMessage: 'required'), isNotNull);
     });
   });
 

@@ -177,21 +177,21 @@ class _DeliveryExecutionScreenState
   String _confirmationTitle(String action) {
     switch (action) {
       case 'out_for_pickup':
-        return 'Mark Out for Pickup?';
+        return 'Mark out for pickup?';
       case 'picked_up':
-        return 'Mark Pickup Complete?';
+        return 'Mark pickup complete?';
       case 'in_transit':
-        return 'Mark In Transit?';
+        return 'Mark in transit?';
       case 'arrived_at_hub':
-        return 'Mark as Arrived at Hub?';
+        return 'Mark as arrived at hub?';
       case 'out_for_delivery':
-        return 'Start Final Delivery Leg?';
+        return 'Start final delivery leg?';
       case 'failed_attempt':
-        return 'Mark Delivery Failed?';
+        return 'Mark delivery failed?';
       case 'rescheduled':
-        return 'Reschedule This Delivery?';
+        return 'Reschedule this delivery?';
       default:
-        return 'Update Delivery Status?';
+        return 'Update delivery status?';
     }
   }
 
@@ -1118,14 +1118,14 @@ class _StopInfoCard extends StatelessWidget {
   }
 
   String _buildSmsBody() => buildRiderSmsBody(
-        title: title,
-        personName: personName,
-        riderName: riderName,
-        referenceCode: referenceCode,
-        address: address,
-        senderName: senderName,
-        codAmount: codAmount,
-      );
+    title: title,
+    personName: personName,
+    riderName: riderName,
+    referenceCode: referenceCode,
+    address: address,
+    senderName: senderName,
+    codAmount: codAmount,
+  );
 
   @override
   Widget build(BuildContext context) {

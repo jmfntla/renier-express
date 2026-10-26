@@ -82,7 +82,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
         final bookings = snapshot.data ?? const <BookingSummary>[];
         final totalBookings = bookings.length;
         final completedBookings = bookings
-            .where((item) => item.status.toLowerCase().contains('deliver'))
+            .where((item) => item.status == 'delivered')
             .length;
         final activeBookings = bookings
             .where((item) => !_isClosed(item.status))
@@ -104,278 +104,304 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 8),
-                    Center(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          EditableProfileAvatar(fullName: fullName),
-                          const SizedBox(height: 14),
-                          Text(
-                            fullName,
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                email,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: AppColors.textSecondary),
-                              ),
-                              if (isApproved) ...[
-                                const SizedBox(width: 6),
-                                const Icon(
-                                  Icons.verified_rounded,
-                                  size: 16,
-                                  color: AppColors.teal,
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (contactNumber.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                          const SizedBox(height: 8),
+                          Center(
+                            child: Column(
                               children: [
-                                Icon(
-                                  Icons.phone_outlined,
-                                  size: 13,
-                                  color: AppColors.textTertiary,
-                                ),
-                                const SizedBox(width: 4),
+                                EditableProfileAvatar(fullName: fullName),
+                                const SizedBox(height: 14),
                                 Text(
-                                  contactNumber,
+                                  fullName,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      email,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                    if (isApproved) ...[
+                                      const SizedBox(width: 6),
+                                      const Icon(
+                                        Icons.verified_rounded,
+                                        size: 16,
+                                        color: AppColors.teal,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                if (contactNumber.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.phone_outlined,
+                                        size: 13,
+                                        color: AppColors.textTertiary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        contactNumber,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: AppColors.textTertiary,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  memberSince,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(color: AppColors.textTertiary),
                                 ),
                               ],
                             ),
-                          ],
-                          const SizedBox(height: 4),
-                          Text(
-                            memberSince,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppColors.textTertiary),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    SurfaceCard(
-                      tint: isApproved
-                          ? AppColors.tealTint
-                          : AppColors.amberTint,
-                      borderColor: isApproved
-                          ? AppColors.tealTint
-                          : AppColors.amberTint,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: const BoxDecoration(
-                              color: AppColors.surface,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              isApproved
-                                  ? Icons.check_circle_outline_rounded
-                                  : Icons.schedule_rounded,
-                              color: isApproved
-                                  ? AppColors.teal
-                                  : AppColors.amber,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          const SizedBox(height: 20),
+                          SurfaceCard(
+                            tint: isApproved
+                                ? AppColors.tealTint
+                                : AppColors.amberTint,
+                            borderColor: isApproved
+                                ? AppColors.tealTint
+                                : AppColors.amberTint,
+                            child: Row(
                               children: [
-                                Text(
-                                  isApproved
-                                      ? 'Verified DCPH Member'
-                                      : 'Account Pending Verification',
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        color: isApproved
-                                            ? AppColors.teal
-                                            : AppColors.amber,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.surface,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    isApproved
+                                        ? Icons.check_circle_outline_rounded
+                                        : Icons.schedule_rounded,
+                                    color: isApproved
+                                        ? AppColors.teal
+                                        : AppColors.amber,
+                                  ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  isApproved
-                                      ? 'Your account is active'
-                                      : 'Booking access unlocks after admin approval.',
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: isApproved
-                                            ? AppColors.teal
-                                            : AppColors.amber,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isApproved
+                                            ? 'Verified DCPH Member'
+                                            : 'Account Pending Verification',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              color: isApproved
+                                                  ? AppColors.teal
+                                                  : AppColors.amber,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                       ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        isApproved
+                                            ? 'Your account is active'
+                                            : 'Booking access unlocks after admin approval.',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: isApproved
+                                                  ? AppColors.teal
+                                                  : AppColors.amber,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
                           ),
+                          const SizedBox(height: 18),
+                          SurfaceCard(
+                            padding: EdgeInsets.zero,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _ProfileStat(
+                                    icon: Icons.inventory_2_outlined,
+                                    iconColor: AppColors.primary,
+                                    value: totalBookings.toString(),
+                                    label: 'Total Bookings',
+                                  ),
+                                ),
+                                const _VerticalDivider(),
+                                Expanded(
+                                  child: _ProfileStat(
+                                    icon: Icons.check_rounded,
+                                    iconColor: AppColors.teal,
+                                    value: completedBookings.toString(),
+                                    label: 'Completed',
+                                  ),
+                                ),
+                                const _VerticalDivider(),
+                                Expanded(
+                                  child: _ProfileStat(
+                                    icon: Icons.hourglass_top_rounded,
+                                    iconColor: AppColors.amber,
+                                    value: activeBookings.toString(),
+                                    label: 'Active',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          const EmailVerificationBanner(
+                            margin: EdgeInsets.only(bottom: 22),
+                          ),
+                          Text(
+                            'Account Settings',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          const SizedBox(height: 10),
+                          _SettingsGroup(
+                            items: [
+                              _SettingsItem(
+                                icon: Icons.person_outline_rounded,
+                                label: 'Edit Profile',
+                                testKey: TestKeys.memberProfileEditProfile,
+                                onTap: () =>
+                                    context.push('/account/edit-profile'),
+                              ),
+                              _SettingsItem(
+                                icon: Icons.location_on_outlined,
+                                label: 'Saved Addresses',
+                                testKey: TestKeys.memberProfileSavedAddresses,
+                                onTap: () =>
+                                    context.push('/member/saved-addresses'),
+                              ),
+                              _SettingsItem(
+                                icon: Icons.mail_outline_rounded,
+                                label: 'Change Email',
+                                testKey: TestKeys.memberProfileChangeEmail,
+                                onTap: () =>
+                                    context.push('/account/change-email'),
+                              ),
+                              _SettingsItem(
+                                icon: Icons.lock_outline_rounded,
+                                label: 'Change Password',
+                                testKey: TestKeys.memberProfileChangePassword,
+                                onTap: () =>
+                                    context.push('/account/change-password'),
+                              ),
+                              _SettingsItem(
+                                icon: Icons.notifications_none_rounded,
+                                label: 'Notification Preferences',
+                                testKey:
+                                    TestKeys.memberProfilePushNotifications,
+                                onTap: () =>
+                                    context.push('/notification-preferences'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Text(
+                            'Support & Info',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          const SizedBox(height: 10),
+                          _SettingsGroup(
+                            items: [
+                              _SettingsItem(
+                                icon: Icons.help_outline_rounded,
+                                label: 'Help & FAQs',
+                                testKey: TestKeys.memberProfileHelpFaqs,
+                                onTap: () => context.push('/help-faqs'),
+                              ),
+                              _SettingsItem(
+                                icon: Icons.content_paste_search_outlined,
+                                label: 'Delivery Guidelines',
+                                testKey:
+                                    TestKeys.memberProfileDeliveryGuidelines,
+                                onTap: () =>
+                                    context.push('/delivery-guidelines'),
+                              ),
+                              _SettingsItem(
+                                icon: Icons.forum_outlined,
+                                label: 'Contact Support',
+                                testKey: TestKeys.memberProfileContactSupport,
+                                onTap: () => context.push('/contact-support'),
+                              ),
+                              _SettingsItem(
+                                icon: Icons.description_outlined,
+                                label: 'Terms of Service',
+                                testKey: TestKeys.memberProfileTermsOfService,
+                                onTap: () => context.push('/terms-of-service'),
+                              ),
+                              _SettingsItem(
+                                icon: Icons.shield_outlined,
+                                label: 'Privacy Policy',
+                                testKey: TestKeys.memberProfilePrivacyPolicy,
+                                onTap: () => context.push('/privacy-policy'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          const DeveloperModeTile(),
+                          const SizedBox(height: 18),
+                          const AppVersionLabel(),
+                          const SizedBox(height: 18),
+                          TestKeys.semantics(
+                            TestKeys.memberProfileLogout,
+                            OutlinedButton(
+                              key: TestKeys.memberProfileLogout,
+                              onPressed: _logout,
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(54),
+                                foregroundColor: AppColors.primary,
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: const Text('Sign Out'),
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    SurfaceCard(
-                      padding: EdgeInsets.zero,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _ProfileStat(
-                              icon: Icons.inventory_2_outlined,
-                              iconColor: AppColors.primary,
-                              value: totalBookings.toString(),
-                              label: 'Total Bookings',
-                            ),
-                          ),
-                          const _VerticalDivider(),
-                          Expanded(
-                            child: _ProfileStat(
-                              icon: Icons.check_rounded,
-                              iconColor: AppColors.teal,
-                              value: completedBookings.toString(),
-                              label: 'Completed',
-                            ),
-                          ),
-                          const _VerticalDivider(),
-                          Expanded(
-                            child: _ProfileStat(
-                              icon: Icons.hourglass_top_rounded,
-                              iconColor: AppColors.amber,
-                              value: activeBookings.toString(),
-                              label: 'Active',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    const EmailVerificationBanner(
-                      margin: EdgeInsets.only(bottom: 22),
-                    ),
-                    Text(
-                      'Account Settings',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _SettingsGroup(
-                      items: [
-                        _SettingsItem(
-                          icon: Icons.person_outline_rounded,
-                          label: 'Edit Profile',
-                          testKey: TestKeys.memberProfileEditProfile,
-                          onTap: () => context.push('/account/edit-profile'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.location_on_outlined,
-                          label: 'Saved Addresses',
-                          testKey: TestKeys.memberProfileSavedAddresses,
-                          onTap: () => context.push('/member/saved-addresses'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.mail_outline_rounded,
-                          label: 'Change Email',
-                          testKey: TestKeys.memberProfileChangeEmail,
-                          onTap: () => context.push('/account/change-email'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.lock_outline_rounded,
-                          label: 'Change Password',
-                          testKey: TestKeys.memberProfileChangePassword,
-                          onTap: () => context.push('/account/change-password'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.notifications_none_rounded,
-                          label: 'Notification Preferences',
-                          testKey: TestKeys.memberProfilePushNotifications,
-                          onTap: () =>
-                              context.push('/notification-preferences'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Support & Info',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _SettingsGroup(
-                      items: [
-                        _SettingsItem(
-                          icon: Icons.help_outline_rounded,
-                          label: 'Help & FAQs',
-                          testKey: TestKeys.memberProfileHelpFaqs,
-                          onTap: () => context.push('/help-faqs'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.content_paste_search_outlined,
-                          label: 'Delivery Guidelines',
-                          testKey: TestKeys.memberProfileDeliveryGuidelines,
-                          onTap: () => context.push('/delivery-guidelines'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.forum_outlined,
-                          label: 'Contact Support',
-                          testKey: TestKeys.memberProfileContactSupport,
-                          onTap: () => context.push('/contact-support'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.description_outlined,
-                          label: 'Terms of Service',
-                          testKey: TestKeys.memberProfileTermsOfService,
-                          onTap: () => context.push('/terms-of-service'),
-                        ),
-                        _SettingsItem(
-                          icon: Icons.shield_outlined,
-                          label: 'Privacy Policy',
-                          testKey: TestKeys.memberProfilePrivacyPolicy,
-                          onTap: () => context.push('/privacy-policy'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    const DeveloperModeTile(),
-                    const SizedBox(height: 18),
-                    const AppVersionLabel(),
-                    const SizedBox(height: 18),
-                    TestKeys.semantics(
-                      TestKeys.memberProfileLogout,
-                      OutlinedButton(
-                        key: TestKeys.memberProfileLogout,
-                        onPressed: _logout,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(54),
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.primary),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: const Text('Sign Out'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
                   ],
                 ),
               ),
@@ -386,12 +412,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
     );
   }
 
-  bool _isClosed(String status) {
-    final value = status.toLowerCase();
-    return value.contains('deliver') ||
-        value.contains('cancel') ||
-        value.contains('failed');
-  }
+  bool _isClosed(String status) =>
+      const {'delivered', 'cancelled', 'returned_to_sender'}.contains(status);
 
   String _memberSinceLabel(String? raw) {
     if (parsePhilippineDisplayDateTime(raw) == null) {

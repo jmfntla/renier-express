@@ -91,10 +91,10 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
 
     final confirmed = await showAppConfirmationDialog(
       context: context,
-      title: 'Mark All Picked Up Items as Arrived at Hub?',
+      title: 'Mark all picked up items as arrived at hub?',
       message:
           'This will update all picked-up items in this batch as arrived at hub.',
-      confirmLabel: 'Mark All',
+      confirmLabel: 'Mark all',
     );
     if (!confirmed || !mounted) {
       return;
@@ -120,11 +120,9 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     } finally {
       if (mounted) {
         setState(() => _isMarkingArrivedAtHub = false);
@@ -288,7 +286,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
           }),
         _buildStopSection(
           context,
-          title: 'Picked Up',
+          title: 'Picked up',
           stops: pickedUpStops,
           emptyMessage: 'Picked up stops will appear here once collected.',
           trailing: summaryBatchId == null || pendingHubUpdates == 0
@@ -315,7 +313,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                   child: Text(
                     _isMarkingArrivedAtHub
                         ? 'Updating...'
-                        : 'Mark All as Arrived at Hub',
+                        : 'Mark all as arrived at hub',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
@@ -325,7 +323,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
         ),
         _buildStopSection(
           context,
-          title: 'Arrived at Hub',
+          title: 'Arrived at hub',
           stops: arrivedAtHubStops,
           emptyMessage:
               'Stops arrived at hub will appear here once they are turned in.',
@@ -369,10 +367,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
             return Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
+                Text(title, style: Theme.of(context).textTheme.titleLarge),
                 const Spacer(),
                 ?trailing,
               ],

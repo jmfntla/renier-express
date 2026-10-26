@@ -68,10 +68,10 @@ void main() {
 
     expect(find.byWidgetPredicate(_containsInlineBullets), findsNothing);
     const bookingItems = [
-      'Bookings for next-day delivery must be placed before the daily cutoff time of 8:00 PM (Philippine Time).',
+      'Bookings for next-day delivery must be placed before the daily cutoff shown on the booking form.',
       'Same-day (intraday) bookings are accepted subject to rider availability.',
       'Bookings outside our covered service area will not be accepted.',
-      'Once a booking is assigned to a batch or picked up by a rider, cancellation is no longer possible.',
+      'You can cancel a booking until the rider sets out for pickup, while it is placed, confirmed, batched, or assigned.',
     ];
     final rows = <Element>{};
     for (final item in bookingItems) {
@@ -93,6 +93,41 @@ void main() {
       rows.add(row.evaluate().single);
     }
     expect(rows, hasLength(4));
+  });
+
+  testWidgets('legal fees are shown on the booking form', (tester) async {
+    await _pumpLegalPage(tester, const TermsOfServiceScreen());
+    expect(
+      find.text(
+        'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('PHP 100'), findsNothing);
+  });
+
+  testWidgets('FAQs explain current booking, acceptance, and reset flows', (
+    tester,
+  ) async {
+    await _pumpLegalPage(tester, const HelpFaqsScreen());
+    for (final text in [
+      'Select Book a delivery on Home.',
+      'before the daily cutoff shown on the booking form',
+      'The rider has 10 minutes to accept.',
+      'If the rider declines or does not answer, your pickup moves to the next day.',
+      'until the rider sets out for pickup',
+      'We email a 6-digit code to your account email.',
+      'Enter it with your new password within 10 minutes.',
+    ]) {
+      expect(find.textContaining(text), findsOneWidget);
+    }
+    expect(
+      find.textContaining('current fee before you confirm'),
+      findsNWidgets(2),
+    );
+    expect(find.textContaining('PHP 100'), findsNothing);
+    expect(find.textContaining('30 minutes'), findsNothing);
+    expect(find.textContaining('8:00 PM'), findsNothing);
   });
 
   testWidgets('does not wrap sections in per-section cards', (tester) async {

@@ -96,9 +96,9 @@ class _EntryRow extends StatelessWidget {
       children: [
         Text(
           entry.q,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
         Text(
@@ -128,7 +128,7 @@ class HelpFaqsScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'How do I place a booking?',
-              a: 'Go to the Bookings tab and tap the + button. Fill in your pickup address, delivery address, and recipient details, then confirm your booking.',
+              a: 'Select Book a delivery on Home. Enter your pickup address, delivery address, recipient details, and item details, choose a date, then review and confirm your booking.',
             ),
             _Entry(
               q: 'Why is my account pending?',
@@ -136,7 +136,7 @@ class HelpFaqsScreen extends StatelessWidget {
             ),
             _Entry(
               q: 'Can I place a booking on the same day?',
-              a: 'Yes. Same-day (intraday) bookings are accepted if placed before our daily cutoff time of 8:00 PM. A rider will be assigned within 30 minutes.',
+              a: 'Yes. Request same-day pickup before the daily cutoff shown on the booking form, subject to rider availability. The rider has 10 minutes to accept. If the rider declines or does not answer, your pickup moves to the next day.',
             ),
           ],
         ),
@@ -157,7 +157,7 @@ class HelpFaqsScreen extends StatelessWidget {
             ),
             _Entry(
               q: 'Can I cancel a booking?',
-              a: 'Bookings can be cancelled before they are assigned to a batch. Once a rider has picked up your package, cancellations are no longer possible.',
+              a: 'You can cancel a booking until the rider sets out for pickup, while it is placed, confirmed, batched, or assigned.',
             ),
           ],
         ),
@@ -166,11 +166,11 @@ class HelpFaqsScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'What is the delivery fee?',
-              a: 'A flat rate of PHP 100 applies per booking, regardless of distance within the coverage area.',
+              a: 'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
             ),
             _Entry(
               q: 'How does Cash on Delivery (COD) work?',
-              a: 'If you select COD, your recipient pays the item amount plus the PHP 100 delivery fee upon receipt. Enter the correct item amount when placing your booking.',
+              a: 'If you select COD, your recipient pays the item amount plus the flat delivery fee upon receipt. The booking form shows the current fee before you confirm. Enter the correct item amount when placing your booking.',
             ),
           ],
         ),
@@ -183,7 +183,7 @@ class HelpFaqsScreen extends StatelessWidget {
             ),
             _Entry(
               q: 'I forgot my password. What do I do?',
-              a: 'Use the "Forgot Password" link on the login screen to receive a reset email. If you still have trouble, contact support.',
+              a: 'Use the "Forgot Password" link on the login screen. We email a 6-digit code to your account email. Enter it with your new password within 10 minutes. If you still have trouble, contact support.',
             ),
           ],
         ),
@@ -384,8 +384,10 @@ class ContactSupportScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         'Reach us through any of the channels below. Our support team is available Monday–Saturday, 8:00 AM – 8:00 PM (Philippine Time).',
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: AppColors.textSecondary, height: 1.5),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.5,
+                        ),
                       ),
                     ],
                   ),
@@ -401,8 +403,10 @@ class ContactSupportScreen extends StatelessWidget {
                         iconColor: AppColors.primary,
                         label: 'Email',
                         value: 'support@renierexpress.com',
-                        onTap: () => launchEmail('support@renierexpress.com',
-                            subject: 'Support Request'),
+                        onTap: () => launchEmail(
+                          'support@renierexpress.com',
+                          subject: 'Support Request',
+                        ),
                       ),
                       const Divider(height: 1, color: AppColors.border),
                       _ContactRow(
@@ -420,8 +424,10 @@ class ContactSupportScreen extends StatelessWidget {
                         iconColor: AppColors.amber,
                         label: 'SMS / Viber',
                         value: '+63 917 000 0000',
-                        onTap: () => launchSms('+639170000000',
-                            body: 'Hi Renier Express Support,'),
+                        onTap: () => launchSms(
+                          '+639170000000',
+                          body: 'Hi Renier Express Support,',
+                        ),
                       ),
                     ],
                   ),
@@ -433,11 +439,15 @@ class ContactSupportScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Business Hours',
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 10),
-                      _HoursRow(day: 'Monday – Friday', hours: '8:00 AM – 8:00 PM'),
+                      _HoursRow(
+                        day: 'Monday – Friday',
+                        hours: '8:00 AM – 8:00 PM',
+                      ),
                       const SizedBox(height: 6),
                       _HoursRow(day: 'Saturday', hours: '8:00 AM – 5:00 PM'),
                       const SizedBox(height: 6),
@@ -452,8 +462,9 @@ class ContactSupportScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Tips for faster support',
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       _TipRow(
@@ -559,14 +570,15 @@ class _HoursRow extends StatelessWidget {
       children: [
         Text(
           day,
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.textSecondary),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
         ),
         Text(
           hours,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -588,8 +600,9 @@ class _TipRow extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: AppColors.textSecondary),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
         ),
       ],

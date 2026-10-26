@@ -18,8 +18,20 @@ void main() {
         preferredPickupDate: DateTime(2026, 9, 8),
         preferredDeliveryDate: deliveryDate,
         itemDescription: 'Box',
+        handling: const ItemHandling(
+          lengthCm: 100,
+          widthCm: 100,
+          heightCm: 100,
+          weightKg: 2,
+        ),
       );
 
+      for (final payload in [input.toJson(), input.toIntradayJson()]) {
+        expect(payload['itemLengthCm'], 100);
+        expect(payload['itemWidthCm'], 100);
+        expect(payload['itemHeightCm'], 100);
+        expect(payload['itemWeightKg'], 2);
+      }
       expect(
         input.toIntradayJson()['preferredDeliveryDate'],
         deliveryDate.toIso8601String(),

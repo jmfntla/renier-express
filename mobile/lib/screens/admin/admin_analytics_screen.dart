@@ -54,12 +54,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
         trainingDataCount: 0,
       );
     }
-    return ref.read(backendRepositoryProvider).adminDashboard(
-          token,
-          from: _from,
-          to: _to,
-          forceRefresh: true,
-        );
+    return ref
+        .read(backendRepositoryProvider)
+        .adminDashboard(token, from: _from, to: _to, forceRefresh: true);
   }
 
   Future<void> _pickDateRange() async {
@@ -75,9 +72,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(context).colorScheme.copyWith(
-                primary: AppColors.primary,
-                onPrimary: Colors.white,
-              ),
+            primary: AppColors.primary,
+            onPrimary: Colors.white,
+          ),
         ),
         child: child!,
       ),
@@ -97,19 +94,17 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
 
     setState(() => _isExporting = true);
     try {
-      final csv = await ref.read(backendRepositoryProvider).exportOrdersCsv(
-            token,
-            from: _from,
-            to: _to,
-          );
+      final csv = await ref
+          .read(backendRepositoryProvider)
+          .exportOrdersCsv(token, from: _from, to: _to);
       final lines = csv.split('\n').length - 1; // subtract header
       if (!mounted) return;
       await _showExportDialog(csv, lines);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(describeError(ref, e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, e))));
     } finally {
       if (mounted) setState(() => _isExporting = false);
     }
@@ -140,7 +135,10 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
   DateTime _parseDate(String key) {
     final parts = key.split('-');
     return DateTime(
-        int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+      int.parse(parts[2]),
+    );
   }
 
   String _formatDate(String key) {
@@ -248,9 +246,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       children: [
         Text(
           'Summary',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         GridView.count(
@@ -276,7 +274,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
               iconBg: AppColors.tealTint,
             ),
             _StatCard(
-              label: 'Failed Attempts',
+              label: 'Failed attempts',
               value: '${data.failedOrders}',
               icon: Icons.cancel_outlined,
               iconTint: AppColors.amber,
@@ -307,9 +305,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       children: [
         Text(
           'Volume by Day',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         SurfaceCard(
@@ -338,9 +336,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
         children: [
           Text(
             'Rider Leaderboard',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           const EmptyStateCard(
@@ -357,9 +355,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       children: [
         Text(
           'Rider Leaderboard',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         SurfaceCard(
@@ -420,9 +418,9 @@ class _DateRangeChip extends StatelessWidget {
             Text(
               '${formatDate(from)} – ${formatDate(to)}',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(width: 6),
             const Icon(
@@ -470,9 +468,9 @@ class _StatCard extends StatelessWidget {
           const Spacer(),
           Text(
             value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -502,9 +500,9 @@ class _VolumeBar extends StatelessWidget {
             width: 52,
             child: Text(
               date,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
           ),
           const SizedBox(width: 8),
@@ -537,9 +535,9 @@ class _VolumeBar extends StatelessWidget {
             child: Text(
               '$count',
               textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -563,8 +561,14 @@ class _LeaderboardRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final medalColors = [AppColors.amber, AppColors.textSecondary, AppColors.teal];
-    final rankColor = rank <= 3 ? medalColors[rank - 1] : AppColors.textTertiary;
+    final medalColors = [
+      AppColors.amber,
+      AppColors.textSecondary,
+      AppColors.teal,
+    ];
+    final rankColor = rank <= 3
+        ? medalColors[rank - 1]
+        : AppColors.textTertiary;
 
     return InkWell(
       onTap: () => context.push(
@@ -580,9 +584,9 @@ class _LeaderboardRow extends StatelessWidget {
               child: Text(
                 '#$rank',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: rankColor,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  color: rankColor,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -592,7 +596,10 @@ class _LeaderboardRow extends StatelessWidget {
               foregroundColor: AppColors.primary,
               child: Text(
                 _initials(entry.riderName),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -604,9 +611,9 @@ class _LeaderboardRow extends StatelessWidget {
             ),
             Text(
               '${entry.completedDeliveries} deliveries',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(width: 4),
             const Icon(
@@ -667,8 +674,8 @@ class _ExportReadyDialog extends StatelessWidget {
                 child: Text(
                   '$rowCount orders exported',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -677,9 +684,9 @@ class _ExportReadyDialog extends StatelessWidget {
           Text(
             'Date range: $from to $to\nCopy the CSV data to paste into Excel or Google Sheets.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.5,
-                ),
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
           ),
         ],
       ),
