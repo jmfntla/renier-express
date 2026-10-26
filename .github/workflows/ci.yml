@@ -158,13 +158,16 @@ jobs:
         # gap, percentage distance saved) in the log. They are printed rather
         # than asserted as thresholds, and the log is where they are read from.
         run: python -m pytest -q -s --junit-xml=../results/python.xml
+      # A full artifact storage quota must not turn a passing test run red.
       - name: Upload results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: qa-python-results
           path: qa/results/python.xml
           if-no-files-found: warn
+          retention-days: 14
 
   mobile:
     name: Mobile (analyze)
