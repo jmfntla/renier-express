@@ -148,12 +148,17 @@ jobs:
           echo "$CERTS" | grep -q "SHA-256 digest" \
             || { echo "::error::Could not read any signing certificate from the APK."; exit 1; }
 
+      # A fallback copy only: the GitHub Release below is the real download.
+      # Never let it block the release - the account's artifact storage quota
+      # has filled up before and failed the whole run at this step.
       - name: Upload APK as a workflow artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+          retention-days: 7
 
       # `secrets` cannot be referenced from a step-level `if:`, so reduce the
       # secret to a boolean output first and branch on that.
