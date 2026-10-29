@@ -54,7 +54,6 @@ const PROXIMITY_RADIUS_KM = 15;
  * `gps_retention_hours` data-retention setting.
  */
 const LOCATION_FRESHNESS_MINUTES = 15;
-const FLAT_DELIVERY_FEE_PHP = 100;
 export const INSERTION_RESPONSE_TTL_MS = 10 * 60 * 1000;
 const EXPIRY_SWEEP_INTERVAL_MS = 60 * 1000;
 
@@ -103,7 +102,7 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     const paymentOnDelivery = dto.paymentOnDelivery === true;
     const codAmount =
       dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
-    const deliveryFeeAmount = FLAT_DELIVERY_FEE_PHP;
+    const deliveryFeeAmount = this.settingsService.getDeliveryFeePhp();
 
     if (!paymentOnDelivery) {
       return {
