@@ -41,7 +41,10 @@ describe('Email auth codes over Postgres (integration)', () => {
     codes = new PostgresAuthCodeRepository(pg);
     profiles = new PostgresProfileRepository(pg);
     mail = new LogMailTransport();
-    authCodes = new AuthCodeService(codes, new MailService(mail));
+    authCodes = new AuthCodeService(
+      codes,
+      new MailService(mail, new ConfigService()),
+    );
     auth = new AuthService(
       new AppStore(),
       profiles,

@@ -7,6 +7,7 @@ import { RouteService } from '../route/route.service';
 import {
   inMemoryBatchRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
+  logMailServiceProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
   inMemoryProfileRepositoryProvider,
@@ -60,6 +61,7 @@ describe('IntradayService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        logMailServiceProvider,
         { provide: RouteService, useValue: { optimize: jest.fn() } },
         SettingsService,
         IntradayService,

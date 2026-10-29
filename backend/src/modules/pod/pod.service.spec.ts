@@ -4,6 +4,7 @@ import { AppStore } from '../../store/app.store';
 import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryNotificationRepositoryProvider,
+  logMailServiceProvider,
   inMemoryAiTrainingDataRepositoryProvider,
   inMemoryBatchRepositoryProvider,
   inMemoryOrderRepositoryProvider,
@@ -37,6 +38,7 @@ describe('PodService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        logMailServiceProvider,
         {
           provide: AiService,
           useValue: { maybeRetrainOnDataGrowth: jest.fn() },

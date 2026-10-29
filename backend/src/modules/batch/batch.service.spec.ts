@@ -16,6 +16,7 @@ import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryBatchRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
+  logMailServiceProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
   inMemoryProfileRepositoryProvider,
@@ -44,6 +45,7 @@ describe('BatchService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        logMailServiceProvider,
         SettingsService,
         RouteService,
         BatchService,
