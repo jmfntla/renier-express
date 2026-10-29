@@ -425,7 +425,7 @@ describe('BookingService', () => {
             itemWidthCm: undefined,
             itemHeightCm: undefined,
             itemWeightKg: undefined,
-          }),
+          } as unknown as Parameters<typeof create>[1]),
         ).rejects.toThrow(new BadRequestException('Length is required.'));
       });
 

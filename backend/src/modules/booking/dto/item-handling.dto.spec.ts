@@ -1,5 +1,8 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import ts from 'typescript';
 import { BookingController } from '../booking.controller';
 import { CreateBookingDto } from './create-booking.dto';
 import { CreateIntradayDto } from './create-intraday.dto';
@@ -12,6 +15,30 @@ const parcel = {
   itemWeightKg: 1.5,
 };
 const fields = Object.keys(parcel);
+
+// Jest does not run the Swagger CLI plugin, which infers required from syntax.
+it('declares every measurement as required for the Swagger CLI plugin', () => {
+  const path = join(__dirname, 'item-handling.dto.ts');
+  const source = ts.createSourceFile(
+    path,
+    readFileSync(path, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const dto = source.statements.find(
+    (node): node is ts.ClassDeclaration =>
+      ts.isClassDeclaration(node) && node.name?.text === 'ItemHandlingDto',
+  );
+  expect(dto).toBeDefined();
+  for (const field of fields) {
+    const property = dto!.members.find(
+      (node): node is ts.PropertyDeclaration =>
+        ts.isPropertyDeclaration(node) && node.name.getText(source) === field,
+    );
+    expect(property).toBeDefined();
+    expect(property!.questionToken).toBeUndefined();
+  }
+});
 
 // Filter to the inherited fields so the same contract is exercised on both
 // endpoint DTOs, independently of their differing address/date field names.

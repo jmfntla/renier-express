@@ -62,7 +62,7 @@ export class ItemHandlingDto {
   )
   @Min(0.1, { message: 'Length must be at least 0.1 cm.' })
   @Max(ITEM_DIMENSION_MAX_CM, { message: 'Each side can be at most 100 cm.' })
-  itemLengthCm?: number;
+  itemLengthCm!: number;
 
   @ApiProperty({
     example: 20,
@@ -78,7 +78,7 @@ export class ItemHandlingDto {
   )
   @Min(0.1, { message: 'Width must be at least 0.1 cm.' })
   @Max(ITEM_DIMENSION_MAX_CM, { message: 'Each side can be at most 100 cm.' })
-  itemWidthCm?: number;
+  itemWidthCm!: number;
 
   @ApiProperty({
     example: 15,
@@ -94,7 +94,7 @@ export class ItemHandlingDto {
   )
   @Min(0.1, { message: 'Height must be at least 0.1 cm.' })
   @Max(ITEM_DIMENSION_MAX_CM, { message: 'Each side can be at most 100 cm.' })
-  itemHeightCm?: number;
+  itemHeightCm!: number;
 
   @ApiProperty({
     example: 1.5,
@@ -110,7 +110,7 @@ export class ItemHandlingDto {
   )
   @Min(0.01, { message: 'Weight must be at least 0.01 kg.' })
   @Max(ITEM_WEIGHT_MAX_KG, { message: 'Weight can be at most 2 kg.' })
-  itemWeightKg?: number;
+  itemWeightKg!: number;
 
   @ApiPropertyOptional({
     example: true,
