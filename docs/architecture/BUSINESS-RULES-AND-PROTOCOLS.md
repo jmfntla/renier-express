@@ -35,7 +35,7 @@
 | Role | Can Do | Cannot Do |
 |------|--------|-----------|
 | **Admin** | Approve/reject/suspend members; generate/edit/confirm/delete batches; assign riders; create bookings for any date; manage invite codes; view analytics; retrain AI models; manage capacity; run sandbox | Create bookings as a member; execute deliveries |
-| **Member** | Create bookings (standard + intraday); view booking status & live tracking; cancel pre-execution bookings; manage saved addresses | Access admin panel; execute deliveries; modify batches |
+| **Member** | Create bookings (standard + intraday); view booking status & live tracking; cancel bookings before batching; manage saved addresses | Access admin panel; execute deliveries; modify batches |
 | **Rider** | View assigned batches; execute deliveries in sequence; submit POD; accept/decline intraday insertions; toggle availability | Create bookings; access admin panel; modify batch assignments |
 
 ---
@@ -153,13 +153,13 @@
 ### 4.1 Complete State Machine
 
 ```
-order_placed ──→ confirmed ──→ cancelled
+order_placed ──→ confirmed ──→ cancelled (Member/Admin)
                     │
                     ▼
-                 batched ──→ cancelled
+                 batched ──→ cancelled (Admin)
                     │
                     ▼
-                 assigned ──→ cancelled
+                 assigned ──→ cancelled (Admin)
                     │
               ┌─────┴─────┐
               ▼            ▼
@@ -191,7 +191,8 @@ order_placed ──→ confirmed ──→ cancelled
 |------|----|-------------|------------|
 | `order_placed` | `confirmed` | System (auto) | Immediately after booking creation |
 | `confirmed` | `batched` | System | When stop is assigned to a batch |
-| `confirmed` | `cancelled` | Member | Only before batching |
+| `order_placed` | `cancelled` | Member/Admin | Before confirmation |
+| `confirmed` | `cancelled` | Member/Admin | Only before batching |
 | `batched` | `assigned` | Admin | When batch is confirmed with rider |
 | `batched` | `cancelled` | Admin | Only while batch is unconfirmed |
 | `assigned` | `picked_up` | Rider | Rider marks pickup complete |

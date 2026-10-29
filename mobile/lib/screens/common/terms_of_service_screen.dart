@@ -36,7 +36,7 @@ class TermsOfServiceScreen extends StatelessWidget {
           'Bookings for next-day delivery must be placed before the daily cutoff shown on the booking form.',
           'Same-day (intraday) bookings are accepted subject to rider availability.',
           'Bookings outside our covered service area will not be accepted.',
-          'You can cancel a booking until the rider sets out for pickup, while it is placed, confirmed, batched, or assigned.',
+          'Once a booking is assigned to a batch or picked up by a rider, cancellation is no longer possible.',
         ]),
       ],
     ),

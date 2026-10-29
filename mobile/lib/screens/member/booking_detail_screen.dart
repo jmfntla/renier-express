@@ -21,6 +21,18 @@ import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/map_fullscreen_page.dart';
 
+bool canCancelBooking(UserRole? role, String status) {
+  if (role == UserRole.member) {
+    return const {'order_placed', 'confirmed'}.contains(status);
+  }
+  return const {
+    'order_placed',
+    'confirmed',
+    'batched',
+    'assigned',
+  }.contains(status);
+}
+
 class BookingDetailScreen extends ConsumerStatefulWidget {
   const BookingDetailScreen({required this.bookingId, super.key});
 
@@ -711,12 +723,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
   }
 
   bool _canCancel(String status) {
-    return const {
-      'order_placed',
-      'confirmed',
-      'batched',
-      'assigned',
-    }.contains(status);
+    return canCancelBooking(ref.read(sessionProvider)?.role, status);
   }
 
   bool _canReschedule(String status) {
