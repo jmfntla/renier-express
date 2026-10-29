@@ -44,10 +44,10 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
 
 function defaultNotificationPreferences(): NotificationPreferences {
   return {
-    booking: { inApp: true, push: true },
-    delivery: { inApp: true, push: true },
-    account: { inApp: true, push: true },
-    marketing: { inApp: true, push: false },
+    booking: { inApp: true, push: true, email: false },
+    delivery: { inApp: true, push: true, email: false },
+    account: { inApp: true, push: true, email: false },
+    marketing: { inApp: true, push: false, email: false },
   };
 }
 
@@ -1167,7 +1167,12 @@ export class AppStore {
     for (const category of NOTIFICATION_CATEGORIES) {
       const update = patch[category];
       if (update) {
-        next[category] = { ...current[category], ...update };
+        next[category] = { ...current[category] };
+        for (const channel of ['inApp', 'push', 'email'] as const) {
+          if (update[channel] !== undefined) {
+            next[category][channel] = update[channel];
+          }
+        }
       }
     }
     this.notificationPreferences.set(profileId, next);

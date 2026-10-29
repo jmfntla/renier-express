@@ -11,6 +11,10 @@ import {
 } from './../src/common/utils/philippine-time';
 import { earliestBookablePickupDate } from './../src/common/utils/booking-cutoff';
 import { AppStore } from './../src/store/app.store';
+import {
+  NotificationCategory,
+  NotificationPreferences,
+} from './../src/store/types';
 import { MailTransport } from './../src/modules/mail/mail-transport';
 import { LogMailTransport } from './../src/modules/mail/transports/log.transport';
 import {
@@ -1180,6 +1184,49 @@ describe('Renier Express E2E', () => {
     it('requires auth', async () => {
       await request(app.getHttpServer()).get('/notifications').expect(401);
     });
+  });
+
+  describe('Notification preferences', () => {
+    it('returns default email preferences and updates only the requested flag', async () => {
+      const before = await request(app.getHttpServer())
+        .get('/me/notification-preferences')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200);
+      const initial = before.body as NotificationPreferences;
+      for (const category of Object.keys(initial) as NotificationCategory[]) {
+        expect(initial[category].email).toBe(false);
+      }
+      const updated = await request(app.getHttpServer())
+        .patch('/me/notification-preferences')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ booking: { email: true } })
+        .expect(200);
+      expect(updated.body).toEqual({
+        ...initial,
+        booking: { ...initial.booking, email: true },
+      });
+      const read = await request(app.getHttpServer())
+        .get('/me/notification-preferences')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200);
+      expect(read.body).toEqual(updated.body);
+      await request(app.getHttpServer())
+        .patch('/me/notification-preferences')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ booking: { email: false } })
+        .expect(200);
+    });
+
+    it.each(['true', 1, {}, [], null])(
+      'rejects non-boolean email %j',
+      async (email) => {
+        await request(app.getHttpServer())
+          .patch('/me/notification-preferences')
+          .set('Authorization', `Bearer ${memberToken}`)
+          .send({ booking: { email } })
+          .expect(400);
+      },
+    );
   });
 
   // ─── Push notifications ────────────────────────────────────────────────────

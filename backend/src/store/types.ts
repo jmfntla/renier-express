@@ -332,6 +332,7 @@ export type NotificationCategory =
 export interface NotificationChannelPrefs {
   inApp: boolean;
   push: boolean;
+  email: boolean;
 }
 
 export type NotificationPreferences = Record<
