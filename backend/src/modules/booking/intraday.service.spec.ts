@@ -152,6 +152,45 @@ describe('IntradayService', () => {
     return store.listProfiles().find((profile) => profile.role === 'member')!;
   }
 
+  it('uses the default delivery fee when the setting is unchanged', async () => {
+    createEligibleRider();
+
+    const result = await service.createIntraday(member(), memberDto());
+
+    const order = store.getOrder(result.order.id)!;
+    expect(order.deliveryFeeAmount).toBe(100);
+    expect(order.totalCollectionAmount).toBe(100);
+  });
+
+  it('uses the configured delivery fee without payment on delivery', async () => {
+    createEligibleRider();
+    store.setSystemConfig('delivery_fee_php', 150);
+
+    const result = await service.createIntraday(member(), memberDto());
+
+    const order = store.getOrder(result.order.id)!;
+    expect(order.paymentOnDelivery).toBe(false);
+    expect(order.codAmount).toBeUndefined();
+    expect(order.deliveryFeeAmount).toBe(150);
+    expect(order.totalCollectionAmount).toBe(150);
+  });
+
+  it('adds the configured delivery fee to the rounded COD amount', async () => {
+    createEligibleRider();
+    store.setSystemConfig('delivery_fee_php', 150);
+
+    const result = await service.createIntraday(
+      member(),
+      memberDto({ paymentOnDelivery: true, codAmount: 250.126 }),
+    );
+
+    const order = store.getOrder(result.order.id)!;
+    expect(order.paymentOnDelivery).toBe(true);
+    expect(order.codAmount).toBe(250.13);
+    expect(order.deliveryFeeAmount).toBe(150);
+    expect(order.totalCollectionAmount).toBe(400.13);
+  });
+
   it('keeps a future delivery separate from an accepted same-day pickup', async () => {
     const member = store
       .listProfiles()

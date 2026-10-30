@@ -427,7 +427,7 @@ describe('BookingService', () => {
             itemWidthCm: undefined,
             itemHeightCm: undefined,
             itemWeightKg: undefined,
-          }),
+          } as unknown as Parameters<typeof create>[1]),
         ).rejects.toThrow(new BadRequestException('Length is required.'));
       });
 
@@ -460,6 +460,10 @@ describe('BookingService', () => {
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
 
+    const admin = store
+      .listProfiles()
+      .find((profile) => profile.role === 'admin')!;
+
     const order = await service.createBooking(member, bookingDto());
 
     const batch = store.createBatch({
@@ -481,7 +485,7 @@ describe('BookingService', () => {
 
     store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'batched' });
 
-    const cancelled = await service.cancelBooking(member, order.id);
+    const cancelled = await service.cancelBooking(admin, order.id);
 
     expect(cancelled.currentStatus).toBe('cancelled');
 
@@ -693,6 +697,10 @@ describe('BookingService', () => {
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
 
+    const admin = store
+      .listProfiles()
+      .find((profile) => profile.role === 'admin')!;
+
     const order = await service.createBooking(member, bookingDto());
 
     const batch = store.createBatch({
@@ -749,7 +757,7 @@ describe('BookingService', () => {
       currentStatus: 'assigned',
     });
 
-    const cancelled = await service.cancelBooking(member, order.id);
+    const cancelled = await service.cancelBooking(admin, order.id);
     expect(cancelled.currentStatus).toBe('cancelled');
 
     const cancelledStops = store
@@ -766,6 +774,54 @@ describe('BookingService', () => {
     expect(batchAfter.stopCount).toBe(2);
     expect(batchAfter.isRouteOptimized).toBe(false);
   });
+
+  it('cancels an order_placed booking as a member', async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const order = await service.createBooking(member, bookingDto());
+    store.saveOrder({ ...order, currentStatus: 'order_placed' });
+
+    const cancelled = await service.cancelBooking(member, order.id);
+    expect(cancelled.currentStatus).toBe('cancelled');
+  });
+
+  it.each(['batched', 'assigned'] as const)(
+    'refuses member cancellation of a %s order without changing its batch',
+    async (status) => {
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+      const order = await service.createBooking(member, bookingDto());
+      const orderStops = store
+        .listStops()
+        .filter((stop) => stop.orderId === order.id);
+      const batch = store.createBatch({
+        batchDate: order.preferredDeliveryDate.slice(0, 10),
+        assignedHub: 'bulacan',
+        clusterLabel: 0,
+        isManuallyCreated: false,
+        isConfirmed: status === 'assigned',
+        isRouteOptimized: true,
+        stopCount: orderStops.length,
+      });
+      for (const stop of orderStops) {
+        store.saveStop({ ...stop, batchId: batch.id, routeSequenceIndex: 0 });
+      }
+      store.saveOrder({ ...order, currentStatus: status });
+
+      await expect(service.cancelBooking(member, order.id)).rejects.toThrow(
+        new BadRequestException('Booking can no longer be cancelled'),
+      );
+
+      expect(store.getOrder(order.id)!.currentStatus).toBe(status);
+      for (const stop of orderStops) {
+        expect(store.getStop(stop.id)!.batchId).toBe(batch.id);
+        expect(store.getStop(stop.id)!.routeSequenceIndex).toBe(0);
+      }
+      expect(store.getBatch(batch.id)!).toEqual(batch);
+    },
+  );
 
   it('rejects cancellation after pickup', async () => {
     const member = store

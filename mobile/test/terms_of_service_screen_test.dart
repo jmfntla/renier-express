@@ -71,7 +71,7 @@ void main() {
       'Bookings for next-day delivery must be placed before the daily cutoff shown on the booking form.',
       'Same-day (intraday) bookings are accepted subject to rider availability.',
       'Bookings outside our covered service area will not be accepted.',
-      'You can cancel a booking until the rider sets out for pickup, while it is placed, confirmed, batched, or assigned.',
+      'Once a booking is assigned to a batch or picked up by a rider, cancellation is no longer possible.',
     ];
     final rows = <Element>{};
     for (final item in bookingItems) {
@@ -115,7 +115,7 @@ void main() {
       'before the daily cutoff shown on the booking form',
       'The rider has 10 minutes to accept.',
       'If the rider declines or does not answer, your pickup moves to the next day.',
-      'until the rider sets out for pickup',
+      'Bookings can be cancelled before they are assigned to a batch. Once a rider has picked up your package, cancellation is no longer possible.',
       'We email a 6-digit code to your account email.',
       'Enter it with your new password within 10 minutes.',
     ]) {

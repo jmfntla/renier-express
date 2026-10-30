@@ -698,6 +698,42 @@ describe('Renier Express E2E', () => {
         .expect(400);
     });
 
+    it.each([
+      ['member', 'order_placed', 200],
+      ['member', 'confirmed', 200],
+      ['member', 'batched', 400],
+      ['member', 'assigned', 400],
+      ['admin', 'batched', 200],
+      ['admin', 'assigned', 200],
+    ] as const)(
+      '%s cancellation of %s returns %s',
+      async (role, status, code) => {
+        const order = store.saveOrder({
+          ...store.getOrder(createdBookingId)!,
+          id: randomUUID(),
+          currentStatus: status,
+          cancelledAt: undefined,
+          cancelledBy: undefined,
+        });
+
+        const res = await request(app.getHttpServer())
+          .patch(`/bookings/${order.id}/cancel`)
+          .set(
+            'Authorization',
+            `Bearer ${role === 'member' ? memberToken : adminToken}`,
+          )
+          .expect(code);
+        const body = res.body as { currentStatus?: string; message?: string };
+
+        if (code === 200) {
+          expect(body.currentStatus).toBe('cancelled');
+        } else {
+          expect(body.message).toBe('Booking can no longer be cancelled');
+          expect(store.getOrder(order.id)!.currentStatus).toBe(status);
+        }
+      },
+    );
+
     // `/member|/admin|/rider/bookings/:id` are deep-linkable, so a stale
     // notification id arrives here as ordinary traffic. Unvalidated it went
     // straight to a uuid column, where Postgres raised 22P02 and the caller

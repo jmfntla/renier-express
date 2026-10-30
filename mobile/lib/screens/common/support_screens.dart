@@ -157,7 +157,7 @@ class HelpFaqsScreen extends StatelessWidget {
             ),
             _Entry(
               q: 'Can I cancel a booking?',
-              a: 'You can cancel a booking until the rider sets out for pickup, while it is placed, confirmed, batched, or assigned.',
+              a: 'Bookings can be cancelled before they are assigned to a batch. Once a rider has picked up your package, cancellation is no longer possible.',
             ),
           ],
         ),

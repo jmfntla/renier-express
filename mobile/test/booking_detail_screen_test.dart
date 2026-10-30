@@ -310,8 +310,6 @@ void main() {
         final cancellable = const {
           'order_placed',
           'confirmed',
-          'batched',
-          'assigned',
         }.contains(status);
         expect(
           find.byKey(TestKeys.bookingCancel),

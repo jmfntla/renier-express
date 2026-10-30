@@ -782,12 +782,17 @@ export class BookingService {
       throw new NotFoundException('Booking not found');
     }
 
-    const cancellableStatuses = [
+    const memberCancellableStatuses = ['order_placed', 'confirmed'];
+    const adminCancellableStatuses = [
       'order_placed',
       'confirmed',
       'batched',
       'assigned',
     ];
+    const cancellableStatuses =
+      user.role === 'member'
+        ? memberCancellableStatuses
+        : adminCancellableStatuses;
     if (!cancellableStatuses.includes(order.currentStatus)) {
       throw new BadRequestException('Booking can no longer be cancelled');
     }
