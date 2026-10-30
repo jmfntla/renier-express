@@ -10,6 +10,8 @@ import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryBatchRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
+  inMemoryProfileRepositoryProvider,
+  logMailServiceProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
@@ -27,10 +29,12 @@ describe('RouteService', () => {
         AppStore,
         inMemoryBatchRepositoryProvider,
         inMemoryNotificationRepositoryProvider,
+        inMemoryProfileRepositoryProvider,
         inMemoryOrderRepositoryProvider,
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        logMailServiceProvider,
         RouteService,
       ],
     }).compile();

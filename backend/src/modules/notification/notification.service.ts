@@ -8,8 +8,10 @@ import {
   ListNotificationsOptions,
   NotificationRepository,
 } from '../../repositories/notification.repository';
+import { ProfileRepository } from '../../repositories/profile.repository';
 import { AppStore } from '../../store/app.store';
 import { NotificationCategory, NotificationRecord } from '../../store/types';
+import { MailService } from '../mail/mail.service';
 import { FcmService } from './fcm.service';
 
 @Injectable()
@@ -19,14 +21,16 @@ export class NotificationService {
   constructor(
     private readonly repository: NotificationRepository,
     private readonly store: AppStore,
+    private readonly mailService: MailService,
+    private readonly profiles: ProfileRepository,
     @Optional() private readonly fcmService?: FcmService,
   ) {}
 
   /**
    * Dispatch a notification, respecting the recipient's per-category channel
    * preferences (X5). When `category` is omitted the notification is always
-   * delivered on every channel (preserves existing behaviour for untagged
-   * call sites).
+   * delivered in-app and by push (preserves existing behaviour for untagged
+   * call sites). Email always requires an explicit category opt-in.
    */
   notify(
     recipientId: string,
@@ -42,7 +46,9 @@ export class NotificationService {
     const allowInApp = prefs ? prefs.inApp : true;
     const allowPush = prefs ? prefs.push : true;
 
-    if (!allowInApp && !allowPush) {
+    const allowEmail = prefs?.email === true;
+
+    if (!allowInApp && !allowPush && !allowEmail) {
       return;
     }
 
@@ -65,6 +71,31 @@ export class NotificationService {
       .catch((error: unknown) => {
         this.logger.error(
           `Failed to persist notification for ${recipientId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      })
+      .then(async () => {
+        if (!allowEmail) {
+          return;
+        }
+        const profile = await this.profiles.getById(recipientId);
+        if (!profile?.emailVerifiedAt) {
+          this.logger.debug(
+            `Skipping notification email for unconfirmed profile ${recipientId}`,
+          );
+          return;
+        }
+        await this.mailService.sendNotificationEmail(
+          profile.email,
+          title,
+          body,
+          data,
+        );
+      })
+      .catch((error: unknown) => {
+        this.logger.error(
+          `Failed to email notification for ${recipientId}: ${
             error instanceof Error ? error.message : String(error)
           }`,
         );

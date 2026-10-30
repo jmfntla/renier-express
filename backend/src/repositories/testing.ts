@@ -1,3 +1,6 @@
+import { ConfigService } from '@nestjs/config';
+import { MailService } from '../modules/mail/mail.service';
+import { LogMailTransport } from '../modules/mail/transports/log.transport';
 import { Provider } from '@nestjs/common';
 import { AddressRepository } from './address.repository';
 import { InMemoryAddressRepository } from './address.repository.memory';
@@ -110,4 +113,11 @@ export const inMemoryReferenceCodeRepositoryProvider: Provider = {
 export const inMemoryUnitOfWorkProvider: Provider = {
   provide: UnitOfWork,
   useClass: InMemoryUnitOfWork,
+};
+
+/** Mail for service tests that exercise notification dispatch. No network. */
+export const logMailServiceProvider: Provider = {
+  provide: MailService,
+  useFactory: () =>
+    new MailService(new LogMailTransport(), new ConfigService()),
 };

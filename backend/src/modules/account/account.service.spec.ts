@@ -1,8 +1,10 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { plainToInstance } from 'class-transformer';
+import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 import { ClockService } from '../../common/clock/clock.service';
 import { AppStore } from '../../store/app.store';
-import { Profile } from '../../store/types';
+import { NotificationPreferences, Profile } from '../../store/types';
 import {
   inMemoryAuthCodeRepositoryProvider,
   inMemoryProfileRepositoryProvider,
@@ -60,6 +62,57 @@ describe('AccountService — email verification and change', () => {
     return /\b(\d{6})\b/.exec(mail.lastTo(email)!.text)![1];
   }
 
+  describe('notification preferences', () => {
+    it('defaults email to false for every category', () => {
+      const prefs = service.getNotificationPreferences(member);
+      expect(Object.values(prefs).map((channels) => channels.email)).toEqual([
+        false,
+        false,
+        false,
+        false,
+      ]);
+    });
+
+    it('hydrates legacy stored rows with email disabled', () => {
+      const legacy = {
+        booking: { inApp: false, push: true },
+        delivery: { inApp: true, push: false },
+        account: { inApp: true, push: true },
+        marketing: { inApp: false, push: false },
+      };
+      store.hydrateNotificationPreferences({
+        [member.id]: legacy as NotificationPreferences,
+      });
+      const prefs = service.getNotificationPreferences(member);
+      for (const category of Object.keys(legacy) as (keyof typeof legacy)[]) {
+        expect(prefs[category]).toEqual({ ...legacy[category], email: false });
+      }
+    });
+
+    it('patches only email and writes the full preferences through', () => {
+      const persist = jest.fn();
+      store.setNotificationPreferencesPersistenceDelegate(persist);
+      const before = service.getNotificationPreferences(member);
+      const dto = plainToInstance(UpdateNotificationPreferencesDto, {
+        booking: { email: true },
+      });
+      const after = service.updateNotificationPreferences(member, dto);
+      expect(after).toEqual({
+        ...before,
+        booking: { ...before.booking, email: true },
+      });
+      expect(persist).toHaveBeenCalledWith(member.id, after);
+      service.updateNotificationPreferences(member, {
+        booking: { push: false },
+      });
+      expect(service.getNotificationPreferences(member).booking).toEqual({
+        ...before.booking,
+        email: true,
+        push: false,
+      });
+    });
+  });
+
   describe('verifyEmail', () => {
     it('confirms the address with the mailed code', async () => {
       await service.resendVerification(member);
@@ -76,9 +129,9 @@ describe('AccountService — email verification and change', () => {
       const code = codeSentTo(member.email);
       const wrong = code === '000000' ? '111111' : '000000';
 
-      await expect(service.verifyEmail(member, { code: wrong })).rejects.toThrow(
-        /incorrect or has expired/i,
-      );
+      await expect(
+        service.verifyEmail(member, { code: wrong }),
+      ).rejects.toThrow(/incorrect or has expired/i);
       expect(store.getProfile(member.id)!.emailVerifiedAt).toBeFalsy();
     });
 

@@ -1,7 +1,21 @@
+import { ConfigService } from '@nestjs/config';
 import { Injectable, Logger } from '@nestjs/common';
 import { MailMessage, MailTransport } from './mail-transport';
 
 const APP_NAME = 'Renier Express';
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => {
+    const entities: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    };
+    return entities[char];
+  });
+}
 
 /**
  * Wraps a code in the same frame for all three flows, so the three mails read
@@ -34,7 +48,7 @@ function layout(heading: string, intro: string, code: string, outro: string) {
 }
 
 /**
- * Composes the account mails. Owns the wording; the transport owns delivery.
+ * Composes account and notification mails. Owns the wording; the transport owns delivery.
  *
  * Every method answers "did it go out?" rather than throwing, because the
  * callers all have something sensible to do when mail is down — password
@@ -45,7 +59,42 @@ function layout(heading: string, intro: string, code: string, outro: string) {
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
-  constructor(private readonly transport: MailTransport) {}
+  constructor(
+    private readonly transport: MailTransport,
+    private readonly config: ConfigService,
+  ) {}
+
+  sendNotificationEmail(
+    to: string,
+    title: string,
+    body: string,
+    data?: Record<string, unknown>,
+  ): Promise<boolean> {
+    const base = this.config.get<string>('MEMBER_WEB_BASE_URL')?.trim();
+    const orderId = data?.orderId;
+    const url =
+      base && (typeof orderId === 'string' || typeof orderId === 'number')
+        ? `${base.replace(/\/+$/, '')}/member/bookings/${encodeURIComponent(String(orderId))}`
+        : undefined;
+    const footer =
+      'You can turn off these emails in your notification settings.';
+    const text = [
+      title,
+      '',
+      body,
+      '',
+      ...(url ? [`View order: ${url}`, ''] : []),
+      footer,
+    ].join('\n');
+    const html = `
+<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1a1a1a">
+  <h1 style="font-size:20px;margin:0 0 16px">${escapeHtml(title)}</h1>
+  <p style="font-size:15px;line-height:1.5;margin:0 0 20px">${escapeHtml(body)}</p>
+  ${url ? `<p style="font-size:15px;margin:0 0 20px"><a href="${escapeHtml(url)}">View order</a></p>` : ''}
+  <p style="font-size:14px;line-height:1.5;color:#555;margin:0">${footer}</p>
+</div>`.trim();
+    return this.deliver({ to, subject: `${APP_NAME}: ${title}`, text, html });
+  }
 
   sendPasswordResetCode(
     to: string,

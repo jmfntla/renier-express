@@ -665,9 +665,23 @@ If the live map is unavailable (including when Google Maps is not configured):
 
 ### 16.1 Delivery Mechanism
 
-- In-database record created + FCM push sent concurrently
+- In-app records and FCM push respect per-category preferences (`booking`,
+  `delivery`, `account`, `marketing`).
+- Email is opt-in per category and defaults to `false`, including existing rows
+  without an email key. GET/PATCH `/me/notification-preferences` exposes all three
+  channels; partial updates preserve other settings.
+- Categorized notifications opted into email go through the existing MailService
+  after in-app/push work. Only the current confirmed address (`emailVerifiedAt`)
+  is eligible; pending addresses and uncategorized calls never receive email.
+- Plain text and HTML emails include the notification title, body, and a settings
+  reminder. Delivery failures are logged and cannot fail the notification.
+- Backend mail configuration: `MAIL_TRANSPORT=brevo` requires `BREVO_API_KEY` and
+  `MAIL_FROM_EMAIL`; `MAIL_FROM_NAME` is optional. `MAIL_TRANSPORT=log` captures
+  mail for tests. Optional `MEMBER_WEB_BASE_URL` (for example,
+  `https://renierexpress.jmtf.dev`) adds a View order link when `data.orderId`
+  exists: `/member/bookings/<URL-encoded orderId>`. Without it, mail has no link.
 - Async fire-and-forget (errors logged, not thrown)
-- Skipped silently if no device tokens registered
+- Push is skipped silently if no device tokens are registered
 
 ### 16.2 Device Token Management
 

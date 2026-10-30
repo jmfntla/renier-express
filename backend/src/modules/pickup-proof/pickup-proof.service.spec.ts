@@ -6,6 +6,7 @@ import { NotificationService } from '../notification/notification.service';
 import {
   inMemoryBatchRepositoryProvider,
   inMemoryNotificationRepositoryProvider,
+  logMailServiceProvider,
   inMemoryOrderRepositoryProvider,
   inMemoryOrderStatusHistoryRepositoryProvider,
   inMemoryProfileRepositoryProvider,
@@ -35,6 +36,7 @@ describe('PickupProofService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         NotificationService,
+        logMailServiceProvider,
         SettingsService,
         {
           provide: AiService,
