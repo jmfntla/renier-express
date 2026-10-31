@@ -5,6 +5,8 @@ import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/screens/common/support_screens.dart';
 import 'package:renier_express/screens/common/terms_of_service_screen.dart';
 
+import 'support/semantics_assertions.dart';
+
 /// Runtime half of the automation-id guard.
 ///
 /// The vocabulary test checks the ids are well formed; this one checks they
@@ -12,43 +14,6 @@ import 'package:renier_express/screens/common/terms_of_service_screen.dart';
 /// or Appium actually reads. A key that is set but never published as a
 /// `Semantics(identifier:)` is invisible to all three while `find.byKey`
 /// keeps passing, so the two halves have to be asserted separately.
-
-/// Every identifier the rendered tree publishes, in order.
-List<String> _identifiers(WidgetTester tester) => tester
-    .widgetList<Semantics>(find.byType(Semantics))
-    .map((s) => s.properties.identifier)
-    .whereType<String>()
-    .toList();
-
-/// A selector resolves to one node or it is useless, so the same identifier
-/// must not appear twice on a screen.
-void _expectNoDuplicateIdentifiers(WidgetTester tester) {
-  final seen = <String>{};
-  final duplicates = _identifiers(tester).where((id) => !seen.add(id)).toSet();
-  expect(
-    duplicates,
-    isEmpty,
-    reason:
-        'a repeated identifier makes ui.find() ambiguous — list rows need a '
-        'builder keyed by the row id rather than one shared constant',
-  );
-}
-
-/// The id is published AND carried by a widget the existing tests can find.
-void _expectPublished(WidgetTester tester, Key key) {
-  final id = TestKeys.identifierFor(key);
-  expect(
-    find.byKey(key),
-    findsOneWidget,
-    reason: 'find.byKey is what the widget tests use',
-  );
-  expect(
-    _identifiers(tester),
-    contains(id),
-    reason:
-        '"$id" never reached the semantics tree, so no device can select it',
-  );
-}
 
 Future<void> _mount(
   WidgetTester tester,
@@ -66,16 +31,18 @@ Future<void> _mount(
 void main() {
   testWidgets('terms of service publishes its back control', (tester) async {
     await _mount(tester, const TermsOfServiceScreen());
-    _expectPublished(tester, TestKeys.termsBack);
-    _expectNoDuplicateIdentifiers(tester);
+    expectPublished(tester, TestKeys.termsBack);
+    expectNoDuplicateIdentifiers(tester);
+    expectEveryRenderedKeyPublished(tester);
   });
 
   testWidgets('help and FAQs reuses the shared _InfoPage back control', (
     tester,
   ) async {
     await _mount(tester, const HelpFaqsScreen());
-    _expectPublished(tester, TestKeys.supportBack);
-    _expectNoDuplicateIdentifiers(tester);
+    expectPublished(tester, TestKeys.supportBack);
+    expectNoDuplicateIdentifiers(tester);
+    expectEveryRenderedKeyPublished(tester);
   });
 
   testWidgets('contact support publishes its own back and contact rows', (
@@ -86,10 +53,11 @@ void main() {
     // main). That is a layout bug to fix on its own, and letting it throw here
     // would turn this guard into a flaky proxy for an unrelated defect.
     await _mount(tester, const ContactSupportScreen(), width: 600);
-    _expectPublished(tester, TestKeys.supportContactBack);
-    _expectPublished(tester, TestKeys.supportContactRow('Email'));
-    _expectPublished(tester, TestKeys.supportContactRow('Phone'));
-    _expectNoDuplicateIdentifiers(tester);
+    expectPublished(tester, TestKeys.supportContactBack);
+    expectPublished(tester, TestKeys.supportContactRow('Email'));
+    expectPublished(tester, TestKeys.supportContactRow('Phone'));
+    expectNoDuplicateIdentifiers(tester);
+    expectEveryRenderedKeyPublished(tester);
   });
 
   testWidgets('delivery guidelines and privacy policy stay selectable', (
@@ -100,9 +68,10 @@ void main() {
       PrivacyPolicyScreen(),
     ]) {
       await _mount(tester, screen);
-      _expectNoDuplicateIdentifiers(tester);
+      expectNoDuplicateIdentifiers(tester);
+      expectEveryRenderedKeyPublished(tester);
       expect(
-        _identifiers(tester),
+        publishedIdentifiers(tester),
         isNotEmpty,
         reason: 'every screen should offer at least one selectable target',
       );
@@ -129,6 +98,6 @@ void main() {
         ),
       ),
     );
-    _expectPublished(tester, key);
+    expectPublished(tester, key);
   });
 }
