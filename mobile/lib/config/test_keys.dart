@@ -705,7 +705,7 @@ class TestKeys {
   static const registerPickPhoto = ValueKey('register.pick_photo');
   static const registerRemovePhoto = ValueKey('register.remove_photo');
   static const supportBack = ValueKey('support.back');
-  static const faqBack = ValueKey('support.faq_back');
+  static const supportContactBack = ValueKey('support.contact_back');
   static const notificationsError = ValueKey('notifications.error');
   static const bookingDetailBack = ValueKey('booking.detail.back');
   static const bookingDetailError = ValueKey('booking.detail.error');

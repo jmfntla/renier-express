@@ -369,9 +369,9 @@ class ContactSupportScreen extends StatelessWidget {
           CenteredTitleBar(
             title: 'Contact Support',
             leading: TestKeys.semantics(
-              TestKeys.faqBack,
+              TestKeys.supportContactBack,
               IconButton(
-                key: TestKeys.faqBack,
+                key: TestKeys.supportContactBack,
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
