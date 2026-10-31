@@ -565,20 +565,28 @@ class _HoursRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Both halves flex so a long day label or a scaled-up text size wraps
+    // instead of pushing the hours past the card edge at phone width.
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          day,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+        Expanded(
+          child: Text(
+            day,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
         ),
-        Text(
-          hours,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            hours,
+            textAlign: TextAlign.end,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );
