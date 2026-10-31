@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -159,20 +160,24 @@ class _RiderDeliveryHistoryScreenState
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
                     for (final option in options)
-                      ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                      TestKeys.semantics(
+                        TestKeys.riderHistoryFilter,
+                        ListTile(
+                          key: TestKeys.riderHistoryFilter,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          leading: Icon(
+                            option.value == currentValue
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.radio_button_off_rounded,
+                            color: option.value == currentValue
+                                ? AppColors.primary
+                                : AppColors.textTertiary,
+                          ),
+                          title: Text(option.label),
+                          onTap: () => Navigator.of(context).pop(option.value),
                         ),
-                        leading: Icon(
-                          option.value == currentValue
-                              ? Icons.radio_button_checked_rounded
-                              : Icons.radio_button_off_rounded,
-                          color: option.value == currentValue
-                              ? AppColors.primary
-                              : AppColors.textTertiary,
-                        ),
-                        title: Text(option.label),
-                        onTap: () => Navigator.of(context).pop(option.value),
                       ),
                   ],
                 ),
@@ -266,16 +271,25 @@ class _RiderDeliveryHistoryScreenState
                               child: Center(child: CircularProgressIndicator()),
                             )
                           : snapshot.hasError
-                          ? EmptyStateCard(
-                              icon: Icons.error_outline_rounded,
-                              title: 'Unable to load history',
-                              message: describeError(ref, snapshot.error),
+                          ? TestKeys.semantics(
+                              TestKeys.riderHistoryError,
+                              EmptyStateCard(
+                                key: TestKeys.riderHistoryError,
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load history',
+                                message: describeError(ref, snapshot.error),
+                              ),
                             )
                           : history == null
-                          ? const EmptyStateCard(
-                              icon: Icons.history_rounded,
-                              title: 'No deliveries yet',
-                              message: 'Completed deliveries will appear here.',
+                          ? TestKeys.semantics(
+                              TestKeys.riderHistoryEmpty,
+                              const EmptyStateCard(
+                                key: TestKeys.riderHistoryEmpty,
+                                icon: Icons.history_rounded,
+                                title: 'No deliveries yet',
+                                message:
+                                    'Completed deliveries will appear here.',
+                              ),
                             )
                           : Builder(
                               builder: (_) {
@@ -363,11 +377,15 @@ class _RiderDeliveryHistoryScreenState
                                     ),
                                     const SizedBox(height: 12),
                                     if (filtered.isEmpty)
-                                      const EmptyStateCard(
-                                        icon: Icons.local_shipping_outlined,
-                                        title: 'No matching assigned orders',
-                                        message:
-                                            'Try changing the filters above.',
+                                      TestKeys.semantics(
+                                        TestKeys.riderHistoryRangeEmpty,
+                                        const EmptyStateCard(
+                                          key: TestKeys.riderHistoryRangeEmpty,
+                                          icon: Icons.local_shipping_outlined,
+                                          title: 'No matching assigned orders',
+                                          message:
+                                              'Try changing the filters above.',
+                                        ),
                                       )
                                     else
                                       ...grouped.entries.map((entry) {
@@ -409,10 +427,19 @@ class _RiderDeliveryHistoryScreenState
                                                 padding: const EdgeInsets.only(
                                                   bottom: 12,
                                                 ),
-                                                child: _RiderDeliveryCard(
-                                                  delivery: delivery,
-                                                  onTap: () => _openDetail(
+                                                child: TestKeys.semantics(
+                                                  TestKeys.riderHistoryCard(
                                                     delivery.orderId,
+                                                  ),
+                                                  _RiderDeliveryCard(
+                                                    key:
+                                                        TestKeys.riderHistoryCard(
+                                                          delivery.orderId,
+                                                        ),
+                                                    delivery: delivery,
+                                                    onTap: () => _openDetail(
+                                                      delivery.orderId,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
@@ -570,38 +597,50 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final foreground = active ? AppColors.primary : AppColors.textSecondary;
 
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 16, color: foreground),
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: foreground,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+    return TestKeys.semantics(
+      TestKeys.riderHistoryLoadMore,
+      OutlinedButton.icon(
+        key: TestKeys.riderHistoryLoadMore,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 16, color: foreground),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: foreground,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
-          ),
-          const SizedBox(width: 2),
-          Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: foreground),
-        ],
-      ),
-      style: OutlinedButton.styleFrom(
-        backgroundColor: active ? AppColors.primaryTint : AppColors.surface,
-        side: BorderSide(
-          color: active ? AppColors.primary : AppColors.borderStrong,
+            const SizedBox(width: 2),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: foreground,
+            ),
+          ],
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        minimumSize: const Size(0, 38),
-        shape: const StadiumBorder(),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: active ? AppColors.primaryTint : AppColors.surface,
+          side: BorderSide(
+            color: active ? AppColors.primary : AppColors.borderStrong,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          minimumSize: const Size(0, 38),
+          shape: const StadiumBorder(),
+        ),
       ),
     );
   }
 }
 
 class _RiderDeliveryCard extends StatelessWidget {
-  const _RiderDeliveryCard({required this.delivery, required this.onTap});
+  const _RiderDeliveryCard({
+    super.key,
+    required this.delivery,
+    required this.onTap,
+  });
 
   final RiderDeliveryItem delivery;
   final VoidCallback onTap;

@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -172,16 +173,20 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       appBar: AppBar(
         title: const Text('Analytics'),
         actions: [
-          IconButton(
-            icon: _isExporting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.download_rounded),
-            tooltip: 'Export CSV',
-            onPressed: _isExporting ? null : _export,
+          TestKeys.semantics(
+            TestKeys.adminAnalyticsExport,
+            IconButton(
+              key: TestKeys.adminAnalyticsExport,
+              icon: _isExporting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_rounded),
+              tooltip: 'Export CSV',
+              onPressed: _isExporting ? null : _export,
+            ),
           ),
         ],
       ),
@@ -207,11 +212,15 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
               ),
               children: [
                 const SizedBox(height: 12),
-                _DateRangeChip(
-                  from: _from,
-                  to: _to,
-                  formatDate: _formatDate,
-                  onTap: _pickDateRange,
+                TestKeys.semantics(
+                  TestKeys.adminAnalyticsDateRange,
+                  _DateRangeChip(
+                    key: TestKeys.adminAnalyticsDateRange,
+                    from: _from,
+                    to: _to,
+                    formatDate: _formatDate,
+                    onTap: _pickDateRange,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 if (snapshot.connectionState == ConnectionState.waiting)
@@ -220,10 +229,14 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else if (snapshot.hasError)
-                  EmptyStateCard(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Failed to load analytics',
-                    message: describeError(ref, snapshot.error),
+                  TestKeys.semantics(
+                    TestKeys.adminAnalyticsError,
+                    EmptyStateCard(
+                      key: TestKeys.adminAnalyticsError,
+                      icon: Icons.error_outline_rounded,
+                      title: 'Failed to load analytics',
+                      message: describeError(ref, snapshot.error),
+                    ),
                   )
                 else ...[
                   _buildSummaryGrid(snapshot.data!),
@@ -341,10 +354,15 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          const EmptyStateCard(
-            icon: Icons.emoji_events_outlined,
-            title: 'No completed deliveries',
-            message: 'No riders have completed deliveries in this date range.',
+          TestKeys.semantics(
+            TestKeys.adminAnalyticsLeaderboardEmpty,
+            const EmptyStateCard(
+              key: TestKeys.adminAnalyticsLeaderboardEmpty,
+              icon: Icons.emoji_events_outlined,
+              title: 'No completed deliveries',
+              message:
+                  'No riders have completed deliveries in this date range.',
+            ),
           ),
         ],
       );
@@ -384,6 +402,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
 
 class _DateRangeChip extends StatelessWidget {
   const _DateRangeChip({
+    super.key,
     required this.from,
     required this.to,
     required this.formatDate,
@@ -570,58 +589,62 @@ class _LeaderboardRow extends StatelessWidget {
         ? medalColors[rank - 1]
         : AppColors.textTertiary;
 
-    return InkWell(
-      onTap: () => context.push(
-        '/admin/analytics/riders/${entry.riderProfileId}',
-        extra: {'from': from, 'to': to, 'name': entry.riderName},
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 28,
-              child: Text(
-                '#$rank',
+    return TestKeys.semantics(
+      TestKeys.adminAnalyticsRiderRow(entry.riderProfileId),
+      InkWell(
+        key: TestKeys.adminAnalyticsRiderRow(entry.riderProfileId),
+        onTap: () => context.push(
+          '/admin/analytics/riders/${entry.riderProfileId}',
+          extra: {'from': from, 'to': to, 'name': entry.riderName},
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  '#$rank',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: rankColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: AppColors.primaryTint,
+                foregroundColor: AppColors.primary,
+                child: Text(
+                  _initials(entry.riderName),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  entry.riderName,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+              Text(
+                '${entry.completedDeliveries} deliveries',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: rankColor,
-                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.primaryTint,
-              foregroundColor: AppColors.primary,
-              child: Text(
-                _initials(entry.riderName),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textTertiary,
+                size: 18,
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                entry.riderName,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            ),
-            Text(
-              '${entry.completedDeliveries} deliveries',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 4),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.textTertiary,
-              size: 18,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -691,20 +714,28 @@ class _ExportReadyDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
+        TestKeys.semantics(
+          TestKeys.adminAnalyticsExportClose,
+          TextButton(
+            key: TestKeys.adminAnalyticsExportClose,
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
         ),
-        FilledButton.icon(
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: csv));
-            Navigator.of(context).pop();
-            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-              const SnackBar(content: Text('CSV copied to clipboard')),
-            );
-          },
-          icon: const Icon(Icons.copy_rounded, size: 18),
-          label: const Text('Copy CSV'),
+        TestKeys.semantics(
+          TestKeys.adminAnalyticsExportCopy,
+          FilledButton.icon(
+            key: TestKeys.adminAnalyticsExportCopy,
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: csv));
+              Navigator.of(context).pop();
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                const SnackBar(content: Text('CSV copied to clipboard')),
+              );
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: const Text('Copy CSV'),
+          ),
         ),
       ],
     );

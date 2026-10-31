@@ -2038,28 +2038,32 @@ class _AddressField extends StatelessWidget {
               }
             });
           }
-          return InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: InputDecorator(
-              isEmpty: value.isEmpty,
-              decoration: InputDecoration(
-                hintText: hintText,
-                errorText: errorText ?? state.errorText,
-                prefixIcon: Icon(icon, color: AppColors.primary),
-                suffixIcon: const Icon(
-                  Icons.map_outlined,
-                  color: AppColors.primary,
+          return TestKeys.semantics(
+            TestKeys.bookingPickAddress,
+            InkWell(
+              key: TestKeys.bookingPickAddress,
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: InputDecorator(
+                isEmpty: value.isEmpty,
+                decoration: InputDecoration(
+                  hintText: hintText,
+                  errorText: errorText ?? state.errorText,
+                  prefixIcon: Icon(icon, color: AppColors.primary),
+                  suffixIcon: const Icon(
+                    Icons.map_outlined,
+                    color: AppColors.primary,
+                  ),
                 ),
+                child: value.isEmpty
+                    ? null
+                    : Text(
+                        value,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
               ),
-              child: value.isEmpty
-                  ? null
-                  : Text(
-                      value,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
             ),
           );
         },

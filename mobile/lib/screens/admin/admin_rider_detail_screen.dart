@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -110,10 +111,14 @@ class _AdminRiderDetailScreenState
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: EmptyStateCard(
-                  icon: Icons.error_outline_rounded,
-                  title: 'Failed to load rider data',
-                  message: describeError(ref, snapshot.error),
+                child: TestKeys.semantics(
+                  TestKeys.adminRiderDetailError,
+                  EmptyStateCard(
+                    key: TestKeys.adminRiderDetailError,
+                    icon: Icons.error_outline_rounded,
+                    title: 'Failed to load rider data',
+                    message: describeError(ref, snapshot.error),
+                  ),
                 ),
               ),
             );

@@ -225,9 +225,16 @@ class _DeliveryExecutionScreenState
             children: [
               CenteredTitleBar(
                 title: _screenTitle(),
-                leading: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                leading: TestKeys.semantics(
+                  TestKeys.riderExecBack,
+                  IconButton(
+                    key: TestKeys.riderExecBack,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -247,17 +254,25 @@ class _DeliveryExecutionScreenState
                                 ),
                               )
                             : snapshot.hasError
-                            ? EmptyStateCard(
-                                icon: Icons.error_outline_rounded,
-                                title: 'Unable to load stop',
-                                message: describeError(ref, snapshot.error),
+                            ? TestKeys.semantics(
+                                TestKeys.riderExecError,
+                                EmptyStateCard(
+                                  key: TestKeys.riderExecError,
+                                  icon: Icons.error_outline_rounded,
+                                  title: 'Unable to load stop',
+                                  message: describeError(ref, snapshot.error),
+                                ),
                               )
                             : detail == null
-                            ? const EmptyStateCard(
-                                icon: Icons.route_rounded,
-                                title: 'Stop not found',
-                                message:
-                                    'The selected stop could not be loaded.',
+                            ? TestKeys.semantics(
+                                TestKeys.riderExecNotFound,
+                                const EmptyStateCard(
+                                  key: TestKeys.riderExecNotFound,
+                                  icon: Icons.route_rounded,
+                                  title: 'Stop not found',
+                                  message:
+                                      'The selected stop could not be loaded.',
+                                ),
                               )
                             : _buildContent(context, detail),
                       ),
@@ -349,47 +364,55 @@ class _DeliveryExecutionScreenState
           ),
         ),
         const SizedBox(height: 12),
-        _StopInfoCard(
-          title: 'Pickup',
-          address: detail.pickupAddress,
-          personLabel: 'Sender',
-          personName: detail.pickupContactName ?? 'Pickup contact',
-          contactNumber: detail.pickupContactNumber,
-          actionLabel: 'Pickup stop',
-          scheduleLabel: 'Pickup date',
-          scheduleValue: _formatCalendarDate(detail.pickupDate),
-          tint: _currentStopType == 'PICKUP'
-              ? AppColors.primaryTint
-              : Colors.white,
-          accent: AppColors.primary,
-          latitude: pickupLatLng?.latitude,
-          longitude: pickupLatLng?.longitude,
-          riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
-          referenceCode: detail.referenceCode,
+        TestKeys.semantics(
+          TestKeys.riderStopInfo('Pickup'),
+          _StopInfoCard(
+            key: TestKeys.riderStopInfo('Pickup'),
+            title: 'Pickup',
+            address: detail.pickupAddress,
+            personLabel: 'Sender',
+            personName: detail.pickupContactName ?? 'Pickup contact',
+            contactNumber: detail.pickupContactNumber,
+            actionLabel: 'Pickup stop',
+            scheduleLabel: 'Pickup date',
+            scheduleValue: _formatCalendarDate(detail.pickupDate),
+            tint: _currentStopType == 'PICKUP'
+                ? AppColors.primaryTint
+                : Colors.white,
+            accent: AppColors.primary,
+            latitude: pickupLatLng?.latitude,
+            longitude: pickupLatLng?.longitude,
+            riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
+            referenceCode: detail.referenceCode,
+          ),
         ),
         const SizedBox(height: 12),
-        _StopInfoCard(
-          title: 'Delivery',
-          address: detail.dropoffAddress,
-          personLabel: 'Recipient',
-          personName: detail.deliveryContactName ?? detail.recipientName,
-          contactNumber:
-              detail.deliveryContactNumber ?? detail.recipientContact,
-          actionLabel: 'Delivery stop',
-          scheduleLabel: 'Delivery date',
-          scheduleValue: _formatCalendarDate(detail.deliveryDate),
-          tint: _currentStopType == 'DELIVERY'
-              ? const Color(0xFFFFF1F2)
-              : Colors.white,
-          accent: const Color(0xFFD9465A),
-          latitude: deliveryLatLng?.latitude,
-          longitude: deliveryLatLng?.longitude,
-          riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
-          referenceCode: detail.referenceCode,
-          senderName: detail.pickupContactName ?? detail.orderedByName,
-          codAmount: (detail.totalCollectionAmount ?? 0) > 0
-              ? detail.totalCollectionAmount
-              : null,
+        TestKeys.semantics(
+          TestKeys.riderStopInfo('Delivery'),
+          _StopInfoCard(
+            key: TestKeys.riderStopInfo('Delivery'),
+            title: 'Delivery',
+            address: detail.dropoffAddress,
+            personLabel: 'Recipient',
+            personName: detail.deliveryContactName ?? detail.recipientName,
+            contactNumber:
+                detail.deliveryContactNumber ?? detail.recipientContact,
+            actionLabel: 'Delivery stop',
+            scheduleLabel: 'Delivery date',
+            scheduleValue: _formatCalendarDate(detail.deliveryDate),
+            tint: _currentStopType == 'DELIVERY'
+                ? const Color(0xFFFFF1F2)
+                : Colors.white,
+            accent: const Color(0xFFD9465A),
+            latitude: deliveryLatLng?.latitude,
+            longitude: deliveryLatLng?.longitude,
+            riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
+            referenceCode: detail.referenceCode,
+            senderName: detail.pickupContactName ?? detail.orderedByName,
+            codAmount: (detail.totalCollectionAmount ?? 0) > 0
+                ? detail.totalCollectionAmount
+                : null,
+          ),
         ),
         const SizedBox(height: 12),
         SurfaceCard(
@@ -870,17 +893,27 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  MapControlButton(
-                    icon: Icons.fullscreen_rounded,
-                    onTap: _openFullscreen,
-                    tooltip: 'Fullscreen',
+                  TestKeys.semantics(
+                    TestKeys.riderExecMapFullscreen,
+                    MapControlButton(
+                      key: TestKeys.riderExecMapFullscreen,
+                      icon: Icons.fullscreen_rounded,
+                      onTap: _openFullscreen,
+                      tooltip: 'Fullscreen',
+                    ),
                   ),
                   const SizedBox(width: 6),
-                  MapControlButton(
-                    icon: Icons.open_in_new_rounded,
-                    onTap: () =>
-                        launchMapsLocation(_anchor.latitude, _anchor.longitude),
-                    tooltip: 'Open in Maps',
+                  TestKeys.semantics(
+                    TestKeys.riderExecMapOpen,
+                    MapControlButton(
+                      key: TestKeys.riderExecMapOpen,
+                      icon: Icons.open_in_new_rounded,
+                      onTap: () => launchMapsLocation(
+                        _anchor.latitude,
+                        _anchor.longitude,
+                      ),
+                      tooltip: 'Open in Maps',
+                    ),
                   ),
                 ],
               ),
@@ -890,18 +923,26 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
               bottom: 8,
               child: Column(
                 children: [
-                  MapControlButton(
-                    icon: Icons.add_rounded,
-                    onTap: () =>
-                        _controller?.animateCamera(CameraUpdate.zoomIn()),
-                    tooltip: 'Zoom in',
+                  TestKeys.semantics(
+                    TestKeys.riderExecMapZoomIn,
+                    MapControlButton(
+                      key: TestKeys.riderExecMapZoomIn,
+                      icon: Icons.add_rounded,
+                      onTap: () =>
+                          _controller?.animateCamera(CameraUpdate.zoomIn()),
+                      tooltip: 'Zoom in',
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  MapControlButton(
-                    icon: Icons.remove_rounded,
-                    onTap: () =>
-                        _controller?.animateCamera(CameraUpdate.zoomOut()),
-                    tooltip: 'Zoom out',
+                  TestKeys.semantics(
+                    TestKeys.riderExecMapZoomOut,
+                    MapControlButton(
+                      key: TestKeys.riderExecMapZoomOut,
+                      icon: Icons.remove_rounded,
+                      onTap: () =>
+                          _controller?.animateCamera(CameraUpdate.zoomOut()),
+                      tooltip: 'Zoom out',
+                    ),
                   ),
                 ],
               ),
@@ -1067,6 +1108,7 @@ class _StatusHistoryRow extends StatelessWidget {
 
 class _StopInfoCard extends StatelessWidget {
   const _StopInfoCard({
+    super.key,
     required this.title,
     required this.address,
     required this.personLabel,
@@ -1194,27 +1236,35 @@ class _StopInfoCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => launchCall(contactNumber!),
-                    icon: const Icon(Icons.phone_rounded, size: 16),
-                    label: const Text('Call'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accent,
-                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: TestKeys.semantics(
+                    TestKeys.riderExecCall,
+                    OutlinedButton.icon(
+                      key: TestKeys.riderExecCall,
+                      onPressed: () => launchCall(contactNumber!),
+                      icon: const Icon(Icons.phone_rounded, size: 16),
+                      label: const Text('Call'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accent,
+                        side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _messageContact(context),
-                    icon: const Icon(Icons.message_rounded, size: 16),
-                    label: const Text('Message'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accent,
-                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: TestKeys.semantics(
+                    TestKeys.riderExecMessage,
+                    OutlinedButton.icon(
+                      key: TestKeys.riderExecMessage,
+                      onPressed: () => _messageContact(context),
+                      icon: const Icon(Icons.message_rounded, size: 16),
+                      label: const Text('Message'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accent,
+                        side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
                     ),
                   ),
                 ),

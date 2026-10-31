@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 
 import '../../config/design_tokens.dart';
@@ -124,9 +125,13 @@ class TermsOfServiceScreen extends StatelessWidget {
         children: [
           CenteredTitleBar(
             title: 'Terms of Service',
-            leading: IconButton(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.termsBack,
+              IconButton(
+                key: TestKeys.termsBack,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Expanded(

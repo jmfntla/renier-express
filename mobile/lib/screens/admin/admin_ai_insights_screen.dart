@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/test_keys.dart';
 import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
@@ -79,9 +80,9 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
       await _refresh();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(describeError(ref, e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, e))));
     } finally {
       if (mounted) setState(() => _isRetraining = false);
     }
@@ -137,10 +138,14 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else if (snapshot.hasError)
-                  EmptyStateCard(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Failed to load AI status',
-                    message: describeError(ref, snapshot.error),
+                  TestKeys.semantics(
+                    TestKeys.adminAiInsightsError,
+                    EmptyStateCard(
+                      key: TestKeys.adminAiInsightsError,
+                      icon: Icons.error_outline_rounded,
+                      title: 'Failed to load AI status',
+                      message: describeError(ref, snapshot.error),
+                    ),
                   )
                 else ...[
                   _buildProphetCard(snapshot.data!.status),
@@ -229,9 +234,9 @@ class _StatusPill extends StatelessWidget {
           _ => 'Training…',
         },
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
-            ),
+          color: fg,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -281,8 +286,8 @@ class _ModelCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               _StatusPill(phase: phase),
@@ -298,17 +303,15 @@ class _ModelCard extends StatelessWidget {
                     children: [
                       Text(
                         _hasActivePredictions ? metrics[i].value : '—',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
+                        style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         metrics[i].label,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -329,10 +332,14 @@ class _ForecastChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!forecast.available || forecast.days.isEmpty) {
-      return const EmptyStateCard(
-        icon: Icons.query_stats_rounded,
-        title: 'Forecast not ready yet',
-        message: 'Pull down to refresh.',
+      return TestKeys.semantics(
+        TestKeys.adminAiForecastEmpty,
+        const EmptyStateCard(
+          key: TestKeys.adminAiForecastEmpty,
+          icon: Icons.query_stats_rounded,
+          title: 'Forecast not ready yet',
+          message: 'Pull down to refresh.',
+        ),
       );
     }
 
@@ -345,9 +352,9 @@ class _ForecastChart extends StatelessWidget {
       children: [
         Text(
           '14-Day Demand Forecast',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         SurfaceCard(
@@ -382,9 +389,9 @@ class _ForecastBar extends StatelessWidget {
             width: 52,
             child: Text(
               _formatDay(day.date),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
           ),
           const SizedBox(width: 8),
@@ -404,7 +411,10 @@ class _ForecastBar extends StatelessWidget {
                 ),
                 // Expected demand (yhat).
                 FractionallySizedBox(
-                  widthFactor: (day.predictedBookings / safeMax).clamp(0.0, 1.0),
+                  widthFactor: (day.predictedBookings / safeMax).clamp(
+                    0.0,
+                    1.0,
+                  ),
                   child: Container(
                     height: 12,
                     decoration: BoxDecoration(
@@ -422,9 +432,9 @@ class _ForecastBar extends StatelessWidget {
             child: Text(
               day.predictedBookings.toStringAsFixed(0),
               textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
         ],

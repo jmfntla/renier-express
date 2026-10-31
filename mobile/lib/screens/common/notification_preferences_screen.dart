@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,10 +49,7 @@ class _NotificationPreferencesScreenState
     });
   }
 
-  Future<void> _update(
-    String category,
-    NotificationChannelPrefs next,
-  ) async {
+  Future<void> _update(String category, NotificationChannelPrefs next) async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty || _saving) {
       return;
@@ -67,20 +65,16 @@ class _NotificationPreferencesScreenState
     try {
       final updated = await ref
           .read(backendRepositoryProvider)
-          .updateNotificationPreferences(token, {
-        category: next.toJson(),
-      });
+          .updateNotificationPreferences(token, {category: next.toJson()});
       if (mounted) {
         setState(() => _prefs = updated);
       }
     } catch (error) {
       if (mounted) {
         setState(() => _prefs = previous);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(describeError(ref, error)),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
       }
     } finally {
       if (mounted) {
@@ -115,9 +109,13 @@ class _NotificationPreferencesScreenState
         children: [
           CenteredTitleBar(
             title: 'Notification Preferences',
-            leading: IconButton(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.notificationPrefsBack,
+              IconButton(
+                key: TestKeys.notificationPrefsBack,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Expanded(
@@ -138,16 +136,24 @@ class _NotificationPreferencesScreenState
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load preferences',
-                          message: describeError(ref, snapshot.error),
+                        TestKeys.semantics(
+                          TestKeys.notificationPrefsError,
+                          EmptyStateCard(
+                            key: TestKeys.notificationPrefsError,
+                            icon: Icons.error_outline_rounded,
+                            title: 'Unable to load preferences',
+                            message: describeError(ref, snapshot.error),
+                          ),
                         ),
                         const SizedBox(height: 16),
                         Center(
-                          child: OutlinedButton(
-                            onPressed: _retryLoad,
-                            child: const Text('Retry'),
+                          child: TestKeys.semantics(
+                            TestKeys.notificationPrefsRetry,
+                            OutlinedButton(
+                              key: TestKeys.notificationPrefsRetry,
+                              onPressed: _retryLoad,
+                              child: const Text('Retry'),
+                            ),
                           ),
                         ),
                       ],
@@ -240,9 +246,9 @@ class _CategoryCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             description,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 6),
           SwitchListTile.adaptive(

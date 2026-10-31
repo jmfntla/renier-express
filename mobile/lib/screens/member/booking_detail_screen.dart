@@ -439,9 +439,16 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
             children: [
               CenteredTitleBar(
                 title: 'Booking Details',
-                leading: IconButton(
-                  onPressed: _handleBack,
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                leading: TestKeys.semantics(
+                  TestKeys.bookingDetailBack,
+                  IconButton(
+                    key: TestKeys.bookingDetailBack,
+                    onPressed: _handleBack,
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -463,17 +470,25 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                 ),
                               )
                             : snapshot.hasError && detail == null
-                            ? EmptyStateCard(
-                                icon: Icons.error_outline_rounded,
-                                title: 'Unable to load booking',
-                                message: describeError(ref, snapshot.error),
+                            ? TestKeys.semantics(
+                                TestKeys.bookingDetailError,
+                                EmptyStateCard(
+                                  key: TestKeys.bookingDetailError,
+                                  icon: Icons.error_outline_rounded,
+                                  title: 'Unable to load booking',
+                                  message: describeError(ref, snapshot.error),
+                                ),
                               )
                             : detail == null
-                            ? const EmptyStateCard(
-                                icon: Icons.inventory_2_outlined,
-                                title: 'Booking not found',
-                                message:
-                                    'The selected booking could not be loaded.',
+                            ? TestKeys.semantics(
+                                TestKeys.bookingDetailNotFound,
+                                const EmptyStateCard(
+                                  key: TestKeys.bookingDetailNotFound,
+                                  icon: Icons.inventory_2_outlined,
+                                  title: 'Booking not found',
+                                  message:
+                                      'The selected booking could not be loaded.',
+                                ),
                               )
                             : Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -515,18 +530,23 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                     const SizedBox(height: 16),
                                     SizedBox(
                                       width: double.infinity,
-                                      child: ElevatedButton.icon(
-                                        onPressed: _isRescheduling
-                                            ? null
-                                            : () => _rescheduleBooking(detail),
-                                        icon: const Icon(
-                                          Icons.event_repeat_rounded,
-                                          size: 18,
-                                        ),
-                                        label: Text(
-                                          _isRescheduling
-                                              ? 'Rescheduling...'
-                                              : 'Reschedule Delivery',
+                                      child: TestKeys.semantics(
+                                        TestKeys.bookingDetailReschedule,
+                                        ElevatedButton.icon(
+                                          key: TestKeys.bookingDetailReschedule,
+                                          onPressed: _isRescheduling
+                                              ? null
+                                              : () =>
+                                                    _rescheduleBooking(detail),
+                                          icon: const Icon(
+                                            Icons.event_repeat_rounded,
+                                            size: 18,
+                                          ),
+                                          label: Text(
+                                            _isRescheduling
+                                                ? 'Rescheduling...'
+                                                : 'Reschedule Delivery',
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1142,19 +1162,27 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                MapControlButton(
-                  icon: Icons.fullscreen_rounded,
-                  onTap: _openFullscreen,
-                  tooltip: 'Fullscreen',
+                TestKeys.semantics(
+                  TestKeys.bookingDetailMapFullscreen,
+                  MapControlButton(
+                    key: TestKeys.bookingDetailMapFullscreen,
+                    icon: Icons.fullscreen_rounded,
+                    onTap: _openFullscreen,
+                    tooltip: 'Fullscreen',
+                  ),
                 ),
                 const SizedBox(width: 6),
-                MapControlButton(
-                  icon: Icons.open_in_new_rounded,
-                  onTap: () => launchMapsLocation(
-                    widget.destination.latitude,
-                    widget.destination.longitude,
+                TestKeys.semantics(
+                  TestKeys.bookingDetailMapOpen,
+                  MapControlButton(
+                    key: TestKeys.bookingDetailMapOpen,
+                    icon: Icons.open_in_new_rounded,
+                    onTap: () => launchMapsLocation(
+                      widget.destination.latitude,
+                      widget.destination.longitude,
+                    ),
+                    tooltip: 'Open destination in Maps',
                   ),
-                  tooltip: 'Open destination in Maps',
                 ),
               ],
             ),
@@ -1164,18 +1192,26 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
             bottom: 8,
             child: Column(
               children: [
-                MapControlButton(
-                  icon: Icons.add_rounded,
-                  onTap: () =>
-                      _controller?.animateCamera(CameraUpdate.zoomIn()),
-                  tooltip: 'Zoom in',
+                TestKeys.semantics(
+                  TestKeys.bookingDetailMapZoomIn,
+                  MapControlButton(
+                    key: TestKeys.bookingDetailMapZoomIn,
+                    icon: Icons.add_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomIn()),
+                    tooltip: 'Zoom in',
+                  ),
                 ),
                 const SizedBox(height: 6),
-                MapControlButton(
-                  icon: Icons.remove_rounded,
-                  onTap: () =>
-                      _controller?.animateCamera(CameraUpdate.zoomOut()),
-                  tooltip: 'Zoom out',
+                TestKeys.semantics(
+                  TestKeys.bookingDetailMapZoomOut,
+                  MapControlButton(
+                    key: TestKeys.bookingDetailMapZoomOut,
+                    icon: Icons.remove_rounded,
+                    onTap: () =>
+                        _controller?.animateCamera(CameraUpdate.zoomOut()),
+                    tooltip: 'Zoom out',
+                  ),
                 ),
               ],
             ),
@@ -1423,11 +1459,17 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: MapControlButton(
-                      icon: Icons.open_in_new_rounded,
-                      onTap: () =>
-                          launchMapsLocation(widget.latitude, widget.longitude),
-                      tooltip: 'Open in Maps',
+                    child: TestKeys.semantics(
+                      TestKeys.bookingDetailPodOpenMaps,
+                      MapControlButton(
+                        key: TestKeys.bookingDetailPodOpenMaps,
+                        icon: Icons.open_in_new_rounded,
+                        onTap: () => launchMapsLocation(
+                          widget.latitude,
+                          widget.longitude,
+                        ),
+                        tooltip: 'Open in Maps',
+                      ),
                     ),
                   ),
                 ],
@@ -1449,11 +1491,15 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-            TextButton.icon(
-              onPressed: () =>
-                  launchMapsLocation(widget.latitude, widget.longitude),
-              icon: const Icon(Icons.directions_outlined, size: 16),
-              label: const Text('Open in Maps'),
+            TestKeys.semantics(
+              TestKeys.bookingDetailPodOpenLink,
+              TextButton.icon(
+                key: TestKeys.bookingDetailPodOpenLink,
+                onPressed: () =>
+                    launchMapsLocation(widget.latitude, widget.longitude),
+                icon: const Icon(Icons.directions_outlined, size: 16),
+                label: const Text('Open in Maps'),
+              ),
             ),
           ],
         ),
@@ -1546,38 +1592,55 @@ class _RateDeliveryCardState extends State<_RateDeliveryCard> {
         Row(
           children: [
             for (var i = 1; i <= 5; i++)
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                onPressed: _isSubmitting
-                    ? null
-                    : () => setState(() => _stars = i),
-                icon: Icon(
-                  i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                  color: AppColors.amber,
-                  size: 34,
+              TestKeys.semantics(
+                TestKeys.bookingDetailRatingStar,
+                IconButton(
+                  key: TestKeys.bookingDetailRatingStar,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => setState(() => _stars = i),
+                  icon: Icon(
+                    i <= _stars
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: AppColors.amber,
+                    size: 34,
+                  ),
                 ),
               ),
           ],
         ),
         const SizedBox(height: 8),
-        TextField(
-          controller: _commentController,
-          enabled: !_isSubmitting,
-          minLines: 2,
-          maxLines: 4,
-          maxLength: 500,
-          decoration: const InputDecoration(
-            labelText: 'Comment (optional)',
-            border: OutlineInputBorder(),
+        TestKeys.semantics(
+          TestKeys.bookingDetailRatingComment,
+          TextField(
+            key: TestKeys.bookingDetailRatingComment,
+            controller: _commentController,
+            enabled: !_isSubmitting,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: 500,
+            decoration: const InputDecoration(
+              labelText: 'Comment (optional)',
+              border: OutlineInputBorder(),
+            ),
           ),
         ),
         const SizedBox(height: 6),
         SizedBox(
           width: double.infinity,
-          child: ElevatedButton(
-            onPressed: (_stars == 0 || _isSubmitting) ? null : _submit,
-            child: Text(_isSubmitting ? 'Submitting...' : 'Submit Rating'),
+          child: TestKeys.semantics(
+            TestKeys.bookingDetailRatingSubmit,
+            ElevatedButton(
+              key: TestKeys.bookingDetailRatingSubmit,
+              onPressed: (_stars == 0 || _isSubmitting) ? null : _submit,
+              child: Text(_isSubmitting ? 'Submitting...' : 'Submit Rating'),
+            ),
           ),
         ),
       ],
@@ -1663,49 +1726,53 @@ class _ProofThumbnail extends StatelessWidget {
     return Semantics(
       button: hasUrl,
       label: hasUrl ? 'Open $title full screen' : '$title unavailable',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: hasUrl ? () => _open(context) : null,
-        child: Container(
-          width: 78,
-          height: 78,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.border),
+      child: TestKeys.semantics(
+        TestKeys.bookingDetailPhotoOpen,
+        InkWell(
+          key: TestKeys.bookingDetailPhotoOpen,
+          borderRadius: BorderRadius.circular(10),
+          onTap: hasUrl ? () => _open(context) : null,
+          child: Container(
+            width: 78,
+            height: 78,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: !hasUrl
+                ? Icon(icon, color: AppColors.teal)
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        url!,
+                        fit: fit,
+                        errorBuilder: (context, error, stackTrace) => Icon(
+                          Icons.broken_image_outlined,
+                          color: AppColors.teal,
+                        ),
+                      ),
+                      Positioned(
+                        right: 4,
+                        bottom: 4,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.56),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Icon(
+                            Icons.fullscreen_rounded,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
-          child: !hasUrl
-              ? Icon(icon, color: AppColors.teal)
-              : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(
-                      url!,
-                      fit: fit,
-                      errorBuilder: (context, error, stackTrace) => Icon(
-                        Icons.broken_image_outlined,
-                        color: AppColors.teal,
-                      ),
-                    ),
-                    Positioned(
-                      right: 4,
-                      bottom: 4,
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.56),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Icon(
-                          Icons.fullscreen_rounded,
-                          color: Colors.white,
-                          size: 14,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
         ),
       ),
     );
@@ -1731,9 +1798,13 @@ class _ProofFullscreenPage extends StatelessWidget {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded),
-          onPressed: () => Navigator.of(context).pop(),
+        leading: TestKeys.semantics(
+          TestKeys.bookingDetailRatingClose,
+          IconButton(
+            key: TestKeys.bookingDetailRatingClose,
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         ),
         title: Text(title),
       ),
@@ -2032,10 +2103,14 @@ class _RiderCard extends StatelessWidget {
             ),
           ),
           if (contact != null && contact.isNotEmpty)
-            TextButton.icon(
-              onPressed: () => unawaited(launchCall(contact)),
-              icon: const Icon(Icons.phone_rounded, size: 20),
-              label: const Text('Call rider'),
+            TestKeys.semantics(
+              TestKeys.bookingDetailCallRider,
+              TextButton.icon(
+                key: TestKeys.bookingDetailCallRider,
+                onPressed: () => unawaited(launchCall(contact)),
+                icon: const Icon(Icons.phone_rounded, size: 20),
+                label: const Text('Call rider'),
+              ),
             ),
         ],
       ),

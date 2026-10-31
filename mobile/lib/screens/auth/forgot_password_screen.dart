@@ -165,9 +165,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         children: [
           CenteredTitleBar(
             title: 'Reset Password',
-            leading: IconButton(
-              onPressed: () => context.go('/login'),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.forgotPasswordBack,
+              IconButton(
+                key: TestKeys.forgotPasswordBack,
+                onPressed: () => context.go('/login'),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Expanded(
@@ -175,14 +179,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
               children: [
                 const SizedBox(height: 20),
-                Text(
-                  switch (_step) {
-                    _Step.requestCode => 'Forgot your password?',
-                    _Step.enterCode => 'Check your email',
-                    _Step.done => 'Password updated',
-                  },
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
+                Text(switch (_step) {
+                  _Step.requestCode => 'Forgot your password?',
+                  _Step.enterCode => 'Check your email',
+                  _Step.done => 'Password updated',
+                }, style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Text(
                   switch (_step) {
@@ -300,30 +301,37 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           const SizedBox(height: 14),
           Text('New password', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          TextFormField(
-            key: TestKeys.forgotPasswordNewPassword,
-            controller: _passwordController,
-            obscureText: _obscurePassword,
-            enabled: !_isSubmitting,
-            textInputAction: TextInputAction.next,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            decoration: InputDecoration(
-              hintText: 'At least 8 characters',
-              helperText: 'Uppercase, lowercase, number, special character',
-              helperMaxLines: 2,
-              suffixIcon: IconButton(
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  size: 20,
+          TestKeys.semantics(
+            TestKeys.forgotPasswordNewPassword,
+            TextFormField(
+              key: TestKeys.forgotPasswordNewPassword,
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              enabled: !_isSubmitting,
+              textInputAction: TextInputAction.next,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              decoration: InputDecoration(
+                hintText: 'At least 8 characters',
+                helperText: 'Uppercase, lowercase, number, special character',
+                helperMaxLines: 2,
+                suffixIcon: TestKeys.semantics(
+                  TestKeys.forgotPasswordVisibility,
+                  IconButton(
+                    key: TestKeys.forgotPasswordVisibility,
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 20,
+                    ),
+                  ),
                 ),
               ),
+              validator: (value) =>
+                  Validators.password(value, label: 'New password'),
             ),
-            validator: (value) =>
-                Validators.password(value, label: 'New password'),
           ),
           const SizedBox(height: 14),
           Text(
@@ -331,17 +339,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
-          TextFormField(
-            controller: _confirmController,
-            obscureText: _obscurePassword,
-            enabled: !_isSubmitting,
-            textInputAction: TextInputAction.done,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            decoration: const InputDecoration(hintText: 'Repeat it'),
-            onFieldSubmitted: (_) => _submitNewPassword(),
-            validator: (value) => Validators.confirmPassword(
-              value,
-              original: _passwordController.text,
+          TestKeys.semantics(
+            TestKeys.forgotPasswordRepeat,
+            TextFormField(
+              key: TestKeys.forgotPasswordRepeat,
+              controller: _confirmController,
+              obscureText: _obscurePassword,
+              enabled: !_isSubmitting,
+              textInputAction: TextInputAction.done,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              decoration: const InputDecoration(hintText: 'Repeat it'),
+              onFieldSubmitted: (_) => _submitNewPassword(),
+              validator: (value) => Validators.confirmPassword(
+                value,
+                original: _passwordController.text,
+              ),
             ),
           ),
           if (_error != null) ...[
@@ -349,15 +361,22 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             _MessageBanner(message: _error!),
           ],
           const SizedBox(height: 16),
-          ElevatedButton(
-            key: TestKeys.forgotPasswordConfirm,
-            onPressed: _isSubmitting ? null : _submitNewPassword,
-            child: Text(_isSubmitting ? 'Updating...' : 'Set New Password'),
+          TestKeys.semantics(
+            TestKeys.forgotPasswordConfirm,
+            ElevatedButton(
+              key: TestKeys.forgotPasswordConfirm,
+              onPressed: _isSubmitting ? null : _submitNewPassword,
+              child: Text(_isSubmitting ? 'Updating...' : 'Set New Password'),
+            ),
           ),
           const SizedBox(height: 8),
-          TextButton(
-            onPressed: _isSubmitting ? null : _startOver,
-            child: const Text('Use a different email'),
+          TestKeys.semantics(
+            TestKeys.forgotPasswordUseOther,
+            TextButton(
+              key: TestKeys.forgotPasswordUseOther,
+              onPressed: _isSubmitting ? null : _startOver,
+              child: const Text('Use a different email'),
+            ),
           ),
         ],
       ),

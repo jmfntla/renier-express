@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 
 import '../../config/design_tokens.dart';
@@ -19,9 +20,13 @@ class _InfoPage extends StatelessWidget {
         children: [
           CenteredTitleBar(
             title: title,
-            leading: IconButton(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.supportBack,
+              IconButton(
+                key: TestKeys.supportBack,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Expanded(
@@ -363,9 +368,13 @@ class ContactSupportScreen extends StatelessWidget {
         children: [
           CenteredTitleBar(
             title: 'Contact Support',
-            leading: IconButton(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.faqBack,
+              IconButton(
+                key: TestKeys.faqBack,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Expanded(
@@ -397,36 +406,48 @@ class ContactSupportScreen extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
-                      _ContactRow(
-                        icon: Icons.mail_outline_rounded,
-                        iconBg: AppColors.primaryTint,
-                        iconColor: AppColors.primary,
-                        label: 'Email',
-                        value: 'support@renierexpress.com',
-                        onTap: () => launchEmail(
-                          'support@renierexpress.com',
-                          subject: 'Support Request',
+                      TestKeys.semantics(
+                        TestKeys.supportContactRow('Email'),
+                        _ContactRow(
+                          key: TestKeys.supportContactRow('Email'),
+                          icon: Icons.mail_outline_rounded,
+                          iconBg: AppColors.primaryTint,
+                          iconColor: AppColors.primary,
+                          label: 'Email',
+                          value: 'support@renierexpress.com',
+                          onTap: () => launchEmail(
+                            'support@renierexpress.com',
+                            subject: 'Support Request',
+                          ),
                         ),
                       ),
                       const Divider(height: 1, color: AppColors.border),
-                      _ContactRow(
-                        icon: Icons.phone_outlined,
-                        iconBg: AppColors.tealTint,
-                        iconColor: AppColors.teal,
-                        label: 'Phone',
-                        value: '+63 2 8700 0000',
-                        onTap: () => launchCall('+63280700000'),
+                      TestKeys.semantics(
+                        TestKeys.supportContactRow('Phone'),
+                        _ContactRow(
+                          key: TestKeys.supportContactRow('Phone'),
+                          icon: Icons.phone_outlined,
+                          iconBg: AppColors.tealTint,
+                          iconColor: AppColors.teal,
+                          label: 'Phone',
+                          value: '+63 2 8700 0000',
+                          onTap: () => launchCall('+63280700000'),
+                        ),
                       ),
                       const Divider(height: 1, color: AppColors.border),
-                      _ContactRow(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        iconBg: AppColors.amberTint,
-                        iconColor: AppColors.amber,
-                        label: 'SMS / Viber',
-                        value: '+63 917 000 0000',
-                        onTap: () => launchSms(
-                          '+639170000000',
-                          body: 'Hi Renier Express Support,',
+                      TestKeys.semantics(
+                        TestKeys.supportContactRow('SMS Viber'),
+                        _ContactRow(
+                          key: TestKeys.supportContactRow('SMS Viber'),
+                          icon: Icons.chat_bubble_outline_rounded,
+                          iconBg: AppColors.amberTint,
+                          iconColor: AppColors.amber,
+                          label: 'SMS / Viber',
+                          value: '+63 917 000 0000',
+                          onTap: () => launchSms(
+                            '+639170000000',
+                            body: 'Hi Renier Express Support,',
+                          ),
                         ),
                       ),
                     ],
@@ -495,6 +516,7 @@ class ContactSupportScreen extends StatelessWidget {
 
 class _ContactRow extends StatelessWidget {
   const _ContactRow({
+    super.key,
     required this.icon,
     required this.iconBg,
     required this.iconColor,

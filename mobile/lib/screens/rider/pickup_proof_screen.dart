@@ -277,9 +277,16 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
             children: [
               CenteredTitleBar(
                 title: 'Pickup Proof',
-                leading: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                leading: TestKeys.semantics(
+                  TestKeys.riderPickupBack,
+                  IconButton(
+                    key: TestKeys.riderPickupBack,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -294,17 +301,25 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                               child: Center(child: CircularProgressIndicator()),
                             )
                           : snapshot.hasError
-                          ? EmptyStateCard(
-                              icon: Icons.error_outline_rounded,
-                              title: 'Unable to load pickup',
-                              message: describeError(ref, snapshot.error),
+                          ? TestKeys.semantics(
+                              TestKeys.riderPickupError,
+                              EmptyStateCard(
+                                key: TestKeys.riderPickupError,
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load pickup',
+                                message: describeError(ref, snapshot.error),
+                              ),
                             )
                           : detail == null
-                          ? const EmptyStateCard(
-                              icon: Icons.route_rounded,
-                              title: 'Pickup stop not found',
-                              message:
-                                  'The selected pickup stop could not be loaded.',
+                          ? TestKeys.semantics(
+                              TestKeys.riderPickupNotFound,
+                              const EmptyStateCard(
+                                key: TestKeys.riderPickupNotFound,
+                                icon: Icons.route_rounded,
+                                title: 'Pickup stop not found',
+                                message:
+                                    'The selected pickup stop could not be loaded.',
+                              ),
                             )
                           : _buildContent(context, detail),
                     ),

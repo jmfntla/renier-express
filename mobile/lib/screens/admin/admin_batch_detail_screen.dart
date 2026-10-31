@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -700,22 +701,30 @@ class _AdminBatchDetailScreenState
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_isEditMode)
-                IconButton(
-                  onPressed: _isSavingRoute
-                      ? null
-                      : (_hasRouteChanges ? _saveRouteOrder : _exitEditMode),
-                  icon: _isSavingRoute
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check_rounded, size: 20),
+                TestKeys.semantics(
+                  TestKeys.adminBatchRouteSave,
+                  IconButton(
+                    key: TestKeys.adminBatchRouteSave,
+                    onPressed: _isSavingRoute
+                        ? null
+                        : (_hasRouteChanges ? _saveRouteOrder : _exitEditMode),
+                    icon: _isSavingRoute
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check_rounded, size: 20),
+                  ),
                 )
               else
-                IconButton(
-                  onPressed: _enterEditMode,
-                  icon: const Icon(Icons.edit_outlined, size: 20),
+                TestKeys.semantics(
+                  TestKeys.adminBatchEditRoute,
+                  IconButton(
+                    key: TestKeys.adminBatchEditRoute,
+                    onPressed: _enterEditMode,
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
                 ),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert_rounded, size: 20),
@@ -787,11 +796,15 @@ class _AdminBatchDetailScreenState
       children: [
         CenteredTitleBar(
           title: title,
-          leading: IconButton(
-            onPressed: _handleBack,
-            icon: Icon(
-              _isEditMode ? Icons.close_rounded : Icons.arrow_back_rounded,
-              size: 20,
+          leading: TestKeys.semantics(
+            TestKeys.adminBatchMenu,
+            IconButton(
+              key: TestKeys.adminBatchMenu,
+              onPressed: _handleBack,
+              icon: Icon(
+                _isEditMode ? Icons.close_rounded : Icons.arrow_back_rounded,
+                size: 20,
+              ),
             ),
           ),
           trailing: trailingActions,
@@ -816,15 +829,23 @@ class _AdminBatchDetailScreenState
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          EmptyStateCard(
-            icon: Icons.error_outline_rounded,
-            title: 'Unable to load batch',
-            message: _error!,
+          TestKeys.semantics(
+            TestKeys.adminBatchError,
+            EmptyStateCard(
+              key: TestKeys.adminBatchError,
+              icon: Icons.error_outline_rounded,
+              title: 'Unable to load batch',
+              message: _error!,
+            ),
           ),
           const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () => _load(forceRefresh: true),
-            child: const Text('Try Again'),
+          TestKeys.semantics(
+            TestKeys.adminBatchRetry,
+            ElevatedButton(
+              key: TestKeys.adminBatchRetry,
+              onPressed: () => _load(forceRefresh: true),
+              child: const Text('Try Again'),
+            ),
           ),
         ],
       );
@@ -867,10 +888,14 @@ class _AdminBatchDetailScreenState
           if (_isEditMode) ...[
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: detail.canEdit ? _showAddOrdersSheet : null,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add Orders'),
+              child: TestKeys.semantics(
+                TestKeys.adminBatchAddOrders,
+                OutlinedButton.icon(
+                  key: TestKeys.adminBatchAddOrders,
+                  onPressed: detail.canEdit ? _showAddOrdersSheet : null,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add Orders'),
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -917,13 +942,17 @@ class _AdminBatchDetailScreenState
                       padding: EdgeInsets.only(
                         bottom: entry.key == detail.stops.length - 1 ? 0 : 10,
                       ),
-                      child: _StopCard(
-                        stop: entry.value,
-                        index: entry.key + 1,
-                        editable: false,
-                        onRemove: null,
-                        onTap: () => context.push(
-                          '/admin/bookings/${entry.value.orderId}',
+                      child: TestKeys.semantics(
+                        TestKeys.adminBatchStop(entry.value.id),
+                        _StopCard(
+                          key: TestKeys.adminBatchStop(entry.value.id),
+                          stop: entry.value,
+                          index: entry.key + 1,
+                          editable: false,
+                          onRemove: null,
+                          onTap: () => context.push(
+                            '/admin/bookings/${entry.value.orderId}',
+                          ),
                         ),
                       ),
                     ),
@@ -964,24 +993,28 @@ class _OptimizationBanner extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(
-            onPressed: isOptimizing ? null : onRunOptimization,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: AppColors.amber,
+          TestKeys.semantics(
+            TestKeys.adminBatchOptimizeInline,
+            TextButton(
+              key: TestKeys.adminBatchOptimizeInline,
+              onPressed: isOptimizing ? null : onRunOptimization,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: AppColors.amber,
+              ),
+              child: isOptimizing
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.amber,
+                      ),
+                    )
+                  : const Text('Optimize Now'),
             ),
-            child: isOptimizing
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.amber,
-                    ),
-                  )
-                : const Text('Optimize Now'),
           ),
         ],
       ),
@@ -1144,16 +1177,20 @@ class _BatchRiderCard extends StatelessWidget {
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerRight,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-              onPressed: isChangingRider ? null : onChangeRider,
-              child: isChangingRider
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Change Rider'),
+            child: TestKeys.semantics(
+              TestKeys.adminBatchChangeRider,
+              OutlinedButton(
+                key: TestKeys.adminBatchChangeRider,
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                onPressed: isChangingRider ? null : onChangeRider,
+                child: isChangingRider
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Change Rider'),
+              ),
             ),
           ),
         ],
@@ -1226,15 +1263,19 @@ class _BatchRouteCard extends StatelessWidget {
           ),
           if (!detail.isRouteOptimized) ...[
             const SizedBox(height: 14),
-            ElevatedButton(
-              onPressed: isOptimizing ? null : onRunOptimization,
-              child: isOptimizing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Run VRP Optimization'),
+            TestKeys.semantics(
+              TestKeys.adminBatchRunVrp,
+              ElevatedButton(
+                key: TestKeys.adminBatchRunVrp,
+                onPressed: isOptimizing ? null : onRunOptimization,
+                child: isOptimizing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Run VRP Optimization'),
+              ),
             ),
           ],
         ],
@@ -1311,14 +1352,18 @@ class _EditableStopList extends StatelessWidget {
         return Padding(
           key: ValueKey(stop.id),
           padding: EdgeInsets.only(bottom: index == stops.length - 1 ? 0 : 10),
-          child: _StopCard(
-            stop: stop,
-            index: index + 1,
-            editable: true,
-            showDragHandle: true,
-            dragIndex: index,
-            onRemove: () => onRemove(stop),
-            onMove: () => onMove(stop),
+          child: TestKeys.semantics(
+            TestKeys.adminBatchStop(stop.id),
+            _StopCard(
+              key: TestKeys.adminBatchStop(stop.id),
+              stop: stop,
+              index: index + 1,
+              editable: true,
+              showDragHandle: true,
+              dragIndex: index,
+              onRemove: () => onRemove(stop),
+              onMove: () => onMove(stop),
+            ),
           ),
         );
       },
@@ -1328,6 +1373,7 @@ class _EditableStopList extends StatelessWidget {
 
 class _StopCard extends StatelessWidget {
   const _StopCard({
+    super.key,
     required this.stop,
     required this.index,
     this.editable = false,
@@ -1508,34 +1554,42 @@ class _StopCard extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             if (onMove != null)
-                              TextButton(
-                                onPressed: onMove,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.textSecondary,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                              TestKeys.semantics(
+                                TestKeys.adminBatchStopMove,
+                                TextButton(
+                                  key: TestKeys.adminBatchStopMove,
+                                  onPressed: onMove,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.textSecondary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
+                                  child: const Text('Move to Batch'),
                                 ),
-                                child: const Text('Move to Batch'),
                               ),
                             if (onRemove != null && onMove != null)
                               const SizedBox(width: 4),
                             if (onRemove != null)
-                              TextButton(
-                                onPressed: onRemove,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.primary,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                              TestKeys.semantics(
+                                TestKeys.adminBatchStopRemove,
+                                TextButton(
+                                  key: TestKeys.adminBatchStopRemove,
+                                  onPressed: onRemove,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.primary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
+                                  child: const Text('Remove'),
                                 ),
-                                child: const Text('Remove'),
                               ),
                           ],
                         ),
@@ -1666,64 +1720,74 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
                       ? rider.email
                       : '${rider.coverageZone.join(', ')} • ${formatStatusLabel(rider.status)}';
 
-                  return InkWell(
-                    onTap: () => setState(() => _selectedRiderId = rider.id),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primaryTint
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
+                  return TestKeys.semantics(
+                    TestKeys.adminBatchRiderOption(rider.id),
+                    InkWell(
+                      key: TestKeys.adminBatchRiderOption(rider.id),
+                      onTap: () => setState(() => _selectedRiderId = rider.id),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
                           color: selected
-                              ? AppColors.primary
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: selected
+                              ? AppColors.primaryTint
+                              : AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: selected
                                 ? AppColors.primary
-                                : AppColors.surfaceAlt,
-                            foregroundColor: selected
-                                ? Colors.white
-                                : AppColors.textSecondary,
-                            child: const Icon(Icons.electric_moped_rounded),
+                                : AppColors.border,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  rider.fullName,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  subtitle,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  rider.currentBatchId == null
-                                      ? 'No active batch'
-                                      : rider.currentBatchId!,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(color: AppColors.textTertiary),
-                                ),
-                              ],
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: selected
+                                  ? AppColors.primary
+                                  : AppColors.surfaceAlt,
+                              foregroundColor: selected
+                                  ? Colors.white
+                                  : AppColors.textSecondary,
+                              child: const Icon(Icons.electric_moped_rounded),
                             ),
-                          ),
-                          _SelectionIndicator(selected: selected),
-                        ],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    rider.fullName,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    subtitle,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    rider.currentBatchId == null
+                                        ? 'No active batch'
+                                        : rider.currentBatchId!,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: AppColors.textTertiary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _SelectionIndicator(selected: selected),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -1731,16 +1795,20 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _selectedRiderId == null
-                  ? null
-                  : () {
-                      final rider = widget.riders.firstWhere(
-                        (item) => item.id == _selectedRiderId,
-                      );
-                      Navigator.of(context).pop(rider);
-                    },
-              child: const Text('Confirm Change'),
+            TestKeys.semantics(
+              TestKeys.adminBatchRiderConfirm,
+              ElevatedButton(
+                key: TestKeys.adminBatchRiderConfirm,
+                onPressed: _selectedRiderId == null
+                    ? null
+                    : () {
+                        final rider = widget.riders.firstWhere(
+                          (item) => item.id == _selectedRiderId,
+                        );
+                        Navigator.of(context).pop(rider);
+                      },
+                child: const Text('Confirm Change'),
+              ),
             ),
           ],
         ),
@@ -1778,10 +1846,14 @@ class _MoveStopSheetLoader extends ConsumerWidget {
           return _AsyncBottomSheetState(
             title: 'Move to Another Batch',
             subtitle: stop.referenceCode ?? stop.id,
-            child: EmptyStateCard(
-              icon: Icons.error_outline_rounded,
-              title: 'Unable to load batches',
-              message: describeError(ref, snapshot.error),
+            child: TestKeys.semantics(
+              TestKeys.adminBatchListError,
+              EmptyStateCard(
+                key: TestKeys.adminBatchListError,
+                icon: Icons.error_outline_rounded,
+                title: 'Unable to load batches',
+                message: describeError(ref, snapshot.error),
+              ),
             ),
           );
         }
@@ -1847,11 +1919,15 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
             ),
             const SizedBox(height: 16),
             if (widget.candidates.isEmpty)
-              const EmptyStateCard(
-                icon: Icons.grid_view_rounded,
-                title: 'No available batches',
-                message:
-                    'There are no other editable batches for this date to move to.',
+              TestKeys.semantics(
+                TestKeys.adminBatchListEmpty,
+                const EmptyStateCard(
+                  key: TestKeys.adminBatchListEmpty,
+                  icon: Icons.grid_view_rounded,
+                  title: 'No available batches',
+                  message:
+                      'There are no other editable batches for this date to move to.',
+                ),
               )
             else
               Flexible(
@@ -1862,73 +1938,78 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
                   itemBuilder: (context, index) {
                     final batch = widget.candidates[index];
                     final selected = batch.id == _selectedBatchId;
-                    return InkWell(
-                      onTap: () => setState(() => _selectedBatchId = batch.id),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.primaryTint
-                              : AppColors.surface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
+                    return TestKeys.semantics(
+                      TestKeys.adminBatchTarget(batch.id),
+                      InkWell(
+                        key: TestKeys.adminBatchTarget(batch.id),
+                        onTap: () =>
+                            setState(() => _selectedBatchId = batch.id),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
                             color: selected
-                                ? AppColors.primary
-                                : AppColors.border,
+                                ? AppColors.primaryTint
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.border,
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            _SelectionIndicator(selected: selected),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        batch.displayCode,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      InfoPill(
-                                        label:
-                                            batch.hub
-                                                .substring(0, 1)
-                                                .toUpperCase() +
-                                            batch.hub.substring(1),
-                                        backgroundColor: AppColors.surfaceAlt,
-                                        foregroundColor:
-                                            AppColors.textSecondary,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    batch.assignedRiderName ?? 'Unassigned',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: AppColors.textSecondary,
+                          child: Row(
+                            children: [
+                              _SelectionIndicator(selected: selected),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(
+                                          batch.displayCode,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                         ),
-                                  ),
-                                ],
+                                        const SizedBox(width: 8),
+                                        InfoPill(
+                                          label:
+                                              batch.hub
+                                                  .substring(0, 1)
+                                                  .toUpperCase() +
+                                              batch.hub.substring(1),
+                                          backgroundColor: AppColors.surfaceAlt,
+                                          foregroundColor:
+                                              AppColors.textSecondary,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      batch.assignedRiderName ?? 'Unassigned',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            Text(
-                              '${batch.stopCount} stops',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.textTertiary),
-                            ),
-                          ],
+                              Text(
+                                '${batch.stopCount} stops',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: AppColors.textTertiary),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -1937,16 +2018,20 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
               ),
             if (widget.candidates.isNotEmpty) ...[
               const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _selectedBatchId == null
-                    ? null
-                    : () {
-                        final batch = widget.candidates.firstWhere(
-                          (b) => b.id == _selectedBatchId,
-                        );
-                        Navigator.of(context).pop(batch);
-                      },
-                child: const Text('Move Stop'),
+              TestKeys.semantics(
+                TestKeys.adminBatchMoveStopSubmit,
+                ElevatedButton(
+                  key: TestKeys.adminBatchMoveStopSubmit,
+                  onPressed: _selectedBatchId == null
+                      ? null
+                      : () {
+                          final batch = widget.candidates.firstWhere(
+                            (b) => b.id == _selectedBatchId,
+                          );
+                          Navigator.of(context).pop(batch);
+                        },
+                  child: const Text('Move Stop'),
+                ),
               ),
             ],
           ],
@@ -1991,10 +2076,15 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
             ),
             const SizedBox(height: 16),
             if (widget.stops.isEmpty)
-              const EmptyStateCard(
-                icon: Icons.inventory_2_outlined,
-                title: 'No eligible orders',
-                message: 'There are no unassigned stops for this date and hub.',
+              TestKeys.semantics(
+                TestKeys.adminBatchOrdersEmpty,
+                const EmptyStateCard(
+                  key: TestKeys.adminBatchOrdersEmpty,
+                  icon: Icons.inventory_2_outlined,
+                  title: 'No eligible orders',
+                  message:
+                      'There are no unassigned stops for this date and hub.',
+                ),
               )
             else
               Flexible(
@@ -2005,90 +2095,97 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
                   itemBuilder: (context, index) {
                     final stop = widget.stops[index];
                     final selected = _selectedIds.contains(stop.id);
-                    return InkWell(
-                      onTap: () {
-                        setState(() {
-                          if (!selected) {
-                            _selectedIds.add(stop.id);
-                          } else {
-                            _selectedIds.remove(stop.id);
-                          }
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.primaryTint
-                              : AppColors.surface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
+                    return TestKeys.semantics(
+                      TestKeys.adminBatchStopPick(stop.id),
+                      InkWell(
+                        key: TestKeys.adminBatchStopPick(stop.id),
+                        onTap: () {
+                          setState(() {
+                            if (!selected) {
+                              _selectedIds.add(stop.id);
+                            } else {
+                              _selectedIds.remove(stop.id);
+                            }
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
                             color: selected
-                                ? AppColors.primary
-                                : AppColors.border,
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Checkbox(
-                              value: selected,
-                              onChanged: (_) {
-                                setState(() {
-                                  if (!selected) {
-                                    _selectedIds.add(stop.id);
-                                  } else {
-                                    _selectedIds.remove(stop.id);
-                                  }
-                                });
-                              },
+                                ? AppColors.primaryTint
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.border,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    stop.referenceCode ?? stop.id,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(
-                                          color: AppColors.textSecondary,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    stop.target.targetLine,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium,
-                                  ),
-                                  Text(
-                                    stop.target.address,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: AppColors.textTertiary,
-                                        ),
-                                  ),
-                                  if (stop.target.counterpartLine != null) ...[
-                                    const SizedBox(height: 4),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Checkbox(
+                                value: selected,
+                                onChanged: (_) {
+                                  setState(() {
+                                    if (!selected) {
+                                      _selectedIds.add(stop.id);
+                                    } else {
+                                      _selectedIds.remove(stop.id);
+                                    }
+                                  });
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                                     Text(
-                                      stop.target.counterpartLine!,
+                                      stop.referenceCode ?? stop.id,
                                       style: Theme.of(context)
                                           .textTheme
-                                          .bodyMedium
+                                          .labelMedium
                                           ?.copyWith(
                                             color: AppColors.textSecondary,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                     ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      stop.target.targetLine,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium,
+                                    ),
+                                    Text(
+                                      stop.target.address,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: AppColors.textTertiary,
+                                          ),
+                                    ),
+                                    if (stop.target.counterpartLine !=
+                                        null) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        stop.target.counterpartLine!,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: AppColors.textSecondary,
+                                            ),
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -2114,11 +2211,15 @@ class _AddOrdersSheetState extends State<_AddOrdersSheet> {
                 ),
               ),
               const SizedBox(height: 14),
-              ElevatedButton(
-                onPressed: _selectedIds.isEmpty
-                    ? null
-                    : () => Navigator.of(context).pop(_selectedIds.toList()),
-                child: const Text('Add to Batch'),
+              TestKeys.semantics(
+                TestKeys.adminBatchAddToBatch,
+                ElevatedButton(
+                  key: TestKeys.adminBatchAddToBatch,
+                  onPressed: _selectedIds.isEmpty
+                      ? null
+                      : () => Navigator.of(context).pop(_selectedIds.toList()),
+                  child: const Text('Add to Batch'),
+                ),
               ),
             ],
           ],
@@ -2154,10 +2255,14 @@ class _AddOrdersSheetLoader extends ConsumerWidget {
           return _AsyncBottomSheetState(
             title: 'Add Orders to Batch',
             subtitle: '${batch.displayCode} • Select unassigned orders',
-            child: EmptyStateCard(
-              icon: Icons.error_outline_rounded,
-              title: 'Unable to load orders',
-              message: describeError(ref, snapshot.error),
+            child: TestKeys.semantics(
+              TestKeys.adminBatchOrdersError,
+              EmptyStateCard(
+                key: TestKeys.adminBatchOrdersError,
+                icon: Icons.error_outline_rounded,
+                title: 'Unable to load orders',
+                message: describeError(ref, snapshot.error),
+              ),
             ),
           );
         }
@@ -2236,20 +2341,24 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(
-                  onPressed: allSelected
-                      ? null
-                      : () => setState(() {
-                          _selectedIds.addAll(
-                            widget.batch.stops.map((s) => s.id),
-                          );
-                        }),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                TestKeys.semantics(
+                  TestKeys.adminBatchSplitSelectAll,
+                  TextButton(
+                    key: TestKeys.adminBatchSplitSelectAll,
+                    onPressed: allSelected
+                        ? null
+                        : () => setState(() {
+                            _selectedIds.addAll(
+                              widget.batch.stops.map((s) => s.id),
+                            );
+                          }),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Select All'),
                   ),
-                  child: const Text('Select All'),
                 ),
                 Text(
                   ' · ',
@@ -2257,16 +2366,20 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                     color: AppColors.textTertiary,
                   ),
                 ),
-                TextButton(
-                  onPressed: _selectedIds.isEmpty
-                      ? null
-                      : () => setState(() => _selectedIds.clear()),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                TestKeys.semantics(
+                  TestKeys.adminBatchSplitClear,
+                  TextButton(
+                    key: TestKeys.adminBatchSplitClear,
+                    onPressed: _selectedIds.isEmpty
+                        ? null
+                        : () => setState(() => _selectedIds.clear()),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Clear'),
                   ),
-                  child: const Text('Clear'),
                 ),
               ],
             ),
@@ -2279,88 +2392,98 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
                 itemBuilder: (context, index) {
                   final stop = widget.batch.stops[index];
                   final selected = _selectedIds.contains(stop.id);
-                  return InkWell(
-                    onTap: () {
-                      setState(() {
-                        if (!selected) {
-                          _selectedIds.add(stop.id);
-                        } else {
-                          _selectedIds.remove(stop.id);
-                        }
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.tealTint
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: selected ? AppColors.teal : AppColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Checkbox(
-                            value: selected,
-                            activeColor: AppColors.teal,
-                            onChanged: (_) {
-                              setState(() {
-                                if (!selected) {
-                                  _selectedIds.add(stop.id);
-                                } else {
-                                  _selectedIds.remove(stop.id);
-                                }
-                              });
-                            },
+                  return TestKeys.semantics(
+                    TestKeys.adminBatchStopPick(stop.id),
+                    InkWell(
+                      key: TestKeys.adminBatchStopPick(stop.id),
+                      onTap: () {
+                        setState(() {
+                          if (!selected) {
+                            _selectedIds.add(stop.id);
+                          } else {
+                            _selectedIds.remove(stop.id);
+                          }
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.tealTint
+                              : AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: selected ? AppColors.teal : AppColors.border,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  stop.referenceCode ?? stop.id,
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        color: AppColors.textSecondary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  stop.target.targetLine,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                                Text(
-                                  stop.target.address,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: AppColors.textTertiary),
-                                ),
-                                if (stop.target.counterpartLine != null) ...[
-                                  const SizedBox(height: 4),
+                        ),
+                        child: Row(
+                          children: [
+                            Checkbox(
+                              value: selected,
+                              activeColor: AppColors.teal,
+                              onChanged: (_) {
+                                setState(() {
+                                  if (!selected) {
+                                    _selectedIds.add(stop.id);
+                                  } else {
+                                    _selectedIds.remove(stop.id);
+                                  }
+                                });
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    stop.target.counterpartLine!,
+                                    stop.referenceCode ?? stop.id,
                                     style: Theme.of(context)
                                         .textTheme
-                                        .bodyMedium
+                                        .labelMedium
                                         ?.copyWith(
                                           color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.w700,
                                         ),
                                   ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    stop.target.targetLine,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium,
+                                  ),
+                                  Text(
+                                    stop.target.address,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: AppColors.textTertiary,
+                                        ),
+                                  ),
+                                  if (stop.target.counterpartLine != null) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      stop.target.counterpartLine!,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
-                          ),
-                          if (selected)
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 16,
-                              color: AppColors.teal,
-                            ),
-                        ],
+                            if (selected)
+                              const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 16,
+                                color: AppColors.teal,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -2368,14 +2491,18 @@ class _SplitBatchSheetState extends State<_SplitBatchSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            ElevatedButton(
-              onPressed: _selectedIds.isEmpty || allSelected
-                  ? null
-                  : () => Navigator.of(context).pop(_selectedIds.toList()),
-              child: Text(
-                _movingCount == 0
-                    ? 'Move Stops to New Batch'
-                    : 'Move $_movingCount ${_movingCount == 1 ? 'Stop' : 'Stops'} to New Batch',
+            TestKeys.semantics(
+              TestKeys.adminBatchSplitSubmit,
+              ElevatedButton(
+                key: TestKeys.adminBatchSplitSubmit,
+                onPressed: _selectedIds.isEmpty || allSelected
+                    ? null
+                    : () => Navigator.of(context).pop(_selectedIds.toList()),
+                child: Text(
+                  _movingCount == 0
+                      ? 'Move Stops to New Batch'
+                      : 'Move $_movingCount ${_movingCount == 1 ? 'Stop' : 'Stops'} to New Batch',
+                ),
               ),
             ),
           ],
@@ -2468,11 +2595,15 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
             ),
             const SizedBox(height: 16),
             if (widget.candidates.isEmpty)
-              const EmptyStateCard(
-                icon: Icons.merge_type_rounded,
-                title: 'No merge targets',
-                message:
-                    'There are no other editable batches for this date and hub.',
+              TestKeys.semantics(
+                TestKeys.adminBatchMergeEmpty,
+                const EmptyStateCard(
+                  key: TestKeys.adminBatchMergeEmpty,
+                  icon: Icons.merge_type_rounded,
+                  title: 'No merge targets',
+                  message:
+                      'There are no other editable batches for this date and hub.',
+                ),
               )
             else
               Flexible(
@@ -2485,59 +2616,68 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                     final selected = batch.id == _selectedBatchId;
                     final mergedStopCount =
                         batch.stopCount + widget.currentBatch.stopCount;
-                    return InkWell(
-                      onTap: () => setState(() => _selectedBatchId = batch.id),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.primaryTint
-                              : AppColors.surface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
+                    return TestKeys.semantics(
+                      TestKeys.adminBatchTarget(batch.id),
+                      InkWell(
+                        key: TestKeys.adminBatchTarget(batch.id),
+                        onTap: () =>
+                            setState(() => _selectedBatchId = batch.id),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
                             color: selected
-                                ? AppColors.primary
-                                : AppColors.border,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            _SelectionIndicator(selected: selected),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    batch.displayCode,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    batch.assignedRiderName ?? 'Unassigned',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: AppColors.textSecondary,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '$mergedStopCount stops total after merge',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: AppColors.textTertiary,
-                                        ),
-                                  ),
-                                ],
-                              ),
+                                ? AppColors.primaryTint
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.border,
                             ),
-                          ],
+                          ),
+                          child: Row(
+                            children: [
+                              _SelectionIndicator(selected: selected),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      batch.displayCode,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      batch.assignedRiderName ?? 'Unassigned',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '$mergedStopCount stops total after merge',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: AppColors.textTertiary,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -2574,16 +2714,20 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                 ),
               ),
               const SizedBox(height: 14),
-              ElevatedButton(
-                onPressed: _selectedBatchId == null
-                    ? null
-                    : () {
-                        final batch = widget.candidates.firstWhere(
-                          (item) => item.id == _selectedBatchId,
-                        );
-                        Navigator.of(context).pop(batch);
-                      },
-                child: const Text('Merge Batches'),
+              TestKeys.semantics(
+                TestKeys.adminBatchMergeSubmit,
+                ElevatedButton(
+                  key: TestKeys.adminBatchMergeSubmit,
+                  onPressed: _selectedBatchId == null
+                      ? null
+                      : () {
+                          final batch = widget.candidates.firstWhere(
+                            (item) => item.id == _selectedBatchId,
+                          );
+                          Navigator.of(context).pop(batch);
+                        },
+                  child: const Text('Merge Batches'),
+                ),
               ),
             ],
           ],
@@ -2761,10 +2905,14 @@ class _MergeBatchSheetLoader extends ConsumerWidget {
             title: 'Merge with Another Batch',
             subtitle:
                 '${currentBatch.id} (${currentBatch.stopCount} stops) • ${formatStatusLabel(currentBatch.hub)}',
-            child: EmptyStateCard(
-              icon: Icons.error_outline_rounded,
-              title: 'Unable to load merge targets',
-              message: describeError(ref, snapshot.error),
+            child: TestKeys.semantics(
+              TestKeys.adminBatchMergeError,
+              EmptyStateCard(
+                key: TestKeys.adminBatchMergeError,
+                icon: Icons.error_outline_rounded,
+                title: 'Unable to load merge targets',
+                message: describeError(ref, snapshot.error),
+              ),
             ),
           );
         }

@@ -156,17 +156,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               _isSubmitting ? null : _submit(),
                           decoration: InputDecoration(
                             hintText: 'Enter password',
-                            suffixIcon: IconButton(
-                              onPressed: () {
-                                setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                );
-                              },
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                color: AppColors.textSecondary,
+                            suffixIcon: TestKeys.semantics(
+                              TestKeys.loginPasswordVisibility,
+                              IconButton(
+                                key: TestKeys.loginPasswordVisibility,
+                                onPressed: () {
+                                  setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  );
+                                },
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ),
                           ),
@@ -229,25 +233,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
-                            _DemoChip(
-                              label: 'Admin Demo',
-                              onTap: () => _prefill(
-                                'admin@renierexpress.local',
-                                'admin123',
+                            TestKeys.semantics(
+                              TestKeys.loginDemoChip('Admin Demo'),
+                              _DemoChip(
+                                key: TestKeys.loginDemoChip('Admin Demo'),
+                                label: 'Admin Demo',
+                                onTap: () => _prefill(
+                                  'admin@renierexpress.local',
+                                  'admin123',
+                                ),
                               ),
                             ),
-                            _DemoChip(
-                              label: 'Member Demo',
-                              onTap: () => _prefill(
-                                'member@renierexpress.local',
-                                'member123',
+                            TestKeys.semantics(
+                              TestKeys.loginDemoChip('Member Demo'),
+                              _DemoChip(
+                                key: TestKeys.loginDemoChip('Member Demo'),
+                                label: 'Member Demo',
+                                onTap: () => _prefill(
+                                  'member@renierexpress.local',
+                                  'member123',
+                                ),
                               ),
                             ),
-                            _DemoChip(
-                              label: 'Rider Demo',
-                              onTap: () => _prefill(
-                                'rider@renierexpress.local',
-                                'rider123',
+                            TestKeys.semantics(
+                              TestKeys.loginDemoChip('Rider Demo'),
+                              _DemoChip(
+                                key: TestKeys.loginDemoChip('Rider Demo'),
+                                label: 'Rider Demo',
+                                onTap: () => _prefill(
+                                  'rider@renierexpress.local',
+                                  'rider123',
+                                ),
                               ),
                             ),
                           ],
@@ -294,7 +310,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 }
 
 class _DemoChip extends StatelessWidget {
-  const _DemoChip({required this.label, required this.onTap});
+  const _DemoChip({super.key, required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;

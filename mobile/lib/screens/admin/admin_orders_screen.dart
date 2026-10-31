@@ -341,9 +341,13 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                   // be here went sideways to the Home tab, which the nav bar
                   // below already does (F7).
                   title: _titleForTab(_selectedTab),
-                  trailing: IconButton(
-                    onPressed: _refresh,
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                  trailing: TestKeys.semantics(
+                    TestKeys.adminManageRefresh,
+                    IconButton(
+                      key: TestKeys.adminManageRefresh,
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                    ),
                   ),
                 ),
                 _ManageTabBar(
@@ -370,10 +374,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                                 ),
                               )
                             : snapshot.hasError
-                            ? EmptyStateCard(
-                                icon: Icons.error_outline_rounded,
-                                title: 'Unable to load management data',
-                                message: describeError(ref, snapshot.error),
+                            ? TestKeys.semantics(
+                                TestKeys.adminManageError,
+                                EmptyStateCard(
+                                  key: TestKeys.adminManageError,
+                                  icon: Icons.error_outline_rounded,
+                                  title: 'Unable to load management data',
+                                  message: describeError(ref, snapshot.error),
+                                ),
                               )
                             : _buildTabContent(data),
                       ],
@@ -423,9 +431,13 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         Row(
           children: [
             Expanded(
-              child: _DateFilterButton(
-                selectedDate: _batchDateFilter,
-                onDateChanged: _reloadBatchesForDate,
+              child: TestKeys.semantics(
+                TestKeys.adminManageDateFilter('batches'),
+                _DateFilterButton(
+                  key: TestKeys.adminManageDateFilter('batches'),
+                  selectedDate: _batchDateFilter,
+                  onDateChanged: _reloadBatchesForDate,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -461,10 +473,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         ),
         const SizedBox(height: 12),
         if (visible.isEmpty)
-          const EmptyStateCard(
-            icon: Icons.grid_view_rounded,
-            title: 'No batches found',
-            message: 'Batches matching this view will appear here.',
+          TestKeys.semantics(
+            TestKeys.adminManageBatchesEmpty,
+            const EmptyStateCard(
+              key: TestKeys.adminManageBatchesEmpty,
+              icon: Icons.grid_view_rounded,
+              title: 'No batches found',
+              message: 'Batches matching this view will appear here.',
+            ),
           )
         else ...[
           ...visible.map(
@@ -480,13 +496,17 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
           if (hasMore)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: OutlinedButton(
-                onPressed: () => setState(() => _batchItemsShown += 20),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: Text(
-                  'Load More (${filtered.length - _batchItemsShown} remaining)',
+              child: TestKeys.semantics(
+                TestKeys.adminManageBatchesLoadMore,
+                OutlinedButton(
+                  key: TestKeys.adminManageBatchesLoadMore,
+                  onPressed: () => setState(() => _batchItemsShown += 20),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text(
+                    'Load More (${filtered.length - _batchItemsShown} remaining)',
+                  ),
                 ),
               ),
             ),
@@ -534,10 +554,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         ],
         const SizedBox(height: 16),
         if (filtered.isEmpty)
-          const EmptyStateCard(
-            icon: Icons.person_outline_rounded,
-            title: 'No members found',
-            message: 'Members matching this filter will appear here.',
+          TestKeys.semantics(
+            TestKeys.adminManageMembersEmpty,
+            const EmptyStateCard(
+              key: TestKeys.adminManageMembersEmpty,
+              icon: Icons.person_outline_rounded,
+              title: 'No members found',
+              message: 'Members matching this filter will appear here.',
+            ),
           )
         else
           ...filtered.map(
@@ -599,21 +623,29 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
           ],
         ),
         actions: [
-          TextButton.icon(
-            icon: const Icon(Icons.copy),
-            label: const Text('Copy password'),
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: password));
-              if (dialogContext.mounted) {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('Password copied')),
-                );
-              }
-            },
+          TestKeys.semantics(
+            TestKeys.adminRiderPasswordCopy,
+            TextButton.icon(
+              key: TestKeys.adminRiderPasswordCopy,
+              icon: const Icon(Icons.copy),
+              label: const Text('Copy password'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: password));
+                if (dialogContext.mounted) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(content: Text('Password copied')),
+                  );
+                }
+              },
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Done'),
+          TestKeys.semantics(
+            TestKeys.adminRiderPasswordDone,
+            FilledButton(
+              key: TestKeys.adminRiderPasswordDone,
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Done'),
+            ),
           ),
         ],
       ),
@@ -677,10 +709,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
       children: [
         Align(
           alignment: Alignment.centerRight,
-          child: FilledButton.icon(
-            onPressed: _riderActionBusy ? null : () => _editRider(),
-            icon: const Icon(Icons.add),
-            label: const Text('Add Rider'),
+          child: TestKeys.semantics(
+            TestKeys.adminRidersAdd,
+            FilledButton.icon(
+              key: TestKeys.adminRidersAdd,
+              onPressed: _riderActionBusy ? null : () => _editRider(),
+              icon: const Icon(Icons.add),
+              label: const Text('Add Rider'),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -709,20 +745,28 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         ),
         const SizedBox(height: 16),
         if (filtered.isEmpty)
-          const EmptyStateCard(
-            icon: Icons.electric_moped_outlined,
-            title: 'No riders found',
-            message: 'Riders matching this filter will appear here.',
+          TestKeys.semantics(
+            TestKeys.adminManageRidersEmpty,
+            const EmptyStateCard(
+              key: TestKeys.adminManageRidersEmpty,
+              icon: Icons.electric_moped_outlined,
+              title: 'No riders found',
+              message: 'Riders matching this filter will appear here.',
+            ),
           )
         else
           ...filtered.map(
             (rider) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _RiderManagementCard(
-                rider: rider,
-                onAction: _riderActionBusy
-                    ? null
-                    : (action) => _riderAction(rider, action),
+              child: TestKeys.semantics(
+                TestKeys.adminRiderCard(rider.id),
+                _RiderManagementCard(
+                  key: TestKeys.adminRiderCard(rider.id),
+                  rider: rider,
+                  onAction: _riderActionBusy
+                      ? null
+                      : (action) => _riderAction(rider, action),
+                ),
               ),
             ),
           ),
@@ -778,12 +822,16 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         Row(
           children: [
             Expanded(
-              child: _DateFilterButton(
-                selectedDate: _orderDateFilter,
-                onDateChanged: (date) => setState(() {
-                  _orderDateFilter = date;
-                  _orderItemsShown = 20;
-                }),
+              child: TestKeys.semantics(
+                TestKeys.adminManageDateFilter('orders'),
+                _DateFilterButton(
+                  key: TestKeys.adminManageDateFilter('orders'),
+                  selectedDate: _orderDateFilter,
+                  onDateChanged: (date) => setState(() {
+                    _orderDateFilter = date;
+                    _orderItemsShown = 20;
+                  }),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -820,23 +868,31 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         ),
         const SizedBox(height: 12),
         if (visible.isEmpty)
-          EmptyStateCard(
-            icon: Icons.inventory_2_outlined,
-            title: 'No orders found',
-            // A chip can filter a whole page away while later pages still
-            // hold matches, so say that rather than implying there are none.
-            message: hasMore
-                ? 'None of the ${data.orders.length} orders loaded so far '
-                      'match this filter. Load more to keep looking.'
-                : 'Orders that match this filter will appear here.',
+          TestKeys.semantics(
+            TestKeys.adminManageOrdersEmpty,
+            EmptyStateCard(
+              key: TestKeys.adminManageOrdersEmpty,
+              icon: Icons.inventory_2_outlined,
+              title: 'No orders found',
+              // A chip can filter a whole page away while later pages still
+              // hold matches, so say that rather than implying there are none.
+              message: hasMore
+                  ? 'None of the ${data.orders.length} orders loaded so far '
+                        'match this filter. Load more to keep looking.'
+                  : 'Orders that match this filter will appear here.',
+            ),
           )
         else
           ...visible.map(
             (order) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _AdminOrderManagementCard(
-                order: order,
-                onTap: () => context.push('/admin/bookings/${order.id}'),
+              child: TestKeys.semantics(
+                TestKeys.adminOrderCard(order.id),
+                _AdminOrderManagementCard(
+                  key: TestKeys.adminOrderCard(order.id),
+                  order: order,
+                  onTap: () => context.push('/admin/bookings/${order.id}'),
+                ),
               ),
             ),
           ),
@@ -844,15 +900,19 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
           Padding(
             // The cards carry their own 12px gap; the empty state does not.
             padding: EdgeInsets.only(top: visible.isEmpty ? 12 : 0, bottom: 12),
-            child: OutlinedButton(
-              onPressed: _isLoadingMoreOrders ? null : _loadMoreOrders,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: Text(
-                _isLoadingMoreOrders
-                    ? 'Loading…'
-                    : 'Load More ($remaining remaining)',
+            child: TestKeys.semantics(
+              TestKeys.adminManageOrdersLoadMore,
+              OutlinedButton(
+                key: TestKeys.adminManageOrdersLoadMore,
+                onPressed: _isLoadingMoreOrders ? null : _loadMoreOrders,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: Text(
+                  _isLoadingMoreOrders
+                      ? 'Loading…'
+                      : 'Load More ($remaining remaining)',
+                ),
               ),
             ),
           ),
@@ -1165,6 +1225,7 @@ class _FilterDropdown extends StatelessWidget {
 
 class _DateFilterButton extends StatelessWidget {
   const _DateFilterButton({
+    super.key,
     required this.selectedDate,
     required this.onDateChanged,
   });
@@ -1229,14 +1290,18 @@ class _DateFilterButton extends StatelessWidget {
               ),
             ),
             if (selectedDate != null)
-              GestureDetector(
-                onTap: () => onDateChanged(null),
-                child: const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 16,
-                    color: AppColors.textTertiary,
+              TestKeys.semantics(
+                TestKeys.adminManageDateClear,
+                GestureDetector(
+                  key: TestKeys.adminManageDateClear,
+                  onTap: () => onDateChanged(null),
+                  child: const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: AppColors.textTertiary,
+                    ),
                   ),
                 ),
               ),
@@ -1271,15 +1336,19 @@ class _PendingBanner extends StatelessWidget {
             context,
           ).textTheme.bodySmall?.copyWith(color: AppColors.amber),
         );
-        final button = ElevatedButton(
-          onPressed: onReviewNow,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.amber,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(0, 42),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+        final button = TestKeys.semantics(
+          TestKeys.adminMemberReviewNow,
+          ElevatedButton(
+            key: TestKeys.adminMemberReviewNow,
+            onPressed: onReviewNow,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.amber,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+            ),
+            child: const Text('Review Now'),
           ),
-          child: const Text('Review Now'),
         );
 
         return Container(
@@ -1666,11 +1735,15 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             if (riders.isEmpty)
-              const EmptyStateCard(
-                icon: Icons.electric_moped_outlined,
-                title: 'No riders available',
-                message:
-                    'Riders will appear here once their profiles are ready.',
+              TestKeys.semantics(
+                TestKeys.adminRidersUnavailable,
+                const EmptyStateCard(
+                  key: TestKeys.adminRidersUnavailable,
+                  icon: Icons.electric_moped_outlined,
+                  title: 'No riders available',
+                  message:
+                      'Riders will appear here once their profiles are ready.',
+                ),
               )
             else
               Flexible(
@@ -1903,7 +1976,7 @@ class _MemberManagementCard extends StatelessWidget {
 }
 
 class _RiderManagementCard extends StatelessWidget {
-  const _RiderManagementCard({required this.rider, this.onAction});
+  const _RiderManagementCard({super.key, required this.rider, this.onAction});
 
   final AdminRiderSummary rider;
   final ValueChanged<String>? onAction;
@@ -2007,21 +2080,24 @@ class _RiderManagementCard extends StatelessWidget {
               ],
             ),
           ),
-          PopupMenuButton<String>(
-            key: ValueKey('rider-menu-${rider.id}'),
-            enabled: onAction != null,
-            onSelected: onAction,
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'edit', child: Text('Edit')),
-              PopupMenuItem(
-                value: 'toggle',
-                child: Text(rider.isActive ? 'Suspend' : 'Reactivate'),
-              ),
-              const PopupMenuItem(
-                value: 'reset',
-                child: Text('Reset password'),
-              ),
-            ],
+          TestKeys.semantics(
+            TestKeys.adminRiderMenu(rider.id),
+            PopupMenuButton<String>(
+              key: TestKeys.adminRiderMenu(rider.id),
+              enabled: onAction != null,
+              onSelected: onAction,
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                PopupMenuItem(
+                  value: 'toggle',
+                  child: Text(rider.isActive ? 'Suspend' : 'Reactivate'),
+                ),
+                const PopupMenuItem(
+                  value: 'reset',
+                  child: Text('Reset password'),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -2030,7 +2106,11 @@ class _RiderManagementCard extends StatelessWidget {
 }
 
 class _AdminOrderManagementCard extends StatelessWidget {
-  const _AdminOrderManagementCard({required this.order, required this.onTap});
+  const _AdminOrderManagementCard({
+    super.key,
+    required this.order,
+    required this.onTap,
+  });
 
   final BookingSummary order;
   final VoidCallback onTap;
@@ -2427,23 +2507,31 @@ class _MemberReviewSheetState extends State<_MemberReviewSheet> {
           const SizedBox(height: 6),
           _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
           const SizedBox(height: 28),
-          FilledButton(
-            onPressed: _approve,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.teal,
-              minimumSize: const Size.fromHeight(48),
+          TestKeys.semantics(
+            TestKeys.adminMemberApproveConfirm,
+            FilledButton(
+              key: TestKeys.adminMemberApproveConfirm,
+              onPressed: _approve,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.teal,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text('Approve Registration'),
             ),
-            child: const Text('Approve Registration'),
           ),
           const SizedBox(height: 10),
-          OutlinedButton(
-            onPressed: _reject,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: const BorderSide(color: AppColors.primary),
-              minimumSize: const Size.fromHeight(48),
+          TestKeys.semantics(
+            TestKeys.adminMemberRejectConfirm,
+            OutlinedButton(
+              key: TestKeys.adminMemberRejectConfirm,
+              onPressed: _reject,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text('Reject Registration'),
             ),
-            child: const Text('Reject Registration'),
           ),
         ],
       ),
@@ -2499,70 +2587,80 @@ class _MemberReviewSheetState extends State<_MemberReviewSheet> {
       );
     }
 
-    return GestureDetector(
-      onTap: () => setState(() => _photoExpanded = !_photoExpanded),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeInOut,
-        height: _photoExpanded ? 340 : 200,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.network(
-              _photoUrl!,
-              fit: BoxFit.cover,
-              loadingBuilder: (_, child, progress) {
-                if (progress == null) return child;
-                return Container(
+    return TestKeys.semantics(
+      TestKeys.adminMemberReviewPhoto,
+      GestureDetector(
+        key: TestKeys.adminMemberReviewPhoto,
+        onTap: () => setState(() => _photoExpanded = !_photoExpanded),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeInOut,
+          height: _photoExpanded ? 340 : 200,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.network(
+                _photoUrl!,
+                fit: BoxFit.cover,
+                loadingBuilder: (_, child, progress) {
+                  if (progress == null) return child;
+                  return Container(
+                    color: AppColors.surfaceAlt,
+                    child: const Center(child: CircularProgressIndicator()),
+                  );
+                },
+                errorBuilder: (context, error, stack) => Container(
                   color: AppColors.surfaceAlt,
-                  child: const Center(child: CircularProgressIndicator()),
-                );
-              },
-              errorBuilder: (context, error, stack) => Container(
-                color: AppColors.surfaceAlt,
-                child: const Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: AppColors.textTertiary,
-                    size: 36,
+                  child: const Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      color: AppColors.textTertiary,
+                      size: 36,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              bottom: 8,
-              right: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _photoExpanded
-                          ? Icons.zoom_out_rounded
-                          : Icons.zoom_in_rounded,
-                      size: 14,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _photoExpanded ? 'Tap to shrink' : 'Tap to expand',
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
-                    ),
-                  ],
+              Positioned(
+                bottom: 8,
+                right: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _photoExpanded
+                            ? Icons.zoom_out_rounded
+                            : Icons.zoom_in_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _photoExpanded ? 'Tap to shrink' : 'Tap to expand',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2651,91 +2749,99 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
             ..._presetReasons.map(
               (reason) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  onTap: () => setState(() {
-                    _selectedPreset = reason;
-                    _useCustom = false;
-                  }),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _selectedPreset == reason && !_useCustom
-                          ? AppColors.primaryTint
-                          : AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: _selectedPreset == reason && !_useCustom
-                            ? AppColors.primary
-                            : AppColors.border,
+                child: TestKeys.semantics(
+                  TestKeys.adminRejectReason(reason),
+                  InkWell(
+                    key: TestKeys.adminRejectReason(reason),
+                    onTap: () => setState(() {
+                      _selectedPreset = reason;
+                      _useCustom = false;
+                    }),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _selectedPreset == reason && !_useCustom
-                              ? Icons.radio_button_checked_rounded
-                              : Icons.radio_button_unchecked_rounded,
-                          size: 18,
+                      decoration: BoxDecoration(
+                        color: _selectedPreset == reason && !_useCustom
+                            ? AppColors.primaryTint
+                            : AppColors.surfaceAlt,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
                           color: _selectedPreset == reason && !_useCustom
                               ? AppColors.primary
-                              : AppColors.textTertiary,
+                              : AppColors.border,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            reason,
-                            style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _selectedPreset == reason && !_useCustom
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            size: 18,
+                            color: _selectedPreset == reason && !_useCustom
+                                ? AppColors.primary
+                                : AppColors.textTertiary,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              reason,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            InkWell(
-              onTap: () => setState(() {
-                _useCustom = true;
-                _selectedPreset = null;
-              }),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: _useCustom
-                      ? AppColors.primaryTint
-                      : AppColors.surfaceAlt,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: _useCustom ? AppColors.primary : AppColors.border,
+            TestKeys.semantics(
+              TestKeys.adminRejectReasonOther,
+              InkWell(
+                key: TestKeys.adminRejectReasonOther,
+                onTap: () => setState(() {
+                  _useCustom = true;
+                  _selectedPreset = null;
+                }),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _useCustom
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      size: 18,
-                      color: _useCustom
-                          ? AppColors.primary
-                          : AppColors.textTertiary,
+                  decoration: BoxDecoration(
+                    color: _useCustom
+                        ? AppColors.primaryTint
+                        : AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _useCustom ? AppColors.primary : AppColors.border,
                     ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Other reason…',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _useCustom
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 18,
+                        color: _useCustom
+                            ? AppColors.primary
+                            : AppColors.textTertiary,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Text(
+                        'Other reason…',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -2977,18 +3083,26 @@ class _RiderFormDialogState extends State<_RiderFormDialog> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: _saving ? null : () => Navigator.pop(context),
-            child: const Text('Cancel'),
+          TestKeys.semantics(
+            TestKeys.adminRiderFormCancel,
+            TextButton(
+              key: TestKeys.adminRiderFormCancel,
+              onPressed: _saving ? null : () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
           ),
-          FilledButton(
-            onPressed: _saving ? null : _submit,
-            child: Text(
-              _saving
-                  ? 'Saving...'
-                  : creating
-                  ? 'Create Rider'
-                  : 'Save',
+          TestKeys.semantics(
+            TestKeys.adminRiderFormSubmit,
+            FilledButton(
+              key: TestKeys.adminRiderFormSubmit,
+              onPressed: _saving ? null : _submit,
+              child: Text(
+                _saving
+                    ? 'Saving...'
+                    : creating
+                    ? 'Create Rider'
+                    : 'Save',
+              ),
             ),
           ),
         ],

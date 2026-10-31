@@ -229,10 +229,14 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                   ),
                                 )
                               : errorMessage != null
-                              ? EmptyStateCard(
-                                  icon: Icons.error_outline_rounded,
-                                  title: 'Unable to load rider profile',
-                                  message: errorMessage,
+                              ? TestKeys.semantics(
+                                  TestKeys.riderProfileError,
+                                  EmptyStateCard(
+                                    key: TestKeys.riderProfileError,
+                                    icon: Icons.error_outline_rounded,
+                                    title: 'Unable to load rider profile',
+                                    message: errorMessage,
+                                  ),
                                 )
                               : Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -434,78 +438,93 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                   ),
                                               if (!_zonesExpanded &&
                                                   coverageZones.length > 3)
-                                                GestureDetector(
-                                                  onTap: () => setState(
-                                                    () => _zonesExpanded = true,
-                                                  ),
-                                                  child: Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 12,
-                                                          vertical: 6,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color:
-                                                          AppColors.surfaceAlt,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            999,
-                                                          ),
-                                                      border: Border.all(
-                                                        color: AppColors
-                                                            .borderStrong,
-                                                      ),
+                                                TestKeys.semantics(
+                                                  TestKeys
+                                                      .riderProfileZonesExpand,
+                                                  GestureDetector(
+                                                    key: TestKeys
+                                                        .riderProfileZonesExpand,
+                                                    onTap: () => setState(
+                                                      () =>
+                                                          _zonesExpanded = true,
                                                     ),
-                                                    child: Text(
-                                                      '+${coverageZones.length - 3} more',
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .bodyMedium
-                                                          ?.copyWith(
-                                                            color: AppColors
-                                                                .primary,
-                                                            fontWeight:
-                                                                FontWeight.w600,
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 12,
+                                                            vertical: 6,
                                                           ),
+                                                      decoration: BoxDecoration(
+                                                        color: AppColors
+                                                            .surfaceAlt,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              999,
+                                                            ),
+                                                        border: Border.all(
+                                                          color: AppColors
+                                                              .borderStrong,
+                                                        ),
+                                                      ),
+                                                      child: Text(
+                                                        '+${coverageZones.length - 3} more',
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .bodyMedium
+                                                            ?.copyWith(
+                                                              color: AppColors
+                                                                  .primary,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                            ),
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
                                               if (_zonesExpanded &&
                                                   coverageZones.length > 3)
-                                                GestureDetector(
-                                                  onTap: () => setState(
-                                                    () =>
-                                                        _zonesExpanded = false,
-                                                  ),
-                                                  child: Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 12,
-                                                          vertical: 6,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color:
-                                                          AppColors.surfaceAlt,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            999,
-                                                          ),
-                                                      border: Border.all(
-                                                        color: AppColors
-                                                            .borderStrong,
-                                                      ),
+                                                TestKeys.semantics(
+                                                  TestKeys
+                                                      .riderProfileZonesCollapse,
+                                                  GestureDetector(
+                                                    key: TestKeys
+                                                        .riderProfileZonesCollapse,
+                                                    onTap: () => setState(
+                                                      () => _zonesExpanded =
+                                                          false,
                                                     ),
-                                                    child: Text(
-                                                      'Show less',
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .bodyMedium
-                                                          ?.copyWith(
-                                                            color: AppColors
-                                                                .primary,
-                                                            fontWeight:
-                                                                FontWeight.w600,
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 12,
+                                                            vertical: 6,
                                                           ),
+                                                      decoration: BoxDecoration(
+                                                        color: AppColors
+                                                            .surfaceAlt,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              999,
+                                                            ),
+                                                        border: Border.all(
+                                                          color: AppColors
+                                                              .borderStrong,
+                                                        ),
+                                                      ),
+                                                      child: Text(
+                                                        'Show less',
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .bodyMedium
+                                                            ?.copyWith(
+                                                              color: AppColors
+                                                                  .primary,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                            ),
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
@@ -724,12 +743,15 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             else
-              Switch(
-                key: TestKeys.riderProfileAvailabilityToggle,
-                value: isOnline,
-                onChanged: _isAvailable == null ? null : _setAvailability,
-                activeThumbColor: AppColors.teal,
-                activeTrackColor: AppColors.teal.withValues(alpha: 0.4),
+              TestKeys.semantics(
+                TestKeys.riderProfileAvailabilityToggle,
+                Switch(
+                  key: TestKeys.riderProfileAvailabilityToggle,
+                  value: isOnline,
+                  onChanged: _isAvailable == null ? null : _setAvailability,
+                  activeThumbColor: AppColors.teal,
+                  activeTrackColor: AppColors.teal.withValues(alpha: 0.4),
+                ),
               ),
           ],
         ),
@@ -914,38 +936,42 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
           runSpacing: 8,
           children: [
             for (final tab in _tabs)
-              GestureDetector(
-                onTap: () => setState(() {
-                  _range = tab.$1;
-                  _viewDate = philippineNow();
-                }),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _range == tab.$1
-                        ? AppColors.primary
-                        : AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
+              TestKeys.semantics(
+                TestKeys.riderProfileRangeTab(tab.$1),
+                GestureDetector(
+                  key: TestKeys.riderProfileRangeTab(tab.$1),
+                  onTap: () => setState(() {
+                    _range = tab.$1;
+                    _viewDate = philippineNow();
+                  }),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
                       color: _range == tab.$1
                           ? AppColors.primary
-                          : AppColors.border,
+                          : AppColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: _range == tab.$1
+                            ? AppColors.primary
+                            : AppColors.border,
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    tab.$2,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: _range == tab.$1
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                      color: _range == tab.$1
-                          ? Colors.white
-                          : AppColors.textSecondary,
+                    child: Text(
+                      tab.$2,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: _range == tab.$1
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                        color: _range == tab.$1
+                            ? Colors.white
+                            : AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -961,13 +987,17 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    IconButton(
-                      onPressed: _prev,
-                      icon: const Icon(Icons.chevron_left_rounded),
-                      iconSize: 22,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      color: AppColors.textSecondary,
+                    TestKeys.semantics(
+                      TestKeys.riderProfileCalendarPrev,
+                      IconButton(
+                        key: TestKeys.riderProfileCalendarPrev,
+                        onPressed: _prev,
+                        icon: const Icon(Icons.chevron_left_rounded),
+                        iconSize: 22,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                     Text(
                       _rangeLabel,
@@ -975,15 +1005,19 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    IconButton(
-                      onPressed: _canGoNext ? _next : null,
-                      icon: const Icon(Icons.chevron_right_rounded),
-                      iconSize: 22,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      color: _canGoNext
-                          ? AppColors.textSecondary
-                          : AppColors.border,
+                    TestKeys.semantics(
+                      TestKeys.riderProfileCalendarNext,
+                      IconButton(
+                        key: TestKeys.riderProfileCalendarNext,
+                        onPressed: _canGoNext ? _next : null,
+                        icon: const Icon(Icons.chevron_right_rounded),
+                        iconSize: 22,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        color: _canGoNext
+                            ? AppColors.textSecondary
+                            : AppColors.border,
+                      ),
                     ),
                   ],
                 ),

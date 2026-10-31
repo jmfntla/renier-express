@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -127,10 +128,14 @@ class _AdminInviteCodesScreenState
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (snapshot.hasError)
-                    EmptyStateCard(
-                      icon: Icons.error_outline_rounded,
-                      title: 'Failed to load invite codes',
-                      message: describeError(ref, snapshot.error),
+                    TestKeys.semantics(
+                      TestKeys.adminInviteError,
+                      EmptyStateCard(
+                        key: TestKeys.adminInviteError,
+                        icon: Icons.error_outline_rounded,
+                        title: 'Failed to load invite codes',
+                        message: describeError(ref, snapshot.error),
+                      ),
                     )
                   else ...[
                     _SummaryRow(
@@ -151,14 +156,18 @@ class _AdminInviteCodesScreenState
                     ),
                     const SizedBox(height: 14),
                     if (visible.isEmpty)
-                      EmptyStateCard(
-                        icon: Icons.person_add_alt_1_rounded,
-                        title: all.isEmpty
-                            ? 'No invite codes yet'
-                            : 'Nothing in this filter',
-                        message: all.isEmpty
-                            ? 'Generate a code from the dashboard to invite a member without a DCPH ID.'
-                            : 'No invite codes match the selected status.',
+                      TestKeys.semantics(
+                        TestKeys.adminInviteEmpty,
+                        EmptyStateCard(
+                          key: TestKeys.adminInviteEmpty,
+                          icon: Icons.person_add_alt_1_rounded,
+                          title: all.isEmpty
+                              ? 'No invite codes yet'
+                              : 'Nothing in this filter',
+                          message: all.isEmpty
+                              ? 'Generate a code from the dashboard to invite a member without a DCPH ID.'
+                              : 'No invite codes match the selected status.',
+                        ),
                       )
                     else
                       ...visible.map(
@@ -198,29 +207,41 @@ class _SummaryRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: StatTile(
-            label: 'Live',
-            value: '$live',
-            icon: Icons.timer_outlined,
-            accent: AppColors.teal,
+          child: TestKeys.semantics(
+            TestKeys.adminInviteStatPending,
+            StatTile(
+              key: TestKeys.adminInviteStatPending,
+              label: 'Live',
+              value: '$live',
+              icon: Icons.timer_outlined,
+              accent: AppColors.teal,
+            ),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: StatTile(
-            label: 'Used',
-            value: '$used',
-            icon: Icons.how_to_reg_rounded,
-            accent: AppColors.primary,
+          child: TestKeys.semantics(
+            TestKeys.adminInviteStatUsed,
+            StatTile(
+              key: TestKeys.adminInviteStatUsed,
+              label: 'Used',
+              value: '$used',
+              icon: Icons.how_to_reg_rounded,
+              accent: AppColors.primary,
+            ),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: StatTile(
-            label: 'Expired',
-            value: '$expired',
-            icon: Icons.timer_off_outlined,
-            accent: AppColors.amber,
+          child: TestKeys.semantics(
+            TestKeys.adminInviteStatExpired,
+            StatTile(
+              key: TestKeys.adminInviteStatExpired,
+              label: 'Expired',
+              value: '$expired',
+              icon: Icons.timer_off_outlined,
+              accent: AppColors.amber,
+            ),
           ),
         ),
       ],
@@ -248,10 +269,14 @@ class _FilterBar extends StatelessWidget {
       child: Row(
         children: [
           for (final entry in _labels.entries) ...[
-            ChoiceChip(
-              label: Text(entry.value),
-              selected: selected == entry.key,
-              onSelected: (_) => onChanged(entry.key),
+            TestKeys.semantics(
+              TestKeys.adminInviteFilter(entry.value),
+              ChoiceChip(
+                key: TestKeys.adminInviteFilter(entry.value),
+                label: Text(entry.value),
+                selected: selected == entry.key,
+                onSelected: (_) => onChanged(entry.key),
+              ),
             ),
             const SizedBox(width: 8),
           ],
@@ -334,11 +359,15 @@ class _InviteCodeCard extends StatelessWidget {
                   foregroundColor: AppColors.amber,
                 ),
               if (isLive)
-                IconButton(
-                  onPressed: onCopy,
-                  tooltip: 'Copy code',
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                  color: AppColors.textSecondary,
+                TestKeys.semantics(
+                  TestKeys.adminInviteCopy,
+                  IconButton(
+                    key: TestKeys.adminInviteCopy,
+                    onPressed: onCopy,
+                    tooltip: 'Copy code',
+                    icon: const Icon(Icons.copy_rounded, size: 18),
+                    color: AppColors.textSecondary,
+                  ),
                 ),
             ],
           ),

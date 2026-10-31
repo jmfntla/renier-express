@@ -8,11 +8,11 @@ Android exposes one way to find a UI element from outside the app: the
 accessibility tree (`AccessibilityNodeInfo`). Every external tool — UiAutomator,
 Maestro, Appium — reads that tree and nothing else.
 
-The app already feeds it. `mobile/lib/config/test_keys.dart` defines 143 stable
+The app already feeds it. `mobile/lib/config/test_keys.dart` defines 342 stable
 ids and a `TestKeys.semantics(key, child)` helper that wraps a widget in
 `Semantics(identifier: ...)`. Flutter maps that to
 `AccessibilityNodeInfo.setViewIdResourceName`, which arrives here as
-**`resource-id`**. 144 call sites across the screens use it.
+**`resource-id`**. 401 call sites across the screens use it.
 
 So a selector is just the id:
 
@@ -88,15 +88,16 @@ Semantics wrappers by area:
 
 | Area | Wrappers | Files | Files with none |
 |---|---|---|---|
-| member | 57 | 9 | 1 |
-| auth | 25 | 6 | 0 |
-| rider | 22 | 9 | 3 |
-| admin | 20 | 11 | 7 |
-| common | 10 | 5 | 4 |
+| admin | 151 | 11 | 1 |
+| member | 91 | 9 | 1 |
+| rider | 74 | 9 | 1 |
+| auth | 44 | 6 | 0 |
+| common | 31 | 5 | 0 |
 
-Coverage is uneven: 244 of 371 interactive widgets still carry no key, and the
-admin screens are the thinnest by a wide margin. `npm run ui` on any screen
-shows what is missing there.
+355 of 371 interactive widgets now carry an id. The remainder are the build
+roots of private widgets, which take their key from the call site — that is
+also where the `TestKeys.semantics()` wrapper goes, so the identifier is
+published once per instance.
 
 One file per role is that role's shell (`*_shell_screen.dart`). Those only host
 `AppNavBar`, whose items are keyed by `TestKeys.navItem`, so they have no

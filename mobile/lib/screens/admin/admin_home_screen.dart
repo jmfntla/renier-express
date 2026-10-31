@@ -25,6 +25,7 @@ class AdminHomeScreen extends ConsumerStatefulWidget {
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
     with LiveRefreshMixin {
   late Future<_AdminDashboardData> _dashboardFuture;
+
   /// A getter, not a field initialised once. The dashboard's "Today" has to
   /// follow the simulated clock when an admin moves it, and an app left open
   /// across midnight should not keep calling yesterday today either.
@@ -238,14 +239,19 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               child: Center(child: CircularProgressIndicator()),
                             )
                           else if (snapshot.hasError)
-                            EmptyStateCard(
-                              icon: Icons.error_outline_rounded,
-                              title: 'Failed to load dashboard',
-                              message: describeError(ref, snapshot.error),
+                            TestKeys.semantics(
+                              TestKeys.adminHomeError,
+                              EmptyStateCard(
+                                key: TestKeys.adminHomeError,
+                                icon: Icons.error_outline_rounded,
+                                title: 'Failed to load dashboard',
+                                message: describeError(ref, snapshot.error),
+                              ),
                             )
                           else ...[
                             _DashboardStatRow(
                               left: _DashboardStatCard(
+                                key: TestKeys.adminHomeStatDeliveries,
                                 icon: Icons.inventory_2_outlined,
                                 iconTint: AppColors.primary,
                                 iconBg: AppColors.primaryTint,
@@ -259,6 +265,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                     context.go('/admin/orders?tab=orders'),
                               ),
                               right: _DashboardStatCard(
+                                key: TestKeys.adminHomeStatBatches,
                                 icon: Icons.grid_view_rounded,
                                 iconTint: AppColors.amber,
                                 iconBg: AppColors.amberTint,
@@ -273,6 +280,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                             const SizedBox(height: 12),
                             _DashboardStatRow(
                               left: _DashboardStatCard(
+                                key: TestKeys.adminHomeStatRiders,
                                 icon: Icons.local_shipping_outlined,
                                 iconTint: AppColors.teal,
                                 iconBg: AppColors.tealTint,
@@ -283,6 +291,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                     context.go('/admin/orders?tab=riders'),
                               ),
                               right: _DashboardStatCard(
+                                key: TestKeys.adminHomeStatPending,
                                 icon: Icons.analytics_outlined,
                                 iconTint: AppColors.textTertiary,
                                 iconBg: AppColors.surfaceAlt,
@@ -321,67 +330,83 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                             const SizedBox(height: 10),
                             SizedBox(
                               width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: () => context.go('/admin/orders'),
-                                icon: const Icon(Icons.inventory_2_outlined),
-                                label: const Text('View All Orders'),
+                              child: TestKeys.semantics(
+                                TestKeys.adminHomeViewAllOrders,
+                                OutlinedButton.icon(
+                                  key: TestKeys.adminHomeViewAllOrders,
+                                  onPressed: () => context.go('/admin/orders'),
+                                  icon: const Icon(Icons.inventory_2_outlined),
+                                  label: const Text('View All Orders'),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
                             SizedBox(
                               width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: () =>
-                                    context.push('/admin/ai-insights'),
-                                icon: const Icon(Icons.insights_rounded),
-                                label: const Text('AI Insights & Forecast'),
+                              child: TestKeys.semantics(
+                                TestKeys.adminHomeAiInsights,
+                                OutlinedButton.icon(
+                                  key: TestKeys.adminHomeAiInsights,
+                                  onPressed: () =>
+                                      context.push('/admin/ai-insights'),
+                                  icon: const Icon(Icons.insights_rounded),
+                                  label: const Text('AI Insights & Forecast'),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
                             SizedBox(
                               width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: () async {
-                                  final result = await context.push<bool>(
-                                    '/admin/orders/new',
-                                  );
-                                  if (result == true && mounted) {
-                                    await _refresh();
-                                  }
-                                },
-                                icon: const Icon(Icons.add_rounded),
-                                label: const Text('New Manual Delivery'),
+                              child: TestKeys.semantics(
+                                TestKeys.adminHomeNewManualDelivery,
+                                OutlinedButton.icon(
+                                  key: TestKeys.adminHomeNewManualDelivery,
+                                  onPressed: () async {
+                                    final result = await context.push<bool>(
+                                      '/admin/orders/new',
+                                    );
+                                    if (result == true && mounted) {
+                                      await _refresh();
+                                    }
+                                  },
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('New Manual Delivery'),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
                             SizedBox(
                               width: double.infinity,
-                              child: OutlinedButton(
-                                onPressed: _isGeneratingInviteCode
-                                    ? null
-                                    : _generateInviteCode,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (_isGeneratingInviteCode) ...[
-                                      const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.2,
+                              child: TestKeys.semantics(
+                                TestKeys.adminHomeGenerateInvite,
+                                OutlinedButton(
+                                  key: TestKeys.adminHomeGenerateInvite,
+                                  onPressed: _isGeneratingInviteCode
+                                      ? null
+                                      : _generateInviteCode,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (_isGeneratingInviteCode) ...[
+                                        const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.2,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      const Text('Generating Invite Code...'),
-                                    ] else ...[
-                                      const Icon(
-                                        Icons.person_add_alt_1_rounded,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      const Text('Generate Invite Code'),
+                                        const SizedBox(width: 10),
+                                        const Text('Generating Invite Code...'),
+                                      ] else ...[
+                                        const Icon(
+                                          Icons.person_add_alt_1_rounded,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        const Text('Generate Invite Code'),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -413,48 +438,57 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                       padding: const EdgeInsets.only(
                                         bottom: 12,
                                       ),
-                                      child: GestureDetector(
-                                        onTap: () => context.go(
-                                          '/admin/orders?tab=members',
+                                      child: TestKeys.semantics(
+                                        TestKeys.adminHomePendingMember(
+                                          member.id,
                                         ),
-                                        child: SurfaceCard(
-                                          child: Row(
-                                            children: [
-                                              CircleAvatar(
-                                                backgroundColor:
-                                                    AppColors.primaryTint,
-                                                foregroundColor:
-                                                    AppColors.primary,
-                                                child: Text(
-                                                  _initials(member.fullName),
+                                        GestureDetector(
+                                          key: TestKeys.adminHomePendingMember(
+                                            member.id,
+                                          ),
+                                          onTap: () => context.go(
+                                            '/admin/orders?tab=members',
+                                          ),
+                                          child: SurfaceCard(
+                                            child: Row(
+                                              children: [
+                                                CircleAvatar(
+                                                  backgroundColor:
+                                                      AppColors.primaryTint,
+                                                  foregroundColor:
+                                                      AppColors.primary,
+                                                  child: Text(
+                                                    _initials(member.fullName),
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      member.fullName,
-                                                      style: Theme.of(
-                                                        context,
-                                                      ).textTheme.titleMedium,
-                                                    ),
-                                                    Text(
-                                                      member.email,
-                                                      style: Theme.of(
-                                                        context,
-                                                      ).textTheme.bodySmall,
-                                                    ),
-                                                  ],
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        member.fullName,
+                                                        style: Theme.of(
+                                                          context,
+                                                        ).textTheme.titleMedium,
+                                                      ),
+                                                      Text(
+                                                        member.email,
+                                                        style: Theme.of(
+                                                          context,
+                                                        ).textTheme.bodySmall,
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                              ),
-                                              const Icon(
-                                                Icons.chevron_right_rounded,
-                                                color: AppColors.textTertiary,
-                                              ),
-                                            ],
+                                                const Icon(
+                                                  Icons.chevron_right_rounded,
+                                                  color: AppColors.textTertiary,
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -523,6 +557,7 @@ class _DashboardStatRow extends StatelessWidget {
 
 class _DashboardStatCard extends StatelessWidget {
   const _DashboardStatCard({
+    super.key,
     required this.icon,
     required this.iconTint,
     required this.iconBg,
@@ -544,7 +579,7 @@ class _DashboardStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final card = GestureDetector(
       onTap: onTap,
       child: SurfaceCard(
         padding: const EdgeInsets.all(14),
@@ -578,6 +613,13 @@ class _DashboardStatCard extends StatelessWidget {
         ),
       ),
     );
+
+    // The caller names each tile (admin.home.stat.*), so the identifier has to
+    // come from the key it passed rather than anything this widget knows.
+    final cardKey = key;
+    return cardKey is ValueKey<String>
+        ? TestKeys.semantics(cardKey, card)
+        : card;
   }
 }
 
@@ -721,18 +763,26 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
+        TestKeys.semantics(
+          TestKeys.adminInviteDialogClose,
+          TextButton(
+            key: TestKeys.adminInviteDialogClose,
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
         ),
         if (!_expired)
-          ElevatedButton.icon(
-            onPressed: () {
-              widget.onCopy();
-              Navigator.of(context).pop();
-            },
-            icon: const Icon(Icons.copy_rounded, size: 18),
-            label: const Text('Copy'),
+          TestKeys.semantics(
+            TestKeys.adminInviteDialogCopy,
+            ElevatedButton.icon(
+              key: TestKeys.adminInviteDialogCopy,
+              onPressed: () {
+                widget.onCopy();
+                Navigator.of(context).pop();
+              },
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: const Text('Copy'),
+            ),
           ),
       ],
     );

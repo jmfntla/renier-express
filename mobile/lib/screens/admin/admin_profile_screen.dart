@@ -114,11 +114,9 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(describeError(ref, e)),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(describeError(ref, e))));
       }
     } finally {
       if (mounted) setState(() => _exportingCsv = false);
@@ -135,8 +133,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
     final capacitySubtitle = _loadingCapacity
         ? 'Loading…'
         : _currentCapacity != null
-            ? '$_currentCapacity stops / day'
-            : '150 stops / day';
+        ? '$_currentCapacity stops / day'
+        : '150 stops / day';
     final cutoffSubtitle = _settings == null
         ? (_loadingCapacity ? 'Loading…' : '8:00 PM')
         : _formatCutoff(_settings!.cutoffTime);
@@ -160,238 +158,249 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
               padding: EdgeInsets.zero,
               children: [
                 Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SurfaceCard(
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      EditableProfileAvatar(fullName: name, radius: 22),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      SurfaceCard(
+                        child: Row(
                           children: [
-                            Text(
-                              name,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              email,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: AppColors.textSecondary),
-                            ),
-                            if (contactNumber.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Row(
+                            EditableProfileAvatar(fullName: name, radius: 22),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(
-                                    Icons.phone_outlined,
-                                    size: 13,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                  const SizedBox(width: 4),
                                   Text(
-                                    contactNumber,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall?.copyWith(
-                                      color: AppColors.textTertiary,
-                                    ),
+                                    name,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
                                   ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    email,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                  if (contactNumber.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.phone_outlined,
+                                          size: 13,
+                                          color: AppColors.textTertiary,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          contactNumber,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: AppColors.textTertiary,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ],
                               ),
-                            ],
+                            ),
                           ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      // The one primary action on this screen, so it is the one
+                      // filled button: brand red, matching every other primary in
+                      // the app. It used to be a teal outline, which read as a
+                      // second Sign Out (the only other full-width button here) in
+                      // a colour the rest of the app never uses for a button.
+                      SizedBox(
+                        width: double.infinity,
+                        child: TestKeys.semantics(
+                          TestKeys.adminProfileAnalytics,
+                          FilledButton(
+                            key: TestKeys.adminProfileAnalytics,
+                            onPressed: () => context.push('/admin/analytics'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(AppRadii.sm),
+                              ),
+                            ),
+                            child: const Text('Open Analytics Dashboard'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _SettingsLabel(label: 'Batch Configuration'),
+                      const SizedBox(height: 8),
+                      _SettingsGroup(
+                        items: [
+                          _SettingsItem(
+                            icon: Icons.access_time_rounded,
+                            label: 'Cutoff Time',
+                            subtitle: cutoffSubtitle,
+                            testKey: TestKeys.adminProfileCutoffTime,
+                            onTap: _editCutoffTime,
+                          ),
+                          _SettingsItem(
+                            icon: Icons.inventory_2_outlined,
+                            label: 'Daily Capacity',
+                            subtitle: capacitySubtitle,
+                            testKey: TestKeys.adminProfileCapacity,
+                            onTap: _showCapacityDialog,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _SettingsLabel(label: 'Business Configuration'),
+                      const SizedBox(height: 8),
+                      _SettingsGroup(
+                        items: [
+                          _SettingsItem(
+                            icon: Icons.paid_outlined,
+                            label: 'Delivery Fee',
+                            subtitle: deliveryFeeSubtitle,
+                            testKey: TestKeys.adminProfileDeliveryFee,
+                            onTap: _editDeliveryFee,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _SettingsLabel(label: 'Notifications'),
+                      const SizedBox(height: 8),
+                      _SettingsGroup(
+                        items: [
+                          _SettingsItem(
+                            icon: Icons.notifications_none_rounded,
+                            label: 'Push Preferences',
+                            testKey: TestKeys.adminProfilePushPreferences,
+                            onTap: () =>
+                                context.push('/notification-preferences'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _SettingsLabel(label: 'Data & Export'),
+                      const SizedBox(height: 8),
+                      _SettingsGroup(
+                        items: [
+                          _SettingsItem(
+                            icon: _exportingCsv
+                                ? Icons.hourglass_top_rounded
+                                : Icons.download_rounded,
+                            label: 'Export All Data',
+                            subtitle: _exportingCsv
+                                ? 'Exporting…'
+                                : 'All orders as CSV',
+                            testKey: TestKeys.adminProfileExport,
+                            onTap: _exportingCsv ? () {} : _exportCsv,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      const EmailVerificationBanner(
+                        margin: EdgeInsets.only(bottom: 14),
+                      ),
+                      _SettingsLabel(label: 'Account'),
+                      const SizedBox(height: 8),
+                      _SettingsGroup(
+                        items: [
+                          _SettingsItem(
+                            icon: Icons.person_outline_rounded,
+                            label: 'Edit Profile',
+                            testKey: TestKeys.adminProfileEditProfile,
+                            onTap: () => context.push('/account/edit-profile'),
+                          ),
+                          _SettingsItem(
+                            icon: Icons.mail_outline_rounded,
+                            label: 'Change Email',
+                            testKey: TestKeys.adminProfileChangeEmail,
+                            onTap: () => context.push('/account/change-email'),
+                          ),
+                          _SettingsItem(
+                            icon: Icons.lock_outline_rounded,
+                            label: 'Change Password',
+                            testKey: TestKeys.adminProfileChangePassword,
+                            onTap: () =>
+                                context.push('/account/change-password'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      // The shared support routes are declared reachable from every
+                      // role's profile in app.dart; the admin profile linked none of
+                      // them, which left Privacy Policy with no entry point at all.
+                      // Same group, same order and same labels as the member profile.
+                      _SettingsLabel(label: 'Support & Info'),
+                      const SizedBox(height: 8),
+                      _SettingsGroup(
+                        items: [
+                          _SettingsItem(
+                            icon: Icons.help_outline_rounded,
+                            label: 'Help & FAQs',
+                            testKey: TestKeys.adminProfileHelpFaqs,
+                            onTap: () => context.push('/help-faqs'),
+                          ),
+                          _SettingsItem(
+                            icon: Icons.content_paste_search_outlined,
+                            label: 'Delivery Guidelines',
+                            testKey: TestKeys.adminProfileDeliveryGuidelines,
+                            onTap: () => context.push('/delivery-guidelines'),
+                          ),
+                          _SettingsItem(
+                            icon: Icons.forum_outlined,
+                            label: 'Contact Support',
+                            testKey: TestKeys.adminProfileContactSupport,
+                            onTap: () => context.push('/contact-support'),
+                          ),
+                          _SettingsItem(
+                            icon: Icons.description_outlined,
+                            label: 'Terms of Service',
+                            testKey: TestKeys.adminProfileTermsOfService,
+                            onTap: () => context.push('/terms-of-service'),
+                          ),
+                          _SettingsItem(
+                            icon: Icons.shield_outlined,
+                            label: 'Privacy Policy',
+                            testKey: TestKeys.adminProfilePrivacyPolicy,
+                            onTap: () => context.push('/privacy-policy'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      const DeveloperModeTile(),
+                      const SizedBox(height: 18),
+                      const AppVersionLabel(),
+                      const SizedBox(height: 18),
+                      TestKeys.semantics(
+                        TestKeys.adminProfileLogout,
+                        OutlinedButton(
+                          key: TestKeys.adminProfileLogout,
+                          onPressed: () => _logout(context, ref),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(54),
+                            foregroundColor: AppColors.primary,
+                            side: const BorderSide(color: AppColors.primary),
+                          ),
+                          child: const Text('Sign Out'),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                // The one primary action on this screen, so it is the one
-                // filled button: brand red, matching every other primary in
-                // the app. It used to be a teal outline, which read as a
-                // second Sign Out (the only other full-width button here) in
-                // a colour the rest of the app never uses for a button.
-                SizedBox(
-                  width: double.infinity,
-                  child: TestKeys.semantics(
-                    TestKeys.adminProfileAnalytics,
-                    FilledButton(
-                      key: TestKeys.adminProfileAnalytics,
-                      onPressed: () => context.push('/admin/analytics'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(AppRadii.sm),
-                        ),
-                      ),
-                      child: const Text('Open Analytics Dashboard'),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _SettingsLabel(label: 'Batch Configuration'),
-                const SizedBox(height: 8),
-                _SettingsGroup(
-                  items: [
-                    _SettingsItem(
-                      icon: Icons.access_time_rounded,
-                      label: 'Cutoff Time',
-                      subtitle: cutoffSubtitle,
-                      testKey: TestKeys.adminProfileCutoffTime,
-                      onTap: _editCutoffTime,
-                    ),
-                    _SettingsItem(
-                      icon: Icons.inventory_2_outlined,
-                      label: 'Daily Capacity',
-                      subtitle: capacitySubtitle,
-                      testKey: TestKeys.adminProfileCapacity,
-                      onTap: _showCapacityDialog,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _SettingsLabel(label: 'Business Configuration'),
-                const SizedBox(height: 8),
-                _SettingsGroup(
-                  items: [
-                    _SettingsItem(
-                      icon: Icons.paid_outlined,
-                      label: 'Delivery Fee',
-                      subtitle: deliveryFeeSubtitle,
-                      testKey: TestKeys.adminProfileDeliveryFee,
-                      onTap: _editDeliveryFee,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _SettingsLabel(label: 'Notifications'),
-                const SizedBox(height: 8),
-                _SettingsGroup(
-                  items: [
-                    _SettingsItem(
-                      icon: Icons.notifications_none_rounded,
-                      label: 'Push Preferences',
-                      testKey: TestKeys.adminProfilePushPreferences,
-                      onTap: () => context.push('/notification-preferences'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _SettingsLabel(label: 'Data & Export'),
-                const SizedBox(height: 8),
-                _SettingsGroup(
-                  items: [
-                    _SettingsItem(
-                      icon: _exportingCsv
-                          ? Icons.hourglass_top_rounded
-                          : Icons.download_rounded,
-                      label: 'Export All Data',
-                      subtitle: _exportingCsv ? 'Exporting…' : 'All orders as CSV',
-                      testKey: TestKeys.adminProfileExport,
-                      onTap: _exportingCsv ? () {} : _exportCsv,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                const EmailVerificationBanner(
-                  margin: EdgeInsets.only(bottom: 14),
-                ),
-                _SettingsLabel(label: 'Account'),
-                const SizedBox(height: 8),
-                _SettingsGroup(
-                  items: [
-                    _SettingsItem(
-                      icon: Icons.person_outline_rounded,
-                      label: 'Edit Profile',
-                      testKey: TestKeys.adminProfileEditProfile,
-                      onTap: () => context.push('/account/edit-profile'),
-                    ),
-                    _SettingsItem(
-                      icon: Icons.mail_outline_rounded,
-                      label: 'Change Email',
-                      testKey: TestKeys.adminProfileChangeEmail,
-                      onTap: () => context.push('/account/change-email'),
-                    ),
-                    _SettingsItem(
-                      icon: Icons.lock_outline_rounded,
-                      label: 'Change Password',
-                      testKey: TestKeys.adminProfileChangePassword,
-                      onTap: () => context.push('/account/change-password'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                // The shared support routes are declared reachable from every
-                // role's profile in app.dart; the admin profile linked none of
-                // them, which left Privacy Policy with no entry point at all.
-                // Same group, same order and same labels as the member profile.
-                _SettingsLabel(label: 'Support & Info'),
-                const SizedBox(height: 8),
-                _SettingsGroup(
-                  items: [
-                    _SettingsItem(
-                      icon: Icons.help_outline_rounded,
-                      label: 'Help & FAQs',
-                      testKey: TestKeys.adminProfileHelpFaqs,
-                      onTap: () => context.push('/help-faqs'),
-                    ),
-                    _SettingsItem(
-                      icon: Icons.content_paste_search_outlined,
-                      label: 'Delivery Guidelines',
-                      testKey: TestKeys.adminProfileDeliveryGuidelines,
-                      onTap: () => context.push('/delivery-guidelines'),
-                    ),
-                    _SettingsItem(
-                      icon: Icons.forum_outlined,
-                      label: 'Contact Support',
-                      testKey: TestKeys.adminProfileContactSupport,
-                      onTap: () => context.push('/contact-support'),
-                    ),
-                    _SettingsItem(
-                      icon: Icons.description_outlined,
-                      label: 'Terms of Service',
-                      testKey: TestKeys.adminProfileTermsOfService,
-                      onTap: () => context.push('/terms-of-service'),
-                    ),
-                    _SettingsItem(
-                      icon: Icons.shield_outlined,
-                      label: 'Privacy Policy',
-                      testKey: TestKeys.adminProfilePrivacyPolicy,
-                      onTap: () => context.push('/privacy-policy'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                const DeveloperModeTile(),
-                const SizedBox(height: 18),
-                const AppVersionLabel(),
-                const SizedBox(height: 18),
-                TestKeys.semantics(
-                  TestKeys.adminProfileLogout,
-                  OutlinedButton(
-                    key: TestKeys.adminProfileLogout,
-                    onPressed: () => _logout(context, ref),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(54),
-                      foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.primary),
-                    ),
-                    child: const Text('Sign Out'),
-                  ),
-                ),
               ],
             ),
           ),
-            ],
-          ),
         ),
-      ),
       ],
     );
   }
@@ -431,35 +440,48 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Cutoff time',
-                  hintText: '20:00',
+              TestKeys.semantics(
+                TestKeys.adminProfileCutoffField,
+                TextFormField(
+                  key: TestKeys.adminProfileCutoffField,
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Cutoff time',
+                    hintText: '20:00',
+                  ),
+                  validator: (v) {
+                    final value = (v ?? '').trim();
+                    final match = RegExp(
+                      r'^([01]\d|2[0-3]):[0-5]\d$',
+                    ).hasMatch(value);
+                    return match ? null : 'Use 24-hour HH:mm (e.g. 20:00)';
+                  },
                 ),
-                validator: (v) {
-                  final value = (v ?? '').trim();
-                  final match = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$')
-                      .hasMatch(value);
-                  return match ? null : 'Use 24-hour HH:mm (e.g. 20:00)';
-                },
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+          TestKeys.semantics(
+            TestKeys.adminProfileCutoffCancel,
+            TextButton(
+              key: TestKeys.adminProfileCutoffCancel,
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
           ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.of(ctx).pop(controller.text.trim());
-              }
-            },
-            child: const Text('Save'),
+          TestKeys.semantics(
+            TestKeys.adminProfileCutoffSave,
+            FilledButton(
+              key: TestKeys.adminProfileCutoffSave,
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.of(ctx).pop(controller.text.trim());
+                }
+              },
+              child: const Text('Save'),
+            ),
           ),
         ],
       ),
@@ -491,37 +513,49 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: controller,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Delivery fee',
-                  prefixText: 'PHP ',
+              TestKeys.semantics(
+                TestKeys.adminProfileFeeField,
+                TextFormField(
+                  key: TestKeys.adminProfileFeeField,
+                  controller: controller,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Delivery fee',
+                    prefixText: 'PHP ',
+                  ),
+                  validator: (v) {
+                    final n = int.tryParse(v ?? '');
+                    if (n == null || n < 0) return 'Enter a valid amount';
+                    if (n > 100000) return 'Value too large';
+                    return null;
+                  },
                 ),
-                validator: (v) {
-                  final n = int.tryParse(v ?? '');
-                  if (n == null || n < 0) return 'Enter a valid amount';
-                  if (n > 100000) return 'Value too large';
-                  return null;
-                },
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+          TestKeys.semantics(
+            TestKeys.adminProfileFeeCancel,
+            TextButton(
+              key: TestKeys.adminProfileFeeCancel,
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
           ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.of(ctx).pop(int.parse(controller.text));
-              }
-            },
-            child: const Text('Save'),
+          TestKeys.semantics(
+            TestKeys.adminProfileFeeSave,
+            FilledButton(
+              key: TestKeys.adminProfileFeeSave,
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.of(ctx).pop(int.parse(controller.text));
+                }
+              },
+              child: const Text('Save'),
+            ),
           ),
         ],
       ),
@@ -554,15 +588,14 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
         _settings = updated;
         _currentCapacity = updated.dailyCapacity;
       });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(successLabel)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(successLabel)));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(describeError(ref, e)),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(describeError(ref, e))));
       }
     }
   }
@@ -577,7 +610,6 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
     final hour12 = hour % 12 == 0 ? 12 : hour % 12;
     return '$hour12:$minute $period';
   }
-
 }
 
 class _CapacityDialog extends StatefulWidget {
@@ -603,37 +635,49 @@ class _CapacityDialogState extends State<_CapacityDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 16),
-            TextFormField(
-              controller: widget.controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: 'Max stops / day',
-                suffixText: 'stops',
+            TestKeys.semantics(
+              TestKeys.adminProfileCapacityField,
+              TextFormField(
+                key: TestKeys.adminProfileCapacityField,
+                controller: widget.controller,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Max stops / day',
+                  suffixText: 'stops',
+                ),
+                validator: (v) {
+                  final n = int.tryParse(v ?? '');
+                  if (n == null || n < 1) return 'Enter a number ≥ 1';
+                  if (n > 9999) return 'Value too large';
+                  return null;
+                },
               ),
-              validator: (v) {
-                final n = int.tryParse(v ?? '');
-                if (n == null || n < 1) return 'Enter a number ≥ 1';
-                if (n > 9999) return 'Value too large';
-                return null;
-              },
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+        TestKeys.semantics(
+          TestKeys.adminProfileCapacityCancel,
+          TextButton(
+            key: TestKeys.adminProfileCapacityCancel,
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
         ),
-        FilledButton(
-          onPressed: () {
-            if (_formKey.currentState!.validate()) {
-              Navigator.of(context).pop(int.parse(widget.controller.text));
-            }
-          },
-          child: const Text('Save'),
+        TestKeys.semantics(
+          TestKeys.adminProfileCapacitySave,
+          FilledButton(
+            key: TestKeys.adminProfileCapacitySave,
+            onPressed: () {
+              if (_formKey.currentState!.validate()) {
+                Navigator.of(context).pop(int.parse(widget.controller.text));
+              }
+            },
+            child: const Text('Save'),
+          ),
         ),
       ],
     );
