@@ -2847,29 +2847,35 @@ class _RejectionReasonSheetState extends State<_RejectionReasonSheet> {
             ),
             if (_useCustom) ...[
               const SizedBox(height: 10),
-              TextField(
-                key: TestKeys.adminRejectionReasonField,
-                controller: _customController,
-                maxLines: 3,
-                autofocus: true,
-                maxLength: InputRules.rejectionReasonMaxLength,
-                onChanged: (_) => setState(() => _customEdited = true),
-                decoration: InputDecoration(
-                  hintText: 'Describe the reason for rejection…',
-                  border: const OutlineInputBorder(),
-                  errorText: _customError,
+              TestKeys.semantics(
+                TestKeys.adminRejectionReasonField,
+                TextField(
+                  key: TestKeys.adminRejectionReasonField,
+                  controller: _customController,
+                  maxLines: 3,
+                  autofocus: true,
+                  maxLength: InputRules.rejectionReasonMaxLength,
+                  onChanged: (_) => setState(() => _customEdited = true),
+                  decoration: InputDecoration(
+                    hintText: 'Describe the reason for rejection…',
+                    border: const OutlineInputBorder(),
+                    errorText: _customError,
+                  ),
                 ),
               ),
             ],
             const SizedBox(height: 20),
-            FilledButton(
-              key: TestKeys.adminConfirmRejection,
-              onPressed: canSubmit ? _submit : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                minimumSize: const Size.fromHeight(48),
+            TestKeys.semantics(
+              TestKeys.adminConfirmRejection,
+              FilledButton(
+                key: TestKeys.adminConfirmRejection,
+                onPressed: canSubmit ? _submit : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: const Text('Confirm Rejection'),
               ),
-              child: const Text('Confirm Rejection'),
             ),
           ],
         ),

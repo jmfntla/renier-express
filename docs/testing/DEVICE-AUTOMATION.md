@@ -49,6 +49,30 @@ It was tested and made no difference.
 | `qa/scripts/key-drift.mjs` | `npm run key-drift` | flow selectors still match app keys |
 | `flows/*.yaml` | Maestro | whole user journeys |
 
+## What is tested without a device
+
+The driver needs a handset, but the parts of it that can be wrong *quietly* do
+not. Those are unit-tested, with no device and no emulator:
+
+| Suite | Runs | Pins |
+|---|---|---|
+| `qa/device/parse.test.mjs` | `npm run test:device` | the dump parser and the selector match |
+| `qa/scripts/key-drift.test.mjs` | `npm run test:keys` | the drift checker's tolerance rules |
+| both | `npm run test:tooling` | |
+
+The bias in both files is toward negatives. A parser that returns `null` for a
+malformed `bounds` is visible immediately — the tap fails. A parser that
+returns `NaN` taps nothing, and a selector rule that is too permissive returns
+a green check for an id that will never resolve on the device. Those are the
+failures worth pinning down, so most of the cases assert that something is
+*rejected*.
+
+On the app side the matching guard is
+`mobile/test/test_keys_consistency_test.dart`, which asserts every keyed widget
+actually publishes its id — a key with no `TestKeys.semantics` wrapper is
+reachable from `find.byKey` and invisible to every device driver, and no widget
+test can notice.
+
 ## adb is not always on PATH
 
 `qa/device/adb.mjs` is the only place that locates adb, because a bare `adb`

@@ -27,6 +27,27 @@ List<File> _dartFiles(Directory dir) => dir
 /// whitespace before matching `TestKeys.member`.
 String _flat(String source) => source.replaceAll(RegExp(r'\s+'), '');
 
+/// Walks back from `index` to the identifier that opens the enclosing call,
+/// so `_Field(controller:x,key:TestKeys.y` yields `_Field`. Operates on
+/// whitespace-flattened source, where a constructor name always abuts its
+/// opening paren.
+String? _enclosingConstructor(String flat, int index) {
+  var depth = 0;
+  for (var i = index; i >= 0; i--) {
+    final c = flat[i];
+    if (c == ')') {
+      depth++;
+    } else if (c == '(') {
+      if (depth == 0) {
+        final name = RegExp(r'[\w<>.]+$').firstMatch(flat.substring(0, i));
+        return name?.group(0)?.split('.').last;
+      }
+      depth--;
+    }
+  }
+  return null;
+}
+
 void main() {
   final keysSource = File('lib/config/test_keys.dart').readAsStringSync();
 
@@ -91,6 +112,67 @@ void main() {
       }
     }
     expect(mismatches, isEmpty);
+  });
+
+  test('every keyed widget publishes its id to the semantics tree', () {
+    // The inverse of the test above, and the one that actually matters on a
+    // device: a widget can carry `key: TestKeys.x` and still have no
+    // Semantics wrapper, in which case `x` is reachable from find.byKey but
+    // never becomes a resource-id. Widget tests cannot notice.
+    //
+    // Publication is not always at the `key:` call site. A widget that takes
+    // its key through `super.key` can wrap itself from `build` --
+    // `TestKeys.semantics(key!, ...)` -- which publishes whatever key any
+    // call site hands it. Those publishers are discovered rather than listed,
+    // so a new one is honoured automatically and dropping one is caught.
+    final selfPublishing = <String>{};
+    final keyedFiles = <String, String>{};
+    for (final file in _dartFiles(_lib)) {
+      final flat = _flat(file.readAsStringSync());
+      keyedFiles[file.path] = flat;
+      // `TestKeys.semantics(` applied to anything that is not a literal
+      // TestKeys member is forwarding a key it was given.
+      for (final m in RegExp(
+        r'class(\w+)extends(?:Stateless|Stateful)Widget',
+      ).allMatches(flat)) {
+        final name = m.group(1)!;
+        final body = flat.substring(m.end);
+        final next = RegExp(r'class\w+extends').firstMatch(body);
+        final scope = next == null ? body : body.substring(0, next.start);
+        if (RegExp(r'TestKeys\.semantics\((?!TestKeys\.)').hasMatch(scope)) {
+          selfPublishing.add(name);
+        }
+      }
+    }
+    expect(
+      selfPublishing,
+      isNotEmpty,
+      reason:
+          'the discovery regex found no self-publishing widget at all, '
+          'which would make the rest of this test vacuous',
+    );
+
+    final unpublished = <String>[];
+    keyedFiles.forEach((path, flat) {
+      final wrapped = RegExp(
+        r'TestKeys\.semantics\(TestKeys\.(\w+)',
+      ).allMatches(flat).map((m) => m.group(1)!).toSet();
+      for (final m in RegExp(r'key:TestKeys\.(\w+)').allMatches(flat)) {
+        final name = m.group(1)!;
+        if (wrapped.contains(name)) continue;
+        final owner = _enclosingConstructor(flat, m.start);
+        if (owner != null && selfPublishing.contains(owner)) continue;
+        unpublished.add('$path: $name (passed to ${owner ?? 'unknown'})');
+      }
+    });
+    expect(
+      unpublished,
+      isEmpty,
+      reason:
+          'These widgets carry a TestKeys key but nothing publishes it, so '
+          'the id never reaches the Android accessibility tree and no device '
+          'driver or Maestro flow can target them.',
+    );
   });
 
   test('no key is defined but never referenced', () {

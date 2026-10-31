@@ -26,14 +26,14 @@ import { adb, adbBuffer, adbOrNull, sleep, PACKAGE } from './adb.mjs';
 const DUMP_REMOTE = '/sdcard/rx-ui-dump.xml';
 
 /** Parse `[x1,y1][x2,y2]` into a rect with a usable centre. */
-function parseBounds(raw) {
+export function parseBounds(raw) {
   const m = raw?.match(/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/);
   if (!m) return null;
   const [x1, y1, x2, y2] = m.slice(1, 5).map(Number);
   return { x1, y1, x2, y2, cx: Math.round((x1 + x2) / 2), cy: Math.round((y1 + y2) / 2) };
 }
 
-function attr(node, name) {
+export function attr(node, name) {
   const m = node.match(new RegExp(`${name}="([^"]*)"`));
   return m ? m[1] : '';
 }
@@ -57,20 +57,29 @@ export async function tree({ attempts = 4 } = {}) {
       await sleep(600);
       continue;
     }
-    return (xml.match(/<node[^>]*>/g) ?? []).map((n) => ({
-      id: attr(n, 'resource-id'),
-      text: attr(n, 'text'),
-      desc: attr(n, 'content-desc'),
-      cls: attr(n, 'class'),
-      clickable: attr(n, 'clickable') === 'true',
-      bounds: parseBounds(attr(n, 'bounds')),
-    }));
+    return parseNodes(xml);
   }
   throw new Error('uiautomator never returned a usable dump after ' + attempts + ' attempts.');
 }
 
+/**
+ * Flatten a uiautomator XML dump into the node list the rest of this module
+ * works on. Split out from `tree()` so the parsing can be tested without a
+ * device attached — see device/parse.test.mjs.
+ */
+export function parseNodes(xml) {
+  return (xml.match(/<node[^>]*>/g) ?? []).map((n) => ({
+    id: attr(n, 'resource-id'),
+    text: attr(n, 'text'),
+    desc: attr(n, 'content-desc'),
+    cls: attr(n, 'class'),
+    clickable: attr(n, 'clickable') === 'true',
+    bounds: parseBounds(attr(n, 'bounds')),
+  }));
+}
+
 /** Does this node match the selector? Accepts the bare id or any suffix of it. */
-function matches(node, selector) {
+export function matches(node, selector) {
   if (!node.id) return false;
   return node.id === selector || node.id.endsWith(`/${selector}`) || node.id.endsWith(`:${selector}`);
 }
