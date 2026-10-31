@@ -225,7 +225,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                                           ),
                                           SizedBox(height: 4),
                                           Text(
-                                            'Send your collectibles anywhere in Metro Manila and beyond',
+                                            'Send your collectibles across Metro Manila and nearby provinces',
                                             style: TextStyle(
                                               color: Color(0xFFFBEDEE),
                                               height: 1.35,

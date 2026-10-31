@@ -21,7 +21,7 @@ class TermsOfServiceScreen extends StatelessWidget {
       heading: 'Eligibility',
       blocks: [
         _TosParagraph(
-          'Renier Express is a delivery service intended for DCPH (Dachshund Club of the Philippines) members and their approved contacts. A valid, admin-approved account is required to place bookings. New accounts are subject to an approval process that typically takes 1–2 business days.',
+          'Renier Express is a delivery service intended for DCPH (Diecast Philippines) members and their approved contacts. A valid, admin-approved account is required to place bookings. New accounts are subject to an approval process that typically takes 1–2 business days.',
         ),
       ],
     ),

@@ -145,7 +145,7 @@ class HelpFaqsScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'What areas do you serve?',
-              a: 'We currently serve Metro Manila and select nearby areas. The booking form will alert you if your address is outside our coverage zone.',
+              a: 'We currently serve Metro Manila, Bulacan, Pampanga, Laguna, and Rizal. The booking form will alert you if your address is outside our coverage zone.',
             ),
             _Entry(
               q: 'How do I track my delivery?',
@@ -153,7 +153,7 @@ class HelpFaqsScreen extends StatelessWidget {
             ),
             _Entry(
               q: 'What if nobody is home at delivery?',
-              a: 'Your rider will attempt delivery. If unsuccessful after the maximum attempts, the order will be marked as failed. Contact support to arrange a re-delivery.',
+              a: 'If nobody can receive the parcel, the rider brings it back and the order is marked as a failed attempt. Open the booking and reschedule it to a new delivery date, or contact support for help.',
             ),
             _Entry(
               q: 'Can I cancel a booking?',
@@ -214,8 +214,8 @@ class DeliveryGuidelinesScreen extends StatelessWidget {
               a: 'Yes. Fragile items must be clearly labelled "FRAGILE" and have adequate internal padding (bubble wrap, foam, etc.) to absorb impact.',
             ),
             _Entry(
-              q: 'Can I send liquids?',
-              a: 'Liquids are accepted only if sealed in leak-proof, airtight containers and wrapped in absorbent material inside the outer packaging.',
+              q: 'What can I send?',
+              a: 'Toy collectibles only: diecast cars, Hot Wheels, Tomica, figures, and similar items. We do not carry general parcels.',
             ),
           ],
         ),
@@ -237,7 +237,7 @@ class DeliveryGuidelinesScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'What items are NOT accepted?',
-              a: 'We do not accept hazardous materials (flammable, explosive, corrosive), illegal or controlled substances, firearms or ammunition, cash in envelopes, and perishables without proper cold packaging.',
+              a: 'We do not accept hazardous materials (flammable, explosive, corrosive), illegal or controlled substances, firearms or ammunition, cash in envelopes, and food or other perishables.',
             ),
           ],
         ),
