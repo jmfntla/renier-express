@@ -372,12 +372,6 @@ void _expectModalGuard(WidgetTester tester, Finder modal) {
   expectNoDuplicateIdentifiers(tester);
 }
 
-/// Analytics and rider detail share a two-column `_StatCard` grid whose card
-/// Column overflows by 3.7px at 390 under the test font. The layout predates
-/// the automation ids (reproduced on the unchanged code) and is a separate
-/// defect; mounting at a 430 phone width keeps this guard from failing on it.
-const _statGridWidth = 430.0;
-
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
@@ -457,13 +451,7 @@ void main() {
     ) async {
       final repo = _Repository();
       // Tall enough that the whole leaderboard is laid out onstage.
-      await _mount(
-        tester,
-        const AdminAnalyticsScreen(),
-        repo,
-        width: _statGridWidth,
-        height: 1600,
-      );
+      await _mount(tester, const AdminAnalyticsScreen(), repo, height: 1600);
       expectPublished(tester, TestKeys.adminAnalyticsExport);
       expectPublished(tester, TestKeys.adminAnalyticsDateRange);
       for (final entry in repo.leaderboard) {
@@ -493,12 +481,7 @@ void main() {
     testWidgets('date range picker opens and closes without losing ids', (
       tester,
     ) async {
-      await _mount(
-        tester,
-        const AdminAnalyticsScreen(),
-        _Repository(),
-        width: _statGridWidth,
-      );
+      await _mount(tester, const AdminAnalyticsScreen(), _Repository());
       await _tap(tester, find.byKey(TestKeys.adminAnalyticsDateRange));
       // The Material range picker has no TestKeys ids; the check is that
       // opening it publishes nothing twice.
@@ -519,7 +502,6 @@ void main() {
         tester,
         const AdminAnalyticsScreen(),
         _Repository(leaderboard: const []),
-        width: _statGridWidth,
         height: 1600,
       );
       expectPublished(tester, TestKeys.adminAnalyticsLeaderboardEmpty);
@@ -778,7 +760,6 @@ void main() {
           to: '2026-11-01',
         ),
         _Repository(),
-        width: _statGridWidth,
       );
       expect(find.text('Daily Deliveries'), findsOneWidget);
       expect(find.byKey(TestKeys.adminRiderDetailError), findsNothing);
@@ -792,7 +773,6 @@ void main() {
         tester,
         const AdminRiderDetailScreen(riderId: 'rider-1'),
         _Repository(riderDays: const []),
-        width: _statGridWidth,
       );
       expect(find.text('Daily Deliveries'), findsNothing);
       _expectGuard(tester);
