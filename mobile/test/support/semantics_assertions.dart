@@ -40,11 +40,19 @@ List<String> publishedIdentifiers(WidgetTester tester) {
 
 /// A selector resolves to one node or it is useless, so the same identifier
 /// must not appear twice on a screen.
-void expectNoDuplicateIdentifiers(WidgetTester tester) {
+///
+/// [allowing] names duplicates that are already known and reproduced by a
+/// skipped regression test, so the rest of the screen keeps its uniqueness
+/// check instead of switching it off wholesale. Remove an id from it once
+/// the skipped test is fixed and enabled.
+void expectNoDuplicateIdentifiers(
+  WidgetTester tester, {
+  Set<String> allowing = const {},
+}) {
   final seen = <String>{};
   final duplicates = publishedIdentifiers(
     tester,
-  ).where((id) => !seen.add(id)).toSet();
+  ).where((id) => !seen.add(id)).toSet().difference(allowing);
   expect(
     duplicates,
     isEmpty,
@@ -85,6 +93,7 @@ void expectEveryRenderedKeyPublished(WidgetTester tester) {
     final key = element.widget.key;
     if (key is! ValueKey<String>) continue;
     if (!isVocabularyId(key.value)) continue;
+    if (_isFullyTransparent(element)) continue;
     if (!published.contains(key.value)) missing.add(key.value);
   }
   expect(
@@ -94,6 +103,30 @@ void expectEveryRenderedKeyPublished(WidgetTester tester) {
         'these widgets are on screen and carry a TestKeys key, but the id '
         'never reached the semantics tree — wrap them in TestKeys.semantics',
   );
+}
+
+/// Whether [element] sits under an ancestor faded fully out.
+///
+/// Flutter drops a subtree at opacity 0 from the semantics tree unless the
+/// fade sets `alwaysIncludeSemantics` -- the onboarding Skip button on the
+/// last page is the case in point. A handset cannot see such a widget
+/// either, so it is hidden rather than unpublished, and the finder that still
+/// reports it onstage is the one out of step.
+bool _isFullyTransparent(Element element) {
+  var transparent = false;
+  element.visitAncestorElements((ancestor) {
+    final w = ancestor.widget;
+    if ((w is Opacity && w.opacity == 0 && !w.alwaysIncludeSemantics) ||
+        (w is AnimatedOpacity && w.opacity == 0 && !w.alwaysIncludeSemantics) ||
+        (w is FadeTransition &&
+            w.opacity.value == 0 &&
+            !w.alwaysIncludeSemantics)) {
+      transparent = true;
+      return false;
+    }
+    return true;
+  });
+  return transparent;
 }
 
 /// Pumps [screen] at a phone-sized view, the width the QA handset reports.
