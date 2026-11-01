@@ -3979,9 +3979,9 @@ class _UnassignedStopCard extends StatelessWidget {
             child: SizedBox(
               height: 38,
               child: TestKeys.semantics(
-                TestKeys.adminFlowAssignConfirm,
+                TestKeys.adminFlowAssignConfirm(stop.id),
                 ElevatedButton(
-                  key: TestKeys.adminFlowAssignConfirm,
+                  key: TestKeys.adminFlowAssignConfirm(stop.id),
                   onPressed: selectedBatchId != null && !isAssigning
                       ? onAssign
                       : null,

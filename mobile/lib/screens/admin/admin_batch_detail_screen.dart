@@ -1555,9 +1555,9 @@ class _StopCard extends StatelessWidget {
                           children: [
                             if (onMove != null)
                               TestKeys.semantics(
-                                TestKeys.adminBatchStopMove,
+                                TestKeys.adminBatchStopMove(stop.id),
                                 TextButton(
-                                  key: TestKeys.adminBatchStopMove,
+                                  key: TestKeys.adminBatchStopMove(stop.id),
                                   onPressed: onMove,
                                   style: TextButton.styleFrom(
                                     foregroundColor: AppColors.textSecondary,
@@ -1575,9 +1575,9 @@ class _StopCard extends StatelessWidget {
                               const SizedBox(width: 4),
                             if (onRemove != null)
                               TestKeys.semantics(
-                                TestKeys.adminBatchStopRemove,
+                                TestKeys.adminBatchStopRemove(stop.id),
                                 TextButton(
-                                  key: TestKeys.adminBatchStopRemove,
+                                  key: TestKeys.adminBatchStopRemove(stop.id),
                                   onPressed: onRemove,
                                   style: TextButton.styleFrom(
                                     foregroundColor: AppColors.primary,

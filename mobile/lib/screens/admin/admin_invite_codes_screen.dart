@@ -360,9 +360,9 @@ class _InviteCodeCard extends StatelessWidget {
                 ),
               if (isLive)
                 TestKeys.semantics(
-                  TestKeys.adminInviteCopy,
+                  TestKeys.adminInviteCopy(invite.id),
                   IconButton(
-                    key: TestKeys.adminInviteCopy,
+                    key: TestKeys.adminInviteCopy(invite.id),
                     onPressed: onCopy,
                     tooltip: 'Copy code',
                     icon: const Icon(Icons.copy_rounded, size: 18),

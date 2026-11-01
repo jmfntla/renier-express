@@ -1040,8 +1040,7 @@ void main() {
       _expectCleanWithin(tester, _sheet);
     });
 
-    // Each editable row repeats adminBatchStopMove / adminBatchStopRemove.
-    // Correcting these requires per-stop builders, outside wrapper-only scope.
+    // Each editable stop publishes distinct move and remove actions.
     testWidgets('editing two stops publishes unique row actions', (
       tester,
     ) async {
@@ -1050,7 +1049,11 @@ void main() {
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminBatchRouteSave);
       expectPublished(tester, TestKeys.adminBatchAddOrders);
-    }, skip: true);
+      for (final stopId in ['stop-1', 'stop-2']) {
+        expectPublished(tester, TestKeys.adminBatchStopMove(stopId));
+        expectPublished(tester, TestKeys.adminBatchStopRemove(stopId));
+      }
+    });
 
     for (final state in ['populated', 'empty', 'error']) {
       testWidgets('add orders sheet publishes $state state', (tester) async {
@@ -1061,8 +1064,7 @@ void main() {
         }
         await pumpDetail(tester, repo);
         await _tapKey(tester, TestKeys.adminBatchEditRoute);
-        // The underlying editor has known duplicate row actions (guard above).
-        // Its page is hidden by the sheet; check only the modal subtree here.
+        _expectClean(tester);
         expectPublished(tester, TestKeys.adminBatchRouteSave);
         expectPublished(tester, TestKeys.adminBatchAddOrders);
         await _tapKey(tester, TestKeys.adminBatchAddOrders);
@@ -1095,10 +1097,8 @@ void main() {
         }
         await pumpDetail(tester, repo);
         await _tapKey(tester, TestKeys.adminBatchEditRoute);
-        // The existing constant identifies both Move controls. Select the first
-        // only to reach the sheet; the skipped editor guard records ambiguity.
-        await tester.tap(find.byKey(TestKeys.adminBatchStopMove).first);
-        await tester.pumpAndSettle();
+        _expectClean(tester);
+        await _tapKey(tester, TestKeys.adminBatchStopMove('stop-1'));
         _expectCleanWithin(tester, _sheet);
         if (state == 'populated') {
           for (final key in [
@@ -1405,8 +1405,7 @@ void main() {
       },
     );
 
-    // Each unassigned stop repeats adminFlowAssignConfirm. A per-stop builder
-    // is required; a semantics wrapper alone cannot make the selector unique.
+    // Each unassigned stop publishes its own manual assignment action.
     testWidgets(
       'manual assignment sheet publishes unique actions for two stops',
       (tester) async {
@@ -1423,8 +1422,15 @@ void main() {
         await _tapKey(tester, TestKeys.adminFlowAssignManually);
         _expectCleanWithin(tester, _sheet);
         expectPublished(tester, TestKeys.adminFlowDone);
+        expectPublished(
+          tester,
+          TestKeys.adminFlowAssignConfirm('unassigned-1'),
+        );
+        expectPublished(
+          tester,
+          TestKeys.adminFlowAssignConfirm('unassigned-2'),
+        );
       },
-      skip: true,
     );
 
     // adminFlowSelectBatchHint requires a null batch in _ReviewMapPreview,

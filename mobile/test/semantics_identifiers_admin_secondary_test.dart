@@ -524,8 +524,6 @@ void main() {
     testWidgets('stats, filters and one live code publish across filters', (
       tester,
     ) async {
-      // One live code: with two, the copy button repeats one constant id (see
-      // the skipped test below).
       await _mount(
         tester,
         const AdminInviteCodesScreen(),
@@ -536,7 +534,7 @@ void main() {
         TestKeys.adminInviteStatPending,
         TestKeys.adminInviteStatUsed,
         TestKeys.adminInviteStatExpired,
-        TestKeys.adminInviteCopy,
+        TestKeys.adminInviteCopy('live-0'),
         for (final label in ['All', 'Live', 'Used', 'Expired'])
           TestKeys.adminInviteFilter(label),
       ]) {
@@ -550,29 +548,23 @@ void main() {
         _expectGuard(tester);
       }
 
-      await _tap(tester, find.byKey(TestKeys.adminInviteCopy));
+      await _tap(tester, find.byKey(TestKeys.adminInviteCopy('live-0')));
       expect(find.text('Invite code copied to clipboard'), findsOneWidget);
       _expectGuard(tester);
     });
 
-    // SKIPPED, real defect: every live _InviteCodeCard wraps its copy button
-    // in the one constant TestKeys.adminInviteCopy, so two live codes publish
-    // 'admin.invite.copy' twice and a device selector cannot tell them apart.
-    // The fix needs a per-code builder (e.g. adminInviteCopy(code)) in
-    // test_keys.dart, which is out of scope here. Unskip once it exists.
-    testWidgets(
-      'two live codes publish distinct copy ids',
-      (tester) async {
-        await _mount(
-          tester,
-          const AdminInviteCodesScreen(),
-          _Repository(),
-          height: 1600,
-        );
-        _expectGuard(tester);
-      },
-      skip: true, // duplicate admin.invite.copy; see the comment above
-    );
+    // Each live invite publishes its own selectable copy action.
+    testWidgets('two live codes publish distinct copy ids', (tester) async {
+      await _mount(
+        tester,
+        const AdminInviteCodesScreen(),
+        _Repository(),
+        height: 1600,
+      );
+      _expectGuard(tester);
+      expectPublished(tester, TestKeys.adminInviteCopy('live-0'));
+      expectPublished(tester, TestKeys.adminInviteCopy('live-1'));
+    });
 
     testWidgets('a filter with no matches publishes the empty state', (
       tester,

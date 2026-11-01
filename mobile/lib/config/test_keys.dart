@@ -444,9 +444,12 @@ class TestKeys {
     'admin.batch.split_select_all',
   );
   static const adminBatchSplitSubmit = ValueKey('admin.batch.split_submit');
-  static const adminBatchStopMove = ValueKey('admin.batch.stop_move');
-  static const adminBatchStopRemove = ValueKey('admin.batch.stop_remove');
-  static const adminFlowAssignConfirm = ValueKey('admin.flow.assign_confirm');
+  static ValueKey<String> adminBatchStopMove(String stopId) =>
+      ValueKey('admin.batch.stop_move.$stopId');
+  static ValueKey<String> adminBatchStopRemove(String stopId) =>
+      ValueKey('admin.batch.stop_remove.$stopId');
+  static ValueKey<String> adminFlowAssignConfirm(String stopId) =>
+      ValueKey('admin.flow.assign_confirm.$stopId');
   static const adminFlowAssignManually = ValueKey('admin.flow.assign_manually');
   static const adminFlowAssignSubmit = ValueKey('admin.flow.assign_submit');
   static const adminFlowBack = ValueKey('admin.flow.back');
@@ -490,7 +493,8 @@ class TestKeys {
   static const adminHomeStatPending = ValueKey('admin.home.stat.pending');
   static const adminHomeStatRiders = ValueKey('admin.home.stat.riders');
   static const adminHomeViewAllOrders = ValueKey('admin.home.view_all_orders');
-  static const adminInviteCopy = ValueKey('admin.invite.copy');
+  static ValueKey<String> adminInviteCopy(String inviteId) =>
+      ValueKey('admin.invite.copy.$inviteId');
   static const adminInviteDialogClose = ValueKey('admin.invite_dialog.close');
   static const adminInviteDialogCopy = ValueKey('admin.invite_dialog.copy');
   static const adminInviteEmpty = ValueKey('admin.invite.empty');
