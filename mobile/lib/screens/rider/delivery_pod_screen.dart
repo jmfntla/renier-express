@@ -679,11 +679,15 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   children: [
                     CenteredTitleBar(
                       title: 'Proof of Delivery',
-                      leading: IconButton(
-                        onPressed: _handleExit,
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 18,
+                      leading: TestKeys.semantics(
+                        TestKeys.riderPodBack,
+                        IconButton(
+                          key: TestKeys.riderPodBack,
+                          onPressed: _handleExit,
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ),
@@ -703,10 +707,14 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                           else if (snapshot.hasError)
                             Padding(
                               padding: const EdgeInsets.all(20),
-                              child: EmptyStateCard(
-                                icon: Icons.error_outline_rounded,
-                                title: 'Unable to load delivery',
-                                message: describeError(ref, snapshot.error),
+                              child: TestKeys.semantics(
+                                TestKeys.riderPodError,
+                                EmptyStateCard(
+                                  key: TestKeys.riderPodError,
+                                  icon: Icons.error_outline_rounded,
+                                  title: 'Unable to load delivery',
+                                  message: describeError(ref, snapshot.error),
+                                ),
                               ),
                             )
                           else if (detail != null)
@@ -945,14 +953,18 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                         ],
                       ],
                     )
-                  : OutlinedButton.icon(
-                      onPressed: _isCapturingPhoto ? null : _capturePhoto,
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppColors.primary,
+                  : TestKeys.semantics(
+                      TestKeys.riderPodRetake,
+                      OutlinedButton.icon(
+                        key: TestKeys.riderPodRetake,
+                        onPressed: _isCapturingPhoto ? null : _capturePhoto,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.primary,
+                        ),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Retake Photo'),
                       ),
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Retake Photo'),
                     ),
             ),
           ),
@@ -984,10 +996,14 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                     child: const Text('Use Test Signature'),
                   ),
                 ),
-              TextButton.icon(
-                onPressed: _hasSignature ? _clearSignature : null,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Clear'),
+              TestKeys.semantics(
+                TestKeys.riderPodClearSignature,
+                TextButton.icon(
+                  key: TestKeys.riderPodClearSignature,
+                  onPressed: _hasSignature ? _clearSignature : null,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Clear'),
+                ),
               ),
             ],
           ),
@@ -1141,40 +1157,48 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _amountCollectedController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              textInputAction: TextInputAction.next,
-              // Unfiltered, this box took "1.2.3" and "abc", both of which
-              // parse to null and post a delivery as collecting nothing.
-              inputFormatters: InputFormatters.decimal(),
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'Amount Collected',
-                hintText: '2600.00',
-                prefixText: 'PHP ',
-                helperText: _paymentStatus == 'paid'
-                    ? 'Required when marked Paid'
-                    : 'Optional when no payment collected',
+            TestKeys.semantics(
+              TestKeys.riderPodAmount,
+              TextField(
+                key: TestKeys.riderPodAmount,
+                controller: _amountCollectedController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.next,
+                // Unfiltered, this box took "1.2.3" and "abc", both of which
+                // parse to null and post a delivery as collecting nothing.
+                inputFormatters: InputFormatters.decimal(),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Amount Collected',
+                  hintText: '2600.00',
+                  prefixText: 'PHP ',
+                  helperText: _paymentStatus == 'paid'
+                      ? 'Required when marked Paid'
+                      : 'Optional when no payment collected',
+                ),
               ),
             ),
             if (_hasCollectionShortfall(detail)) ...[
               const SizedBox(height: 12),
-              TextField(
-                controller: _shortfallReasonController,
-                minLines: 2,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                inputFormatters: InputFormatters.maxLength(
-                  InputRules.notesMaxLength,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'Reason for short payment',
-                  hintText: 'Recipient short on cash, sender to settle',
-                  helperText:
-                      'Shortfall: ${_formatPhp(_collectionShortfall(detail))}',
+              TestKeys.semantics(
+                TestKeys.riderPodShortReason,
+                TextField(
+                  key: TestKeys.riderPodShortReason,
+                  controller: _shortfallReasonController,
+                  minLines: 2,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  inputFormatters: InputFormatters.maxLength(
+                    InputRules.notesMaxLength,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Reason for short payment',
+                    hintText: 'Recipient short on cash, sender to settle',
+                    helperText:
+                        'Shortfall: ${_formatPhp(_collectionShortfall(detail))}',
+                  ),
                 ),
               ),
             ],

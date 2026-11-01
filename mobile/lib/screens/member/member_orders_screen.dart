@@ -131,82 +131,105 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_searchOpen) ...[
-                      TextField(
-                        controller: _searchController,
-                        autofocus: true,
-                        textInputAction: TextInputAction.search,
-                        onChanged: (value) =>
-                            setState(() => _searchQuery = value),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          hintText: 'Search by reference, recipient, address',
-                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                          suffixIcon: _searchQuery.isEmpty
-                              ? null
-                              : IconButton(
-                                  icon: const Icon(Icons.clear_rounded, size: 18),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() => _searchQuery = '');
-                                  },
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_searchOpen) ...[
+                            TestKeys.semantics(
+                              TestKeys.memberOrdersSearch,
+                              TextField(
+                                key: TestKeys.memberOrdersSearch,
+                                controller: _searchController,
+                                autofocus: true,
+                                textInputAction: TextInputAction.search,
+                                onChanged: (value) =>
+                                    setState(() => _searchQuery = value),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  hintText:
+                                      'Search by reference, recipient, address',
+                                  prefixIcon: const Icon(
+                                    Icons.search_rounded,
+                                    size: 20,
+                                  ),
+                                  suffixIcon: _searchQuery.isEmpty
+                                      ? null
+                                      : TestKeys.semantics(
+                                          TestKeys.memberOrdersSearchClear,
+                                          IconButton(
+                                            key: TestKeys
+                                                .memberOrdersSearchClear,
+                                            icon: const Icon(
+                                              Icons.clear_rounded,
+                                              size: 18,
+                                            ),
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              setState(() => _searchQuery = '');
+                                            },
+                                          ),
+                                        ),
                                 ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                    _FilterRow(
-                      selected: _filter,
-                      onSelected: (value) => setState(() => _filter = value),
-                    ),
-                    const SizedBox(height: 18),
-                    if (snapshot.connectionState == ConnectionState.waiting)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 48),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (snapshot.hasError)
-                      EmptyStateCard(
-                        icon: Icons.error_outline_rounded,
-                        title: 'Unable to load orders',
-                        message: describeError(ref, snapshot.error),
-                      )
-                    // Nothing to filter yet: this account has never booked, so
-                    // the state offers the first booking instead of telling
-                    // the member their filter matched nothing.
-                    else if (allOrders.isEmpty)
-                      _FirstBookingEmptyState(onBook: _openNewBooking)
-                    else if (orders.isEmpty)
-                      TestKeys.semantics(
-                        TestKeys.memberOrdersEmpty,
-                        EmptyStateCard(
-                          key: TestKeys.memberOrdersEmpty,
-                          icon: Icons.inventory_2_outlined,
-                          title: 'No orders found',
-                          message: _searchQuery.trim().isEmpty
-                              ? 'Bookings that match this filter appear here.'
-                              : 'No bookings match your search. Try another '
-                                    'reference, recipient or address.',
-                        ),
-                      )
-                    else
-                      ...orders.map(
-                        (order) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _OrderHistoryCard(
-                            order: order,
-                            onTap: () =>
-                                context.push('/member/bookings/${order.id}'),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          _FilterRow(
+                            selected: _filter,
+                            onSelected: (value) =>
+                                setState(() => _filter = value),
                           ),
-                        ),
+                          const SizedBox(height: 18),
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 48),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (snapshot.hasError)
+                            TestKeys.semantics(
+                              TestKeys.memberOrdersError,
+                              EmptyStateCard(
+                                key: TestKeys.memberOrdersError,
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load orders',
+                                message: describeError(ref, snapshot.error),
+                              ),
+                            )
+                          // Nothing to filter yet: this account has never booked, so
+                          // the state offers the first booking instead of telling
+                          // the member their filter matched nothing.
+                          else if (allOrders.isEmpty)
+                            _FirstBookingEmptyState(onBook: _openNewBooking)
+                          else if (orders.isEmpty)
+                            TestKeys.semantics(
+                              TestKeys.memberOrdersEmpty,
+                              EmptyStateCard(
+                                key: TestKeys.memberOrdersEmpty,
+                                icon: Icons.inventory_2_outlined,
+                                title: 'No orders found',
+                                message: _searchQuery.trim().isEmpty
+                                    ? 'Bookings that match this filter appear here.'
+                                    : 'No bookings match your search. Try another '
+                                          'reference, recipient or address.',
+                              ),
+                            )
+                          else
+                            ...orders.map(
+                              (order) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _OrderHistoryCard(
+                                  order: order,
+                                  onTap: () => context.push(
+                                    '/member/bookings/${order.id}',
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
-              ),
+                    ),
                   ],
                 ),
               ),
@@ -222,8 +245,11 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
     return orders.where((order) {
       final status = order.status;
       final matchesFilter = switch (_filter) {
-        'active' =>
-          !['delivered', 'cancelled', 'failed_attempt'].contains(status),
+        'active' => ![
+          'delivered',
+          'cancelled',
+          'failed_attempt',
+        ].contains(status),
         'delivered' => status == 'delivered',
         'cancelled' => status == 'cancelled',
         _ => true,
@@ -416,13 +442,17 @@ class _OrderHistoryCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
-                  child: TextButton(
-                    onPressed: onTap,
-                    style: TextButton.styleFrom(
-                      backgroundColor: AppColors.tealTint,
-                      foregroundColor: AppColors.teal,
+                  child: TestKeys.semantics(
+                    TestKeys.memberOrderTrack(order.id),
+                    TextButton(
+                      key: TestKeys.memberOrderTrack(order.id),
+                      onPressed: onTap,
+                      style: TextButton.styleFrom(
+                        backgroundColor: AppColors.tealTint,
+                        foregroundColor: AppColors.teal,
+                      ),
+                      child: const Text('Track Order ->'),
                     ),
-                    child: const Text('Track Order ->'),
                   ),
                 ),
               ],

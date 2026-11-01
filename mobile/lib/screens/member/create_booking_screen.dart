@@ -1078,6 +1078,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     Text('Pickup Address *', style: Theme.of(context).textTheme.titleMedium),
     const SizedBox(height: 8),
     _AddressField(
+      slot: 'pickup',
       fieldKey: TestKeys.bookingPickupAddress,
       controller: _pickupAddressController,
       icon: Icons.location_on_outlined,
@@ -1164,6 +1165,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     Text('Delivery Address *', style: Theme.of(context).textTheme.titleMedium),
     const SizedBox(height: 8),
     _AddressField(
+      slot: 'dropoff',
       fieldKey: TestKeys.bookingDropoffAddress,
       controller: _dropoffAddressController,
       icon: Icons.location_on_outlined,
@@ -1994,6 +1996,7 @@ class _HandlingChip extends StatelessWidget {
 
 class _AddressField extends StatelessWidget {
   const _AddressField({
+    required this.slot,
     required this.fieldKey,
     required this.controller,
     required this.icon,
@@ -2003,6 +2006,7 @@ class _AddressField extends StatelessWidget {
     this.errorText,
   });
 
+  final String slot;
   final Key fieldKey;
   final TextEditingController controller;
   final IconData icon;
@@ -2038,28 +2042,32 @@ class _AddressField extends StatelessWidget {
               }
             });
           }
-          return InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: InputDecorator(
-              isEmpty: value.isEmpty,
-              decoration: InputDecoration(
-                hintText: hintText,
-                errorText: errorText ?? state.errorText,
-                prefixIcon: Icon(icon, color: AppColors.primary),
-                suffixIcon: const Icon(
-                  Icons.map_outlined,
-                  color: AppColors.primary,
+          return TestKeys.semantics(
+            TestKeys.bookingPickAddress(slot),
+            InkWell(
+              key: TestKeys.bookingPickAddress(slot),
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: InputDecorator(
+                isEmpty: value.isEmpty,
+                decoration: InputDecoration(
+                  hintText: hintText,
+                  errorText: errorText ?? state.errorText,
+                  prefixIcon: Icon(icon, color: AppColors.primary),
+                  suffixIcon: const Icon(
+                    Icons.map_outlined,
+                    color: AppColors.primary,
+                  ),
                 ),
+                child: value.isEmpty
+                    ? null
+                    : Text(
+                        value,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
               ),
-              child: value.isEmpty
-                  ? null
-                  : Text(
-                      value,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
             ),
           );
         },

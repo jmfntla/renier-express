@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -61,11 +62,15 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
             children: [
               CenteredTitleBar(
                 title: 'Earnings',
-                leading: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 18,
+                leading: TestKeys.semantics(
+                  TestKeys.riderEarningsBack,
+                  IconButton(
+                    key: TestKeys.riderEarningsBack,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
                   ),
                 ),
               ),
@@ -76,152 +81,177 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                     padding: EdgeInsets.zero,
                     children: [
                       Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  child: snapshot.connectionState == ConnectionState.waiting
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      : snapshot.hasError
-                      ? EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load earnings',
-                          message: describeError(ref, snapshot.error),
-                        )
-                      : summary == null
-                      ? const EmptyStateCard(
-                          icon: Icons.payments_outlined,
-                          title: 'No earnings yet',
-                          message:
-                              'Completed delivery earnings will appear here.',
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Column(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        child:
+                            snapshot.connectionState == ConnectionState.waiting
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 48),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            : snapshot.hasError
+                            ? TestKeys.semantics(
+                                TestKeys.riderEarningsError,
+                                EmptyStateCard(
+                                  key: TestKeys.riderEarningsError,
+                                  icon: Icons.error_outline_rounded,
+                                  title: 'Unable to load earnings',
+                                  message: describeError(ref, snapshot.error),
+                                ),
+                              )
+                            : summary == null
+                            ? TestKeys.semantics(
+                                TestKeys.riderEarningsEmpty,
+                                const EmptyStateCard(
+                                  key: TestKeys.riderEarningsEmpty,
+                                  icon: Icons.payments_outlined,
+                                  title: 'No earnings yet',
+                                  message:
+                                      'Completed delivery earnings will appear here.',
+                                ),
+                              )
+                            : Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Today',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontWeight: FontWeight.w700,
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(18),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary,
+                                      borderRadius: BorderRadius.circular(14),
                                     ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    currency.format(summary.todayEarningsPhp),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineMedium
-                                        ?.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Today',
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${summary.todayCompleted} completed deliveries',
-                                    style: const TextStyle(color: Colors.white),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            SurfaceCard(
-                              tint: AppColors.surfaceAlt,
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    color: AppColors.teal,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      '${summary.totalCompleted} all-time completed deliveries',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          currency.format(
+                                            summary.todayEarningsPhp,
+                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .headlineMedium
+                                              ?.copyWith(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${summary.todayCompleted} completed deliveries',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                  const SizedBox(height: 14),
+                                  SurfaceCard(
+                                    tint: AppColors.surfaceAlt,
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.verified_rounded,
+                                          color: AppColors.teal,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            '${summary.totalCompleted} all-time completed deliveries',
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.titleMedium,
+                                          ),
+                                        ),
+                                        Text(
+                                          currency.format(
+                                            summary.totalEarningsPhp,
+                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                color: AppColors.primary,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
                                   Text(
-                                    currency.format(summary.totalEarningsPhp),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(color: AppColors.primary),
+                                    'Last 7 Days',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
                                   ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            Text(
-                              'Last 7 Days',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 10),
-                            ...summary.history.map(
-                              (day) => Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: SurfaceCard(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
+                                  const SizedBox(height: 10),
+                                  ...summary.history.map(
+                                    (day) => Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 10,
+                                      ),
+                                      child: SurfaceCard(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
+                                        ),
+                                        child: Row(
                                           children: [
-                                            Text(
-                                              _formatDate(day.date),
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.titleMedium,
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    _formatDate(day.date),
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.titleMedium,
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    '${day.completed} deliveries',
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .bodyMedium
+                                                        ?.copyWith(
+                                                          color: AppColors
+                                                              .textSecondary,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
-                                            const SizedBox(height: 2),
                                             Text(
-                                              '${day.completed} deliveries',
+                                              currency.format(day.earningsPhp),
                                               style: Theme.of(context)
                                                   .textTheme
-                                                  .bodyMedium
+                                                  .titleMedium
                                                   ?.copyWith(
-                                                    color:
-                                                        AppColors.textSecondary,
+                                                    color: day.earningsPhp > 0
+                                                        ? AppColors.teal
+                                                        : AppColors
+                                                              .textSecondary,
                                                   ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                      Text(
-                                        currency.format(day.earningsPhp),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              color: day.earningsPhp > 0
-                                                  ? AppColors.teal
-                                                  : AppColors.textSecondary,
-                                            ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
-                ),
+                      ),
                     ],
                   ),
                 ),

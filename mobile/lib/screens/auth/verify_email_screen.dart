@@ -63,9 +63,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email confirmed')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Email confirmed')));
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -123,9 +123,13 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         children: [
           CenteredTitleBar(
             title: 'Confirm Email',
-            leading: IconButton(
-              onPressed: busy ? null : () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.verifyEmailBack,
+              IconButton(
+                key: TestKeys.verifyEmailBack,
+                onPressed: busy ? null : () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Expanded(
@@ -152,11 +156,14 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  VerificationCodeField(
-                    fieldKey: TestKeys.verifyEmailCode,
-                    controller: _codeController,
-                    enabled: !busy,
-                    onSubmitted: _submit,
+                  TestKeys.semantics(
+                    TestKeys.verifyEmailCode,
+                    VerificationCodeField(
+                      fieldKey: TestKeys.verifyEmailCode,
+                      controller: _codeController,
+                      enabled: !busy,
+                      onSubmitted: _submit,
+                    ),
                   ),
                   if (_notice != null) ...[
                     const SizedBox(height: 12),
@@ -177,17 +184,23 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  ElevatedButton(
-                    key: TestKeys.verifyEmailSubmit,
-                    onPressed: busy ? null : _submit,
-                    child: Text(_isSubmitting ? 'Confirming...' : 'Confirm'),
+                  TestKeys.semantics(
+                    TestKeys.verifyEmailSubmit,
+                    ElevatedButton(
+                      key: TestKeys.verifyEmailSubmit,
+                      onPressed: busy ? null : _submit,
+                      child: Text(_isSubmitting ? 'Confirming...' : 'Confirm'),
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  TextButton(
-                    key: TestKeys.verifyEmailResend,
-                    onPressed: busy ? null : _resend,
-                    child: Text(
-                      _isResending ? 'Sending...' : 'Send another code',
+                  TestKeys.semantics(
+                    TestKeys.verifyEmailResend,
+                    TextButton(
+                      key: TestKeys.verifyEmailResend,
+                      onPressed: busy ? null : _resend,
+                      child: Text(
+                        _isResending ? 'Sending...' : 'Send another code',
+                      ),
                     ),
                   ),
                 ],

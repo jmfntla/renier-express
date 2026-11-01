@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,10 +49,7 @@ class _NotificationPreferencesScreenState
     });
   }
 
-  Future<void> _update(
-    String category,
-    NotificationChannelPrefs next,
-  ) async {
+  Future<void> _update(String category, NotificationChannelPrefs next) async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty || _saving) {
       return;
@@ -67,20 +65,16 @@ class _NotificationPreferencesScreenState
     try {
       final updated = await ref
           .read(backendRepositoryProvider)
-          .updateNotificationPreferences(token, {
-        category: next.toJson(),
-      });
+          .updateNotificationPreferences(token, {category: next.toJson()});
       if (mounted) {
         setState(() => _prefs = updated);
       }
     } catch (error) {
       if (mounted) {
         setState(() => _prefs = previous);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(describeError(ref, error)),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
       }
     } finally {
       if (mounted) {
@@ -115,9 +109,13 @@ class _NotificationPreferencesScreenState
         children: [
           CenteredTitleBar(
             title: 'Notification Preferences',
-            leading: IconButton(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.notificationPrefsBack,
+              IconButton(
+                key: TestKeys.notificationPrefsBack,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Expanded(
@@ -138,16 +136,24 @@ class _NotificationPreferencesScreenState
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        EmptyStateCard(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load preferences',
-                          message: describeError(ref, snapshot.error),
+                        TestKeys.semantics(
+                          TestKeys.notificationPrefsError,
+                          EmptyStateCard(
+                            key: TestKeys.notificationPrefsError,
+                            icon: Icons.error_outline_rounded,
+                            title: 'Unable to load preferences',
+                            message: describeError(ref, snapshot.error),
+                          ),
                         ),
                         const SizedBox(height: 16),
                         Center(
-                          child: OutlinedButton(
-                            onPressed: _retryLoad,
-                            child: const Text('Retry'),
+                          child: TestKeys.semantics(
+                            TestKeys.notificationPrefsRetry,
+                            OutlinedButton(
+                              key: TestKeys.notificationPrefsRetry,
+                              onPressed: _retryLoad,
+                              child: const Text('Retry'),
+                            ),
                           ),
                         ),
                       ],
@@ -171,6 +177,7 @@ class _NotificationPreferencesScreenState
                     ),
                     const SizedBox(height: 16),
                     _CategoryCard(
+                      category: 'booking',
                       title: 'Booking updates',
                       description:
                           'Confirmations, reschedules, and booking changes.',
@@ -179,6 +186,7 @@ class _NotificationPreferencesScreenState
                     ),
                     const SizedBox(height: 12),
                     _CategoryCard(
+                      category: 'delivery',
                       title: 'Delivery updates',
                       description:
                           'Status changes, pickups, and proof of delivery.',
@@ -187,6 +195,7 @@ class _NotificationPreferencesScreenState
                     ),
                     const SizedBox(height: 12),
                     _CategoryCard(
+                      category: 'account',
                       title: 'Account & security',
                       description:
                           'Sign-in, profile, and account-related alerts.',
@@ -195,6 +204,7 @@ class _NotificationPreferencesScreenState
                     ),
                     const SizedBox(height: 12),
                     _CategoryCard(
+                      category: 'marketing',
                       title: 'Promotions',
                       description: 'News, offers, and announcements.',
                       prefs: prefs.marketing,
@@ -213,12 +223,14 @@ class _NotificationPreferencesScreenState
 
 class _CategoryCard extends StatelessWidget {
   const _CategoryCard({
+    required this.category,
     required this.title,
     required this.description,
     required this.prefs,
     required this.onChanged,
   });
 
+  final String category;
   final String title;
   final String description;
   final NotificationChannelPrefs prefs;
@@ -227,39 +239,50 @@ class _CategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w700,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
+            const SizedBox(height: 4),
+            Text(
+              description,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
-          ),
-          const SizedBox(height: 6),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('In-app'),
-            value: prefs.inApp,
-            onChanged: (value) => onChanged(prefs.copyWith(inApp: value)),
-          ),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('Push'),
-            value: prefs.push,
-            onChanged: (value) => onChanged(prefs.copyWith(push: value)),
-          ),
-        ],
+            const SizedBox(height: 6),
+            TestKeys.semantics(
+              TestKeys.notificationPreferencesSwitch(category, 'in_app'),
+              SwitchListTile.adaptive(
+                key: TestKeys.notificationPreferencesSwitch(category, 'in_app'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('In-app'),
+                value: prefs.inApp,
+                onChanged: (value) => onChanged(prefs.copyWith(inApp: value)),
+              ),
+            ),
+            TestKeys.semantics(
+              TestKeys.notificationPreferencesSwitch(category, 'push'),
+              SwitchListTile.adaptive(
+                key: TestKeys.notificationPreferencesSwitch(category, 'push'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Push'),
+                value: prefs.push,
+                onChanged: (value) => onChanged(prefs.copyWith(push: value)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -56,9 +57,13 @@ class _AccountFormPage extends StatelessWidget {
         children: [
           CenteredTitleBar(
             title: title,
-            leading: IconButton(
-              onPressed: loading ? null : () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.accountBack,
+              IconButton(
+                key: TestKeys.accountBack,
+                onPressed: loading ? null : () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Expanded(
@@ -157,24 +162,28 @@ class _SubmitBar extends StatelessWidget {
             16,
             12 + MediaQuery.of(context).viewInsets.bottom,
           ),
-          child: FilledButton(
-            onPressed: loading ? null : onSubmit,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(AppRadii.sm),
+          child: TestKeys.semantics(
+            TestKeys.accountSubmit,
+            FilledButton(
+              key: TestKeys.accountSubmit,
+              onPressed: loading ? null : onSubmit,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(AppRadii.sm),
+                ),
               ),
+              child: loading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(label),
             ),
-            child: loading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Text(label),
           ),
         ),
       ),
@@ -243,21 +252,30 @@ class _ErrorBanner extends StatelessWidget {
 }
 
 class _ToggleVisibility extends StatelessWidget {
-  const _ToggleVisibility({required this.obscure, required this.onToggle});
+  const _ToggleVisibility({
+    required this.slot,
+    required this.obscure,
+    required this.onToggle,
+  });
 
+  final String slot;
   final bool obscure;
   final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(
-        obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-        size: 20,
-        color: AppColors.textSecondary,
+    return TestKeys.semantics(
+      TestKeys.accountPasswordVisibility(slot),
+      IconButton(
+        key: TestKeys.accountPasswordVisibility(slot),
+        icon: Icon(
+          obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
+        onPressed: onToggle,
+        tooltip: obscure ? 'Show password' : 'Hide password',
       ),
-      onPressed: onToggle,
-      tooltip: obscure ? 'Show password' : 'Hide password',
     );
   }
 }
@@ -363,29 +381,37 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ),
       children: [
         const _FieldLabel('Full name'),
-        TextFormField(
-          controller: _nameCtrl,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          inputFormatters: InputFormatters.personName(),
-          decoration: const InputDecoration(hintText: 'Juan Dela Cruz'),
-          validator: (v) => Validators.personName(v, label: 'Full name'),
+        TestKeys.semantics(
+          TestKeys.accountFullName,
+          TextFormField(
+            key: TestKeys.accountFullName,
+            controller: _nameCtrl,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            inputFormatters: InputFormatters.personName(),
+            decoration: const InputDecoration(hintText: 'Juan Dela Cruz'),
+            validator: (v) => Validators.personName(v, label: 'Full name'),
+          ),
         ),
         const SizedBox(height: 20),
         const _FieldLabel('Contact number'),
-        TextFormField(
-          controller: _contactCtrl,
-          keyboardType: TextInputType.phone,
-          textInputAction: TextInputAction.done,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          inputFormatters: InputFormatters.phone(),
-          decoration: const InputDecoration(hintText: '09171234567'),
-          onFieldSubmitted: (_) => _submit(),
-          // "At least 7 characters" accepted "1234567", which is not a number
-          // any rider can call.
-          validator: (v) =>
-              Validators.philippineMobile(v, label: 'Contact number'),
+        TestKeys.semantics(
+          TestKeys.accountContact,
+          TextFormField(
+            key: TestKeys.accountContact,
+            controller: _contactCtrl,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            inputFormatters: InputFormatters.phone(),
+            decoration: const InputDecoration(hintText: '09171234567'),
+            onFieldSubmitted: (_) => _submit(),
+            // "At least 7 characters" accepted "1234567", which is not a number
+            // any rider can call.
+            validator: (v) =>
+                Validators.philippineMobile(v, label: 'Contact number'),
+          ),
         ),
       ],
     );
@@ -590,44 +616,55 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   List<Widget> _requestFields(String currentEmail) {
     return [
       const _FieldLabel('New email'),
-      TextFormField(
-        controller: _emailCtrl,
-        keyboardType: TextInputType.emailAddress,
-        textCapitalization: TextCapitalization.none,
-        textInputAction: TextInputAction.next,
-        autocorrect: false,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        inputFormatters: InputFormatters.maxLength(InputRules.emailMaxLength),
-        decoration: const InputDecoration(hintText: 'juan.delacruz@gmail.com'),
-        validator: (v) {
-          final shape = Validators.email(v, label: 'New email');
-          if (shape != null) return shape;
-          if ((v ?? '').trim().toLowerCase() == currentEmail.toLowerCase()) {
-            return 'Must differ from current email';
-          }
-          return null;
-        },
+      TestKeys.semantics(
+        TestKeys.accountNewEmail,
+        TextFormField(
+          key: TestKeys.accountNewEmail,
+          controller: _emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          textCapitalization: TextCapitalization.none,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          inputFormatters: InputFormatters.maxLength(InputRules.emailMaxLength),
+          decoration: const InputDecoration(
+            hintText: 'juan.delacruz@gmail.com',
+          ),
+          validator: (v) {
+            final shape = Validators.email(v, label: 'New email');
+            if (shape != null) return shape;
+            if ((v ?? '').trim().toLowerCase() == currentEmail.toLowerCase()) {
+              return 'Must differ from current email';
+            }
+            return null;
+          },
+        ),
       ),
       const SizedBox(height: 20),
       const _FieldLabel('Current password'),
-      TextFormField(
-        controller: _passwordCtrl,
-        obscureText: _passwordObscure,
-        textInputAction: TextInputAction.done,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        decoration: InputDecoration(
-          hintText: 'The password you sign in with',
-          suffixIcon: _ToggleVisibility(
-            obscure: _passwordObscure,
-            onToggle: () =>
-                setState(() => _passwordObscure = !_passwordObscure),
+      TestKeys.semantics(
+        TestKeys.accountCurrentPassword,
+        TextFormField(
+          key: TestKeys.accountCurrentPassword,
+          controller: _passwordCtrl,
+          obscureText: _passwordObscure,
+          textInputAction: TextInputAction.done,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          decoration: InputDecoration(
+            hintText: 'The password you sign in with',
+            suffixIcon: _ToggleVisibility(
+              slot: 'email_current',
+              obscure: _passwordObscure,
+              onToggle: () =>
+                  setState(() => _passwordObscure = !_passwordObscure),
+            ),
           ),
+          onFieldSubmitted: (_) => _requestCode(),
+          // Presence only, and untrimmed: an existing password is whatever it is,
+          // spaces included, and the server is what says whether it is right.
+          validator: (v) =>
+              Validators.passwordPresent(v, label: 'Current password'),
         ),
-        onFieldSubmitted: (_) => _requestCode(),
-        // Presence only, and untrimmed: an existing password is whatever it is,
-        // spaces included, and the server is what says whether it is right.
-        validator: (v) =>
-            Validators.passwordPresent(v, label: 'Current password'),
       ),
     ];
   }
@@ -635,15 +672,23 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   List<Widget> _confirmFields() {
     return [
       const _FieldLabel('6-digit code'),
-      VerificationCodeField(
-        controller: _codeCtrl,
-        enabled: !_loading,
-        onSubmitted: _confirmCode,
+      TestKeys.semantics(
+        TestKeys.accountChangeEmailCode,
+        VerificationCodeField(
+          fieldKey: TestKeys.accountChangeEmailCode,
+          controller: _codeCtrl,
+          enabled: !_loading,
+          onSubmitted: _confirmCode,
+        ),
       ),
       const SizedBox(height: 12),
-      TextButton(
-        onPressed: _loading ? null : _cancelPending,
-        child: const Text('Use a different email'),
+      TestKeys.semantics(
+        TestKeys.accountUseDifferentEmail,
+        TextButton(
+          key: TestKeys.accountUseDifferentEmail,
+          onPressed: _loading ? null : _cancelPending,
+          child: const Text('Use a different email'),
+        ),
       ),
     ];
   }
@@ -744,52 +789,62 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       onSubmit: _submit,
       children: [
         const _FieldLabel('Current password'),
-        TextFormField(
-          controller: _currentCtrl,
-          obscureText: _currentObscure,
-          textInputAction: TextInputAction.next,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          decoration: InputDecoration(
-            hintText: 'The password you sign in with today',
-            suffixIcon: _ToggleVisibility(
-              obscure: _currentObscure,
-              onToggle: () =>
-                  setState(() => _currentObscure = !_currentObscure),
+        TestKeys.semantics(
+          TestKeys.accountOldPassword,
+          TextFormField(
+            key: TestKeys.accountOldPassword,
+            controller: _currentCtrl,
+            obscureText: _currentObscure,
+            textInputAction: TextInputAction.next,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            decoration: InputDecoration(
+              hintText: 'The password you sign in with today',
+              suffixIcon: _ToggleVisibility(
+                slot: 'current',
+                obscure: _currentObscure,
+                onToggle: () =>
+                    setState(() => _currentObscure = !_currentObscure),
+              ),
             ),
+            // The strength rules apply to the password being set, not to the one
+            // already on the account, which may predate them.
+            validator: (v) =>
+                Validators.passwordPresent(v, label: 'Current password'),
           ),
-          // The strength rules apply to the password being set, not to the one
-          // already on the account, which may predate them.
-          validator: (v) =>
-              Validators.passwordPresent(v, label: 'Current password'),
         ),
         const SizedBox(height: 20),
         const _FieldLabel('New password'),
-        TextFormField(
-          controller: _newCtrl,
-          obscureText: _newObscure,
-          textInputAction: TextInputAction.next,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          decoration: InputDecoration(
-            hintText: 'At least 8 characters',
-            helperText: 'Uppercase, lowercase, number, special character',
-            helperMaxLines: 2,
-            suffixIcon: _ToggleVisibility(
-              obscure: _newObscure,
-              onToggle: () => setState(() => _newObscure = !_newObscure),
+        TestKeys.semantics(
+          TestKeys.accountNewPassword,
+          TextFormField(
+            key: TestKeys.accountNewPassword,
+            controller: _newCtrl,
+            obscureText: _newObscure,
+            textInputAction: TextInputAction.next,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            decoration: InputDecoration(
+              hintText: 'At least 8 characters',
+              helperText: 'Uppercase, lowercase, number, special character',
+              helperMaxLines: 2,
+              suffixIcon: _ToggleVisibility(
+                slot: 'new',
+                obscure: _newObscure,
+                onToggle: () => setState(() => _newObscure = !_newObscure),
+              ),
             ),
+            // The same rule registration and password reset apply. The server
+            // still accepts six characters here; a form that let an account
+            // settle on a weaker password than it could have registered with
+            // would be a way around registration.
+            validator: (v) {
+              final strength = Validators.password(v, label: 'New password');
+              if (strength != null) return strength;
+              if (v == _currentCtrl.text) {
+                return 'Must differ from current password';
+              }
+              return null;
+            },
           ),
-          // The same rule registration and password reset apply. The server
-          // still accepts six characters here; a form that let an account
-          // settle on a weaker password than it could have registered with
-          // would be a way around registration.
-          validator: (v) {
-            final strength = Validators.password(v, label: 'New password');
-            if (strength != null) return strength;
-            if (v == _currentCtrl.text) {
-              return 'Must differ from current password';
-            }
-            return null;
-          },
         ),
         if (_newCtrl.text.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -797,22 +852,27 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         ],
         const SizedBox(height: 20),
         const _FieldLabel('Confirm new password'),
-        TextFormField(
-          controller: _confirmCtrl,
-          obscureText: _confirmObscure,
-          textInputAction: TextInputAction.done,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          decoration: InputDecoration(
-            hintText: 'Re-enter your new password',
-            suffixIcon: _ToggleVisibility(
-              obscure: _confirmObscure,
-              onToggle: () =>
-                  setState(() => _confirmObscure = !_confirmObscure),
+        TestKeys.semantics(
+          TestKeys.accountConfirmPassword,
+          TextFormField(
+            key: TestKeys.accountConfirmPassword,
+            controller: _confirmCtrl,
+            obscureText: _confirmObscure,
+            textInputAction: TextInputAction.done,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            decoration: InputDecoration(
+              hintText: 'Re-enter your new password',
+              suffixIcon: _ToggleVisibility(
+                slot: 'confirm',
+                obscure: _confirmObscure,
+                onToggle: () =>
+                    setState(() => _confirmObscure = !_confirmObscure),
+              ),
             ),
+            onFieldSubmitted: (_) => _submit(),
+            validator: (v) =>
+                Validators.confirmPassword(v, original: _newCtrl.text),
           ),
-          onFieldSubmitted: (_) => _submit(),
-          validator: (v) =>
-              Validators.confirmPassword(v, original: _newCtrl.text),
         ),
       ],
     );

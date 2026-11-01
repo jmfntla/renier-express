@@ -109,17 +109,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.camera_alt_outlined),
-                title: const Text('Take a Photo'),
-                onTap: () => Navigator.of(context).pop(ImageSource.camera),
+              TestKeys.semantics(
+                TestKeys.registerPhotoCamera,
+                ListTile(
+                  key: TestKeys.registerPhotoCamera,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.camera_alt_outlined),
+                  title: const Text('Take a Photo'),
+                  onTap: () => Navigator.of(context).pop(ImageSource.camera),
+                ),
               ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Choose Existing Photo'),
-                onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+              TestKeys.semantics(
+                TestKeys.registerPhotoGallery,
+                ListTile(
+                  key: TestKeys.registerPhotoGallery,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: const Text('Choose Existing Photo'),
+                  onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+                ),
               ),
             ],
           ),
@@ -427,14 +435,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 // is a suggestion, and the checklist below already
                 // shows the shape without proposing one to reuse.
                 hintText: 'Create a password',
-                suffixIcon: IconButton(
-                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
+                suffixIcon: TestKeys.semantics(
+                  TestKeys.registerPasswordVisibility,
+                  IconButton(
+                    key: TestKeys.registerPasswordVisibility,
+                    tooltip: _obscurePassword
+                        ? 'Show password'
+                        : 'Hide password',
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
                   ),
                 ),
               ),
@@ -461,17 +475,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           decoration: InputDecoration(
             hintText: 'Re-enter password',
-            suffixIcon: IconButton(
-              tooltip: _obscureConfirmPassword
-                  ? 'Show password'
-                  : 'Hide password',
-              onPressed: () => setState(() {
-                _obscureConfirmPassword = !_obscureConfirmPassword;
-              }),
-              icon: Icon(
-                _obscureConfirmPassword
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
+            suffixIcon: TestKeys.semantics(
+              TestKeys.registerConfirmVisibility,
+              IconButton(
+                key: TestKeys.registerConfirmVisibility,
+                tooltip: _obscureConfirmPassword
+                    ? 'Show password'
+                    : 'Hide password',
+                onPressed: () => setState(() {
+                  _obscureConfirmPassword = !_obscureConfirmPassword;
+                }),
+                icon: Icon(
+                  _obscureConfirmPassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
               ),
             ),
           ),
@@ -505,77 +523,89 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       child: Semantics(
         button: true,
         label: 'Add or change DCPH ID photo',
-        child: GestureDetector(
-          onTap: _isSubmitting ? null : _chooseDcphIdPhotoSource,
-          child: Container(
-            height: 140,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceAlt,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: _dcphIdPhoto != null
-                    ? AppColors.teal
-                    : AppColors.textTertiary.withValues(alpha: 0.3),
+        child: TestKeys.semantics(
+          TestKeys.registerPickPhoto,
+          GestureDetector(
+            key: TestKeys.registerPickPhoto,
+            onTap: _isSubmitting ? null : _chooseDcphIdPhotoSource,
+            child: Container(
+              height: 140,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceAlt,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _dcphIdPhoto != null
+                      ? AppColors.teal
+                      : AppColors.textTertiary.withValues(alpha: 0.3),
+                ),
               ),
-            ),
-            child: _dcphIdPhoto != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(11),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.file(File(_dcphIdPhoto!.path), fit: BoxFit.cover),
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Material(
-                            color: Colors.black54,
-                            borderRadius: BorderRadius.circular(20),
-                            child: InkWell(
+              child: _dcphIdPhoto != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.file(
+                            File(_dcphIdPhoto!.path),
+                            fit: BoxFit.cover,
+                          ),
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: Material(
+                              color: Colors.black54,
                               borderRadius: BorderRadius.circular(20),
-                              onTap: () => setState(() => _dcphIdPhoto = null),
-                              child: const Padding(
-                                padding: EdgeInsets.all(6),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  color: Colors.white,
-                                  size: 18,
+                              child: TestKeys.semantics(
+                                TestKeys.registerRemovePhoto,
+                                InkWell(
+                                  key: TestKeys.registerRemovePhoto,
+                                  borderRadius: BorderRadius.circular(20),
+                                  onTap: () =>
+                                      setState(() => _dcphIdPhoto = null),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(6),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  )
-                // F28: the label sat hard against the box's border on a
-                // narrow screen. It now has its own inset and wraps
-                // centred inside it instead of touching the edge.
-                : Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.add_a_photo_outlined,
-                          size: 32,
-                          color: AppColors.textTertiary,
-                        ),
-                        const SizedBox(height: 8),
-                        Flexible(
-                          child: Text(
-                            'Tap to take or upload your DCPH ID photo',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppColors.textSecondary),
+                        ],
+                      ),
+                    )
+                  // F28: the label sat hard against the box's border on a
+                  // narrow screen. It now has its own inset and wraps
+                  // centred inside it instead of touching the edge.
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.add_a_photo_outlined,
+                            size: 32,
+                            color: AppColors.textTertiary,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          Flexible(
+                            child: Text(
+                              'Tap to take or upload your DCPH ID photo',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
       ),

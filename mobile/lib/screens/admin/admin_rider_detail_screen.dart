@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -110,10 +111,14 @@ class _AdminRiderDetailScreenState
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: EmptyStateCard(
-                  icon: Icons.error_outline_rounded,
-                  title: 'Failed to load rider data',
-                  message: describeError(ref, snapshot.error),
+                child: TestKeys.semantics(
+                  TestKeys.adminRiderDetailError,
+                  EmptyStateCard(
+                    key: TestKeys.adminRiderDetailError,
+                    icon: Icons.error_outline_rounded,
+                    title: 'Failed to load rider data',
+                    message: describeError(ref, snapshot.error),
+                  ),
                 ),
               ),
             );
@@ -314,13 +319,25 @@ class _StatCard extends StatelessWidget {
             child: Icon(icon, color: iconTint, size: 17),
           ),
           const SizedBox(height: 6),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          const Spacer(),
           Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            label,
+            style: Theme.of(context).textTheme.bodySmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),

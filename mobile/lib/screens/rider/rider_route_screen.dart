@@ -156,15 +156,22 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
             children: [
               CenteredTitleBar(
                 title: screenTitle,
-                leading: IconButton(
-                  onPressed: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go('/rider');
-                    }
-                  },
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                leading: TestKeys.semantics(
+                  TestKeys.riderRouteBack,
+                  IconButton(
+                    key: TestKeys.riderRouteBack,
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/rider');
+                      }
+                    },
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
+                  ),
                 ),
               ),
               if (offlineSyncedAt != null)
@@ -181,24 +188,36 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                               child: Center(child: CircularProgressIndicator()),
                             )
                           : snapshot.hasError
-                          ? EmptyStateCard(
-                              icon: Icons.error_outline_rounded,
-                              title: 'Unable to load route',
-                              message: describeError(ref, snapshot.error),
+                          ? TestKeys.semantics(
+                              TestKeys.riderRouteError,
+                              EmptyStateCard(
+                                key: TestKeys.riderRouteError,
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load route',
+                                message: describeError(ref, snapshot.error),
+                              ),
                             )
                           : allStops.isEmpty
-                          ? const EmptyStateCard(
-                              icon: Icons.route_rounded,
-                              title: 'No assigned route today',
-                              message:
-                                  'Optimized rider batches will appear here once assigned.',
+                          ? TestKeys.semantics(
+                              TestKeys.riderRouteNoRoute,
+                              const EmptyStateCard(
+                                key: TestKeys.riderRouteNoRoute,
+                                icon: Icons.route_rounded,
+                                title: 'No assigned route today',
+                                message:
+                                    'Optimized rider batches will appear here once assigned.',
+                              ),
                             )
                           : stops.isEmpty
-                          ? const EmptyStateCard(
-                              icon: Icons.inventory_2_outlined,
-                              title: 'Batch not available',
-                              message:
-                                  'This batch is no longer part of the rider route.',
+                          ? TestKeys.semantics(
+                              TestKeys.riderRouteBatchUnavailable,
+                              const EmptyStateCard(
+                                key: TestKeys.riderRouteBatchUnavailable,
+                                icon: Icons.inventory_2_outlined,
+                                title: 'Batch not available',
+                                message:
+                                    'This batch is no longer part of the rider route.',
+                              ),
                             )
                           : _buildRouteContent(context, stops),
                     ],
@@ -291,32 +310,36 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
           emptyMessage: 'Picked up stops will appear here once collected.',
           trailing: summaryBatchId == null || pendingHubUpdates == 0
               ? null
-              : TextButton(
-                  onPressed: _isMarkingArrivedAtHub
-                      ? null
-                      : () => _markArrivedAtHub(
-                          summaryBatchId,
-                          pendingHubUpdates,
-                        ),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 10,
+              : TestKeys.semantics(
+                  TestKeys.riderRouteArrivedAtHub,
+                  TextButton(
+                    key: TestKeys.riderRouteArrivedAtHub,
+                    onPressed: _isMarkingArrivedAtHub
+                        ? null
+                        : () => _markArrivedAtHub(
+                            summaryBatchId,
+                            pendingHubUpdates,
+                          ),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    _isMarkingArrivedAtHub
-                        ? 'Updating...'
-                        : 'Mark all as arrived at hub',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                    child: Text(
+                      _isMarkingArrivedAtHub
+                          ? 'Updating...'
+                          : 'Mark all as arrived at hub',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
@@ -481,10 +504,14 @@ class _RoutePreviewCard extends StatelessWidget {
         )
         .toList(growable: false);
     if (validStops.isEmpty) {
-      return const EmptyStateCard(
-        icon: Icons.map_outlined,
-        title: 'Route preview unavailable',
-        message: 'The assigned stops do not have map coordinates yet.',
+      return TestKeys.semantics(
+        TestKeys.riderRoutePreviewEmpty,
+        const EmptyStateCard(
+          key: TestKeys.riderRoutePreviewEmpty,
+          icon: Icons.map_outlined,
+          title: 'Route preview unavailable',
+          message: 'The assigned stops do not have map coordinates yet.',
+        ),
       );
     }
 
@@ -684,19 +711,23 @@ class _RouteStopCard extends StatelessWidget {
                           const SizedBox(height: 12),
                           SizedBox(
                             width: double.infinity,
-                            child: ElevatedButton(
-                              onPressed: onTap,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                              ),
-                              child: Text(
-                                // Derived from the stop's own kind, so a
-                                // PICKUP stop can no longer offer "Capture POD
-                                // & Complete" because the *order* has moved on.
-                                nextAction == null
-                                    ? 'Open Stop'
-                                    : riderActionLabel(nextAction),
+                            child: TestKeys.semantics(
+                              TestKeys.riderRouteStopAction,
+                              ElevatedButton(
+                                key: TestKeys.riderRouteStopAction,
+                                onPressed: onTap,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: Text(
+                                  // Derived from the stop's own kind, so a
+                                  // PICKUP stop can no longer offer "Capture POD
+                                  // & Complete" because the *order* has moved on.
+                                  nextAction == null
+                                      ? 'Open Stop'
+                                      : riderActionLabel(nextAction),
+                                ),
                               ),
                             ),
                           ),

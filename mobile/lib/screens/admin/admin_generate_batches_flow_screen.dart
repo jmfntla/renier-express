@@ -1,3 +1,4 @@
+import '../../config/test_keys.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,7 +124,9 @@ class _AdminGenerateBatchesFlowScreenState
       ]);
       final previewSummary = results[0] as BatchPreviewSummary;
       final capacity = results[1] as CapacitySummary;
-      final riders = (results[2] as List<AdminRiderSummary>).where((rider) => rider.canReceiveBatches).toList();
+      final riders = (results[2] as List<AdminRiderSummary>)
+          .where((rider) => rider.canReceiveBatches)
+          .toList();
 
       if (!mounted || selectedDate != _selectedDate) {
         return;
@@ -299,17 +302,25 @@ class _AdminGenerateBatchesFlowScreenState
           actions: [
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
+              child: TestKeys.semantics(
+                TestKeys.adminFlowCancel,
+                OutlinedButton(
+                  key: TestKeys.adminFlowCancel,
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel'),
+                ),
               ),
             ),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Try Again'),
+              child: TestKeys.semantics(
+                TestKeys.adminFlowRetry,
+                ElevatedButton(
+                  key: TestKeys.adminFlowRetry,
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Try Again'),
+                ),
               ),
             ),
           ],
@@ -349,12 +360,13 @@ class _AdminGenerateBatchesFlowScreenState
     ]);
 
     final draftBatches =
-        (results[0] as List<BatchSummary>)
-            .where(_isUnconfirmedDraft)
-            .toList()
+        (results[0] as List<BatchSummary>).where(_isUnconfirmedDraft).toList()
           ..sort((left, right) => left.id.compareTo(right.id));
-    final riders = (results[1] as List<AdminRiderSummary>).where((rider) => rider.canReceiveBatches).toList()
-      ..sort((left, right) => left.fullName.compareTo(right.fullName));
+    final riders =
+        (results[1] as List<AdminRiderSummary>)
+            .where((rider) => rider.canReceiveBatches)
+            .toList()
+          ..sort((left, right) => left.fullName.compareTo(right.fullName));
 
     final suggestions = <String, _SuggestedRider>{};
     final selectedRiders = <String, String?>{..._selectedRiderIds};
@@ -798,11 +810,9 @@ class _AdminGenerateBatchesFlowScreenState
       await _loadReviewData(forceRefresh: true);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     }
   }
 
@@ -839,7 +849,9 @@ class _AdminGenerateBatchesFlowScreenState
       final result = await repository.generateBatches(
         token,
         date: _selectedDate,
-        maxStopsPerBatch: constraints.maxStopsPerBatch > 0 ? constraints.maxStopsPerBatch : null,
+        maxStopsPerBatch: constraints.maxStopsPerBatch > 0
+            ? constraints.maxStopsPerBatch
+            : null,
         minStopsPerBatch: constraints.minStopsPerBatch > 0
             ? constraints.minStopsPerBatch
             : null,
@@ -862,11 +874,9 @@ class _AdminGenerateBatchesFlowScreenState
       });
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     } finally {
       if (mounted) setState(() => _isConsolidating = false);
     }
@@ -945,11 +955,9 @@ class _AdminGenerateBatchesFlowScreenState
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     } finally {
       if (mounted) {
         setState(() => _isConfirming = false);
@@ -1001,11 +1009,9 @@ class _AdminGenerateBatchesFlowScreenState
       return true;
     } catch (error) {
       if (showErrors && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(describeError(ref, error)),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
       }
       return false;
     } finally {
@@ -1118,9 +1124,13 @@ class _AdminGenerateBatchesFlowScreenState
       children: [
         CenteredTitleBar(
           title: 'Generate Batches',
-          leading: IconButton(
-            onPressed: _closeFlow,
-            icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          leading: TestKeys.semantics(
+            TestKeys.adminFlowBack,
+            IconButton(
+              key: TestKeys.adminFlowBack,
+              onPressed: _closeFlow,
+              icon: const Icon(Icons.arrow_back_rounded, size: 20),
+            ),
           ),
         ),
         Expanded(
@@ -1129,28 +1139,32 @@ class _AdminGenerateBatchesFlowScreenState
             padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
             children: [
               const SizedBox(height: 22),
-              OutlinedButton(
-                onPressed: _pickDate,
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 18,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today_rounded),
-                    const SizedBox(width: 12),
-                    Text(
-                      formatPhilippineCalendarDate(
-                        _selectedDate,
-                        'MMMM d, yyyy',
-                      ),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+              TestKeys.semantics(
+                TestKeys.adminFlowPickDate,
+                OutlinedButton(
+                  key: TestKeys.adminFlowPickDate,
+                  onPressed: _pickDate,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 18,
                     ),
-                  ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.calendar_today_rounded),
+                      const SizedBox(width: 12),
+                      Text(
+                        formatPhilippineCalendarDate(
+                          _selectedDate,
+                          'MMMM d, yyyy',
+                        ),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
@@ -1160,10 +1174,14 @@ class _AdminGenerateBatchesFlowScreenState
                   child: Center(child: CircularProgressIndicator()),
                 )
               else if (_previewError != null)
-                EmptyStateCard(
-                  icon: Icons.error_outline_rounded,
-                  title: 'Unable to load date summary',
-                  message: _previewError!,
+                TestKeys.semantics(
+                  TestKeys.adminFlowDateError,
+                  EmptyStateCard(
+                    key: TestKeys.adminFlowDateError,
+                    icon: Icons.error_outline_rounded,
+                    title: 'Unable to load date summary',
+                    message: _previewError!,
+                  ),
                 )
               else
                 _GeneratePreviewCard(
@@ -1192,19 +1210,24 @@ class _AdminGenerateBatchesFlowScreenState
                           ),
                           const Spacer(),
                           if (_maxStopsPerBatch > 0 || _minStopsPerBatch > 0)
-                            TextButton(
-                              onPressed: () => setState(() {
-                                _maxStopsPerBatch = 0;
-                                _minStopsPerBatch = 0;
-                              }),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                            TestKeys.semantics(
+                              TestKeys.adminFlowReset,
+                              TextButton(
+                                key: TestKeys.adminFlowReset,
+                                onPressed: () => setState(() {
+                                  _maxStopsPerBatch = 0;
+                                  _minStopsPerBatch = 0;
+                                }),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                 ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                child: const Text('Reset'),
                               ),
-                              child: const Text('Reset'),
                             ),
                         ],
                       ),
@@ -1235,19 +1258,27 @@ class _AdminGenerateBatchesFlowScreenState
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: Column(
             children: [
-              ElevatedButton(
-                onPressed:
-                    _pendingStopCount > 0 &&
-                        !_isPreviewLoading &&
-                        !_hasConstraintConflict
-                    ? _startGeneration
-                    : null,
-                child: const Text('Continue'),
+              TestKeys.semantics(
+                TestKeys.adminFlowContinue,
+                ElevatedButton(
+                  key: TestKeys.adminFlowContinue,
+                  onPressed:
+                      _pendingStopCount > 0 &&
+                          !_isPreviewLoading &&
+                          !_hasConstraintConflict
+                      ? _startGeneration
+                      : null,
+                  child: const Text('Continue'),
+                ),
               ),
               const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _closeFlow,
-                child: const Text('Cancel'),
+              TestKeys.semantics(
+                TestKeys.adminFlowCancelStep,
+                OutlinedButton(
+                  key: TestKeys.adminFlowCancelStep,
+                  onPressed: _closeFlow,
+                  child: const Text('Cancel'),
+                ),
               ),
             ],
           ),
@@ -1408,9 +1439,13 @@ class _AdminGenerateBatchesFlowScreenState
       children: [
         CenteredTitleBar(
           title: 'Review Batches',
-          leading: IconButton(
-            onPressed: _closeFlow,
-            icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          leading: TestKeys.semantics(
+            TestKeys.adminFlowBackReview,
+            IconButton(
+              key: TestKeys.adminFlowBackReview,
+              onPressed: _closeFlow,
+              icon: const Icon(Icons.arrow_back_rounded, size: 20),
+            ),
           ),
         ),
         Expanded(
@@ -1483,38 +1518,47 @@ class _AdminGenerateBatchesFlowScreenState
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          TextButton.icon(
-                            onPressed: !_isConsolidating && !_isConfirming
-                                ? _regenerateBatches
-                                : null,
-                            icon: const Icon(Icons.refresh_rounded, size: 16),
-                            label: const Text('Regenerate'),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
+                          TestKeys.semantics(
+                            TestKeys.adminFlowRegenerate,
+                            TextButton.icon(
+                              key: TestKeys.adminFlowRegenerate,
+                              onPressed: !_isConsolidating && !_isConfirming
+                                  ? _regenerateBatches
+                                  : null,
+                              icon: const Icon(Icons.refresh_rounded, size: 16),
+                              label: const Text('Regenerate'),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          TextButton.icon(
-                            onPressed: _reviewBatches.isNotEmpty
-                                ? () => unawaited(_openManageUnassignedSheet())
-                                : null,
-                            icon: const Icon(
-                              Icons.swap_horiz_rounded,
-                              size: 16,
-                            ),
-                            label: const Text('Assign Manually'),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
+                          TestKeys.semantics(
+                            TestKeys.adminFlowAssignManually,
+                            TextButton.icon(
+                              key: TestKeys.adminFlowAssignManually,
+                              onPressed: _reviewBatches.isNotEmpty
+                                  ? () =>
+                                        unawaited(_openManageUnassignedSheet())
+                                  : null,
+                              icon: const Icon(
+                                Icons.swap_horiz_rounded,
+                                size: 16,
                               ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              label: const Text('Assign Manually'),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
                             ),
                           ),
                         ],
@@ -1525,36 +1569,44 @@ class _AdminGenerateBatchesFlowScreenState
               ],
               const SizedBox(height: 18),
               if (_reviewBatches.isEmpty)
-                const EmptyStateCard(
-                  icon: Icons.grid_view_rounded,
-                  title: 'No draft batches to review',
-                  message:
-                      'The generated set is empty, or all draft batches were already cleared.',
+                TestKeys.semantics(
+                  TestKeys.adminFlowReviewEmpty,
+                  const EmptyStateCard(
+                    key: TestKeys.adminFlowReviewEmpty,
+                    icon: Icons.grid_view_rounded,
+                    title: 'No draft batches to review',
+                    message:
+                        'The generated set is empty, or all draft batches were already cleared.',
+                  ),
                 )
               else
                 ..._reviewBatches.map(
                   (batch) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _ReviewBatchCard(
-                      batch: batch,
-                      batchIndex: _reviewBatches.indexOf(batch),
-                      isSelected: batch.id == _selectedReviewBatchId,
-                      selectedRider: _selectedRider(batch.id),
-                      suggestedRider: _suggestedRiders[batch.id],
-                      previewChild:
-                          _showMapView && batch.id == _selectedReviewBatchId
-                          ? _ReviewMapPreview(
-                              batch: batch,
-                              detail: _reviewBatchDetails[batch.id],
-                              isLoading: _loadingReviewBatchIds.contains(
-                                batch.id,
-                              ),
-                            )
-                          : null,
-                      onSelect: () => _selectReviewBatch(batch),
-                      onPickRider: () => _pickRiderForBatch(batch),
-                      onEdit: () => _openBatchEditor(batch),
-                      onDelete: () => _deleteDraftBatch(batch),
+                    child: TestKeys.semantics(
+                      TestKeys.adminFlowBatchCard(batch.id),
+                      _ReviewBatchCard(
+                        key: TestKeys.adminFlowBatchCard(batch.id),
+                        batch: batch,
+                        batchIndex: _reviewBatches.indexOf(batch),
+                        isSelected: batch.id == _selectedReviewBatchId,
+                        selectedRider: _selectedRider(batch.id),
+                        suggestedRider: _suggestedRiders[batch.id],
+                        previewChild:
+                            _showMapView && batch.id == _selectedReviewBatchId
+                            ? _ReviewMapPreview(
+                                batch: batch,
+                                detail: _reviewBatchDetails[batch.id],
+                                isLoading: _loadingReviewBatchIds.contains(
+                                  batch.id,
+                                ),
+                              )
+                            : null,
+                        onSelect: () => _selectReviewBatch(batch),
+                        onPickRider: () => _pickRiderForBatch(batch),
+                        onEdit: () => _openBatchEditor(batch),
+                        onDelete: () => _deleteDraftBatch(batch),
+                      ),
                     ),
                   ),
                 ),
@@ -1566,37 +1618,45 @@ class _AdminGenerateBatchesFlowScreenState
           child: Column(
             children: [
               if (_reviewBatches.isNotEmpty) ...[
-                OutlinedButton.icon(
-                  onPressed: _isConsolidating || _isConfirming
-                      ? null
-                      : _regenerateBatches,
-                  icon: _isConsolidating
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Regenerate Batches...'),
+                TestKeys.semantics(
+                  TestKeys.adminFlowRegenerateOpen,
+                  OutlinedButton.icon(
+                    key: TestKeys.adminFlowRegenerateOpen,
+                    onPressed: _isConsolidating || _isConfirming
+                        ? null
+                        : _regenerateBatches,
+                    icon: _isConsolidating
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Regenerate Batches...'),
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],
-              ElevatedButton(
-                onPressed:
-                    _allBatchesAssigned &&
-                        _unassignedStops.isEmpty &&
-                        !_isConfirming &&
-                        !_isDiscardingDrafts &&
-                        !_isConsolidating
-                    ? _confirmAssignments
-                    : null,
-                child: _isConfirming || _isDiscardingDrafts
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Confirm & Assign'),
+              TestKeys.semantics(
+                TestKeys.adminFlowConfirmAssign,
+                ElevatedButton(
+                  key: TestKeys.adminFlowConfirmAssign,
+                  onPressed:
+                      _allBatchesAssigned &&
+                          _unassignedStops.isEmpty &&
+                          !_isConfirming &&
+                          !_isDiscardingDrafts &&
+                          !_isConsolidating
+                      ? _confirmAssignments
+                      : null,
+                  child: _isConfirming || _isDiscardingDrafts
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Confirm & Assign'),
+                ),
               ),
             ],
           ),
@@ -1696,14 +1756,22 @@ class _AdminGenerateBatchesFlowScreenState
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: Column(
             children: [
-              ElevatedButton(
-                onPressed: () => context.go('/admin/orders?tab=batches'),
-                child: const Text('View Batches'),
+              TestKeys.semantics(
+                TestKeys.adminFlowViewBatches,
+                ElevatedButton(
+                  key: TestKeys.adminFlowViewBatches,
+                  onPressed: () => context.go('/admin/orders?tab=batches'),
+                  child: const Text('View Batches'),
+                ),
               ),
               const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => context.go('/admin'),
-                child: const Text('Back to Dashboard'),
+              TestKeys.semantics(
+                TestKeys.adminFlowBackToDashboard,
+                OutlinedButton(
+                  key: TestKeys.adminFlowBackToDashboard,
+                  onPressed: () => context.go('/admin'),
+                  child: const Text('Back to Dashboard'),
+                ),
               ),
             ],
           ),
@@ -1833,17 +1901,25 @@ class _MapListToggle extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: _ToggleOption(
-              label: 'Map View',
-              selected: showMapView,
-              onTap: () => onChanged(true),
+            child: TestKeys.semantics(
+              TestKeys.adminFlowToggle('Map View'),
+              _ToggleOption(
+                key: TestKeys.adminFlowToggle('Map View'),
+                label: 'Map View',
+                selected: showMapView,
+                onTap: () => onChanged(true),
+              ),
             ),
           ),
           Expanded(
-            child: _ToggleOption(
-              label: 'List View',
-              selected: !showMapView,
-              onTap: () => onChanged(false),
+            child: TestKeys.semantics(
+              TestKeys.adminFlowToggle('List View'),
+              _ToggleOption(
+                key: TestKeys.adminFlowToggle('List View'),
+                label: 'List View',
+                selected: !showMapView,
+                onTap: () => onChanged(false),
+              ),
             ),
           ),
         ],
@@ -1854,6 +1930,7 @@ class _MapListToggle extends StatelessWidget {
 
 class _ToggleOption extends StatelessWidget {
   const _ToggleOption({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
@@ -2002,10 +2079,15 @@ class _ReviewMapPreview extends StatelessWidget {
     final batch = this.batch;
     final detail = this.detail;
     if (batch == null) {
-      return const EmptyStateCard(
-        icon: Icons.map_outlined,
-        title: 'Select a batch',
-        message: 'Tap a generated batch below to preview its stops on the map.',
+      return TestKeys.semantics(
+        TestKeys.adminFlowSelectBatchHint,
+        const EmptyStateCard(
+          key: TestKeys.adminFlowSelectBatchHint,
+          icon: Icons.map_outlined,
+          title: 'Select a batch',
+          message:
+              'Tap a generated batch below to preview its stops on the map.',
+        ),
       );
     }
 
@@ -2154,6 +2236,7 @@ class _ReviewMapPreview extends StatelessWidget {
 
 class _ReviewBatchCard extends StatelessWidget {
   const _ReviewBatchCard({
+    super.key,
     required this.batch,
     required this.batchIndex,
     required this.isSelected,
@@ -2246,7 +2329,7 @@ class _ReviewBatchCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton(
+                        child: TestKeys.semantics(TestKeys.adminFlowBatchPickRider(batch.id), OutlinedButton(key: TestKeys.adminFlowBatchPickRider(batch.id), 
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 48),
                           ),
@@ -2257,16 +2340,16 @@ class _ReviewBatchCard extends StatelessWidget {
                                 : selectedRider!.fullName,
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ),
+                        ),),
                       ),
                       const SizedBox(width: 10),
-                      OutlinedButton(
+                      TestKeys.semantics(TestKeys.adminFlowBatchEdit(batch.id), OutlinedButton(key: TestKeys.adminFlowBatchEdit(batch.id), 
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 48),
                         ),
                         onPressed: onEdit,
                         child: const Text('View and Edit'),
-                      ),
+                      ),),
                     ],
                   ),
                 ],
@@ -2380,59 +2463,71 @@ class _ReviewBatchCard extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 44),
-                                side: BorderSide(
-                                  color: selectedRider != null
+                            child: TestKeys.semantics(
+                              TestKeys.adminFlowBatchPickRider(batch.id),
+                              OutlinedButton.icon(
+                                key: TestKeys.adminFlowBatchPickRider(batch.id),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
+                                  side: BorderSide(
+                                    color: selectedRider != null
+                                        ? AppColors.teal
+                                        : AppColors.border,
+                                  ),
+                                  foregroundColor: selectedRider != null
                                       ? AppColors.teal
-                                      : AppColors.border,
+                                      : null,
                                 ),
-                                foregroundColor: selectedRider != null
-                                    ? AppColors.teal
-                                    : null,
+                                onPressed: onPickRider,
+                                icon: Icon(
+                                  selectedRider != null
+                                      ? Icons.check_circle_outline_rounded
+                                      : Icons.person_add_alt_1_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  selectedRider == null
+                                      ? 'Assign Rider'
+                                      : selectedRider!.fullName,
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
                               ),
-                              onPressed: onPickRider,
-                              icon: Icon(
-                                selectedRider != null
-                                    ? Icons.check_circle_outline_rounded
-                                    : Icons.person_add_alt_1_rounded,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TestKeys.semantics(
+                            TestKeys.adminFlowBatchEdit(batch.id),
+                            FilledButton.icon(
+                              key: TestKeys.adminFlowBatchEdit(batch.id),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                backgroundColor: AppColors.primary,
+                              ),
+                              onPressed: onEdit,
+                              icon: const Icon(
+                                Icons.visibility_rounded,
                                 size: 18,
                               ),
-                              label: Text(
-                                selectedRider == null
-                                    ? 'Assign Rider'
-                                    : selectedRider!.fullName,
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
+                              label: const Text('Edit'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TestKeys.semantics(
+                            TestKeys.adminFlowBatchRemove(batch.id),
+                            IconButton(
+                              key: TestKeys.adminFlowBatchRemove(batch.id),
+                              onPressed: onDelete,
+                              style: IconButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                minimumSize: const Size(44, 44),
                               ),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 20,
+                              ),
+                              tooltip: 'Remove batch',
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 44),
-                              backgroundColor: AppColors.primary,
-                            ),
-                            onPressed: onEdit,
-                            icon: const Icon(
-                              Icons.visibility_rounded,
-                              size: 18,
-                            ),
-                            label: const Text('Edit'),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            onPressed: onDelete,
-                            style: IconButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              minimumSize: const Size(44, 44),
-                            ),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 20,
-                            ),
-                            tooltip: 'Remove batch',
                           ),
                         ],
                       ),
@@ -2546,17 +2641,17 @@ class _ConstraintStepper extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   if (_hasSubtitle) ...[
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ],
@@ -2572,24 +2667,27 @@ class _ConstraintStepper extends StatelessWidget {
                   onPressed: value > min ? () => onChanged(value - 1) : null,
                 ),
                 const SizedBox(width: 4),
-                Container(
-                  key: ValueKey('$keyPrefix.value'),
-                  width: 52,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  decoration: BoxDecoration(
-                    color: value == 0
-                        ? AppColors.surfaceAlt
-                        : AppColors.primaryTint,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    displayValue,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                TestKeys.semantics(
+                  TestKeys.batchConstraintValue(keyPrefix),
+                  Container(
+                    key: TestKeys.batchConstraintValue(keyPrefix),
+                    width: 52,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
                       color: value == 0
-                          ? AppColors.textSecondary
-                          : AppColors.primary,
+                          ? AppColors.surfaceAlt
+                          : AppColors.primaryTint,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      displayValue,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: value == 0
+                            ? AppColors.textSecondary
+                            : AppColors.primary,
+                      ),
                     ),
                   ),
                 ),
@@ -2607,7 +2705,11 @@ class _ConstraintStepper extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Icon(Icons.info_outline_rounded, size: 13, color: AppColors.amber),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 13,
+                color: AppColors.amber,
+              ),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
@@ -2635,7 +2737,7 @@ class _StepperButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEnabled = onPressed != null;
-    return InkWell(
+    final button = InkWell(
       onTap: onPressed,
       borderRadius: BorderRadius.circular(8),
       child: Container(
@@ -2658,6 +2760,11 @@ class _StepperButton extends StatelessWidget {
         ),
       ),
     );
+
+    final buttonKey = key;
+    return buttonKey is ValueKey<String>
+        ? TestKeys.semantics(buttonKey, button)
+        : button;
   }
 }
 
@@ -2831,23 +2938,31 @@ class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
+                child: TestKeys.semantics(
+                  TestKeys.adminFlowRegenCancel,
+                  OutlinedButton(
+                    key: TestKeys.adminFlowRegenCancel,
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton(
-                  onPressed: _hasConflict
-                      ? null
-                      : () => Navigator.of(context).pop(
-                          _BatchConstraints(
-                            maxStopsPerBatch: _maxStops,
-                            minStopsPerBatch: _minStops,
+                child: TestKeys.semantics(
+                  TestKeys.adminFlowRegenConfirm,
+                  ElevatedButton(
+                    key: TestKeys.adminFlowRegenConfirm,
+                    onPressed: _hasConflict
+                        ? null
+                        : () => Navigator.of(context).pop(
+                            _BatchConstraints(
+                              maxStopsPerBatch: _maxStops,
+                              minStopsPerBatch: _minStops,
+                            ),
                           ),
-                        ),
-                  child: const Text('Regenerate'),
+                    child: const Text('Regenerate'),
+                  ),
                 ),
               ),
             ],
@@ -2915,12 +3030,16 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
           ),
           const SizedBox(height: 14),
           if (widget.riders.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: EmptyStateCard(
-                icon: Icons.person_off_outlined,
-                title: 'No riders found',
-                message: 'Add rider accounts before generating batches.',
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: TestKeys.semantics(
+                TestKeys.adminFlowRidersEmpty,
+                EmptyStateCard(
+                  key: TestKeys.adminFlowRidersEmpty,
+                  icon: Icons.person_off_outlined,
+                  title: 'No riders found',
+                  message: 'Add rider accounts before generating batches.',
+                ),
               ),
             )
           else
@@ -2945,31 +3064,35 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
                       : rider.status == 'on_route'
                       ? 'On Route'
                       : 'Offline';
-                  return CheckboxListTile(
-                    value: isSelected,
-                    onChanged: (v) => setState(() {
-                      if (v == true) {
-                        _selectedIds.add(rider.id);
-                      } else {
-                        _selectedIds.remove(rider.id);
-                      }
-                    }),
-                    title: Text(
-                      rider.fullName,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                  return TestKeys.semantics(
+                    TestKeys.adminFlowRiderOption(rider.id),
+                    CheckboxListTile(
+                      key: TestKeys.adminFlowRiderOption(rider.id),
+                      value: isSelected,
+                      onChanged: (v) => setState(() {
+                        if (v == true) {
+                          _selectedIds.add(rider.id);
+                        } else {
+                          _selectedIds.remove(rider.id);
+                        }
+                      }),
+                      title: Text(
+                        rider.fullName,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    subtitle: Text(
-                      statusLabel,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: statusColor,
-                        fontWeight: FontWeight.w600,
+                      subtitle: Text(
+                        statusLabel,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: statusColor,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
+                      activeColor: AppColors.primary,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.trailing,
                     ),
-                    activeColor: AppColors.primary,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.trailing,
                   );
                 },
               ),
@@ -2977,14 +3100,18 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
-              onPressed: count > 0
-                  ? () => Navigator.of(context).pop(_selectedIds.toList())
-                  : null,
-              child: Text(
-                count == 0
-                    ? 'Select at least one rider to continue'
-                    : 'Continue with $count rider${count == 1 ? '' : 's'}',
+            child: TestKeys.semantics(
+              TestKeys.adminFlowRiderPickSubmit,
+              ElevatedButton(
+                key: TestKeys.adminFlowRiderPickSubmit,
+                onPressed: count > 0
+                    ? () => Navigator.of(context).pop(_selectedIds.toList())
+                    : null,
+                child: Text(
+                  count == 0
+                      ? 'Select at least one rider to continue'
+                      : 'Continue with $count rider${count == 1 ? '' : 's'}',
+                ),
               ),
             ),
           ),
@@ -3182,71 +3309,81 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                   final subtitle = rider.coverageZone.isEmpty
                       ? rider.email
                       : '${rider.coverageZone.join(', ')} • ${formatStatusLabel(rider.status)}';
-                  return InkWell(
-                    onTap: () => setState(() => _selectedRiderId = rider.id),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primaryTint
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
+                  return TestKeys.semantics(
+                    TestKeys.adminFlowRiderOption(rider.id),
+                    InkWell(
+                      key: TestKeys.adminFlowRiderOption(rider.id),
+                      onTap: () => setState(() => _selectedRiderId = rider.id),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
                           color: selected
-                              ? AppColors.primary
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: selected
-                                ? AppColors.primary
-                                : AppColors.surfaceAlt,
-                            foregroundColor: selected
-                                ? Colors.white
-                                : AppColors.textSecondary,
-                            child: const Icon(Icons.electric_moped_rounded),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  rider.fullName,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  subtitle,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  rider.currentBatchId == null
-                                      ? 'No active batch'
-                                      : rider.currentBatchId!,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(color: AppColors.textTertiary),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            selected
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
+                              ? AppColors.primaryTint
+                              : AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
                             color: selected
                                 ? AppColors.primary
-                                : AppColors.textTertiary,
+                                : AppColors.border,
                           ),
-                        ],
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: selected
+                                  ? AppColors.primary
+                                  : AppColors.surfaceAlt,
+                              foregroundColor: selected
+                                  ? Colors.white
+                                  : AppColors.textSecondary,
+                              child: const Icon(Icons.electric_moped_rounded),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    rider.fullName,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    subtitle,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    rider.currentBatchId == null
+                                        ? 'No active batch'
+                                        : rider.currentBatchId!,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: AppColors.textTertiary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              selected
+                                  ? Icons.radio_button_checked_rounded
+                                  : Icons.radio_button_off_rounded,
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.textTertiary,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -3254,16 +3391,20 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _selectedRiderId == null
-                  ? null
-                  : () {
-                      final rider = riders.firstWhere(
-                        (item) => item.id == _selectedRiderId,
-                      );
-                      Navigator.of(context).pop(rider);
-                    },
-              child: const Text('Use Rider'),
+            TestKeys.semantics(
+              TestKeys.adminFlowUseRider,
+              ElevatedButton(
+                key: TestKeys.adminFlowUseRider,
+                onPressed: _selectedRiderId == null
+                    ? null
+                    : () {
+                        final rider = riders.firstWhere(
+                          (item) => item.id == _selectedRiderId,
+                        );
+                        Navigator.of(context).pop(rider);
+                      },
+                child: const Text('Use Rider'),
+              ),
             ),
           ],
         ),
@@ -3337,16 +3478,24 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Cancel'),
+                  child: TestKeys.semantics(
+                    TestKeys.adminFlowDialogCancel,
+                    OutlinedButton(
+                      key: TestKeys.adminFlowDialogCancel,
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Cancel'),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('Confirm'),
+                  child: TestKeys.semantics(
+                    TestKeys.adminFlowDialogConfirm,
+                    ElevatedButton(
+                      key: TestKeys.adminFlowDialogConfirm,
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: const Text('Confirm'),
+                    ),
                   ),
                 ),
               ],
@@ -3561,9 +3710,13 @@ class _ManageUnassignedStopsSheetState
             padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding + 24),
             child: SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(_assignedIds),
-                child: const Text('Done'),
+              child: TestKeys.semantics(
+                TestKeys.adminFlowDone,
+                ElevatedButton(
+                  key: TestKeys.adminFlowDone,
+                  onPressed: () => Navigator.of(context).pop(_assignedIds),
+                  child: const Text('Done'),
+                ),
               ),
             ),
           ),
@@ -3695,17 +3848,21 @@ class _UnassignedStopRow extends StatelessWidget {
               const SizedBox(width: 10),
               SizedBox(
                 height: 36,
-                child: ElevatedButton(
-                  onPressed: selectedBatchId != null && !isAssigning
-                      ? onAssign
-                      : null,
-                  child: isAssigning
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Assign'),
+                child: TestKeys.semantics(
+                  TestKeys.adminFlowAssignSubmit,
+                  ElevatedButton(
+                    key: TestKeys.adminFlowAssignSubmit,
+                    onPressed: selectedBatchId != null && !isAssigning
+                        ? onAssign
+                        : null,
+                    child: isAssigning
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Assign'),
+                  ),
                 ),
               ),
             ],
@@ -3821,17 +3978,21 @@ class _UnassignedStopCard extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: SizedBox(
               height: 38,
-              child: ElevatedButton(
-                onPressed: selectedBatchId != null && !isAssigning
-                    ? onAssign
-                    : null,
-                child: isAssigning
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Assign'),
+              child: TestKeys.semantics(
+                TestKeys.adminFlowAssignConfirm(stop.id),
+                ElevatedButton(
+                  key: TestKeys.adminFlowAssignConfirm(stop.id),
+                  onPressed: selectedBatchId != null && !isAssigning
+                      ? onAssign
+                      : null,
+                  child: isAssigning
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Assign'),
+                ),
               ),
             ),
           ),

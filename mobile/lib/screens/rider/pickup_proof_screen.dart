@@ -277,9 +277,16 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
             children: [
               CenteredTitleBar(
                 title: 'Pickup Proof',
-                leading: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                leading: TestKeys.semantics(
+                  TestKeys.riderPickupBack,
+                  IconButton(
+                    key: TestKeys.riderPickupBack,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -294,17 +301,25 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                               child: Center(child: CircularProgressIndicator()),
                             )
                           : snapshot.hasError
-                          ? EmptyStateCard(
-                              icon: Icons.error_outline_rounded,
-                              title: 'Unable to load pickup',
-                              message: describeError(ref, snapshot.error),
+                          ? TestKeys.semantics(
+                              TestKeys.riderPickupError,
+                              EmptyStateCard(
+                                key: TestKeys.riderPickupError,
+                                icon: Icons.error_outline_rounded,
+                                title: 'Unable to load pickup',
+                                message: describeError(ref, snapshot.error),
+                              ),
                             )
                           : detail == null
-                          ? const EmptyStateCard(
-                              icon: Icons.route_rounded,
-                              title: 'Pickup stop not found',
-                              message:
-                                  'The selected pickup stop could not be loaded.',
+                          ? TestKeys.semantics(
+                              TestKeys.riderPickupNotFound,
+                              const EmptyStateCard(
+                                key: TestKeys.riderPickupNotFound,
+                                icon: Icons.route_rounded,
+                                title: 'Pickup stop not found',
+                                message:
+                                    'The selected pickup stop could not be loaded.',
+                              ),
                             )
                           : _buildContent(context, detail),
                     ),
@@ -567,4 +582,4 @@ class _PickupCameraPlaceholder extends StatelessWidget {
 }
 
 const _testPhotoJpegBase64 =
-    '/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQEBUQEBAVFQ8PEA8PDw8QDw8PDw8QFREWFhURFRUYHSggGBolGxUVITEhJSkrLi4uFx8zODMsNygtLisBCgoKDg0OGhAQGi0lHyUtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAAEAAQMBIgACEQEDEQH/xAAXAAADAQAAAAAAAAAAAAAAAAAAAQID/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEAMQAAAB6gD/xAAVEAEBAAAAAAAAAAAAAAAAAAABAP/aAAgBAQABPwCf/8QAFBEBAAAAAAAAAAAAAAAAAAAAEP/aAAgBAgEBPwCf/8QAFBEBAAAAAAAAAAAAAAAAAAAAEP/aAAgBAwEBPwCf/9k=';
+    '/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A/fyiiigD/9k=';

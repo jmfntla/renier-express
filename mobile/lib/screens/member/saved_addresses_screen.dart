@@ -164,9 +164,13 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
         children: [
           CenteredTitleBar(
             title: 'Saved Addresses',
-            leading: IconButton(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.savedAddressesBack,
+              IconButton(
+                key: TestKeys.savedAddressesBack,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
           ),
           Container(
@@ -199,9 +203,13 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
                                 ?.copyWith(color: AppColors.textSecondary),
                           ),
                           const SizedBox(height: 16),
-                          OutlinedButton(
-                            onPressed: () => _load(forceRefresh: true),
-                            child: const Text('Retry'),
+                          TestKeys.semantics(
+                            TestKeys.savedAddressesRetry,
+                            OutlinedButton(
+                              key: TestKeys.savedAddressesRetry,
+                              onPressed: () => _load(forceRefresh: true),
+                              child: const Text('Retry'),
+                            ),
                           ),
                         ],
                       ),
@@ -267,12 +275,16 @@ class _AddressTab extends StatelessWidget {
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: EmptyStateCard(
-                    icon: Icons.location_on_outlined,
-                    title: isSender
-                        ? 'No pickup locations'
-                        : 'No saved recipients',
-                    message: emptyMessage,
+                  child: TestKeys.semantics(
+                    TestKeys.savedAddressesEmpty,
+                    EmptyStateCard(
+                      key: TestKeys.savedAddressesEmpty,
+                      icon: Icons.location_on_outlined,
+                      title: isSender
+                          ? 'No pickup locations'
+                          : 'No saved recipients',
+                      message: emptyMessage,
+                    ),
                   ),
                 ),
               )
@@ -424,26 +436,34 @@ class _AddressCard extends StatelessWidget {
           ),
           Column(
             children: [
-              IconButton(
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 18,
-                  color: AppColors.textSecondary,
+              TestKeys.semantics(
+                TestKeys.savedAddressEdit(address.id),
+                IconButton(
+                  key: TestKeys.savedAddressEdit(address.id),
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                  onPressed: onEdit,
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
                 ),
-                onPressed: onEdit,
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
               ),
               const SizedBox(height: 4),
-              IconButton(
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
-                  size: 18,
-                  color: AppColors.primary,
+              TestKeys.semantics(
+                TestKeys.savedAddressDelete(address.id),
+                IconButton(
+                  key: TestKeys.savedAddressDelete(address.id),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  onPressed: onDelete,
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
                 ),
-                onPressed: onDelete,
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
               ),
             ],
           ),

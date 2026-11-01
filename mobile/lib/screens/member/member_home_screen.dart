@@ -278,10 +278,14 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               child: Center(child: CircularProgressIndicator()),
                             )
                           else if (snapshot.hasError)
-                            EmptyStateCard(
-                              icon: Icons.error_outline_rounded,
-                              title: 'Failed to load bookings',
-                              message: describeError(ref, snapshot.error),
+                            TestKeys.semantics(
+                              TestKeys.memberHomeError,
+                              EmptyStateCard(
+                                key: TestKeys.memberHomeError,
+                                icon: Icons.error_outline_rounded,
+                                title: 'Failed to load bookings',
+                                message: describeError(ref, snapshot.error),
+                              ),
                             )
                           else if (activeBookings.isEmpty)
                             TestKeys.semantics(

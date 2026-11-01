@@ -316,14 +316,22 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
         children: [
           CenteredTitleBar(
             title: widget.title,
-            leading: IconButton(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            leading: TestKeys.semantics(
+              TestKeys.addressPickerClose,
+              IconButton(
+                key: TestKeys.addressPickerClose,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
             ),
-            trailing: IconButton(
-              tooltip: 'Use address',
-              onPressed: _confirm,
-              icon: const Icon(Icons.check_rounded, size: 22),
+            trailing: TestKeys.semantics(
+              TestKeys.addressPickerUse,
+              IconButton(
+                key: TestKeys.addressPickerUse,
+                tooltip: 'Use address',
+                onPressed: _confirm,
+                icon: const Icon(Icons.check_rounded, size: 22),
+              ),
             ),
           ),
           Expanded(
@@ -347,14 +355,18 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _queryController.text.isEmpty
                           ? null
-                          : IconButton(
-                              tooltip: 'Clear',
-                              onPressed: () {
-                                _queryController.clear();
-                                _onQueryChanged('');
-                                setState(() => _searchError = null);
-                              },
-                              icon: const Icon(Icons.close_rounded),
+                          : TestKeys.semantics(
+                              TestKeys.addressClearSearch,
+                              IconButton(
+                                key: TestKeys.addressClearSearch,
+                                tooltip: 'Clear',
+                                onPressed: () {
+                                  _queryController.clear();
+                                  _onQueryChanged('');
+                                  setState(() => _searchError = null);
+                                },
+                                icon: const Icon(Icons.close_rounded),
+                              ),
                             ),
                     ),
                   ),
@@ -453,17 +465,21 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _isLocating ? null : _useCurrentLocation,
-                        icon: _isLocating
-                            ? const SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.my_location_rounded, size: 18),
-                        label: Text(_isLocating ? 'Locating...' : 'Use GPS'),
+                      child: TestKeys.semantics(
+                        TestKeys.addressUseLocation,
+                        OutlinedButton.icon(
+                          key: TestKeys.addressUseLocation,
+                          onPressed: _isLocating ? null : _useCurrentLocation,
+                          icon: _isLocating
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.my_location_rounded, size: 18),
+                          label: Text(_isLocating ? 'Locating...' : 'Use GPS'),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -510,17 +526,21 @@ class _PredictionList extends StatelessWidget {
       child: Column(
         children: [
           for (var index = 0; index < predictions.length; index++) ...[
-            ListTile(
-              leading: const Icon(
-                Icons.location_on_outlined,
-                color: AppColors.primary,
+            TestKeys.semantics(
+              TestKeys.addressSuggestion(index),
+              ListTile(
+                key: TestKeys.addressSuggestion(index),
+                leading: const Icon(
+                  Icons.location_on_outlined,
+                  color: AppColors.primary,
+                ),
+                title: Text(
+                  predictions[index].description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => onSelected(predictions[index]),
               ),
-              title: Text(
-                predictions[index].description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () => onSelected(predictions[index]),
             ),
             if (index < predictions.length - 1)
               const Divider(height: 1, color: AppColors.border),
@@ -658,18 +678,26 @@ class _MapPreviewState extends State<_MapPreview> {
               bottom: 8,
               child: Column(
                 children: [
-                  MapControlButton(
-                    icon: Icons.add_rounded,
-                    onTap: () =>
-                        _controller?.animateCamera(CameraUpdate.zoomIn()),
-                    tooltip: 'Zoom in',
+                  TestKeys.semantics(
+                    TestKeys.addressMapZoomIn,
+                    MapControlButton(
+                      key: TestKeys.addressMapZoomIn,
+                      icon: Icons.add_rounded,
+                      onTap: () =>
+                          _controller?.animateCamera(CameraUpdate.zoomIn()),
+                      tooltip: 'Zoom in',
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  MapControlButton(
-                    icon: Icons.remove_rounded,
-                    onTap: () =>
-                        _controller?.animateCamera(CameraUpdate.zoomOut()),
-                    tooltip: 'Zoom out',
+                  TestKeys.semantics(
+                    TestKeys.addressMapZoomOut,
+                    MapControlButton(
+                      key: TestKeys.addressMapZoomOut,
+                      icon: Icons.remove_rounded,
+                      onTap: () =>
+                          _controller?.animateCamera(CameraUpdate.zoomOut()),
+                      tooltip: 'Zoom out',
+                    ),
                   ),
                 ],
               ),

@@ -390,6 +390,418 @@ class TestKeys {
   static const notificationsClearAll = ValueKey('notifications.clear_all');
   static const notificationsLoadMore = ValueKey('notifications.load_more');
 
+  static const accountBack = ValueKey('account.back');
+  static const accountConfirmPassword = ValueKey('account.confirm_password');
+  static const accountContact = ValueKey('account.contact');
+  static const accountCurrentPassword = ValueKey('account.current_password');
+  static const accountFullName = ValueKey('account.full_name');
+  static const accountChangeEmailCode = ValueKey('account.change_email.code');
+  static const accountNewEmail = ValueKey('account.new_email');
+  static const accountNewPassword = ValueKey('account.new_password');
+  static const accountOldPassword = ValueKey('account.old_password');
+  static ValueKey<String> accountPasswordVisibility(String slot) =>
+      ValueKey('account.password_visibility.$slot');
+  static const accountSubmit = ValueKey('account.submit');
+  static const accountUseDifferentEmail = ValueKey(
+    'account.use_different_email',
+  );
+  static const addressClearSearch = ValueKey('address.clear_search');
+  static const addressMapZoomIn = ValueKey('address.map_zoom_in');
+  static const addressMapZoomOut = ValueKey('address.map_zoom_out');
+  static const addressPickerClose = ValueKey('address.picker_close');
+  static const addressPickerUse = ValueKey('address.picker_use');
+  static const addressUseLocation = ValueKey('address.use_current_location');
+  static const adminAiForecastEmpty = ValueKey(
+    'admin.ai_insights.forecast_empty',
+  );
+  static const adminAiInsightsError = ValueKey('admin.ai_insights.error');
+  static const adminBatchAddOrders = ValueKey('admin.batch.add_orders');
+  static const adminBatchAddToBatch = ValueKey('admin.batch.add_to_batch');
+  static const adminBatchChangeRider = ValueKey('admin.batch.change_rider');
+  static const adminBatchEditRoute = ValueKey('admin.batch.edit_route');
+  static const adminBatchError = ValueKey('admin.batch.error');
+  static const adminBatchListEmpty = ValueKey('admin.batch.list_empty');
+  static const adminBatchListError = ValueKey('admin.batch.list_error');
+  static const adminBatchMenu = ValueKey('admin.batch.menu');
+  static const adminBatchMergeEmpty = ValueKey('admin.batch.merge_empty');
+  static const adminBatchMergeError = ValueKey('admin.batch.merge_error');
+  static const adminBatchMergeSubmit = ValueKey('admin.batch.merge_submit');
+  static const adminBatchMoveStopSubmit = ValueKey(
+    'admin.batch.move_stop_submit',
+  );
+  static const adminBatchOptimizeInline = ValueKey(
+    'admin.batch.optimize_inline',
+  );
+  static const adminBatchOrdersEmpty = ValueKey('admin.batch.orders_empty');
+  static const adminBatchOrdersError = ValueKey('admin.batch.orders_error');
+  static const adminBatchRetry = ValueKey('admin.batch.retry');
+  static const adminBatchRiderConfirm = ValueKey('admin.batch.rider_confirm');
+  static const adminBatchRouteSave = ValueKey('admin.batch.route_save');
+  static const adminBatchRunVrp = ValueKey('admin.batch.run_vrp');
+  static const adminBatchSplitClear = ValueKey('admin.batch.split_clear');
+  static const adminBatchSplitSelectAll = ValueKey(
+    'admin.batch.split_select_all',
+  );
+  static const adminBatchSplitSubmit = ValueKey('admin.batch.split_submit');
+  static ValueKey<String> adminBatchStopMove(String stopId) =>
+      ValueKey('admin.batch.stop_move.$stopId');
+  static ValueKey<String> adminBatchStopRemove(String stopId) =>
+      ValueKey('admin.batch.stop_remove.$stopId');
+  static ValueKey<String> adminFlowAssignConfirm(String stopId) =>
+      ValueKey('admin.flow.assign_confirm.$stopId');
+  static const adminFlowAssignManually = ValueKey('admin.flow.assign_manually');
+  static const adminFlowAssignSubmit = ValueKey('admin.flow.assign_submit');
+  static const adminFlowBack = ValueKey('admin.flow.back');
+  static const adminFlowBackReview = ValueKey('admin.flow.back_review');
+  static const adminFlowBackToDashboard = ValueKey(
+    'admin.flow.back_to_dashboard',
+  );
+  static const adminFlowCancel = ValueKey('admin.flow.cancel');
+  static const adminFlowCancelStep = ValueKey('admin.flow.cancel_step');
+  static const adminFlowConfirmAssign = ValueKey('admin.flow.confirm_assign');
+  static const adminFlowContinue = ValueKey('admin.flow.continue');
+  static const adminFlowDateError = ValueKey('admin.flow.date_error');
+  static const adminFlowDialogCancel = ValueKey('admin.flow.dialog_cancel');
+  static const adminFlowDialogConfirm = ValueKey('admin.flow.dialog_confirm');
+  static const adminFlowDone = ValueKey('admin.flow.done');
+  static const adminFlowPickDate = ValueKey('admin.flow.pick_date');
+  static const adminFlowRegenCancel = ValueKey('admin.flow.regen_cancel');
+  static const adminFlowRegenConfirm = ValueKey('admin.flow.regen_confirm');
+  static const adminFlowRegenerate = ValueKey('admin.flow.regenerate');
+  static const adminFlowRegenerateOpen = ValueKey('admin.flow.regenerate_open');
+  static const adminFlowReset = ValueKey('admin.flow.reset');
+  static const adminFlowRetry = ValueKey('admin.flow.retry');
+  static const adminFlowReviewEmpty = ValueKey('admin.flow.review_empty');
+  static const adminFlowRiderPickSubmit = ValueKey(
+    'admin.flow.rider_pick_submit',
+  );
+  static const adminFlowRidersEmpty = ValueKey('admin.flow.riders_empty');
+  static const adminFlowSelectBatchHint = ValueKey(
+    'admin.flow.select_batch_hint',
+  );
+  static const adminFlowUseRider = ValueKey('admin.flow.use_rider');
+  static const adminFlowViewBatches = ValueKey('admin.flow.view_batches');
+  static const adminHomeAiInsights = ValueKey('admin.home.ai_insights');
+  static const adminHomeError = ValueKey('admin.home.error');
+  static const adminHomeGenerateInvite = ValueKey('admin.home.generate_invite');
+  static const adminHomeNewManualDelivery = ValueKey(
+    'admin.home.new_manual_delivery',
+  );
+  static const adminHomeStatBatches = ValueKey('admin.home.stat.batches');
+  static const adminHomeStatDeliveries = ValueKey('admin.home.stat.deliveries');
+  static const adminHomeStatPending = ValueKey('admin.home.stat.pending');
+  static const adminHomeStatRiders = ValueKey('admin.home.stat.riders');
+  static const adminHomeViewAllOrders = ValueKey('admin.home.view_all_orders');
+  static ValueKey<String> adminInviteCopy(String inviteId) =>
+      ValueKey('admin.invite.copy.$inviteId');
+  static const adminInviteDialogClose = ValueKey('admin.invite_dialog.close');
+  static const adminInviteDialogCopy = ValueKey('admin.invite_dialog.copy');
+  static const adminInviteEmpty = ValueKey('admin.invite.empty');
+  static const adminInviteError = ValueKey('admin.invite.error');
+  static const adminInviteStatExpired = ValueKey('admin.invite.stat_expired');
+  static const adminInviteStatPending = ValueKey('admin.invite.stat_pending');
+  static const adminInviteStatUsed = ValueKey('admin.invite.stat_used');
+  static const adminProfileCapacityCancel = ValueKey(
+    'admin.profile.capacity_cancel',
+  );
+  static const adminProfileCapacityField = ValueKey(
+    'admin.profile.capacity_field',
+  );
+  static const adminProfileCapacitySave = ValueKey(
+    'admin.profile.capacity_save',
+  );
+  static const adminProfileCutoffCancel = ValueKey(
+    'admin.profile.cutoff_cancel',
+  );
+  static const adminProfileCutoffField = ValueKey('admin.profile.cutoff_field');
+  static const adminProfileCutoffSave = ValueKey('admin.profile.cutoff_save');
+  static const adminProfileFeeCancel = ValueKey('admin.profile.fee_cancel');
+  static const adminProfileFeeField = ValueKey('admin.profile.fee_field');
+  static const adminProfileFeeSave = ValueKey('admin.profile.fee_save');
+  static const forgotPasswordBack = ValueKey('forgot_password.back');
+  static const forgotPasswordRepeat = ValueKey('forgot_password.repeat');
+  static const forgotPasswordUseOther = ValueKey(
+    'forgot_password.use_different_email',
+  );
+  static const forgotPasswordVisibility = ValueKey(
+    'forgot_password.password_visibility',
+  );
+  static const loginPasswordVisibility = ValueKey('login.password_visibility');
+  static const memberOrdersError = ValueKey('member.orders.error');
+  static const memberOrdersSearch = ValueKey('member.orders.search');
+  static const memberOrdersSearchClear = ValueKey('member.orders.search_clear');
+  static ValueKey<String> notificationPreferencesSwitch(
+    String category,
+    String channel,
+  ) => ValueKey('notification_preferences.$category.$channel');
+
+  static const notificationPrefsBack = ValueKey('notification_prefs.back');
+  static const notificationPrefsError = ValueKey('notification_prefs.error');
+  static const notificationPrefsRetry = ValueKey('notification_prefs.retry');
+  static const riderEarningsBack = ValueKey('rider.earnings.back');
+  static const riderEarningsEmpty = ValueKey('rider.earnings.empty');
+  static const riderEarningsError = ValueKey('rider.earnings.error');
+  static const riderHistoryEmpty = ValueKey('rider.history.empty');
+  static const riderHistoryError = ValueKey('rider.history.error');
+
+  /// Identifies a history filter option by its value.
+  static ValueKey<String> riderHistoryFilter(String value) =>
+      ValueKey('rider.history.filter.$value');
+
+  /// Filter chips, renamed from load-more because this screen has no pagination.
+  static ValueKey<String> riderHistoryFilterChip(String slot) =>
+      ValueKey('rider.history.filter_chip.$slot');
+  static const riderHistoryRangeEmpty = ValueKey('rider.history.range_empty');
+  static const riderHomeAccept = ValueKey('rider.home.accept');
+  static const riderHomeActiveBatchOpen = ValueKey(
+    'rider.home.active_batch_open',
+  );
+  static const riderHomeDecline = ValueKey('rider.home.decline');
+  static const riderHomeEarningsCard = ValueKey('rider.home.earnings_card');
+  static const riderHomeError = ValueKey('rider.home.error');
+  static const riderHomeNoActiveBatch = ValueKey('rider.home.no_active_batch');
+  static const riderHomeNoBatches = ValueKey('rider.home.no_batches');
+
+  /// Identifies the View Batch action for one batch.
+  static ValueKey<String> riderHomeViewBatch(String batchId) =>
+      ValueKey('rider.home.view_batch.$batchId');
+  static const riderPickupBack = ValueKey('rider.pickup.back');
+  static const riderPickupError = ValueKey('rider.pickup.error');
+  static const riderPickupNotFound = ValueKey('rider.pickup.not_found');
+  static const riderPodAmount = ValueKey('rider.pod.amount');
+  static const riderPodBack = ValueKey('rider.pod.back');
+  static const riderPodClearSignature = ValueKey('rider.pod.clear_signature');
+  static const riderPodError = ValueKey('rider.pod.error');
+  static const riderPodRetake = ValueKey('rider.pod.retake');
+  static const riderPodShortReason = ValueKey('rider.pod.short_reason');
+  static const riderProfileCalendarNext = ValueKey(
+    'rider.profile.calendar_next',
+  );
+  static const riderProfileCalendarPrev = ValueKey(
+    'rider.profile.calendar_prev',
+  );
+  static const riderProfileError = ValueKey('rider.profile.error');
+  static const termsBack = ValueKey('terms.back');
+  static const verifyEmailBack = ValueKey('verify_email.back');
+
+  static ValueKey<String> addressSuggestion(int index) =>
+      ValueKey('address.suggestion.$index');
+
+  static ValueKey<String> adminBatchRiderOption(String riderId) =>
+      ValueKey('admin.batch.rider_option.$riderId');
+
+  static ValueKey<String> adminBatchStop(String stopId) =>
+      ValueKey('admin.batch.stop.$stopId');
+
+  static ValueKey<String> adminBatchStopPick(String stopId) =>
+      ValueKey('admin.batch.stop_pick.$stopId');
+
+  static ValueKey<String> adminBatchTarget(String batchId) =>
+      ValueKey('admin.batch.target.$batchId');
+
+  static ValueKey<String> adminFlowBatchCard(String batchId) =>
+      ValueKey('admin.flow.batch.$batchId');
+
+  static ValueKey<String> adminFlowBatchEdit(String batchId) =>
+      ValueKey('admin.flow.batch_edit.$batchId');
+
+  static ValueKey<String> adminFlowBatchPickRider(String batchId) =>
+      ValueKey('admin.flow.batch_pick_rider.$batchId');
+
+  static ValueKey<String> adminFlowBatchRemove(String batchId) =>
+      ValueKey('admin.flow.batch_remove.$batchId');
+
+  static ValueKey<String> adminFlowRiderOption(String riderId) =>
+      ValueKey('admin.flow.rider_option.$riderId');
+
+  static ValueKey<String> adminFlowToggle(String label) =>
+      ValueKey('admin.flow.toggle.${label.toLowerCase().replaceAll(' ', '_')}');
+
+  static ValueKey<String> adminHomePendingMember(String memberId) =>
+      ValueKey('admin.home.pending_member.$memberId');
+
+  static ValueKey<String> adminInviteFilter(String label) => ValueKey(
+    'admin.invite.filter.${label.toLowerCase().replaceAll(' ', '_')}',
+  );
+
+  static ValueKey<String> batchConstraintValue(String prefix) =>
+      ValueKey('$prefix.value');
+
+  static ValueKey<String> loginDemoChip(String label) =>
+      ValueKey('login.demo_chip.${label.toLowerCase().replaceAll(' ', '_')}');
+
+  static ValueKey<String> memberOrderTrack(String orderId) =>
+      ValueKey('member.orders.track.$orderId');
+
+  static ValueKey<String> riderBatchCard(String batchId) =>
+      ValueKey('rider.home.batch.$batchId');
+
+  static ValueKey<String> riderHistoryCard(String stopId) =>
+      ValueKey('rider.history.card.$stopId');
+
+  static ValueKey<String> riderProfileRangeTab(String label) => ValueKey(
+    'rider.profile.range.${label.toLowerCase().replaceAll(' ', '_')}',
+  );
+
+  static const riderProfileZonesExpand = ValueKey('rider.profile.zones_expand');
+  static const riderProfileZonesCollapse = ValueKey(
+    'rider.profile.zones_collapse',
+  );
+
+  static const adminManageRefresh = ValueKey('admin.manage.refresh');
+  static const adminManageError = ValueKey('admin.manage.error');
+  static const adminManageBatchesEmpty = ValueKey('admin.manage.batches_empty');
+  static const adminManageBatchesLoadMore = ValueKey(
+    'admin.manage.batches_load_more',
+  );
+  static const adminManageMembersEmpty = ValueKey('admin.manage.members_empty');
+  static const adminManageRidersEmpty = ValueKey('admin.manage.riders_empty');
+  static const adminManageOrdersEmpty = ValueKey('admin.manage.orders_empty');
+  static const adminManageOrdersLoadMore = ValueKey(
+    'admin.manage.orders_load_more',
+  );
+  static const adminManageDateClear = ValueKey('admin.manage.date_clear');
+  static const adminRidersAdd = ValueKey('admin.riders.add');
+  static const adminRiderPasswordCopy = ValueKey('admin.riders.password_copy');
+  static const adminRiderPasswordDone = ValueKey('admin.riders.password_done');
+  static const adminRiderFormCancel = ValueKey('admin.riders.form_cancel');
+  static const adminRiderFormSubmit = ValueKey('admin.riders.form_submit');
+  static const adminRidersUnavailable = ValueKey('admin.riders.unavailable');
+  static const adminMemberReviewNow = ValueKey('admin.members.review_now');
+  static const adminMemberApproveConfirm = ValueKey(
+    'admin.members.approve_confirm',
+  );
+  static const adminMemberRejectConfirm = ValueKey(
+    'admin.members.reject_confirm',
+  );
+  static const adminMemberReviewPhoto = ValueKey('admin.members.review_photo');
+  static const adminRejectReasonOther = ValueKey(
+    'admin.members.reject_reason_other',
+  );
+  static const adminAnalyticsExport = ValueKey('admin.analytics.export');
+  static const adminAnalyticsDateRange = ValueKey('admin.analytics.date_range');
+  static const adminAnalyticsError = ValueKey('admin.analytics.error');
+  static const adminAnalyticsLeaderboardEmpty = ValueKey(
+    'admin.analytics.leaderboard_empty',
+  );
+  static const adminAnalyticsExportClose = ValueKey(
+    'admin.analytics.export_close',
+  );
+  static const adminAnalyticsExportCopy = ValueKey(
+    'admin.analytics.export_copy',
+  );
+  static const adminRiderDetailError = ValueKey('admin.rider_detail.error');
+
+  static ValueKey<String> adminOrderCard(String orderId) =>
+      ValueKey('admin.orders.card.$orderId');
+
+  static ValueKey<String> adminRiderCard(String riderId) =>
+      ValueKey('admin.riders.card.$riderId');
+
+  /// Asserted verbatim by admin_orders_screen_test.dart — keep the string.
+  static ValueKey<String> adminRiderMenu(String riderId) =>
+      ValueKey('rider-menu-$riderId');
+
+  static ValueKey<String> adminManageDateFilter(String tab) =>
+      ValueKey('admin.manage.date_filter.$tab');
+
+  static ValueKey<String> adminRejectReason(String reason) => ValueKey(
+    'admin.members.reject_reason.${reason.toLowerCase().replaceAll(' ', '_')}',
+  );
+
+  static ValueKey<String> adminAnalyticsRiderRow(String riderProfileId) =>
+      ValueKey('admin.analytics.rider.$riderProfileId');
+
+  static const registerPhotoCamera = ValueKey('register.photo_camera');
+  static const registerPhotoGallery = ValueKey('register.photo_gallery');
+  static const registerPasswordVisibility = ValueKey(
+    'register.password_visibility',
+  );
+  static const registerConfirmVisibility = ValueKey(
+    'register.confirm_visibility',
+  );
+  static const registerPickPhoto = ValueKey('register.pick_photo');
+  static const registerRemovePhoto = ValueKey('register.remove_photo');
+  static const supportBack = ValueKey('support.back');
+  static const supportContactBack = ValueKey('support.contact_back');
+  static const notificationsError = ValueKey('notifications.error');
+  static const bookingDetailBack = ValueKey('booking.detail.back');
+  static const bookingDetailError = ValueKey('booking.detail.error');
+  static const bookingDetailNotFound = ValueKey('booking.detail.not_found');
+  static const bookingDetailReschedule = ValueKey('booking.detail.reschedule');
+  static const bookingDetailMapFullscreen = ValueKey(
+    'booking.detail.map_fullscreen',
+  );
+  static const bookingDetailMapOpen = ValueKey('booking.detail.map_open');
+  static const bookingDetailMapZoomIn = ValueKey('booking.detail.map_zoom_in');
+  static const bookingDetailMapZoomOut = ValueKey(
+    'booking.detail.map_zoom_out',
+  );
+  static const bookingDetailPodOpenMaps = ValueKey(
+    'booking.detail.pod_open_maps',
+  );
+  static const bookingDetailPodOpenLink = ValueKey(
+    'booking.detail.pod_open_link',
+  );
+  static ValueKey<String> bookingDetailRatingStar(int value) =>
+      ValueKey('booking.detail.rating_star.$value');
+  static const bookingDetailRatingComment = ValueKey(
+    'booking.detail.rating_comment',
+  );
+  static const bookingDetailRatingSubmit = ValueKey(
+    'booking.detail.rating_submit',
+  );
+  static ValueKey<String> bookingDetailPhotoOpen(String slot) =>
+      ValueKey('booking.detail.photo_open.$slot');
+  static const bookingDetailRatingClose = ValueKey(
+    'booking.detail.rating_close',
+  );
+  static const bookingDetailCallRider = ValueKey('booking.detail.call_rider');
+  static const memberHomeError = ValueKey('member.home.error');
+  static const savedAddressesBack = ValueKey('saved_addresses.back');
+  static const savedAddressesRetry = ValueKey('saved_addresses.retry');
+  static const savedAddressesEmpty = ValueKey('saved_addresses.empty');
+  static ValueKey<String> bookingPickAddress(String slot) =>
+      ValueKey('booking.pick_address_map.$slot');
+
+  static ValueKey<String> savedAddressEdit(String addressId) =>
+      ValueKey('saved_addresses.edit.$addressId');
+
+  static ValueKey<String> savedAddressDelete(String addressId) =>
+      ValueKey('saved_addresses.delete.$addressId');
+
+  static ValueKey<String> supportContactRow(String label) =>
+      ValueKey('support.contact.${label.toLowerCase().replaceAll(' ', '_')}');
+
+  static const riderExecBack = ValueKey('rider.exec.back');
+  static const riderExecError = ValueKey('rider.exec.error');
+  static const riderExecNotFound = ValueKey('rider.exec.not_found');
+  static const riderExecMapFullscreen = ValueKey('rider.exec.map_fullscreen');
+  static const riderExecMapOpen = ValueKey('rider.exec.map_open');
+  static const riderExecMapZoomIn = ValueKey('rider.exec.map_zoom_in');
+  static const riderExecMapZoomOut = ValueKey('rider.exec.map_zoom_out');
+
+  /// Identifies the contact action for a pickup or delivery.
+  static ValueKey<String> riderExecCall(String role) =>
+      ValueKey('rider.exec.call.$role');
+
+  /// Identifies the contact action for a pickup or delivery.
+  static ValueKey<String> riderExecMessage(String role) =>
+      ValueKey('rider.exec.message.$role');
+  static const riderRouteBack = ValueKey('rider.route.back');
+  static const riderRouteError = ValueKey('rider.route.error');
+  static const riderRouteNoRoute = ValueKey('rider.route.no_route');
+  static const riderRouteBatchUnavailable = ValueKey(
+    'rider.route.batch_unavailable',
+  );
+  static const riderRouteArrivedAtHub = ValueKey('rider.route.arrived_at_hub');
+  static const riderRoutePreviewEmpty = ValueKey('rider.route.preview_empty');
+  static const riderRouteStopAction = ValueKey('rider.route.stop_action');
+
+  static ValueKey<String> riderStopInfo(String title) => ValueKey(
+    'rider.exec.stop_info.${title.toLowerCase().replaceAll(' ', '_')}',
+  );
+
   static ValueKey<String> navItem(String label) =>
       ValueKey('nav.${label.toLowerCase().replaceAll(' ', '_')}');
 

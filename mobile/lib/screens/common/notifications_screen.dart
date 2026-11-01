@@ -373,10 +373,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else if (_error != null)
-                  EmptyStateCard(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Failed to load notifications',
-                    message: describeError(ref, _error),
+                  TestKeys.semantics(
+                    TestKeys.notificationsError,
+                    EmptyStateCard(
+                      key: TestKeys.notificationsError,
+                      icon: Icons.error_outline_rounded,
+                      title: 'Failed to load notifications',
+                      message: describeError(ref, _error),
+                    ),
                   )
                 else if (_items.isEmpty)
                   TestKeys.semantics(
