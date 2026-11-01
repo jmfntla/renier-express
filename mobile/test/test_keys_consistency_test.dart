@@ -190,6 +190,35 @@ void main() {
     );
   });
 
+  test('every screen that uses TestKeys is rendered by a runtime guard', () {
+    // The checks above are syntactic; they cannot see a wrapper swallowed by
+    // ExcludeSemantics, a modal barrier, or a key reaching the tree twice
+    // through a list builder. Only rendering the screen catches those, and the
+    // runtime suites (test/semantics_identifiers*_test.dart) do. This keeps a
+    // new screen from shipping keys that nothing has ever rendered.
+    final guards = Directory('test').listSync().whereType<File>().where(
+      (f) => RegExp(r'semantics_identifiers\w*_test\.dart$').hasMatch(f.path),
+    );
+    final rendered = <String>{
+      for (final f in guards)
+        for (final m in RegExp(
+          r"package:renier_express/(screens/[^']+)'",
+        ).allMatches(f.readAsStringSync()))
+          'lib/${m.group(1)!}',
+    };
+    final keyedScreens = _dartFiles(Directory('lib/screens'))
+        .where((f) => f.readAsStringSync().contains('TestKeys.'))
+        .map((f) => f.path)
+        .toSet();
+    expect(
+      keyedScreens.difference(rendered).toList()..sort(),
+      isEmpty,
+      reason:
+          'these screens carry TestKeys ids but no semantics_identifiers*_test '
+          'imports them, so no test has ever checked their ids reach a device',
+    );
+  });
+
   test('no key is defined but never referenced', () {
     final defined =
         RegExp(
