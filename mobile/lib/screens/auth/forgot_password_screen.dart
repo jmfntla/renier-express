@@ -293,10 +293,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           const SizedBox(height: 20),
           Text('6-digit code', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          VerificationCodeField(
-            fieldKey: TestKeys.forgotPasswordCode,
-            controller: _codeController,
-            enabled: !_isSubmitting,
+          TestKeys.semantics(
+            TestKeys.forgotPasswordCode,
+            VerificationCodeField(
+              fieldKey: TestKeys.forgotPasswordCode,
+              controller: _codeController,
+              enabled: !_isSubmitting,
+            ),
           ),
           const SizedBox(height: 14),
           Text('New password', style: Theme.of(context).textTheme.titleMedium),

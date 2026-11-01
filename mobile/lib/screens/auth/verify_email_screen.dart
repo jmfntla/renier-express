@@ -156,11 +156,14 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  VerificationCodeField(
-                    fieldKey: TestKeys.verifyEmailCode,
-                    controller: _codeController,
-                    enabled: !busy,
-                    onSubmitted: _submit,
+                  TestKeys.semantics(
+                    TestKeys.verifyEmailCode,
+                    VerificationCodeField(
+                      fieldKey: TestKeys.verifyEmailCode,
+                      controller: _codeController,
+                      enabled: !busy,
+                      onSubmitted: _submit,
+                    ),
                   ),
                   if (_notice != null) ...[
                     const SizedBox(height: 12),
