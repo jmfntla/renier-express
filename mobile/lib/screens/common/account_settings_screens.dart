@@ -666,10 +666,14 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
   List<Widget> _confirmFields() {
     return [
       const _FieldLabel('6-digit code'),
-      VerificationCodeField(
-        controller: _codeCtrl,
-        enabled: !_loading,
-        onSubmitted: _confirmCode,
+      TestKeys.semantics(
+        TestKeys.accountChangeEmailCode,
+        VerificationCodeField(
+          fieldKey: TestKeys.accountChangeEmailCode,
+          controller: _codeCtrl,
+          enabled: !_loading,
+          onSubmitted: _confirmCode,
+        ),
       ),
       const SizedBox(height: 12),
       TestKeys.semantics(

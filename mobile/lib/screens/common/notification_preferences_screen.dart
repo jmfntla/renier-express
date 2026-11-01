@@ -177,6 +177,7 @@ class _NotificationPreferencesScreenState
                     ),
                     const SizedBox(height: 16),
                     _CategoryCard(
+                      category: 'booking',
                       title: 'Booking updates',
                       description:
                           'Confirmations, reschedules, and booking changes.',
@@ -185,6 +186,7 @@ class _NotificationPreferencesScreenState
                     ),
                     const SizedBox(height: 12),
                     _CategoryCard(
+                      category: 'delivery',
                       title: 'Delivery updates',
                       description:
                           'Status changes, pickups, and proof of delivery.',
@@ -193,6 +195,7 @@ class _NotificationPreferencesScreenState
                     ),
                     const SizedBox(height: 12),
                     _CategoryCard(
+                      category: 'account',
                       title: 'Account & security',
                       description:
                           'Sign-in, profile, and account-related alerts.',
@@ -201,6 +204,7 @@ class _NotificationPreferencesScreenState
                     ),
                     const SizedBox(height: 12),
                     _CategoryCard(
+                      category: 'marketing',
                       title: 'Promotions',
                       description: 'News, offers, and announcements.',
                       prefs: prefs.marketing,
@@ -219,12 +223,14 @@ class _NotificationPreferencesScreenState
 
 class _CategoryCard extends StatelessWidget {
   const _CategoryCard({
+    required this.category,
     required this.title,
     required this.description,
     required this.prefs,
     required this.onChanged,
   });
 
+  final String category;
   final String title;
   final String description;
   final NotificationChannelPrefs prefs;
@@ -233,39 +239,50 @@ class _CategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w700,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 6),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('In-app'),
-            value: prefs.inApp,
-            onChanged: (value) => onChanged(prefs.copyWith(inApp: value)),
-          ),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('Push'),
-            value: prefs.push,
-            onChanged: (value) => onChanged(prefs.copyWith(push: value)),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              description,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 6),
+            TestKeys.semantics(
+              TestKeys.notificationPreferencesSwitch(category, 'in_app'),
+              SwitchListTile.adaptive(
+                key: TestKeys.notificationPreferencesSwitch(category, 'in_app'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('In-app'),
+                value: prefs.inApp,
+                onChanged: (value) => onChanged(prefs.copyWith(inApp: value)),
+              ),
+            ),
+            TestKeys.semantics(
+              TestKeys.notificationPreferencesSwitch(category, 'push'),
+              SwitchListTile.adaptive(
+                key: TestKeys.notificationPreferencesSwitch(category, 'push'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Push'),
+                value: prefs.push,
+                onChanged: (value) => onChanged(prefs.copyWith(push: value)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

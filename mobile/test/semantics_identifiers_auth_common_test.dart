@@ -696,10 +696,7 @@ void main() {
       expect(find.text('Confirm the new email'), findsOneWidget);
       expectPublished(tester, TestKeys.accountUseDifferentEmail);
       expectPublished(tester, TestKeys.accountSubmit);
-      // The 6-digit code box on this step is a VerificationCodeField built
-      // without a fieldKey, and TestKeys has no id for it, so a device can
-      // only reach it by its position or hint text. Not asserted here: adding
-      // one needs a new key in test_keys.dart.
+      expectPublished(tester, TestKeys.accountChangeEmailCode);
       _expectClean(tester);
 
       // Empty code: validator error.
@@ -723,6 +720,7 @@ void main() {
         session: _member(pendingEmail: 'new@example.test'),
       );
       expect(find.text('Confirm the new email'), findsOneWidget);
+      expectPublished(tester, TestKeys.accountChangeEmailCode);
       expectPublished(tester, TestKeys.accountUseDifferentEmail);
       _expectClean(tester);
     });
@@ -810,42 +808,21 @@ void main() {
       expectPublished(tester, TestKeys.notificationPrefsRetry);
       _expectClean(tester);
 
-      // Retry succeeds and the categories render.
-      //
-      // Pre-existing defect, reproduced on unchanged code: each
-      // SwitchListTile sits directly in a SurfaceCard's coloured
-      // DecoratedBox, so the debug-only "ListTile background color or ink
-      // splashes may be invisible" assertion fires for all eight switches.
-      // It is a visual issue (ink splashes hidden behind the card) with no
-      // bearing on the ids, so exactly that assertion is let through here and
-      // anything else still fails the test.
+      // Retry succeeds without any framework warnings from the tiles.
       repo.prefsError = null;
-      final inkSplashWarnings = <FlutterErrorDetails>[];
-      final previousOnError = FlutterError.onError;
-      FlutterError.onError = (details) {
-        if (details.exceptionAsString().contains(
-          'ListTile background color or ink splashes may be invisible',
-        )) {
-          inkSplashWarnings.add(details);
-          return;
-        }
-        previousOnError?.call(details);
-      };
-      try {
-        await _tap(tester, TestKeys.notificationPrefsRetry);
-      } finally {
-        FlutterError.onError = previousOnError;
-      }
-      expect(
-        inkSplashWarnings,
-        isNotEmpty,
-        reason: 'remove the filter once fixed',
-      );
+      await _tap(tester, TestKeys.notificationPrefsRetry);
+      expect(tester.takeException(), isNull);
       expect(find.text('Booking updates'), findsOneWidget);
       expect(find.byKey(TestKeys.notificationPrefsError), findsNothing);
       expectPublished(tester, TestKeys.notificationPrefsBack);
-      // The eight in-app/push switches carry no TestKeys id, so the generic
-      // check has nothing to say about them; a device reaches them by label.
+      for (final category in ['booking', 'delivery', 'account', 'marketing']) {
+        for (final channel in ['in_app', 'push']) {
+          final key = TestKeys.notificationPreferencesSwitch(category, channel);
+          await _reveal(tester, find.byKey(key));
+          expectPublished(tester, key);
+          _expectClean(tester);
+        }
+      }
       _expectClean(tester);
     });
   });

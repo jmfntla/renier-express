@@ -395,6 +395,7 @@ class TestKeys {
   static const accountContact = ValueKey('account.contact');
   static const accountCurrentPassword = ValueKey('account.current_password');
   static const accountFullName = ValueKey('account.full_name');
+  static const accountChangeEmailCode = ValueKey('account.change_email.code');
   static const accountNewEmail = ValueKey('account.new_email');
   static const accountNewPassword = ValueKey('account.new_password');
   static const accountOldPassword = ValueKey('account.old_password');
@@ -526,6 +527,11 @@ class TestKeys {
   static const memberOrdersError = ValueKey('member.orders.error');
   static const memberOrdersSearch = ValueKey('member.orders.search');
   static const memberOrdersSearchClear = ValueKey('member.orders.search_clear');
+  static ValueKey<String> notificationPreferencesSwitch(
+    String category,
+    String channel,
+  ) => ValueKey('notification_preferences.$category.$channel');
+
   static const notificationPrefsBack = ValueKey('notification_prefs.back');
   static const notificationPrefsError = ValueKey('notification_prefs.error');
   static const notificationPrefsRetry = ValueKey('notification_prefs.retry');
