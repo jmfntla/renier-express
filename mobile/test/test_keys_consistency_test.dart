@@ -157,8 +157,23 @@ void main() {
       final wrapped = RegExp(
         r'TestKeys\.semantics\(TestKeys\.(\w+)',
       ).allMatches(flat).map((m) => m.group(1)!).toSet();
-      for (final m in RegExp(r'key:TestKeys\.(\w+)').allMatches(flat)) {
-        final name = m.group(1)!;
+      // `key:` and every forwarding parameter (`fieldKey:`, `testKey:`,
+      // `editKey:` ...). A forwarded key is published either by the widget
+      // that receives it (the self-publishing check) or by whatever code in
+      // the same file wraps that parameter -- `TestKeys.semantics(editKey,`
+      // or `TestKeys.semantics(item.testKey,` when the key rides on a plain
+      // data class such as `_SettingsItem`.
+      for (final m in RegExp(
+        r'(?<![\w])(key|\w+Key):TestKeys\.(\w+)',
+      ).allMatches(flat)) {
+        final param = m.group(1)!;
+        if (param != 'key' &&
+            RegExp(
+              'TestKeys\\.semantics\\((?:[\\w.]*\\.)?$param[!,)]',
+            ).hasMatch(flat)) {
+          continue;
+        }
+        final name = m.group(2)!;
         if (wrapped.contains(name)) continue;
         final owner = _enclosingConstructor(flat, m.start);
         if (owner != null && selfPublishing.contains(owner)) continue;
