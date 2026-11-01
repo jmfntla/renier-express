@@ -111,9 +111,13 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
       );
     }
 
+    // The earnings card only mounts after the route succeeds. Listen now so
+    // errors are handled even when that card is absent, while preserving the
+    // failed future for the card's existing error state.
     return ref
         .read(backendRepositoryProvider)
-        .riderEarnings(token, forceRefresh: forceRefresh);
+        .riderEarnings(token, forceRefresh: forceRefresh)
+      ..ignore();
   }
 
   Future<void> _refresh() async {
@@ -128,7 +132,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
       _earningsFuture = earningsFuture;
       _notificationsFuture = notificationsFuture;
     });
-    await Future.wait([routeFuture, earningsFuture, notificationsFuture]);
+    try {
+      await Future.wait([routeFuture, earningsFuture, notificationsFuture]);
+    } catch (_) {
+      // The FutureBuilders above display load failures.
+    }
   }
 
   /// Background refresh: swaps in already-resolved data so the dashboard does
