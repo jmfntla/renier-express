@@ -701,60 +701,57 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
     final statusColor = isOnline ? AppColors.teal : AppColors.textTertiary;
     final statusLabel = isOnline ? 'Online' : 'Offline';
 
-    return TestKeys.semantics(
-      TestKeys.riderProfileAvailabilityToggle,
-      SurfaceCard(
-        child: Row(
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: statusColor,
-              ),
+    return SurfaceCard(
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: statusColor,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Availability',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Availability',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: AppColors.textSecondary,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    statusLabel,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: statusColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_availabilityUpdating)
-              const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            else
-              TestKeys.semantics(
-                TestKeys.riderProfileAvailabilityToggle,
-                Switch(
-                  key: TestKeys.riderProfileAvailabilityToggle,
-                  value: isOnline,
-                  onChanged: _isAvailable == null ? null : _setAvailability,
-                  activeThumbColor: AppColors.teal,
-                  activeTrackColor: AppColors.teal.withValues(alpha: 0.4),
                 ),
+                const SizedBox(height: 2),
+                Text(
+                  statusLabel,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: statusColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_availabilityUpdating)
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            TestKeys.semantics(
+              TestKeys.riderProfileAvailabilityToggle,
+              Switch(
+                key: TestKeys.riderProfileAvailabilityToggle,
+                value: isOnline,
+                onChanged: _isAvailable == null ? null : _setAvailability,
+                activeThumbColor: AppColors.teal,
+                activeTrackColor: AppColors.teal.withValues(alpha: 0.4),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

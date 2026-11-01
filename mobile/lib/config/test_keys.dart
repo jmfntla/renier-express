@@ -543,8 +543,14 @@ class TestKeys {
   static const riderEarningsError = ValueKey('rider.earnings.error');
   static const riderHistoryEmpty = ValueKey('rider.history.empty');
   static const riderHistoryError = ValueKey('rider.history.error');
-  static const riderHistoryFilter = ValueKey('rider.history.filter');
-  static const riderHistoryLoadMore = ValueKey('rider.history.load_more');
+
+  /// Identifies a history filter option by its value.
+  static ValueKey<String> riderHistoryFilter(String value) =>
+      ValueKey('rider.history.filter.$value');
+
+  /// Filter chips, renamed from load-more because this screen has no pagination.
+  static ValueKey<String> riderHistoryFilterChip(String slot) =>
+      ValueKey('rider.history.filter_chip.$slot');
   static const riderHistoryRangeEmpty = ValueKey('rider.history.range_empty');
   static const riderHomeAccept = ValueKey('rider.home.accept');
   static const riderHomeActiveBatchOpen = ValueKey(
@@ -555,7 +561,10 @@ class TestKeys {
   static const riderHomeError = ValueKey('rider.home.error');
   static const riderHomeNoActiveBatch = ValueKey('rider.home.no_active_batch');
   static const riderHomeNoBatches = ValueKey('rider.home.no_batches');
-  static const riderHomeViewBatch = ValueKey('rider.home.view_batch');
+
+  /// Identifies the View Batch action for one batch.
+  static ValueKey<String> riderHomeViewBatch(String batchId) =>
+      ValueKey('rider.home.view_batch.$batchId');
   static const riderPickupBack = ValueKey('rider.pickup.back');
   static const riderPickupError = ValueKey('rider.pickup.error');
   static const riderPickupNotFound = ValueKey('rider.pickup.not_found');
@@ -627,8 +636,8 @@ class TestKeys {
   static ValueKey<String> riderBatchCard(String batchId) =>
       ValueKey('rider.home.batch.$batchId');
 
-  static ValueKey<String> riderHistoryCard(String orderId) =>
-      ValueKey('rider.history.card.$orderId');
+  static ValueKey<String> riderHistoryCard(String stopId) =>
+      ValueKey('rider.history.card.$stopId');
 
   static ValueKey<String> riderProfileRangeTab(String label) => ValueKey(
     'rider.profile.range.${label.toLowerCase().replaceAll(' ', '_')}',
@@ -771,8 +780,14 @@ class TestKeys {
   static const riderExecMapOpen = ValueKey('rider.exec.map_open');
   static const riderExecMapZoomIn = ValueKey('rider.exec.map_zoom_in');
   static const riderExecMapZoomOut = ValueKey('rider.exec.map_zoom_out');
-  static const riderExecCall = ValueKey('rider.exec.call');
-  static const riderExecMessage = ValueKey('rider.exec.message');
+
+  /// Identifies the contact action for a pickup or delivery.
+  static ValueKey<String> riderExecCall(String role) =>
+      ValueKey('rider.exec.call.$role');
+
+  /// Identifies the contact action for a pickup or delivery.
+  static ValueKey<String> riderExecMessage(String role) =>
+      ValueKey('rider.exec.message.$role');
   static const riderRouteBack = ValueKey('rider.route.back');
   static const riderRouteError = ValueKey('rider.route.error');
   static const riderRouteNoRoute = ValueKey('rider.route.no_route');

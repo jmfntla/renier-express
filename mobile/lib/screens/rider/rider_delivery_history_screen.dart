@@ -161,9 +161,9 @@ class _RiderDeliveryHistoryScreenState
                   children: [
                     for (final option in options)
                       TestKeys.semantics(
-                        TestKeys.riderHistoryFilter,
+                        TestKeys.riderHistoryFilter(option.value),
                         ListTile(
-                          key: TestKeys.riderHistoryFilter,
+                          key: TestKeys.riderHistoryFilter(option.value),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -314,6 +314,7 @@ class _RiderDeliveryHistoryScreenState
                                       runSpacing: 8,
                                       children: [
                                         _FilterChip(
+                                          slot: 'batch',
                                           icon: Icons.inventory_2_outlined,
                                           label: _batchFilterLabel(
                                             history.deliveries,
@@ -324,12 +325,14 @@ class _RiderDeliveryHistoryScreenState
                                           ),
                                         ),
                                         _FilterChip(
+                                          slot: 'status',
                                           icon: Icons.flag_outlined,
                                           label: _statusFilterLabel(),
                                           active: _statusFilter != 'all',
                                           onPressed: _selectStatusFilter,
                                         ),
                                         _FilterChip(
+                                          slot: 'assignment',
                                           icon: Icons.swap_vert_rounded,
                                           label: _assignmentFilterLabel(),
                                           active: _assignmentFilter != 'all',
@@ -429,12 +432,12 @@ class _RiderDeliveryHistoryScreenState
                                                 ),
                                                 child: TestKeys.semantics(
                                                   TestKeys.riderHistoryCard(
-                                                    delivery.orderId,
+                                                    delivery.stopId,
                                                   ),
                                                   _RiderDeliveryCard(
                                                     key:
                                                         TestKeys.riderHistoryCard(
-                                                          delivery.orderId,
+                                                          delivery.stopId,
                                                         ),
                                                     delivery: delivery,
                                                     onTap: () => _openDetail(
@@ -582,12 +585,14 @@ class _StatNumber extends StatelessWidget {
 /// hiding rows stand out.
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
+    required this.slot,
     required this.label,
     required this.onPressed,
     required this.active,
     required this.icon,
   });
 
+  final String slot;
   final String label;
   final VoidCallback onPressed;
   final bool active;
@@ -598,9 +603,9 @@ class _FilterChip extends StatelessWidget {
     final foreground = active ? AppColors.primary : AppColors.textSecondary;
 
     return TestKeys.semantics(
-      TestKeys.riderHistoryLoadMore,
+      TestKeys.riderHistoryFilterChip(slot),
       OutlinedButton.icon(
-        key: TestKeys.riderHistoryLoadMore,
+        key: TestKeys.riderHistoryFilterChip(slot),
         onPressed: onPressed,
         icon: Icon(icon, size: 16, color: foreground),
         label: Row(

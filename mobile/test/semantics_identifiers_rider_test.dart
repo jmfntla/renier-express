@@ -328,20 +328,9 @@ Future<void> _mount(
   });
 }
 
-/// Duplicates reproduced by the skipped regressions below. They are allowed
-/// here so the history and profile tests still catch any *new* duplicate,
-/// rather than dropping the uniqueness check on those screens altogether.
-const _knownDuplicates = {
-  'rider.history.load_more',
-  'rider.profile.availability_toggle',
-};
-
-void _verify(WidgetTester tester, {bool unique = true}) {
+void _verify(WidgetTester tester) {
   expectEveryRenderedKeyPublished(tester);
-  expectNoDuplicateIdentifiers(
-    tester,
-    allowing: unique ? const {} : _knownDuplicates,
-  );
+  expectNoDuplicateIdentifiers(tester);
 }
 
 Future<void> _tap(WidgetTester tester, Key key) async {
@@ -374,13 +363,18 @@ void _historySheet(WidgetTester tester) {
       in find
           .descendant(
             of: sheet,
-            matching: find.byKey(TestKeys.riderHistoryFilter),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w.key is ValueKey<String> &&
+                  (w.key! as ValueKey<String>).value.startsWith(
+                    'rider.history.filter.',
+                  ),
+            ),
           )
           .evaluate()) {
     expect(ids, contains(TestKeys.identifierFor(element.widget.key!)));
   }
-  // Strict uniqueness is the skipped filter-options regression: the page
-  // behind this modal is deliberately excluded from publication checks.
+  expectNoDuplicateIdentifiers(tester);
 }
 
 void main() {
@@ -527,8 +521,8 @@ void main() {
       for (final key in [
         TestKeys.riderStopInfo('Pickup'),
         TestKeys.riderStopInfo('Delivery'),
-        TestKeys.riderExecCall,
-        TestKeys.riderExecMessage,
+        TestKeys.riderExecCall('delivery'),
+        TestKeys.riderExecMessage('delivery'),
       ]) {
         expectPublished(tester, key);
       }
@@ -704,8 +698,7 @@ void main() {
     expectPublished(tester, TestKeys.riderPickupError);
   });
 
-  // Per-batch View Batch buttons share riderHomeViewBatch. This needs a
-  // per-batch key builder, beyond an additive semantics wrapper.
+  // Each batch publishes its own View Batch identifier.
   testWidgets('Rider home two batches publish unique identifiers', (
     tester,
   ) async {
@@ -715,10 +708,12 @@ void main() {
       _Repository()..stops = [_stop(1), _stop(2, batch: 'batch-2')],
     );
     _verify(tester);
-  }, skip: true);
+    for (final batch in ['batch-1', 'batch-2']) {
+      expectPublished(tester, TestKeys.riderHomeViewBatch(batch));
+    }
+  });
 
-  // Both stop-info cards reuse riderExecCall/riderExecMessage when both
-  // contacts have phone numbers. A per-contact key builder is required.
+  // Pickup and delivery contacts publish distinct action identifiers.
   testWidgets('Delivery execution two contacts publish unique identifiers', (
     tester,
   ) async {
@@ -728,19 +723,24 @@ void main() {
       _Repository()..bothContacts = true,
     );
     _verify(tester);
-  }, skip: true);
+    for (final role in ['pickup', 'delivery']) {
+      expectPublished(tester, TestKeys.riderExecCall(role));
+      expectPublished(tester, TestKeys.riderExecMessage(role));
+    }
+  });
 
-  // All three filter chips reuse riderHistoryLoadMore; distinct chip keys
-  // cannot be introduced under the wrapper-only fix constraint.
+  // Each history filter chip publishes its own identifier.
   testWidgets('Rider history filter chips publish unique identifiers', (
     tester,
   ) async {
     await _mount(tester, const RiderDeliveryHistoryScreen(), _Repository());
     _verify(tester);
-  }, skip: true);
+    for (final slot in ['batch', 'status', 'assignment']) {
+      expectPublished(tester, TestKeys.riderHistoryFilterChip(slot));
+    }
+  });
 
-  // Pickup and delivery history rows of one order share riderHistoryCard's
-  // order-id suffix. A stop-based builder/call-site change is required.
+  // Pickup and delivery stops publish distinct history identifiers.
   testWidgets(
     'Rider history pickup and delivery rows have distinct identifiers',
     (tester) async {
@@ -759,58 +759,54 @@ void main() {
         reason: 'Each stop must have its own history identifier',
       );
     },
-    skip: true,
   );
 
   testWidgets('Rider history publishes two rows and filtered empty state', (
     tester,
   ) async {
     await _mount(tester, const RiderDeliveryHistoryScreen(), _Repository());
-    _verify(tester, unique: false);
+    _verify(tester);
     for (var i = 1; i <= 2; i++) {
-      expectPublished(tester, TestKeys.riderHistoryCard('order-$i'));
+      expectPublished(tester, TestKeys.riderHistoryCard('stop-$i'));
     }
-    // All three chips reuse riderHistoryLoadMore. Publication stays active;
-    // the separate skipped regression guards the intended uniqueness.
-    await tester.tap(find.byKey(TestKeys.riderHistoryLoadMore).at(1));
+    await tester.tap(find.byKey(TestKeys.riderHistoryFilterChip('status')));
     await _frames(tester);
     _historySheet(tester);
-    final options = find.descendant(
-      of: find.byType(BottomSheet),
-      matching: find.byKey(TestKeys.riderHistoryFilter),
-    );
-    expect(options, findsNWidgets(4));
-    expect(
-      publishedIdentifiers(tester),
-      contains(TestKeys.identifierFor(TestKeys.riderHistoryFilter)),
-    );
-    // Duplicate sheet identifiers are guarded by the skipped regression below.
-    await tester.tap(options.at(1));
+    for (final value in ['all', 'active', 'completed', 'failed']) {
+      expectPublished(tester, TestKeys.riderHistoryFilter(value));
+      expect(find.byKey(TestKeys.riderHistoryFilter(value)), findsOneWidget);
+    }
+    await tester.tap(find.byKey(TestKeys.riderHistoryFilter('active')));
     await _frames(tester);
-    _verify(tester, unique: false);
+    _verify(tester);
     expectPublished(tester, TestKeys.riderHistoryRangeEmpty);
-    for (final chip in [0, 2]) {
-      await tester.tap(find.byKey(TestKeys.riderHistoryLoadMore).at(chip));
+    for (final chip in ['batch', 'assignment']) {
+      await tester.tap(find.byKey(TestKeys.riderHistoryFilterChip(chip)));
       await _frames(tester);
       _historySheet(tester);
-      await tester.tap(find.byKey(TestKeys.riderHistoryFilter).at(1));
+      await tester.tap(
+        find.byKey(
+          TestKeys.riderHistoryFilter(
+            chip == 'batch' ? 'batch-1|2026-11-01' : 'pickup',
+          ),
+        ),
+      );
       await _frames(tester);
-      _verify(tester, unique: false);
+      _verify(tester);
       expectPublished(tester, TestKeys.riderHistoryRangeEmpty);
     }
-    for (final chip in [0, 1, 2]) {
-      await tester.tap(find.byKey(TestKeys.riderHistoryLoadMore).at(chip));
+    for (final chip in ['batch', 'status', 'assignment']) {
+      await tester.tap(find.byKey(TestKeys.riderHistoryFilterChip(chip)));
       await _frames(tester);
       _historySheet(tester);
-      await tester.tap(find.byKey(TestKeys.riderHistoryFilter).first);
+      await tester.tap(find.byKey(TestKeys.riderHistoryFilter('all')));
       await _frames(tester);
-      _verify(tester, unique: false);
+      _verify(tester);
     }
     for (var i = 1; i <= 2; i++) {
-      expectPublished(tester, TestKeys.riderHistoryCard('order-$i'));
+      expectPublished(tester, TestKeys.riderHistoryCard('stop-$i'));
     }
-    // Row navigation requires go_router. riderHistoryLoadMore actually keys
-    // the three filter chips; this screen has no pagination control.
+    // Row navigation requires go_router.
   });
 
   // riderHistoryEmpty needs null from a non-nullable repository Future.
@@ -823,7 +819,7 @@ void main() {
           ..emptyHistory = true
           ..fail = state == 'error',
       );
-      _verify(tester, unique: state == 'error');
+      _verify(tester);
       expectPublished(
         tester,
         state == 'error'
@@ -833,8 +829,7 @@ void main() {
     });
   }
 
-  // Every filter option reuses riderHistoryFilter. Fixing this needs a new
-  // per-option key builder, which is outside the permitted wrapper-only fixes.
+  // Each filter option publishes its own identifier.
   testWidgets('Rider history filter options publish unique identifiers', (
     tester,
   ) async {
@@ -842,7 +837,7 @@ void main() {
     await tester.tap(find.text('All statuses'));
     await _frames(tester);
     expectNoDuplicateIdentifiers(tester);
-  }, skip: true);
+  });
 
   testWidgets('Rider earnings publishes two daily rows and back action', (
     tester,
@@ -879,9 +874,7 @@ void main() {
     (tester) async {
       final repo = _Repository();
       await _mount(tester, const RiderProfileScreen(), repo);
-      // The existing availability card and switch publish the same id. Keep
-      // publication coverage active; the uniqueness regression below is skipped.
-      _verify(tester, unique: false);
+      _verify(tester);
       for (final key in [
         TestKeys.riderProfileEdit,
         TestKeys.riderProfileAvailabilityToggle,
@@ -894,41 +887,41 @@ void main() {
       }
       await _tap(tester, TestKeys.riderProfileAvailabilityToggle);
       expect(repo.available, isFalse);
-      _verify(tester, unique: false);
+      _verify(tester);
       await _tap(tester, TestKeys.riderProfileZonesExpand);
-      _verify(tester, unique: false);
+      _verify(tester);
       expectPublished(tester, TestKeys.riderProfileZonesCollapse);
       await _tap(tester, TestKeys.riderProfileZonesCollapse);
-      _verify(tester, unique: false);
+      _verify(tester);
       for (final range in ['daily', 'weekly', 'monthly', 'yearly', 'all']) {
         await _tap(tester, TestKeys.riderProfileRangeTab(range));
-        _verify(tester, unique: false);
+        _verify(tester);
         if (range != 'all') {
           expectPublished(tester, TestKeys.riderProfileCalendarPrev);
           expectPublished(tester, TestKeys.riderProfileCalendarNext);
           await _tap(tester, TestKeys.riderProfileCalendarPrev);
-          _verify(tester, unique: false);
+          _verify(tester);
           await _tap(tester, TestKeys.riderProfileCalendarNext);
-          _verify(tester, unique: false);
+          _verify(tester);
         }
       }
       await _tap(tester, TestKeys.riderProfileLogout);
       _dialog(tester);
       await _tap(tester, const ValueKey('dialog.cancel'));
-      _verify(tester, unique: false);
+      _verify(tester);
       // Account editing, help and confirmed logout leave this screen and need
       // the app router/session persistence; their controls are published above.
     },
   );
 
-  // Removing one of the existing availability wrappers exceeds an additive
-  // wrapper-only fix. Keep the intended uniqueness contract as a regression.
+  // Only the availability switch publishes the toggle identifier.
   testWidgets('Rider profile availability publishes one unique identifier', (
     tester,
   ) async {
     await _mount(tester, const RiderProfileScreen(), _Repository());
     _verify(tester);
-  }, skip: true);
+    expectPublished(tester, TestKeys.riderProfileAvailabilityToggle);
+  });
 
   testWidgets('Rider profile publishes load error', (tester) async {
     await _mount(

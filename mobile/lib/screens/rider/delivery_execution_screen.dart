@@ -1237,9 +1237,9 @@ class _StopInfoCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: TestKeys.semantics(
-                    TestKeys.riderExecCall,
+                    TestKeys.riderExecCall(title.toLowerCase()),
                     OutlinedButton.icon(
-                      key: TestKeys.riderExecCall,
+                      key: TestKeys.riderExecCall(title.toLowerCase()),
                       onPressed: () => launchCall(contactNumber!),
                       icon: const Icon(Icons.phone_rounded, size: 16),
                       label: const Text('Call'),
@@ -1254,9 +1254,9 @@ class _StopInfoCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: TestKeys.semantics(
-                    TestKeys.riderExecMessage,
+                    TestKeys.riderExecMessage(title.toLowerCase()),
                     OutlinedButton.icon(
-                      key: TestKeys.riderExecMessage,
+                      key: TestKeys.riderExecMessage(title.toLowerCase()),
                       onPressed: () => _messageContact(context),
                       icon: const Icon(Icons.message_rounded, size: 16),
                       label: const Text('Message'),

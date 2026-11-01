@@ -1033,9 +1033,9 @@ class _AssignedBatchCard extends StatelessWidget {
                         ),
                         const Spacer(),
                         TestKeys.semantics(
-                          TestKeys.riderHomeViewBatch,
+                          TestKeys.riderHomeViewBatch(batchId),
                           OutlinedButton(
-                            key: TestKeys.riderHomeViewBatch,
+                            key: TestKeys.riderHomeViewBatch(batchId),
                             onPressed: onTap,
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(96, 30),
