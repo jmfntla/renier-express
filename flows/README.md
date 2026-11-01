@@ -17,7 +17,7 @@ What is implemented today:
 - `member-receives-delivery-notification.yaml`
 - `_helpers/login.yaml`
 
-The orchestrator in [run-e2e.ps1](/abs/e:/repo/renier-express/run-e2e.ps1:1) now drives the main golden path through actual app screens for:
+The orchestrator in [run-e2e.ps1](../run-e2e.ps1) drives the main golden path through actual app screens for:
 
 - member approval
 - batch generation
@@ -36,3 +36,22 @@ Recently added app support that these flows can lean on:
 - admin member reject/suspend/reactivate controls
 - admin batch rider assignment controls
 - test-mode same-day standard booking support for the E2E harness
+
+## Running these
+
+Maestro is **not installed on every machine** — check with `maestro --version`
+before assuming a flow failure is a real one.
+
+These flows select purely by `id:`, which resolves against the
+`Semantics(identifier:)` values that `mobile/lib/config/test_keys.dart` sets. No
+special build is needed; see
+[docs/testing/DEVICE-AUTOMATION.md](../docs/testing/DEVICE-AUTOMATION.md).
+
+Before a run, confirm the selectors still match the app:
+
+```bash
+cd qa && npm run key-drift
+```
+
+`run-e2e.ps1` is PowerShell and resolves Maestro only at Windows paths, so it
+does not work on macOS or Linux as written.

@@ -11,14 +11,15 @@ result — in [`objectives/data/`](objectives/data/).
 Everything below is how to run it.
 
 This is the **API layer** — the part that needs no phone and no emulator. It is
-one of four layers:
+one of several layers:
 
 | Layer | Runs | Covers |
 |---|---|---|
 | Backend unit specs | `cd backend && npm test` | booking validation, status rules, service logic |
 | **API scenario suite** | **`cd qa && npm run qa`** | **access control, notification routing, GPS gates, verification, dashboard accuracy** |
 | Device push check | `npm run push:check` | whether a push actually reaches a handset (ADB) |
-| App flows (Maestro, real device) | `flows/` | the UI half of every objective |
+| Device UI driving | `npm run ui` | reading/driving the screen by id over ADB |
+| App flows (Maestro, real device) | `flows/` | the UI half of every objective — **needs Maestro installed** |
 | **Python layer** | **`npm run qa:python`** | **clustering quality and route optimality, against the scripts directly** |
 
 ## Running it
@@ -29,6 +30,11 @@ npm install
 cp .env.example .env   # fill in the target and the three role accounts
 npm run qa
 ```
+
+The device layers are documented in
+[docs/testing/DEVICE-AUTOMATION.md](../docs/testing/DEVICE-AUTOMATION.md). They
+select by accessibility id rather than screen coordinates, and `npm run key-drift`
+checks those selectors still match the app before a run spends time on a device.
 
 Useful flags:
 

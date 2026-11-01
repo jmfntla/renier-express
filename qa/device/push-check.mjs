@@ -17,29 +17,7 @@
  * Reads qa/.env for QA_BASE_URL and the account credentials.
  */
 
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const QA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PACKAGE = 'com.renierexpress.renier_express';
-
-function loadEnv() {
-  try {
-    for (const line of readFileSync(resolve(QA_ROOT, '.env'), 'utf8').split('\n')) {
-      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-      if (m?.[1] && process.env[m[1]] === undefined) {
-        process.env[m[1]] = (m[2] ?? '').replace(/^["']|["']$/g, '');
-      }
-    }
-  } catch {
-    /* shell env is fine */
-  }
-}
-
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { adb, deviceInfo, loadEnv, PACKAGE, requireDevice, sleep } from './adb.mjs';
 
 function option(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -99,13 +77,13 @@ async function main() {
   loadEnv();
   const state = option('state', 'background');
 
-  const devices = adb('devices').trim().split('\n').slice(1).filter((l) => l.includes('\tdevice'));
-  if (devices.length === 0) {
-    console.error('\n  No Android device on `adb devices`. Plug one in with USB debugging on.\n');
+  try {
+    requireDevice();
+  } catch (error) {
+    console.error(`\n  ${error.message}\n`);
     process.exit(2);
   }
-  const model = adb('shell', 'getprop', 'ro.product.model').trim();
-  const release = adb('shell', 'getprop', 'ro.build.version.release').trim();
+  const { model, release } = deviceInfo();
 
   console.log(`\n  Push delivery check — ${model}, Android ${release}`);
   console.log(`  target ${process.env.QA_BASE_URL}`);
