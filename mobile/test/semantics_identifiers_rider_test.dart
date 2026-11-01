@@ -678,10 +678,8 @@ void main() {
       ]) {
         expectPublished(tester, key);
       }
-      await _tap(tester, TestKeys.popCameraButton);
+      await _tap(tester, TestKeys.popUseTestPhoto);
       _verify(tester);
-      // The built-in pickup test photo raises an image codec error. Its
-      // button is published above; use the valid camera fake for capture.
       await tester.enterText(
         find.byKey(TestKeys.popRemarks),
         'Collected from sender',
