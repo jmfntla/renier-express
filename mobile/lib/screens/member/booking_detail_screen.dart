@@ -1353,12 +1353,14 @@ class _PodSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _ProofThumbnail(
+              slot: 'delivery_photo',
               title: 'Delivery photo',
               url: pod.photoUrl,
               icon: Icons.local_shipping_outlined,
             ),
             const SizedBox(width: 10),
             _ProofThumbnail(
+              slot: 'signature',
               title: 'Signature',
               url: pod.signatureUrl,
               icon: Icons.gesture_rounded,
@@ -1593,9 +1595,9 @@ class _RateDeliveryCardState extends State<_RateDeliveryCard> {
           children: [
             for (var i = 1; i <= 5; i++)
               TestKeys.semantics(
-                TestKeys.bookingDetailRatingStar,
+                TestKeys.bookingDetailRatingStar(i),
                 IconButton(
-                  key: TestKeys.bookingDetailRatingStar,
+                  key: TestKeys.bookingDetailRatingStar(i),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
                     minWidth: 44,
@@ -1665,6 +1667,7 @@ class _PickupProofSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _ProofThumbnail(
+              slot: 'pickup_photo',
               title: 'Pickup photo',
               url: proof.photoUrl,
               icon: Icons.inventory_2_outlined,
@@ -1691,6 +1694,7 @@ class _PickupProofSection extends StatelessWidget {
 
 class _ProofThumbnail extends StatelessWidget {
   const _ProofThumbnail({
+    required this.slot,
     required this.title,
     required this.icon,
     this.url,
@@ -1698,6 +1702,7 @@ class _ProofThumbnail extends StatelessWidget {
     this.backgroundColor = AppColors.tealTint,
   });
 
+  final String slot;
   final String title;
   final String? url;
   final IconData icon;
@@ -1727,9 +1732,9 @@ class _ProofThumbnail extends StatelessWidget {
       button: hasUrl,
       label: hasUrl ? 'Open $title full screen' : '$title unavailable',
       child: TestKeys.semantics(
-        TestKeys.bookingDetailPhotoOpen,
+        TestKeys.bookingDetailPhotoOpen(slot),
         InkWell(
-          key: TestKeys.bookingDetailPhotoOpen,
+          key: TestKeys.bookingDetailPhotoOpen(slot),
           borderRadius: BorderRadius.circular(10),
           onTap: hasUrl ? () => _open(context) : null,
           child: Container(

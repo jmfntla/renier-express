@@ -669,8 +669,10 @@ void main() {
       expectPublished(tester, TestKeys.accountBack);
       expectPublished(tester, TestKeys.accountNewEmail);
       expectPublished(tester, TestKeys.accountCurrentPassword);
-      // One toggle on this form, so the shared id is unambiguous here.
-      expectPublished(tester, TestKeys.accountPasswordVisibility);
+      expectPublished(
+        tester,
+        TestKeys.accountPasswordVisibility('email_current'),
+      );
       expectPublished(tester, TestKeys.accountSubmit);
       _expectClean(tester);
 
@@ -684,7 +686,7 @@ void main() {
       repo.accountError = const ApiException('Wrong password.');
       await _enter(tester, TestKeys.accountNewEmail, 'new@example.test');
       await _enter(tester, TestKeys.accountCurrentPassword, 'secret');
-      await _tap(tester, TestKeys.accountPasswordVisibility);
+      await _tap(tester, TestKeys.accountPasswordVisibility('email_current'));
       await _tap(tester, TestKeys.accountSubmit);
       expect(find.text('Wrong password.'), findsOneWidget);
       _expectClean(tester);
@@ -742,11 +744,10 @@ void main() {
       expectPublished(tester, TestKeys.accountNewPassword);
       expectPublished(tester, TestKeys.accountConfirmPassword);
       expectPublished(tester, TestKeys.accountSubmit);
-      // Duplicates are asserted in the skipped test below.
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
 
       await _tap(tester, TestKeys.accountSubmit);
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
 
       repo.accountError = const ApiException('Current password is wrong.');
       await _enter(tester, TestKeys.accountOldPassword, 'OldPass1!');
@@ -754,22 +755,22 @@ void main() {
       await _enter(tester, TestKeys.accountConfirmPassword, 'SecurePass1!');
       await _tap(tester, TestKeys.accountSubmit);
       expect(find.text('Current password is wrong.'), findsOneWidget);
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
     });
 
-    testWidgets(
-      'publishes each password visibility toggle under its own id',
-      (tester) async {
-        await _pump(tester, const ChangePasswordScreen(), session: _member());
-        expectNoDuplicateIdentifiers(tester);
-      },
-      // _ToggleVisibility publishes the single constant
-      // TestKeys.accountPasswordVisibility, and this form has three of them
-      // (current, new, confirm), so the id resolves to three nodes and no
-      // selector can pick one. The fix is a per-field key or builder in
-      // test_keys.dart, which is out of scope for this guard.
-      skip: true,
-    );
+    // Each password field keeps its own selectable visibility toggle.
+    testWidgets('publishes each password visibility toggle under its own id', (
+      tester,
+    ) async {
+      await _pump(tester, const ChangePasswordScreen(), session: _member());
+      expectNoDuplicateIdentifiers(tester);
+      for (final slot in ['current', 'new', 'confirm']) {
+        expectPublished(tester, TestKeys.accountPasswordVisibility(slot));
+        await _tap(tester, TestKeys.accountPasswordVisibility(slot));
+        _expectClean(tester);
+      }
+      expectNoDuplicateIdentifiers(tester);
+    });
   });
 
   // ── Notification preferences ──────────────────────────────────────────────

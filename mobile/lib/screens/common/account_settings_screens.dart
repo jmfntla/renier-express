@@ -252,17 +252,22 @@ class _ErrorBanner extends StatelessWidget {
 }
 
 class _ToggleVisibility extends StatelessWidget {
-  const _ToggleVisibility({required this.obscure, required this.onToggle});
+  const _ToggleVisibility({
+    required this.slot,
+    required this.obscure,
+    required this.onToggle,
+  });
 
+  final String slot;
   final bool obscure;
   final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     return TestKeys.semantics(
-      TestKeys.accountPasswordVisibility,
+      TestKeys.accountPasswordVisibility(slot),
       IconButton(
-        key: TestKeys.accountPasswordVisibility,
+        key: TestKeys.accountPasswordVisibility(slot),
         icon: Icon(
           obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
           size: 20,
@@ -648,6 +653,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
           decoration: InputDecoration(
             hintText: 'The password you sign in with',
             suffixIcon: _ToggleVisibility(
+              slot: 'email_current',
               obscure: _passwordObscure,
               onToggle: () =>
                   setState(() => _passwordObscure = !_passwordObscure),
@@ -794,6 +800,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             decoration: InputDecoration(
               hintText: 'The password you sign in with today',
               suffixIcon: _ToggleVisibility(
+                slot: 'current',
                 obscure: _currentObscure,
                 onToggle: () =>
                     setState(() => _currentObscure = !_currentObscure),
@@ -820,6 +827,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
               helperText: 'Uppercase, lowercase, number, special character',
               helperMaxLines: 2,
               suffixIcon: _ToggleVisibility(
+                slot: 'new',
                 obscure: _newObscure,
                 onToggle: () => setState(() => _newObscure = !_newObscure),
               ),
@@ -855,6 +863,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             decoration: InputDecoration(
               hintText: 'Re-enter your new password',
               suffixIcon: _ToggleVisibility(
+                slot: 'confirm',
                 obscure: _confirmObscure,
                 onToggle: () =>
                     setState(() => _confirmObscure = !_confirmObscure),

@@ -399,9 +399,8 @@ class TestKeys {
   static const accountNewEmail = ValueKey('account.new_email');
   static const accountNewPassword = ValueKey('account.new_password');
   static const accountOldPassword = ValueKey('account.old_password');
-  static const accountPasswordVisibility = ValueKey(
-    'account.password_visibility',
-  );
+  static ValueKey<String> accountPasswordVisibility(String slot) =>
+      ValueKey('account.password_visibility.$slot');
   static const accountSubmit = ValueKey('account.submit');
   static const accountUseDifferentEmail = ValueKey(
     'account.use_different_email',
@@ -735,14 +734,16 @@ class TestKeys {
   static const bookingDetailPodOpenLink = ValueKey(
     'booking.detail.pod_open_link',
   );
-  static const bookingDetailRatingStar = ValueKey('booking.detail.rating_star');
+  static ValueKey<String> bookingDetailRatingStar(int value) =>
+      ValueKey('booking.detail.rating_star.$value');
   static const bookingDetailRatingComment = ValueKey(
     'booking.detail.rating_comment',
   );
   static const bookingDetailRatingSubmit = ValueKey(
     'booking.detail.rating_submit',
   );
-  static const bookingDetailPhotoOpen = ValueKey('booking.detail.photo_open');
+  static ValueKey<String> bookingDetailPhotoOpen(String slot) =>
+      ValueKey('booking.detail.photo_open.$slot');
   static const bookingDetailRatingClose = ValueKey(
     'booking.detail.rating_close',
   );
@@ -751,7 +752,8 @@ class TestKeys {
   static const savedAddressesBack = ValueKey('saved_addresses.back');
   static const savedAddressesRetry = ValueKey('saved_addresses.retry');
   static const savedAddressesEmpty = ValueKey('saved_addresses.empty');
-  static const bookingPickAddress = ValueKey('booking.pick_address_map');
+  static ValueKey<String> bookingPickAddress(String slot) =>
+      ValueKey('booking.pick_address_map.$slot');
 
   static ValueKey<String> savedAddressEdit(String addressId) =>
       ValueKey('saved_addresses.edit.$addressId');

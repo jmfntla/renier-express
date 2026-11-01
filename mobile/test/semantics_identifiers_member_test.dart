@@ -532,16 +532,18 @@ void main() {
           ),
         );
       await mountDetail(tester, repo);
-      // The duplicate check is left to the skipped tests below: the five
-      // stars and the two proof thumbnails share one id each.
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
       expectPublished(tester, TestKeys.bookingDetailStatus);
       expectPublished(tester, TestKeys.bookingDetailPodSection);
       expectPublished(tester, TestKeys.bookingDetailPodOpenLink);
       expectPublished(tester, TestKeys.bookingDetailRatingComment);
       expectPublished(tester, TestKeys.bookingDetailRatingSubmit);
-      expect(find.byKey(TestKeys.bookingDetailRatingStar), findsNWidgets(5));
-      expect(find.byKey(TestKeys.bookingDetailPhotoOpen), findsNWidgets(2));
+      for (var value = 1; value <= 5; value++) {
+        expectPublished(tester, TestKeys.bookingDetailRatingStar(value));
+      }
+      for (final slot in ['delivery_photo', 'signature']) {
+        expectPublished(tester, TestKeys.bookingDetailPhotoOpen(slot));
+      }
       expect(find.byKey(TestKeys.bookingCancel), findsNothing);
       expect(find.byKey(TestKeys.bookingDetailReschedule), findsNothing);
 
@@ -550,41 +552,50 @@ void main() {
         TestKeys.bookingDetailRatingComment,
         'Careful rider',
       );
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
     });
 
-    testWidgets(
-      'rating stars publish one selectable id each',
-      (tester) async {
-        final repo = _Repository()
-          ..detail = _detail(status: 'delivered', canRate: true);
-        await mountDetail(tester, repo);
-        expectNoDuplicateIdentifiers(tester);
-      },
-      skip: true, // all five stars carry booking.detail.rating_star; a
-      // per-star id needs a builder in test_keys.dart (out of scope here).
-    );
+    // Each star value remains individually selectable.
+    testWidgets('rating stars publish one selectable id each', (tester) async {
+      final repo = _Repository()
+        ..detail = _detail(status: 'delivered', canRate: true);
+      await mountDetail(tester, repo);
+      expectNoDuplicateIdentifiers(tester);
+      for (var value = 1; value <= 5; value++) {
+        expectPublished(tester, TestKeys.bookingDetailRatingStar(value));
+        await _tap(tester, find.byKey(TestKeys.bookingDetailRatingStar(value)));
+        _expectClean(tester);
+      }
+      expectNoDuplicateIdentifiers(tester);
+    });
 
-    testWidgets(
-      'proof thumbnails publish one selectable id each',
-      (tester) async {
-        final repo = _Repository()
-          ..detail = _detail(
-            status: 'delivered',
-            pod: const PodSummary(
-              id: 'pod',
-              photoPath: '',
-              signaturePath: '',
-              paymentStatus: 'paid',
-              capturedAt: '2026-10-02T02:25:00.000Z',
-            ),
-          );
-        await mountDetail(tester, repo);
-        expectNoDuplicateIdentifiers(tester);
-      },
-      skip: true, // delivery photo, signature and pickup photo all carry
-      // booking.detail.photo_open; a per-thumbnail id needs a builder.
-    );
+    // Delivery, signature and pickup thumbnails keep distinct ids.
+    testWidgets('proof thumbnails publish one selectable id each', (
+      tester,
+    ) async {
+      final repo = _Repository()
+        ..detail = _detail(
+          status: 'delivered',
+          pickupProof: const PickupProofSummary(
+            id: 'pickup-proof',
+            photoPath: '',
+            capturedAt: '2026-10-01T02:25:00.000Z',
+          ),
+          pod: const PodSummary(
+            id: 'pod',
+            photoPath: '',
+            signaturePath: '',
+            paymentStatus: 'paid',
+            capturedAt: '2026-10-02T02:25:00.000Z',
+          ),
+        );
+      await mountDetail(tester, repo);
+      expectNoDuplicateIdentifiers(tester);
+      for (final slot in ['delivery_photo', 'signature', 'pickup_photo']) {
+        expectPublished(tester, TestKeys.bookingDetailPhotoOpen(slot));
+      }
+      _expectClean(tester);
+    });
 
     testWidgets('proof photo opens a full-screen page with a close id', (
       tester,
@@ -601,15 +612,18 @@ void main() {
         );
       await mountDetail(tester, repo);
       _expectClean(tester);
-      expectPublished(tester, TestKeys.bookingDetailPhotoOpen);
+      expectPublished(tester, TestKeys.bookingDetailPhotoOpen('pickup_photo'));
 
-      await _tap(tester, find.byKey(TestKeys.bookingDetailPhotoOpen));
+      await _tap(
+        tester,
+        find.byKey(TestKeys.bookingDetailPhotoOpen('pickup_photo')),
+      );
       _expectClean(tester);
       expectPublished(tester, TestKeys.bookingDetailRatingClose);
 
       await _tap(tester, find.byKey(TestKeys.bookingDetailRatingClose));
       _expectClean(tester);
-      expectPublished(tester, TestKeys.bookingDetailPhotoOpen);
+      expectPublished(tester, TestKeys.bookingDetailPhotoOpen('pickup_photo'));
     });
 
     testWidgets('failed load publishes the error state', (tester) async {
@@ -640,10 +654,9 @@ void main() {
     ) async {
       await mountCreate(tester);
 
-      // Stage 1: Addresses. The duplicate check is left to the skipped test
-      // below: both address fields share booking.pick_address_map.
+      // Stage 1: Addresses.
       expect(find.text('Step 1 of 4: Addresses'), findsOneWidget);
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
       for (final key in [
         TestKeys.bookingHeaderBack,
         TestKeys.bookingStepIndicator,
@@ -665,7 +678,7 @@ void main() {
       }
 
       await tapBooking(tester, TestKeys.bookingIntradayToggle);
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
       await tapBooking(tester, TestKeys.bookingIntradayToggle);
 
       // Stage 2: Parcel.
@@ -734,15 +747,17 @@ void main() {
       expectPublished(tester, TestKeys.bookingSubmit);
     });
 
-    testWidgets(
-      'address stage publishes each map field under its own id',
-      (tester) async {
-        await mountCreate(tester);
-        expectNoDuplicateIdentifiers(tester);
-      },
-      skip: true, // the pickup and dropoff fields both wrap their tap target
-      // in booking.pick_address_map; telling them apart needs a new key.
-    );
+    // Pickup and dropoff map fields remain individually selectable.
+    testWidgets('address stage publishes each map field under its own id', (
+      tester,
+    ) async {
+      await mountCreate(tester);
+      expectNoDuplicateIdentifiers(tester);
+      for (final slot in ['pickup', 'dropoff']) {
+        expectPublished(tester, TestKeys.bookingPickAddress(slot));
+      }
+      _expectClean(tester);
+    });
 
     testWidgets('saved-address sheet publishes every row and delete id', (
       tester,
@@ -766,7 +781,7 @@ void main() {
         TestKeys.bookingSavedAddress('s2', isSender: true),
       );
       expect(sheet, findsNothing);
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
 
       await tapBooking(tester, TestKeys.bookingSavedRecipient);
       _expectPublishedWithin(tester, find.byType(BottomSheet));
@@ -797,7 +812,7 @@ void main() {
       expectPublished(tester, TestKeys.bookingSaveAddressConfirm);
       await tapBooking(tester, TestKeys.bookingSaveAddressCancel);
       expect(dialog, findsNothing);
-      expectEveryRenderedKeyPublished(tester);
+      _expectClean(tester);
     });
   });
 
