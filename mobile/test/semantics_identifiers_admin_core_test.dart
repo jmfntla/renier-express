@@ -14,7 +14,9 @@ import 'package:renier_express/screens/admin/admin_home_screen.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
 import 'package:renier_express/screens/admin/batch_add_orders_screen.dart';
 import 'package:renier_express/screens/admin/batch_split_screen.dart';
+import 'package:renier_express/screens/admin/member_review_screen.dart';
 import 'package:renier_express/screens/admin/regenerate_batches_screen.dart';
+import 'package:renier_express/screens/admin/rider_form_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/utils/api_exception.dart';
@@ -461,6 +463,8 @@ void _expectSearchPublished(WidgetTester tester) {
 final _sheet = find.byType(BottomSheet);
 final _regenerateScreen = find.byType(RegenerateBatchesScreen);
 final _dialog = find.byType(Dialog);
+final _memberReview = find.byType(MemberReviewScreen);
+final _riderForm = find.byType(RiderFormScreen);
 
 Future<void> _tapKey(WidgetTester tester, Key key) async {
   final target = find.byKey(key);
@@ -813,7 +817,7 @@ void main() {
       expectPublished(tester, TestKeys.adminManageMembersEmpty);
     });
 
-    testWidgets('member review sheet and rejection sheet publish their ids', (
+    testWidgets('member review screen and reason step publish their ids', (
       tester,
     ) async {
       await pumpManage(
@@ -825,14 +829,15 @@ void main() {
 
       await _tapKey(tester, TestKeys.adminPendingApprove('member-2'));
 
-      _expectCleanWithin(tester, _sheet);
+      _expectCleanWithin(tester, _memberReview);
       expectPublished(tester, TestKeys.adminMemberReviewPhoto);
       expectPublished(tester, TestKeys.adminMemberApproveConfirm);
       expectPublished(tester, TestKeys.adminMemberRejectConfirm);
+      expectPublished(tester, TestKeys.adminMemberReviewClose);
 
       await _tapKey(tester, TestKeys.adminMemberRejectConfirm);
 
-      _expectCleanWithin(tester, _sheet);
+      _expectCleanWithin(tester, _memberReview);
       for (final reason in const [
         'ID photo is blurry or unreadable',
         'ID photo does not match registration details',
@@ -844,17 +849,18 @@ void main() {
       }
       expectPublished(tester, TestKeys.adminRejectReasonOther);
       expectPublished(tester, TestKeys.adminConfirmRejection);
+      expectPublished(tester, TestKeys.adminRejectionBack);
 
       await _tapKey(tester, TestKeys.adminRejectReasonOther);
 
-      _expectCleanWithin(tester, _sheet);
+      _expectCleanWithin(tester, _memberReview);
       expectPublished(tester, TestKeys.adminRejectionReasonField);
       await tester.enterText(
         find.byKey(TestKeys.adminRejectionReasonField),
         'Please provide a complete photo of your current ID.',
       );
       await tester.pumpAndSettle();
-      _expectCleanWithin(tester, _sheet);
+      _expectCleanWithin(tester, _memberReview);
       expectPublished(tester, TestKeys.adminConfirmRejection);
     });
 
@@ -890,14 +896,14 @@ void main() {
       expectPublished(tester, TestKeys.adminManageRidersEmpty);
     });
 
-    testWidgets('rider form and temporary password dialogs publish actions', (
+    testWidgets('rider form screen and password dialog publish actions', (
       tester,
     ) async {
       await pumpManage(tester, manageRepo(), tab: 'riders');
 
       await _tapKey(tester, TestKeys.adminRidersAdd);
 
-      _expectCleanWithin(tester, _dialog);
+      _expectCleanWithin(tester, _riderForm);
       expectPublished(tester, TestKeys.adminRiderFormCancel);
       expectPublished(tester, TestKeys.adminRiderFormSubmit);
 
