@@ -323,6 +323,9 @@ class TestKeys {
   static const bookingSaveAddressConfirm = ValueKey(
     'booking.save_address.confirm',
   );
+  static const bookingSavedAddressAddNew = ValueKey(
+    'booking.saved_address.add_new',
+  );
   static ValueKey<String> bookingSavedAddress(
     String id, {
     required bool isSender,

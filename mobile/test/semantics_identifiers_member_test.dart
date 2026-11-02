@@ -11,6 +11,7 @@ import 'package:renier_express/screens/member/booking_detail_screen.dart';
 import 'package:renier_express/screens/member/create_booking_screen.dart';
 import 'package:renier_express/screens/member/member_home_screen.dart';
 import 'package:renier_express/screens/member/member_orders_screen.dart';
+import 'package:renier_express/screens/member/address_form_screen.dart';
 import 'package:renier_express/screens/member/saved_addresses_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
@@ -920,7 +921,7 @@ void main() {
         TestKeys.savedAddressesDialogSave,
       ];
       await _tapInPlace(tester, find.byKey(TestKeys.savedAddressesAdd));
-      _expectPublishedWithin(tester, find.byType(AlertDialog));
+      _expectPublishedWithin(tester, find.byType(AddressFormScreen));
       for (final key in dialogKeys) {
         expectPublished(tester, key);
       }
@@ -930,7 +931,7 @@ void main() {
       );
       _expectClean(tester);
       await _tapInPlace(tester, find.byKey(TestKeys.savedAddressEdit('s2')));
-      _expectPublishedWithin(tester, find.byType(AlertDialog));
+      _expectPublishedWithin(tester, find.byType(AddressFormScreen));
       for (final key in dialogKeys) {
         expectPublished(tester, key);
       }
@@ -941,6 +942,8 @@ void main() {
       _expectClean(tester);
 
       await _tapInPlace(tester, find.byKey(TestKeys.savedAddressDelete('s1')));
+      expect(repo.deletedAddressIds, isEmpty);
+      await _tapInPlace(tester, find.byKey(const ValueKey('dialog.confirm')));
       expect(repo.deletedAddressIds, ['s1']);
       _expectClean(tester);
       expect(find.byKey(TestKeys.savedAddressEdit('s1')), findsNothing);
