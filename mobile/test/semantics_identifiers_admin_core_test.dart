@@ -12,6 +12,7 @@ import 'package:renier_express/screens/admin/admin_batch_detail_screen.dart';
 import 'package:renier_express/screens/admin/admin_generate_batches_flow_screen.dart';
 import 'package:renier_express/screens/admin/admin_home_screen.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
+import 'package:renier_express/screens/admin/regenerate_batches_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/utils/api_exception.dart';
@@ -456,6 +457,7 @@ void _expectSearchPublished(WidgetTester tester) {
 }
 
 final _sheet = find.byType(BottomSheet);
+final _regenerateScreen = find.byType(RegenerateBatchesScreen);
 final _dialog = find.byType(Dialog);
 
 Future<void> _tapKey(WidgetTester tester, Key key) async {
@@ -1370,12 +1372,12 @@ void main() {
     });
 
     testWidgets(
-      'existing drafts resume review and regeneration sheet publishes actions',
+      'existing drafts resume review and regeneration screen publishes actions',
       (tester) async {
         await resumeReview(tester, flowRepo());
         _expectClean(tester);
         await _tapKey(tester, TestKeys.adminFlowRegenerateOpen);
-        _expectCleanWithin(tester, _sheet);
+        _expectCleanWithin(tester, _regenerateScreen);
         expectPublished(tester, TestKeys.adminFlowRegenCancel);
         expectPublished(tester, TestKeys.adminFlowRegenConfirm);
         await _tapKey(tester, TestKeys.adminFlowRegenCancel);
@@ -1400,7 +1402,7 @@ void main() {
         expectPublished(tester, TestKeys.adminFlowRegenerate);
         expectPublished(tester, TestKeys.adminFlowAssignManually);
         await _tapKey(tester, TestKeys.adminFlowRegenerate);
-        _expectCleanWithin(tester, _sheet);
+        _expectCleanWithin(tester, _regenerateScreen);
         expectPublished(tester, TestKeys.adminFlowRegenConfirm);
       },
     );

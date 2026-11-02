@@ -12,6 +12,7 @@ import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/route_preview_map.dart';
+import 'regenerate_batches_screen.dart';
 
 enum _GenerateFlowStep { selectDate, processing, review, success }
 
@@ -68,7 +69,7 @@ class _AdminGenerateBatchesFlowScreenState
   int get _pendingStopCount => _previewSummary?.stopCount ?? 0;
 
   bool get _hasConstraintConflict =>
-      _batchConstraintsConflict(_maxStopsPerBatch, _minStopsPerBatch);
+      batchConstraintsConflict(_maxStopsPerBatch, _minStopsPerBatch);
 
   @override
   void initState() {
@@ -819,59 +820,79 @@ class _AdminGenerateBatchesFlowScreenState
   Future<void> _regenerateBatches() async {
     if (_reviewBatches.isEmpty) return;
 
-    final constraints = await showModalBottomSheet<_BatchConstraints>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _RegenerateBatchesSheet(
-        initialMaxStops: _maxStopsPerBatch,
-        initialMinStops: _minStopsPerBatch,
-      ),
-    );
-    if (constraints == null || !mounted) return;
-
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
 
-    // Snapshot exclusions now — cleared from state after successful regeneration.
+    // Snapshot exclusions now; cleared from state after successful regeneration.
     final exclusionSnapshot = Map<String, ({double lat, double lng})>.from(
       _removedStopExclusions,
     );
 
-    setState(() {
-      _maxStopsPerBatch = constraints.maxStopsPerBatch;
-      _minStopsPerBatch = constraints.minStopsPerBatch;
-      _isConsolidating = true;
-    });
+    // The request runs on the settings screen so a failure stays there with
+    // the chosen bounds. The discard can succeed before the generate fails,
+    // so any attempt means the drafts behind this screen may be gone.
+    var attempted = false;
+    final result = await Navigator.of(context).push<BatchGenerationResult>(
+      MaterialPageRoute(
+        builder: (_) => RegenerateBatchesScreen(
+          date: _selectedDate,
+          initialConstraints: BatchConstraints(
+            maxStopsPerBatch: _maxStopsPerBatch,
+            minStopsPerBatch: _minStopsPerBatch,
+          ),
+          draftBatchCount: _reviewBatches.length,
+          availableRiderCount: _confirmedAvailableRiderIds.length,
+          excludedStopCount: exclusionSnapshot.length,
+          onSubmit: (constraints) async {
+            attempted = true;
+            if (mounted) {
+              setState(() {
+                _maxStopsPerBatch = constraints.maxStopsPerBatch;
+                _minStopsPerBatch = constraints.minStopsPerBatch;
+              });
+            }
+            final repository = ref.read(backendRepositoryProvider);
+            await repository.discardDraftBatches(token, date: _selectedDate);
+            return repository.generateBatches(
+              token,
+              date: _selectedDate,
+              maxStopsPerBatch: constraints.maxStopsPerBatch > 0
+                  ? constraints.maxStopsPerBatch
+                  : null,
+              minStopsPerBatch: constraints.minStopsPerBatch > 0
+                  ? constraints.minStopsPerBatch
+                  : null,
+              excludedAssignments: exclusionSnapshot.isEmpty
+                  ? null
+                  : exclusionSnapshot.entries
+                        .map(
+                          (e) => (
+                            stopId: e.key,
+                            lat: e.value.lat,
+                            lng: e.value.lng,
+                          ),
+                        )
+                        .toList(),
+              availableRiderIds: _confirmedAvailableRiderIds.isNotEmpty
+                  ? _confirmedAvailableRiderIds
+                  : null,
+            );
+          },
+        ),
+      ),
+    );
+    if (!attempted || !mounted) return;
+
+    setState(() => _isConsolidating = true);
     try {
-      final repository = ref.read(backendRepositoryProvider);
-      await repository.discardDraftBatches(token, date: _selectedDate);
-      final result = await repository.generateBatches(
-        token,
-        date: _selectedDate,
-        maxStopsPerBatch: constraints.maxStopsPerBatch > 0
-            ? constraints.maxStopsPerBatch
-            : null,
-        minStopsPerBatch: constraints.minStopsPerBatch > 0
-            ? constraints.minStopsPerBatch
-            : null,
-        excludedAssignments: exclusionSnapshot.isEmpty
-            ? null
-            : exclusionSnapshot.entries
-                  .map(
-                    (e) => (stopId: e.key, lat: e.value.lat, lng: e.value.lng),
-                  )
-                  .toList(),
-        availableRiderIds: _confirmedAvailableRiderIds.isNotEmpty
-            ? _confirmedAvailableRiderIds
-            : null,
-      );
       await _loadReviewData(forceRefresh: true);
       if (!mounted) return;
-      setState(() {
-        _unassignedStops = result.unassignedStops;
-        _removedStopExclusions.clear();
-      });
+      if (result != null) {
+        setState(() {
+          _unassignedStops = result.unassignedStops;
+          _removedStopExclusions.clear();
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -2543,15 +2564,9 @@ class _ReviewBatchCard extends StatelessWidget {
   }
 }
 
-/// True when both bounds are explicit (0 means "Auto") and Min is not below
-/// Max. Neither stepper rewrites the other any more, so the caller both shows
-/// the warning and refuses to submit while this holds.
-bool _batchConstraintsConflict(int maxStops, int minStops) =>
-    maxStops > 0 && minStops > 0 && minStops >= maxStops;
-
-/// The Max/Min stop steppers. The select-date step and the regenerate sheet
-/// offer the same pair over different state, so they share one widget rather
-/// than two copies that have to be corrected twice.
+/// The Max/Min stop steppers of the select-date step. RegenerateBatchesScreen
+/// lays the same [BatchConstraintStepper]s out in its own section with longer
+/// helper lines, so the stepper itself is shared rather than copied.
 class _BatchConstraintFields extends StatelessWidget {
   const _BatchConstraintFields({
     required this.maxStops,
@@ -2570,7 +2585,7 @@ class _BatchConstraintFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _ConstraintStepper(
+        BatchConstraintStepper(
           keyPrefix: 'batch_constraints.max',
           label: 'Max Stops per Batch',
           value: maxStops,
@@ -2583,7 +2598,7 @@ class _BatchConstraintFields extends StatelessWidget {
           zeroLabel: 'Auto',
         ),
         const Divider(height: 22),
-        _ConstraintStepper(
+        BatchConstraintStepper(
           keyPrefix: 'batch_constraints.min',
           label: 'Min Stops per Batch',
           subtitle: 'Merge smaller batches',
@@ -2592,179 +2607,12 @@ class _BatchConstraintFields extends StatelessWidget {
           min: 0,
           max: 39,
           zeroLabel: 'Auto',
-          warningText: _batchConstraintsConflict(maxStops, minStops)
+          warningText: batchConstraintsConflict(maxStops, minStops)
               ? 'Min must be less than Max'
               : null,
         ),
       ],
     );
-  }
-}
-
-class _ConstraintStepper extends StatelessWidget {
-  const _ConstraintStepper({
-    required this.keyPrefix,
-    required this.label,
-    this.subtitle,
-    required this.value,
-    required this.onChanged,
-    required this.min,
-    required this.max,
-    required this.zeroLabel,
-    this.warningText,
-  });
-
-  final String keyPrefix;
-  final String label;
-  final String? subtitle;
-  final int value;
-  final ValueChanged<int> onChanged;
-  final int min;
-  final int max;
-  final String zeroLabel;
-  final String? warningText;
-
-  // Keep a subtitle only when the label does not explain the control behavior.
-  bool get _hasSubtitle => subtitle != null;
-
-  @override
-  Widget build(BuildContext context) {
-    final displayValue = value == 0 ? zeroLabel : '$value';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (_hasSubtitle) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _StepperButton(
-                  key: ValueKey('$keyPrefix.decrement'),
-                  icon: Icons.remove_rounded,
-                  onPressed: value > min ? () => onChanged(value - 1) : null,
-                ),
-                const SizedBox(width: 4),
-                TestKeys.semantics(
-                  TestKeys.batchConstraintValue(keyPrefix),
-                  Container(
-                    key: TestKeys.batchConstraintValue(keyPrefix),
-                    width: 52,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(
-                      color: value == 0
-                          ? AppColors.surfaceAlt
-                          : AppColors.primaryTint,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      displayValue,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: value == 0
-                            ? AppColors.textSecondary
-                            : AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                _StepperButton(
-                  key: ValueKey('$keyPrefix.increment'),
-                  icon: Icons.add_rounded,
-                  onPressed: value < max ? () => onChanged(value + 1) : null,
-                ),
-              ],
-            ),
-          ],
-        ),
-        if (warningText != null) ...[
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Icon(
-                Icons.info_outline_rounded,
-                size: 13,
-                color: AppColors.amber,
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  warningText!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.amber,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _StepperButton extends StatelessWidget {
-  const _StepperButton({required this.icon, this.onPressed, super.key});
-
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnabled = onPressed != null;
-    final button = InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          // A no-op control has to look like one. surfaceAlt and background sit
-          // two shades apart against a white card and the border was shared, so
-          // the "-" at the "Auto" bound read as pressable next to its "+".
-          color: isEnabled ? AppColors.surfaceAlt : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isEnabled ? AppColors.borderStrong : AppColors.border,
-          ),
-        ),
-        child: Icon(
-          icon,
-          size: 18,
-          color: isEnabled ? AppColors.textPrimary : AppColors.textTertiary,
-        ),
-      ),
-    );
-
-    final buttonKey = key;
-    return buttonKey is ValueKey<String>
-        ? TestKeys.semantics(buttonKey, button)
-        : button;
   }
 }
 
@@ -2860,115 +2708,6 @@ class _EconMetric extends StatelessWidget {
           ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
         ),
       ],
-    );
-  }
-}
-
-class _BatchConstraints {
-  const _BatchConstraints({
-    required this.maxStopsPerBatch,
-    required this.minStopsPerBatch,
-  });
-
-  final int maxStopsPerBatch;
-  final int minStopsPerBatch;
-}
-
-class _RegenerateBatchesSheet extends StatefulWidget {
-  const _RegenerateBatchesSheet({
-    required this.initialMaxStops,
-    required this.initialMinStops,
-  });
-
-  final int initialMaxStops;
-  final int initialMinStops;
-
-  @override
-  State<_RegenerateBatchesSheet> createState() =>
-      _RegenerateBatchesSheetState();
-}
-
-class _RegenerateBatchesSheetState extends State<_RegenerateBatchesSheet> {
-  late int _maxStops;
-  late int _minStops;
-
-  bool get _hasConflict => _batchConstraintsConflict(_maxStops, _minStops);
-
-  @override
-  void initState() {
-    super.initState();
-    _maxStops = widget.initialMaxStops;
-    _minStops = widget.initialMinStops;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Regenerate Batches',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Current drafts discarded on regeneration',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 20),
-          _BatchConstraintFields(
-            maxStops: _maxStops,
-            minStops: _minStops,
-            onMaxChanged: (v) => setState(() => _maxStops = v),
-            onMinChanged: (v) => setState(() => _minStops = v),
-          ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: TestKeys.semantics(
-                  TestKeys.adminFlowRegenCancel,
-                  OutlinedButton(
-                    key: TestKeys.adminFlowRegenCancel,
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TestKeys.semantics(
-                  TestKeys.adminFlowRegenConfirm,
-                  ElevatedButton(
-                    key: TestKeys.adminFlowRegenConfirm,
-                    onPressed: _hasConflict
-                        ? null
-                        : () => Navigator.of(context).pop(
-                            _BatchConstraints(
-                              maxStopsPerBatch: _maxStops,
-                              minStopsPerBatch: _minStops,
-                            ),
-                          ),
-                    child: const Text('Regenerate'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

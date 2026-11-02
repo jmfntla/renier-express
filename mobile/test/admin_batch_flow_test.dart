@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_batch_detail_screen.dart';
 import 'package:renier_express/screens/admin/admin_generate_batches_flow_screen.dart';
+import 'package:renier_express/screens/admin/regenerate_batches_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
+import 'package:renier_express/utils/api_exception.dart';
 import 'package:renier_express/utils/philippine_time.dart';
+import 'package:renier_express/widgets/form_screen.dart';
 
 class _AdminFlowStubRepository extends BackendRepository {
   _AdminFlowStubRepository({
@@ -26,6 +30,15 @@ class _AdminFlowStubRepository extends BackendRepository {
   final bool hasDraftsOnEntry;
   final Map<String, List<BatchSummary>> batchesOnEntryByDate;
   bool generationCalled = false;
+
+  /// Generate calls to fail before one succeeds.
+  int failGenerations = 0;
+  final generateCalls = <({int? max, int? min})>[];
+  int discardCalls = 0;
+
+  /// Set by a discard, cleared by the next successful generate: the drafts a
+  /// review was showing are gone in between.
+  bool draftsDiscarded = false;
 
   final List<BookingSummary> bookings;
   final BatchPreviewSummary previewSummary;
@@ -79,8 +92,23 @@ class _AdminFlowStubRepository extends BackendRepository {
     int? maxStopsPerBatch,
     int? minStopsPerBatch,
   }) async {
+    generateCalls.add((max: maxStopsPerBatch, min: minStopsPerBatch));
+    if (failGenerations > 0) {
+      failGenerations--;
+      throw const ApiException('The optimizer is busy. Try again.');
+    }
     generationCalled = true;
+    draftsDiscarded = false;
     return generationResult;
+  }
+
+  @override
+  Future<void> discardDraftBatches(
+    String accessToken, {
+    required DateTime date,
+  }) async {
+    discardCalls++;
+    draftsDiscarded = true;
   }
 
   @override
@@ -89,6 +117,7 @@ class _AdminFlowStubRepository extends BackendRepository {
     String? date,
     bool forceRefresh = false,
   }) async {
+    if (draftsDiscarded) return const [];
     if (hasDraftsOnEntry || generationCalled) return batchesForReview;
     return batchesOnEntryByDate[date] ?? const [];
   }
@@ -686,6 +715,200 @@ void main() {
 
     expect(find.text(todayLabel), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('RegenerateBatchesScreen', () {
+    Future<void> openFromReview(WidgetTester tester) async {
+      await tester.tap(find.byKey(TestKeys.adminFlowRegenerateOpen));
+      await tester.pumpAndSettle();
+      expect(find.byType(RegenerateBatchesScreen), findsOneWidget);
+    }
+
+    Future<void> tapRegenerate(WidgetTester tester) async {
+      await tester.tap(find.byKey(TestKeys.adminFlowRegenConfirm));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens on the bounds the run last used', (tester) async {
+      final repo = makeRepo();
+      await tester.pumpWidget(
+        _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      // Max = 5 on the date step; Min stays Auto.
+      await _scrollToConstraints(tester);
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(
+          find.byKey(const ValueKey('batch_constraints.max.increment')),
+        );
+        await tester.pump();
+      }
+      await _startGeneration(tester);
+      await openFromReview(tester);
+
+      expect(find.text('Regenerate Batches'), findsOneWidget);
+      expect(_stepperValue(tester, 'batch_constraints.max'), '5');
+      expect(_stepperValue(tester, 'batch_constraints.min'), 'Auto');
+      expect(
+        find.textContaining('The 2 current draft batches are'),
+        findsOneWidget,
+      );
+      // The rider sheet confirmed the one available rider.
+      expect(find.text('1 available'), findsOneWidget);
+      expect(find.text('None'), findsOneWidget);
+      expect(find.byType(FormErrorBanner), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an untouched screen closes without asking', (tester) async {
+      final repo = makeRepo(hasDraftsOnEntry: true);
+      await tester.pumpWidget(
+        _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+      );
+      await tester.pumpAndSettle();
+      await openFromReview(tester);
+
+      await tester.tap(find.byKey(TestKeys.adminFlowRegenCancel));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RegenerateBatchesScreen), findsNothing);
+      expect(find.text('Discard these settings?'), findsNothing);
+      expect(find.text('Review Batches'), findsOneWidget);
+      expect(repo.discardCalls, 0);
+      expect(repo.generateCalls, isEmpty);
+    });
+
+    testWidgets('a changed bound asks before closing, by button and by back', (
+      tester,
+    ) async {
+      final repo = makeRepo(hasDraftsOnEntry: true);
+      await tester.pumpWidget(
+        _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+      );
+      await tester.pumpAndSettle();
+      await openFromReview(tester);
+
+      await tester.tap(
+        find.byKey(const ValueKey('batch_constraints.min.increment')),
+      );
+      await tester.pump();
+      expect(_stepperValue(tester, 'batch_constraints.min'), '1');
+
+      // The close button asks; keeping editing keeps the value.
+      await tester.tap(find.byKey(TestKeys.adminFlowRegenCancel));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard these settings?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RegenerateBatchesScreen), findsOneWidget);
+      expect(_stepperValue(tester, 'batch_constraints.min'), '1');
+
+      // System back asks too; discarding returns to the untouched review.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard these settings?'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RegenerateBatchesScreen), findsNothing);
+      expect(find.text('Review Batches'), findsOneWidget);
+      expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+      expect(repo.discardCalls, 0);
+      expect(repo.generateCalls, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a failed regenerate keeps the settings and a retry succeeds', (
+      tester,
+    ) async {
+      final repo = makeRepo(hasDraftsOnEntry: true)..failGenerations = 1;
+      await tester.pumpWidget(
+        _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+      );
+      await tester.pumpAndSettle();
+      await openFromReview(tester);
+
+      for (var i = 0; i < 6; i++) {
+        await tester.tap(
+          find.byKey(const ValueKey('batch_constraints.max.increment')),
+        );
+        await tester.pump();
+      }
+      await tapRegenerate(tester);
+
+      // Still open, with the reason and the admin's numbers.
+      expect(find.byType(RegenerateBatchesScreen), findsOneWidget);
+      expect(find.byType(FormErrorBanner), findsOneWidget);
+      expect(find.text('The optimizer is busy. Try again.'), findsOneWidget);
+      expect(_stepperValue(tester, 'batch_constraints.max'), '6');
+      expect(_stepperValue(tester, 'batch_constraints.min'), 'Auto');
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tapRegenerate(tester);
+
+      expect(find.byType(RegenerateBatchesScreen), findsNothing);
+      expect(find.text('Review Batches'), findsOneWidget);
+      expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+      expect(repo.discardCalls, 2);
+      expect(repo.generateCalls, [(max: 6, min: null), (max: 6, min: null)]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('closing after a failed regenerate reloads the review', (
+      tester,
+    ) async {
+      final repo = makeRepo(hasDraftsOnEntry: true)..failGenerations = 1;
+      await tester.pumpWidget(
+        _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+      );
+      await tester.pumpAndSettle();
+      await openFromReview(tester);
+
+      await tapRegenerate(tester);
+      expect(find.byType(FormErrorBanner), findsOneWidget);
+
+      // Nothing was changed, so this closes straight away. The discard went
+      // through before the generate failed, so the old drafts must not stay
+      // on the review as if they still existed.
+      await tester.tap(find.byKey(TestKeys.adminFlowRegenCancel));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RegenerateBatchesScreen), findsNothing);
+      expect(find.byKey(TestKeys.adminFlowReviewEmpty), findsOneWidget);
+      expect(find.textContaining('Generated 0 batches'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a successful regenerate returns to the review with results', (
+      tester,
+    ) async {
+      final repo = makeRepo(hasDraftsOnEntry: true);
+      await tester.pumpWidget(
+        _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+      );
+      await tester.pumpAndSettle();
+      await openFromReview(tester);
+
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(
+          find.byKey(const ValueKey('batch_constraints.min.increment')),
+        );
+        await tester.pump();
+      }
+      await tapRegenerate(tester);
+
+      expect(find.byType(RegenerateBatchesScreen), findsNothing);
+      expect(find.text('Review Batches'), findsOneWidget);
+      expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+      expect(repo.discardCalls, 1);
+      expect(repo.generateCalls, [(max: null, min: 2)]);
+
+      // The next opening starts from the bounds just used.
+      await openFromReview(tester);
+      expect(_stepperValue(tester, 'batch_constraints.min'), '2');
+      expect(tester.takeException(), isNull);
+    });
   });
 }
 
