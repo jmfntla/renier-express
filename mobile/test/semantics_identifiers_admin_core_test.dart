@@ -12,6 +12,11 @@ import 'package:renier_express/screens/admin/admin_batch_detail_screen.dart';
 import 'package:renier_express/screens/admin/admin_generate_batches_flow_screen.dart';
 import 'package:renier_express/screens/admin/admin_home_screen.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
+import 'package:renier_express/screens/admin/batch_add_orders_screen.dart';
+import 'package:renier_express/screens/admin/batch_split_screen.dart';
+import 'package:renier_express/screens/admin/member_review_screen.dart';
+import 'package:renier_express/screens/admin/regenerate_batches_screen.dart';
+import 'package:renier_express/screens/admin/rider_form_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/utils/api_exception.dart';
@@ -456,7 +461,10 @@ void _expectSearchPublished(WidgetTester tester) {
 }
 
 final _sheet = find.byType(BottomSheet);
+final _regenerateScreen = find.byType(RegenerateBatchesScreen);
 final _dialog = find.byType(Dialog);
+final _memberReview = find.byType(MemberReviewScreen);
+final _riderForm = find.byType(RiderFormScreen);
 
 Future<void> _tapKey(WidgetTester tester, Key key) async {
   final target = find.byKey(key);
@@ -809,7 +817,7 @@ void main() {
       expectPublished(tester, TestKeys.adminManageMembersEmpty);
     });
 
-    testWidgets('member review sheet and rejection sheet publish their ids', (
+    testWidgets('member review screen and reason step publish their ids', (
       tester,
     ) async {
       await pumpManage(
@@ -821,14 +829,15 @@ void main() {
 
       await _tapKey(tester, TestKeys.adminPendingApprove('member-2'));
 
-      _expectCleanWithin(tester, _sheet);
+      _expectCleanWithin(tester, _memberReview);
       expectPublished(tester, TestKeys.adminMemberReviewPhoto);
       expectPublished(tester, TestKeys.adminMemberApproveConfirm);
       expectPublished(tester, TestKeys.adminMemberRejectConfirm);
+      expectPublished(tester, TestKeys.adminMemberReviewClose);
 
       await _tapKey(tester, TestKeys.adminMemberRejectConfirm);
 
-      _expectCleanWithin(tester, _sheet);
+      _expectCleanWithin(tester, _memberReview);
       for (final reason in const [
         'ID photo is blurry or unreadable',
         'ID photo does not match registration details',
@@ -840,17 +849,18 @@ void main() {
       }
       expectPublished(tester, TestKeys.adminRejectReasonOther);
       expectPublished(tester, TestKeys.adminConfirmRejection);
+      expectPublished(tester, TestKeys.adminRejectionBack);
 
       await _tapKey(tester, TestKeys.adminRejectReasonOther);
 
-      _expectCleanWithin(tester, _sheet);
+      _expectCleanWithin(tester, _memberReview);
       expectPublished(tester, TestKeys.adminRejectionReasonField);
       await tester.enterText(
         find.byKey(TestKeys.adminRejectionReasonField),
         'Please provide a complete photo of your current ID.',
       );
       await tester.pumpAndSettle();
-      _expectCleanWithin(tester, _sheet);
+      _expectCleanWithin(tester, _memberReview);
       expectPublished(tester, TestKeys.adminConfirmRejection);
     });
 
@@ -886,14 +896,14 @@ void main() {
       expectPublished(tester, TestKeys.adminManageRidersEmpty);
     });
 
-    testWidgets('rider form and temporary password dialogs publish actions', (
+    testWidgets('rider form screen and password dialog publish actions', (
       tester,
     ) async {
       await pumpManage(tester, manageRepo(), tab: 'riders');
 
       await _tapKey(tester, TestKeys.adminRidersAdd);
 
-      _expectCleanWithin(tester, _dialog);
+      _expectCleanWithin(tester, _riderForm);
       expectPublished(tester, TestKeys.adminRiderFormCancel);
       expectPublished(tester, TestKeys.adminRiderFormSubmit);
 
@@ -1056,7 +1066,9 @@ void main() {
     });
 
     for (final state in ['populated', 'empty', 'error']) {
-      testWidgets('add orders sheet publishes $state state', (tester) async {
+      // Add orders is a full-screen route, so the detail screen underneath is
+      // offstage and the whole-screen guard applies.
+      testWidgets('add orders screen publishes $state state', (tester) async {
         final repo = detailRepo();
         if (state == 'empty') repo.eligibleStops = const [];
         if (state == 'error') {
@@ -1068,7 +1080,8 @@ void main() {
         expectPublished(tester, TestKeys.adminBatchRouteSave);
         expectPublished(tester, TestKeys.adminBatchAddOrders);
         await _tapKey(tester, TestKeys.adminBatchAddOrders);
-        _expectCleanWithin(tester, _sheet);
+        _expectClean(tester);
+        expectPublished(tester, TestKeys.adminBatchOrdersClose);
         if (state == 'populated') {
           for (final key in [
             TestKeys.adminBatchStopPick('eligible-1'),
@@ -1078,14 +1091,12 @@ void main() {
             expectPublished(tester, key);
           }
           await _tapKey(tester, TestKeys.adminBatchStopPick('eligible-1'));
-          _expectCleanWithin(tester, _sheet);
+          _expectClean(tester);
+        } else if (state == 'empty') {
+          expectPublished(tester, TestKeys.adminBatchOrdersEmpty);
         } else {
-          expectPublished(
-            tester,
-            state == 'empty'
-                ? TestKeys.adminBatchOrdersEmpty
-                : TestKeys.adminBatchOrdersError,
-          );
+          expectPublished(tester, TestKeys.adminBatchOrdersError);
+          expectPublished(tester, TestKeys.adminBatchOrdersRetry);
         }
       });
 
@@ -1150,13 +1161,14 @@ void main() {
       });
     }
 
-    testWidgets('split sheet publishes selection shortcuts and stop rows', (
+    testWidgets('split screen publishes selection shortcuts and stop rows', (
       tester,
     ) async {
       await pumpDetail(tester, detailRepo());
       await openMenu(tester, 'Split Batch');
-      _expectCleanWithin(tester, _sheet);
+      _expectClean(tester);
       for (final key in [
+        TestKeys.adminBatchSplitClose,
         TestKeys.adminBatchSplitSelectAll,
         TestKeys.adminBatchSplitClear,
         TestKeys.adminBatchSplitSubmit,
@@ -1166,9 +1178,55 @@ void main() {
         expectPublished(tester, key);
       }
       await _tapKey(tester, TestKeys.adminBatchSplitSelectAll);
-      _expectCleanWithin(tester, _sheet);
+      _expectClean(tester);
       await _tapKey(tester, TestKeys.adminBatchSplitClear);
-      _expectCleanWithin(tester, _sheet);
+      _expectClean(tester);
+    });
+
+    // The detail fixture has two eligible stops, below the search threshold,
+    // so the long-list layout is rendered on its own.
+    testWidgets('add orders screen with a long list publishes search', (
+      tester,
+    ) async {
+      await pumpScreenForSemantics(
+        tester,
+        BatchAddOrdersScreen(
+          batch: _detail('BATCH-001', [_stop('stop-1', 1)]),
+          loadStops: () async => [
+            for (var i = 1; i <= 6; i++) _stop('eligible-$i', i + 1),
+          ],
+          addStop: (_) async {},
+        ),
+        height: 2400,
+        wrap: _scope(_FakeRepository()),
+      );
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.adminBatchOrdersSearch);
+      await _tapKey(tester, TestKeys.adminBatchStopPick('eligible-6'));
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.adminBatchAddToBatch);
+    });
+
+    testWidgets('split screen with every stop selected stays clean', (
+      tester,
+    ) async {
+      await pumpScreenForSemantics(
+        tester,
+        BatchSplitScreen(
+          batch: _detail('BATCH-001', [
+            _stop('stop-1', 1),
+            _stop('stop-2', 2),
+            _stop('stop-3', 3, type: 'pickup'),
+          ]),
+          onSplit: (_) async {},
+        ),
+        height: 2400,
+        wrap: _scope(_FakeRepository()),
+      );
+      await _tapKey(tester, TestKeys.adminBatchSplitSelectAll);
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.adminBatchSplitSubmit);
+      expectPublished(tester, TestKeys.adminBatchSplitClose);
     });
   });
 
@@ -1370,12 +1428,12 @@ void main() {
     });
 
     testWidgets(
-      'existing drafts resume review and regeneration sheet publishes actions',
+      'existing drafts resume review and regeneration screen publishes actions',
       (tester) async {
         await resumeReview(tester, flowRepo());
         _expectClean(tester);
         await _tapKey(tester, TestKeys.adminFlowRegenerateOpen);
-        _expectCleanWithin(tester, _sheet);
+        _expectCleanWithin(tester, _regenerateScreen);
         expectPublished(tester, TestKeys.adminFlowRegenCancel);
         expectPublished(tester, TestKeys.adminFlowRegenConfirm);
         await _tapKey(tester, TestKeys.adminFlowRegenCancel);
@@ -1400,7 +1458,7 @@ void main() {
         expectPublished(tester, TestKeys.adminFlowRegenerate);
         expectPublished(tester, TestKeys.adminFlowAssignManually);
         await _tapKey(tester, TestKeys.adminFlowRegenerate);
-        _expectCleanWithin(tester, _sheet);
+        _expectCleanWithin(tester, _regenerateScreen);
         expectPublished(tester, TestKeys.adminFlowRegenConfirm);
       },
     );

@@ -462,6 +462,37 @@ void main() {
     expect(find.text('Home saved.'), findsOneWidget);
   });
 
+  testWidgets('an empty field scrolled out of view still blocks saving', (
+    tester,
+  ) async {
+    final repo = _Repository();
+    await _pump(tester, const SavedAddressesScreen(), repo);
+    await _openNewPickupAddress(tester);
+    await _enter(tester, _field('Your name *'), 'Juan Dela Cruz');
+    await _enter(tester, _field('Your contact *'), '09171234567');
+    await _pick(tester, _field('Address *'));
+
+    // A phone-sized screen, scrolled back to the top: the empty Label field
+    // at the bottom is now far out of view.
+    tester.view.physicalSize = const Size(360, 400);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.descendant(
+        of: find.byType(AddressFormScreen),
+        matching: find.byType(Scrollable),
+      ).first,
+      const Offset(0, 3000),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(TestKeys.savedAddressesDialogSave));
+    await tester.pumpAndSettle();
+
+    expect(repo.created, isEmpty);
+    expect(find.byType(AddressFormScreen), findsOneWidget);
+    // Scrolled down to the field that stopped the save.
+    expect(find.text('Label is required'), findsOneWidget);
+  });
+
   testWidgets('leaving with unsaved input asks before discarding it', (
     tester,
   ) async {

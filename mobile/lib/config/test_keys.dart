@@ -435,13 +435,17 @@ class TestKeys {
   static const adminBatchOptimizeInline = ValueKey(
     'admin.batch.optimize_inline',
   );
+  static const adminBatchOrdersClose = ValueKey('admin.batch.orders_close');
   static const adminBatchOrdersEmpty = ValueKey('admin.batch.orders_empty');
   static const adminBatchOrdersError = ValueKey('admin.batch.orders_error');
+  static const adminBatchOrdersRetry = ValueKey('admin.batch.orders_retry');
+  static const adminBatchOrdersSearch = ValueKey('admin.batch.orders_search');
   static const adminBatchRetry = ValueKey('admin.batch.retry');
   static const adminBatchRiderConfirm = ValueKey('admin.batch.rider_confirm');
   static const adminBatchRouteSave = ValueKey('admin.batch.route_save');
   static const adminBatchRunVrp = ValueKey('admin.batch.run_vrp');
   static const adminBatchSplitClear = ValueKey('admin.batch.split_clear');
+  static const adminBatchSplitClose = ValueKey('admin.batch.split_close');
   static const adminBatchSplitSelectAll = ValueKey(
     'admin.batch.split_select_all',
   );
@@ -678,6 +682,7 @@ class TestKeys {
     'admin.members.reject_confirm',
   );
   static const adminMemberReviewPhoto = ValueKey('admin.members.review_photo');
+  static const adminMemberReviewClose = ValueKey('admin.members.review_close');
   static const adminRejectReasonOther = ValueKey(
     'admin.members.reject_reason_other',
   );
@@ -835,6 +840,7 @@ class TestKeys {
   static const adminConfirmRejection = ValueKey(
     'admin.members.rejection.confirm',
   );
+  static const adminRejectionBack = ValueKey('admin.members.rejection.back');
 
   static ValueKey<String> adminMemberSuspend(String memberId) =>
       ValueKey('admin.members.suspend.$memberId');
