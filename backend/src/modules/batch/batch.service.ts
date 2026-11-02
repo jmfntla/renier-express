@@ -766,9 +766,11 @@ export class BatchService {
       // No preference rides along with the largest part rather than becoming
       // a batch of its own.
       if (unconstrained.length > 0) {
-        parts.reduce((largest, part) =>
-          part.length > largest.length ? part : largest,
-        ).push(...unconstrained);
+        parts
+          .reduce((largest, part) =>
+            part.length > largest.length ? part : largest,
+          )
+          .push(...unconstrained);
       }
 
       partitioned.push({ label: cluster.label, stop_ids: parts[0] });
@@ -1226,7 +1228,10 @@ export class BatchService {
           );
           if (!small) break;
 
-          const smallWindows = this.timeWindowsOf(small.plan.stop_ids, stopById);
+          const smallWindows = this.timeWindowsOf(
+            small.plan.stop_ids,
+            stopById,
+          );
           const host = hubPlans
             .filter(
               (p) =>
@@ -2072,6 +2077,7 @@ export class BatchService {
         'At least one stop must remain in the original batch.',
       );
     }
+    await this.assertSplitKeepsSameDayPairs(batchStops, stopIds);
 
     const newBatch = await this.batches.create({
       batchDate: batch.batchDate,
@@ -2102,6 +2108,47 @@ export class BatchService {
       sourceBatch: await this.get(batch.id),
       newBatch: await this.get(newBatch.id),
     };
+  }
+
+  /**
+   * A same-day order's pickup and delivery must ride in the same batch: the
+   * rider cannot deliver a parcel they never collected, and a pickup with no
+   * delivery strands it. `moveStop` guards this per stop; a split moves many
+   * stops at once, so it refuses any selection that takes one half of a pair
+   * sitting in this batch without the other. Rejecting rather than pulling the
+   * partner along keeps the new batch exactly what the admin selected.
+   */
+  private async assertSplitKeepsSameDayPairs(
+    batchStops: Stop[],
+    selectedStopIds: Set<string>,
+  ) {
+    const stopsByOrderId = new Map<string, Stop[]>();
+    for (const stop of batchStops) {
+      const group = stopsByOrderId.get(stop.orderId) ?? [];
+      group.push(stop);
+      stopsByOrderId.set(stop.orderId, group);
+    }
+
+    const separatedReferences: string[] = [];
+    for (const [orderId, stops] of stopsByOrderId) {
+      const pickup = stops.find((stop) => stop.type === 'pickup');
+      const delivery = stops.find((stop) => stop.type === 'delivery');
+      if (!pickup || !delivery) continue;
+      if (selectedStopIds.has(pickup.id) === selectedStopIds.has(delivery.id)) {
+        continue;
+      }
+      const order = await this.orders.getById(orderId);
+      if (!order || order.preferredPickupDate !== order.preferredDeliveryDate) {
+        continue;
+      }
+      separatedReferences.push(order.referenceCode);
+    }
+
+    if (separatedReferences.length > 0) {
+      throw new BadRequestException(
+        `Same-day pickup and delivery must stay in the same batch. Select both stops or neither for ${separatedReferences.join(', ')}.`,
+      );
+    }
   }
 
   async merge(dto: MergeBatchesDto) {

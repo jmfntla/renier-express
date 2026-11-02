@@ -400,6 +400,124 @@ describe('BatchService', () => {
     ).toHaveLength(2);
   });
 
+  describe('split with same-day pickup/delivery pairs', () => {
+    const date = '2026-04-26';
+
+    function seedOrder(referenceCode: string, deliveryDate = date) {
+      const member = store
+        .listProfiles()
+        .find((profile) => profile.role === 'member')!;
+      return store.createOrder({
+        referenceCode,
+        senderId: member.id,
+        recipientName: 'Dana',
+        recipientContact: '09170000020',
+        pickupAddress: 'P',
+        pickupLatitude: 14.5,
+        pickupLongitude: 121.0,
+        dropoffAddress: 'Q',
+        dropoffLatitude: 14.6,
+        dropoffLongitude: 121.1,
+        preferredPickupDate: date,
+        preferredDeliveryDate: deliveryDate,
+        itemDescription: 'Box',
+        assignedHub: 'makati',
+        currentStatus: 'batched',
+        failedAttemptCount: 0,
+      });
+    }
+
+    function seedStop(
+      order: ReturnType<typeof seedOrder>,
+      type: 'pickup' | 'delivery',
+      batchId: string,
+    ) {
+      return store.createStop({
+        orderId: order.id,
+        type,
+        scheduledDate: date,
+        address: type === 'pickup' ? order.pickupAddress : order.dropoffAddress,
+        latitude:
+          type === 'pickup' ? order.pickupLatitude : order.dropoffLatitude,
+        longitude:
+          type === 'pickup' ? order.pickupLongitude : order.dropoffLongitude,
+        contactName: order.recipientName,
+        contactNumber: order.recipientContact,
+        batchId,
+        assignedHub: order.assignedHub,
+        isCompleted: false,
+        isPriority: false,
+      });
+    }
+
+    function seedBatch() {
+      return store.createBatch({
+        batchDate: date,
+        assignedHub: 'makati',
+        clusterLabel: 7,
+        isManuallyCreated: false,
+        isConfirmed: false,
+        isRouteOptimized: false,
+        stopCount: 0,
+      });
+    }
+
+    it('rejects a split that separates a same-day pickup from its delivery', async () => {
+      const batch = seedBatch();
+      const sameDay = seedOrder('RE-20260426-0001');
+      const other = seedOrder('RE-20260426-0002');
+      const pickup = seedStop(sameDay, 'pickup', batch.id);
+      const delivery = seedStop(sameDay, 'delivery', batch.id);
+      seedStop(other, 'delivery', batch.id);
+
+      await expect(
+        service.split(batch.id, { stopIds: [delivery.id] }),
+      ).rejects.toThrow(
+        'Same-day pickup and delivery must stay in the same batch. Select both stops or neither for RE-20260426-0001.',
+      );
+      await expect(
+        service.split(batch.id, { stopIds: [pickup.id] }),
+      ).rejects.toThrow('RE-20260426-0001');
+
+      // Nothing moved and no batch was created.
+      expect(store.getStop(pickup.id)?.batchId).toBe(batch.id);
+      expect(store.getStop(delivery.id)?.batchId).toBe(batch.id);
+      expect(
+        store.listBatches().filter((item) => item.batchDate === date),
+      ).toHaveLength(1);
+    });
+
+    it('allows a split that moves both halves of a same-day pair together', async () => {
+      const batch = seedBatch();
+      const sameDay = seedOrder('RE-20260426-0003');
+      const other = seedOrder('RE-20260426-0004');
+      const pickup = seedStop(sameDay, 'pickup', batch.id);
+      const delivery = seedStop(sameDay, 'delivery', batch.id);
+      const remaining = seedStop(other, 'delivery', batch.id);
+
+      const result = await service.split(batch.id, {
+        stopIds: [pickup.id, delivery.id],
+      });
+
+      expect(result.newBatch.stops).toHaveLength(2);
+      expect(store.getStop(pickup.id)?.batchId).toBe(result.newBatch.id);
+      expect(store.getStop(delivery.id)?.batchId).toBe(result.newBatch.id);
+      expect(store.getStop(remaining.id)?.batchId).toBe(batch.id);
+    });
+
+    it('still splits the pickup and delivery of a non-same-day order apart', async () => {
+      const batch = seedBatch();
+      const nextDay = seedOrder('RE-20260426-0005', '2026-04-27');
+      const pickup = seedStop(nextDay, 'pickup', batch.id);
+      const delivery = seedStop(nextDay, 'delivery', batch.id);
+
+      const result = await service.split(batch.id, { stopIds: [pickup.id] });
+
+      expect(store.getStop(pickup.id)?.batchId).toBe(result.newBatch.id);
+      expect(store.getStop(delivery.id)?.batchId).toBe(batch.id);
+    });
+  });
+
   it('deletes a draft batch and returns orders to confirmed status', async () => {
     const member = store
       .listProfiles()
