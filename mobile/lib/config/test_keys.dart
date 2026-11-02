@@ -678,6 +678,7 @@ class TestKeys {
     'admin.members.reject_confirm',
   );
   static const adminMemberReviewPhoto = ValueKey('admin.members.review_photo');
+  static const adminMemberReviewClose = ValueKey('admin.members.review_close');
   static const adminRejectReasonOther = ValueKey(
     'admin.members.reject_reason_other',
   );
@@ -835,6 +836,7 @@ class TestKeys {
   static const adminConfirmRejection = ValueKey(
     'admin.members.rejection.confirm',
   );
+  static const adminRejectionBack = ValueKey('admin.members.rejection.back');
 
   static ValueKey<String> adminMemberSuspend(String memberId) =>
       ValueKey('admin.members.suspend.$memberId');
