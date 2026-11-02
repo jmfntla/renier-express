@@ -12,6 +12,8 @@ import 'package:renier_express/screens/admin/admin_batch_detail_screen.dart';
 import 'package:renier_express/screens/admin/admin_generate_batches_flow_screen.dart';
 import 'package:renier_express/screens/admin/admin_home_screen.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
+import 'package:renier_express/screens/admin/batch_add_orders_screen.dart';
+import 'package:renier_express/screens/admin/batch_split_screen.dart';
 import 'package:renier_express/screens/admin/regenerate_batches_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
@@ -1058,7 +1060,9 @@ void main() {
     });
 
     for (final state in ['populated', 'empty', 'error']) {
-      testWidgets('add orders sheet publishes $state state', (tester) async {
+      // Add orders is a full-screen route, so the detail screen underneath is
+      // offstage and the whole-screen guard applies.
+      testWidgets('add orders screen publishes $state state', (tester) async {
         final repo = detailRepo();
         if (state == 'empty') repo.eligibleStops = const [];
         if (state == 'error') {
@@ -1070,7 +1074,8 @@ void main() {
         expectPublished(tester, TestKeys.adminBatchRouteSave);
         expectPublished(tester, TestKeys.adminBatchAddOrders);
         await _tapKey(tester, TestKeys.adminBatchAddOrders);
-        _expectCleanWithin(tester, _sheet);
+        _expectClean(tester);
+        expectPublished(tester, TestKeys.adminBatchOrdersClose);
         if (state == 'populated') {
           for (final key in [
             TestKeys.adminBatchStopPick('eligible-1'),
@@ -1080,14 +1085,12 @@ void main() {
             expectPublished(tester, key);
           }
           await _tapKey(tester, TestKeys.adminBatchStopPick('eligible-1'));
-          _expectCleanWithin(tester, _sheet);
+          _expectClean(tester);
+        } else if (state == 'empty') {
+          expectPublished(tester, TestKeys.adminBatchOrdersEmpty);
         } else {
-          expectPublished(
-            tester,
-            state == 'empty'
-                ? TestKeys.adminBatchOrdersEmpty
-                : TestKeys.adminBatchOrdersError,
-          );
+          expectPublished(tester, TestKeys.adminBatchOrdersError);
+          expectPublished(tester, TestKeys.adminBatchOrdersRetry);
         }
       });
 
@@ -1152,13 +1155,14 @@ void main() {
       });
     }
 
-    testWidgets('split sheet publishes selection shortcuts and stop rows', (
+    testWidgets('split screen publishes selection shortcuts and stop rows', (
       tester,
     ) async {
       await pumpDetail(tester, detailRepo());
       await openMenu(tester, 'Split Batch');
-      _expectCleanWithin(tester, _sheet);
+      _expectClean(tester);
       for (final key in [
+        TestKeys.adminBatchSplitClose,
         TestKeys.adminBatchSplitSelectAll,
         TestKeys.adminBatchSplitClear,
         TestKeys.adminBatchSplitSubmit,
@@ -1168,9 +1172,55 @@ void main() {
         expectPublished(tester, key);
       }
       await _tapKey(tester, TestKeys.adminBatchSplitSelectAll);
-      _expectCleanWithin(tester, _sheet);
+      _expectClean(tester);
       await _tapKey(tester, TestKeys.adminBatchSplitClear);
-      _expectCleanWithin(tester, _sheet);
+      _expectClean(tester);
+    });
+
+    // The detail fixture has two eligible stops, below the search threshold,
+    // so the long-list layout is rendered on its own.
+    testWidgets('add orders screen with a long list publishes search', (
+      tester,
+    ) async {
+      await pumpScreenForSemantics(
+        tester,
+        BatchAddOrdersScreen(
+          batch: _detail('BATCH-001', [_stop('stop-1', 1)]),
+          loadStops: () async => [
+            for (var i = 1; i <= 6; i++) _stop('eligible-$i', i + 1),
+          ],
+          addStop: (_) async {},
+        ),
+        height: 2400,
+        wrap: _scope(_FakeRepository()),
+      );
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.adminBatchOrdersSearch);
+      await _tapKey(tester, TestKeys.adminBatchStopPick('eligible-6'));
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.adminBatchAddToBatch);
+    });
+
+    testWidgets('split screen with every stop selected stays clean', (
+      tester,
+    ) async {
+      await pumpScreenForSemantics(
+        tester,
+        BatchSplitScreen(
+          batch: _detail('BATCH-001', [
+            _stop('stop-1', 1),
+            _stop('stop-2', 2),
+            _stop('stop-3', 3, type: 'pickup'),
+          ]),
+          onSplit: (_) async {},
+        ),
+        height: 2400,
+        wrap: _scope(_FakeRepository()),
+      );
+      await _tapKey(tester, TestKeys.adminBatchSplitSelectAll);
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.adminBatchSplitSubmit);
+      expectPublished(tester, TestKeys.adminBatchSplitClose);
     });
   });
 
