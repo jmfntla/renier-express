@@ -295,228 +295,235 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             Expanded(
               child: Form(
                 key: _formKey,
-                child: ListView(
+                // Not a ListView: a lazily built field scrolled out of its
+                // cache is not registered with the Form, so validate() skipped
+                // it and an empty Label could be saved on a short screen.
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     AppSpacing.md,
                     AppSpacing.md,
                     AppSpacing.lg,
                   ),
-                  children: [
-                    Text(
-                      'Fields marked * are required.',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Fields marked * are required.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    FormSection(
-                      icon: Icons.location_on_outlined,
-                      title: widget.isSender
-                          ? 'Pickup location'
-                          : 'Delivery location',
-                      children: [
-                        TestKeys.semantics(
-                          TestKeys.savedAddressesDialogAddress,
-                          TextFormField(
-                            key: TestKeys.savedAddressesDialogAddress,
-                            controller: _addressCtrl,
-                            readOnly: true,
-                            onTap: _saving ? null : _pickAddress,
-                            minLines: 1,
-                            maxLines: 3,
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            decoration: InputDecoration(
-                              labelText: 'Address *',
-                              floatingLabelBehavior:
-                                  FloatingLabelBehavior.always,
-                              hintText: 'Tap to pick on the map',
-                              suffixIcon: const Icon(Icons.map_outlined),
-                              errorMaxLines: 4,
-                              helperText: _isCovered
-                                  ? 'Inside the Renier Express service area'
-                                  : null,
-                              helperStyle: textTheme.bodySmall?.copyWith(
-                                color: AppStatusColors.success,
-                              ),
-                            ),
-                            validator: _validateAddress,
-                          ),
-                        ),
-                        if (_isPinned) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: _saving ? null : _pickAddress,
-                              icon: const Icon(
-                                Icons.edit_location_alt_outlined,
-                              ),
-                              label: const Text('Change on map'),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    FormSection(
-                      icon: Icons.person_outline,
-                      title: widget.isSender ? 'Your details' : 'Recipient',
-                      children: [
-                        TestKeys.semantics(
-                          TestKeys.savedAddressesDialogName,
-                          TextFormField(
-                            key: TestKeys.savedAddressesDialogName,
-                            controller: _nameCtrl,
-                            enabled: !_saving,
-                            textCapitalization: TextCapitalization.words,
-                            textInputAction: TextInputAction.next,
-                            autofillHints: const [AutofillHints.name],
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            inputFormatters: InputFormatters.personName(),
-                            decoration: InputDecoration(
-                              labelText: widget.isSender
-                                  ? 'Your name *'
-                                  : 'Recipient name *',
-                              floatingLabelBehavior:
-                                  FloatingLabelBehavior.always,
-                              hintText: widget.isSender
-                                  ? 'Juan Dela Cruz'
-                                  : 'Maria Santos',
-                            ),
-                            validator: (v) => Validators.personName(
-                              v,
-                              label: widget.isSender
-                                  ? 'Your name'
-                                  : 'Recipient name',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        TestKeys.semantics(
-                          TestKeys.savedAddressesDialogContact,
-                          TextFormField(
-                            key: TestKeys.savedAddressesDialogContact,
-                            controller: _contactCtrl,
-                            enabled: !_saving,
-                            keyboardType: TextInputType.phone,
-                            textInputAction: TextInputAction.next,
-                            autofillHints: const [
-                              AutofillHints.telephoneNumber,
-                            ],
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            inputFormatters: InputFormatters.phone(),
-                            decoration: InputDecoration(
-                              labelText: widget.isSender
-                                  ? 'Your contact *'
-                                  : 'Recipient contact *',
-                              floatingLabelBehavior:
-                                  FloatingLabelBehavior.always,
-                              hintText: widget.isSender
-                                  ? '09171234567'
-                                  : '09281234567',
-                              helperText: 'The rider calls this number.',
-                            ),
-                            // "At least 7 characters" let "1234567" through,
-                            // and the whole point of saving a contact is that
-                            // a rider can ring it.
-                            validator: (v) => Validators.philippineMobile(
-                              v,
-                              label: widget.isSender
-                                  ? 'Your contact'
-                                  : 'Recipient contact',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    FormSection(
-                      icon: Icons.bookmark_border_rounded,
-                      title: 'Save as',
-                      children: [
-                        TestKeys.semantics(
-                          TestKeys.savedAddressesDialogLabel,
-                          TextFormField(
-                            key: TestKeys.savedAddressesDialogLabel,
-                            controller: _labelCtrl,
-                            enabled: !_saving,
-                            textCapitalization: TextCapitalization.words,
-                            textInputAction: TextInputAction.next,
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            inputFormatters: InputFormatters.maxLength(
-                              _labelMaxLength,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Label *',
-                              floatingLabelBehavior:
-                                  FloatingLabelBehavior.always,
-                              hintText: 'Each name must be different',
-                              errorMaxLines: 5,
-                            ),
-                            onChanged: (_) => setState(() {}),
-                            validator: _validateLabel,
-                          ),
-                        ),
-                        if (_labelSuggestions.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          Wrap(
-                            spacing: AppSpacing.xs,
-                            runSpacing: AppSpacing.xs,
-                            children: [
-                              for (final suggestion in _labelSuggestions)
-                                ChoiceChip(
-                                  label: Text(suggestion),
-                                  selected:
-                                      _labelCtrl.text.trim() == suggestion,
-                                  onSelected: _saving
-                                      ? null
-                                      : (_) {
-                                          setState(
-                                            () => _labelCtrl.text = suggestion,
-                                          );
-                                          _formKey.currentState?.validate();
-                                        },
+                      const SizedBox(height: AppSpacing.md),
+                      FormSection(
+                        icon: Icons.location_on_outlined,
+                        title: widget.isSender
+                            ? 'Pickup location'
+                            : 'Delivery location',
+                        children: [
+                          TestKeys.semantics(
+                            TestKeys.savedAddressesDialogAddress,
+                            TextFormField(
+                              key: TestKeys.savedAddressesDialogAddress,
+                              controller: _addressCtrl,
+                              readOnly: true,
+                              onTap: _saving ? null : _pickAddress,
+                              minLines: 1,
+                              maxLines: 3,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              decoration: InputDecoration(
+                                labelText: 'Address *',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                hintText: 'Tap to pick on the map',
+                                suffixIcon: const Icon(Icons.map_outlined),
+                                errorMaxLines: 4,
+                                helperText: _isCovered
+                                    ? 'Inside the Renier Express service area'
+                                    : null,
+                                helperStyle: textTheme.bodySmall?.copyWith(
+                                  color: AppStatusColors.success,
                                 ),
-                            ],
+                              ),
+                              validator: _validateAddress,
+                            ),
+                          ),
+                          if (_isPinned) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _saving ? null : _pickAddress,
+                                icon: const Icon(
+                                  Icons.edit_location_alt_outlined,
+                                ),
+                                label: const Text('Change on map'),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      FormSection(
+                        icon: Icons.person_outline,
+                        title: widget.isSender ? 'Your details' : 'Recipient',
+                        children: [
+                          TestKeys.semantics(
+                            TestKeys.savedAddressesDialogName,
+                            TextFormField(
+                              key: TestKeys.savedAddressesDialogName,
+                              controller: _nameCtrl,
+                              enabled: !_saving,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.name],
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              inputFormatters: InputFormatters.personName(),
+                              decoration: InputDecoration(
+                                labelText: widget.isSender
+                                    ? 'Your name *'
+                                    : 'Recipient name *',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                hintText: widget.isSender
+                                    ? 'Juan Dela Cruz'
+                                    : 'Maria Santos',
+                              ),
+                              validator: (v) => Validators.personName(
+                                v,
+                                label: widget.isSender
+                                    ? 'Your name'
+                                    : 'Recipient name',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          TestKeys.semantics(
+                            TestKeys.savedAddressesDialogContact,
+                            TextFormField(
+                              key: TestKeys.savedAddressesDialogContact,
+                              controller: _contactCtrl,
+                              enabled: !_saving,
+                              keyboardType: TextInputType.phone,
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [
+                                AutofillHints.telephoneNumber,
+                              ],
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              inputFormatters: InputFormatters.phone(),
+                              decoration: InputDecoration(
+                                labelText: widget.isSender
+                                    ? 'Your contact *'
+                                    : 'Recipient contact *',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                hintText: widget.isSender
+                                    ? '09171234567'
+                                    : '09281234567',
+                                helperText: 'The rider calls this number.',
+                              ),
+                              // "At least 7 characters" let "1234567" through,
+                              // and the whole point of saving a contact is that
+                              // a rider can ring it.
+                              validator: (v) => Validators.philippineMobile(
+                                v,
+                                label: widget.isSender
+                                    ? 'Your contact'
+                                    : 'Recipient contact',
+                              ),
+                            ),
                           ),
                         ],
-                        const SizedBox(height: AppSpacing.sm),
-                        TestKeys.semantics(
-                          TestKeys.savedAddressesDialogNotes,
-                          TextFormField(
-                            key: TestKeys.savedAddressesDialogNotes,
-                            controller: _remarksCtrl,
-                            enabled: !_saving,
-                            textCapitalization: TextCapitalization.sentences,
-                            textInputAction: TextInputAction.done,
-                            minLines: 2,
-                            maxLines: 4,
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            inputFormatters: InputFormatters.maxLength(
-                              InputRules.notesMaxLength,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      FormSection(
+                        icon: Icons.bookmark_border_rounded,
+                        title: 'Save as',
+                        children: [
+                          TestKeys.semantics(
+                            TestKeys.savedAddressesDialogLabel,
+                            TextFormField(
+                              key: TestKeys.savedAddressesDialogLabel,
+                              controller: _labelCtrl,
+                              enabled: !_saving,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              inputFormatters: InputFormatters.maxLength(
+                                _labelMaxLength,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Label *',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                hintText: 'Each name must be different',
+                                errorMaxLines: 5,
+                              ),
+                              onChanged: (_) => setState(() {}),
+                              validator: _validateLabel,
                             ),
-                            decoration: const InputDecoration(
-                              labelText: 'Notes for the rider (optional)',
-                              floatingLabelBehavior:
-                                  FloatingLabelBehavior.always,
-                              hintText:
-                                  'Green gate beside the sari-sari store, ring twice',
-                              hintMaxLines: 2,
-                            ),
-                            onFieldSubmitted: (_) => _submit(),
-                            validator: (v) =>
-                                Validators.notes(v, label: 'Notes'),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          if (_labelSuggestions.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                for (final suggestion in _labelSuggestions)
+                                  ChoiceChip(
+                                    label: Text(suggestion),
+                                    selected:
+                                        _labelCtrl.text.trim() == suggestion,
+                                    onSelected: _saving
+                                        ? null
+                                        : (_) {
+                                            setState(
+                                              () =>
+                                                  _labelCtrl.text = suggestion,
+                                            );
+                                            _formKey.currentState?.validate();
+                                          },
+                                  ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.sm),
+                          TestKeys.semantics(
+                            TestKeys.savedAddressesDialogNotes,
+                            TextFormField(
+                              key: TestKeys.savedAddressesDialogNotes,
+                              controller: _remarksCtrl,
+                              enabled: !_saving,
+                              textCapitalization: TextCapitalization.sentences,
+                              textInputAction: TextInputAction.done,
+                              minLines: 2,
+                              maxLines: 4,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              inputFormatters: InputFormatters.maxLength(
+                                InputRules.notesMaxLength,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Notes for the rider (optional)',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                hintText:
+                                    'Green gate beside the sari-sari store, ring twice',
+                                hintMaxLines: 2,
+                              ),
+                              onFieldSubmitted: (_) => _submit(),
+                              validator: (v) =>
+                                  Validators.notes(v, label: 'Notes'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
