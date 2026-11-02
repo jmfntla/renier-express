@@ -21,6 +21,7 @@ import '../../widgets/booking_steps/booking_step_header.dart';
 import '../../widgets/booking_steps/booking_stage_scaffold.dart';
 import '../../widgets/booking_steps/booking_review_section.dart';
 import '../../widgets/booking_steps/parcel_measurements.dart';
+import 'address_form_screen.dart';
 import 'address_picker_screen.dart';
 
 class CreateBookingScreen extends ConsumerStatefulWidget {
@@ -490,6 +491,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       builder: (context) => _SavedAddressPickerSheet(
         addresses: addresses,
         isSender: isSender,
+        onAddNew: () => _addNewSavedAddress(isSender: isSender),
         onDelete: (address) async {
           final token = _token;
           if (token == null) return;
@@ -508,6 +510,32 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     if (selected != null && mounted) {
       _applySavedAddress(selected, isSender: isSender);
     }
+  }
+
+  /// Opens the full-screen address form from the picker, saves the new entry
+  /// and fills it into the booking, so a member mid-booking is not sent off to
+  /// Profile > Saved Addresses and back.
+  Future<void> _addNewSavedAddress({required bool isSender}) async {
+    SavedAddress? created;
+    final saved = await Navigator.of(context).push<SavedAddress>(
+      MaterialPageRoute(
+        builder: (_) => AddressFormScreen(
+          isSender: isSender,
+          addresses: isSender ? _senderAddresses : _recipientAddresses,
+          onSubmit: (address) async {
+            final token = _token;
+            if (token == null) throw StateError('Signed out');
+            created = await ref
+                .read(backendRepositoryProvider)
+                .createSavedAddress(token, address: address, isSender: isSender);
+          },
+        ),
+      ),
+    );
+    if (saved == null || !mounted) return;
+    await _loadSavedAddresses(forceRefresh: true);
+    if (!mounted) return;
+    _applySavedAddress(created ?? saved, isSender: isSender);
   }
 
   /// Collect the data needed for save-address prompts *before* any navigation.
@@ -1730,11 +1758,13 @@ class _SavedAddressPickerSheet extends StatelessWidget {
   const _SavedAddressPickerSheet({
     required this.addresses,
     required this.isSender,
+    required this.onAddNew,
     required this.onDelete,
   });
 
   final List<SavedAddress> addresses;
   final bool isSender;
+  final VoidCallback onAddNew;
   final ValueChanged<SavedAddress> onDelete;
 
   @override
@@ -1767,6 +1797,21 @@ class _SavedAddressPickerSheet extends StatelessWidget {
                     : 'Saved Recipient Addresses',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+              const SizedBox(height: 12),
+              TestKeys.semantics(
+                TestKeys.bookingSavedAddressAddNew,
+                OutlinedButton.icon(
+                  key: TestKeys.bookingSavedAddressAddNew,
+                  onPressed: () {
+                    Navigator.pop(context);
+                    onAddNew();
+                  },
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: Text(
+                    isSender ? 'Add a pickup location' : 'Add a recipient',
+                  ),
+                ),
+              ),
               const SizedBox(height: 16),
               if (addresses.isEmpty)
                 Expanded(
@@ -1787,7 +1832,7 @@ class _SavedAddressPickerSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Save an address from the booking form to see it here.',
+                          'Add one above, or save an address from the booking form.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppColors.textTertiary),
                         ),
@@ -1807,7 +1852,19 @@ class _SavedAddressPickerSheet extends StatelessWidget {
                         address: addr,
                         isSender: isSender,
                         onTap: () => Navigator.pop(context, addr),
-                        onDelete: () {
+                        onDelete: () async {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (_) => AppConfirmationDialog(
+                              title: 'Delete ${addr.label.trim()}?',
+                              message:
+                                  'This removes the saved address. Bookings '
+                                  'already made with it are not affected.',
+                              confirmLabel: 'Delete',
+                              destructive: true,
+                            ),
+                          );
+                          if (confirmed != true || !context.mounted) return;
                           onDelete(addr);
                           Navigator.pop(context);
                         },

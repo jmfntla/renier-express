@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
+import 'package:renier_express/screens/member/address_form_screen.dart';
 import 'package:renier_express/screens/member/address_picker_screen.dart';
 import 'package:renier_express/screens/member/create_booking_screen.dart';
 import 'package:renier_express/screens/member/saved_addresses_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/services/places_service.dart';
+import 'package:renier_express/utils/api_exception.dart';
 
 import 'booking_test_support.dart';
 
@@ -45,6 +47,9 @@ class _Repository extends BackendRepository {
   final List<SavedAddress> updated = [];
   final List<bool> refreshRequests = [];
 
+  /// Failures still to throw from [createSavedAddress], one per call.
+  int failingCreates = 0;
+
   @override
   Future<List<SavedAddress>> savedAddresses(
     String accessToken, {
@@ -61,6 +66,10 @@ class _Repository extends BackendRepository {
     required SavedAddress address,
     required bool isSender,
   }) async {
+    if (failingCreates > 0) {
+      failingCreates--;
+      throw const ApiException("Can't reach the server.");
+    }
     created.add(address);
     return address;
   }
@@ -401,4 +410,138 @@ void main() {
     expect(repo.created.single.label, 'Home, Malolos');
     expect(repo.created.single.lat, _pickedAddress.latitude);
   });
+
+  testWidgets('saved address outside the service area is refused', (
+    tester,
+  ) async {
+    final repo = _Repository();
+    await _pump(tester, const SavedAddressesScreen(), repo);
+    await _openNewPickupAddress(tester);
+    await _fillNewAddress(tester);
+    // Cebu City: a real street address, far outside every coverage area.
+    await _pick(
+      tester,
+      _field('Address *'),
+      selection: const AddressSelection(
+        address: 'Osmena Boulevard, Cebu City',
+        latitude: 10.2966,
+        longitude: 123.8974,
+      ),
+    );
+    await _tap(tester, find.widgetWithText(FilledButton, 'Add'));
+    expect(find.textContaining('not covered by Renier Express'), findsOneWidget);
+    expect(repo.created, isEmpty);
+
+    await _pick(tester, _field('Address *'));
+    expect(find.text('Inside the Renier Express service area'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(FilledButton, 'Add'));
+    expect(repo.created, hasLength(1));
+  });
+
+  testWidgets('a failed save keeps the form open with the input intact', (
+    tester,
+  ) async {
+    final repo = _Repository()..failingCreates = 1;
+    await _pump(tester, const SavedAddressesScreen(), repo);
+    await _openNewPickupAddress(tester);
+    await _fillNewAddress(tester);
+    await _pick(tester, _field('Address *'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Add'));
+
+    expect(find.byType(AddressFormScreen), findsOneWidget);
+    expect(find.text("Can't reach the server."), findsOneWidget);
+    expect(
+      tester.widget<TextField>(_field('Your name *')).controller!.text,
+      'Juan Dela Cruz',
+    );
+    expect(repo.created, isEmpty);
+
+    await _tap(tester, find.widgetWithText(FilledButton, 'Add'));
+    expect(find.byType(AddressFormScreen), findsNothing);
+    expect(repo.created.single.label, 'Home');
+    expect(find.text('Home saved.'), findsOneWidget);
+  });
+
+  testWidgets('leaving with unsaved input asks before discarding it', (
+    tester,
+  ) async {
+    final repo = _Repository();
+    await _pump(tester, const SavedAddressesScreen(), repo);
+    await _openNewPickupAddress(tester);
+    await _enter(tester, _field('Label *'), 'Home');
+
+    await _tap(tester, find.byKey(TestKeys.savedAddressesDialogCancel));
+    expect(find.text('Discard this address?'), findsOneWidget);
+    await _tap(tester, find.text('Keep editing'));
+    expect(find.byType(AddressFormScreen), findsOneWidget);
+    expect(
+      tester.widget<TextField>(_field('Label *')).controller!.text,
+      'Home',
+    );
+
+    // System back takes the same route as the close button.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard this address?'), findsOneWidget);
+    await _tap(tester, find.text('Discard'));
+    expect(find.byType(AddressFormScreen), findsNothing);
+    expect(repo.created, isEmpty);
+  });
+
+  testWidgets('pickup label suggestions skip labels already in use', (
+    tester,
+  ) async {
+    final repo = _Repository(senders: [_address('home', 'Home')]);
+    await _pump(tester, const SavedAddressesScreen(), repo);
+    await _openNewPickupAddress(tester);
+    expect(find.widgetWithText(ChoiceChip, 'Home'), findsNothing);
+    await _tap(tester, find.widgetWithText(ChoiceChip, 'Office'));
+    expect(
+      tester.widget<TextField>(_field('Label *')).controller!.text,
+      'Office',
+    );
+  });
+
+  testWidgets('deleting a saved address asks first', (tester) async {
+    final repo = _DeletingRepository(senders: [_address('home', 'Home')]);
+    await _pump(tester, const SavedAddressesScreen(), repo);
+    await _tap(tester, find.byKey(TestKeys.savedAddressDelete('home')));
+    expect(find.text('Delete Home?'), findsOneWidget);
+    await _tap(tester, find.text('Cancel'));
+    expect(repo.deleted, isEmpty);
+    await _tap(tester, find.byKey(TestKeys.savedAddressDelete('home')));
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Delete'));
+    expect(repo.deleted, ['home']);
+  });
+
+  testWidgets('booking picker adds a new pickup and fills it into the booking', (
+    tester,
+  ) async {
+    final repo = _Repository(senders: [_address('office', 'Office')]);
+    await _pump(tester, const CreateBookingScreen(), repo);
+    await _tap(tester, find.text('Preselected: Office - Change'));
+    await _tap(tester, find.byKey(TestKeys.bookingSavedAddressAddNew));
+    expect(find.byType(AddressFormScreen), findsOneWidget);
+    expect(find.text('Add Pickup Location'), findsOneWidget);
+
+    await _fillNewAddress(tester, label: 'Warehouse');
+    await _pick(tester, _field('Address *'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Add'));
+
+    expect(find.byType(AddressFormScreen), findsNothing);
+    expect(repo.created.single.label, 'Warehouse');
+    expect(find.text('Warehouse - Change'), findsOneWidget);
+    expect(find.text(_pickedAddress.address), findsWidgets);
+  });
+}
+
+class _DeletingRepository extends _Repository {
+  _DeletingRepository({super.senders});
+
+  final List<String> deleted = [];
+
+  @override
+  Future<void> deleteSavedAddress(String accessToken, String id) async {
+    deleted.add(id);
+  }
 }

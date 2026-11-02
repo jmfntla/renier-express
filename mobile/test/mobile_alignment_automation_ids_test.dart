@@ -11,6 +11,7 @@ import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/member/address_picker_screen.dart';
 import 'package:renier_express/screens/member/member_onboarding_screen.dart';
 import 'package:renier_express/screens/member/member_profile_screen.dart';
+import 'package:renier_express/screens/member/address_form_screen.dart';
 import 'package:renier_express/screens/member/saved_addresses_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
@@ -170,7 +171,7 @@ void main() {
         expect(find.text('Add'), findsOneWidget);
         await tester.tap(find.byKey(TestKeys.savedAddressesDialogCancel));
         await tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(AddressFormScreen), findsNothing);
         expect(repo.senders, isEmpty);
         expect(repo.recipients, isEmpty);
         await tester.tap(find.byKey(TestKeys.savedAddressesAdd));
