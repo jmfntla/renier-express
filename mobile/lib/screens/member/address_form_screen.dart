@@ -10,6 +10,7 @@ import '../../utils/coverage_zone.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/form_screen.dart';
 import '../../widgets/form_scroll.dart';
 import 'address_picker_screen.dart';
 
@@ -252,19 +253,14 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       Navigator.of(context).pop();
       return;
     }
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (_) => AppConfirmationDialog(
-        title: _isEditing ? 'Discard changes?' : 'Discard this address?',
-        message: _isEditing
-            ? 'Your changes to this address will not be saved.'
-            : 'What you entered will not be saved.',
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep editing',
-        destructive: true,
-      ),
+    final discard = await confirmDiscardChanges(
+      context,
+      title: _isEditing ? 'Discard changes?' : 'Discard this address?',
+      message: _isEditing
+          ? 'Your changes to this address will not be saved.'
+          : 'What you entered will not be saved.',
     );
-    if (discard == true && mounted) Navigator.of(context).pop();
+    if (discard && mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -314,7 +310,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    _FormSection(
+                    FormSection(
                       icon: Icons.location_on_outlined,
                       title: widget.isSender
                           ? 'Pickup location'
@@ -364,7 +360,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    _FormSection(
+                    FormSection(
                       icon: Icons.person_outline,
                       title: widget.isSender ? 'Your details' : 'Recipient',
                       children: [
@@ -438,7 +434,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    _FormSection(
+                    FormSection(
                       icon: Icons.bookmark_border_rounded,
                       title: 'Save as',
                       children: [
@@ -524,7 +520,8 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                 ),
               ),
             ),
-            _SaveBar(
+            FormSaveBar(
+              buttonKey: TestKeys.savedAddressesDialogSave,
               saving: _saving,
               error: _saveError,
               label: _isEditing ? 'Save' : 'Add',
@@ -532,134 +529,6 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _FormSection extends StatelessWidget {
-  const _FormSection({
-    required this.icon,
-    required this.title,
-    required this.children,
-  });
-
-  final IconData icon;
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: AppColors.primary),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ...children,
-        ],
-      ),
-    );
-  }
-}
-
-/// Pinned under the form, inside the body rather than in
-/// `bottomNavigationBar`, so the Scaffold's keyboard inset lifts it above the
-/// keyboard instead of leaving it hidden behind it.
-class _SaveBar extends StatelessWidget {
-  const _SaveBar({
-    required this.saving,
-    required this.error,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final bool saving;
-  final String? error;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (error != null) ...[
-            Semantics(
-              liveRegion: true,
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: const BoxDecoration(
-                  color: AppStatusColors.errorTint,
-                  borderRadius: BorderRadius.all(AppRadii.sm),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      size: 18,
-                      color: AppStatusColors.error,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        error!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppStatusColors.error,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          TestKeys.semantics(
-            TestKeys.savedAddressesDialogSave,
-            FilledButton(
-              key: TestKeys.savedAddressesDialogSave,
-              onPressed: saving ? null : onPressed,
-              style: FilledButton.styleFrom(minimumSize: const Size(88, 52)),
-              child: saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(label),
-            ),
-          ),
-        ],
       ),
     );
   }
