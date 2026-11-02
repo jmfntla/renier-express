@@ -1620,8 +1620,11 @@ class BackendRepository {
       'longitude': address.lng,
       'personName': address.personName,
       'contactNumber': address.contactNumber,
-      if (address.remarks != null && address.remarks!.isNotEmpty)
-        'notes': address.remarks,
+      // Always present: the backend leaves an omitted field unchanged, so
+      // dropping the key when the member cleared the note kept the old note.
+      'notes': address.remarks?.trim().isNotEmpty == true
+          ? address.remarks!.trim()
+          : null,
       'isDefault': false,
       'addressType': isSender ? 'sender' : 'recipient',
     };
