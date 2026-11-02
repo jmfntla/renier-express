@@ -170,9 +170,12 @@ class _RegenerateBatchesScreenState
                 ),
                 children: [
                   Text(
-                    'The $drafts current draft batch${drafts == 1 ? ' is' : 'es are'} '
-                    'discarded and the stops are grouped again. Riders picked '
-                    'on them are replaced by fresh suggestions.',
+                    drafts == 0
+                        ? 'There are no draft batches left, so the stops that '
+                              'still need a batch are grouped from scratch.'
+                        : 'The $drafts current draft batch${drafts == 1 ? ' is' : 'es are'} '
+                              'discarded and the stops are grouped again. Riders '
+                              'picked on them are replaced by fresh suggestions.',
                     style: textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
                     ),

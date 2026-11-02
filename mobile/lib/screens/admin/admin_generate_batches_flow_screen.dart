@@ -817,9 +817,9 @@ class _AdminGenerateBatchesFlowScreenState
     }
   }
 
+  // Runs with no drafts too: after every draft batch is deleted, the
+  // "still need a batch" card's Regenerate is the way to group the leftovers.
   Future<void> _regenerateBatches() async {
-    if (_reviewBatches.isEmpty) return;
-
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
 

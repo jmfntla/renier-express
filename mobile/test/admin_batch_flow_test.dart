@@ -880,6 +880,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('Regenerate still opens once no draft batches are left', (
+      tester,
+    ) async {
+      final base = makeRepo();
+      final leftover = _stop(id: 'stop-9', code: 'RE-2026-009', routeIndex: 0);
+      final repo = _AdminFlowStubRepository(
+        bookings: base.bookings,
+        previewSummary: base.previewSummary,
+        capacitySummary: base.capacitySummary,
+        generationResult: BatchGenerationResult(
+          date: batchDate,
+          batches: const [],
+          unassignedStops: [leftover],
+        ),
+        batchesForReview: const [],
+        riders: base.riders,
+        batchDetailsById: const {},
+      );
+      await tester.pumpWidget(
+        _wrap(repo, const AdminGenerateBatchesFlowScreen()),
+      );
+      await tester.pumpAndSettle();
+      await _startGeneration(tester);
+
+      expect(find.text('1 stop still need a batch'), findsOneWidget);
+      await tester.tap(find.byKey(TestKeys.adminFlowRegenerate));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RegenerateBatchesScreen), findsOneWidget);
+      expect(find.textContaining('no draft batches left'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a successful regenerate returns to the review with results', (
       tester,
     ) async {
