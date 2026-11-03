@@ -219,7 +219,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                             ?.copyWith(
                                               color: isApproved
                                                   ? AppColors.accent
-                                                  : AppColors.amber,
+                                                  : AppStatusColors.warning,
                                               fontWeight: FontWeight.w700,
                                             ),
                                       ),
@@ -234,7 +234,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                             ?.copyWith(
                                               color: isApproved
                                                   ? AppColors.accent
-                                                  : AppColors.amber,
+                                                  : AppStatusColors.warning,
                                             ),
                                       ),
                                     ],

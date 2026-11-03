@@ -2521,9 +2521,15 @@ class _ReviewBatchCard extends StatelessWidget {
                             TestKeys.adminFlowBatchEdit(batch.id),
                             FilledButton.icon(
                               key: TestKeys.adminFlowBatchEdit(batch.id),
+                              // Secondary to "Confirm & Assign" below, so
+                              // neutral rather than a second red button.
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size(0, 44),
-                                backgroundColor: AppColors.primary,
+                                backgroundColor: AppColors.surface,
+                                foregroundColor: AppColors.textPrimary,
+                                side: const BorderSide(
+                                  color: AppColors.borderStrong,
+                                ),
                               ),
                               onPressed: onEdit,
                               icon: const Icon(
@@ -2632,10 +2638,10 @@ class _EconomicsSummaryCard extends StatelessWidget {
     final isEfficient = (totalStops / batches.length) >= 6;
 
     return SurfaceCard(
-      tint: isEfficient ? AppColors.accentTint : AppColors.amberTint,
-      borderColor: (isEfficient ? AppColors.accent : AppColors.amber).withValues(
-        alpha: 0.22,
-      ),
+      tint: isEfficient ? AppColors.accentTint : AppStatusColors.warningTint,
+      borderColor:
+          (isEfficient ? AppColors.accent : AppStatusColors.warning)
+              .withValues(alpha: 0.22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2646,14 +2652,14 @@ class _EconomicsSummaryCard extends StatelessWidget {
                     ? Icons.trending_up_rounded
                     : Icons.warning_amber_rounded,
                 size: 18,
-                color: isEfficient ? AppColors.accent : AppColors.amber,
+                color: isEfficient ? AppColors.accent : AppStatusColors.warning,
               ),
               const SizedBox(width: 8),
               Text(
                 isEfficient ? 'Batch Economics' : 'Low Stop Density',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: isEfficient ? AppColors.accent : AppColors.amber,
+                  color: isEfficient ? AppColors.accent : AppStatusColors.warning,
                 ),
               ),
             ],
@@ -2905,8 +2911,10 @@ class _ReviewMapFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final orderedStops = _orderedStops(stops);
 
+    // A floor, not a fixed height: at large text sizes the title, message and
+    // stop chips need more than 230px.
     return Container(
-      height: 230,
+      constraints: const BoxConstraints(minHeight: 230),
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
@@ -2944,7 +2952,7 @@ class _ReviewMapFallback extends StatelessWidget {
                 height: 1.35,
               ),
             ),
-            const Spacer(),
+            const SizedBox(height: 16),
             if (orderedStops.isNotEmpty)
               Wrap(
                 spacing: 8,
@@ -2963,7 +2971,9 @@ class _ReviewMapFallback extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: (isPickup ? AppColors.accent : AppColors.primary)
+                        // White for pickups: the navy accent vanishes on
+                        // this navy card.
+                        color: (isPickup ? Colors.white : AppColors.primary)
                             .withValues(alpha: 0.75),
                       ),
                     ),
@@ -3311,7 +3321,9 @@ Color _batchAccent(int index) {
     case 1:
       return AppColors.amber;
     case 2:
-      return AppColors.accent;
+      // A categorical colour, not the navy accent: batches are told apart
+      // by hue, and these markers also sit on the navy map fallback.
+      return const Color(0xFF0E9F8A);
     case 3:
       return AppColors.textSecondary;
     default:

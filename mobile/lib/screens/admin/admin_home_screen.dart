@@ -752,7 +752,7 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
                     ? 'Code expired — generate a new one'
                     : 'Expires in $_countdownLabel',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: _expired ? AppColors.primary : AppColors.amber,
+                  color: _expired ? AppColors.primary : AppStatusColors.warning,
                   fontWeight: FontWeight.w600,
                 ),
               ),

@@ -421,7 +421,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
                           ]
                         : null,
                     const _MapLegendPill(
-                      color: AppColors.accent,
+                      color: AppStatusColors.success,
                       label: 'Pickup',
                     ),
                     const _MapLegendPill(
@@ -540,7 +540,9 @@ class _NumberedMarkerFactory {
       const height = 112.0;
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      final fillColor = isPickup ? AppColors.accent : AppColors.primary;
+      // Green pickups, red deliveries: the redesign's pairing, and what the
+      // map hints ("pickup green, delivery red") already say.
+      final fillColor = isPickup ? AppStatusColors.success : AppColors.primary;
       final shadowPaint = Paint()
         ..color = Colors.black.withValues(alpha: 0.22)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);

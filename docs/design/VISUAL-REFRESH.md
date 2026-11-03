@@ -237,6 +237,20 @@ only that; `[x]` marks one that has also had its own pass and a render.
       execution / POD (the QA rider had no batches), admin batch detail and
       generate flow (no draft batches), member review (no pending members).
       Do not create that data by hand -- the QA accounts are shared.
+- [x] Those screens are covered by harness fixtures instead (2026-11-03):
+      `rider_stop_shots_test.dart` (execution as delivery and pickup, POD
+      with and without COD, pickup proof), `admin_batch_shots_test.dart`
+      (batch detail read-only and edit, generate flow steps 1-2, add
+      orders, split, regenerate), `detail_shots_test.dart` (booking detail
+      out-for-delivery / confirmed / delivered, member review, rider
+      detail). All 21 render at 1.0 and 1.3 with no overflow after fixes:
+      the review-map fallback card was a fixed 230px (now a minimum), its
+      pickup chips and one batch hue were navy-on-navy after the accent
+      change, map pickup markers go green to match the design and the
+      existing "pickup green" hint, the generate flow's Edit buttons are
+      neutral under the red Confirm, and the last amber text (density
+      warning, invite countdown, pending-verification banner) uses the
+      warning tone.
 - [ ] Decide whether to adopt the reskin (no merge into `main` until then)
 
 ## 5. Working on it
