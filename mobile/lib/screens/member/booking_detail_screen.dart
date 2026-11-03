@@ -500,9 +500,16 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                       child: Text(
                                         formatStatusLabel(detail.status),
                                         key: TestKeys.bookingDetailStatus,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.headlineSmall,
+                                        // The status reads in its own tone,
+                                        // the way its pill does elsewhere.
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .headlineSmall
+                                            ?.copyWith(
+                                              color: statusStyleFor(
+                                                detail.status,
+                                              ).foreground,
+                                            ),
                                       ),
                                     ),
                                   ),
@@ -903,9 +910,11 @@ class _SummaryCard extends StatelessWidget {
                 detail.referenceCode,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                ),
               ),
             ),
           ],
@@ -969,9 +978,20 @@ class _CompactMeta extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 4),
-          Text(value, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
         ],
       ),
     );

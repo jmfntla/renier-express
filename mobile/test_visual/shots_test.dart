@@ -18,6 +18,13 @@ import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/developer_mode_provider.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_home_screen.dart';
+import 'package:renier_express/screens/admin/admin_orders_screen.dart';
+import 'package:renier_express/screens/auth/login_screen.dart';
+import 'package:renier_express/screens/auth/register_screen.dart';
+import 'package:renier_express/screens/common/notifications_screen.dart';
+import 'package:renier_express/screens/member/member_orders_screen.dart';
+import 'package:renier_express/screens/member/member_profile_screen.dart';
+import 'package:renier_express/screens/member/saved_addresses_screen.dart';
 import 'package:renier_express/screens/member/create_booking_screen.dart';
 import 'package:renier_express/screens/member/member_home_screen.dart';
 import 'package:renier_express/screens/rider/rider_home_screen.dart';
@@ -358,4 +365,34 @@ void main() {
     );
     await shot(tester, 'rider_route');
   });
+
+  // Screens rendered as-is: whatever data the repo above does not stub shows
+  // the screen's own empty or error state, which is worth seeing too.
+  final simple = <String, (UserRole, Widget)>{
+    'login': (UserRole.member, const LoginScreen()),
+    'register': (UserRole.member, const RegisterScreen()),
+    'member_orders': (UserRole.member, const MemberOrdersScreen()),
+    'member_profile': (UserRole.member, const MemberProfileScreen()),
+    'saved_addresses': (UserRole.member, const SavedAddressesScreen()),
+    'notifications': (
+      UserRole.member,
+      const NotificationsScreen(title: 'Notifications'),
+    ),
+    'admin_orders': (UserRole.admin, const AdminOrdersScreen()),
+  };
+  for (final entry in simple.entries) {
+    testWidgets(entry.key, (tester) async {
+      await setupShot(tester, height: 1100);
+      final repo = ShotRepo();
+      await tester.pumpWidget(
+        routedApp(
+          repo,
+          shotUser(entry.value.$1, 'Justinn Fontanilla'),
+          entry.value.$2,
+          '/${entry.key}',
+        ),
+      );
+      await shot(tester, entry.key);
+    });
+  }
 }

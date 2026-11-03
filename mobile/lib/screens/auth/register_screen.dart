@@ -499,10 +499,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   ];
 
   List<Widget> _verificationFields() => [
-    Text(
-      'Membership verification *',
-      style: Theme.of(context).textTheme.titleMedium,
-    ),
+    Text('Membership verification *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     const Text('Provide a DCPH ID photo or an invite code to continue.'),
     const SizedBox(height: 12),
@@ -860,7 +857,7 @@ class _LabeledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.titleMedium),
+          Text(label, style: fieldLabelStyle(context)),
           const SizedBox(height: 8),
           child,
         ],

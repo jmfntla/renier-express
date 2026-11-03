@@ -118,7 +118,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(18),
                                     decoration: BoxDecoration(
-                                      color: AppColors.primary,
+                                      color: AppColors.ink,
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: Column(
@@ -157,7 +157,6 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                   ),
                                   const SizedBox(height: 14),
                                   SurfaceCard(
-                                    tint: AppColors.surfaceAlt,
                                     child: Row(
                                       children: [
                                         const Icon(
