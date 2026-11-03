@@ -131,7 +131,7 @@ class _NotificationPreferencesScreenState
                   // EmptyStateCard has no action slot, so the retry is
                   // composed beside it instead of widening the shared widget.
                   return Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,7 +164,7 @@ class _NotificationPreferencesScreenState
                   return const SizedBox.shrink();
                 }
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                   children: [
                     Text(
                       'Choose how you want to hear from Renier Express. In-app '
@@ -246,7 +246,7 @@ class _CategoryCard extends StatelessWidget {
           children: [
             Text(
               title,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: AppColors.primary,
                 fontWeight: FontWeight.w700,
               ),

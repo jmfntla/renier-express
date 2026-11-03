@@ -315,7 +315,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                     key: TestKeys.adminGenerateBatches,
                     onPressed: _generateBatches,
                     backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.surface,
                     child: const Icon(Icons.add_rounded),
                   ),
                 )
@@ -348,9 +348,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(
-                        16,
+                        20,
                         12,
-                        16,
+                        20,
                         showsGenerateFab ? 24 + _fabClearance : 24,
                       ),
                       children: [
@@ -1258,7 +1258,7 @@ class _DateFilterButton extends StatelessWidget {
     }
 
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: const BorderRadius.all(AppRadii.sm),
       onTap: () async {
         final picked = await showDatePicker(
           context: context,
@@ -1345,9 +1345,9 @@ class _PendingBanner extends StatelessWidget {
             key: TestKeys.adminMemberReviewNow,
             onPressed: onReviewNow,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.amber,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(0, 42),
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.surface,
+              minimumSize: const Size(0, 52),
               padding: const EdgeInsets.symmetric(horizontal: 14),
             ),
             child: const Text('Review Now'),
@@ -1357,9 +1357,9 @@ class _PendingBanner extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.amberTint,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.amber),
+            color: AppStatusColors.warningTint,
+            borderRadius: const BorderRadius.all(AppRadii.md),
+            border: Border.all(color: AppStatusColors.warning),
           ),
           child: compact
               ? Column(
@@ -1367,7 +1367,7 @@ class _PendingBanner extends StatelessWidget {
                   children: [
                     const Icon(
                       Icons.warning_amber_rounded,
-                      color: AppColors.amber,
+                      color: AppStatusColors.warning,
                       size: 22,
                     ),
                     const SizedBox(height: 10),
@@ -1382,7 +1382,7 @@ class _PendingBanner extends StatelessWidget {
                   children: [
                     const Icon(
                       Icons.warning_amber_rounded,
-                      color: AppColors.amber,
+                      color: AppStatusColors.warning,
                       size: 22,
                     ),
                     const SizedBox(width: 10),
@@ -1413,15 +1413,8 @@ class _ManagementCardFrame extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
       ),
       child: Padding(padding: const EdgeInsets.all(14), child: child),
     );
@@ -1456,7 +1449,7 @@ class _BatchManagementCard extends StatelessWidget {
         InkWell(
           key: TestKeys.adminBatchCard(batch.id),
           onTap: onView,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: const BorderRadius.all(AppRadii.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1535,7 +1528,7 @@ class _BatchManagementCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: const BorderRadius.all(AppRadii.sm),
                 ),
                 // The two indicators share whatever the total is not using.
                 // Their words scale down rather than ellipsise, so a wider
@@ -1655,7 +1648,7 @@ class _BatchManagementCard extends StatelessWidget {
                             ? AppColors.primary
                             : AppColors.surface,
                         foregroundColor: _needsAttention
-                            ? Colors.white
+                            ? AppColors.surface
                             : AppColors.textPrimary,
                         elevation: 0,
                         side: _needsAttention
@@ -1735,7 +1728,7 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1782,16 +1775,16 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                         key: TestKeys.adminBatchAssignOption(rider.id),
                         onTap: () => Navigator.of(context).pop(rider),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: const BorderRadius.all(AppRadii.md),
                           side: const BorderSide(color: AppColors.border),
                         ),
                         tileColor: rider.status == 'available'
                             ? AppColors.accentTint
                             : AppColors.surface,
-                        leading: CircleAvatar(
-                          backgroundColor: riderPalette.background,
-                          foregroundColor: riderPalette.foreground,
-                          child: const Icon(Icons.electric_moped_rounded),
+                        leading: IconTile(
+                          icon: Icons.electric_moped_rounded,
+                          background: riderPalette.background,
+                          color: riderPalette.foreground,
                         ),
                         title: Text(rider.fullName),
                         subtitle: Text(subtitle),
@@ -1911,8 +1904,8 @@ class _MemberManagementCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.amberTint,
-                borderRadius: BorderRadius.circular(6),
+                color: AppStatusColors.warningTint,
+                borderRadius: const BorderRadius.all(AppRadii.pill),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1920,7 +1913,7 @@ class _MemberManagementCard extends StatelessWidget {
                   const Icon(
                     Icons.badge_outlined,
                     size: 13,
-                    color: AppColors.amber,
+                    color: AppStatusColors.warning,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -1950,8 +1943,8 @@ class _MemberManagementCard extends StatelessWidget {
                         icon: const Icon(Icons.manage_search_rounded, size: 18),
                         label: const Text('Review Application'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.amber,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.surface,
                         ),
                       ),
                     ),
@@ -2011,11 +2004,10 @@ class _RiderManagementCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: palette.background,
-            foregroundColor: palette.foreground,
-            child: const Icon(Icons.electric_moped_rounded),
+          IconTile(
+            icon: Icons.electric_moped_rounded,
+            background: palette.background,
+            color: palette.foreground,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2135,7 +2127,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: const BorderRadius.all(AppRadii.md),
       child: _ManagementCardFrame(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2229,7 +2221,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                     child: Text(
                       order.batchId!,

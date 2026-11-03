@@ -81,7 +81,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
       context: context,
       builder: (_) => AppConfirmationDialog(
         title: 'Delete ${address.label.trim()}?',
-        message: 'This removes the saved address. Bookings already made '
+        message:
+            'This removes the saved address. Bookings already made '
             'with it are not affected.',
         confirmLabel: 'Delete',
         destructive: true,
@@ -171,7 +172,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
             ),
           ),
           Container(
-            color: AppColors.surface,
+            color: AppColors.background,
             child: TabBar(
               controller: _tabController,
               labelColor: AppColors.primary,
@@ -232,7 +233,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
                           emptyMessage:
                               'No recipients saved yet.\nTap + to add one.',
                           onDelete: (a) => _delete(a),
-                          onEdit: (a) => _openForm(isSender: false, existing: a),
+                          onEdit: (a) =>
+                              _openForm(isSender: false, existing: a),
                           onAdd: () => _openForm(isSender: false),
                         ),
                       ],
@@ -286,9 +288,9 @@ class _AddressTab extends StatelessWidget {
                 ),
               )
             : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 80),
                 itemCount: addresses.length,
-                separatorBuilder: (_, i) => const SizedBox(height: 10),
+                separatorBuilder: (_, i) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final addr = addresses[index];
                   return _AddressCard(
@@ -301,7 +303,7 @@ class _AddressTab extends StatelessWidget {
               ),
         Positioned(
           bottom: 20,
-          right: 16,
+          right: 20,
           child: TestKeys.semantics(
             TestKeys.savedAddressesAdd,
             FloatingActionButton(
@@ -309,7 +311,7 @@ class _AddressTab extends StatelessWidget {
               heroTag: isSender ? 'fab_sender' : 'fab_recipient',
               onPressed: onAdd,
               backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.surface,
               child: const Icon(Icons.add),
             ),
           ),
@@ -349,19 +351,7 @@ class _AddressCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              color: AppColors.primaryTint,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.location_on_outlined,
-              size: 18,
-              color: AppColors.primary,
-            ),
-          ),
+          const IconTile.neutral(icon: Icons.location_on_outlined, size: 36),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -369,9 +359,10 @@ class _AddressCard extends StatelessWidget {
               children: [
                 Text(
                   address.label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -393,7 +384,7 @@ class _AddressCard extends StatelessWidget {
                       Text(
                         personName,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textTertiary,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -412,7 +403,7 @@ class _AddressCard extends StatelessWidget {
                       Text(
                         address.contactNumber,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textTertiary,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -423,7 +414,7 @@ class _AddressCard extends StatelessWidget {
                   Text(
                     address.remarks!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textTertiary,
+                      color: AppColors.textSecondary,
                       fontStyle: FontStyle.italic,
                     ),
                   ),

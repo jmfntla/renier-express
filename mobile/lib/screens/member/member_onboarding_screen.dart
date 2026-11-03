@@ -108,7 +108,7 @@ class _MemberOnboardingScreenState
             ),
             // Bottom navigation
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               child: Column(
                 children: [
                   _DotIndicator(total: _totalPages, current: _currentPage),
@@ -156,7 +156,7 @@ class _WelcomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 36),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -166,7 +166,7 @@ class _WelcomePage extends StatelessWidget {
             "You're verified,\n$firstName.",
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               height: 1.25,
             ),
           ),
@@ -175,7 +175,7 @@ class _WelcomePage extends StatelessWidget {
             'Your DCPH membership is confirmed. '
             'You can now book collectible deliveries through Renier Express.',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: AppColors.textSecondary,
               height: 1.55,
             ),
@@ -196,7 +196,7 @@ class _HowToBookPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(36, 20, 36, 20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -206,7 +206,7 @@ class _HowToBookPage extends StatelessWidget {
               height: 72,
               decoration: const BoxDecoration(
                 color: AppColors.primaryTint,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.all(AppRadii.md),
               ),
               child: const Icon(
                 Icons.inventory_2_outlined,
@@ -222,7 +222,7 @@ class _HowToBookPage extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: 28),
@@ -278,7 +278,7 @@ class _GoodToKnowPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(36, 20, 36, 20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -287,13 +287,13 @@ class _GoodToKnowPage extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: const BoxDecoration(
-                color: AppColors.accentTint,
-                shape: BoxShape.circle,
+                color: AppColors.surfaceAlt,
+                borderRadius: BorderRadius.all(AppRadii.md),
               ),
               child: const Icon(
                 Icons.checklist_rounded,
                 size: 36,
-                color: AppColors.accent,
+                color: AppColors.textPrimary,
               ),
             ),
           ),
@@ -304,7 +304,7 @@ class _GoodToKnowPage extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: 28),
@@ -385,14 +385,14 @@ class _BookingStep extends StatelessWidget {
           height: 36,
           alignment: Alignment.center,
           decoration: const BoxDecoration(
-            color: AppColors.primaryTint,
+            color: AppColors.ink,
             shape: BoxShape.circle,
           ),
           child: Text(
             number,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w800,
+              color: AppColors.surface,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -402,7 +402,12 @@ class _BookingStep extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 4),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                title,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 4),
               Text(
                 description,
@@ -439,19 +444,19 @@ class _InfoRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-          child: Icon(icon, color: iconColor, size: 18),
-        ),
+        IconTile(icon: icon, color: iconColor, background: iconBg, size: 36),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 4),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                title,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 4),
               Text(
                 description,

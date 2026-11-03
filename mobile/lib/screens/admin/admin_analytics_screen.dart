@@ -74,7 +74,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(context).colorScheme.copyWith(
             primary: AppColors.primary,
-            onPrimary: Colors.white,
+            onPrimary: AppColors.surface,
           ),
         ),
         child: child!,
@@ -205,9 +205,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             },
             child: ListView(
               padding: EdgeInsets.fromLTRB(
-                16,
+                20,
                 0,
-                16,
+                20,
                 32 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
@@ -283,15 +283,15 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
               label: 'Completed',
               value: '${data.completedOrders}',
               icon: Icons.check_circle_outline_rounded,
-              iconTint: AppColors.accent,
-              iconBg: AppColors.accentTint,
+              iconTint: AppStatusColors.success,
+              iconBg: AppStatusColors.successTint,
             ),
             _StatCard(
               label: 'Failed attempts',
               value: '${data.failedOrders}',
               icon: Icons.cancel_outlined,
-              iconTint: AppColors.amber,
-              iconBg: AppColors.amberTint,
+              iconTint: AppStatusColors.warning,
+              iconBg: AppStatusColors.warningTint,
             ),
             _StatCard(
               label: 'Completion Rate',
@@ -422,7 +422,7 @@ class _DateRangeChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: const BorderRadius.all(AppRadii.pill),
           border: Border.all(color: AppColors.border),
         ),
         child: Row(
@@ -476,12 +476,7 @@ class _StatCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-            child: Icon(icon, color: iconTint, size: 17),
-          ),
+          IconTile(icon: icon, color: iconTint, background: iconBg, size: 36),
           const SizedBox(height: 6),
           Text(
             label,
@@ -544,7 +539,7 @@ class _VolumeBar extends StatelessWidget {
                   height: 10,
                   decoration: BoxDecoration(
                     color: AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
                   ),
                 ),
                 FractionallySizedBox(
@@ -553,7 +548,7 @@ class _VolumeBar extends StatelessWidget {
                     height: 10,
                     decoration: BoxDecoration(
                       color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                   ),
                 ),
@@ -630,8 +625,8 @@ class _LeaderboardRow extends StatelessWidget {
                 foregroundColor: AppColors.primary,
                 child: Text(
                   _initials(entry.riderName),
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -692,17 +687,10 @@ class _ExportReadyDialog extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: AppColors.accentTint,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_circle_outline_rounded,
-                  color: AppColors.accent,
-                ),
+              const IconTile(
+                icon: Icons.check_circle_outline_rounded,
+                color: AppStatusColors.success,
+                background: AppStatusColors.successTint,
               ),
               const SizedBox(width: 12),
               Expanded(

@@ -1157,7 +1157,7 @@ class _AdminGenerateBatchesFlowScreenState
         Expanded(
           child: ListView(
             key: const PageStorageKey<String>('generate-batches-select-date'),
-            padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
             children: [
               const SizedBox(height: 22),
               TestKeys.semantics(
@@ -1227,7 +1227,10 @@ class _AdminGenerateBatchesFlowScreenState
                           Text(
                             'Batch Constraints',
                             style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                                ?.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                           const Spacer(),
                           if (_maxStopsPerBatch > 0 || _minStopsPerBatch > 0)
@@ -1276,7 +1279,7 @@ class _AdminGenerateBatchesFlowScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
             children: [
               TestKeys.semantics(
@@ -1339,7 +1342,7 @@ class _AdminGenerateBatchesFlowScreenState
         ),
         const SizedBox(height: 28),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: SurfaceCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1361,11 +1364,11 @@ class _AdminGenerateBatchesFlowScreenState
                 LinearProgressIndicator(
                   value: _processingProgress,
                   minHeight: 7,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: const BorderRadius.all(AppRadii.pill),
                   valueColor: const AlwaysStoppedAnimation<Color>(
                     AppColors.primary,
                   ),
-                  backgroundColor: AppColors.borderStrong,
+                  backgroundColor: AppColors.border,
                 ),
                 const SizedBox(height: 8),
                 Align(
@@ -1386,14 +1389,14 @@ class _AdminGenerateBatchesFlowScreenState
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
             child: SurfaceCard(
-              tint: AppColors.amberTint,
-              borderColor: AppColors.amber.withValues(alpha: 0.32),
+              tint: AppStatusColors.warningTint,
+              borderColor: AppStatusColors.warning.withValues(alpha: 0.28),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
                     Icons.info_outline_rounded,
-                    color: AppColors.amber,
+                    color: AppStatusColors.warning,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1425,7 +1428,9 @@ class _AdminGenerateBatchesFlowScreenState
                       height: 8,
                       decoration: BoxDecoration(
                         color: isComplete || isActive
-                            ? (isActive ? AppColors.primary : AppColors.accent)
+                            ? (isActive
+                                  ? AppColors.primary
+                                  : AppStatusColors.success)
                             : AppColors.borderStrong,
                         shape: BoxShape.circle,
                       ),
@@ -1473,7 +1478,7 @@ class _AdminGenerateBatchesFlowScreenState
           child: ListView(
             key: const PageStorageKey<String>('generate-batches-review'),
             controller: _reviewScrollController,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
               Text(
                 'Generated ${_reviewBatches.length} batches • $groupedCount orders grouped',
@@ -1497,7 +1502,7 @@ class _AdminGenerateBatchesFlowScreenState
                   padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
                   decoration: BoxDecoration(
                     color: AppColors.primaryTint,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: const BorderRadius.all(AppRadii.md),
                     border: Border.all(
                       color: AppColors.primary.withValues(alpha: 0.25),
                     ),
@@ -1635,7 +1640,7 @@ class _AdminGenerateBatchesFlowScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
             children: [
               if (_reviewBatches.isNotEmpty) ...[
@@ -1694,13 +1699,13 @@ class _AdminGenerateBatchesFlowScreenState
           width: 94,
           height: 94,
           decoration: const BoxDecoration(
-            color: AppColors.accentTint,
+            color: AppStatusColors.successTint,
             shape: BoxShape.circle,
           ),
           child: const Icon(
             Icons.check_rounded,
             size: 48,
-            color: AppColors.accent,
+            color: AppStatusColors.success,
           ),
         ),
         const SizedBox(height: 24),
@@ -1721,7 +1726,7 @@ class _AdminGenerateBatchesFlowScreenState
         const SizedBox(height: 28),
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: _successAssignments.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
@@ -1734,7 +1739,7 @@ class _AdminGenerateBatchesFlowScreenState
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
                         Icons.check_rounded,
-                        color: AppColors.accent,
+                        color: AppStatusColors.success,
                         size: 20,
                       ),
                     ),
@@ -1774,7 +1779,7 @@ class _AdminGenerateBatchesFlowScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
             children: [
               TestKeys.semantics(
@@ -1816,11 +1821,17 @@ class _GeneratePreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = switch (status) {
-      _CapacityStatus.available => (AppColors.accentTint, AppColors.accent),
-      _CapacityStatus.atCapacity => (AppColors.amberTint, AppColors.amber),
+      _CapacityStatus.available => (
+        AppStatusColors.successTint,
+        AppStatusColors.success,
+      ),
+      _CapacityStatus.atCapacity => (
+        AppStatusColors.warningTint,
+        AppStatusColors.warning,
+      ),
       _CapacityStatus.overCapacity => (
-        AppColors.primaryTint,
-        AppColors.primary,
+        AppStatusColors.errorTint,
+        AppStatusColors.error,
       ),
       _CapacityStatus.unknown => (
         AppColors.surfaceAlt,
@@ -1917,7 +1928,7 @@ class _MapListToggle extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
       ),
       child: Row(
         children: [
@@ -1965,21 +1976,15 @@ class _ToggleOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: const BorderRadius.all(AppRadii.sm),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: selected ? AppColors.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: selected
-              ? const [
-                  BoxShadow(
-                    color: AppColors.shadow,
-                    blurRadius: 10,
-                    offset: Offset(0, 3),
-                  ),
-                ]
-              : const [],
+          borderRadius: const BorderRadius.all(AppRadii.sm),
+          border: Border.all(
+            color: selected ? AppColors.border : AppColors.surfaceAlt,
+          ),
         ),
         child: Text(
           label,
@@ -2172,8 +2177,8 @@ class _ReviewMapPreview extends StatelessWidget {
                       _StopTypeCountPill(
                         label:
                             '$pickupCount ${_pluralize(pickupCount, 'pickup')}',
-                        backgroundColor: AppColors.accentTint,
-                        foregroundColor: AppColors.accent,
+                        backgroundColor: AppStatusColors.successTint,
+                        foregroundColor: AppStatusColors.success,
                       ),
                     if (deliveryCount > 0)
                       _StopTypeCountPill(
@@ -2391,7 +2396,7 @@ class _ReviewBatchCard extends StatelessWidget {
       borderColor: isSelected ? accent.withValues(alpha: 0.30) : null,
       child: InkWell(
         onTap: previewChild == null ? onSelect : null,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2455,8 +2460,8 @@ class _ReviewBatchCard extends StatelessWidget {
                           _StopTypeCountPill(
                             label:
                                 '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
-                            backgroundColor: AppColors.accentTint,
-                            foregroundColor: AppColors.accent,
+                            backgroundColor: AppStatusColors.successTint,
+                            foregroundColor: AppStatusColors.success,
                           ),
                           _StopTypeCountPill(
                             label:
@@ -2639,9 +2644,8 @@ class _EconomicsSummaryCard extends StatelessWidget {
 
     return SurfaceCard(
       tint: isEfficient ? AppColors.accentTint : AppStatusColors.warningTint,
-      borderColor:
-          (isEfficient ? AppColors.accent : AppStatusColors.warning)
-              .withValues(alpha: 0.22),
+      borderColor: (isEfficient ? AppColors.accent : AppStatusColors.warning)
+          .withValues(alpha: 0.22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2659,7 +2663,9 @@ class _EconomicsSummaryCard extends StatelessWidget {
                 isEfficient ? 'Batch Economics' : 'Low Stop Density',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: isEfficient ? AppColors.accent : AppStatusColors.warning,
+                  color: isEfficient
+                      ? AppColors.accent
+                      : AppStatusColors.warning,
                 ),
               ),
             ],
@@ -2800,9 +2806,9 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
                   final rider = widget.riders[index];
                   final isSelected = _selectedIds.contains(rider.id);
                   final statusColor = rider.status == 'available'
-                      ? AppColors.accent
+                      ? AppStatusColors.success
                       : rider.status == 'on_route'
-                      ? AppColors.amber
+                      ? AppStatusColors.inProgress
                       : AppColors.textTertiary;
                   final statusLabel = rider.status == 'available'
                       ? 'Available'
@@ -2880,16 +2886,16 @@ class _StopTypeCountPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: const BorderRadius.all(AppRadii.pill),
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: foregroundColor,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -3063,14 +3069,14 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                     InkWell(
                       key: TestKeys.adminFlowRiderOption(rider.id),
                       onTap: () => setState(() => _selectedRiderId = rider.id),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: const BorderRadius.all(AppRadii.md),
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: selected
                               ? AppColors.primaryTint
                               : AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: const BorderRadius.all(AppRadii.md),
                           border: Border.all(
                             color: selected
                                 ? AppColors.primary
@@ -3079,14 +3085,14 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                         ),
                         child: Row(
                           children: [
-                            CircleAvatar(
-                              backgroundColor: selected
-                                  ? AppColors.primary
+                            IconTile(
+                              icon: Icons.electric_moped_rounded,
+                              background: selected
+                                  ? AppColors.primaryTint
                                   : AppColors.surfaceAlt,
-                              foregroundColor: selected
-                                  ? Colors.white
-                                  : AppColors.textSecondary,
-                              child: const Icon(Icons.electric_moped_rounded),
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -3372,7 +3378,7 @@ class _ManageUnassignedStopsSheetState
       height: screenHeight * 0.72,
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: AppRadii.md),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -3417,7 +3423,7 @@ class _ManageUnassignedStopsSheetState
                       children: [
                         const Icon(
                           Icons.check_circle_rounded,
-                          color: AppColors.accent,
+                          color: AppStatusColors.success,
                           size: 40,
                         ),
                         const SizedBox(height: 10),
@@ -3522,7 +3528,7 @@ class _UnassignedStopRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPickup = stop.type == 'pickup';
-    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
     final typeLabel = isPickup ? 'Pickup' : 'Delivery';
     final address = isPickup
         ? (stop.pickupAddress ?? stop.address)
@@ -3644,7 +3650,7 @@ class _UnassignedStopCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPickup = stop.type == 'pickup';
-    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
     final typeLabel = isPickup ? 'Pickup' : 'Delivery';
     final address = isPickup
         ? (stop.pickupAddress ?? stop.address)
@@ -3662,15 +3668,8 @@ class _UnassignedStopCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3709,7 +3708,8 @@ class _UnassignedStopCard extends StatelessWidget {
           DropdownButtonFormField<String>(
             initialValue: selectedBatchId,
             isExpanded: true,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
+              labelStyle: fieldLabelStyle(context),
               labelText: 'Assign to batch',
               hintText: 'Select batch',
             ),

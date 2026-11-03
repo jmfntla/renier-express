@@ -211,9 +211,9 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                 // would skip it.
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
+                    20,
                     AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
+                    20,
                     AppSpacing.lg,
                   ),
                   child: Column(
@@ -237,7 +237,8 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.name],
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
+                              labelStyle: fieldLabelStyle(context),
                               labelText: 'Full name *',
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
@@ -259,7 +260,8 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                             autofillHints: const [
                               AutofillHints.telephoneNumber,
                             ],
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
+                              labelStyle: fieldLabelStyle(context),
                               labelText: 'Contact number *',
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
@@ -279,7 +281,8 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.email],
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
+                                labelStyle: fieldLabelStyle(context),
                                 labelText: 'Email *',
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
@@ -313,7 +316,8 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                               enabled: !_saving,
                               textCapitalization: TextCapitalization.words,
                               textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
+                                labelStyle: fieldLabelStyle(context),
                                 labelText: 'Coverage zones *',
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
@@ -341,7 +345,23 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                                 runSpacing: AppSpacing.xs,
                                 children: [
                                   for (final zone in rider.coverageZone)
-                                    Chip(label: Text(zone)),
+                                    Chip(
+                                      label: Text(zone),
+                                      backgroundColor: AppColors.surfaceAlt,
+                                      side: const BorderSide(
+                                        color: AppColors.border,
+                                      ),
+                                      shape: const RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.all(
+                                          AppRadii.pill,
+                                        ),
+                                      ),
+                                      labelStyle: textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
                                 ],
                               ),
                             const SizedBox(height: AppSpacing.xs),
@@ -366,7 +386,8 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                             enabled: !_saving,
                             textCapitalization: TextCapitalization.characters,
                             textInputAction: TextInputAction.done,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
+                              labelStyle: fieldLabelStyle(context),
                               labelText: 'Vehicle plate (optional)',
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
@@ -417,12 +438,7 @@ class _ReadOnlyLine extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label,
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.textTertiary,
-                ),
-              ),
+              Text(label, style: fieldLabelStyle(context)),
               Text(
                 value,
                 style: textTheme.bodyMedium?.copyWith(

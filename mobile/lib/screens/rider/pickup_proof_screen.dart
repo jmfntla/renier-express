@@ -294,7 +294,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                       child: snapshot.connectionState == ConnectionState.waiting
                           ? const Padding(
                               padding: EdgeInsets.symmetric(vertical: 48),
@@ -406,7 +406,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
               const SizedBox(height: 12),
               if (_photoBytes != null)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: const BorderRadius.all(AppRadii.md),
                   child: AspectRatio(
                     aspectRatio: 4 / 3,
                     child: Image.memory(_photoBytes!, fit: BoxFit.cover),
@@ -453,7 +453,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionHeader(title: 'Remarks'),
+              Text('Remarks', style: fieldLabelStyle(context)),
               const SizedBox(height: 12),
               TestKeys.semantics(
                 TestKeys.popRemarks,
@@ -550,7 +550,7 @@ class _PickupCameraPlaceholder extends StatelessWidget {
       height: 220,
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         border: Border.all(color: AppColors.border),
       ),
       alignment: Alignment.center,

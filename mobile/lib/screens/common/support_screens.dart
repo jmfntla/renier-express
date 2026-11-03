@@ -31,7 +31,7 @@ class _InfoPage extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 for (final section in sections) ...[
                   _SectionCard(section: section),
@@ -70,7 +70,7 @@ class _SectionCard extends StatelessWidget {
         children: [
           Text(
             section.heading,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: AppColors.primary,
               fontWeight: FontWeight.w700,
             ),
@@ -379,7 +379,7 @@ class ContactSupportScreen extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 SurfaceCard(
                   child: Column(
@@ -427,8 +427,8 @@ class ContactSupportScreen extends StatelessWidget {
                         _ContactRow(
                           key: TestKeys.supportContactRow('Phone'),
                           icon: Icons.phone_outlined,
-                          iconBg: AppColors.accentTint,
-                          iconColor: AppColors.accent,
+                          iconBg: AppColors.surfaceAlt,
+                          iconColor: AppColors.textPrimary,
                           label: 'Phone',
                           value: '+63 2 8700 0000',
                           onTap: () => launchCall('+63280700000'),
@@ -440,8 +440,8 @@ class ContactSupportScreen extends StatelessWidget {
                         _ContactRow(
                           key: TestKeys.supportContactRow('SMS Viber'),
                           icon: Icons.chat_bubble_outline_rounded,
-                          iconBg: AppColors.amberTint,
-                          iconColor: AppColors.amber,
+                          iconBg: AppColors.surfaceAlt,
+                          iconColor: AppColors.textPrimary,
                           label: 'SMS / Viber',
                           value: '+63 917 000 0000',
                           onTap: () => launchSms(
@@ -460,9 +460,8 @@ class ContactSupportScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Business Hours',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 10),
                       _HoursRow(
@@ -483,9 +482,8 @@ class ContactSupportScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Tips for faster support',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 10),
                       _TipRow(
@@ -540,11 +538,11 @@ class _ContactRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-              child: Icon(icon, size: 18, color: iconColor),
+            IconTile(
+              icon: icon,
+              background: iconBg,
+              color: iconColor,
+              size: 36,
             ),
             const SizedBox(width: 12),
             Expanded(

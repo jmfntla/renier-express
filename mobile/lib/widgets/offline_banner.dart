@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../config/design_tokens.dart';
+
 /// Banner shown when a screen is rendering data served from the persistent
 /// offline snapshot instead of a live fetch.
 class OfflineDataBanner extends StatelessWidget {
@@ -13,19 +15,21 @@ class OfflineDataBanner extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor),
+        color: AppStatusColors.warningTint,
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(
+          color: AppStatusColors.warning.withValues(alpha: 0.28),
+        ),
       ),
       child: Row(
         children: [
           Icon(
             Icons.cloud_off_rounded,
             size: 18,
-            color: theme.colorScheme.onSurfaceVariant,
+            color: AppStatusColors.warning,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -33,7 +37,9 @@ class OfflineDataBanner extends StatelessWidget {
               'Offline — showing route data last synced '
               '${DateFormat('MMM d, h:mm a').format(syncedAt)}. '
               'Status updates need a connection.',
-              style: theme.textTheme.bodySmall,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppStatusColors.warning,
+              ),
             ),
           ),
         ],

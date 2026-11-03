@@ -126,9 +126,9 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
             onRefresh: _refresh,
             child: ListView(
               padding: EdgeInsets.fromLTRB(
-                16,
+                20,
                 12,
-                16,
+                20,
                 32 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
@@ -218,13 +218,15 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = phase == 'active';
-    final bg = active ? AppColors.accentTint : AppColors.surfaceAlt;
-    final fg = active ? AppColors.accent : AppColors.textTertiary;
+    final bg = active
+        ? AppStatusColors.successTint
+        : AppStatusColors.neutralTint;
+    final fg = active ? AppStatusColors.success : AppStatusColors.neutral;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: const BorderRadius.all(AppRadii.pill),
       ),
       child: Text(
         switch (phase) {
@@ -235,7 +237,7 @@ class _StatusPill extends StatelessWidget {
         },
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: fg,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -272,15 +274,7 @@ class _ModelCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(
-                  color: AppColors.primaryTint,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: AppColors.primary, size: 18),
-              ),
+              IconTile(icon: icon, size: 36),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -405,7 +399,7 @@ class _ForecastBar extends StatelessWidget {
                     height: 12,
                     decoration: BoxDecoration(
                       color: AppColors.primaryTint,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                   ),
                 ),
@@ -419,7 +413,7 @@ class _ForecastBar extends StatelessWidget {
                     height: 12,
                     decoration: BoxDecoration(
                       color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                   ),
                 ),

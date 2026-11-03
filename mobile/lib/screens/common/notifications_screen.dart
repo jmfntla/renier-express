@@ -516,9 +516,9 @@ class _DismissBackground extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: BoxDecoration(
         color: AppStatusColors.error,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
       ),
-      child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+      child: const Icon(Icons.delete_outline_rounded, color: AppColors.surface),
     );
   }
 }
@@ -562,7 +562,7 @@ class _NotificationCard extends StatelessWidget {
       InkWell(
         key: TestKeys.notificationItem(item.id),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         child: SurfaceCard(
           tint: item.isRead ? null : AppColors.primaryTint,
           borderColor: item.isRead

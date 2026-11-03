@@ -137,15 +137,15 @@ class TermsOfServiceScreen extends StatelessWidget {
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(
+                20,
                 AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
+                20,
                 AppSpacing.xl,
               ),
               itemCount: _sections.length,
               itemBuilder: (context, index) => _sections[index],
               separatorBuilder: (context, index) => const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: Divider(height: 1, color: AppColors.border),
               ),
             ),

@@ -165,7 +165,7 @@ class _RiderDeliveryHistoryScreenState
                         ListTile(
                           key: TestKeys.riderHistoryFilter(option.value),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: const BorderRadius.all(AppRadii.md),
                           ),
                           leading: Icon(
                             option.value == currentValue
@@ -264,7 +264,7 @@ class _RiderDeliveryHistoryScreenState
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                       child: snapshot.connectionState == ConnectionState.waiting
                           ? const Padding(
                               padding: EdgeInsets.symmetric(vertical: 48),
@@ -345,21 +345,25 @@ class _RiderDeliveryHistoryScreenState
                                       children: [
                                         Text(
                                           'Assigned Orders',
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.titleLarge,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                         ),
                                         const SizedBox(width: 8),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 9,
-                                            vertical: 3,
+                                            horizontal: 8,
+                                            vertical: 4,
                                           ),
                                           decoration: BoxDecoration(
                                             color: AppColors.surfaceAlt,
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
+                                            borderRadius:
+                                                const BorderRadius.all(
+                                                  AppRadii.pill,
+                                                ),
                                             border: Border.all(
                                               color: AppColors.border,
                                             ),
@@ -368,7 +372,7 @@ class _RiderDeliveryHistoryScreenState
                                             '${filtered.length}',
                                             style: Theme.of(context)
                                                 .textTheme
-                                                .bodyMedium
+                                                .bodySmall
                                                 ?.copyWith(
                                                   fontWeight: FontWeight.w700,
                                                   color:
@@ -512,19 +516,19 @@ class _HistoryStats extends StatelessWidget {
               _StatNumber(
                 label: 'Completed',
                 value: tally.completed.toString(),
-                color: AppColors.accent,
+                color: AppStatusColors.success,
               ),
               divider,
               _StatNumber(
                 label: 'Failed',
                 value: tally.failed.toString(),
-                color: AppColors.primary,
+                color: AppStatusColors.warning,
               ),
               divider,
               _StatNumber(
                 label: 'Cancelled',
                 value: tally.cancelled.toString(),
-                color: AppColors.textSecondary,
+                color: AppStatusColors.neutral,
               ),
               divider,
               // The rows the "Current" status filter selects. Spelled out
@@ -613,7 +617,7 @@ class _FilterChip extends StatelessWidget {
           children: [
             Text(
               label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: foreground,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               ),
@@ -633,7 +637,9 @@ class _FilterChip extends StatelessWidget {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           minimumSize: const Size(0, 38),
-          shape: const StadiumBorder(),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(AppRadii.pill),
+          ),
         ),
       ),
     );
@@ -659,19 +665,12 @@ class _RiderDeliveryCard extends StatelessWidget {
     final palette = statusStyleFor(delivery.status);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: const BorderRadius.all(AppRadii.md),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: const BorderRadius.all(AppRadii.md),
           border: Border.all(color: AppColors.border),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadow,
-              blurRadius: 10,
-              offset: Offset(0, 3),
-            ),
-          ],
         ),
         child: Row(
           children: [

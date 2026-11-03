@@ -349,6 +349,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                     textInputAction: TextInputAction.search,
                     onChanged: _onQueryChanged,
                     decoration: InputDecoration(
+                      labelStyle: fieldLabelStyle(context),
                       labelText: 'Search address (optional)',
                       floatingLabelBehavior: FloatingLabelBehavior.always,
                       hintText: 'Search address',
@@ -429,7 +430,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                         height: 40,
                         decoration: BoxDecoration(
                           color: AppColors.primaryTint,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: const BorderRadius.all(AppRadii.sm),
                         ),
                         child: _isResolvingPin
                             ? const Padding(
@@ -453,7 +454,11 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                               _selectedAddressLabel,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
                             ),
                           ],
                         ),
@@ -530,14 +535,17 @@ class _PredictionList extends StatelessWidget {
               TestKeys.addressSuggestion(index),
               ListTile(
                 key: TestKeys.addressSuggestion(index),
-                leading: const Icon(
-                  Icons.location_on_outlined,
-                  color: AppColors.primary,
+                leading: const IconTile.neutral(
+                  icon: Icons.location_on_outlined,
+                  size: 36,
                 ),
                 title: Text(
                   predictions[index].description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 onTap: () => onSelected(predictions[index]),
               ),
@@ -664,7 +672,7 @@ class _MapPreviewState extends State<_MapPreview> {
                       width: 10,
                       height: 10,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         shape: BoxShape.circle,
                         border: Border.all(color: AppColors.primary, width: 2),
                       ),
@@ -718,7 +726,7 @@ class _MapFallback extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
         borderRadius: const BorderRadius.all(AppRadii.md),
-        border: Border.all(color: AppColors.borderStrong),
+        border: Border.all(color: AppColors.border),
       ),
       child: Center(
         child: Column(
@@ -729,7 +737,7 @@ class _MapFallback extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 color: AppColors.primaryTint,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: const BorderRadius.all(AppRadii.md),
               ),
               child: const Icon(
                 Icons.map_outlined,
@@ -761,7 +769,8 @@ class _InlineNotice extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.primaryTint,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.28)),
       ),
       child: Row(
         children: [
@@ -772,7 +781,7 @@ class _InlineNotice extends StatelessWidget {
               text,
               style: Theme.of(
                 context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textPrimary),
+              ).textTheme.bodySmall?.copyWith(color: AppColors.primary),
             ),
           ),
         ],

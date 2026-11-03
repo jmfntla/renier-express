@@ -240,9 +240,9 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
+                  20,
                   AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
+                  20,
                   AppSpacing.lg,
                 ),
                 children: [
@@ -250,7 +250,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                     children: [
                       CircleAvatar(
                         radius: 22,
-                        backgroundColor: AppColors.amberTint,
+                        backgroundColor: AppStatusColors.warningTint,
                         foregroundColor: AppStatusColors.warning,
                         child: Text(_initials(member.fullName)),
                       ),
@@ -286,8 +286,8 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.amberTint,
-                        borderRadius: BorderRadius.circular(8),
+                        color: AppStatusColors.warningTint,
+                        borderRadius: const BorderRadius.all(AppRadii.pill),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -295,7 +295,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                           const Icon(
                             Icons.badge_rounded,
                             size: 15,
-                            color: AppColors.amber,
+                            color: AppStatusColors.warning,
                           ),
                           const SizedBox(width: 6),
                           Flexible(
@@ -362,7 +362,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             onPressed: busy ? null : () => _decide(_Decision.approve),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.accent,
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(52),
             ),
             child: _busy == _Decision.approve
                 ? const _ButtonSpinner()
@@ -378,7 +378,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
               side: const BorderSide(color: AppColors.primary),
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(52),
             ),
             child: const Text('Reject Registration'),
           ),
@@ -400,7 +400,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             onPressed: canSubmit ? () => _decide(_Decision.reject) : null,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(52),
             ),
             child: _busy == _Decision.reject
                 ? const _ButtonSpinner()
@@ -422,16 +422,12 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
   }
 
   Widget _buildRejectionSection(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final busy = _busy != null;
     return FormSection(
       icon: Icons.block_rounded,
       title: 'Reject ${widget.member.fullName}?',
       children: [
-        Text(
-          'Reason sent to applicant',
-          style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-        ),
+        Text('Reason sent to applicant', style: fieldLabelStyle(context)),
         const SizedBox(height: AppSpacing.sm),
         for (final reason in _presetReasons)
           Padding(
@@ -481,7 +477,10 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
               onChanged: (_) => setState(() => _customEdited = true),
               decoration: InputDecoration(
                 hintText: 'Describe the reason for rejection…',
-                border: const OutlineInputBorder(),
+                border: const OutlineInputBorder(
+                  borderRadius: BorderRadius.all(AppRadii.sm),
+                  borderSide: BorderSide(color: AppColors.border),
+                ),
                 errorText: _customError,
               ),
             ),
@@ -497,7 +496,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
         height: 200,
         decoration: BoxDecoration(
           color: AppColors.surfaceAlt,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: const BorderRadius.all(AppRadii.md),
         ),
         child: const Center(child: CircularProgressIndicator()),
       );
@@ -509,7 +508,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         decoration: BoxDecoration(
           color: AppColors.surfaceAlt,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: const BorderRadius.all(AppRadii.md),
           border: Border.all(color: AppColors.border),
         ),
         child: Column(
@@ -557,7 +556,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
           curve: Curves.easeInOut,
           height: _photoExpanded ? 340 : 200,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: const BorderRadius.all(AppRadii.md),
             border: Border.all(color: AppColors.border),
           ),
           clipBehavior: Clip.antiAlias,
@@ -594,8 +593,8 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.ink.withValues(alpha: 0.72),
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -605,14 +604,13 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                             ? Icons.zoom_out_rounded
                             : Icons.zoom_in_rounded,
                         size: 14,
-                        color: Colors.white,
+                        color: AppColors.surface,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         _photoExpanded ? 'Tap to shrink' : 'Tap to expand',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppColors.surface,
                         ),
                       ),
                     ],
@@ -638,12 +636,7 @@ class _DecisionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, AppSpacing.md),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
@@ -699,12 +692,12 @@ class _ReasonOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: const BorderRadius.all(AppRadii.sm),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: selected ? AppColors.primaryTint : AppColors.surfaceAlt,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: const BorderRadius.all(AppRadii.sm),
           border: Border.all(
             color: selected ? AppColors.primary : AppColors.border,
           ),

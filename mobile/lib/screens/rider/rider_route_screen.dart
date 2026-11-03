@@ -586,12 +586,16 @@ class _RouteStopCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = stop.target;
     final isPickup = target.isPickup;
-    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
-    final typeTint = isPickup ? AppColors.accentTint : AppColors.primaryTint;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
+    final typeTint = isPickup
+        ? AppStatusColors.successTint
+        : AppColors.primaryTint;
 
     // The current stop is the white card with the red outline; finished stops
     // drop back to the grey canvas tone.
-    final cardTint = stop.isCompleted ? AppColors.surfaceAlt : AppColors.surface;
+    final cardTint = stop.isCompleted
+        ? AppColors.surfaceAlt
+        : AppColors.surface;
 
     // The stop's own destination leads; the other end of the order follows as
     // context. Rendering the order's endpoints made a pickup stop and a

@@ -163,9 +163,9 @@ class _RegenerateBatchesScreenState
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
+                  20,
                   AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
+                  20,
                   AppSpacing.lg,
                 ),
                 children: [
@@ -290,12 +290,7 @@ class _AppliedRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label,
-                style: textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text(label, style: fieldLabelStyle(context)),
               const SizedBox(height: 2),
               Text(
                 helper,
@@ -362,12 +357,7 @@ class BatchConstraintStepper extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  Text(label, style: fieldLabelStyle(context)),
                   if (_hasSubtitle) ...[
                     const SizedBox(height: 2),
                     Text(
@@ -403,7 +393,7 @@ class BatchConstraintStepper extends StatelessWidget {
                       color: value == 0
                           ? AppColors.surfaceAlt
                           : AppColors.primaryTint,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                     child: Text(
                       displayValue,
@@ -435,15 +425,14 @@ class BatchConstraintStepper extends StatelessWidget {
               Icon(
                 Icons.info_outline_rounded,
                 size: 13,
-                color: AppColors.amber,
+                color: AppStatusColors.warning,
               ),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
                   warningText!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: AppStatusColors.warning,
-                    fontSize: 11,
                   ),
                 ),
               ),
@@ -466,7 +455,7 @@ class _StepperButton extends StatelessWidget {
     final isEnabled = onPressed != null;
     final button = InkWell(
       onTap: onPressed,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: const BorderRadius.all(AppRadii.sm),
       child: Container(
         width: 32,
         height: 32,
@@ -474,8 +463,10 @@ class _StepperButton extends StatelessWidget {
           // A no-op control has to look like one. surfaceAlt and background sit
           // two shades apart against a white card and the border was shared, so
           // the "-" at the "Auto" bound read as pressable next to its "+".
-          color: isEnabled ? AppColors.surfaceAlt : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          color: isEnabled
+              ? AppColors.surfaceAlt
+              : Colors.transparent,
+          borderRadius: const BorderRadius.all(AppRadii.sm),
           border: Border.all(
             color: isEnabled ? AppColors.borderStrong : AppColors.border,
           ),

@@ -137,9 +137,9 @@ class _AdminRiderDetailScreenState
             },
             child: ListView(
               padding: EdgeInsets.fromLTRB(
-                16,
+                20,
                 0,
-                16,
+                20,
                 32 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
@@ -167,11 +167,14 @@ class _AdminRiderDetailScreenState
         children: [
           CircleAvatar(
             radius: 26,
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
+            backgroundColor: AppColors.primaryTint,
+            foregroundColor: AppColors.primary,
             child: Text(
               _initials(data.riderName),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -225,8 +228,8 @@ class _AdminRiderDetailScreenState
           label: 'Completed',
           value: '${data.completedDeliveries}',
           icon: Icons.check_circle_outline_rounded,
-          iconTint: AppColors.accent,
-          iconBg: AppColors.accentTint,
+          iconTint: AppStatusColors.success,
+          iconBg: AppStatusColors.successTint,
         ),
         _StatCard(
           label: 'Completion Rate',
@@ -239,8 +242,8 @@ class _AdminRiderDetailScreenState
           label: 'Failed attempts',
           value: '${data.failedAttempts}',
           icon: Icons.cancel_outlined,
-          iconTint: AppColors.amber,
-          iconBg: AppColors.amberTint,
+          iconTint: AppStatusColors.warning,
+          iconBg: AppStatusColors.warningTint,
         ),
         _StatCard(
           label: 'Batches Assigned',
@@ -312,12 +315,7 @@ class _StatCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-            child: Icon(icon, color: iconTint, size: 17),
-          ),
+          IconTile(icon: icon, color: iconTint, background: iconBg, size: 36),
           const SizedBox(height: 6),
           Text(
             label,
@@ -380,7 +378,7 @@ class _DailyBar extends StatelessWidget {
                   height: 10,
                   decoration: BoxDecoration(
                     color: AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
                   ),
                 ),
                 FractionallySizedBox(
@@ -389,7 +387,7 @@ class _DailyBar extends StatelessWidget {
                     height: 10,
                     decoration: BoxDecoration(
                       color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                   ),
                 ),

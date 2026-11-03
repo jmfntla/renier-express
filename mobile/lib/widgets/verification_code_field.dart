@@ -60,10 +60,14 @@ class VerificationCodeField extends StatelessWidget {
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       onFieldSubmitted: (_) => onSubmitted?.call(),
       validator: validate,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         hintText: '000000',
         counterText: '',
-        hintStyle: TextStyle(letterSpacing: 8, color: AppColors.textTertiary),
+        hintStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
+          letterSpacing: 8,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textTertiary,
+        ),
       ),
     );
   }

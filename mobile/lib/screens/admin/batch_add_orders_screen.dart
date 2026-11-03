@@ -211,7 +211,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
 
   Widget _buildLoadError(Object? error) {
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(20),
       children: [
         TestKeys.semantics(
           TestKeys.adminBatchOrdersError,
@@ -237,7 +237,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
 
   Widget _buildEmpty() {
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(20),
       children: [
         _buildIntro(),
         const SizedBox(height: AppSpacing.md),
@@ -267,9 +267,9 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(
+              20,
               AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
+              20,
               AppSpacing.lg,
             ),
             children: [
@@ -330,7 +330,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
                   selected: _selectedIds.contains(stop.id),
                   onChanged: _adding ? null : (value) => _toggle(stop, value),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
               ],
             ],
           ),
@@ -383,7 +383,7 @@ class BatchStopPickTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final target = stop.target;
     final isPickup = target.isPickup;
-    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
     final window = (stop.timeWindowPreference ?? '').trim();
     final item = (stop.itemDescription ?? '').trim();
     final toggle = onChanged == null ? null : () => onChanged!(!selected);
@@ -393,12 +393,12 @@ class BatchStopPickTile extends StatelessWidget {
       InkWell(
         key: TestKeys.adminBatchStopPick(stop.id),
         onTap: toggle,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: selected ? accentTint : AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: const BorderRadius.all(AppRadii.md),
             border: Border.all(color: selected ? accent : AppColors.border),
           ),
           child: Row(
@@ -435,7 +435,12 @@ class BatchStopPickTile extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text(target.targetLine, style: textTheme.bodyMedium),
+                    Text(
+                      target.targetLine,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     Text(
                       target.address,
                       style: textTheme.bodySmall?.copyWith(

@@ -158,7 +158,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
               padding: EdgeInsets.zero,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -387,7 +387,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                           key: TestKeys.adminProfileLogout,
                           onPressed: () => _logout(context, ref),
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(54),
+                            minimumSize: const Size.fromHeight(52),
                             foregroundColor: AppColors.primary,
                             side: const BorderSide(color: AppColors.primary),
                           ),
@@ -446,7 +446,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   key: TestKeys.adminProfileCutoffField,
                   controller: controller,
                   autofocus: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
+                    labelStyle: fieldLabelStyle(ctx),
                     labelText: 'Cutoff time',
                     hintText: '20:00',
                   ),
@@ -521,7 +522,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   autofocus: true,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
+                    labelStyle: fieldLabelStyle(ctx),
                     labelText: 'Delivery fee',
                     prefixText: 'PHP ',
                   ),
@@ -643,7 +645,8 @@ class _CapacityDialogState extends State<_CapacityDialog> {
                 autofocus: true,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
+                  labelStyle: fieldLabelStyle(context),
                   labelText: 'Max stops / day',
                   suffixText: 'stops',
                 ),
@@ -693,9 +696,9 @@ class _SettingsLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: AppColors.textTertiary,
-        fontWeight: FontWeight.w600,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w700,
       ),
     );
   }
@@ -762,19 +765,7 @@ class _SettingsRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(
-                  color: AppColors.surfaceAlt,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  item.icon,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-              ),
+              IconTile.neutral(icon: item.icon, size: 36),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -782,13 +773,16 @@ class _SettingsRow extends StatelessWidget {
                   children: [
                     Text(
                       item.label,
-                      style: Theme.of(context).textTheme.bodyLarge,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     if (item.subtitle != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         item.subtitle!,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: AppColors.textSecondary,
                         ),
                       ),

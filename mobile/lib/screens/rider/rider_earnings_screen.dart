@@ -81,7 +81,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                     padding: EdgeInsets.zero,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                         child:
                             snapshot.connectionState == ConnectionState.waiting
                             ? const Padding(
@@ -119,18 +119,24 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                     padding: const EdgeInsets.all(18),
                                     decoration: BoxDecoration(
                                       color: AppColors.ink,
-                                      borderRadius: BorderRadius.circular(14),
+                                      borderRadius: const BorderRadius.all(
+                                        AppRadii.md,
+                                      ),
                                     ),
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
+                                        Text(
                                           'Today',
-                                          style: TextStyle(
-                                            color: Colors.white70,
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: AppColors.surface
+                                                    .withValues(alpha: 0.7),
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
@@ -141,16 +147,19 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                               .textTheme
                                               .headlineMedium
                                               ?.copyWith(
-                                                color: Colors.white,
+                                                color: AppColors.surface,
                                                 fontWeight: FontWeight.w800,
                                               ),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
                                           '${summary.todayCompleted} completed deliveries',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                color: AppColors.surface,
+                                              ),
                                         ),
                                       ],
                                     ),
@@ -161,7 +170,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                       children: [
                                         const Icon(
                                           Icons.verified_rounded,
-                                          color: AppColors.accent,
+                                          color: AppStatusColors.success,
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
@@ -189,9 +198,10 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                   const SizedBox(height: 18),
                                   Text(
                                     'Last 7 Days',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleLarge,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
                                   ),
                                   const SizedBox(height: 10),
                                   ...summary.history.map(
@@ -222,7 +232,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                                     '${day.completed} deliveries',
                                                     style: Theme.of(context)
                                                         .textTheme
-                                                        .bodyMedium
+                                                        .bodySmall
                                                         ?.copyWith(
                                                           color: AppColors
                                                               .textSecondary,

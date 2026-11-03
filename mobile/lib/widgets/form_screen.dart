@@ -40,8 +40,9 @@ class FormSection extends StatelessWidget {
                   header: true,
                   child: Text(
                     title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
                     ),
                   ),
                 ),
@@ -89,6 +90,9 @@ class FormSaveBar extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size(88, 52),
         backgroundColor: destructive ? AppStatusColors.error : null,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(AppRadii.sm),
+        ),
       ),
       child: saving
           ? const SizedBox(
@@ -119,9 +123,7 @@ class FormSaveBar extends StatelessWidget {
               FormErrorBanner(message: error!),
               const SizedBox(height: AppSpacing.sm),
             ],
-            buttonKey == null
-                ? button
-                : TestKeys.semantics(buttonKey!, button),
+            buttonKey == null ? button : TestKeys.semantics(buttonKey!, button),
           ],
         ),
       ),
@@ -141,9 +143,12 @@ class FormErrorBanner extends StatelessWidget {
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppStatusColors.errorTint,
-          borderRadius: BorderRadius.all(AppRadii.sm),
+          borderRadius: const BorderRadius.all(AppRadii.sm),
+          border: Border.all(
+            color: AppStatusColors.error.withValues(alpha: 0.28),
+          ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

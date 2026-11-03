@@ -789,7 +789,7 @@ class _AdminBatchDetailScreenState
 
     if (_error != null) {
       return ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: [
           TestKeys.semantics(
             TestKeys.adminBatchError,
@@ -821,7 +821,7 @@ class _AdminBatchDetailScreenState
     return RefreshIndicator(
       onRefresh: () => _load(forceRefresh: true),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
           if (_isRefreshing)
             const Padding(
@@ -940,11 +940,15 @@ class _OptimizationBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: AppColors.amberTint,
+      color: AppStatusColors.warningTint,
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       child: Row(
         children: [
-          const Icon(Icons.route_outlined, size: 16, color: AppColors.amber),
+          const Icon(
+            Icons.route_outlined,
+            size: 16,
+            color: AppStatusColors.warning,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -972,7 +976,7 @@ class _OptimizationBanner extends StatelessWidget {
                       height: 14,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.amber,
+                        color: AppStatusColors.warning,
                       ),
                     )
                   : const Text('Optimize Now'),
@@ -1107,11 +1111,8 @@ class _BatchRiderCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: AppColors.primaryTint,
-                foregroundColor: AppColors.primary,
-                child: const Icon(Icons.electric_moped_rounded),
+              const IconTile(
+                icon: Icons.electric_moped_rounded,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1174,13 +1175,17 @@ class _BatchRouteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = detail.isRouteOptimized ? AppColors.accent : AppColors.amber;
+    final accent = detail.isRouteOptimized
+        ? AppStatusColors.success
+        : AppStatusColors.warning;
     final label = detail.isRouteOptimized
         ? 'Optimized Route'
         : 'Route Optimization Needed';
 
     return SurfaceCard(
-      tint: detail.isRouteOptimized ? AppColors.accentTint : AppColors.amberTint,
+      tint: detail.isRouteOptimized
+          ? AppStatusColors.successTint
+          : AppStatusColors.warningTint,
       borderColor: accent.withValues(alpha: 0.22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1302,8 +1307,8 @@ class _EditableStopList extends StatelessWidget {
         onReorder(updated);
       },
       proxyDecorator: (child, index, animation) => Material(
-        elevation: 4,
-        borderRadius: BorderRadius.circular(14),
+        elevation: 0,
+        borderRadius: const BorderRadius.all(AppRadii.md),
         child: child,
       ),
       buildDefaultDragHandles: false,
@@ -1357,9 +1362,9 @@ class _StopCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = stop.target;
     final isPickup = target.isPickup;
-    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
     final background = stop.isCompleted
-        ? AppColors.accentTint
+        ? AppColors.surfaceAlt
         : AppColors.surface;
 
     return GestureDetector(
@@ -1367,15 +1372,8 @@ class _StopCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: const BorderRadius.all(AppRadii.md),
           border: Border.all(color: AppColors.border),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadow,
-              blurRadius: 10,
-              offset: Offset(0, 3),
-            ),
-          ],
         ),
         child: IntrinsicHeight(
           child: Row(
@@ -1394,7 +1392,7 @@ class _StopCard extends StatelessWidget {
                             height: 26,
                             decoration: BoxDecoration(
                               color: stop.isCompleted
-                                  ? AppColors.accent
+                                  ? AppStatusColors.success
                                   : typeColor,
                               shape: BoxShape.circle,
                             ),
@@ -1403,7 +1401,7 @@ class _StopCard extends StatelessWidget {
                               '$index',
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
-                                    color: Colors.white,
+                                    color: AppColors.surface,
                                     fontWeight: FontWeight.w700,
                                   ),
                             ),
@@ -1426,16 +1424,18 @@ class _StopCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: isPickup
-                                  ? AppColors.accentTint
+                                  ? AppStatusColors.successTint
                                   : AppColors.primaryTint,
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: const BorderRadius.all(
+                                AppRadii.pill,
+                              ),
                             ),
                             child: Text(
                               target.kind.chipLabel,
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
                                     color: isPickup
-                                        ? AppColors.accent
+                                        ? AppStatusColors.success
                                         : AppColors.primary,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.5,
@@ -1495,8 +1495,8 @@ class _StopCard extends StatelessWidget {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.amberTint,
-                            borderRadius: BorderRadius.circular(10),
+                            color: AppStatusColors.warningTint,
+                            borderRadius: const BorderRadius.all(AppRadii.sm),
                           ),
                           child: Text(
                             'Conflict: Routed for PM but prefers AM',
@@ -1654,7 +1654,7 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1685,14 +1685,14 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
                     InkWell(
                       key: TestKeys.adminBatchRiderOption(rider.id),
                       onTap: () => setState(() => _selectedRiderId = rider.id),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: const BorderRadius.all(AppRadii.md),
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: selected
                               ? AppColors.primaryTint
                               : AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: const BorderRadius.all(AppRadii.md),
                           border: Border.all(
                             color: selected
                                 ? AppColors.primary
@@ -1701,14 +1701,14 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
                         ),
                         child: Row(
                           children: [
-                            CircleAvatar(
-                              backgroundColor: selected
-                                  ? AppColors.primary
+                            IconTile(
+                              icon: Icons.electric_moped_rounded,
+                              background: selected
+                                  ? AppColors.primaryTint
                                   : AppColors.surfaceAlt,
-                              foregroundColor: selected
-                                  ? Colors.white
-                                  : AppColors.textSecondary,
-                              child: const Icon(Icons.electric_moped_rounded),
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -1843,12 +1843,12 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
   @override
   Widget build(BuildContext context) {
     final isPickup = widget.stop.type == 'pickup';
-    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
     final typeLabel = isPickup ? 'Pickup' : 'Delivery';
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1904,14 +1904,14 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
                         key: TestKeys.adminBatchTarget(batch.id),
                         onTap: () =>
                             setState(() => _selectedBatchId = batch.id),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: const BorderRadius.all(AppRadii.md),
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: selected
                                 ? AppColors.primaryTint
                                 : AppColors.surface,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: const BorderRadius.all(AppRadii.md),
                             border: Border.all(
                               color: selected
                                   ? AppColors.primary
@@ -2021,7 +2021,7 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2066,14 +2066,14 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                         key: TestKeys.adminBatchTarget(batch.id),
                         onTap: () =>
                             setState(() => _selectedBatchId = batch.id),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: const BorderRadius.all(AppRadii.md),
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: selected
                                 ? AppColors.primaryTint
                                 : AppColors.surface,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: const BorderRadius.all(AppRadii.md),
                             border: Border.all(
                               color: selected
                                   ? AppColors.primary
@@ -2147,8 +2147,8 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.amberTint,
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppStatusColors.warningTint,
+                  borderRadius: const BorderRadius.all(AppRadii.sm),
                 ),
                 child: Text(
                   'The merged batch will be re-optimized.',
@@ -2201,7 +2201,7 @@ class _MergePreviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.primaryTint,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.20)),
       ),
       child: Column(
@@ -2285,7 +2285,7 @@ class _MergeBatchChip extends StatelessWidget {
         color: isSource
             ? AppColors.surface
             : AppColors.primary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: const BorderRadius.all(AppRadii.sm),
         border: Border.all(
           color: isSource
               ? AppColors.border
@@ -2385,7 +2385,7 @@ class _AsyncBottomSheetState extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2418,7 +2418,7 @@ class _SelectionIndicator extends StatelessWidget {
       selected
           ? Icons.radio_button_checked_rounded
           : Icons.radio_button_off_rounded,
-      color: selected ? AppColors.primary : AppColors.textTertiary,
+      color: selected ? AppColors.primary : AppColors.borderStrong,
     );
   }
 }
