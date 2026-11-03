@@ -442,51 +442,66 @@ class CenteredTitleBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       height: 56,
-      padding: EdgeInsets.symmetric(horizontal: edgePadding),
+      padding: EdgeInsets.symmetric(horizontal: edgePadding + 12),
       color: AppColors.background,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: reservedSideWidth + titleGap,
-            ),
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.geist(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+      // Back/close/action icons in the bar render as white circles, whichever
+      // screen supplied them.
+      child: IconButtonTheme(
+        data: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            foregroundColor: AppColors.textPrimary,
+            side: const BorderSide(color: AppColors.border),
+            minimumSize: const Size(40, 40),
+            maximumSize: const Size(40, 40),
+            padding: EdgeInsets.zero,
+            iconSize: 20,
+          ),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: reservedSideWidth + titleGap,
+              ),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.geist(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
-          ),
-          Positioned.fill(
-            child: Row(
-              children: [
-                if (leading != null)
-                  SizedBox(
-                    width: resolvedLeadingWidth,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: leading,
+            Positioned.fill(
+              child: Row(
+                children: [
+                  if (leading != null)
+                    SizedBox(
+                      width: resolvedLeadingWidth,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: leading,
+                      ),
                     ),
-                  ),
-                const Spacer(),
-                if (trailing != null)
-                  SizedBox(
-                    width: resolvedTrailingWidth,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: trailing,
+                  const Spacer(),
+                  if (trailing != null)
+                    SizedBox(
+                      width: resolvedTrailingWidth,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: trailing,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -544,7 +559,7 @@ class StopCountSummary extends StatelessWidget {
           Text(
             '$pickupCount',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: AppColors.teal,
+              color: AppColors.accent,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -576,8 +591,8 @@ class StopCountSummary extends StatelessWidget {
               if (pickupCount > 0)
                 InfoPill(
                   label: '$pickupCount ${_pluralize(pickupCount, 'pickup')}',
-                  backgroundColor: AppColors.tealTint,
-                  foregroundColor: AppColors.teal,
+                  backgroundColor: AppColors.accentTint,
+                  foregroundColor: AppColors.accent,
                 ),
               if (deliveryCount > 0)
                 InfoPill(

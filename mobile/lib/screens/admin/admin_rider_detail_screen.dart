@@ -225,8 +225,8 @@ class _AdminRiderDetailScreenState
           label: 'Completed',
           value: '${data.completedDeliveries}',
           icon: Icons.check_circle_outline_rounded,
-          iconTint: AppColors.teal,
-          iconBg: AppColors.tealTint,
+          iconTint: AppColors.accent,
+          iconBg: AppColors.accentTint,
         ),
         _StatCard(
           label: 'Completion Rate',
@@ -388,7 +388,7 @@ class _DailyBar extends StatelessWidget {
                   child: Container(
                     height: 10,
                     decoration: BoxDecoration(
-                      color: AppColors.teal,
+                      color: AppColors.accent,
                       borderRadius: BorderRadius.circular(5),
                     ),
                   ),

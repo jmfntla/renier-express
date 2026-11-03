@@ -1174,13 +1174,13 @@ class _BatchRouteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = detail.isRouteOptimized ? AppColors.teal : AppColors.amber;
+    final accent = detail.isRouteOptimized ? AppColors.accent : AppColors.amber;
     final label = detail.isRouteOptimized
         ? 'Optimized Route'
         : 'Route Optimization Needed';
 
     return SurfaceCard(
-      tint: detail.isRouteOptimized ? AppColors.tealTint : AppColors.amberTint,
+      tint: detail.isRouteOptimized ? AppColors.accentTint : AppColors.amberTint,
       borderColor: accent.withValues(alpha: 0.22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1303,7 +1303,7 @@ class _EditableStopList extends StatelessWidget {
       },
       proxyDecorator: (child, index, animation) => Material(
         elevation: 4,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: child,
       ),
       buildDefaultDragHandles: false,
@@ -1357,9 +1357,9 @@ class _StopCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = stop.target;
     final isPickup = target.isPickup;
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
     final background = stop.isCompleted
-        ? AppColors.tealTint
+        ? AppColors.accentTint
         : AppColors.surface;
 
     return GestureDetector(
@@ -1367,7 +1367,7 @@ class _StopCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.border),
           boxShadow: const [
             BoxShadow(
@@ -1394,7 +1394,7 @@ class _StopCard extends StatelessWidget {
                             height: 26,
                             decoration: BoxDecoration(
                               color: stop.isCompleted
-                                  ? AppColors.teal
+                                  ? AppColors.accent
                                   : typeColor,
                               shape: BoxShape.circle,
                             ),
@@ -1426,7 +1426,7 @@ class _StopCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: isPickup
-                                  ? AppColors.tealTint
+                                  ? AppColors.accentTint
                                   : AppColors.primaryTint,
                               borderRadius: BorderRadius.circular(6),
                             ),
@@ -1435,7 +1435,7 @@ class _StopCard extends StatelessWidget {
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
                                     color: isPickup
-                                        ? AppColors.teal
+                                        ? AppColors.accent
                                         : AppColors.primary,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.5,
@@ -1685,14 +1685,14 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
                     InkWell(
                       key: TestKeys.adminBatchRiderOption(rider.id),
                       onTap: () => setState(() => _selectedRiderId = rider.id),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(14),
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: selected
                               ? AppColors.primaryTint
                               : AppColors.surface,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: selected
                                 ? AppColors.primary
@@ -1843,7 +1843,7 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
   @override
   Widget build(BuildContext context) {
     final isPickup = widget.stop.type == 'pickup';
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
     final typeLabel = isPickup ? 'Pickup' : 'Delivery';
 
     return SafeArea(
@@ -1904,14 +1904,14 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
                         key: TestKeys.adminBatchTarget(batch.id),
                         onTap: () =>
                             setState(() => _selectedBatchId = batch.id),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: selected
                                 ? AppColors.primaryTint
                                 : AppColors.surface,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: selected
                                   ? AppColors.primary
@@ -2066,14 +2066,14 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                         key: TestKeys.adminBatchTarget(batch.id),
                         onTap: () =>
                             setState(() => _selectedBatchId = batch.id),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: selected
                                 ? AppColors.primaryTint
                                 : AppColors.surface,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: selected
                                   ? AppColors.primary

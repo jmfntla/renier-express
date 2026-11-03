@@ -287,13 +287,13 @@ class _GoodToKnowPage extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: const BoxDecoration(
-                color: AppColors.tealTint,
+                color: AppColors.accentTint,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.checklist_rounded,
                 size: 36,
-                color: AppColors.teal,
+                color: AppColors.accent,
               ),
             ),
           ),
@@ -318,8 +318,8 @@ class _GoodToKnowPage extends StatelessWidget {
           const SizedBox(height: 20),
           _InfoRow(
             icon: Icons.location_on_outlined,
-            iconColor: AppColors.teal,
-            iconBg: AppColors.tealTint,
+            iconColor: AppColors.accent,
+            iconBg: AppColors.accentTint,
             title: 'Save your addresses',
             description:
                 'Store pickup and delivery spots in your Saved Addresses. '
@@ -349,8 +349,8 @@ class _GoodToKnowPage extends StatelessWidget {
           const SizedBox(height: 20),
           _InfoRow(
             icon: Icons.location_searching_rounded,
-            iconColor: AppColors.teal,
-            iconBg: AppColors.tealTint,
+            iconColor: AppColors.accent,
+            iconBg: AppColors.accentTint,
             title: 'Live map when out for delivery',
             description:
                 'Once your order is out for delivery, a live map appears '

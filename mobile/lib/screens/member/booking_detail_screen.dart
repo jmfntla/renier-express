@@ -838,10 +838,10 @@ class _EtaCard extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: const BoxDecoration(
-            color: AppColors.tealTint,
+            color: AppColors.accentTint,
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.timer_outlined, color: AppColors.teal),
+          child: const Icon(Icons.timer_outlined, color: AppColors.accent),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -1018,10 +1018,10 @@ class _LiveTrackingSection extends StatelessWidget {
               label: latestLocation == null ? 'Waiting for GPS' : 'GPS Active',
               backgroundColor: latestLocation == null
                   ? AppColors.primaryTint
-                  : AppColors.tealTint,
+                  : AppColors.accentTint,
               foregroundColor: latestLocation == null
                   ? AppColors.primary
-                  : AppColors.teal,
+                  : AppColors.accent,
               icon: latestLocation == null
                   ? Icons.sensors_outlined
                   : Icons.location_searching_rounded,
@@ -1244,7 +1244,7 @@ class _TrackingMapFallback extends StatelessWidget {
                 height: 56,
                 decoration: BoxDecoration(
                   color: AppColors.primaryTint,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
                   Icons.map_outlined,
@@ -1314,14 +1314,14 @@ class _PodSection extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.tealTint,
+            color: AppColors.accentTint,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
               const Icon(
                 Icons.verified_rounded,
-                color: AppColors.teal,
+                color: AppColors.accent,
                 size: 22,
               ),
               const SizedBox(width: 10),
@@ -1332,7 +1332,7 @@ class _PodSection extends StatelessWidget {
                     Text(
                       'Delivered successfully',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: AppColors.teal,
+                        color: AppColors.accent,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1340,7 +1340,7 @@ class _PodSection extends StatelessWidget {
                       capturedAt,
                       style: Theme.of(
                         context,
-                      ).textTheme.bodySmall?.copyWith(color: AppColors.teal),
+                      ).textTheme.bodySmall?.copyWith(color: AppColors.accent),
                     ),
                   ],
                 ),
@@ -1699,7 +1699,7 @@ class _ProofThumbnail extends StatelessWidget {
     required this.icon,
     this.url,
     this.fit = BoxFit.cover,
-    this.backgroundColor = AppColors.tealTint,
+    this.backgroundColor = AppColors.accentTint,
   });
 
   final String slot;
@@ -1747,7 +1747,7 @@ class _ProofThumbnail extends StatelessWidget {
               border: Border.all(color: AppColors.border),
             ),
             child: !hasUrl
-                ? Icon(icon, color: AppColors.teal)
+                ? Icon(icon, color: AppColors.accent)
                 : Stack(
                     fit: StackFit.expand,
                     children: [
@@ -1756,7 +1756,7 @@ class _ProofThumbnail extends StatelessWidget {
                         fit: fit,
                         errorBuilder: (context, error, stackTrace) => Icon(
                           Icons.broken_image_outlined,
-                          color: AppColors.teal,
+                          color: AppColors.accent,
                         ),
                       ),
                       Positioned(

@@ -16,7 +16,7 @@ ThemeData buildAppTheme() {
         ColorScheme.fromSeed(
           seedColor: AppColors.primary,
           primary: AppColors.primary,
-          secondary: AppColors.teal,
+          secondary: AppColors.accent,
           error: AppColors.primaryPressed,
           surface: AppColors.surface,
         ).copyWith(
@@ -50,6 +50,7 @@ ThemeData buildAppTheme() {
         color: AppColors.textPrimary,
       ),
       titleLarge: headings.titleLarge?.copyWith(
+        fontSize: 19,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimary,
       ),

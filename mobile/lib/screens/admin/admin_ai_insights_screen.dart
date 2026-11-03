@@ -218,8 +218,8 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = phase == 'active';
-    final bg = active ? AppColors.tealTint : AppColors.surfaceAlt;
-    final fg = active ? AppColors.teal : AppColors.textTertiary;
+    final bg = active ? AppColors.accentTint : AppColors.surfaceAlt;
+    final fg = active ? AppColors.accent : AppColors.textTertiary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(

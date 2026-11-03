@@ -595,7 +595,7 @@ class _DeliveryExecutionScreenState
                           : () => _handleAction(detail, primaryAction),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: primaryAction == 'submit_pod'
-                            ? AppColors.teal
+                            ? AppColors.accent
                             : AppColors.primary,
                         minimumSize: const Size.fromHeight(50),
                       ),
@@ -746,8 +746,8 @@ class _IdleStopNotice extends StatelessWidget {
       case RiderStopIdleReason.stopCompleted:
       case RiderStopIdleReason.legOvertaken:
         return (
-          AppColors.teal,
-          AppColors.tealTint,
+          AppColors.accent,
+          AppColors.accentTint,
           Icons.check_circle_outline_rounded,
         );
       case RiderStopIdleReason.orderClosed:
@@ -870,7 +870,7 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(14),
       child: SizedBox(
         height: 250,
         child: Stack(
@@ -987,7 +987,7 @@ class _RouteHeroFallback extends StatelessWidget {
       height: 250,
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
           colors: [Color(0xFF1F3559), Color(0xFF4B5E80)],
           begin: Alignment.topCenter,
@@ -1078,7 +1078,7 @@ class _StatusHistoryRow extends StatelessWidget {
           height: 10,
           margin: const EdgeInsets.only(top: 6),
           decoration: const BoxDecoration(
-            color: AppColors.teal,
+            color: AppColors.accent,
             shape: BoxShape.circle,
           ),
         ),

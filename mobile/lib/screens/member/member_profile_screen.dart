@@ -140,7 +140,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                       const Icon(
                                         Icons.verified_rounded,
                                         size: 16,
-                                        color: AppColors.teal,
+                                        color: AppColors.accent,
                                       ),
                                     ],
                                   ],
@@ -180,10 +180,10 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           const SizedBox(height: 20),
                           SurfaceCard(
                             tint: isApproved
-                                ? AppColors.tealTint
+                                ? AppColors.accentTint
                                 : AppColors.amberTint,
                             borderColor: isApproved
-                                ? AppColors.tealTint
+                                ? AppColors.accentTint
                                 : AppColors.amberTint,
                             child: Row(
                               children: [
@@ -199,7 +199,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                         ? Icons.check_circle_outline_rounded
                                         : Icons.schedule_rounded,
                                     color: isApproved
-                                        ? AppColors.teal
+                                        ? AppColors.accent
                                         : AppColors.amber,
                                   ),
                                 ),
@@ -218,7 +218,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                             .titleMedium
                                             ?.copyWith(
                                               color: isApproved
-                                                  ? AppColors.teal
+                                                  ? AppColors.accent
                                                   : AppColors.amber,
                                               fontWeight: FontWeight.w700,
                                             ),
@@ -233,7 +233,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                             .bodySmall
                                             ?.copyWith(
                                               color: isApproved
-                                                  ? AppColors.teal
+                                                  ? AppColors.accent
                                                   : AppColors.amber,
                                             ),
                                       ),
@@ -260,7 +260,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 Expanded(
                                   child: _ProfileStat(
                                     icon: Icons.check_rounded,
-                                    iconColor: AppColors.teal,
+                                    iconColor: AppColors.accent,
                                     value: completedBookings.toString(),
                                     label: 'Completed',
                                   ),

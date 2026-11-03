@@ -385,7 +385,7 @@ class _OrderHistoryCard extends StatelessWidget {
       InkWell(
         key: TestKeys.memberOrderItem(order.id),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: SurfaceCard(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -448,8 +448,8 @@ class _OrderHistoryCard extends StatelessWidget {
                       key: TestKeys.memberOrderTrack(order.id),
                       onPressed: onTap,
                       style: TextButton.styleFrom(
-                        backgroundColor: AppColors.tealTint,
-                        foregroundColor: AppColors.teal,
+                        backgroundColor: AppColors.accentTint,
+                        foregroundColor: AppColors.accent,
                       ),
                       child: const Text('Track Order ->'),
                     ),

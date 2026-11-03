@@ -162,7 +162,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                       children: [
                                         const Icon(
                                           Icons.verified_rounded,
-                                          color: AppColors.teal,
+                                          color: AppColors.accent,
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
@@ -239,7 +239,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                                   .titleMedium
                                                   ?.copyWith(
                                                     color: day.earningsPhp > 0
-                                                        ? AppColors.teal
+                                                        ? AppColors.accent
                                                         : AppColors
                                                               .textSecondary,
                                                   ),

@@ -24,8 +24,11 @@ class AppColors {
   /// non-brand action (e.g. "Mark Delivered" beside a neutral button).
   static const ink = Color(0xFF172033);
 
-  static const teal = Color(0xFF008474);
-  static const tealTint = Color(0xFFE0F5F2);
+  /// Secondary accent beside the brand red: pickups next to red deliveries,
+  /// saved-address actions, quiet chrome. It was a teal; the refresh moves it
+  /// to the same navy as [ink] so the app runs on red, navy and greys.
+  static const accent = ink;
+  static const accentTint = Color(0xFFE8EAEF);
 
   static const amber = Color(0xFFF59E0B);
   static const amberTint = Color(0xFFFEF3C7);
@@ -63,7 +66,7 @@ class AppColors {
 class AppStatusColors {
   /// Success / completed (`delivered`, `completed`, `verified`).
   ///
-  /// A forest green rather than the brand [AppColors.teal], which is an accent
+  /// A forest green rather than the brand [AppColors.accent], which is an accent
   /// used for pickup counts and quiet chrome. Reusing teal for "done" is what
   /// made a teal decoration read as a delivered badge.
   static const success = Color(0xFF0F7A42);

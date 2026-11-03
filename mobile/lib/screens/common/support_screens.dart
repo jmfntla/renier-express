@@ -427,8 +427,8 @@ class ContactSupportScreen extends StatelessWidget {
                         _ContactRow(
                           key: TestKeys.supportContactRow('Phone'),
                           icon: Icons.phone_outlined,
-                          iconBg: AppColors.tealTint,
-                          iconColor: AppColors.teal,
+                          iconBg: AppColors.accentTint,
+                          iconColor: AppColors.accent,
                           label: 'Phone',
                           value: '+63 2 8700 0000',
                           onTap: () => launchCall('+63280700000'),

@@ -361,7 +361,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             key: TestKeys.adminMemberApproveConfirm,
             onPressed: busy ? null : () => _decide(_Decision.approve),
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.teal,
+              backgroundColor: AppColors.accent,
               minimumSize: const Size.fromHeight(48),
             ),
             child: _busy == _Decision.approve

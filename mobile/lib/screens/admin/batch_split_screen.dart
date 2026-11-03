@@ -206,7 +206,7 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                             label: 'New Batch',
                             count: _movingCount,
                             accent: _movingCount > 0
-                                ? AppColors.teal
+                                ? AppColors.accent
                                 : AppColors.textTertiary,
                           ),
                         ),
@@ -273,8 +273,8 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                       BatchStopPickTile(
                         stop: stop,
                         selected: _selectedIds.contains(stop.id),
-                        accent: AppColors.teal,
-                        accentTint: AppColors.tealTint,
+                        accent: AppColors.accent,
+                        accentTint: AppColors.accentTint,
                         showMoveArrow: true,
                         onChanged: _splitting
                             ? null

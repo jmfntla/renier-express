@@ -424,10 +424,10 @@ class _RouteSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final allDone = progress.isComplete;
-    final accent = allDone ? AppColors.teal : AppColors.primary;
+    final accent = allDone ? AppColors.accent : AppColors.primary;
 
     return SurfaceCard(
-      tint: allDone ? AppColors.tealTint : AppColors.primaryTint,
+      tint: allDone ? AppColors.accentTint : AppColors.primaryTint,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -587,11 +587,11 @@ class _RouteStopCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = stop.target;
     final isPickup = target.isPickup;
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
-    final typeTint = isPickup ? AppColors.tealTint : AppColors.primaryTint;
+    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
+    final typeTint = isPickup ? AppColors.accentTint : AppColors.primaryTint;
 
     final cardTint = stop.isCompleted
-        ? AppColors.tealTint
+        ? AppColors.accentTint
         : isActive
         ? typeTint
         : Colors.white;
@@ -650,8 +650,8 @@ class _RouteStopCard extends StatelessWidget {
                             if (stop.isCompleted)
                               _TypeChip(
                                 label: 'Done',
-                                color: AppColors.teal,
-                                tint: AppColors.tealTint,
+                                color: AppColors.accent,
+                                tint: AppColors.accentTint,
                               )
                             else
                               _TypeChip(
@@ -858,14 +858,14 @@ class _SequenceBadge extends StatelessWidget {
       height: 32,
       decoration: BoxDecoration(
         color: isCompleted
-            ? AppColors.tealTint
+            ? AppColors.accentTint
             : isActive
             ? typeColor
             : AppColors.surfaceAlt,
         shape: BoxShape.circle,
         border: Border.all(
           color: isCompleted
-              ? AppColors.teal
+              ? AppColors.accent
               : isActive
               ? typeColor
               : typeColor.withValues(alpha: 0.5),
@@ -876,7 +876,7 @@ class _SequenceBadge extends StatelessWidget {
           '$sequence',
           style: TextStyle(
             color: isCompleted
-                ? AppColors.teal
+                ? AppColors.accent
                 : isActive
                 ? Colors.white
                 : typeColor,

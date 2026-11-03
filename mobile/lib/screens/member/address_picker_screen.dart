@@ -729,7 +729,7 @@ class _MapFallback extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 color: AppColors.primaryTint,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: const Icon(
                 Icons.map_outlined,

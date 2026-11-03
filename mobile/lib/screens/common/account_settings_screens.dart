@@ -562,8 +562,8 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
     return _AccountFormPage(
       title: 'Change Email',
       icon: Icons.mail_outline_rounded,
-      iconTint: AppColors.teal,
-      iconBg: AppColors.tealTint,
+      iconTint: AppColors.accent,
+      iconBg: AppColors.accentTint,
       headline: pending == null ? 'Update your email' : 'Confirm the new email',
       description: pending == null
           ? 'Confirmation via 6-digit code to new email'
@@ -906,8 +906,8 @@ class _PasswordStrengthMeter extends StatelessWidget {
       AppColors.primary,
       AppColors.primary,
       AppColors.amber,
-      AppColors.teal,
-      AppColors.teal,
+      AppColors.accent,
+      AppColors.accent,
     ];
     final score = _score;
 

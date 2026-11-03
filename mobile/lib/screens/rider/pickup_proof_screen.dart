@@ -406,7 +406,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
               const SizedBox(height: 12),
               if (_photoBytes != null)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                   child: AspectRatio(
                     aspectRatio: 4 / 3,
                     child: Image.memory(_photoBytes!, fit: BoxFit.cover),
@@ -550,7 +550,7 @@ class _PickupCameraPlaceholder extends StatelessWidget {
       height: 220,
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),
       alignment: Alignment.center,

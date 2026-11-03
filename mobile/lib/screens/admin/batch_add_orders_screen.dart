@@ -383,7 +383,7 @@ class BatchStopPickTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final target = stop.target;
     final isPickup = target.isPickup;
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
     final window = (stop.timeWindowPreference ?? '').trim();
     final item = (stop.itemDescription ?? '').trim();
     final toggle = onChanged == null ? null : () => onChanged!(!selected);
@@ -393,12 +393,12 @@ class BatchStopPickTile extends StatelessWidget {
       InkWell(
         key: TestKeys.adminBatchStopPick(stop.id),
         onTap: toggle,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: selected ? accentTint : AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: selected ? accent : AppColors.border),
           ),
           child: Row(

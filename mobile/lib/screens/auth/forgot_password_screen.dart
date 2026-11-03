@@ -270,13 +270,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             TestKeys.forgotPasswordResult,
             SurfaceCard(
               key: TestKeys.forgotPasswordResult,
-              tint: AppColors.tealTint,
-              borderColor: AppColors.teal,
+              tint: AppColors.accentTint,
+              borderColor: AppColors.accent,
               child: Row(
                 children: [
                   const Icon(
                     Icons.mark_email_read_outlined,
-                    color: AppColors.teal,
+                    color: AppColors.accent,
                     size: 22,
                   ),
                   const SizedBox(width: 10),
@@ -398,13 +398,13 @@ class _ResetDoneCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SurfaceCard(
-          tint: AppColors.tealTint,
-          borderColor: AppColors.teal,
+          tint: AppColors.accentTint,
+          borderColor: AppColors.accent,
           child: Row(
             children: [
               const Icon(
                 Icons.check_circle_outline_rounded,
-                color: AppColors.teal,
+                color: AppColors.accent,
                 size: 22,
               ),
               const SizedBox(width: 10),

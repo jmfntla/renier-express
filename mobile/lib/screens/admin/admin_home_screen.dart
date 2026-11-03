@@ -254,7 +254,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                     '${dashboard.analytics.totalDeliveriesToday}',
                                 subLabel:
                                     '${dashboard.analytics.completedToday} completed',
-                                subLabelColor: AppColors.teal,
+                                subLabelColor: AppColors.accent,
                                 onTap: () =>
                                     context.go('/admin/orders?tab=orders'),
                               ),
@@ -276,8 +276,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               left: _DashboardStatCard(
                                 key: TestKeys.adminHomeStatRiders,
                                 icon: Icons.local_shipping_outlined,
-                                iconTint: AppColors.teal,
-                                iconBg: AppColors.tealTint,
+                                iconTint: AppColors.accent,
+                                iconBg: AppColors.accentTint,
                                 title: 'Available Riders',
                                 value: '$availableRiders',
                                 subLabel: riderSubLabel,

@@ -421,7 +421,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
                           ]
                         : null,
                     const _MapLegendPill(
-                      color: AppColors.teal,
+                      color: AppColors.accent,
                       label: 'Pickup',
                     ),
                     const _MapLegendPill(
@@ -540,7 +540,7 @@ class _NumberedMarkerFactory {
       const height = 112.0;
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      final fillColor = isPickup ? AppColors.teal : AppColors.primary;
+      final fillColor = isPickup ? AppColors.accent : AppColors.primary;
       final shadowPaint = Paint()
         ..color = Colors.black.withValues(alpha: 0.22)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);

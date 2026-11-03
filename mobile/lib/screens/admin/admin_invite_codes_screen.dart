@@ -214,7 +214,7 @@ class _SummaryRow extends StatelessWidget {
               label: 'Live',
               value: '$live',
               icon: Icons.timer_outlined,
-              accent: AppColors.teal,
+              accent: AppColors.accent,
             ),
           ),
         ),
@@ -348,8 +348,8 @@ class _InviteCodeCard extends StatelessWidget {
                 const InfoPill(
                   label: 'Live',
                   icon: Icons.timer_outlined,
-                  backgroundColor: AppColors.tealTint,
-                  foregroundColor: AppColors.teal,
+                  backgroundColor: AppColors.accentTint,
+                  foregroundColor: AppColors.accent,
                 )
               else
                 const InfoPill(
@@ -393,7 +393,7 @@ class _InviteCodeCard extends StatelessWidget {
               text: isLive
                   ? '$_remainingLabel — unused'
                   : 'Expired ${formatPhilippineRaw(invite.expiresAt, 'MMM d, y h:mm a', fallback: '')} — never used',
-              accent: isLive ? AppColors.teal : AppColors.textTertiary,
+              accent: isLive ? AppColors.accent : AppColors.textTertiary,
             ),
           ],
         ],

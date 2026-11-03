@@ -512,7 +512,7 @@ class _HistoryStats extends StatelessWidget {
               _StatNumber(
                 label: 'Completed',
                 value: tally.completed.toString(),
-                color: AppColors.teal,
+                color: AppColors.accent,
               ),
               divider,
               _StatNumber(
@@ -659,11 +659,11 @@ class _RiderDeliveryCard extends StatelessWidget {
     final palette = statusStyleFor(delivery.status);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.border),
           boxShadow: const [
             BoxShadow(

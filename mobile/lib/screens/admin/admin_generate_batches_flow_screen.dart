@@ -1425,7 +1425,7 @@ class _AdminGenerateBatchesFlowScreenState
                       height: 8,
                       decoration: BoxDecoration(
                         color: isComplete || isActive
-                            ? (isActive ? AppColors.primary : AppColors.teal)
+                            ? (isActive ? AppColors.primary : AppColors.accent)
                             : AppColors.borderStrong,
                         shape: BoxShape.circle,
                       ),
@@ -1694,13 +1694,13 @@ class _AdminGenerateBatchesFlowScreenState
           width: 94,
           height: 94,
           decoration: const BoxDecoration(
-            color: AppColors.tealTint,
+            color: AppColors.accentTint,
             shape: BoxShape.circle,
           ),
           child: const Icon(
             Icons.check_rounded,
             size: 48,
-            color: AppColors.teal,
+            color: AppColors.accent,
           ),
         ),
         const SizedBox(height: 24),
@@ -1734,7 +1734,7 @@ class _AdminGenerateBatchesFlowScreenState
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
                         Icons.check_rounded,
-                        color: AppColors.teal,
+                        color: AppColors.accent,
                         size: 20,
                       ),
                     ),
@@ -1816,7 +1816,7 @@ class _GeneratePreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = switch (status) {
-      _CapacityStatus.available => (AppColors.tealTint, AppColors.teal),
+      _CapacityStatus.available => (AppColors.accentTint, AppColors.accent),
       _CapacityStatus.atCapacity => (AppColors.amberTint, AppColors.amber),
       _CapacityStatus.overCapacity => (
         AppColors.primaryTint,
@@ -2010,7 +2010,7 @@ class _ReviewMapPreview extends StatelessWidget {
     return _buildSelectedPreview(context); /*
       height: 230,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -2172,8 +2172,8 @@ class _ReviewMapPreview extends StatelessWidget {
                       _StopTypeCountPill(
                         label:
                             '$pickupCount ${_pluralize(pickupCount, 'pickup')}',
-                        backgroundColor: AppColors.tealTint,
-                        foregroundColor: AppColors.teal,
+                        backgroundColor: AppColors.accentTint,
+                        foregroundColor: AppColors.accent,
                       ),
                     if (deliveryCount > 0)
                       _StopTypeCountPill(
@@ -2342,7 +2342,7 @@ class _ReviewBatchCard extends StatelessWidget {
                         ? 'Suggested rider unavailable'
                         : 'Suggested: ${suggestedRider!.rider.fullName} (${suggestedRider!.matchPercentage}%)',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.teal,
+                      color: AppColors.accent,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -2391,7 +2391,7 @@ class _ReviewBatchCard extends StatelessWidget {
       borderColor: isSelected ? accent.withValues(alpha: 0.30) : null,
       child: InkWell(
         onTap: previewChild == null ? onSelect : null,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2455,8 +2455,8 @@ class _ReviewBatchCard extends StatelessWidget {
                           _StopTypeCountPill(
                             label:
                                 '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
-                            backgroundColor: AppColors.tealTint,
-                            foregroundColor: AppColors.teal,
+                            backgroundColor: AppColors.accentTint,
+                            foregroundColor: AppColors.accent,
                           ),
                           _StopTypeCountPill(
                             label:
@@ -2472,7 +2472,7 @@ class _ReviewBatchCard extends StatelessWidget {
                             ? 'Suggested rider unavailable'
                             : 'Suggested: ${suggestedRider!.rider.fullName} (${suggestedRider!.matchPercentage}%)',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.teal,
+                          color: AppColors.accent,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -2492,11 +2492,11 @@ class _ReviewBatchCard extends StatelessWidget {
                                   minimumSize: const Size(0, 44),
                                   side: BorderSide(
                                     color: selectedRider != null
-                                        ? AppColors.teal
+                                        ? AppColors.accent
                                         : AppColors.border,
                                   ),
                                   foregroundColor: selectedRider != null
-                                      ? AppColors.teal
+                                      ? AppColors.accent
                                       : null,
                                 ),
                                 onPressed: onPickRider,
@@ -2632,8 +2632,8 @@ class _EconomicsSummaryCard extends StatelessWidget {
     final isEfficient = (totalStops / batches.length) >= 6;
 
     return SurfaceCard(
-      tint: isEfficient ? AppColors.tealTint : AppColors.amberTint,
-      borderColor: (isEfficient ? AppColors.teal : AppColors.amber).withValues(
+      tint: isEfficient ? AppColors.accentTint : AppColors.amberTint,
+      borderColor: (isEfficient ? AppColors.accent : AppColors.amber).withValues(
         alpha: 0.22,
       ),
       child: Column(
@@ -2646,14 +2646,14 @@ class _EconomicsSummaryCard extends StatelessWidget {
                     ? Icons.trending_up_rounded
                     : Icons.warning_amber_rounded,
                 size: 18,
-                color: isEfficient ? AppColors.teal : AppColors.amber,
+                color: isEfficient ? AppColors.accent : AppColors.amber,
               ),
               const SizedBox(width: 8),
               Text(
                 isEfficient ? 'Batch Economics' : 'Low Stop Density',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: isEfficient ? AppColors.teal : AppColors.amber,
+                  color: isEfficient ? AppColors.accent : AppColors.amber,
                 ),
               ),
             ],
@@ -2794,7 +2794,7 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
                   final rider = widget.riders[index];
                   final isSelected = _selectedIds.contains(rider.id);
                   final statusColor = rider.status == 'available'
-                      ? AppColors.teal
+                      ? AppColors.accent
                       : rider.status == 'on_route'
                       ? AppColors.amber
                       : AppColors.textTertiary;
@@ -2909,7 +2909,7 @@ class _ReviewMapFallback extends StatelessWidget {
       height: 230,
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -2963,7 +2963,7 @@ class _ReviewMapFallback extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: (isPickup ? AppColors.teal : AppColors.primary)
+                        color: (isPickup ? AppColors.accent : AppColors.primary)
                             .withValues(alpha: 0.75),
                       ),
                     ),
@@ -3053,14 +3053,14 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                     InkWell(
                       key: TestKeys.adminFlowRiderOption(rider.id),
                       onTap: () => setState(() => _selectedRiderId = rider.id),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(14),
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: selected
                               ? AppColors.primaryTint
                               : AppColors.surface,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: selected
                                 ? AppColors.primary
@@ -3311,7 +3311,7 @@ Color _batchAccent(int index) {
     case 1:
       return AppColors.amber;
     case 2:
-      return AppColors.teal;
+      return AppColors.accent;
     case 3:
       return AppColors.textSecondary;
     default:
@@ -3405,7 +3405,7 @@ class _ManageUnassignedStopsSheetState
                       children: [
                         const Icon(
                           Icons.check_circle_rounded,
-                          color: AppColors.teal,
+                          color: AppColors.accent,
                           size: 40,
                         ),
                         const SizedBox(height: 10),
@@ -3510,7 +3510,7 @@ class _UnassignedStopRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPickup = stop.type == 'pickup';
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
     final typeLabel = isPickup ? 'Pickup' : 'Delivery';
     final address = isPickup
         ? (stop.pickupAddress ?? stop.address)
@@ -3632,7 +3632,7 @@ class _UnassignedStopCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPickup = stop.type == 'pickup';
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeColor = isPickup ? AppColors.accent : AppColors.primary;
     final typeLabel = isPickup ? 'Pickup' : 'Delivery';
     final address = isPickup
         ? (stop.pickupAddress ?? stop.address)
@@ -3650,7 +3650,7 @@ class _UnassignedStopCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(

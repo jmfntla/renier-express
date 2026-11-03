@@ -698,7 +698,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
 
   Widget _buildAvailabilityCard() {
     final isOnline = _isAvailable ?? false;
-    final statusColor = isOnline ? AppColors.teal : AppColors.textTertiary;
+    final statusColor = isOnline ? AppColors.accent : AppColors.textTertiary;
     final statusLabel = isOnline ? 'Online' : 'Offline';
 
     return SurfaceCard(
@@ -747,8 +747,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                 key: TestKeys.riderProfileAvailabilityToggle,
                 value: isOnline,
                 onChanged: _isAvailable == null ? null : _setAvailability,
-                activeThumbColor: AppColors.teal,
-                activeTrackColor: AppColors.teal.withValues(alpha: 0.4),
+                activeThumbColor: AppColors.accent,
+                activeTrackColor: AppColors.accent.withValues(alpha: 0.4),
               ),
             ),
         ],
@@ -1061,7 +1061,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.teal,
+                                color: AppColors.accent,
                               ),
                         ),
                         const SizedBox(height: 4),
@@ -1163,7 +1163,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: hasDeliveries
-                          ? AppColors.teal
+                          ? AppColors.accent
                           : isToday
                           ? AppColors.primaryTint
                           : null,
@@ -1230,7 +1230,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                 count > 0 ? '$count' : '',
                 style: const TextStyle(
                   fontSize: 10,
-                  color: AppColors.teal,
+                  color: AppColors.accent,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -1242,7 +1242,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                   width: 22,
                   height: count > 0 ? barHeight : 2,
                   decoration: BoxDecoration(
-                    color: count > 0 ? AppColors.teal : AppColors.border,
+                    color: count > 0 ? AppColors.accent : AppColors.border,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -1318,7 +1318,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                 count > 0 ? '$count' : '',
                 style: const TextStyle(
                   fontSize: 8,
-                  color: AppColors.teal,
+                  color: AppColors.accent,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -1332,8 +1332,8 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                   decoration: BoxDecoration(
                     color: count > 0
                         ? (isCurrentMonth
-                              ? AppColors.teal
-                              : AppColors.teal.withValues(alpha: 0.45))
+                              ? AppColors.accent
+                              : AppColors.accent.withValues(alpha: 0.45))
                         : AppColors.border,
                     borderRadius: BorderRadius.circular(3),
                   ),

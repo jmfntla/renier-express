@@ -1358,7 +1358,7 @@ class _PendingBanner extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: AppColors.amberTint,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.amber),
           ),
           child: compact
@@ -1413,7 +1413,7 @@ class _ManagementCardFrame extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
@@ -1456,7 +1456,7 @@ class _BatchManagementCard extends StatelessWidget {
         InkWell(
           key: TestKeys.adminBatchCard(batch.id),
           onTap: onView,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1549,7 +1549,7 @@ class _BatchManagementCard extends StatelessWidget {
                           Flexible(
                             child: _StopIndicator(
                               icon: Icons.arrow_upward_rounded,
-                              color: AppColors.teal,
+                              color: AppColors.accent,
                               label: 'Pickup',
                               count: batch.pickupCount,
                             ),
@@ -1778,7 +1778,7 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                           side: const BorderSide(color: AppColors.border),
                         ),
                         tileColor: rider.status == 'available'
-                            ? AppColors.tealTint
+                            ? AppColors.accentTint
                             : AppColors.surface,
                         leading: CircleAvatar(
                           backgroundColor: riderPalette.background,
@@ -2127,7 +2127,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: _ManagementCardFrame(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

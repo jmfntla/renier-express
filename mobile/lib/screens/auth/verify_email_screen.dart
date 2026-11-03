@@ -169,9 +169,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     const SizedBox(height: 12),
                     _Banner(
                       message: _notice!,
-                      tint: AppColors.tealTint,
-                      border: AppColors.teal,
-                      text: AppColors.teal,
+                      tint: AppColors.accentTint,
+                      border: AppColors.accent,
+                      text: AppColors.accent,
                     ),
                   ],
                   if (_error != null) ...[

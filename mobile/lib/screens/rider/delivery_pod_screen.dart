@@ -864,7 +864,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                             ? () => _confirmAndSubmit(detail)
                             : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.teal,
+                          backgroundColor: AppColors.accent,
                           minimumSize: const Size.fromHeight(50),
                         ),
                         child: const Text('Complete Delivery'),
@@ -887,7 +887,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.textPrimary,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Stack(
         children: [
@@ -1020,7 +1020,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _hasSignature
-                      ? AppColors.teal
+                      ? AppColors.accent
                       : AppColors.borderStrong,
                 ),
               ),
@@ -1272,7 +1272,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 ? 'Waiting for active delivery'
                 : 'Inactive - $_gpsError',
             valueColor: _gpsActive
-                ? AppColors.teal
+                ? AppColors.accent
                 : _gpsError == null
                 ? AppColors.amber
                 : AppColors.primary,

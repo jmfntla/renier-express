@@ -612,7 +612,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                               ...batchSnapshots.asMap().entries.map((entry) {
                                 final batch = entry.value;
                                 final accent = entry.key.isEven
-                                    ? AppColors.teal
+                                    ? AppColors.accent
                                     : AppColors.amber;
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
@@ -868,18 +868,18 @@ class _EarningsCard extends StatelessWidget {
                       height: 40,
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
-                        color: AppColors.tealTint,
+                        color: AppColors.accentTint,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.teal,
+                        color: AppColors.accent,
                       ),
                     )
                   : const IconTile(
                       icon: Icons.payments_rounded,
-                      color: AppColors.teal,
-                      background: AppColors.tealTint,
+                      color: AppColors.accent,
+                      background: AppColors.accentTint,
                     ),
               const SizedBox(width: 14),
               Expanded(
@@ -1030,8 +1030,8 @@ class _AssignedBatchCard extends StatelessWidget {
                       children: [
                         _TinyPill(
                           label: hub,
-                          background: accent == AppColors.teal
-                              ? AppColors.tealTint
+                          background: accent == AppColors.accent
+                              ? AppColors.accentTint
                               : AppColors.primaryTint,
                           foreground: accent,
                         ),

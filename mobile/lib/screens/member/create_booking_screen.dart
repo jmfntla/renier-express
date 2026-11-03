@@ -1747,14 +1747,14 @@ class _ImmediateSaveAddressButton extends StatelessWidget {
           ),
           label: Text(label),
           style: OutlinedButton.styleFrom(
-            foregroundColor: isSender ? AppColors.teal : AppColors.primary,
+            foregroundColor: isSender ? AppColors.accent : AppColors.primary,
             side: BorderSide(
-              color: (isSender ? AppColors.teal : AppColors.primary).withValues(
+              color: (isSender ? AppColors.accent : AppColors.primary).withValues(
                 alpha: alreadySaved ? 0.3 : 0.55,
               ),
             ),
             backgroundColor: alreadySaved
-                ? (isSender ? AppColors.tealTint : AppColors.primaryTint)
+                ? (isSender ? AppColors.accentTint : AppColors.primaryTint)
                       .withValues(alpha: 0.45)
                 : Colors.transparent,
             padding: const EdgeInsets.symmetric(vertical: 13),
@@ -1936,7 +1936,7 @@ class _SavedAddressTile extends StatelessWidget {
                 isSender
                     ? Icons.store_mall_directory_outlined
                     : Icons.home_outlined,
-                color: isSender ? AppColors.teal : AppColors.primary,
+                color: isSender ? AppColors.accent : AppColors.primary,
                 size: 22,
               ),
               const SizedBox(width: 12),

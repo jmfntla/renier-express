@@ -283,8 +283,8 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
               label: 'Completed',
               value: '${data.completedOrders}',
               icon: Icons.check_circle_outline_rounded,
-              iconTint: AppColors.teal,
-              iconBg: AppColors.tealTint,
+              iconTint: AppColors.accent,
+              iconBg: AppColors.accentTint,
             ),
             _StatCard(
               label: 'Failed attempts',
@@ -595,7 +595,7 @@ class _LeaderboardRow extends StatelessWidget {
     final medalColors = [
       AppColors.amber,
       AppColors.textSecondary,
-      AppColors.teal,
+      AppColors.accent,
     ];
     final rankColor = rank <= 3
         ? medalColors[rank - 1]
@@ -696,12 +696,12 @@ class _ExportReadyDialog extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: const BoxDecoration(
-                  color: AppColors.tealTint,
+                  color: AppColors.accentTint,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.check_circle_outline_rounded,
-                  color: AppColors.teal,
+                  color: AppColors.accent,
                 ),
               ),
               const SizedBox(width: 12),

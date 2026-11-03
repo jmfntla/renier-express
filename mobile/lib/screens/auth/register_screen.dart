@@ -535,7 +535,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _dcphIdPhoto != null
-                      ? AppColors.teal
+                      ? AppColors.accent
                       : AppColors.textTertiary.withValues(alpha: 0.3),
                 ),
               ),
@@ -916,7 +916,7 @@ class _PasswordCriteriaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = met ? AppColors.teal : AppColors.textSecondary;
+    final color = met ? AppColors.accent : AppColors.textSecondary;
 
     return Semantics(
       label: '$label: ${met ? 'met' : 'not met'}',
