@@ -150,55 +150,75 @@ Status: `[x]` done, `[~]` partly, `[ ]` not started.
 - [ ] Still to restyle: `AppTopBar`, `AppConfirmationDialog` actions,
       `FormScreen`
 
+Every screen below already wears the global reskin: palette, Geist, themed
+buttons/inputs/chips/switches/dialogs/sheets/tabs, the navy `accent` (was
+teal), radius-14 cards, circular back buttons in `CenteredTitleBar`, and the
+grey label style on every `'... *'` field label. `[t]` marks a screen that has
+only that; `[x]` marks one that has also had its own pass and a render.
+
 ### Phase 2 -- shells and shared widgets
-- [~] `member_shell_screen`, `rider_shell_screen`, `admin_shell_screen`
-      (nav bar restyled via `AppNavBar`; doc comments still mention the
-      brand bar)
-- [ ] `form_screen`, `booking_stage_scaffold`, `booking_review_section`,
-      `parcel_measurements`, `offline_banner`, `simulated_clock_banner`,
-      `email_verification_banner`, `map_fullscreen_page`, `route_preview_map`
-      (chrome only), `verification_code_field`, `profile_avatar`,
-      `developer_mode_tile`, `app_version_label`
+- [x] Shells: nav bar via `AppNavBar` (doc comments in the three shells still
+      mention the brand bar -- update when touched)
+- [x] `booking_stage_scaffold` (white bar), `booking_review_section`
+      (edit link beside title, secondary-ink lines), `booking_step_header`
+- [t] `form_screen`, `parcel_measurements`, `offline_banner`,
+      `simulated_clock_banner`, `email_verification_banner`,
+      `map_fullscreen_page`, `route_preview_map` (chrome only),
+      `verification_code_field`, `profile_avatar`, `developer_mode_tile`,
+      `app_version_label`
 
-### Phase 3 -- member (Figma-backed first)
+### Phase 3 -- member
 - [x] `member_home_screen` (Figma: home)
-- [~] `create_booking_screen` (Figma: booking, order-details x2, confirm order)
-      Done: red section titles, grey field labels on the `*` fields, neutral
-      field icons, neutral saved-address picker, white bottom bar.
-      Left: "Remarks (optional)" and other non-`*` labels still titleMedium;
-      teal "Save Sender Address" button; schedule step calendar styling;
-      review step -> `TimelineStop` pair + info cards + price rows with red
-      total (`booking_review_section.dart`); parcel step titles.
-- [ ] `booking_detail_screen`
-- [ ] `member_orders_screen`
-- [ ] `address_picker_screen`, `address_form_screen`, `saved_addresses_screen`
-- [ ] `member_onboarding_screen`, `member_profile_screen`
+- [x] `create_booking_screen` (Figma: booking, order-details x2, confirm
+      order). Not done on purpose: the Figma's option cards for item type
+      (the app has a free-text description) and its own calendar (the app
+      uses date fields + the themed date picker).
+- [x] `booking_detail_screen` -- status heading in its tone, bold reference,
+      label-over-value meta
+- [t] `member_orders_screen`, `member_profile_screen`,
+      `saved_addresses_screen` (rendered; look right)
+- [t] `address_picker_screen`, `address_form_screen`,
+      `member_onboarding_screen`
 
-### Phase 4 -- rider (Figma-backed first)
-- [x] `rider_home_screen` (Figma: rider-home) -- navy hero card, white
-      batch/earnings cards. Intraday alert banner still amber-tinted (fine).
-- [ ] `rider_route_screen` (Figma: route view, minus Accept/Decline)
-- [ ] `delivery_execution_screen` (Figma: delivery execution)
-- [ ] `delivery_pod_screen` (Figma: pod), `pickup_proof_screen`
-- [ ] `rider_delivery_history_screen`, `rider_earnings_screen`,
+### Phase 4 -- rider
+- [x] `rider_home_screen` (Figma: rider-home)
+- [x] `rider_route_screen` (Figma: route view, minus Accept/Decline)
+- [x] `delivery_execution_screen` (Figma: delivery execution) -- not
+      rendered yet (needs a BookingDetail fixture)
+- [x] `delivery_pod_screen` (COD AlertCard, ink camera placeholder)
+- [x] `rider_earnings_screen` (navy hero)
+- [t] `pickup_proof_screen`, `rider_delivery_history_screen`,
       `rider_profile_screen`
 
 ### Phase 5 -- admin (Figma: admin home only)
-- [x] `admin_home_screen` -- quick actions stay buttons (tests may find
-      them by type); theme makes them one red primary + neutral secondaries.
-- [ ] `admin_orders_screen`, `admin_create_order_screen`
-- [ ] `admin_generate_batches_flow_screen`, `regenerate_batches_screen`,
+- [x] `admin_home_screen`
+- [t] `admin_orders_screen` (rendered: tabs + FAB look right),
+      `admin_create_order_screen` (shares the booking widgets)
+- [t] `admin_generate_batches_flow_screen`, `regenerate_batches_screen`,
       `admin_batch_detail_screen`, `batch_add_orders_screen`,
-      `batch_split_screen`
-- [ ] `member_review_screen`, `admin_rider_detail_screen`, `rider_form_screen`
-- [ ] `admin_analytics_screen`, `admin_ai_insights_screen`
-- [ ] `admin_invite_codes_screen`, `admin_profile_screen`
+      `batch_split_screen` -- their navy map gradients already match `ink`
+- [t] `member_review_screen`, `admin_rider_detail_screen`,
+      `rider_form_screen`, `admin_analytics_screen`,
+      `admin_ai_insights_screen`, `admin_invite_codes_screen`,
+      `admin_profile_screen`
 
 ### Phase 6 -- auth and common
-- [ ] `login_screen`, `register_screen`, `forgot_password_screen`,
-      `verify_email_screen`, `pending_approval_screen`, `account_status_screen`
-- [ ] `notifications_screen`, `notification_preferences_screen`,
-      `account_settings_screens`, `support_screens`, `terms_of_service_screen`
+- [x] `login_screen`, `register_screen` (grey field labels; rendered)
+- [t] `forgot_password_screen`, `verify_email_screen`,
+      `pending_approval_screen`, `account_status_screen`
+- [t] `notifications_screen` (rendered), `notification_preferences_screen`,
+      `account_settings_screens`, `support_screens`,
+      `terms_of_service_screen`
+
+### Next passes worth doing on `[t]` screens
+- Field labels that are not `'... *'` (e.g. "Remarks (optional)" style
+  labels set with `titleMedium`) -> `fieldLabelStyle(context)`.
+- `AppColors.amber` used as *text* colour (2:1 on white) ->
+  `AppStatusColors.warning`; keep amber for icons and tints.
+- Ad-hoc row cards in admin lists -> `ListRowCard` / `IconTile.neutral`
+  where the tree allows it without moving keys.
+- Fixtures for delivery execution, batch detail and the generate-batches flow
+  so the harness can render them.
 
 ### Phase 7 -- QA
 - [ ] Render every screen with the harness at 1.0 and 1.3 text scale
