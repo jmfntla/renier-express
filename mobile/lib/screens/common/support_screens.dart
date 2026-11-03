@@ -415,7 +415,7 @@ class ContactSupportScreen extends StatelessWidget {
                         TestKeys.supportContactRow('Renier Alvarez'),
                         _ContactRow(
                           key: TestKeys.supportContactRow('Renier Alvarez'),
-                          icon: LucideIcons.mail,
+                          icon: LucideIcons.messageCircle,
                           iconBg: AppColors.primaryTint,
                           iconColor: AppColors.primary,
                           label: 'Facebook',
@@ -431,9 +431,9 @@ class ContactSupportScreen extends StatelessWidget {
                         TestKeys.supportContactRow('Nette Flores'),
                         _ContactRow(
                           key: TestKeys.supportContactRow('Nette Flores'),
-                          icon: LucideIcons.phone,
-                          iconBg: AppColors.surfaceAlt,
-                          iconColor: AppColors.textPrimary,
+                          icon: LucideIcons.messageCircle,
+                          iconBg: AppColors.primaryTint,
+                          iconColor: AppColors.primary,
                           label: 'Facebook',
                           value: 'Nette Flores',
                           onTap: () => launchUrl(
