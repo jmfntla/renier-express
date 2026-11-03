@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -161,8 +162,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 },
                                 icon: Icon(
                                   _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
+                                      ? LucideIcons.eye
+                                      : LucideIcons.eyeOff,
                                   color: AppColors.textSecondary,
                                 ),
                               ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -322,11 +323,11 @@ void main() {
     var checks = 0;
     for (final password in ['a', 'Aa', 'Aa1', 'Aa1!', 'Abcdef1!']) {
       await _enter(tester, TestKeys.registerPassword, password);
-      expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(++checks));
+      expect(find.byIcon(LucideIcons.circleCheck), findsNWidgets(++checks));
     }
     await _enter(tester, TestKeys.registerPassword, '');
-    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
-    expect(find.byIcon(Icons.radio_button_unchecked), findsNWidgets(5));
+    expect(find.byIcon(LucideIcons.circleCheck), findsNothing);
+    expect(find.byIcon(LucideIcons.circle), findsNWidgets(5));
   });
 
   testWidgets(
@@ -550,7 +551,7 @@ void main() {
     expect(
       tester
           .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.arrow_back_ios_new_rounded),
+            find.widgetWithIcon(IconButton, LucideIcons.chevronLeft),
           )
           .onPressed,
       isNull,

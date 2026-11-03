@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -231,7 +232,7 @@ class _DeliveryExecutionScreenState
                     key: TestKeys.riderExecBack,
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
+                      LucideIcons.chevronLeft,
                       size: 18,
                     ),
                   ),
@@ -258,7 +259,7 @@ class _DeliveryExecutionScreenState
                                 TestKeys.riderExecError,
                                 EmptyStateCard(
                                   key: TestKeys.riderExecError,
-                                  icon: Icons.error_outline_rounded,
+                                  icon: LucideIcons.circleAlert,
                                   title: 'Unable to load stop',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -268,7 +269,7 @@ class _DeliveryExecutionScreenState
                                 TestKeys.riderExecNotFound,
                                 const EmptyStateCard(
                                   key: TestKeys.riderExecNotFound,
-                                  icon: Icons.route_rounded,
+                                  icon: LucideIcons.route,
                                   title: 'Stop not found',
                                   message:
                                       'The selected stop could not be loaded.',
@@ -545,7 +546,7 @@ class _DeliveryExecutionScreenState
               if (sequenceBlock != null) ...[
                 AlertCard(
                   tone: AlertTone.warning,
-                  icon: Icons.lock_outline_rounded,
+                  icon: LucideIcons.lockKeyhole,
                   child: Text(sequenceBlock),
                 ),
                 const SizedBox(height: 12),
@@ -729,19 +730,19 @@ class _IdleStopNotice extends StatelessWidget {
         return (
           AppStatusColors.success,
           AppStatusColors.successTint,
-          Icons.check_circle_outline_rounded,
+          LucideIcons.circleCheck,
         );
       case RiderStopIdleReason.orderClosed:
         return (
           AppStatusColors.neutral,
           AppStatusColors.neutralTint,
-          Icons.inventory_2_outlined,
+          LucideIcons.package,
         );
       case RiderStopIdleReason.notYetReached:
         return (
           AppStatusColors.pending,
           AppStatusColors.pendingTint,
-          Icons.schedule_rounded,
+          LucideIcons.clock,
         );
     }
   }
@@ -882,7 +883,7 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
                     TestKeys.riderExecMapFullscreen,
                     MapControlButton(
                       key: TestKeys.riderExecMapFullscreen,
-                      icon: Icons.fullscreen_rounded,
+                      icon: LucideIcons.maximize,
                       onTap: _openFullscreen,
                       tooltip: 'Fullscreen',
                     ),
@@ -892,7 +893,7 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
                     TestKeys.riderExecMapOpen,
                     MapControlButton(
                       key: TestKeys.riderExecMapOpen,
-                      icon: Icons.open_in_new_rounded,
+                      icon: LucideIcons.externalLink,
                       onTap: () => launchMapsLocation(
                         _anchor.latitude,
                         _anchor.longitude,
@@ -912,7 +913,7 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
                     TestKeys.riderExecMapZoomIn,
                     MapControlButton(
                       key: TestKeys.riderExecMapZoomIn,
-                      icon: Icons.add_rounded,
+                      icon: LucideIcons.plus,
                       onTap: () =>
                           _controller?.animateCamera(CameraUpdate.zoomIn()),
                       tooltip: 'Zoom in',
@@ -923,7 +924,7 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
                     TestKeys.riderExecMapZoomOut,
                     MapControlButton(
                       key: TestKeys.riderExecMapZoomOut,
-                      icon: Icons.remove_rounded,
+                      icon: LucideIcons.minus,
                       onTap: () =>
                           _controller?.animateCamera(CameraUpdate.zoomOut()),
                       tooltip: 'Zoom out',
@@ -1215,7 +1216,7 @@ class _StopInfoCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Icon(
-                    Icons.open_in_new_rounded,
+                    LucideIcons.externalLink,
                     size: 16,
                     color: AppColors.textPrimary,
                   ),
@@ -1233,7 +1234,7 @@ class _StopInfoCard extends StatelessWidget {
                     OutlinedButton.icon(
                       key: TestKeys.riderExecCall(title.toLowerCase()),
                       onPressed: () => launchCall(contactNumber!),
-                      icon: const Icon(Icons.phone_rounded, size: 16),
+                      icon: const Icon(LucideIcons.phone, size: 16),
                       label: const Text('Call'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textPrimary,
@@ -1250,7 +1251,7 @@ class _StopInfoCard extends StatelessWidget {
                     OutlinedButton.icon(
                       key: TestKeys.riderExecMessage(title.toLowerCase()),
                       onPressed: () => _messageContact(context),
-                      icon: const Icon(Icons.message_rounded, size: 16),
+                      icon: const Icon(LucideIcons.messageSquare, size: 16),
                       label: const Text('Message'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textPrimary,
@@ -1302,9 +1303,9 @@ class _HandlingBadge extends StatelessWidget {
   final String label;
 
   static const _icons = {
-    'Fragile': Icons.warning_amber_rounded,
-    'Perishable': Icons.icecream_outlined,
-    'Keep upright': Icons.arrow_upward_rounded,
+    'Fragile': LucideIcons.triangleAlert,
+    'Perishable': LucideIcons.iceCreamCone,
+    'Keep upright': LucideIcons.arrowUp,
   };
 
   @override
@@ -1322,7 +1323,7 @@ class _HandlingBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            _icons[label] ?? Icons.info_outline_rounded,
+            _icons[label] ?? LucideIcons.info,
             size: 15,
             color: AppStatusColors.warning,
           ),

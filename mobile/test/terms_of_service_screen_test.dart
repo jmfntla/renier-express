@@ -68,9 +68,9 @@ void main() {
 
     expect(find.byWidgetPredicate(_containsInlineBullets), findsNothing);
     const bookingItems = [
-      'Bookings for next-day delivery must be placed before the daily cutoff shown on the booking form.',
-      'Same-day (intraday) bookings are accepted subject to rider availability.',
-      'Bookings outside our covered service area will not be accepted.',
+      'Bookings for next-day delivery must be placed before the daily cutoff time shown on the booking form (Philippine time).',
+      'Same-day bookings are accepted subject to rider availability.',
+      'Bookings outside our service area will not be accepted.',
       'Once a booking is assigned to a batch or picked up by a rider, cancellation is no longer possible.',
     ];
     final rows = <Element>{};
@@ -99,7 +99,7 @@ void main() {
     await _pumpLegalPage(tester, const TermsOfServiceScreen());
     expect(
       find.text(
-        'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
+        'A flat delivery fee applies to each booking regardless of distance within the service area. The booking form shows the current fee before you confirm.',
       ),
       findsOneWidget,
     );
@@ -123,7 +123,7 @@ void main() {
     }
     expect(
       find.textContaining('current fee before you confirm'),
-      findsNWidgets(2),
+      findsOneWidget,
     );
     expect(find.textContaining('PHP 100'), findsNothing);
     expect(find.textContaining('30 minutes'), findsNothing);
@@ -145,7 +145,7 @@ void main() {
     expect(find.byWidgetPredicate(_showsLastUpdated), findsNothing);
     expect(
       find.text(
-        'This Privacy Policy may be updated periodically. Significant changes will be communicated through an in-app notification.',
+        'This Privacy Policy may be updated from time to time. Significant changes will be announced in a notification.',
       ),
       findsOneWidget,
     );

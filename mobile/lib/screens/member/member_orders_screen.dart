@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -117,7 +118,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                     key: TestKeys.memberOrdersRefresh,
                     onPressed: _toggleSearch,
                     icon: Icon(
-                      _searchOpen ? Icons.close_rounded : Icons.search_rounded,
+                      _searchOpen ? LucideIcons.x : LucideIcons.search,
                       size: 20,
                     ),
                   ),
@@ -150,7 +151,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                                   hintText:
                                       'Search by reference, recipient, address',
                                   prefixIcon: const Icon(
-                                    Icons.search_rounded,
+                                    LucideIcons.search,
                                     size: 20,
                                   ),
                                   suffixIcon: _searchQuery.isEmpty
@@ -161,7 +162,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                                             key: TestKeys
                                                 .memberOrdersSearchClear,
                                             icon: const Icon(
-                                              Icons.clear_rounded,
+                                              LucideIcons.x,
                                               size: 18,
                                             ),
                                             onPressed: () {
@@ -192,7 +193,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                               TestKeys.memberOrdersError,
                               EmptyStateCard(
                                 key: TestKeys.memberOrdersError,
-                                icon: Icons.error_outline_rounded,
+                                icon: LucideIcons.circleAlert,
                                 title: 'Unable to load orders',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -207,7 +208,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                               TestKeys.memberOrdersEmpty,
                               EmptyStateCard(
                                 key: TestKeys.memberOrdersEmpty,
-                                icon: Icons.inventory_2_outlined,
+                                icon: LucideIcons.package,
                                 title: 'No orders found',
                                 message: _searchQuery.trim().isEmpty
                                     ? 'Bookings that match this filter appear here.'
@@ -289,7 +290,7 @@ class _FirstBookingEmptyState extends StatelessWidget {
           TestKeys.memberOrdersEmptyFirstRun,
           const EmptyStateCard(
             key: TestKeys.memberOrdersEmptyFirstRun,
-            icon: Icons.local_shipping_outlined,
+            icon: LucideIcons.truck,
             title: 'No bookings yet',
             message:
                 'You have not booked a delivery yet. Your orders will show up '
@@ -302,7 +303,7 @@ class _FirstBookingEmptyState extends StatelessWidget {
           ElevatedButton.icon(
             key: TestKeys.memberOrdersBookFirst,
             onPressed: onBook,
-            icon: const Icon(Icons.add_rounded, size: 18),
+            icon: const Icon(LucideIcons.plus, size: 18),
             label: const Text('Book a Delivery'),
           ),
         ),
@@ -424,7 +425,7 @@ class _OrderHistoryCard extends StatelessWidget {
               Row(
                 children: [
                   const Icon(
-                    Icons.map_outlined,
+                    LucideIcons.map,
                     size: 16,
                     color: AppColors.textTertiary,
                   ),
@@ -436,7 +437,7 @@ class _OrderHistoryCard extends StatelessWidget {
                     ),
                   ),
                   const Icon(
-                    Icons.calendar_today_outlined,
+                    LucideIcons.calendar,
                     size: 15,
                     color: AppColors.textTertiary,
                   ),

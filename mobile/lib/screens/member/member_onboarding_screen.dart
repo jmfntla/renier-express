@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -209,7 +210,7 @@ class _HowToBookPage extends StatelessWidget {
                 borderRadius: BorderRadius.all(AppRadii.md),
               ),
               child: const Icon(
-                Icons.inventory_2_outlined,
+                LucideIcons.package,
                 size: 36,
                 color: AppColors.primary,
               ),
@@ -291,7 +292,7 @@ class _GoodToKnowPage extends StatelessWidget {
                 borderRadius: BorderRadius.all(AppRadii.md),
               ),
               child: const Icon(
-                Icons.checklist_rounded,
+                LucideIcons.listChecks,
                 size: 36,
                 color: AppColors.textPrimary,
               ),
@@ -309,7 +310,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           _InfoRow(
-            icon: Icons.electric_moped_rounded,
+            icon: LucideIcons.motorbike,
             iconColor: AppColors.primary,
             iconBg: AppColors.primaryTint,
             title: 'Batch deliveries',
@@ -317,7 +318,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _InfoRow(
-            icon: Icons.location_on_outlined,
+            icon: LucideIcons.mapPin,
             iconColor: AppColors.accent,
             iconBg: AppColors.accentTint,
             title: 'Save your addresses',
@@ -327,7 +328,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _InfoRow(
-            icon: Icons.flash_on_rounded,
+            icon: LucideIcons.zap,
             iconColor: AppColors.amber,
             iconBg: AppColors.amberTint,
             title: 'Same-day pickup available',
@@ -337,7 +338,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _InfoRow(
-            icon: Icons.access_time_rounded,
+            icon: LucideIcons.clock,
             iconColor: AppColors.primary,
             iconBg: AppColors.primaryTint,
             title: 'Delivery window estimate',
@@ -348,7 +349,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _InfoRow(
-            icon: Icons.location_searching_rounded,
+            icon: LucideIcons.locate,
             iconColor: AppColors.accent,
             iconBg: AppColors.accentTint,
             title: 'Live map when out for delivery',

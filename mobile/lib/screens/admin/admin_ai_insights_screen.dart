@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/test_keys.dart';
@@ -142,7 +143,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
                     TestKeys.adminAiInsightsError,
                     EmptyStateCard(
                       key: TestKeys.adminAiInsightsError,
-                      icon: Icons.error_outline_rounded,
+                      icon: LucideIcons.circleAlert,
                       title: 'Failed to load AI status',
                       message: describeError(ref, snapshot.error),
                     ),
@@ -164,7 +165,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
 
   Widget _buildProphetCard(AiStatusSummary s) {
     return _ModelCard(
-      icon: Icons.trending_up_rounded,
+      icon: LucideIcons.trendingUp,
       title: 'Demand Forecast',
       phase: s.prophetPhase,
       metrics: [
@@ -186,7 +187,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
 
   Widget _buildXgboostCard(AiStatusSummary s) {
     return _ModelCard(
-      icon: Icons.schedule_rounded,
+      icon: LucideIcons.clock,
       title: 'Delivery ETA',
       phase: s.xgboostPhase,
       metrics: [
@@ -330,7 +331,7 @@ class _ForecastChart extends StatelessWidget {
         TestKeys.adminAiForecastEmpty,
         const EmptyStateCard(
           key: TestKeys.adminAiForecastEmpty,
-          icon: Icons.query_stats_rounded,
+          icon: LucideIcons.chartNoAxesCombined,
           title: 'Forecast not ready yet',
           message: 'Pull down to refresh.',
         ),

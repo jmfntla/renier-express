@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:intl/intl.dart';
 
 import '../config/design_tokens.dart';
@@ -27,7 +28,7 @@ class OfflineDataBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.cloud_off_rounded,
+            LucideIcons.cloudOff,
             size: 18,
             color: AppStatusColors.warning,
           ),

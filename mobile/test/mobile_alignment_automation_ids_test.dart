@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -203,7 +204,7 @@ void main() {
         final entries = isSender ? repo.senders : repo.recipients;
         expect(entries, hasLength(1));
         expect(entries.single.remarks, 'Green gate');
-        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.tap(find.byIcon(LucideIcons.pencil));
         await tester.pumpAndSettle();
         _expectIds(_dialogKeys);
         expect(find.text('Save'), findsOneWidget);

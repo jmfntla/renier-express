@@ -54,8 +54,8 @@ void main() {
     // would turn this guard into a flaky proxy for an unrelated defect.
     await _mount(tester, const ContactSupportScreen(), width: 600);
     expectPublished(tester, TestKeys.supportContactBack);
-    expectPublished(tester, TestKeys.supportContactRow('Email'));
-    expectPublished(tester, TestKeys.supportContactRow('Phone'));
+    expectPublished(tester, TestKeys.supportContactRow('Renier Alvarez'));
+    expectPublished(tester, TestKeys.supportContactRow('Nette Flores'));
     expectNoDuplicateIdentifiers(tester);
     expectEveryRenderedKeyPublished(tester);
   });

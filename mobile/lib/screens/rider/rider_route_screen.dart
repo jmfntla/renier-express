@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -168,7 +169,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                       }
                     },
                     icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
+                      LucideIcons.chevronLeft,
                       size: 18,
                     ),
                   ),
@@ -192,7 +193,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                               TestKeys.riderRouteError,
                               EmptyStateCard(
                                 key: TestKeys.riderRouteError,
-                                icon: Icons.error_outline_rounded,
+                                icon: LucideIcons.circleAlert,
                                 title: 'Unable to load route',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -202,7 +203,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                               TestKeys.riderRouteNoRoute,
                               const EmptyStateCard(
                                 key: TestKeys.riderRouteNoRoute,
-                                icon: Icons.route_rounded,
+                                icon: LucideIcons.route,
                                 title: 'No assigned route today',
                                 message:
                                     'Optimized rider batches will appear here once assigned.',
@@ -213,7 +214,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                               TestKeys.riderRouteBatchUnavailable,
                               const EmptyStateCard(
                                 key: TestKeys.riderRouteBatchUnavailable,
-                                icon: Icons.inventory_2_outlined,
+                                icon: LucideIcons.package,
                                 title: 'Batch not available',
                                 message:
                                     'This batch is no longer part of the rider route.',
@@ -433,7 +434,7 @@ class _RouteSummaryCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                allDone ? Icons.check_circle_rounded : Icons.route_rounded,
+                allDone ? LucideIcons.circleCheck : LucideIcons.route,
                 color: accent,
                 size: 22,
               ),
@@ -507,7 +508,7 @@ class _RoutePreviewCard extends StatelessWidget {
         TestKeys.riderRoutePreviewEmpty,
         const EmptyStateCard(
           key: TestKeys.riderRoutePreviewEmpty,
-          icon: Icons.map_outlined,
+          icon: LucideIcons.map,
           title: 'Route preview unavailable',
           message: 'The assigned stops do not have map coordinates yet.',
         ),
@@ -667,8 +668,8 @@ class _RouteStopCard extends StatelessWidget {
                         const SizedBox(height: 10),
                         _StopAddressRow(
                           icon: isPickup
-                              ? Icons.radio_button_checked_rounded
-                              : Icons.location_on_rounded,
+                              ? LucideIcons.circleDot
+                              : LucideIcons.mapPin,
                           iconColor: typeColor,
                           label: target.targetLine,
                           sublabel: target.address,
@@ -677,8 +678,8 @@ class _RouteStopCard extends StatelessWidget {
                           const SizedBox(height: 6),
                           _StopAddressRow(
                             icon: isPickup
-                                ? Icons.location_on_outlined
-                                : Icons.radio_button_checked_rounded,
+                                ? LucideIcons.mapPin
+                                : LucideIcons.circleDot,
                             iconColor: AppColors.textTertiary,
                             label: target.counterpartLine!,
                             dimmed: true,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -14,6 +15,7 @@ import '../../utils/philippine_time.dart';
 import '../../utils/simulated_clock.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/profile_avatar.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/simulated_clock_banner.dart';
 
@@ -154,6 +156,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
             GreetingHeader(
               eyebrow: 'Renier Express',
               name: user?.fullName ?? firstName,
+              avatar: HomeProfileAvatar(name: user?.fullName ?? firstName),
               greeting: '${philippineGreeting()}, $firstName',
               subtitle: const Text('What would you like to send today?'),
               trailing: NotificationBellButton(
@@ -190,7 +193,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                                   child: Row(
                                     children: [
                                       const IconTile(
-                                        icon: Icons.inventory_2_outlined,
+                                        icon: LucideIcons.package,
                                         size: 48,
                                       ),
                                       const SizedBox(width: 14),
@@ -222,7 +225,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                                       ),
                                       const SizedBox(width: 8),
                                       const Icon(
-                                        Icons.chevron_right_rounded,
+                                        LucideIcons.chevronRight,
                                         color: AppColors.textTertiary,
                                       ),
                                     ],
@@ -274,7 +277,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               TestKeys.memberHomeError,
                               EmptyStateCard(
                                 key: TestKeys.memberHomeError,
-                                icon: Icons.error_outline_rounded,
+                                icon: LucideIcons.circleAlert,
                                 title: 'Failed to load bookings',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -284,7 +287,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               TestKeys.memberHomeEmptyActive,
                               const EmptyStateCard(
                                 key: TestKeys.memberHomeEmptyActive,
-                                icon: Icons.inventory_2_outlined,
+                                icon: LucideIcons.package,
                                 title: 'No ongoing orders',
                                 message:
                                     'Your other active bookings will appear here.',
@@ -316,7 +319,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               TestKeys.memberHomeEmptyRecent,
                               const EmptyStateCard(
                                 key: TestKeys.memberHomeEmptyRecent,
-                                icon: Icons.history_rounded,
+                                icon: LucideIcons.history,
                                 title: 'No recent orders',
                                 message:
                                     'Delivered bookings will show up here.',
@@ -493,7 +496,7 @@ class _MemberOrderCard extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                const IconTile.neutral(icon: Icons.inventory_2_outlined),
+                const IconTile.neutral(icon: LucideIcons.package),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

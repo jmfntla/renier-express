@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -71,7 +72,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
                         borderRadius: const BorderRadius.all(AppRadii.md),
                       ),
                       child: const Icon(
-                        Icons.schedule_rounded,
+                        LucideIcons.clock,
                         size: 38,
                         color: AppStatusColors.pending,
                       ),
@@ -134,7 +135,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
                     const SectionHeader(title: 'Registered account'),
                     const SizedBox(height: 12),
                     _InfoRow(
-                      icon: Icons.mail_outline_rounded,
+                      icon: LucideIcons.mail,
                       label: 'Email',
                       value: user?.email ?? 'Not available',
                     ),
@@ -142,7 +143,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
                     TestKeys.semantics(
                       TestKeys.pendingApprovalStatus,
                       _InfoRow(
-                        icon: Icons.person_outline_rounded,
+                        icon: LucideIcons.user,
                         label: 'Status',
                         value: 'Awaiting admin approval',
                       ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -676,7 +677,7 @@ class _AdminBatchDetailScreenState
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.check_rounded, size: 20),
+                        : const Icon(LucideIcons.check, size: 20),
                   ),
                 )
               else
@@ -685,11 +686,11 @@ class _AdminBatchDetailScreenState
                   IconButton(
                     key: TestKeys.adminBatchEditRoute,
                     onPressed: _enterEditMode,
-                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    icon: const Icon(LucideIcons.pencil, size: 20),
                   ),
                 ),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert_rounded, size: 20),
+                icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                 enabled: !_isSavingRoute,
                 onSelected: (value) {
                   switch (value) {
@@ -707,7 +708,7 @@ class _AdminBatchDetailScreenState
                     child: Row(
                       children: [
                         Icon(
-                          Icons.call_split_rounded,
+                          LucideIcons.split,
                           size: 20,
                           color: AppColors.textSecondary,
                         ),
@@ -721,7 +722,7 @@ class _AdminBatchDetailScreenState
                     child: Row(
                       children: [
                         Icon(
-                          Icons.merge_type_rounded,
+                          LucideIcons.merge,
                           size: 20,
                           color: AppColors.textSecondary,
                         ),
@@ -736,7 +737,7 @@ class _AdminBatchDetailScreenState
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.delete_outline_rounded,
+                          LucideIcons.trash2,
                           size: 20,
                           color: AppColors.primary,
                         ),
@@ -764,7 +765,7 @@ class _AdminBatchDetailScreenState
               key: TestKeys.adminBatchMenu,
               onPressed: _handleBack,
               icon: Icon(
-                _isEditMode ? Icons.close_rounded : Icons.arrow_back_rounded,
+                _isEditMode ? LucideIcons.x : LucideIcons.arrowLeft,
                 size: 20,
               ),
             ),
@@ -795,7 +796,7 @@ class _AdminBatchDetailScreenState
             TestKeys.adminBatchError,
             EmptyStateCard(
               key: TestKeys.adminBatchError,
-              icon: Icons.error_outline_rounded,
+              icon: LucideIcons.circleAlert,
               title: 'Unable to load batch',
               message: _error!,
             ),
@@ -855,7 +856,7 @@ class _AdminBatchDetailScreenState
                 OutlinedButton.icon(
                   key: TestKeys.adminBatchAddOrders,
                   onPressed: detail.canEdit ? _showAddOrdersScreen : null,
-                  icon: const Icon(Icons.add_rounded),
+                  icon: const Icon(LucideIcons.plus),
                   label: const Text('Add Orders'),
                 ),
               ),
@@ -945,7 +946,7 @@ class _OptimizationBanner extends StatelessWidget {
       child: Row(
         children: [
           const Icon(
-            Icons.route_outlined,
+            LucideIcons.route,
             size: 16,
             color: AppStatusColors.warning,
           ),
@@ -1112,7 +1113,7 @@ class _BatchRiderCard extends StatelessWidget {
           Row(
             children: [
               const IconTile(
-                icon: Icons.electric_moped_rounded,
+                icon: LucideIcons.motorbike,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1194,8 +1195,8 @@ class _BatchRouteCard extends StatelessWidget {
             children: [
               Icon(
                 detail.isRouteOptimized
-                    ? Icons.check_circle_outline_rounded
-                    : Icons.route_outlined,
+                    ? LucideIcons.circleCheck
+                    : LucideIcons.route,
                 color: accent,
               ),
               const SizedBox(width: 8),
@@ -1447,7 +1448,7 @@ class _StopCard extends StatelessWidget {
                             ReorderableDragStartListener(
                               index: dragIndex!,
                               child: const Icon(
-                                Icons.drag_indicator_rounded,
+                                LucideIcons.gripVertical,
                                 color: AppColors.textTertiary,
                               ),
                             ),
@@ -1461,8 +1462,8 @@ class _StopCard extends StatelessWidget {
                       // said where the rider actually goes for that stop.
                       _StopLine(
                         icon: isPickup
-                            ? Icons.place_outlined
-                            : Icons.adjust_rounded,
+                            ? LucideIcons.mapPin
+                            : LucideIcons.target,
                         label: target.targetLine,
                         subLabel: target.address,
                       ),
@@ -1470,8 +1471,8 @@ class _StopCard extends StatelessWidget {
                         const SizedBox(height: 8),
                         _StopLine(
                           icon: isPickup
-                              ? Icons.adjust_rounded
-                              : Icons.place_outlined,
+                              ? LucideIcons.target
+                              : LucideIcons.mapPin,
                           label: target.counterpartLine!,
                           subLabel: target.counterpartAddress,
                           dimmed: true,
@@ -1480,7 +1481,7 @@ class _StopCard extends StatelessWidget {
                       if ((stop.timeWindowPreference ?? '').isNotEmpty) ...[
                         const SizedBox(height: 8),
                         _StopLine(
-                          icon: Icons.schedule_outlined,
+                          icon: LucideIcons.clock,
                           label: formatStatusLabel(
                             stop.timeWindowPreference ?? '',
                           ),
@@ -1702,7 +1703,7 @@ class _BatchRiderPickerSheetState extends State<_BatchRiderPickerSheet> {
                         child: Row(
                           children: [
                             IconTile(
-                              icon: Icons.electric_moped_rounded,
+                              icon: LucideIcons.motorbike,
                               background: selected
                                   ? AppColors.primaryTint
                                   : AppColors.surfaceAlt,
@@ -1810,7 +1811,7 @@ class _MoveStopSheetLoader extends ConsumerWidget {
               TestKeys.adminBatchListError,
               EmptyStateCard(
                 key: TestKeys.adminBatchListError,
-                icon: Icons.error_outline_rounded,
+                icon: LucideIcons.circleAlert,
                 title: 'Unable to load batches',
                 message: describeError(ref, snapshot.error),
               ),
@@ -1883,7 +1884,7 @@ class _MoveStopSheetState extends State<_MoveStopSheet> {
                 TestKeys.adminBatchListEmpty,
                 const EmptyStateCard(
                   key: TestKeys.adminBatchListEmpty,
-                  icon: Icons.grid_view_rounded,
+                  icon: LucideIcons.layoutGrid,
                   title: 'No available batches',
                   message:
                       'There are no other editable batches for this date to move to.',
@@ -2043,7 +2044,7 @@ class _MergeBatchSheetState extends State<_MergeBatchSheet> {
                 TestKeys.adminBatchMergeEmpty,
                 const EmptyStateCard(
                   key: TestKeys.adminBatchMergeEmpty,
-                  icon: Icons.merge_type_rounded,
+                  icon: LucideIcons.merge,
                   title: 'No merge targets',
                   message:
                       'There are no other editable batches for this date and hub.',
@@ -2219,7 +2220,7 @@ class _MergePreviewCard extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
                 child: Icon(
-                  Icons.arrow_forward_rounded,
+                  LucideIcons.arrowRight,
                   color: AppColors.primary,
                   size: 18,
                 ),
@@ -2353,7 +2354,7 @@ class _MergeBatchSheetLoader extends ConsumerWidget {
               TestKeys.adminBatchMergeError,
               EmptyStateCard(
                 key: TestKeys.adminBatchMergeError,
-                icon: Icons.error_outline_rounded,
+                icon: LucideIcons.circleAlert,
                 title: 'Unable to load merge targets',
                 message: describeError(ref, snapshot.error),
               ),
@@ -2416,8 +2417,8 @@ class _SelectionIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     return Icon(
       selected
-          ? Icons.radio_button_checked_rounded
-          : Icons.radio_button_off_rounded,
+          ? LucideIcons.circleDot
+          : LucideIcons.circle,
       color: selected ? AppColors.primary : AppColors.borderStrong,
     );
   }

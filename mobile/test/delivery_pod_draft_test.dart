@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -228,7 +229,7 @@ Future<void> _back(WidgetTester tester, {required bool system}) async {
   if (system) {
     await tester.binding.handlePopRoute();
   } else {
-    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.tap(find.byIcon(LucideIcons.chevronLeft));
   }
   await tester.pumpAndSettle();
 }

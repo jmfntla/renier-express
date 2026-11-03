@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -151,7 +152,7 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                   key: TestKeys.adminBatchSplitClose,
                   tooltip: 'Close',
                   onPressed: _splitting ? null : _leave,
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(LucideIcons.x),
                 ),
               ),
             ),
@@ -174,7 +175,7 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                   const SizedBox(height: AppSpacing.md),
                   if (tooFew)
                     const EmptyStateCard(
-                      icon: Icons.call_split_rounded,
+                      icon: LucideIcons.split,
                       title: 'Nothing to split',
                       message:
                           'A batch needs at least two stops to split, since '
@@ -196,7 +197,7 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 8),
                           child: Icon(
-                            Icons.arrow_forward_rounded,
+                            LucideIcons.arrowRight,
                             size: 16,
                             color: AppColors.textTertiary,
                           ),
@@ -324,7 +325,7 @@ class _SplitNotice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline_rounded, size: 18, color: color),
+            Icon(LucideIcons.info, size: 18, color: color),
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: Text(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -156,7 +157,7 @@ class _RegenerateBatchesScreenState
                   key: TestKeys.adminFlowRegenCancel,
                   tooltip: 'Cancel',
                   onPressed: _busy ? null : _leave,
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(LucideIcons.x),
                 ),
               ),
             ),
@@ -182,7 +183,7 @@ class _RegenerateBatchesScreenState
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: Icons.tune_rounded,
+                    icon: LucideIcons.slidersHorizontal,
                     title: 'Stops per batch',
                     children: [
                       BatchConstraintStepper(
@@ -219,7 +220,7 @@ class _RegenerateBatchesScreenState
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: Icons.info_outline_rounded,
+                    icon: LucideIcons.info,
                     title: 'Also applied',
                     children: [
                       _AppliedRow(
@@ -376,7 +377,7 @@ class BatchConstraintStepper extends StatelessWidget {
               children: [
                 _StepperButton(
                   key: ValueKey('$keyPrefix.decrement'),
-                  icon: Icons.remove_rounded,
+                  icon: LucideIcons.minus,
                   onPressed: change != null && value > min
                       ? () => change(value - 1)
                       : null,
@@ -409,7 +410,7 @@ class BatchConstraintStepper extends StatelessWidget {
                 const SizedBox(width: 4),
                 _StepperButton(
                   key: ValueKey('$keyPrefix.increment'),
-                  icon: Icons.add_rounded,
+                  icon: LucideIcons.plus,
                   onPressed: change != null && value < max
                       ? () => change(value + 1)
                       : null,
@@ -423,7 +424,7 @@ class BatchConstraintStepper extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.info_outline_rounded,
+                LucideIcons.info,
                 size: 13,
                 color: AppStatusColors.warning,
               ),

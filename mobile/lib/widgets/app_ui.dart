@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../config/design_tokens.dart';
@@ -125,7 +126,7 @@ class NotificationBellButton extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             const Icon(
-              Icons.notifications_none_rounded,
+              LucideIcons.bell,
               size: 20,
               color: AppColors.textPrimary,
             ),
@@ -742,7 +743,7 @@ void showErrorSnackBarOn(ScaffoldMessengerState messenger, String message) {
   messenger.showSnackBar(
     _statusSnackBar(
       message,
-      Icons.report_outlined,
+      LucideIcons.octagonAlert,
       AppStatusColors.error,
       AppStatusColors.errorTint,
     ),
@@ -753,7 +754,7 @@ void showSuccessSnackBarOn(ScaffoldMessengerState messenger, String message) {
   messenger.showSnackBar(
     _statusSnackBar(
       message,
-      Icons.check_circle_outline_rounded,
+      LucideIcons.circleCheck,
       AppStatusColors.success,
       AppStatusColors.successTint,
     ),
@@ -1152,7 +1153,7 @@ class CircleBackButton extends StatelessWidget {
   const CircleBackButton({
     required this.onPressed,
     super.key,
-    this.icon = Icons.arrow_back_rounded,
+    this.icon = LucideIcons.arrowLeft,
     this.tooltip = 'Back',
   });
 
@@ -1603,7 +1604,11 @@ class GreetingHeader extends StatelessWidget {
     this.eyebrow,
     this.subtitle,
     this.trailing,
+    this.avatar,
   });
+
+  /// Replaces the monogram, e.g. with a profile photo that falls back to it.
+  final Widget? avatar;
 
   /// Small brand line above the greeting ("Renier Express"). The bar this
   /// header replaced showed the wordmark, so the homes keep it here.
@@ -1631,7 +1636,7 @@ class GreetingHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              InitialsAvatar(name: name, size: avatarSize),
+              avatar ?? InitialsAvatar(name: name, size: avatarSize),
               const SizedBox(width: gap),
               Expanded(
                 child: Column(

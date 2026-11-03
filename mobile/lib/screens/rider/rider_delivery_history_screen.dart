@@ -1,5 +1,6 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -169,8 +170,8 @@ class _RiderDeliveryHistoryScreenState
                           ),
                           leading: Icon(
                             option.value == currentValue
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
+                                ? LucideIcons.circleDot
+                                : LucideIcons.circle,
                             color: option.value == currentValue
                                 ? AppColors.primary
                                 : AppColors.textTertiary,
@@ -275,7 +276,7 @@ class _RiderDeliveryHistoryScreenState
                               TestKeys.riderHistoryError,
                               EmptyStateCard(
                                 key: TestKeys.riderHistoryError,
-                                icon: Icons.error_outline_rounded,
+                                icon: LucideIcons.circleAlert,
                                 title: 'Unable to load history',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -285,7 +286,7 @@ class _RiderDeliveryHistoryScreenState
                               TestKeys.riderHistoryEmpty,
                               const EmptyStateCard(
                                 key: TestKeys.riderHistoryEmpty,
-                                icon: Icons.history_rounded,
+                                icon: LucideIcons.history,
                                 title: 'No deliveries yet',
                                 message:
                                     'Completed deliveries will appear here.',
@@ -315,7 +316,7 @@ class _RiderDeliveryHistoryScreenState
                                       children: [
                                         _FilterChip(
                                           slot: 'batch',
-                                          icon: Icons.inventory_2_outlined,
+                                          icon: LucideIcons.package,
                                           label: _batchFilterLabel(
                                             history.deliveries,
                                           ),
@@ -326,14 +327,14 @@ class _RiderDeliveryHistoryScreenState
                                         ),
                                         _FilterChip(
                                           slot: 'status',
-                                          icon: Icons.flag_outlined,
+                                          icon: LucideIcons.flag,
                                           label: _statusFilterLabel(),
                                           active: _statusFilter != 'all',
                                           onPressed: _selectStatusFilter,
                                         ),
                                         _FilterChip(
                                           slot: 'assignment',
-                                          icon: Icons.swap_vert_rounded,
+                                          icon: LucideIcons.arrowUpDown,
                                           label: _assignmentFilterLabel(),
                                           active: _assignmentFilter != 'all',
                                           onPressed: _selectAssignmentFilter,
@@ -388,7 +389,7 @@ class _RiderDeliveryHistoryScreenState
                                         TestKeys.riderHistoryRangeEmpty,
                                         const EmptyStateCard(
                                           key: TestKeys.riderHistoryRangeEmpty,
-                                          icon: Icons.local_shipping_outlined,
+                                          icon: LucideIcons.truck,
                                           title: 'No matching assigned orders',
                                           message:
                                               'Try changing the filters above.',
@@ -624,7 +625,7 @@ class _FilterChip extends StatelessWidget {
             ),
             const SizedBox(width: 2),
             Icon(
-              Icons.keyboard_arrow_down_rounded,
+              LucideIcons.chevronDown,
               size: 18,
               color: foreground,
             ),

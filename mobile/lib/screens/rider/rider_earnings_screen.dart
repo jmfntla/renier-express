@@ -1,5 +1,6 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -68,7 +69,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                     key: TestKeys.riderEarningsBack,
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
+                      LucideIcons.chevronLeft,
                       size: 18,
                     ),
                   ),
@@ -95,7 +96,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                 TestKeys.riderEarningsError,
                                 EmptyStateCard(
                                   key: TestKeys.riderEarningsError,
-                                  icon: Icons.error_outline_rounded,
+                                  icon: LucideIcons.circleAlert,
                                   title: 'Unable to load earnings',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -105,7 +106,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                 TestKeys.riderEarningsEmpty,
                                 const EmptyStateCard(
                                   key: TestKeys.riderEarningsEmpty,
-                                  icon: Icons.payments_outlined,
+                                  icon: LucideIcons.banknote,
                                   title: 'No earnings yet',
                                   message:
                                       'Completed delivery earnings will appear here.',
@@ -169,7 +170,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                     child: Row(
                                       children: [
                                         const Icon(
-                                          Icons.verified_rounded,
+                                          LucideIcons.badgeCheck,
                                           color: AppStatusColors.success,
                                         ),
                                         const SizedBox(width: 12),

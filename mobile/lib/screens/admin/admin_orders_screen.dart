@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -316,7 +317,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                     onPressed: _generateBatches,
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.surface,
-                    child: const Icon(Icons.add_rounded),
+                    child: const Icon(LucideIcons.plus),
                   ),
                 )
               : null,
@@ -334,7 +335,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                     IconButton(
                       key: TestKeys.adminManageRefresh,
                       onPressed: _refresh,
-                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      icon: const Icon(LucideIcons.refreshCw, size: 20),
                     ),
                   ),
                 ),
@@ -366,7 +367,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                                 TestKeys.adminManageError,
                                 EmptyStateCard(
                                   key: TestKeys.adminManageError,
-                                  icon: Icons.error_outline_rounded,
+                                  icon: LucideIcons.circleAlert,
                                   title: 'Unable to load management data',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -465,7 +466,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             TestKeys.adminManageBatchesEmpty,
             const EmptyStateCard(
               key: TestKeys.adminManageBatchesEmpty,
-              icon: Icons.grid_view_rounded,
+              icon: LucideIcons.layoutGrid,
               title: 'No batches found',
               message: 'Batches matching this view will appear here.',
             ),
@@ -546,7 +547,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             TestKeys.adminManageMembersEmpty,
             const EmptyStateCard(
               key: TestKeys.adminManageMembersEmpty,
-              icon: Icons.person_outline_rounded,
+              icon: LucideIcons.user,
               title: 'No members found',
               message: 'Members matching this filter will appear here.',
             ),
@@ -630,7 +631,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             TestKeys.adminRiderPasswordCopy,
             TextButton.icon(
               key: TestKeys.adminRiderPasswordCopy,
-              icon: const Icon(Icons.copy),
+              icon: const Icon(LucideIcons.copy),
               label: const Text('Copy password'),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: password));
@@ -717,7 +718,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             FilledButton.icon(
               key: TestKeys.adminRidersAdd,
               onPressed: _riderActionBusy ? null : () => _editRider(),
-              icon: const Icon(Icons.add),
+              icon: const Icon(LucideIcons.plus),
               label: const Text('Add Rider'),
             ),
           ),
@@ -752,7 +753,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             TestKeys.adminManageRidersEmpty,
             const EmptyStateCard(
               key: TestKeys.adminManageRidersEmpty,
-              icon: Icons.electric_moped_outlined,
+              icon: LucideIcons.motorbike,
               title: 'No riders found',
               message: 'Riders matching this filter will appear here.',
             ),
@@ -875,7 +876,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             TestKeys.adminManageOrdersEmpty,
             EmptyStateCard(
               key: TestKeys.adminManageOrdersEmpty,
-              icon: Icons.inventory_2_outlined,
+              icon: LucideIcons.package,
               title: 'No orders found',
               // A chip can filter a whole page away while later pages still
               // hold matches, so say that rather than implying there are none.
@@ -1158,7 +1159,7 @@ class _SearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hintText,
           suffixIcon: const Icon(
-            Icons.search_rounded,
+            LucideIcons.search,
             color: AppColors.textSecondary,
           ),
         ),
@@ -1191,7 +1192,7 @@ class _FilterDropdown extends StatelessWidget {
       initialValue: value,
       onChanged: onChanged,
       isExpanded: true,
-      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 22),
+      icon: const Icon(LucideIcons.chevronDown, size: 22),
       selectedItemBuilder: (context) => [
         for (final item in items)
           Align(
@@ -1277,7 +1278,7 @@ class _DateFilterButton extends StatelessWidget {
         child: Row(
           children: [
             const Icon(
-              Icons.calendar_today_rounded,
+              LucideIcons.calendar,
               size: 16,
               color: AppColors.textSecondary,
             ),
@@ -1301,7 +1302,7 @@ class _DateFilterButton extends StatelessWidget {
                   child: const Padding(
                     padding: EdgeInsets.only(left: 4),
                     child: Icon(
-                      Icons.close_rounded,
+                      LucideIcons.x,
                       size: 16,
                       color: AppColors.textTertiary,
                     ),
@@ -1366,7 +1367,7 @@ class _PendingBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(
-                      Icons.warning_amber_rounded,
+                      LucideIcons.triangleAlert,
                       color: AppStatusColors.warning,
                       size: 22,
                     ),
@@ -1381,7 +1382,7 @@ class _PendingBanner extends StatelessWidget {
               : Row(
                   children: [
                     const Icon(
-                      Icons.warning_amber_rounded,
+                      LucideIcons.triangleAlert,
                       color: AppStatusColors.warning,
                       size: 22,
                     ),
@@ -1471,8 +1472,8 @@ class _BatchManagementCard extends StatelessWidget {
                           children: [
                             Icon(
                               batch.assignedRiderName == null
-                                  ? Icons.person_off_outlined
-                                  : Icons.person_outline_rounded,
+                                  ? LucideIcons.userRoundX
+                                  : LucideIcons.user,
                               size: 15,
                               color: batch.assignedRiderName == null
                                   ? AppColors.primary
@@ -1505,7 +1506,7 @@ class _BatchManagementCard extends StatelessWidget {
                     children: [
                       InfoPill(
                         label: hubLabel,
-                        icon: Icons.place_outlined,
+                        icon: LucideIcons.mapPin,
                         backgroundColor: AppColors.surfaceAlt,
                         foregroundColor: AppColors.textSecondary,
                       ),
@@ -1541,7 +1542,7 @@ class _BatchManagementCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: _StopIndicator(
-                              icon: Icons.arrow_upward_rounded,
+                              icon: LucideIcons.arrowUp,
                               color: AppColors.accent,
                               label: 'Pickup',
                               count: batch.pickupCount,
@@ -1555,7 +1556,7 @@ class _BatchManagementCard extends StatelessWidget {
                           ),
                           Flexible(
                             child: _StopIndicator(
-                              icon: Icons.arrow_downward_rounded,
+                              icon: LucideIcons.arrowDown,
                               color: AppColors.primary,
                               label: 'Delivery',
                               count: batch.deliveryCount,
@@ -1589,7 +1590,7 @@ class _BatchManagementCard extends StatelessWidget {
                   children: [
                     if (batch.totalDistanceKm != null) ...[
                       Icon(
-                        Icons.straighten_rounded,
+                        LucideIcons.ruler,
                         size: 14,
                         color: AppColors.textTertiary,
                       ),
@@ -1606,7 +1607,7 @@ class _BatchManagementCard extends StatelessWidget {
                       const SizedBox(width: 14),
                     if (batch.estimatedDurationHours != null) ...[
                       Icon(
-                        Icons.schedule_rounded,
+                        LucideIcons.clock,
                         size: 14,
                         color: AppColors.textTertiary,
                       ),
@@ -1632,8 +1633,8 @@ class _BatchManagementCard extends StatelessWidget {
                       onPressed: onAssign,
                       icon: Icon(
                         batch.assignedRiderId == null
-                            ? Icons.person_add_alt_1_rounded
-                            : Icons.swap_horiz_rounded,
+                            ? LucideIcons.userPlus
+                            : LucideIcons.arrowLeftRight,
                         size: 18,
                       ),
                       label: Text(
@@ -1743,7 +1744,7 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                 TestKeys.adminRidersUnavailable,
                 const EmptyStateCard(
                   key: TestKeys.adminRidersUnavailable,
-                  icon: Icons.electric_moped_outlined,
+                  icon: LucideIcons.motorbike,
                   title: 'No riders available',
                   message:
                       'Riders will appear here once their profiles are ready.',
@@ -1782,7 +1783,7 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                             ? AppColors.accentTint
                             : AppColors.surface,
                         leading: IconTile(
-                          icon: Icons.electric_moped_rounded,
+                          icon: LucideIcons.motorbike,
                           background: riderPalette.background,
                           color: riderPalette.foreground,
                         ),
@@ -1868,14 +1869,14 @@ class _MemberManagementCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _InfoLine(icon: Icons.call_outlined, text: member.contactNumber),
+          _InfoLine(icon: LucideIcons.phone, text: member.contactNumber),
           const SizedBox(height: 6),
-          _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
+          _InfoLine(icon: LucideIcons.mail, text: member.email),
           const SizedBox(height: 10),
           Row(
             children: [
               const Icon(
-                Icons.inventory_2_outlined,
+                LucideIcons.package,
                 size: 14,
                 color: AppColors.textTertiary,
               ),
@@ -1911,7 +1912,7 @@ class _MemberManagementCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(
-                    Icons.badge_outlined,
+                    LucideIcons.contactRound,
                     size: 13,
                     color: AppStatusColors.warning,
                   ),
@@ -1940,7 +1941,7 @@ class _MemberManagementCard extends StatelessWidget {
                       FilledButton.icon(
                         key: TestKeys.adminPendingApprove(member.id),
                         onPressed: onReview,
-                        icon: const Icon(Icons.manage_search_rounded, size: 18),
+                        icon: const Icon(LucideIcons.listFilter, size: 18),
                         label: const Text('Review Application'),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.primary,
@@ -2005,7 +2006,7 @@ class _RiderManagementCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           IconTile(
-            icon: Icons.electric_moped_rounded,
+            icon: LucideIcons.motorbike,
             background: palette.background,
             color: palette.foreground,
           ),
@@ -2028,10 +2029,10 @@ class _RiderManagementCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                _InfoLine(icon: Icons.call_outlined, text: rider.contactNumber),
+                _InfoLine(icon: LucideIcons.phone, text: rider.contactNumber),
                 if (rider.vehiclePlate?.isNotEmpty == true)
                   _InfoLine(
-                    icon: Icons.directions_bike,
+                    icon: LucideIcons.bike,
                     text: rider.vehiclePlate!,
                   ),
                 const SizedBox(height: 10),
@@ -2156,7 +2157,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.route_outlined,
+                  LucideIcons.route,
                   size: 15,
                   color: AppColors.textTertiary,
                 ),
@@ -2177,7 +2178,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.person_outline_rounded,
+                  LucideIcons.user,
                   size: 15,
                   color: AppColors.textTertiary,
                 ),
@@ -2200,7 +2201,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.calendar_today_outlined,
+                  LucideIcons.calendar,
                   size: 13,
                   color: AppColors.textTertiary,
                 ),

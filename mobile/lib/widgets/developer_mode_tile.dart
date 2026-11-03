@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/design_tokens.dart';
@@ -31,7 +32,7 @@ class DeveloperModeTile extends ConsumerWidget {
         value: enabled,
         onChanged: (value) =>
             ref.read(developerModeProvider.notifier).setEnabled(value),
-        secondary: const IconTile.neutral(icon: Icons.bug_report_outlined),
+        secondary: const IconTile.neutral(icon: LucideIcons.bug),
         title: const Text('Developer error details'),
         subtitle: const Text(
           'Show raw technical error messages instead of friendly ones.',

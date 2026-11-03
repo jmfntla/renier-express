@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -233,7 +234,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                   TestKeys.riderProfileError,
                                   EmptyStateCard(
                                     key: TestKeys.riderProfileError,
-                                    icon: Icons.error_outline_rounded,
+                                    icon: LucideIcons.circleAlert,
                                     title: 'Unable to load rider profile',
                                     message: errorMessage,
                                   ),
@@ -322,7 +323,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                   visualDensity:
                                                       VisualDensity.compact,
                                                   icon: const Icon(
-                                                    Icons.edit_outlined,
+                                                    LucideIcons.pencil,
                                                     size: 20,
                                                     color:
                                                         AppColors.textSecondary,
@@ -347,13 +348,13 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                             child: Column(
                                               children: [
                                                 _InfoLine(
-                                                  icon: Icons.call_outlined,
+                                                  icon: LucideIcons.phone,
                                                   text: contactNumber,
                                                 ),
                                                 const SizedBox(height: 12),
                                                 _InfoLine(
-                                                  icon: Icons
-                                                      .mail_outline_rounded,
+                                                  icon: LucideIcons
+                                                      .mail,
                                                   text: email,
                                                 ),
                                                 if (riderProfile.vehiclePlate !=
@@ -363,8 +364,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                         .isNotEmpty) ...[
                                                   const SizedBox(height: 12),
                                                   _InfoLine(
-                                                    icon: Icons
-                                                        .directions_car_outlined,
+                                                    icon: LucideIcons
+                                                        .car,
                                                     text: riderProfile
                                                         .vehiclePlate!,
                                                   ),
@@ -548,7 +549,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                     _SettingsGroup(
                                       items: [
                                         _SettingsItem(
-                                          icon: Icons.mail_outline_rounded,
+                                          icon: LucideIcons.mail,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Change Email',
@@ -559,7 +560,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                           ),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.lock_outline_rounded,
+                                          icon: LucideIcons.lockKeyhole,
                                           iconTint: AppColors.primary,
                                           iconBg: AppColors.primaryTint,
                                           label: 'Change Password',
@@ -571,7 +572,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                         ),
                                         _SettingsItem(
                                           icon:
-                                              Icons.notifications_none_rounded,
+                                              LucideIcons.bell,
                                           iconTint: AppColors.primary,
                                           iconBg: AppColors.primaryTint,
                                           label: 'Notification Preferences',
@@ -607,7 +608,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                     _SettingsGroup(
                                       items: [
                                         _SettingsItem(
-                                          icon: Icons.help_outline_rounded,
+                                          icon: LucideIcons.circleQuestionMark,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Help & FAQs',
@@ -617,8 +618,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                               context.push('/help-faqs'),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons
-                                              .content_paste_search_outlined,
+                                          icon: LucideIcons
+                                              .fileSearch,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Delivery Guidelines',
@@ -629,7 +630,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                           ),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.forum_outlined,
+                                          icon: LucideIcons.messagesSquare,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Contact Support',
@@ -638,7 +639,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                               context.push('/contact-support'),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.description_outlined,
+                                          icon: LucideIcons.fileText,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Terms of Service',
@@ -648,7 +649,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                               context.push('/terms-of-service'),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.shield_outlined,
+                                          icon: LucideIcons.shield,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Privacy Policy',
@@ -990,7 +991,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                       IconButton(
                         key: TestKeys.riderProfileCalendarPrev,
                         onPressed: _prev,
-                        icon: const Icon(Icons.chevron_left_rounded),
+                        icon: const Icon(LucideIcons.chevronLeft),
                         iconSize: 22,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
@@ -1008,7 +1009,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                       IconButton(
                         key: TestKeys.riderProfileCalendarNext,
                         onPressed: _canGoNext ? _next : null,
-                        icon: const Icon(Icons.chevron_right_rounded),
+                        icon: const Icon(LucideIcons.chevronRight),
                         iconSize: 22,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
@@ -1383,7 +1384,7 @@ class _RatingPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            unrated ? Icons.star_outline_rounded : Icons.star_rounded,
+            unrated ? LucideIcons.star : LucideIcons.starCheck,
             size: 15,
             color: color,
           ),
@@ -1498,7 +1499,7 @@ class _SettingsRow extends StatelessWidget {
                 ),
               ),
               const Icon(
-                Icons.chevron_right_rounded,
+                LucideIcons.chevronRight,
                 color: AppColors.textTertiary,
               ),
             ],

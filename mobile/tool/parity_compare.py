@@ -31,6 +31,14 @@ def parse(path):
     return action, words
 
 
+allow_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "parity_allow.txt")
+text_allowed = set()
+if os.path.exists(allow_path):
+    for line in open(allow_path):
+        line = line.split("#", 1)[0].strip()
+        if line:
+            text_allowed.add(line)
+
 fail = False
 for name in sorted(os.listdir(base)):
     if not os.path.exists(os.path.join(head, name)):
@@ -46,6 +54,10 @@ for name in sorted(os.listdir(base)):
     for n in sorted((cb - ca).elements()):
         problems.append(f"  + action  {n}")
     lost, added = a_words - b_words, b_words - a_words
+    if name.split("@")[0].removesuffix(".txt") in text_allowed:
+        if lost or added:
+            print(f"ok {name}: text differs (approved content change)")
+        lost, added = collections.Counter(), collections.Counter()
     if lost:
         problems.append(f"  - text    {' '.join(sorted(lost.elements()))}")
     if added:

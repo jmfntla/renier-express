@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -33,17 +34,17 @@ class MemberShellScreen extends ConsumerWidget {
         RegistrationStatus.pending;
     final navItems = isPending
         ? const [
-            AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-            AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+            AppNavItem(icon: LucideIcons.house, label: 'Home'),
+            AppNavItem(icon: LucideIcons.user, label: 'Profile'),
           ]
         : const [
-            AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-            AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
+            AppNavItem(icon: LucideIcons.house, label: 'Home'),
+            AppNavItem(icon: LucideIcons.package, label: 'Orders'),
             AppNavItem(
-              icon: Icons.notifications_none_rounded,
+              icon: LucideIcons.bell,
               label: 'Notifications',
             ),
-            AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+            AppNavItem(icon: LucideIcons.user, label: 'Profile'),
           ];
 
     return RootTabBackGuard(

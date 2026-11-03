@@ -290,6 +290,18 @@ Future<void> _loadIcons() async {
   final loader = FontLoader('MaterialIcons')
     ..addFont(Future.value(ByteData.sublistView(await file.readAsBytes())));
   await loader.load();
+  // Lucide ships as a package font; tests do not load package fonts.
+  const lucidePath = String.fromEnvironment('LUCIDE_TTF');
+  final lucide = File(
+    lucidePath.isNotEmpty
+        ? lucidePath
+        : '${Platform.environment['HOME']}/.pub-cache/hosted/pub.dev/lucide_icons_flutter-4.0.1/assets/lucide.ttf',
+  );
+  if (lucide.existsSync()) {
+    final lucideLoader = FontLoader('packages/lucide_icons_flutter/Lucide')
+      ..addFont(Future.value(ByteData.sublistView(await lucide.readAsBytes())));
+    await lucideLoader.load();
+  }
 }
 
 Future<void> setupShot(WidgetTester tester, {double height = 1300}) async {

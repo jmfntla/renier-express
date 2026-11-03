@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../config/design_tokens.dart';
 import '../utils/philippine_time.dart';
@@ -38,7 +39,7 @@ class SimulatedClockBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.schedule_rounded,
+            LucideIcons.clock,
             size: 18,
             color: AppStatusColors.warning,
           ),

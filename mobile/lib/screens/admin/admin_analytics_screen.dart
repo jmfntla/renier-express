@@ -1,5 +1,6 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -183,7 +184,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.download_rounded),
+                  : const Icon(LucideIcons.download),
               tooltip: 'Export CSV',
               onPressed: _isExporting ? null : _export,
             ),
@@ -233,7 +234,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
                     TestKeys.adminAnalyticsError,
                     EmptyStateCard(
                       key: TestKeys.adminAnalyticsError,
-                      icon: Icons.error_outline_rounded,
+                      icon: LucideIcons.circleAlert,
                       title: 'Failed to load analytics',
                       message: describeError(ref, snapshot.error),
                     ),
@@ -275,28 +276,28 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             _StatCard(
               label: 'Total Orders',
               value: '${data.totalOrders}',
-              icon: Icons.inventory_2_outlined,
+              icon: LucideIcons.package,
               iconTint: AppColors.primary,
               iconBg: AppColors.primaryTint,
             ),
             _StatCard(
               label: 'Completed',
               value: '${data.completedOrders}',
-              icon: Icons.check_circle_outline_rounded,
+              icon: LucideIcons.circleCheck,
               iconTint: AppStatusColors.success,
               iconBg: AppStatusColors.successTint,
             ),
             _StatCard(
               label: 'Failed attempts',
               value: '${data.failedOrders}',
-              icon: Icons.cancel_outlined,
+              icon: LucideIcons.circleX,
               iconTint: AppStatusColors.warning,
               iconBg: AppStatusColors.warningTint,
             ),
             _StatCard(
               label: 'Completion Rate',
               value: '${data.completionRatePercent}%',
-              icon: Icons.pie_chart_outline_rounded,
+              icon: LucideIcons.chartPie,
               iconTint: AppColors.primary,
               iconBg: AppColors.primaryTint,
             ),
@@ -358,7 +359,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             TestKeys.adminAnalyticsLeaderboardEmpty,
             const EmptyStateCard(
               key: TestKeys.adminAnalyticsLeaderboardEmpty,
-              icon: Icons.emoji_events_outlined,
+              icon: LucideIcons.trophy,
               title: 'No completed deliveries',
               message:
                   'No riders have completed deliveries in this date range.',
@@ -429,7 +430,7 @@ class _DateRangeChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              Icons.calendar_today_outlined,
+              LucideIcons.calendar,
               size: 16,
               color: AppColors.primary,
             ),
@@ -443,7 +444,7 @@ class _DateRangeChip extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             const Icon(
-              Icons.expand_more_rounded,
+              LucideIcons.chevronDown,
               size: 18,
               color: AppColors.primary,
             ),
@@ -646,7 +647,7 @@ class _LeaderboardRow extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               const Icon(
-                Icons.chevron_right_rounded,
+                LucideIcons.chevronRight,
                 color: AppColors.textTertiary,
                 size: 18,
               ),
@@ -688,7 +689,7 @@ class _ExportReadyDialog extends StatelessWidget {
           Row(
             children: [
               const IconTile(
-                icon: Icons.check_circle_outline_rounded,
+                icon: LucideIcons.circleCheck,
                 color: AppStatusColors.success,
                 background: AppStatusColors.successTint,
               ),
@@ -733,7 +734,7 @@ class _ExportReadyDialog extends StatelessWidget {
                 const SnackBar(content: Text('CSV copied to clipboard')),
               );
             },
-            icon: const Icon(Icons.copy_rounded, size: 18),
+            icon: const Icon(LucideIcons.copy, size: 18),
             label: const Text('Copy CSV'),
           ),
         ),

@@ -1,5 +1,6 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../config/design_tokens.dart';
 import '../../widgets/app_ui.dart';
@@ -13,7 +14,7 @@ class TermsOfServiceScreen extends StatelessWidget {
       heading: 'Acceptance of Terms',
       blocks: [
         _TosParagraph(
-          'By downloading, installing, or using the Renier Express app, you agree to be bound by these Terms of Service. If you do not agree to these terms, please discontinue use of the app immediately.',
+          'By using Renier Express through this app, you agree to be bound by these Terms of Service. If you do not agree to these terms, stop using the service.',
         ),
       ],
     ),
@@ -22,7 +23,7 @@ class TermsOfServiceScreen extends StatelessWidget {
       heading: 'Eligibility',
       blocks: [
         _TosParagraph(
-          'Renier Express is a delivery service intended for DCPH (Diecast Philippines) members and their approved contacts. A valid, admin-approved account is required to place bookings. New accounts are subject to an approval process that typically takes 1–2 business days.',
+          'Renier Express is a delivery service for DCPH (Diecast Philippines) members and their approved contacts. A valid, administrator-approved account is required to place bookings. New accounts go through an approval process that typically takes 1-2 business days.',
         ),
       ],
     ),
@@ -34,9 +35,9 @@ class TermsOfServiceScreen extends StatelessWidget {
           'All bookings are subject to daily capacity limits and delivery area coverage.',
         ),
         _TosBulletList([
-          'Bookings for next-day delivery must be placed before the daily cutoff shown on the booking form.',
-          'Same-day (intraday) bookings are accepted subject to rider availability.',
-          'Bookings outside our covered service area will not be accepted.',
+          'Bookings for next-day delivery must be placed before the daily cutoff time shown on the booking form (Philippine time).',
+          'Same-day bookings are accepted subject to rider availability.',
+          'Bookings outside our service area will not be accepted.',
           'Once a booking is assigned to a batch or picked up by a rider, cancellation is no longer possible.',
         ]),
       ],
@@ -46,10 +47,10 @@ class TermsOfServiceScreen extends StatelessWidget {
       heading: 'Payments & Fees',
       blocks: [
         _TosParagraph(
-          'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
+          'A flat delivery fee applies to each booking regardless of distance within the service area. The booking form shows the current fee before you confirm.',
         ),
         _TosParagraph(
-          'For Cash on Delivery (COD) orders, the recipient pays the declared item amount plus the delivery fee upon receipt. Renier Express is not responsible for incorrect item amounts entered by the sender. Disputes regarding COD collection must be raised within 24 hours of delivery.',
+          'For cash on delivery (COD) orders, the recipient pays the declared item amount plus the delivery fee on receipt. Renier Express is not responsible for incorrect item amounts entered by the sender. Disputes about COD collection must be raised within 24 hours of delivery.',
         ),
       ],
     ),
@@ -59,10 +60,10 @@ class TermsOfServiceScreen extends StatelessWidget {
       blocks: [
         _TosParagraph('As a sender, you are responsible for:'),
         _TosBulletList([
-          'Ensuring the item is properly packaged and within our size and weight limits.',
-          'Providing accurate pickup and delivery addresses, and ensuring someone is available.',
-          'Not sending prohibited items (see Delivery Guidelines).',
-          'Ensuring recipient contact details are correct.',
+          'Making sure the item is properly packaged and within our size and weight limits.',
+          'Giving accurate pickup and delivery addresses, and making sure someone is available.',
+          'Not sending prohibited items (see the Delivery Guidelines).',
+          'Making sure the recipient\'s contact details are correct.',
         ]),
       ],
     ),
@@ -70,14 +71,14 @@ class TermsOfServiceScreen extends StatelessWidget {
       number: 6,
       heading: 'Limitation of Liability',
       blocks: [
-        _TosParagraph('Renier Express shall not be liable for:'),
+        _TosParagraph('Renier Express is not liable for:'),
         _TosBulletList([
-          'Loss or damage resulting from inaccurate address or contact information provided by the sender.',
-          'Items that are prohibited, improperly packaged, or exceed our size/weight limits.',
+          'Loss or damage resulting from inaccurate address or contact information given by the sender.',
+          'Items that are prohibited, improperly packaged or over our size and weight limits.',
           'Delays caused by force majeure events (weather, traffic, emergencies).',
         ]),
         _TosParagraph(
-          'Claims for lost or damaged goods must be raised within 24 hours of the expected delivery date by contacting support@renierexpress.com.',
+          'Renier Express is not liable for claims for lost or damaged goods raised later than 24 hours after the expected delivery date. Raise claims through the Contact Support screen in this app.',
         ),
       ],
     ),
@@ -86,13 +87,13 @@ class TermsOfServiceScreen extends StatelessWidget {
       heading: 'Account Suspension & Termination',
       blocks: [
         _TosParagraph(
-          'Renier Express reserves the right to suspend or permanently terminate accounts that:',
+          'Renier Express may suspend or permanently close accounts that:',
         ),
         _TosBulletList([
           'Violate these Terms of Service.',
           'Engage in fraudulent activity.',
           'Abuse the platform or harass staff or riders.',
-          'Consistently provide false information in bookings.',
+          'Repeatedly give false information in bookings.',
         ]),
       ],
     ),
@@ -101,7 +102,7 @@ class TermsOfServiceScreen extends StatelessWidget {
       heading: 'Changes to Terms',
       blocks: [
         _TosParagraph(
-          'Renier Express may update these Terms of Service at any time. Continued use of the app after a change constitutes acceptance of the revised terms. Significant changes will be communicated through an in-app notification.',
+          'Renier Express may update these Terms of Service at any time. Continued use of the service after a change means you accept the revised terms. Significant changes will be announced in a notification.',
         ),
       ],
     ),
@@ -110,10 +111,9 @@ class TermsOfServiceScreen extends StatelessWidget {
       heading: 'Contact',
       blocks: [
         _TosParagraph(
-          'For questions about these Terms of Service, contact us at:',
+          'For questions about these Terms of Service, see:',
         ),
-        _TosContactRow(label: 'Email', value: 'support@renierexpress.com'),
-        _TosContactRow(label: 'Phone', value: '+63 2 8700 0000'),
+        _TosContactRow(label: 'Support', value: 'Contact Support in this app'),
       ],
     ),
   ];
@@ -130,7 +130,7 @@ class TermsOfServiceScreen extends StatelessWidget {
               IconButton(
                 key: TestKeys.termsBack,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                icon: const Icon(LucideIcons.chevronLeft, size: 18),
               ),
             ),
           ),

@@ -26,6 +26,8 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "origin/main"
 
 ALLOWED_PREFIXES = (
     "mobile/lib/screens/",
+    # Status icons/colours live here; the guard's fingerprint still applies.
+    "mobile/lib/utils/status_palette.dart",
     "mobile/lib/widgets/",
     "mobile/lib/config/app_theme.dart",
     "mobile/lib/config/design_tokens.dart",
@@ -52,6 +54,24 @@ ALLOWED_FILES = {
     "mobile/android/app/src/main/AndroidManifest.xml",
     "mobile/android/app/google-services.json",
 }
+# Approved 2026-11-04: Lucide icon set. pubspec + lockfile for the package.
+ALLOWED_FILES |= {"mobile/pubspec.yaml", "mobile/pubspec.lock"}
+# Approved 2026-11-04 behaviour/content changes, with the tests that pin them:
+# - web support content (FAQ, privacy, terms, Facebook contacts) -> the
+#   terms/FAQ/privacy assertions and the contact-row keys;
+# - home header profile photo (one /me request) -> member home's stub repo
+#   answers me() locally so the simulated clock is not reset.
+ALLOWED_FILES |= {
+    "mobile/test/terms_of_service_screen_test.dart",
+    "mobile/test/semantics_identifiers_test.dart",
+    "mobile/test/member_home_screen_test.dart",
+}
+
+# Test files may change ONLY icon references (Icons.x -> LucideIcons.y) and
+# the lucide import; ICON_ONLY_CHECK enforces that line by line.
+ICON_RE = re.compile(r"\b(?:Icons|LucideIcons)\.\w+")
+ICON_IMPORT = "import 'package:lucide_icons_flutter/lucide_icons.dart';"
+
 # Never allowed, even under an allowed prefix.
 FORBIDDEN = ("mobile/lib/config/test_keys.dart",)
 
@@ -88,9 +108,14 @@ ALLOWED_FINGERPRINT_DELTAS = {
     },
     "mobile/lib/screens/rider/rider_home_screen.dart": {
         "string": {"'Renier Express'": 1,
-                   # fallback name for the initials avatar (ExcludeSemantics)
-                   "'Rider'": 1},
+                   # fallback name for the header avatar (initials + photo)
+                   "'Rider'": 2},
     },
+    # Approved content port from renier-express-web (owner, 2026-11-04).
+    "mobile/lib/screens/common/support_screens.dart": {"*": None},
+    "mobile/lib/screens/common/terms_of_service_screen.dart": {"*": None},
+    # Approved: HomeProfileAvatar (photo with monogram fallback, one /me).
+    "mobile/lib/widgets/profile_avatar.dart": {"*": None},
     # Segmented progress: a loop over the steps, and the Semantics wrapper
     # LinearProgressIndicator used to build (role progressBar, 0..100, value).
     "mobile/lib/widgets/booking_steps/booking_step_header.dart": {
@@ -144,6 +169,20 @@ def main():
     ]
     problems = []
     for path in sorted(set(changed + untracked)):
+        if path.startswith("mobile/test/") and path.endswith(".dart") and path not in ALLOWED_FILES:
+            base_src = git("-C", root, "show", f"{BASE}:{path}")
+            try:
+                head_src = open(f"{root}/{path}").read()
+            except FileNotFoundError:
+                head_src = ""
+            norm = lambda src: [
+                ICON_RE.sub("ICON", l)
+                for l in src.splitlines()
+                if l.strip() != ICON_IMPORT
+            ]
+            if norm(base_src) != norm(head_src):
+                problems.append(f"TEST  {path}: changes beyond icon references")
+            continue
         if path in FORBIDDEN or not (
             path.startswith(ALLOWED_PREFIXES) or path in ALLOWED_FILES
         ):

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -167,7 +168,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen>
               IconButton(
                 key: TestKeys.savedAddressesBack,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                icon: const Icon(LucideIcons.chevronLeft, size: 18),
               ),
             ),
           ),
@@ -278,7 +279,7 @@ class _AddressTab extends StatelessWidget {
                     TestKeys.savedAddressesEmpty,
                     EmptyStateCard(
                       key: TestKeys.savedAddressesEmpty,
-                      icon: Icons.location_on_outlined,
+                      icon: LucideIcons.mapPin,
                       title: isSender
                           ? 'No pickup locations'
                           : 'No saved recipients',
@@ -312,7 +313,7 @@ class _AddressTab extends StatelessWidget {
               onPressed: onAdd,
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.surface,
-              child: const Icon(Icons.add),
+              child: const Icon(LucideIcons.plus),
             ),
           ),
         ),
@@ -351,7 +352,7 @@ class _AddressCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const IconTile.neutral(icon: Icons.location_on_outlined, size: 36),
+          const IconTile.neutral(icon: LucideIcons.mapPin, size: 36),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -376,7 +377,7 @@ class _AddressCard extends StatelessWidget {
                   Row(
                     children: [
                       const Icon(
-                        Icons.person_outline,
+                        LucideIcons.user,
                         size: 13,
                         color: AppColors.textTertiary,
                       ),
@@ -395,7 +396,7 @@ class _AddressCard extends StatelessWidget {
                   Row(
                     children: [
                       const Icon(
-                        Icons.phone_outlined,
+                        LucideIcons.phone,
                         size: 13,
                         color: AppColors.textTertiary,
                       ),
@@ -429,7 +430,7 @@ class _AddressCard extends StatelessWidget {
                 IconButton(
                   key: TestKeys.savedAddressEdit(address.id),
                   icon: const Icon(
-                    Icons.edit_outlined,
+                    LucideIcons.pencil,
                     size: 18,
                     color: AppColors.textSecondary,
                   ),
@@ -444,7 +445,7 @@ class _AddressCard extends StatelessWidget {
                 IconButton(
                   key: TestKeys.savedAddressDelete(address.id),
                   icon: const Icon(
-                    Icons.delete_outline_rounded,
+                    LucideIcons.trash2,
                     size: 18,
                     color: AppColors.primary,
                   ),

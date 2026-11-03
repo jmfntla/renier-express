@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../widgets/app_ui.dart';
@@ -31,10 +32,10 @@ class AdminShellScreen extends StatelessWidget {
         bottomNavigationBar: AppNavBar(
           currentIndex: _currentIndex,
           items: const [
-            AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-            AppNavItem(icon: Icons.grid_view_rounded, label: 'Manage'),
-            AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
-            AppNavItem(icon: Icons.tune_rounded, label: 'Settings'),
+            AppNavItem(icon: LucideIcons.house, label: 'Home'),
+            AppNavItem(icon: LucideIcons.layoutGrid, label: 'Manage'),
+            AppNavItem(icon: LucideIcons.bell, label: 'Alerts'),
+            AppNavItem(icon: LucideIcons.slidersHorizontal, label: 'Settings'),
           ],
           onTap: (index) => _onTap(context, index),
         ),

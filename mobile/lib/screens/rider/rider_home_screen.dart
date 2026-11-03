@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +15,7 @@ import '../../utils/philippine_time.dart';
 import '../../utils/simulated_clock.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/profile_avatar.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/simulated_clock_banner.dart';
 import '../../widgets/offline_banner.dart';
@@ -358,6 +360,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
             GreetingHeader(
               eyebrow: 'Renier Express',
               name: user?.fullName ?? 'Rider',
+              avatar: HomeProfileAvatar(name: user?.fullName ?? 'Rider'),
               greeting:
                   '${philippineGreeting()}, ${(user?.fullName ?? 'Rider').split(' ').first}',
               subtitle: Column(
@@ -399,7 +402,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                               TestKeys.riderHomeError,
                               EmptyStateCard(
                                 key: TestKeys.riderHomeError,
-                                icon: Icons.error_outline_rounded,
+                                icon: LucideIcons.circleAlert,
                                 title: 'Failed to load route',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -560,7 +563,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                 TestKeys.riderHomeNoActiveBatch,
                                 const EmptyStateCard(
                                   key: TestKeys.riderHomeNoActiveBatch,
-                                  icon: Icons.route_rounded,
+                                  icon: LucideIcons.route,
                                   title: 'No active batch',
                                   message:
                                       'Assigned route batches will appear here once optimized.',
@@ -608,7 +611,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                 TestKeys.riderHomeNoBatches,
                                 const EmptyStateCard(
                                   key: TestKeys.riderHomeNoBatches,
-                                  icon: Icons.route_rounded,
+                                  icon: LucideIcons.route,
                                   title: 'No active batches',
                                   message:
                                       'Assigned route batches will appear here once optimized.',
@@ -775,7 +778,7 @@ class _IntradayAlertBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.flash_on_rounded, color: AppColors.amber),
+              const Icon(LucideIcons.zap, color: AppColors.amber),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -883,7 +886,7 @@ class _EarningsCard extends StatelessWidget {
                       ),
                     )
                   : const IconTile(
-                      icon: Icons.payments_rounded,
+                      icon: LucideIcons.banknote,
                       color: AppColors.accent,
                       background: AppColors.accentTint,
                     ),
@@ -907,7 +910,7 @@ class _EarningsCard extends StatelessWidget {
                 ),
               ),
               const Icon(
-                Icons.chevron_right_rounded,
+                LucideIcons.chevronRight,
                 color: AppColors.textTertiary,
               ),
             ],

@@ -1,5 +1,6 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -115,7 +116,7 @@ class _AdminRiderDetailScreenState
                   TestKeys.adminRiderDetailError,
                   EmptyStateCard(
                     key: TestKeys.adminRiderDetailError,
-                    icon: Icons.error_outline_rounded,
+                    icon: LucideIcons.circleAlert,
                     title: 'Failed to load rider data',
                     message: describeError(ref, snapshot.error),
                   ),
@@ -193,7 +194,7 @@ class _AdminRiderDetailScreenState
                   Row(
                     children: [
                       const Icon(
-                        Icons.calendar_today_outlined,
+                        LucideIcons.calendar,
                         size: 13,
                         color: AppColors.textTertiary,
                       ),
@@ -227,28 +228,28 @@ class _AdminRiderDetailScreenState
         _StatCard(
           label: 'Completed',
           value: '${data.completedDeliveries}',
-          icon: Icons.check_circle_outline_rounded,
+          icon: LucideIcons.circleCheck,
           iconTint: AppStatusColors.success,
           iconBg: AppStatusColors.successTint,
         ),
         _StatCard(
           label: 'Completion Rate',
           value: '${data.completionRate}%',
-          icon: Icons.pie_chart_outline_rounded,
+          icon: LucideIcons.chartPie,
           iconTint: AppColors.primary,
           iconBg: AppColors.primaryTint,
         ),
         _StatCard(
           label: 'Failed attempts',
           value: '${data.failedAttempts}',
-          icon: Icons.cancel_outlined,
+          icon: LucideIcons.circleX,
           iconTint: AppStatusColors.warning,
           iconBg: AppStatusColors.warningTint,
         ),
         _StatCard(
           label: 'Batches Assigned',
           value: '${data.batchesAssigned}',
-          icon: Icons.grid_view_rounded,
+          icon: LucideIcons.layoutGrid,
           iconTint: AppColors.textSecondary,
           iconBg: AppColors.surfaceAlt,
         ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -321,7 +322,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
               IconButton(
                 key: TestKeys.addressPickerClose,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                icon: const Icon(LucideIcons.chevronLeft, size: 18),
               ),
             ),
             trailing: TestKeys.semantics(
@@ -330,7 +331,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                 key: TestKeys.addressPickerUse,
                 tooltip: 'Use address',
                 onPressed: _confirm,
-                icon: const Icon(Icons.check_rounded, size: 22),
+                icon: const Icon(LucideIcons.check, size: 22),
               ),
             ),
           ),
@@ -353,7 +354,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                       labelText: 'Search address (optional)',
                       floatingLabelBehavior: FloatingLabelBehavior.always,
                       hintText: 'Search address',
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const Icon(LucideIcons.search),
                       suffixIcon: _queryController.text.isEmpty
                           ? null
                           : TestKeys.semantics(
@@ -366,7 +367,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                                   _onQueryChanged('');
                                   setState(() => _searchError = null);
                                 },
-                                icon: const Icon(Icons.close_rounded),
+                                icon: const Icon(LucideIcons.x),
                               ),
                             ),
                     ),
@@ -381,7 +382,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: _InlineNotice(
-                      icon: Icons.map_outlined,
+                      icon: LucideIcons.map,
                       text: 'Map search is unavailable.',
                     ),
                   ),
@@ -389,7 +390,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: _InlineNotice(
-                      icon: Icons.error_outline_rounded,
+                      icon: LucideIcons.circleAlert,
                       text: _searchError!,
                     ),
                   ),
@@ -441,7 +442,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                                 ),
                               )
                             : const Icon(
-                                Icons.place_outlined,
+                                LucideIcons.mapPin,
                                 color: AppColors.primary,
                               ),
                       ),
@@ -482,7 +483,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.my_location_rounded, size: 18),
+                              : const Icon(LucideIcons.locateFixed, size: 18),
                           label: Text(_isLocating ? 'Locating...' : 'Use GPS'),
                         ),
                       ),
@@ -536,7 +537,7 @@ class _PredictionList extends StatelessWidget {
               ListTile(
                 key: TestKeys.addressSuggestion(index),
                 leading: const IconTile.neutral(
-                  icon: Icons.location_on_outlined,
+                  icon: LucideIcons.mapPin,
                   size: 36,
                 ),
                 title: Text(
@@ -664,7 +665,7 @@ class _MapPreviewState extends State<_MapPreview> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(
-                      Icons.location_on_rounded,
+                      LucideIcons.mapPin,
                       size: 42,
                       color: AppColors.primary,
                     ),
@@ -690,7 +691,7 @@ class _MapPreviewState extends State<_MapPreview> {
                     TestKeys.addressMapZoomIn,
                     MapControlButton(
                       key: TestKeys.addressMapZoomIn,
-                      icon: Icons.add_rounded,
+                      icon: LucideIcons.plus,
                       onTap: () =>
                           _controller?.animateCamera(CameraUpdate.zoomIn()),
                       tooltip: 'Zoom in',
@@ -701,7 +702,7 @@ class _MapPreviewState extends State<_MapPreview> {
                     TestKeys.addressMapZoomOut,
                     MapControlButton(
                       key: TestKeys.addressMapZoomOut,
-                      icon: Icons.remove_rounded,
+                      icon: LucideIcons.minus,
                       onTap: () =>
                           _controller?.animateCamera(CameraUpdate.zoomOut()),
                       tooltip: 'Zoom out',
@@ -740,7 +741,7 @@ class _MapFallback extends StatelessWidget {
                 borderRadius: const BorderRadius.all(AppRadii.md),
               ),
               child: const Icon(
-                Icons.map_outlined,
+                LucideIcons.map,
                 color: AppColors.primary,
                 size: 30,
               ),
