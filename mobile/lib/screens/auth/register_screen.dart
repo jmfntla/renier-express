@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -116,7 +115,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   key: TestKeys.registerPhotoCamera,
                   contentPadding: EdgeInsets.zero,
                   leading: const IconTile.neutral(
-                    icon: LucideIcons.camera,
+                    icon: Icons.photo_camera_outlined,
                   ),
                   title: const Text('Take a Photo'),
                   onTap: () => Navigator.of(context).pop(ImageSource.camera),
@@ -128,7 +127,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   key: TestKeys.registerPhotoGallery,
                   contentPadding: EdgeInsets.zero,
                   leading: const IconTile.neutral(
-                    icon: LucideIcons.images,
+                    icon: Icons.photo_library_outlined,
                   ),
                   title: const Text('Choose Existing Photo'),
                   onTap: () => Navigator.of(context).pop(ImageSource.gallery),
@@ -255,7 +254,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   key: TestKeys.registerHeaderBack,
                   tooltip: 'Back',
                   onPressed: _isSubmitting ? null : _back,
-                  icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 ),
               ),
             ),
@@ -451,8 +450,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? LucideIcons.eye
-                          : LucideIcons.eyeOff,
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
                     ),
                   ),
                 ),
@@ -492,8 +491,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 }),
                 icon: Icon(
                   _obscureConfirmPassword
-                      ? LucideIcons.eye
-                      : LucideIcons.eyeOff,
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
                 ),
               ),
             ),
@@ -572,7 +571,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   child: const Padding(
                                     padding: EdgeInsets.all(6),
                                     child: Icon(
-                                      LucideIcons.x,
+                                      Icons.close_rounded,
                                       color: AppColors.surface,
                                       size: 18,
                                     ),
@@ -596,7 +595,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            LucideIcons.camera,
+                            Icons.photo_camera_outlined,
                             size: 32,
                             color: AppColors.textTertiary,
                           ),
@@ -935,7 +934,7 @@ class _PasswordCriteriaRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              met ? LucideIcons.circleCheck : LucideIcons.circle,
+              met ? Icons.check_circle_outline_outlined : Icons.radio_button_unchecked_rounded,
               size: 16,
               color: color,
             ),

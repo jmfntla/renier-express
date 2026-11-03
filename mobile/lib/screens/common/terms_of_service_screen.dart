@@ -1,6 +1,5 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../config/design_tokens.dart';
 import '../../widgets/app_ui.dart';
@@ -130,7 +129,7 @@ class TermsOfServiceScreen extends StatelessWidget {
               IconButton(
                 key: TestKeys.termsBack,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ),
           ),

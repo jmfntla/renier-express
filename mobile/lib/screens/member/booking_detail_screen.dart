@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:go_router/go_router.dart';
@@ -446,7 +445,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                     key: TestKeys.bookingDetailBack,
                     onPressed: _handleBack,
                     icon: const Icon(
-                      LucideIcons.chevronLeft,
+                      Icons.arrow_back_ios_new_rounded,
                       size: 18,
                     ),
                   ),
@@ -475,7 +474,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                 TestKeys.bookingDetailError,
                                 EmptyStateCard(
                                   key: TestKeys.bookingDetailError,
-                                  icon: LucideIcons.circleAlert,
+                                  icon: Icons.error_outline_outlined,
                                   title: 'Unable to load booking',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -485,7 +484,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                 TestKeys.bookingDetailNotFound,
                                 const EmptyStateCard(
                                   key: TestKeys.bookingDetailNotFound,
-                                  icon: LucideIcons.package,
+                                  icon: Icons.inventory_2_outlined,
                                   title: 'Booking not found',
                                   message:
                                       'The selected booking could not be loaded.',
@@ -547,7 +546,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                               : () =>
                                                     _rescheduleBooking(detail),
                                           icon: const Icon(
-                                            LucideIcons.calendarSync,
+                                            Icons.event_repeat_outlined,
                                             size: 18,
                                           ),
                                           label: Text(
@@ -849,7 +848,7 @@ class _EtaCard extends StatelessWidget {
             color: AppColors.accentTint,
             shape: BoxShape.circle,
           ),
-          child: const Icon(LucideIcons.timer, color: AppColors.accent),
+          child: const Icon(Icons.timer_outlined, color: AppColors.accent),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -1044,8 +1043,8 @@ class _LiveTrackingSection extends StatelessWidget {
                   ? AppColors.primary
                   : AppColors.accent,
               icon: latestLocation == null
-                  ? LucideIcons.radio
-                  : LucideIcons.locate,
+                  ? Icons.sensors_outlined
+                  : Icons.location_searching_outlined,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1065,7 +1064,7 @@ class _LiveTrackingSection extends StatelessWidget {
         if (errorMessage != null && errorMessage!.trim().isNotEmpty) ...[
           const SizedBox(height: 12),
           _TrackingNotice(
-            icon: LucideIcons.circleAlert,
+            icon: Icons.error_outline_outlined,
             message: errorMessage!,
           ),
         ],
@@ -1187,7 +1186,7 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
                   TestKeys.bookingDetailMapFullscreen,
                   MapControlButton(
                     key: TestKeys.bookingDetailMapFullscreen,
-                    icon: LucideIcons.maximize,
+                    icon: Icons.fullscreen_outlined,
                     onTap: _openFullscreen,
                     tooltip: 'Fullscreen',
                   ),
@@ -1197,7 +1196,7 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
                   TestKeys.bookingDetailMapOpen,
                   MapControlButton(
                     key: TestKeys.bookingDetailMapOpen,
-                    icon: LucideIcons.externalLink,
+                    icon: Icons.open_in_new_rounded,
                     onTap: () => launchMapsLocation(
                       widget.destination.latitude,
                       widget.destination.longitude,
@@ -1217,7 +1216,7 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
                   TestKeys.bookingDetailMapZoomIn,
                   MapControlButton(
                     key: TestKeys.bookingDetailMapZoomIn,
-                    icon: LucideIcons.plus,
+                    icon: Icons.add_rounded,
                     onTap: () =>
                         _controller?.animateCamera(CameraUpdate.zoomIn()),
                     tooltip: 'Zoom in',
@@ -1228,7 +1227,7 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
                   TestKeys.bookingDetailMapZoomOut,
                   MapControlButton(
                     key: TestKeys.bookingDetailMapZoomOut,
-                    icon: LucideIcons.minus,
+                    icon: Icons.remove_rounded,
                     onTap: () =>
                         _controller?.animateCamera(CameraUpdate.zoomOut()),
                     tooltip: 'Zoom out',
@@ -1268,7 +1267,7 @@ class _TrackingMapFallback extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
-                  LucideIcons.map,
+                  Icons.map_outlined,
                   color: AppColors.primary,
                   size: 30,
                 ),
@@ -1341,7 +1340,7 @@ class _PodSection extends StatelessWidget {
           child: Row(
             children: [
               const Icon(
-                LucideIcons.badgeCheck,
+                Icons.verified_outlined,
                 color: AppColors.accent,
                 size: 22,
               ),
@@ -1377,14 +1376,14 @@ class _PodSection extends StatelessWidget {
               slot: 'delivery_photo',
               title: 'Delivery photo',
               url: pod.photoUrl,
-              icon: LucideIcons.truck,
+              icon: Icons.local_shipping_outlined,
             ),
             const SizedBox(width: 10),
             _ProofThumbnail(
               slot: 'signature',
               title: 'Signature',
               url: pod.signatureUrl,
-              icon: LucideIcons.signature,
+              icon: Icons.gesture_outlined,
               fit: BoxFit.contain,
               backgroundColor: Colors.white,
             ),
@@ -1486,7 +1485,7 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
                       TestKeys.bookingDetailPodOpenMaps,
                       MapControlButton(
                         key: TestKeys.bookingDetailPodOpenMaps,
-                        icon: LucideIcons.externalLink,
+                        icon: Icons.open_in_new_rounded,
                         onTap: () => launchMapsLocation(
                           widget.latitude,
                           widget.longitude,
@@ -1503,7 +1502,7 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
         Row(
           children: [
             const Icon(
-              LucideIcons.mapPin,
+              Icons.location_on_outlined,
               size: 16,
               color: AppColors.textTertiary,
             ),
@@ -1520,7 +1519,7 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
                 key: TestKeys.bookingDetailPodOpenLink,
                 onPressed: () =>
                     launchMapsLocation(widget.latitude, widget.longitude),
-                icon: const Icon(LucideIcons.signpost, size: 16),
+                icon: const Icon(Icons.directions_outlined, size: 16),
                 label: const Text('Open in Maps'),
               ),
             ),
@@ -1548,8 +1547,8 @@ class _SubmittedRatingCard extends StatelessWidget {
             for (var i = 1; i <= 5; i++)
               Icon(
                 i <= rating.stars
-                    ? LucideIcons.starCheck
-                    : LucideIcons.star,
+                    ? Icons.star_rounded
+                    : Icons.star_outline_rounded,
                 color: AppColors.amber,
                 size: 28,
               ),
@@ -1629,8 +1628,8 @@ class _RateDeliveryCardState extends State<_RateDeliveryCard> {
                       : () => setState(() => _stars = i),
                   icon: Icon(
                     i <= _stars
-                        ? LucideIcons.starCheck
-                        : LucideIcons.star,
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
                     color: AppColors.amber,
                     size: 34,
                   ),
@@ -1691,7 +1690,7 @@ class _PickupProofSection extends StatelessWidget {
               slot: 'pickup_photo',
               title: 'Pickup photo',
               url: proof.photoUrl,
-              icon: LucideIcons.package,
+              icon: Icons.inventory_2_outlined,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -1776,7 +1775,7 @@ class _ProofThumbnail extends StatelessWidget {
                         url!,
                         fit: fit,
                         errorBuilder: (context, error, stackTrace) => Icon(
-                          LucideIcons.imageOff,
+                          Icons.broken_image_outlined,
                           color: AppColors.accent,
                         ),
                       ),
@@ -1790,7 +1789,7 @@ class _ProofThumbnail extends StatelessWidget {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: const Icon(
-                            LucideIcons.maximize,
+                            Icons.fullscreen_outlined,
                             color: Colors.white,
                             size: 14,
                           ),
@@ -1828,7 +1827,7 @@ class _ProofFullscreenPage extends StatelessWidget {
           TestKeys.bookingDetailRatingClose,
           IconButton(
             key: TestKeys.bookingDetailRatingClose,
-            icon: const Icon(LucideIcons.x),
+            icon: const Icon(Icons.close_rounded),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -1850,7 +1849,7 @@ class _ProofFullscreenPage extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        LucideIcons.imageOff,
+                        Icons.broken_image_outlined,
                         color: Colors.white70,
                         size: 44,
                       ),
@@ -1925,17 +1924,17 @@ class _HandlingSummary extends StatelessWidget {
               if (handling.isFragile)
                 const _HandlingBadge(
                   label: 'Fragile',
-                  icon: LucideIcons.triangleAlert,
+                  icon: Icons.warning_amber_outlined,
                 ),
               if (handling.isPerishable)
                 const _HandlingBadge(
                   label: 'Perishable',
-                  icon: LucideIcons.iceCreamCone,
+                  icon: Icons.icecream_outlined,
                 ),
               if (handling.keepUpright)
                 const _HandlingBadge(
                   label: 'Keep upright',
-                  icon: LucideIcons.arrowUp,
+                  icon: Icons.arrow_upward_rounded,
                 ),
             ],
           ),
@@ -2134,7 +2133,7 @@ class _RiderCard extends StatelessWidget {
               TextButton.icon(
                 key: TestKeys.bookingDetailCallRider,
                 onPressed: () => unawaited(launchCall(contact)),
-                icon: const Icon(LucideIcons.phone, size: 20),
+                icon: const Icon(Icons.phone_outlined, size: 20),
                 label: const Text('Call rider'),
               ),
             ),

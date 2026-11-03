@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -258,7 +257,7 @@ void main() {
     'SavedAddressesScreen labels required fields and keeps map picker',
     (tester) async {
       await _pump(tester, const SavedAddressesScreen());
-      await tester.tap(find.byIcon(LucideIcons.plus).first);
+      await tester.tap(find.byIcon(Icons.add_rounded).first);
       await tester.pumpAndSettle();
       expect(find.text('Label *'), findsOneWidget);
       expect(

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../config/design_tokens.dart';
 import '../config/test_keys.dart';
@@ -155,7 +154,7 @@ class FormErrorBanner extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Icon(
-              LucideIcons.circleAlert,
+              Icons.error_outline_outlined,
               size: 18,
               color: AppStatusColors.error,
             ),

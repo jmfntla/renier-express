@@ -3,7 +3,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -686,7 +685,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                           key: TestKeys.riderPodBack,
                           onPressed: _handleExit,
                           icon: const Icon(
-                            LucideIcons.chevronLeft,
+                            Icons.arrow_back_ios_new_rounded,
                             size: 18,
                           ),
                         ),
@@ -712,7 +711,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                                 TestKeys.riderPodError,
                                 EmptyStateCard(
                                   key: TestKeys.riderPodError,
-                                  icon: LucideIcons.circleAlert,
+                                  icon: Icons.error_outline_outlined,
                                   title: 'Unable to load delivery',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -803,7 +802,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               child: Row(
                 children: [
                   const Icon(
-                    LucideIcons.info,
+                    Icons.info_outlined,
                     size: 18,
                     color: AppColors.primary,
                   ),
@@ -830,7 +829,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   if (codUnpaidBlocked) ...[
                     const AlertCard(
                       tone: AlertTone.warning,
-                      icon: LucideIcons.triangleAlert,
+                      icon: Icons.warning_amber_outlined,
                       child: Text('COD payment required to complete delivery'),
                     ),
                     const SizedBox(height: 10),
@@ -912,7 +911,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                               foregroundColor: AppColors.surface,
                               fixedSize: const Size(68, 68),
                             ),
-                            icon: const Icon(LucideIcons.camera),
+                            icon: const Icon(Icons.photo_camera_outlined),
                           ),
                         ),
                         if (_isTestMode) ...[
@@ -943,7 +942,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                           backgroundColor: AppColors.surface,
                           foregroundColor: AppColors.primary,
                         ),
-                        icon: const Icon(LucideIcons.refreshCw, size: 18),
+                        icon: const Icon(Icons.refresh_outlined, size: 18),
                         label: const Text('Retake Photo'),
                       ),
                     ),
@@ -985,7 +984,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 TextButton.icon(
                   key: TestKeys.riderPodClearSignature,
                   onPressed: _hasSignature ? _clearSignature : null,
-                  icon: const Icon(LucideIcons.refreshCw, size: 18),
+                  icon: const Icon(Icons.refresh_outlined, size: 18),
                   label: const Text('Clear'),
                 ),
               ),
@@ -1100,12 +1099,12 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               segments: const [
                 ButtonSegment(
                   value: 'paid',
-                  icon: Icon(LucideIcons.banknote),
+                  icon: Icon(Icons.payments_outlined),
                   label: Text('Paid'),
                 ),
                 ButtonSegment(
                   value: 'unpaid',
-                  icon: Icon(LucideIcons.clipboardClock),
+                  icon: Icon(Icons.pending_actions_outlined),
                   label: Text('Unpaid'),
                 ),
               ],
@@ -1246,7 +1245,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           ),
           const SizedBox(height: 12),
           _MetadataRow(
-            icon: LucideIcons.locateFixed,
+            icon: Icons.my_location_outlined,
             label: 'Location',
             value: locationText,
             valueColor: _position == null
@@ -1255,7 +1254,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           ),
           const SizedBox(height: 10),
           _MetadataRow(
-            icon: LucideIcons.clock,
+            icon: Icons.schedule_outlined,
             label: 'Timestamp',
             value: formatPhilippineDateTime(
               _capturedAt,
@@ -1264,7 +1263,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           ),
           const SizedBox(height: 10),
           _MetadataRow(
-            icon: LucideIcons.radio,
+            icon: Icons.sensors_outlined,
             label: 'GPS Tracking',
             value: _gpsActive
                 ? 'Active'
@@ -1300,7 +1299,7 @@ class _CameraPlaceholder extends StatelessWidget {
         color: AppColors.ink,
         child: Center(
           child: Icon(
-            LucideIcons.camera,
+            Icons.photo_camera_outlined,
             color: AppColors.surface.withValues(alpha: 0.7),
             size: 64,
           ),

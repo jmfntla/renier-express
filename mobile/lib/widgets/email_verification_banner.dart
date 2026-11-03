@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -39,7 +38,7 @@ class EmailVerificationBanner extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
-                LucideIcons.mailDot,
+                Icons.mark_email_unread_outlined,
                 color: AppStatusColors.warning,
                 size: 22,
               ),

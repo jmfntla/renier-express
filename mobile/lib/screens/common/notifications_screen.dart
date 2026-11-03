@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -326,7 +325,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       key: TestKeys.notificationsBack,
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(
-                        LucideIcons.chevronLeft,
+                        Icons.arrow_back_ios_new_rounded,
                         size: 18,
                       ),
                     ),
@@ -378,7 +377,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     TestKeys.notificationsError,
                     EmptyStateCard(
                       key: TestKeys.notificationsError,
-                      icon: LucideIcons.circleAlert,
+                      icon: Icons.error_outline_outlined,
                       title: 'Failed to load notifications',
                       message: describeError(ref, _error),
                     ),
@@ -388,7 +387,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     TestKeys.memberNotificationsEmpty,
                     const EmptyStateCard(
                       key: TestKeys.memberNotificationsEmpty,
-                      icon: LucideIcons.bell,
+                      icon: Icons.notifications_outlined,
                       title: 'No notifications yet',
                       message:
                           'Core events will appear here once the workflow is active.',
@@ -519,7 +518,7 @@ class _DismissBackground extends StatelessWidget {
         color: AppStatusColors.error,
         borderRadius: const BorderRadius.all(AppRadii.md),
       ),
-      child: const Icon(LucideIcons.trash2, color: AppColors.surface),
+      child: const Icon(Icons.delete_outline_outlined, color: AppColors.surface),
     );
   }
 }
@@ -659,7 +658,7 @@ class _NotificationCard extends StatelessWidget {
     switch (data?['type']) {
       case 'intraday_insertion':
         return const _NotificationPresentation(
-          icon: LucideIcons.truck,
+          icon: Icons.local_shipping_outlined,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
@@ -669,26 +668,26 @@ class _NotificationCard extends StatelessWidget {
     switch (data?['status']) {
       case 'delivered':
         return const _NotificationPresentation(
-          icon: LucideIcons.circleCheck,
+          icon: Icons.check_circle_outline_outlined,
           background: AppStatusColors.successTint,
           foreground: AppStatusColors.success,
         );
       case 'failed_attempt':
         return const _NotificationPresentation(
-          icon: LucideIcons.triangleAlert,
+          icon: Icons.warning_amber_outlined,
           background: AppStatusColors.warningTint,
           foreground: AppStatusColors.warning,
         );
       case 'returned_to_sender':
         return const _NotificationPresentation(
-          icon: LucideIcons.triangleAlert,
+          icon: Icons.warning_amber_outlined,
           background: AppStatusColors.errorTint,
           foreground: AppStatusColors.error,
         );
       case 'out_for_delivery':
       case 'out_for_pickup':
         return const _NotificationPresentation(
-          icon: LucideIcons.truck,
+          icon: Icons.local_shipping_outlined,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
@@ -696,7 +695,7 @@ class _NotificationCard extends StatelessWidget {
       case 'in_transit':
       case 'arrived_at_hub':
         return const _NotificationPresentation(
-          icon: LucideIcons.package,
+          icon: Icons.inventory_2_outlined,
           background: AppStatusColors.inProgressTint,
           foreground: AppStatusColors.inProgress,
         );
@@ -705,19 +704,19 @@ class _NotificationCard extends StatelessWidget {
       case 'batched':
       case 'assigned':
         return const _NotificationPresentation(
-          icon: LucideIcons.clipboardList,
+          icon: Icons.list_alt_outlined,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
       case 'rescheduled':
         return const _NotificationPresentation(
-          icon: LucideIcons.truck,
+          icon: Icons.local_shipping_outlined,
           background: AppStatusColors.warningTint,
           foreground: AppStatusColors.warning,
         );
       case 'cancelled':
         return const _NotificationPresentation(
-          icon: LucideIcons.circleX,
+          icon: Icons.cancel_outlined,
           background: AppStatusColors.neutralTint,
           foreground: AppStatusColors.neutral,
         );
@@ -725,20 +724,20 @@ class _NotificationCard extends StatelessWidget {
 
     if (data?.containsKey('podId') ?? false) {
       return const _NotificationPresentation(
-        icon: LucideIcons.circleCheck,
+        icon: Icons.check_circle_outline_outlined,
         background: AppStatusColors.successTint,
         foreground: AppStatusColors.success,
       );
     }
     if (data?.containsKey('batchId') ?? false) {
       return const _NotificationPresentation(
-        icon: LucideIcons.truck,
+        icon: Icons.local_shipping_outlined,
         background: AppColors.surfaceAlt,
         foreground: AppColors.textSecondary,
       );
     }
     return const _NotificationPresentation(
-      icon: LucideIcons.bell,
+      icon: Icons.notifications_outlined,
       background: AppColors.surfaceAlt,
       foreground: AppColors.textSecondary,
     );

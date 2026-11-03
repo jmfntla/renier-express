@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -169,7 +168,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
                   key: TestKeys.adminBatchOrdersClose,
                   tooltip: 'Close',
                   onPressed: _adding ? null : _leave,
-                  icon: const Icon(LucideIcons.x),
+                  icon: const Icon(Icons.close_rounded),
                 ),
               ),
             ),
@@ -218,7 +217,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
           TestKeys.adminBatchOrdersError,
           EmptyStateCard(
             key: TestKeys.adminBatchOrdersError,
-            icon: LucideIcons.circleAlert,
+            icon: Icons.error_outline_outlined,
             title: 'Unable to load orders',
             message: describeError(ref, error),
           ),
@@ -246,7 +245,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
           TestKeys.adminBatchOrdersEmpty,
           EmptyStateCard(
             key: TestKeys.adminBatchOrdersEmpty,
-            icon: LucideIcons.package,
+            icon: Icons.inventory_2_outlined,
             title: 'No eligible orders',
             message: _addedIds.isEmpty
                 ? 'There are no unassigned stops for this date and hub.'
@@ -286,14 +285,14 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       hintText: 'Search reference, name or address',
-                      prefixIcon: const Icon(LucideIcons.search),
+                      prefixIcon: const Icon(Icons.search_outlined),
                       suffixIcon: query.isEmpty
                           ? null
                           : IconButton(
                               tooltip: 'Clear search',
                               onPressed: () =>
                                   setState(() => _searchCtrl.clear()),
-                              icon: const Icon(LucideIcons.x),
+                              icon: const Icon(Icons.close_rounded),
                             ),
                     ),
                     onChanged: (_) => setState(() {}),
@@ -478,7 +477,7 @@ class BatchStopPickTile extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Icon(
-                    LucideIcons.arrowRight,
+                    Icons.arrow_forward_rounded,
                     size: 16,
                     color: accent,
                   ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -194,7 +193,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                                     Row(
                                       children: [
                                         Icon(
-                                          LucideIcons.phone,
+                                          Icons.phone_outlined,
                                           size: 13,
                                           color: AppColors.textTertiary,
                                         ),
@@ -246,14 +245,14 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: LucideIcons.clock,
+                            icon: Icons.schedule_outlined,
                             label: 'Cutoff Time',
                             subtitle: cutoffSubtitle,
                             testKey: TestKeys.adminProfileCutoffTime,
                             onTap: _editCutoffTime,
                           ),
                           _SettingsItem(
-                            icon: LucideIcons.package,
+                            icon: Icons.inventory_2_outlined,
                             label: 'Daily Capacity',
                             subtitle: capacitySubtitle,
                             testKey: TestKeys.adminProfileCapacity,
@@ -267,7 +266,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: LucideIcons.badgeDollarSign,
+                            icon: Icons.paid_outlined,
                             label: 'Delivery Fee',
                             subtitle: deliveryFeeSubtitle,
                             testKey: TestKeys.adminProfileDeliveryFee,
@@ -281,7 +280,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: LucideIcons.bell,
+                            icon: Icons.notifications_outlined,
                             label: 'Push Preferences',
                             testKey: TestKeys.adminProfilePushPreferences,
                             onTap: () =>
@@ -296,8 +295,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                         items: [
                           _SettingsItem(
                             icon: _exportingCsv
-                                ? LucideIcons.hourglass
-                                : LucideIcons.download,
+                                ? Icons.hourglass_top_outlined
+                                : Icons.download_rounded,
                             label: 'Export All Data',
                             subtitle: _exportingCsv
                                 ? 'Exporting…'
@@ -316,19 +315,19 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: LucideIcons.user,
+                            icon: Icons.person_outline_outlined,
                             label: 'Edit Profile',
                             testKey: TestKeys.adminProfileEditProfile,
                             onTap: () => context.push('/account/edit-profile'),
                           ),
                           _SettingsItem(
-                            icon: LucideIcons.mail,
+                            icon: Icons.mail_outline_outlined,
                             label: 'Change Email',
                             testKey: TestKeys.adminProfileChangeEmail,
                             onTap: () => context.push('/account/change-email'),
                           ),
                           _SettingsItem(
-                            icon: LucideIcons.lockKeyhole,
+                            icon: Icons.lock_outlined,
                             label: 'Change Password',
                             testKey: TestKeys.adminProfileChangePassword,
                             onTap: () =>
@@ -346,31 +345,31 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: LucideIcons.circleQuestionMark,
+                            icon: Icons.help_outline_outlined,
                             label: 'Help & FAQs',
                             testKey: TestKeys.adminProfileHelpFaqs,
                             onTap: () => context.push('/help-faqs'),
                           ),
                           _SettingsItem(
-                            icon: LucideIcons.fileSearch,
+                            icon: Icons.content_paste_search_outlined,
                             label: 'Delivery Guidelines',
                             testKey: TestKeys.adminProfileDeliveryGuidelines,
                             onTap: () => context.push('/delivery-guidelines'),
                           ),
                           _SettingsItem(
-                            icon: LucideIcons.messagesSquare,
+                            icon: Icons.forum_outlined,
                             label: 'Contact Support',
                             testKey: TestKeys.adminProfileContactSupport,
                             onTap: () => context.push('/contact-support'),
                           ),
                           _SettingsItem(
-                            icon: LucideIcons.fileText,
+                            icon: Icons.description_outlined,
                             label: 'Terms of Service',
                             testKey: TestKeys.adminProfileTermsOfService,
                             onTap: () => context.push('/terms-of-service'),
                           ),
                           _SettingsItem(
-                            icon: LucideIcons.shield,
+                            icon: Icons.shield_outlined,
                             label: 'Privacy Policy',
                             testKey: TestKeys.adminProfilePrivacyPolicy,
                             onTap: () => context.push('/privacy-policy'),
@@ -792,7 +791,7 @@ class _SettingsRow extends StatelessWidget {
                 ),
               ),
               const Icon(
-                LucideIcons.chevronRight,
+                Icons.chevron_right_rounded,
                 color: AppColors.textTertiary,
               ),
             ],

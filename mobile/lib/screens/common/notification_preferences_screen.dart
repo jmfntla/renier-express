@@ -1,6 +1,5 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -115,7 +114,7 @@ class _NotificationPreferencesScreenState
               IconButton(
                 key: TestKeys.notificationPrefsBack,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ),
           ),
@@ -141,7 +140,7 @@ class _NotificationPreferencesScreenState
                           TestKeys.notificationPrefsError,
                           EmptyStateCard(
                             key: TestKeys.notificationPrefsError,
-                            icon: LucideIcons.circleAlert,
+                            icon: Icons.error_outline_outlined,
                             title: 'Unable to load preferences',
                             message: describeError(ref, snapshot.error),
                           ),

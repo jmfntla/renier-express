@@ -1,7 +1,6 @@
 import '../../config/test_keys.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -1151,7 +1150,7 @@ class _AdminGenerateBatchesFlowScreenState
             IconButton(
               key: TestKeys.adminFlowBack,
               onPressed: _closeFlow,
-              icon: const Icon(LucideIcons.arrowLeft, size: 20),
+              icon: const Icon(Icons.arrow_back_rounded, size: 20),
             ),
           ),
         ),
@@ -1174,7 +1173,7 @@ class _AdminGenerateBatchesFlowScreenState
                   ),
                   child: Row(
                     children: [
-                      const Icon(LucideIcons.calendar),
+                      const Icon(Icons.calendar_today_outlined),
                       const SizedBox(width: 12),
                       Text(
                         formatPhilippineCalendarDate(
@@ -1200,7 +1199,7 @@ class _AdminGenerateBatchesFlowScreenState
                   TestKeys.adminFlowDateError,
                   EmptyStateCard(
                     key: TestKeys.adminFlowDateError,
-                    icon: LucideIcons.circleAlert,
+                    icon: Icons.error_outline_outlined,
                     title: 'Unable to load date summary',
                     message: _previewError!,
                   ),
@@ -1220,7 +1219,7 @@ class _AdminGenerateBatchesFlowScreenState
                       Row(
                         children: [
                           const Icon(
-                            LucideIcons.slidersHorizontal,
+                            Icons.tune_outlined,
                             size: 18,
                             color: AppColors.primary,
                           ),
@@ -1396,7 +1395,7 @@ class _AdminGenerateBatchesFlowScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
-                    LucideIcons.info,
+                    Icons.info_outlined,
                     color: AppStatusColors.warning,
                   ),
                   const SizedBox(width: 10),
@@ -1471,7 +1470,7 @@ class _AdminGenerateBatchesFlowScreenState
             IconButton(
               key: TestKeys.adminFlowBackReview,
               onPressed: _closeFlow,
-              icon: const Icon(LucideIcons.arrowLeft, size: 20),
+              icon: const Icon(Icons.arrow_back_rounded, size: 20),
             ),
           ),
         ),
@@ -1515,7 +1514,7 @@ class _AdminGenerateBatchesFlowScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Icon(
-                            LucideIcons.circleAlert,
+                            Icons.error_outline_outlined,
                             color: AppColors.primary,
                             size: 20,
                           ),
@@ -1552,7 +1551,7 @@ class _AdminGenerateBatchesFlowScreenState
                               onPressed: !_isConsolidating && !_isConfirming
                                   ? _regenerateBatches
                                   : null,
-                              icon: const Icon(LucideIcons.refreshCw, size: 16),
+                              icon: const Icon(Icons.refresh_outlined, size: 16),
                               label: const Text('Regenerate'),
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
@@ -1574,7 +1573,7 @@ class _AdminGenerateBatchesFlowScreenState
                                         unawaited(_openManageUnassignedSheet())
                                   : null,
                               icon: const Icon(
-                                LucideIcons.arrowLeftRight,
+                                Icons.swap_horiz_rounded,
                                 size: 16,
                               ),
                               label: const Text('Assign Manually'),
@@ -1600,7 +1599,7 @@ class _AdminGenerateBatchesFlowScreenState
                   TestKeys.adminFlowReviewEmpty,
                   const EmptyStateCard(
                     key: TestKeys.adminFlowReviewEmpty,
-                    icon: LucideIcons.layoutGrid,
+                    icon: Icons.grid_view_outlined,
                     title: 'No draft batches to review',
                     message:
                         'The generated set is empty, or all draft batches were already cleared.',
@@ -1658,7 +1657,7 @@ class _AdminGenerateBatchesFlowScreenState
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(LucideIcons.refreshCw, size: 18),
+                        : const Icon(Icons.refresh_outlined, size: 18),
                     label: const Text('Regenerate Batches...'),
                   ),
                 ),
@@ -1704,7 +1703,7 @@ class _AdminGenerateBatchesFlowScreenState
             shape: BoxShape.circle,
           ),
           child: const Icon(
-            LucideIcons.check,
+            Icons.check_rounded,
             size: 48,
             color: AppStatusColors.success,
           ),
@@ -1739,7 +1738,7 @@ class _AdminGenerateBatchesFlowScreenState
                     const Padding(
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
-                        LucideIcons.check,
+                        Icons.check_rounded,
                         color: AppStatusColors.success,
                         size: 20,
                       ),
@@ -2038,7 +2037,7 @@ class _ReviewMapPreview extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(LucideIcons.map, color: Colors.white),
+                    const Icon(Icons.map_outlined, color: Colors.white),
                     const SizedBox(width: 8),
                     Text(
                       'Batch distribution preview',
@@ -2110,7 +2109,7 @@ class _ReviewMapPreview extends StatelessWidget {
         TestKeys.adminFlowSelectBatchHint,
         const EmptyStateCard(
           key: TestKeys.adminFlowSelectBatchHint,
-          icon: LucideIcons.map,
+          icon: Icons.map_outlined,
           title: 'Select a batch',
           message:
               'Tap a generated batch below to preview its stops on the map.',
@@ -2421,7 +2420,7 @@ class _ReviewBatchCard extends StatelessWidget {
                           const SizedBox(width: 8),
                           if (isSelected)
                             Icon(
-                              LucideIcons.circleCheck,
+                              Icons.check_circle_outline_outlined,
                               color: accent,
                               size: 20,
                             ),
@@ -2508,8 +2507,8 @@ class _ReviewBatchCard extends StatelessWidget {
                                 onPressed: onPickRider,
                                 icon: Icon(
                                   selectedRider != null
-                                      ? LucideIcons.circleCheck
-                                      : LucideIcons.userPlus,
+                                      ? Icons.check_circle_outline_outlined
+                                      : Icons.person_add_alt_1_outlined,
                                   size: 18,
                                 ),
                                 label: Text(
@@ -2539,7 +2538,7 @@ class _ReviewBatchCard extends StatelessWidget {
                               ),
                               onPressed: onEdit,
                               icon: const Icon(
-                                LucideIcons.eye,
+                                Icons.visibility_outlined,
                                 size: 18,
                               ),
                               label: const Text('Edit'),
@@ -2556,7 +2555,7 @@ class _ReviewBatchCard extends StatelessWidget {
                                 minimumSize: const Size(44, 44),
                               ),
                               icon: const Icon(
-                                LucideIcons.trash2,
+                                Icons.delete_outline_outlined,
                                 size: 20,
                               ),
                               tooltip: 'Remove batch',
@@ -2654,8 +2653,8 @@ class _EconomicsSummaryCard extends StatelessWidget {
             children: [
               Icon(
                 isEfficient
-                    ? LucideIcons.trendingUp
-                    : LucideIcons.triangleAlert,
+                    ? Icons.trending_up_rounded
+                    : Icons.warning_amber_outlined,
                 size: 18,
                 color: isEfficient ? AppColors.accent : AppStatusColors.warning,
               ),
@@ -2788,7 +2787,7 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
                 TestKeys.adminFlowRidersEmpty,
                 EmptyStateCard(
                   key: TestKeys.adminFlowRidersEmpty,
-                  icon: LucideIcons.userRoundX,
+                  icon: Icons.person_off_outlined,
                   title: 'No riders found',
                   message: 'Add rider accounts before generating batches.',
                 ),
@@ -2938,7 +2937,7 @@ class _ReviewMapFallback extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(LucideIcons.map, color: Colors.white),
+                const Icon(Icons.map_outlined, color: Colors.white),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -3087,7 +3086,7 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                         child: Row(
                           children: [
                             IconTile(
-                              icon: LucideIcons.motorbike,
+                              icon: Icons.electric_moped_outlined,
                               background: selected
                                   ? AppColors.primaryTint
                                   : AppColors.surfaceAlt,
@@ -3132,8 +3131,8 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                             ),
                             Icon(
                               selected
-                                  ? LucideIcons.circleDot
-                                  : LucideIcons.circle,
+                                  ? Icons.radio_button_checked_rounded
+                                  : Icons.radio_button_unchecked_rounded,
                               color: selected
                                   ? AppColors.primary
                                   : AppColors.textTertiary,
@@ -3423,7 +3422,7 @@ class _ManageUnassignedStopsSheetState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          LucideIcons.circleCheck,
+                          Icons.check_circle_outline_outlined,
                           color: AppStatusColors.success,
                           size: 40,
                         ),
@@ -3857,7 +3856,7 @@ class _DrivingMotorcycleState extends State<_DrivingMotorcycle>
               );
             },
             child: const Icon(
-              LucideIcons.motorbike,
+              Icons.electric_moped_outlined,
               size: 56,
               color: AppColors.primary,
             ),

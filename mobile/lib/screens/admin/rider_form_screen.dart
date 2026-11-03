@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -197,7 +196,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                   key: TestKeys.adminRiderFormCancel,
                   tooltip: 'Cancel',
                   onPressed: _saving ? null : _leave,
-                  icon: const Icon(LucideIcons.x),
+                  icon: const Icon(Icons.close_rounded),
                 ),
               ),
             ),
@@ -228,7 +227,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: LucideIcons.user,
+                        icon: Icons.person_outline_outlined,
                         title: 'Identity and contact',
                         children: [
                           TextFormField(
@@ -299,7 +298,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                             )
                           else
                             _ReadOnlyLine(
-                              icon: LucideIcons.mail,
+                              icon: Icons.mail_outline_outlined,
                               label: 'Sign-in email',
                               value: rider!.email.isEmpty ? '-' : rider.email,
                             ),
@@ -307,7 +306,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: LucideIcons.map,
+                        icon: Icons.map_outlined,
                         title: 'Coverage zones',
                         children: [
                           if (_creating)
@@ -378,7 +377,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: LucideIcons.motorbike,
+                        icon: Icons.electric_moped_outlined,
                         title: 'Vehicle',
                         children: [
                           TextFormField(

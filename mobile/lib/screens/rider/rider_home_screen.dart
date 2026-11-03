@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -402,7 +401,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                               TestKeys.riderHomeError,
                               EmptyStateCard(
                                 key: TestKeys.riderHomeError,
-                                icon: LucideIcons.circleAlert,
+                                icon: Icons.error_outline_outlined,
                                 title: 'Failed to load route',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -563,7 +562,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                 TestKeys.riderHomeNoActiveBatch,
                                 const EmptyStateCard(
                                   key: TestKeys.riderHomeNoActiveBatch,
-                                  icon: LucideIcons.route,
+                                  icon: Icons.route_outlined,
                                   title: 'No active batch',
                                   message:
                                       'Assigned route batches will appear here once optimized.',
@@ -611,7 +610,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                 TestKeys.riderHomeNoBatches,
                                 const EmptyStateCard(
                                   key: TestKeys.riderHomeNoBatches,
-                                  icon: LucideIcons.route,
+                                  icon: Icons.route_outlined,
                                   title: 'No active batches',
                                   message:
                                       'Assigned route batches will appear here once optimized.',
@@ -778,7 +777,7 @@ class _IntradayAlertBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.zap, color: AppColors.amber),
+              const Icon(Icons.flash_on_outlined, color: AppColors.amber),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -886,7 +885,7 @@ class _EarningsCard extends StatelessWidget {
                       ),
                     )
                   : const IconTile(
-                      icon: LucideIcons.banknote,
+                      icon: Icons.payments_outlined,
                       color: AppColors.accent,
                       background: AppColors.accentTint,
                     ),
@@ -910,7 +909,7 @@ class _EarningsCard extends StatelessWidget {
                 ),
               ),
               const Icon(
-                LucideIcons.chevronRight,
+                Icons.chevron_right_rounded,
                 color: AppColors.textTertiary,
               ),
             ],

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -669,7 +668,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Clear the date chip so only the status dropdown narrows the page.
-      await tester.tap(find.byIcon(LucideIcons.x));
+      await tester.tap(find.byIcon(Icons.close_rounded));
       await tester.pumpAndSettle();
 
       // Nothing is filtered locally, so the server total is the real answer -

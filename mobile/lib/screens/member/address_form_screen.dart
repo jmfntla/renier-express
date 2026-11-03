@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -289,7 +288,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                   key: TestKeys.savedAddressesDialogCancel,
                   tooltip: 'Cancel',
                   onPressed: _saving ? null : _leave,
-                  icon: const Icon(LucideIcons.x),
+                  icon: const Icon(Icons.close_rounded),
                 ),
               ),
             ),
@@ -317,7 +316,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: LucideIcons.mapPin,
+                        icon: Icons.location_on_outlined,
                         title: widget.isSender
                             ? 'Pickup location'
                             : 'Delivery location',
@@ -339,7 +338,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 hintText: 'Tap to pick on the map',
-                                suffixIcon: const Icon(LucideIcons.map),
+                                suffixIcon: const Icon(Icons.map_outlined),
                                 errorMaxLines: 4,
                                 helperText: _isCovered
                                     ? 'Inside the Renier Express service area'
@@ -358,7 +357,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                               child: TextButton.icon(
                                 onPressed: _saving ? null : _pickAddress,
                                 icon: const Icon(
-                                  LucideIcons.mapPinPen,
+                                  Icons.edit_location_alt_outlined,
                                 ),
                                 label: const Text('Change on map'),
                               ),
@@ -368,7 +367,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: LucideIcons.user,
+                        icon: Icons.person_outline_outlined,
                         title: widget.isSender ? 'Your details' : 'Recipient',
                         children: [
                           TestKeys.semantics(
@@ -444,7 +443,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: LucideIcons.bookmark,
+                        icon: Icons.bookmark_border_rounded,
                         title: 'Save as',
                         children: [
                           TestKeys.semantics(

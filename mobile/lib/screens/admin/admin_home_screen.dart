@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -241,7 +240,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               TestKeys.adminHomeError,
                               EmptyStateCard(
                                 key: TestKeys.adminHomeError,
-                                icon: LucideIcons.circleAlert,
+                                icon: Icons.error_outline_outlined,
                                 title: 'Failed to load dashboard',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -250,7 +249,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                             _DashboardStatRow(
                               left: _DashboardStatCard(
                                 key: TestKeys.adminHomeStatDeliveries,
-                                icon: LucideIcons.package,
+                                icon: Icons.inventory_2_outlined,
                                 iconTint: AppColors.primary,
                                 iconBg: AppColors.primaryTint,
                                 title: 'Total Deliveries',
@@ -264,7 +263,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               ),
                               right: _DashboardStatCard(
                                 key: TestKeys.adminHomeStatBatches,
-                                icon: LucideIcons.layoutGrid,
+                                icon: Icons.grid_view_outlined,
                                 iconTint: AppColors.amber,
                                 iconBg: AppColors.amberTint,
                                 title: 'Active Batches',
@@ -290,7 +289,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               ),
                               right: _DashboardStatCard(
                                 key: TestKeys.adminHomeStatPending,
-                                icon: LucideIcons.chartColumn,
+                                icon: Icons.analytics_outlined,
                                 iconTint: AppColors.textTertiary,
                                 iconBg: AppColors.surfaceAlt,
                                 title: 'Pending Bookings',
@@ -324,7 +323,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                       await _refresh();
                                     }
                                   },
-                                  icon: const Icon(LucideIcons.layoutGrid),
+                                  icon: const Icon(Icons.grid_view_outlined),
                                   label: const Text('Generate Batches Now'),
                                 ),
                               ),
@@ -337,7 +336,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                 OutlinedButton.icon(
                                   key: TestKeys.adminHomeViewAllOrders,
                                   onPressed: () => context.go('/admin/orders'),
-                                  icon: const Icon(LucideIcons.package),
+                                  icon: const Icon(Icons.inventory_2_outlined),
                                   label: const Text('View All Orders'),
                                 ),
                               ),
@@ -352,7 +351,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                   onPressed: () =>
                                       context.push('/admin/ai-insights'),
                                   icon: const Icon(
-                                    LucideIcons.chartNoAxesCombined,
+                                    Icons.query_stats_outlined,
                                   ),
                                   label: const Text('AI Insights & Forecast'),
                                 ),
@@ -373,7 +372,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                       await _refresh();
                                     }
                                   },
-                                  icon: const Icon(LucideIcons.plus),
+                                  icon: const Icon(Icons.add_rounded),
                                   label: const Text('New Manual Delivery'),
                                 ),
                               ),
@@ -403,7 +402,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                         const SizedBox(width: 10),
                                         const Text('Generating Invite Code...'),
                                       ] else ...[
-                                        const Icon(LucideIcons.userPlus),
+                                        const Icon(Icons.person_add_alt_1_outlined),
                                         const SizedBox(width: 8),
                                         const Text('Generate Invite Code'),
                                       ],
@@ -421,7 +420,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                   key: TestKeys.adminHomeInviteCodes,
                                   onPressed: () =>
                                       context.push('/admin/invite-codes'),
-                                  icon: const Icon(LucideIcons.clipboardList),
+                                  icon: const Icon(Icons.list_alt_outlined),
                                   label: const Text('View Invite Codes'),
                                 ),
                               ),
@@ -490,7 +489,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                                   ),
                                                 ),
                                                 const Icon(
-                                                  LucideIcons.chevronRight,
+                                                  Icons.chevron_right_rounded,
                                                   color: AppColors.textTertiary,
                                                 ),
                                               ],
@@ -746,7 +745,7 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
           Row(
             children: [
               Icon(
-                _expired ? LucideIcons.timerOff : LucideIcons.timer,
+                _expired ? Icons.timer_off_outlined : Icons.timer_outlined,
                 size: 14,
                 color: _expired ? AppColors.primary : AppColors.amber,
               ),
@@ -789,7 +788,7 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
                 widget.onCopy();
                 Navigator.of(context).pop();
               },
-              icon: const Icon(LucideIcons.copy, size: 18),
+              icon: const Icon(Icons.copy_outlined, size: 18),
               label: const Text('Copy'),
             ),
           ),

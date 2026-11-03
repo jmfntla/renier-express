@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../widgets/app_ui.dart';
@@ -34,10 +33,10 @@ class RiderShellScreen extends StatelessWidget {
         bottomNavigationBar: AppNavBar(
           currentIndex: _currentIndex,
           items: const [
-            AppNavItem(icon: LucideIcons.layoutGrid, label: 'Batches'),
-            AppNavItem(icon: LucideIcons.history, label: 'History'),
-            AppNavItem(icon: LucideIcons.bell, label: 'Alerts'),
-            AppNavItem(icon: LucideIcons.user, label: 'Profile'),
+            AppNavItem(icon: Icons.grid_view_outlined, label: 'Batches'),
+            AppNavItem(icon: Icons.history_outlined, label: 'History'),
+            AppNavItem(icon: Icons.notifications_outlined, label: 'Alerts'),
+            AppNavItem(icon: Icons.person_outline_outlined, label: 'Profile'),
           ],
           onTap: (index) => _onTap(context, index),
         ),

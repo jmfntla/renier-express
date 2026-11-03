@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -83,13 +82,13 @@ class AccountStatusScreen extends ConsumerWidget {
                       const SectionHeader(title: 'Account details'),
                       const SizedBox(height: 12),
                       _InfoRow(
-                        icon: LucideIcons.mail,
+                        icon: Icons.mail_outline_outlined,
                         label: 'Email',
                         value: user?.email ?? 'Not available',
                       ),
                       const SizedBox(height: 10),
                       _InfoRow(
-                        icon: LucideIcons.info,
+                        icon: Icons.info_outlined,
                         label: 'Status',
                         value: config.statusLabel,
                       ),
@@ -97,7 +96,7 @@ class AccountStatusScreen extends ConsumerWidget {
                           user!.rejectionReason!.trim().isNotEmpty) ...[
                         const SizedBox(height: 10),
                         _InfoRow(
-                          icon: LucideIcons.stickyNote,
+                          icon: Icons.notes_outlined,
                           label: 'Details',
                           value: user.rejectionReason!,
                         ),
@@ -142,7 +141,7 @@ _AccountStatusConfig _configForMode(String mode, SessionUser? user) {
       message:
           'Please contact the Renier Express admin team before creating new bookings.',
       statusLabel: 'Suspended',
-      icon: LucideIcons.ban,
+      icon: Icons.block_outlined,
       tint: AppStatusColors.errorTint,
       accent: AppStatusColors.error,
     );
@@ -154,7 +153,7 @@ _AccountStatusConfig _configForMode(String mode, SessionUser? user) {
     message:
         'Please review the details below and coordinate with the admin team before signing in again.',
     statusLabel: 'Rejected',
-    icon: LucideIcons.circleX,
+    icon: Icons.cancel_outlined,
     tint: AppStatusColors.warningTint,
     accent: AppStatusColors.warning,
   );

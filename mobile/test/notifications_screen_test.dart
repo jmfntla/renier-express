@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -393,7 +392,7 @@ void main() {
           await tester.pumpAndSettle();
           _expectPresentation(
             tester,
-            icon: LucideIcons.truck,
+            icon: Icons.local_shipping_outlined,
             background: AppColors.surfaceAlt,
             foreground: AppColors.textSecondary,
           );
@@ -404,85 +403,85 @@ void main() {
       for (final (status, icon, background, foreground) in const [
         (
           'order_placed',
-          LucideIcons.clipboardList,
+          Icons.list_alt_outlined,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'confirmed',
-          LucideIcons.clipboardList,
+          Icons.list_alt_outlined,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'batched',
-          LucideIcons.clipboardList,
+          Icons.list_alt_outlined,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'assigned',
-          LucideIcons.clipboardList,
+          Icons.list_alt_outlined,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'out_for_pickup',
-          LucideIcons.truck,
+          Icons.local_shipping_outlined,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'picked_up',
-          LucideIcons.package,
+          Icons.inventory_2_outlined,
           AppStatusColors.inProgressTint,
           AppStatusColors.inProgress,
         ),
         (
           'in_transit',
-          LucideIcons.package,
+          Icons.inventory_2_outlined,
           AppStatusColors.inProgressTint,
           AppStatusColors.inProgress,
         ),
         (
           'arrived_at_hub',
-          LucideIcons.package,
+          Icons.inventory_2_outlined,
           AppStatusColors.inProgressTint,
           AppStatusColors.inProgress,
         ),
         (
           'out_for_delivery',
-          LucideIcons.truck,
+          Icons.local_shipping_outlined,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'delivered',
-          LucideIcons.circleCheck,
+          Icons.check_circle_outline_outlined,
           AppStatusColors.successTint,
           AppStatusColors.success,
         ),
         (
           'failed_attempt',
-          LucideIcons.triangleAlert,
+          Icons.warning_amber_outlined,
           AppStatusColors.warningTint,
           AppStatusColors.warning,
         ),
         (
           'rescheduled',
-          LucideIcons.truck,
+          Icons.local_shipping_outlined,
           AppStatusColors.warningTint,
           AppStatusColors.warning,
         ),
         (
           'returned_to_sender',
-          LucideIcons.triangleAlert,
+          Icons.warning_amber_outlined,
           AppStatusColors.errorTint,
           AppStatusColors.error,
         ),
         (
           'cancelled',
-          LucideIcons.circleX,
+          Icons.cancel_outlined,
           AppStatusColors.neutralTint,
           AppStatusColors.neutral,
         ),
@@ -523,7 +522,7 @@ void main() {
         await tester.pumpAndSettle();
         _expectPresentation(
           tester,
-          icon: LucideIcons.circleCheck,
+          icon: Icons.check_circle_outline_outlined,
           background: AppStatusColors.successTint,
           foreground: AppStatusColors.success,
         );
@@ -552,8 +551,8 @@ void main() {
             _expectPresentation(
               tester,
               icon: hasPod
-                  ? LucideIcons.circleCheck
-                  : LucideIcons.truck,
+                  ? Icons.check_circle_outline_outlined
+                  : Icons.local_shipping_outlined,
               background: hasPod
                   ? AppStatusColors.successTint
                   : AppColors.surfaceAlt,
@@ -584,13 +583,13 @@ void main() {
           _expectPresentation(
             tester,
             id: id,
-            icon: LucideIcons.bell,
+            icon: Icons.notifications_outlined,
             background: AppColors.surfaceAlt,
             foreground: AppColors.textSecondary,
           );
         }
-        expect(find.byIcon(LucideIcons.triangleAlert), findsNothing);
-        expect(find.byIcon(LucideIcons.circleCheck), findsNothing);
+        expect(find.byIcon(Icons.warning_amber_outlined), findsNothing);
+        expect(find.byIcon(Icons.check_circle_outline_outlined), findsNothing);
       });
     });
   }

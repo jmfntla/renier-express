@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../config/design_tokens.dart';
@@ -126,7 +125,7 @@ class NotificationBellButton extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             const Icon(
-              LucideIcons.bell,
+              Icons.notifications_outlined,
               size: 20,
               color: AppColors.textPrimary,
             ),
@@ -743,7 +742,7 @@ void showErrorSnackBarOn(ScaffoldMessengerState messenger, String message) {
   messenger.showSnackBar(
     _statusSnackBar(
       message,
-      LucideIcons.octagonAlert,
+      Icons.report_outlined,
       AppStatusColors.error,
       AppStatusColors.errorTint,
     ),
@@ -754,7 +753,7 @@ void showSuccessSnackBarOn(ScaffoldMessengerState messenger, String message) {
   messenger.showSnackBar(
     _statusSnackBar(
       message,
-      LucideIcons.circleCheck,
+      Icons.check_circle_outline_outlined,
       AppStatusColors.success,
       AppStatusColors.successTint,
     ),
@@ -1153,7 +1152,7 @@ class CircleBackButton extends StatelessWidget {
   const CircleBackButton({
     required this.onPressed,
     super.key,
-    this.icon = LucideIcons.arrowLeft,
+    this.icon = Icons.arrow_back_rounded,
     this.tooltip = 'Back',
   });
 

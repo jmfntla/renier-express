@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -284,7 +283,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                     key: TestKeys.riderPickupBack,
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(
-                      LucideIcons.chevronLeft,
+                      Icons.arrow_back_ios_new_rounded,
                       size: 18,
                     ),
                   ),
@@ -306,7 +305,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                               TestKeys.riderPickupError,
                               EmptyStateCard(
                                 key: TestKeys.riderPickupError,
-                                icon: LucideIcons.circleAlert,
+                                icon: Icons.error_outline_outlined,
                                 title: 'Unable to load pickup',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -316,7 +315,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                               TestKeys.riderPickupNotFound,
                               const EmptyStateCard(
                                 key: TestKeys.riderPickupNotFound,
-                                icon: LucideIcons.route,
+                                icon: Icons.route_outlined,
                                 title: 'Pickup stop not found',
                                 message:
                                     'The selected pickup stop could not be loaded.',
@@ -424,7 +423,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                       ElevatedButton.icon(
                         key: TestKeys.popCameraButton,
                         onPressed: _isSubmitting ? null : _capturePhoto,
-                        icon: const Icon(LucideIcons.camera),
+                        icon: const Icon(Icons.photo_camera_outlined),
                         label: Text(
                           _photo == null ? 'Capture Photo' : 'Retake Photo',
                         ),
@@ -559,7 +558,7 @@ class _PickupCameraPlaceholder extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(
-            LucideIcons.camera,
+            Icons.photo_camera_outlined,
             size: 34,
             color: AppColors.textSecondary,
           ),

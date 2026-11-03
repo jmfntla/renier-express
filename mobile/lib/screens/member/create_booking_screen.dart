@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -990,7 +989,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
               IconButton(
                 key: TestKeys.bookingHeaderBack,
                 onPressed: _isSubmitting ? null : _goBack,
-                icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ),
           ),
@@ -1029,7 +1028,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         key: TestKeys.bookingIntradayToggle,
         contentPadding: EdgeInsets.zero,
         value: _isIntraday,
-        secondary: const Icon(LucideIcons.zap, color: AppColors.amber),
+        secondary: const Icon(Icons.flash_on_outlined, color: AppColors.amber),
         title: const Text('Request same-day pickup'),
         subtitle: Text(
           _isIntraday
@@ -1083,7 +1082,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         decoration: const InputDecoration(
           hintText: 'Juan Dela Cruz',
           prefixIcon: Icon(
-            LucideIcons.user,
+            Icons.person_outline_outlined,
             color: AppColors.textSecondary,
           ),
         ),
@@ -1107,7 +1106,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         decoration: const InputDecoration(
           hintText: '09171234567',
           prefixIcon: Icon(
-            LucideIcons.phone,
+            Icons.phone_outlined,
             color: AppColors.textSecondary,
           ),
         ),
@@ -1120,7 +1119,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       slot: 'pickup',
       fieldKey: TestKeys.bookingPickupAddress,
       controller: _pickupAddressController,
-      icon: LucideIcons.mapPin,
+      icon: Icons.location_on_outlined,
       hintText: 'Tap to pick on the map',
       onTap: () => _selectAddress(pickup: true),
       errorText: _pickupCoverageError,
@@ -1173,7 +1172,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         decoration: const InputDecoration(
           hintText: 'Maria Santos',
           prefixIcon: Icon(
-            LucideIcons.user,
+            Icons.person_outline_outlined,
             color: AppColors.primary,
           ),
         ),
@@ -1197,7 +1196,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         decoration: const InputDecoration(
           hintText: '09181234567',
           prefixIcon: Icon(
-            LucideIcons.phone,
+            Icons.phone_outlined,
             color: AppColors.textSecondary,
           ),
         ),
@@ -1210,7 +1209,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       slot: 'dropoff',
       fieldKey: TestKeys.bookingDropoffAddress,
       controller: _dropoffAddressController,
-      icon: LucideIcons.mapPin,
+      icon: Icons.location_on_outlined,
       hintText: 'Tap to pick on the map',
       onTap: () => _selectAddress(pickup: false),
       errorText: _dropoffCoverageError ?? _sameAddressError,
@@ -1301,14 +1300,14 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         _HandlingChip(
           chipKey: TestKeys.bookingFragileToggle,
           label: 'Fragile',
-          icon: LucideIcons.triangleAlert,
+          icon: Icons.warning_amber_outlined,
           selected: _isFragile,
           onChanged: (value) => setState(() => _isFragile = value),
         ),
         _HandlingChip(
           chipKey: TestKeys.bookingUprightToggle,
           label: 'Keep upright',
-          icon: LucideIcons.arrowUp,
+          icon: Icons.arrow_upward_rounded,
           selected: _keepUpright,
           onChanged: (value) => setState(() => _keepUpright = value),
         ),
@@ -1441,7 +1440,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       Row(
         children: [
           Icon(
-            LucideIcons.clock,
+            Icons.schedule_outlined,
             size: 16,
             color: Theme.of(context).colorScheme.tertiary,
           ),
@@ -1653,8 +1652,8 @@ class _SavedAddressChip extends StatelessWidget {
         ? '${selected!.label} - Change'
         : 'Select Saved ${isSender ? "Sender" : "Recipient"} Address';
     final IconData leadIcon = isSelected
-        ? LucideIcons.bookmarkCheck
-        : LucideIcons.bookmark;
+        ? Icons.bookmark_rounded
+        : Icons.bookmark_border_rounded;
 
     final fieldKey = isSender
         ? TestKeys.bookingSavedSender
@@ -1714,7 +1713,7 @@ class _SavedAddressChip extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Icon(LucideIcons.chevronRight, size: 20, color: chevronColor),
+              Icon(Icons.chevron_right_rounded, size: 20, color: chevronColor),
             ],
           ),
         ),
@@ -1754,8 +1753,8 @@ class _ImmediateSaveAddressButton extends StatelessWidget {
           onPressed: canSave ? onTap : null,
           icon: Icon(
             alreadySaved
-                ? LucideIcons.circleCheck
-                : LucideIcons.bookmarkPlus,
+                ? Icons.check_circle_outline_outlined
+                : Icons.bookmark_add_outlined,
             size: 18,
           ),
           label: Text(label),
@@ -1831,7 +1830,7 @@ class _SavedAddressPickerSheet extends StatelessWidget {
                     Navigator.pop(context);
                     onAddNew();
                   },
-                  icon: const Icon(LucideIcons.mapPinPlus),
+                  icon: const Icon(Icons.add_location_alt_outlined),
                   label: Text(
                     isSender ? 'Add a pickup location' : 'Add a recipient',
                   ),
@@ -1845,7 +1844,7 @@ class _SavedAddressPickerSheet extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          LucideIcons.bookmark,
+                          Icons.bookmark_border_rounded,
                           size: 48,
                           color: AppColors.textTertiary,
                         ),
@@ -1946,8 +1945,8 @@ class _SavedAddressTile extends StatelessWidget {
             children: [
               Icon(
                 isSender
-                    ? LucideIcons.store
-                    : LucideIcons.house,
+                    ? Icons.store_mall_directory_outlined
+                    : Icons.home_outlined,
                 color: isSender ? AppColors.accent : AppColors.primary,
                 size: 22,
               ),
@@ -2002,7 +2001,7 @@ class _SavedAddressTile extends StatelessWidget {
                 deleteKey,
                 IconButton(
                   key: deleteKey,
-                  icon: const Icon(LucideIcons.trash2, size: 20),
+                  icon: const Icon(Icons.delete_outline_outlined, size: 20),
                   color: AppColors.textTertiary,
                   onPressed: onDelete,
                   tooltip: 'Remove saved address',
@@ -2137,7 +2136,7 @@ class _AddressField extends StatelessWidget {
                   errorText: errorText ?? state.errorText,
                   prefixIcon: Icon(icon, color: AppColors.primary),
                   suffixIcon: const Icon(
-                    LucideIcons.map,
+                    Icons.map_outlined,
                     color: AppColors.primary,
                   ),
                 ),
@@ -2178,9 +2177,9 @@ class _TimeWindowPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const options = [
-      (TimeWindowPreference.morning, 'Morning', LucideIcons.sun),
-      (TimeWindowPreference.afternoon, 'Afternoon', LucideIcons.cloud),
-      (TimeWindowPreference.evening, 'Evening', LucideIcons.moon),
+      (TimeWindowPreference.morning, 'Morning', Icons.wb_sunny_outlined),
+      (TimeWindowPreference.afternoon, 'Afternoon', Icons.wb_cloudy_outlined),
+      (TimeWindowPreference.evening, 'Evening', Icons.nights_stay_outlined),
     ];
 
     return Column(
@@ -2300,7 +2299,7 @@ class _DateStub extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                  const Icon(LucideIcons.calendar, size: 16),
+                  const Icon(Icons.calendar_today_outlined, size: 16),
                 ],
               ),
             ],

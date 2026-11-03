@@ -1,6 +1,5 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -63,7 +62,7 @@ class _AccountFormPage extends StatelessWidget {
               IconButton(
                 key: TestKeys.accountBack,
                 onPressed: loading ? null : () => Navigator.of(context).pop(),
-                icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ),
           ),
@@ -220,7 +219,7 @@ class _ErrorBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(
-            LucideIcons.circleAlert,
+            Icons.error_outline_outlined,
             size: 18,
             color: AppStatusColors.error,
           ),
@@ -258,7 +257,7 @@ class _ToggleVisibility extends StatelessWidget {
       IconButton(
         key: TestKeys.accountPasswordVisibility(slot),
         icon: Icon(
-          obscure ? LucideIcons.eyeOff : LucideIcons.eye,
+          obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
           size: 20,
           color: AppColors.textSecondary,
         ),
@@ -349,7 +348,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     return _AccountFormPage(
       title: 'Edit Profile',
-      icon: LucideIcons.user,
+      icon: Icons.person_outline_outlined,
       iconTint: AppColors.primary,
       iconBg: AppColors.primaryTint,
       headline: 'Your details',
@@ -550,7 +549,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
 
     return _AccountFormPage(
       title: 'Change Email',
-      icon: LucideIcons.mail,
+      icon: Icons.mail_outline_outlined,
       iconTint: AppColors.accent,
       iconBg: AppColors.accentTint,
       headline: pending == null ? 'Update your email' : 'Confirm the new email',
@@ -567,7 +566,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
         borderColor: AppColors.border,
         child: Row(
           children: [
-            const IconTile.neutral(icon: LucideIcons.atSign),
+            const IconTile.neutral(icon: Icons.alternate_email_outlined),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -763,7 +762,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     return _AccountFormPage(
       title: 'Change Password',
-      icon: LucideIcons.lockKeyhole,
+      icon: Icons.lock_outlined,
       iconTint: AppColors.primary,
       iconBg: AppColors.primaryTint,
       headline: 'Choose a new password',

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -282,7 +281,7 @@ class _AdminCreateOrderScreenState
                 IconButton(
                   key: TestKeys.adminCreateOrderHeaderBack,
                   onPressed: _isSubmitting ? null : _goBack,
-                  icon: const Icon(LucideIcons.arrowLeft, size: 20),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
                 ),
               ),
             ),
@@ -317,7 +316,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderSenderName,
       controller: _senderNameCtrl,
       label: 'Sender Name *',
-      icon: LucideIcons.user,
+      icon: Icons.person_outline_outlined,
       hintText: 'Juan Dela Cruz',
       textCapitalization: TextCapitalization.words,
       inputFormatters: InputFormatters.personName(),
@@ -328,7 +327,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderSenderContact,
       controller: _senderContactCtrl,
       label: 'Sender Contact *',
-      icon: LucideIcons.phone,
+      icon: Icons.phone_outlined,
       hintText: '09171234567',
       keyboardType: TextInputType.phone,
       inputFormatters: InputFormatters.phone(),
@@ -343,7 +342,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderPickupAddress,
       controller: _pickupAddrCtrl,
       label: 'Pickup Address *',
-      icon: LucideIcons.mapPin,
+      icon: Icons.location_on_outlined,
       hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
       maxLines: 2,
       textCapitalization: TextCapitalization.words,
@@ -363,7 +362,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderDropoffAddress,
       controller: _dropoffAddrCtrl,
       label: 'Dropoff Address *',
-      icon: LucideIcons.target,
+      icon: Icons.adjust_outlined,
       hintText: '88 Katipunan Ave., Brgy. Loyola Heights, Quezon City',
       maxLines: 2,
       textCapitalization: TextCapitalization.words,
@@ -379,7 +378,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderRecipientName,
       controller: _recipientNameCtrl,
       label: 'Recipient Name *',
-      icon: LucideIcons.user,
+      icon: Icons.person_outline_outlined,
       hintText: 'Maria Santos',
       textCapitalization: TextCapitalization.words,
       inputFormatters: InputFormatters.personName(),
@@ -391,7 +390,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderRecipientContact,
       controller: _recipientContactCtrl,
       label: 'Recipient Contact *',
-      icon: LucideIcons.phone,
+      icon: Icons.phone_outlined,
       hintText: '09281234567',
       keyboardType: TextInputType.phone,
       inputFormatters: InputFormatters.phone(),
@@ -419,7 +418,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderItemDescription,
       controller: _itemDescCtrl,
       label: 'Item Description (optional)',
-      icon: LucideIcons.package,
+      icon: Icons.inventory_2_outlined,
       hintText: 'Hot Wheels 1:64 cars (x5), boxed',
       maxLines: 2,
       textCapitalization: TextCapitalization.sentences,
@@ -461,7 +460,7 @@ class _AdminCreateOrderScreenState
         key: TestKeys.adminCreateOrderCodAmount,
         controller: _codAmountCtrl,
         label: 'Item Amount to Collect *',
-        icon: LucideIcons.banknote,
+        icon: Icons.payments_outlined,
         hintText: '2500.00',
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: TextInputAction.done,
@@ -777,7 +776,7 @@ class _DateTile extends StatelessWidget {
           child: Row(
             children: [
               const Icon(
-                LucideIcons.calendar,
+                Icons.calendar_today_outlined,
                 size: 18,
                 color: AppColors.textSecondary,
               ),
@@ -801,7 +800,7 @@ class _DateTile extends StatelessWidget {
                 ),
               ),
               const Icon(
-                LucideIcons.chevronRight,
+                Icons.chevron_right_rounded,
                 color: AppColors.textTertiary,
                 size: 20,
               ),
@@ -822,9 +821,9 @@ class _TimeWindowPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const options = [
-      (TimeWindowPreference.morning, 'Morning', LucideIcons.sun),
-      (TimeWindowPreference.afternoon, 'Afternoon', LucideIcons.cloud),
-      (TimeWindowPreference.evening, 'Evening', LucideIcons.moon),
+      (TimeWindowPreference.morning, 'Morning', Icons.wb_sunny_outlined),
+      (TimeWindowPreference.afternoon, 'Afternoon', Icons.wb_cloudy_outlined),
+      (TimeWindowPreference.evening, 'Evening', Icons.nights_stay_outlined),
     ];
 
     return Column(

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -137,7 +136,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     if (isApproved) ...[
                                       const SizedBox(width: 6),
                                       const Icon(
-                                        LucideIcons.badgeCheck,
+                                        Icons.verified_outlined,
                                         size: 16,
                                         color: AppStatusColors.success,
                                       ),
@@ -150,7 +149,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
-                                        LucideIcons.phone,
+                                        Icons.phone_outlined,
                                         size: 13,
                                         color: AppColors.textTertiary,
                                       ),
@@ -190,8 +189,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               children: [
                                 IconTile(
                                   icon: isApproved
-                                      ? LucideIcons.circleCheck
-                                      : LucideIcons.clock,
+                                      ? Icons.check_circle_outline_outlined
+                                      : Icons.schedule_outlined,
                                   size: 36,
                                   background: AppColors.surface,
                                   color: isApproved
@@ -245,7 +244,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               children: [
                                 Expanded(
                                   child: _ProfileStat(
-                                    icon: LucideIcons.package,
+                                    icon: Icons.inventory_2_outlined,
                                     iconColor: AppColors.primary,
                                     value: totalBookings.toString(),
                                     label: 'Total Bookings',
@@ -254,7 +253,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 const _VerticalDivider(),
                                 Expanded(
                                   child: _ProfileStat(
-                                    icon: LucideIcons.check,
+                                    icon: Icons.check_rounded,
                                     iconColor: AppStatusColors.success,
                                     value: completedBookings.toString(),
                                     label: 'Completed',
@@ -263,7 +262,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 const _VerticalDivider(),
                                 Expanded(
                                   child: _ProfileStat(
-                                    icon: LucideIcons.hourglass,
+                                    icon: Icons.hourglass_top_outlined,
                                     iconColor: AppStatusColors.inProgress,
                                     value: activeBookings.toString(),
                                     label: 'Active',
@@ -288,35 +287,35 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           _SettingsGroup(
                             items: [
                               _SettingsItem(
-                                icon: LucideIcons.user,
+                                icon: Icons.person_outline_outlined,
                                 label: 'Edit Profile',
                                 testKey: TestKeys.memberProfileEditProfile,
                                 onTap: () =>
                                     context.push('/account/edit-profile'),
                               ),
                               _SettingsItem(
-                                icon: LucideIcons.mapPin,
+                                icon: Icons.location_on_outlined,
                                 label: 'Saved Addresses',
                                 testKey: TestKeys.memberProfileSavedAddresses,
                                 onTap: () =>
                                     context.push('/member/saved-addresses'),
                               ),
                               _SettingsItem(
-                                icon: LucideIcons.mail,
+                                icon: Icons.mail_outline_outlined,
                                 label: 'Change Email',
                                 testKey: TestKeys.memberProfileChangeEmail,
                                 onTap: () =>
                                     context.push('/account/change-email'),
                               ),
                               _SettingsItem(
-                                icon: LucideIcons.lockKeyhole,
+                                icon: Icons.lock_outlined,
                                 label: 'Change Password',
                                 testKey: TestKeys.memberProfileChangePassword,
                                 onTap: () =>
                                     context.push('/account/change-password'),
                               ),
                               _SettingsItem(
-                                icon: LucideIcons.bell,
+                                icon: Icons.notifications_outlined,
                                 label: 'Notification Preferences',
                                 testKey:
                                     TestKeys.memberProfilePushNotifications,
@@ -338,13 +337,13 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           _SettingsGroup(
                             items: [
                               _SettingsItem(
-                                icon: LucideIcons.circleQuestionMark,
+                                icon: Icons.help_outline_outlined,
                                 label: 'Help & FAQs',
                                 testKey: TestKeys.memberProfileHelpFaqs,
                                 onTap: () => context.push('/help-faqs'),
                               ),
                               _SettingsItem(
-                                icon: LucideIcons.fileSearch,
+                                icon: Icons.content_paste_search_outlined,
                                 label: 'Delivery Guidelines',
                                 testKey:
                                     TestKeys.memberProfileDeliveryGuidelines,
@@ -352,19 +351,19 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     context.push('/delivery-guidelines'),
                               ),
                               _SettingsItem(
-                                icon: LucideIcons.messagesSquare,
+                                icon: Icons.forum_outlined,
                                 label: 'Contact Support',
                                 testKey: TestKeys.memberProfileContactSupport,
                                 onTap: () => context.push('/contact-support'),
                               ),
                               _SettingsItem(
-                                icon: LucideIcons.fileText,
+                                icon: Icons.description_outlined,
                                 label: 'Terms of Service',
                                 testKey: TestKeys.memberProfileTermsOfService,
                                 onTap: () => context.push('/terms-of-service'),
                               ),
                               _SettingsItem(
-                                icon: LucideIcons.shield,
+                                icon: Icons.shield_outlined,
                                 label: 'Privacy Policy',
                                 testKey: TestKeys.memberProfilePrivacyPolicy,
                                 onTap: () => context.push('/privacy-policy'),
@@ -533,7 +532,7 @@ class _SettingsRow extends StatelessWidget {
                 ),
               ),
               const Icon(
-                LucideIcons.chevronRight,
+                Icons.chevron_right_rounded,
                 color: AppColors.textTertiary,
               ),
             ],

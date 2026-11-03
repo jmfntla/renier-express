@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../config/design_tokens.dart';
 
@@ -58,7 +57,7 @@ StatusStyle statusStyleFor(String status) {
       return const StatusStyle(
         foreground: AppStatusColors.success,
         background: AppStatusColors.successTint,
-        icon: LucideIcons.circleCheck,
+        icon: Icons.check_circle_outline_outlined,
       );
 
     // Accepted, waiting to be worked on.
@@ -66,13 +65,13 @@ StatusStyle statusStyleFor(String status) {
       return const StatusStyle(
         foreground: AppStatusColors.confirmed,
         background: AppStatusColors.confirmedTint,
-        icon: LucideIcons.calendarCheck,
+        icon: Icons.event_available_outlined,
       );
     case 'available':
       return const StatusStyle(
         foreground: AppStatusColors.confirmed,
         background: AppStatusColors.confirmedTint,
-        icon: LucideIcons.userCheck,
+        icon: Icons.how_to_reg_outlined,
       );
 
     // Awaiting someone else's move.
@@ -82,7 +81,7 @@ StatusStyle statusStyleFor(String status) {
       return const StatusStyle(
         foreground: AppStatusColors.pending,
         background: AppStatusColors.pendingTint,
-        icon: LucideIcons.clock,
+        icon: Icons.schedule_outlined,
       );
 
     // Under way. Same colour throughout the moving part of the run, so the
@@ -92,31 +91,31 @@ StatusStyle statusStyleFor(String status) {
       return const StatusStyle(
         foreground: AppStatusColors.inProgress,
         background: AppStatusColors.inProgressTint,
-        icon: LucideIcons.package,
+        icon: Icons.inventory_2_outlined,
       );
     case 'assigned':
       return const StatusStyle(
         foreground: AppStatusColors.inProgress,
         background: AppStatusColors.inProgressTint,
-        icon: LucideIcons.contactRound,
+        icon: Icons.badge_outlined,
       );
     case 'out_for_pickup':
       return const StatusStyle(
         foreground: AppStatusColors.inProgress,
         background: AppStatusColors.inProgressTint,
-        icon: LucideIcons.inbox,
+        icon: Icons.move_to_inbox_outlined,
       );
     case 'picked_up':
       return const StatusStyle(
         foreground: AppStatusColors.inProgress,
         background: AppStatusColors.inProgressTint,
-        icon: LucideIcons.inbox,
+        icon: Icons.move_to_inbox_outlined,
       );
     case 'arrived_at_hub':
       return const StatusStyle(
         foreground: AppStatusColors.inProgress,
         background: AppStatusColors.inProgressTint,
-        icon: LucideIcons.warehouse,
+        icon: Icons.warehouse_outlined,
       );
     case 'in_transit':
     case 'active':
@@ -124,13 +123,13 @@ StatusStyle statusStyleFor(String status) {
       return const StatusStyle(
         foreground: AppStatusColors.inProgress,
         background: AppStatusColors.inProgressTint,
-        icon: LucideIcons.truck,
+        icon: Icons.local_shipping_outlined,
       );
     case 'out_for_delivery':
       return const StatusStyle(
         foreground: AppStatusColors.inProgress,
         background: AppStatusColors.inProgressTint,
-        icon: LucideIcons.motorbike,
+        icon: Icons.electric_moped_outlined,
       );
 
     // Went wrong, still recoverable.
@@ -139,13 +138,13 @@ StatusStyle statusStyleFor(String status) {
       return const StatusStyle(
         foreground: AppStatusColors.warning,
         background: AppStatusColors.warningTint,
-        icon: LucideIcons.circleAlert,
+        icon: Icons.error_outline_outlined,
       );
     case 'rescheduled':
       return const StatusStyle(
         foreground: AppStatusColors.warning,
         background: AppStatusColors.warningTint,
-        icon: LucideIcons.calendarSync,
+        icon: Icons.event_repeat_outlined,
       );
 
     // Went wrong, and that is the end of it.
@@ -153,14 +152,14 @@ StatusStyle statusStyleFor(String status) {
       return const StatusStyle(
         foreground: AppStatusColors.error,
         background: AppStatusColors.errorTint,
-        icon: LucideIcons.clipboardPaste,
+        icon: Icons.assignment_return_outlined,
       );
     case 'failed':
     case 'suspended':
       return const StatusStyle(
         foreground: AppStatusColors.error,
         background: AppStatusColors.errorTint,
-        icon: LucideIcons.octagonAlert,
+        icon: Icons.report_outlined,
       );
 
     // Called off, or simply not doing anything.
@@ -168,19 +167,19 @@ StatusStyle statusStyleFor(String status) {
       return const StatusStyle(
         foreground: AppStatusColors.neutral,
         background: AppStatusColors.neutralTint,
-        icon: LucideIcons.circleX,
+        icon: Icons.cancel_outlined,
       );
     case 'offline':
       return const StatusStyle(
         foreground: AppStatusColors.neutral,
         background: AppStatusColors.neutralTint,
-        icon: LucideIcons.cloudOff,
+        icon: Icons.cloud_off_outlined,
       );
   }
 
   return const StatusStyle(
     foreground: AppStatusColors.inProgress,
     background: AppStatusColors.inProgressTint,
-    icon: LucideIcons.truck,
+    icon: Icons.local_shipping_outlined,
   );
 }

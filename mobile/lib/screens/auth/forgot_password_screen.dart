@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -171,7 +170,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               IconButton(
                 key: TestKeys.forgotPasswordBack,
                 onPressed: () => context.go('/login'),
-                icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ),
           ),
@@ -276,7 +275,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               child: Row(
                 children: [
                   const Icon(
-                    LucideIcons.mailCheck,
+                    Icons.mark_email_read_outlined,
                     color: AppStatusColors.success,
                     size: 22,
                   ),
@@ -326,8 +325,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? LucideIcons.eye
-                          : LucideIcons.eyeOff,
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
                       size: 20,
                     ),
                   ),
@@ -401,7 +400,7 @@ class _ResetDoneCard extends StatelessWidget {
           child: Row(
             children: [
               const Icon(
-                LucideIcons.circleCheck,
+                Icons.check_circle_outline_outlined,
                 color: AppStatusColors.success,
                 size: 22,
               ),

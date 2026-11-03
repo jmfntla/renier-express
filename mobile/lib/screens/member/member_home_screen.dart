@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -193,7 +192,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                                   child: Row(
                                     children: [
                                       const IconTile(
-                                        icon: LucideIcons.package,
+                                        icon: Icons.inventory_2_outlined,
                                         size: 48,
                                       ),
                                       const SizedBox(width: 14),
@@ -225,7 +224,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                                       ),
                                       const SizedBox(width: 8),
                                       const Icon(
-                                        LucideIcons.chevronRight,
+                                        Icons.chevron_right_rounded,
                                         color: AppColors.textTertiary,
                                       ),
                                     ],
@@ -277,7 +276,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               TestKeys.memberHomeError,
                               EmptyStateCard(
                                 key: TestKeys.memberHomeError,
-                                icon: LucideIcons.circleAlert,
+                                icon: Icons.error_outline_outlined,
                                 title: 'Failed to load bookings',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -287,7 +286,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               TestKeys.memberHomeEmptyActive,
                               const EmptyStateCard(
                                 key: TestKeys.memberHomeEmptyActive,
-                                icon: LucideIcons.package,
+                                icon: Icons.inventory_2_outlined,
                                 title: 'No ongoing orders',
                                 message:
                                     'Your other active bookings will appear here.',
@@ -319,7 +318,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               TestKeys.memberHomeEmptyRecent,
                               const EmptyStateCard(
                                 key: TestKeys.memberHomeEmptyRecent,
-                                icon: LucideIcons.history,
+                                icon: Icons.history_outlined,
                                 title: 'No recent orders',
                                 message:
                                     'Delivered bookings will show up here.',
@@ -496,7 +495,7 @@ class _MemberOrderCard extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                const IconTile.neutral(icon: LucideIcons.package),
+                const IconTile.neutral(icon: Icons.inventory_2_outlined),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/design_tokens.dart';
@@ -234,7 +233,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                   key: TestKeys.adminMemberReviewClose,
                   tooltip: 'Close',
                   onPressed: _busy != null ? null : _leave,
-                  icon: const Icon(LucideIcons.x),
+                  icon: const Icon(Icons.close_rounded),
                 ),
               ),
             ),
@@ -294,7 +293,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            LucideIcons.contactRound,
+                            Icons.badge_outlined,
                             size: 15,
                             color: AppStatusColors.warning,
                           ),
@@ -314,22 +313,22 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: LucideIcons.contactRound,
+                    icon: Icons.badge_outlined,
                     title: 'DCPH ID Photo',
                     children: [_buildPhotoSection(context)],
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: LucideIcons.user,
+                    icon: Icons.person_outline_outlined,
                     title: 'Applicant Details',
                     children: [
                       _InfoLine(
-                        icon: LucideIcons.phone,
+                        icon: Icons.phone_outlined,
                         text: member.contactNumber,
                       ),
                       const SizedBox(height: 6),
                       _InfoLine(
-                        icon: LucideIcons.mail,
+                        icon: Icons.mail_outline_outlined,
                         text: member.email,
                       ),
                     ],
@@ -425,7 +424,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
   Widget _buildRejectionSection(BuildContext context) {
     final busy = _busy != null;
     return FormSection(
-      icon: LucideIcons.ban,
+      icon: Icons.block_outlined,
       title: 'Reject ${widget.member.fullName}?',
       children: [
         Text('Reason sent to applicant', style: fieldLabelStyle(context)),
@@ -516,7 +515,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              LucideIcons.imageOff,
+              Icons.broken_image_outlined,
               size: 32,
               color: AppColors.textTertiary,
             ),
@@ -538,7 +537,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
               ),
               TextButton.icon(
                 onPressed: _fetchPhoto,
-                icon: const Icon(LucideIcons.refreshCw, size: 18),
+                icon: const Icon(Icons.refresh_outlined, size: 18),
                 label: const Text('Try again'),
               ),
             ],
@@ -578,7 +577,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                   color: AppColors.surfaceAlt,
                   child: const Center(
                     child: Icon(
-                      LucideIcons.imageOff,
+                      Icons.broken_image_outlined,
                       color: AppColors.textTertiary,
                       size: 36,
                     ),
@@ -602,8 +601,8 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                     children: [
                       Icon(
                         _photoExpanded
-                            ? LucideIcons.zoomOut
-                            : LucideIcons.zoomIn,
+                            ? Icons.zoom_out_outlined
+                            : Icons.zoom_in_outlined,
                         size: 14,
                         color: AppColors.surface,
                       ),
@@ -707,8 +706,8 @@ class _ReasonOption extends StatelessWidget {
           children: [
             Icon(
               selected
-                  ? LucideIcons.circleDot
-                  : LucideIcons.circle,
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
               size: 18,
               color: selected ? AppColors.primary : AppColors.textTertiary,
             ),

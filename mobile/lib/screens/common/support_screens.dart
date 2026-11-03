@@ -1,6 +1,5 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/design_tokens.dart';
@@ -26,7 +25,7 @@ class _InfoPage extends StatelessWidget {
               IconButton(
                 key: TestKeys.supportBack,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ),
           ),
@@ -378,7 +377,7 @@ class ContactSupportScreen extends StatelessWidget {
               IconButton(
                 key: TestKeys.supportContactBack,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ),
           ),
@@ -415,7 +414,7 @@ class ContactSupportScreen extends StatelessWidget {
                         TestKeys.supportContactRow('Renier Alvarez'),
                         _ContactRow(
                           key: TestKeys.supportContactRow('Renier Alvarez'),
-                          icon: LucideIcons.messageCircle,
+                          icon: Icons.chat_bubble_outline_outlined,
                           iconBg: AppColors.primaryTint,
                           iconColor: AppColors.primary,
                           label: 'Facebook',
@@ -431,7 +430,7 @@ class ContactSupportScreen extends StatelessWidget {
                         TestKeys.supportContactRow('Nette Flores'),
                         _ContactRow(
                           key: TestKeys.supportContactRow('Nette Flores'),
-                          icon: LucideIcons.messageCircle,
+                          icon: Icons.chat_bubble_outline_outlined,
                           iconBg: AppColors.primaryTint,
                           iconColor: AppColors.primary,
                           label: 'Facebook',
@@ -479,17 +478,17 @@ class ContactSupportScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       _TipRow(
-                        icon: LucideIcons.tag,
+                        icon: Icons.tag_outlined,
                         text: 'Include your booking reference number',
                       ),
                       const SizedBox(height: 6),
                       _TipRow(
-                        icon: LucideIcons.user,
+                        icon: Icons.person_outline_outlined,
                         text: 'Provide your registered name or email',
                       ),
                       const SizedBox(height: 6),
                       _TipRow(
-                        icon: LucideIcons.fileText,
+                        icon: Icons.description_outlined,
                         text: 'Describe the issue as clearly as possible',
                       ),
                     ],
@@ -559,7 +558,7 @@ class _ContactRow extends StatelessWidget {
               ),
             ),
             const Icon(
-              LucideIcons.externalLink,
+              Icons.open_in_new_rounded,
               size: 16,
               color: AppColors.textTertiary,
             ),

@@ -54,7 +54,8 @@ ALLOWED_FILES = {
     "mobile/android/app/src/main/AndroidManifest.xml",
     "mobile/android/app/google-services.json",
 }
-# Approved 2026-11-04: Lucide icon set. pubspec + lockfile for the package.
+# Approved 2026-11-04: icon set changes (Lucide, then back to outlined
+# Material). pubspec + lockfile while the package came and went.
 ALLOWED_FILES |= {"mobile/pubspec.yaml", "mobile/pubspec.lock"}
 # Approved 2026-11-04 behaviour/content changes, with the tests that pin them:
 # - web support content (FAQ, privacy, terms, Facebook contacts) -> the
@@ -67,8 +68,8 @@ ALLOWED_FILES |= {
     "mobile/test/member_home_screen_test.dart",
 }
 
-# Test files may change ONLY icon references (Icons.x -> LucideIcons.y) and
-# the lucide import; ICON_ONLY_CHECK enforces that line by line.
+# Test files may change ONLY icon references (Icons.x <-> other Icons.x /
+# LucideIcons.y) and the lucide import; enforced line by line below.
 ICON_RE = re.compile(r"\b(?:Icons|LucideIcons)\.\w+")
 ICON_IMPORT = "import 'package:lucide_icons_flutter/lucide_icons.dart';"
 

@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../config/design_tokens.dart';
@@ -366,13 +365,13 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   MapControlButton(
-                    icon: LucideIcons.maximize,
+                    icon: Icons.fullscreen_outlined,
                     onTap: _openFullscreen,
                     tooltip: 'Fullscreen',
                   ),
                   const SizedBox(width: 6),
                   MapControlButton(
-                    icon: LucideIcons.externalLink,
+                    icon: Icons.open_in_new_rounded,
                     onTap: () => launchMapsLocation(
                       _mapsTarget().latitude,
                       _mapsTarget().longitude,
@@ -388,14 +387,14 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
               child: Column(
                 children: [
                   MapControlButton(
-                    icon: LucideIcons.plus,
+                    icon: Icons.add_rounded,
                     onTap: () =>
                         _controller?.animateCamera(CameraUpdate.zoomIn()),
                     tooltip: 'Zoom in',
                   ),
                   const SizedBox(height: 6),
                   MapControlButton(
-                    icon: LucideIcons.minus,
+                    icon: Icons.remove_rounded,
                     onTap: () =>
                         _controller?.animateCamera(CameraUpdate.zoomOut()),
                     tooltip: 'Zoom out',

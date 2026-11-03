@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -67,12 +66,12 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(LucideIcons.camera),
+              leading: const Icon(Icons.photo_camera_outlined),
               title: const Text('Take a Photo'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(LucideIcons.images),
+              leading: const Icon(Icons.photo_library_outlined),
               title: const Text('Choose from Gallery'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
             ),
@@ -207,7 +206,7 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
                     border: Border.all(color: AppColors.surface, width: 2),
                   ),
                   child: Icon(
-                    LucideIcons.camera,
+                    Icons.photo_camera_outlined,
                     size: badgeIconSize,
                     color: Colors.white,
                   ),
