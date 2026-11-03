@@ -1,6 +1,8 @@
 # Visual Refresh (reskin) -- spec and working plan
 
-Branch `feature/visual-refresh`. The source design is the Figma file "RE Copy"
+Branch `feature/visual-refresh`. **This is an experiment, not a pending
+release:** it stays on its own branch and is not merged into `main` unless the
+team decides to adopt it after full testing. The source design is the Figma file "RE Copy"
 (https://www.figma.com/design/By3LvcXVIppfYIXPTNc6Ka/RE-Copy). It covers 11
 frames (6 member booking flow, 1 admin home, 4 rider). This document turns
 those frames into a design language and applies it to **every** screen in the
@@ -223,7 +225,7 @@ only that; `[x]` marks one that has also had its own pass and a render.
 ### Phase 7 -- QA
 - [ ] Render every screen with the harness at 1.0 and 1.3 text scale
 - [ ] On-device pass on the Galaxy A51 (see the ADB notes in memory)
-- [ ] PR into `main`
+- [ ] Decide whether to adopt the reskin (no merge into `main` until then)
 
 ## 5. Working on it
 
