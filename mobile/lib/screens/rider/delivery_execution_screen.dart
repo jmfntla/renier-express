@@ -376,10 +376,12 @@ class _DeliveryExecutionScreenState
             actionLabel: 'Pickup stop',
             scheduleLabel: 'Pickup date',
             scheduleValue: _formatCalendarDate(detail.pickupDate),
+            // The stop being worked is the white card; the other end of the
+            // order sits back on the grey tone.
             tint: _currentStopType == 'PICKUP'
-                ? AppColors.primaryTint
-                : Colors.white,
-            accent: AppColors.primary,
+                ? AppColors.surface
+                : AppColors.surfaceAlt,
+            accent: AppColors.accent,
             latitude: pickupLatLng?.latitude,
             longitude: pickupLatLng?.longitude,
             riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
@@ -401,9 +403,9 @@ class _DeliveryExecutionScreenState
             scheduleLabel: 'Delivery date',
             scheduleValue: _formatCalendarDate(detail.deliveryDate),
             tint: _currentStopType == 'DELIVERY'
-                ? const Color(0xFFFFF1F2)
-                : Colors.white,
-            accent: const Color(0xFFD9465A),
+                ? AppColors.surface
+                : AppColors.surfaceAlt,
+            accent: AppColors.primary,
             latitude: deliveryLatLng?.latitude,
             longitude: deliveryLatLng?.longitude,
             riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
@@ -541,31 +543,10 @@ class _DeliveryExecutionScreenState
               const SectionHeader(title: 'Update Status'),
               const SizedBox(height: 12),
               if (sequenceBlock != null) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.amberTint,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.amber),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 18,
-                        color: AppColors.amber,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          sequenceBlock,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: AppColors.amber),
-                        ),
-                      ),
-                    ],
-                  ),
+                AlertCard(
+                  tone: AlertTone.warning,
+                  icon: Icons.lock_outline_rounded,
+                  child: Text(sequenceBlock),
                 ),
                 const SizedBox(height: 12),
               ],

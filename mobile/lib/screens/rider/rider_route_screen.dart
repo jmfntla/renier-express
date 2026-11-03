@@ -427,7 +427,6 @@ class _RouteSummaryCard extends StatelessWidget {
     final accent = allDone ? AppColors.accent : AppColors.primary;
 
     return SurfaceCard(
-      tint: allDone ? AppColors.accentTint : AppColors.primaryTint,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -590,11 +589,9 @@ class _RouteStopCard extends StatelessWidget {
     final typeColor = isPickup ? AppColors.accent : AppColors.primary;
     final typeTint = isPickup ? AppColors.accentTint : AppColors.primaryTint;
 
-    final cardTint = stop.isCompleted
-        ? AppColors.accentTint
-        : isActive
-        ? typeTint
-        : Colors.white;
+    // The current stop is the white card with the red outline; finished stops
+    // drop back to the grey canvas tone.
+    final cardTint = stop.isCompleted ? AppColors.surfaceAlt : AppColors.surface;
 
     // The stop's own destination leads; the other end of the order follows as
     // context. Rendering the order's endpoints made a pickup stop and a
@@ -611,7 +608,9 @@ class _RouteStopCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: cardTint,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: isActive && !stop.isCompleted
+                ? Border.all(color: AppColors.primary, width: 1.5)
+                : Border.all(color: AppColors.border),
           ),
           clipBehavior: Clip.antiAlias,
           child: IntrinsicHeight(
@@ -858,28 +857,17 @@ class _SequenceBadge extends StatelessWidget {
       height: 32,
       decoration: BoxDecoration(
         color: isCompleted
-            ? AppColors.accentTint
+            ? AppColors.borderStrong
             : isActive
             ? typeColor
-            : AppColors.surfaceAlt,
+            : AppColors.ink,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: isCompleted
-              ? AppColors.accent
-              : isActive
-              ? typeColor
-              : typeColor.withValues(alpha: 0.5),
-        ),
       ),
       child: Center(
         child: Text(
           '$sequence',
           style: TextStyle(
-            color: isCompleted
-                ? AppColors.accent
-                : isActive
-                ? Colors.white
-                : typeColor,
+            color: isCompleted ? AppColors.textSecondary : Colors.white,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),

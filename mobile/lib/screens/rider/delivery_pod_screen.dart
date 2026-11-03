@@ -827,30 +827,10 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (codUnpaidBlocked) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.amberTint,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.amber),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.warning_amber_rounded,
-                            color: AppColors.amber,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'COD payment required to complete delivery',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.amber),
-                            ),
-                          ),
-                        ],
-                      ),
+                    const AlertCard(
+                      tone: AlertTone.warning,
+                      icon: Icons.warning_amber_rounded,
+                      child: Text('COD payment required to complete delivery'),
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -1297,7 +1277,7 @@ class _CameraPlaceholder extends StatelessWidget {
     return CustomPaint(
       painter: _GridPainter(),
       child: Container(
-        color: const Color(0xFF3D4B5C),
+        color: AppColors.ink,
         child: const Center(
           child: Icon(
             Icons.photo_camera_outlined,

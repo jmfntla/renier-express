@@ -21,6 +21,7 @@ import 'package:renier_express/screens/admin/admin_home_screen.dart';
 import 'package:renier_express/screens/member/create_booking_screen.dart';
 import 'package:renier_express/screens/member/member_home_screen.dart';
 import 'package:renier_express/screens/rider/rider_home_screen.dart';
+import 'package:renier_express/screens/rider/rider_route_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/utils/philippine_time.dart';
@@ -342,5 +343,19 @@ void main() {
       ),
     );
     await shot(tester, 'admin_home');
+  });
+
+  testWidgets('rider route', (tester) async {
+    await setupShot(tester, height: 1500);
+    final repo = ShotRepo();
+    await tester.pumpWidget(
+      routedApp(
+        repo,
+        shotUser(UserRole.rider, 'Dino Rider'),
+        const RiderRouteScreen(initialBatchId: 'batch-1'),
+        '/rider/route',
+      ),
+    );
+    await shot(tester, 'rider_route');
   });
 }
