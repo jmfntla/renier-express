@@ -692,11 +692,13 @@ class InfoPill extends StatelessWidget {
             Icon(icon, size: 14, color: foregroundColor),
             const SizedBox(width: 6),
           ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: foregroundColor,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: foregroundColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -1568,6 +1570,66 @@ class TimelineStop extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Top of a home tab: initials avatar, the greeting, an optional subtitle and
+/// a trailing action (the bell). Sits on the canvas -- no bar behind it.
+class GreetingHeader extends StatelessWidget {
+  const GreetingHeader({
+    required this.name,
+    required this.greeting,
+    super.key,
+    this.subtitle,
+    this.trailing,
+  });
+
+  /// Full name, used only for the avatar's initials.
+  final String name;
+  final String greeting;
+  final Widget? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.background,
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+      child: Row(
+        children: [
+          InitialsAvatar(name: name, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  greeting,
+                  style: GoogleFonts.geist(
+                    fontSize: 19,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  DefaultTextStyle.merge(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                    child: subtitle!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+        ],
+      ),
     );
   }
 }
