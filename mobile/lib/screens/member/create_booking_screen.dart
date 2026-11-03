@@ -527,7 +527,11 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
             if (token == null) throw StateError('Signed out');
             created = await ref
                 .read(backendRepositoryProvider)
-                .createSavedAddress(token, address: address, isSender: isSender);
+                .createSavedAddress(
+                  token,
+                  address: address,
+                  isSender: isSender,
+                );
           },
         ),
       ),
@@ -1015,7 +1019,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   );
 
   List<Widget> _addressFields() => [
-    Text('Pickup Details', style: Theme.of(context).textTheme.titleLarge),
+    const FormSectionTitle('Pickup Details'),
     const SizedBox(height: 14),
     // Saved sender address button — always visible
     TestKeys.semantics(
@@ -1061,7 +1065,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     ),
     const SizedBox(height: 14),
 
-    Text('Sender Name *', style: Theme.of(context).textTheme.titleMedium),
+    Text('Sender Name *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     TestKeys.semantics(
       TestKeys.bookingSenderName,
@@ -1077,12 +1081,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
             Validators.personName(value, label: 'Sender name'),
         decoration: const InputDecoration(
           hintText: 'Juan Dela Cruz',
-          prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.teal),
+          prefixIcon: Icon(
+            Icons.person_outline_rounded,
+            color: AppColors.textSecondary,
+          ),
         ),
       ),
     ),
     const SizedBox(height: 14),
-    Text('Sender Phone *', style: Theme.of(context).textTheme.titleMedium),
+    Text('Sender Phone *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     TestKeys.semantics(
       TestKeys.bookingSenderContact,
@@ -1098,12 +1105,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
             Validators.philippineMobile(value, label: 'Sender phone'),
         decoration: const InputDecoration(
           hintText: '09171234567',
-          prefixIcon: Icon(Icons.phone_outlined, color: AppColors.teal),
+          prefixIcon: Icon(
+            Icons.phone_outlined,
+            color: AppColors.textSecondary,
+          ),
         ),
       ),
     ),
     const SizedBox(height: 14),
-    Text('Pickup Address *', style: Theme.of(context).textTheme.titleMedium),
+    Text('Pickup Address *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     _AddressField(
       slot: 'pickup',
@@ -1133,7 +1143,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     const SizedBox(height: 18),
 
     // ── Delivery / Recipient section ────────────────
-    Text('Delivery Details', style: Theme.of(context).textTheme.titleLarge),
+    const FormSectionTitle('Delivery Details'),
     const SizedBox(height: 14),
 
     // Saved recipient address button — always visible
@@ -1145,7 +1155,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     ),
     const SizedBox(height: 14),
 
-    Text('Recipient Name *', style: Theme.of(context).textTheme.titleMedium),
+    Text('Recipient Name *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     TestKeys.semantics(
       TestKeys.bookingRecipientName,
@@ -1169,7 +1179,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       ),
     ),
     const SizedBox(height: 14),
-    Text('Recipient Phone *', style: Theme.of(context).textTheme.titleMedium),
+    Text('Recipient Phone *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     TestKeys.semantics(
       TestKeys.bookingRecipientContact,
@@ -1185,12 +1195,15 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
             Validators.philippineMobile(value, label: 'Recipient phone'),
         decoration: const InputDecoration(
           hintText: '09181234567',
-          prefixIcon: Icon(Icons.phone_outlined, color: AppColors.primary),
+          prefixIcon: Icon(
+            Icons.phone_outlined,
+            color: AppColors.textSecondary,
+          ),
         ),
       ),
     ),
     const SizedBox(height: 14),
-    Text('Delivery Address *', style: Theme.of(context).textTheme.titleMedium),
+    Text('Delivery Address *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     _AddressField(
       slot: 'dropoff',
@@ -1240,10 +1253,10 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   List<Widget> _parcelFields() => [
     Text(
       'What are you sending?',
-      style: Theme.of(context).textTheme.titleLarge,
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 22),
     ),
     const SizedBox(height: 14),
-    Text('Item Description *', style: Theme.of(context).textTheme.titleMedium),
+    Text('Item Description *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     TestKeys.semantics(
       TestKeys.bookingItemDescription,
@@ -1614,13 +1627,13 @@ class _SavedAddressChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSelected = selected != null;
-    final Color bgColor = AppColors.tealTint;
-    final Color borderColor = AppColors.teal.withValues(
-      alpha: isSelected ? 0.9 : 0.4,
-    );
-    final Color iconColor = AppColors.teal;
-    final Color textColor = AppColors.teal;
-    final Color chevronColor = AppColors.teal;
+    const Color bgColor = AppColors.surface;
+    final Color borderColor = isSelected
+        ? AppColors.primary
+        : AppColors.borderStrong;
+    const Color iconColor = AppColors.primary;
+    const Color textColor = AppColors.textPrimary;
+    const Color chevronColor = AppColors.textTertiary;
     final String mainText = preselectedLabel != null
         ? 'Preselected: $preselectedLabel - Change'
         : selected != null
@@ -1671,14 +1684,14 @@ class _SavedAddressChip extends StatelessWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(999),
+                          color: AppColors.surfaceAlt,
+                          borderRadius: const BorderRadius.all(AppRadii.pill),
                         ),
                         child: Text(
                           '$savedCount',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
-                                color: AppColors.teal,
+                                color: AppColors.textSecondary,
                                 fontWeight: FontWeight.w700,
                               ),
                         ),

@@ -1633,3 +1633,11 @@ class GreetingHeader extends StatelessWidget {
     );
   }
 }
+
+/// Label above a form field: small, semibold, secondary ink.
+TextStyle? fieldLabelStyle(BuildContext context) =>
+    Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textSecondary,
+    );

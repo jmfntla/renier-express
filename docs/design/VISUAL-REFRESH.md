@@ -132,20 +132,28 @@ Status: `[x]` done, `[~]` partly, `[ ]` not started.
 - [x] Segmented booking step bar, flat title bars, cool Material neutrals
 
 ### Phase 1 -- theme and component kit
-- [ ] Tokens: add `ink`, card radius 14, pill radius 8
-- [ ] Theme: outlined button neutral, text button, chip, switch, checkbox/radio,
-      dialog, bottom sheet, snackbar, app bar, tab bar, progress, divider,
-      list tile, date picker, segmented button
-- [ ] Kit: `CircleBackButton`, `GreetingHeader`, `IconTile`, `ListRowCard`,
-      `QuickActionTile`, `SelectableOptionCard`, `TimelineAddressCard`,
-      `InfoFieldCard`, `AlertCard`, `HeroCard`, `SequenceBadge`,
-      `BottomActionBar`, `EyebrowText`, `FormSectionTitle`, `StatusPill`
-- [ ] Restyle existing kit: `SurfaceCard`, `InfoPill`, `StatTile`,
-      `EmptyStateCard`, `SectionHeader`, `AppTopBar`, `CenteredTitleBar`,
-      `AppNavBar`, `AppConfirmationDialog`, `FormScreen`, `BookingStageScaffold`
+- [x] Tokens: `ink`, card radius 14, pill radius 8
+- [x] Theme: outlined button neutral, filled button, chip, switch, checkbox,
+      radio, dialog, bottom sheet (no global drag handle -- sheets set their
+      own), snackbar (ink), app bar (canvas, centred), tab bar, progress,
+      divider, list tile, date picker, segmented button, popup menu
+- [x] Kit in `app_ui.dart`: `IconTile`, `CircleBackButton`, `EyebrowText`,
+      `FormSectionTitle`, `fieldLabelStyle()`, `ListRowCard`,
+      `QuickActionTile`, `AlertCard`, `HeroCard`, `SequenceBadge`,
+      `BottomActionBar`, `InitialsAvatar`, `TimelineStop`, `GreetingHeader`
+- [x] Restyled: `SurfaceCard`, `InfoPill` (label now shrinks), `StatTile`,
+      `EmptyStateCard`, `SectionHeader`, `CenteredTitleBar`, `AppNavBar`,
+      `DashboardBrandBar` (now unused by the homes), `BookingStageNavigation`
+      (white bar), `BookingStepHeader` (segmented)
+- [ ] Not yet built (build when the first screen needs it):
+      `SelectableOptionCard`, `InfoFieldCard`, price/total rows
+- [ ] Still to restyle: `AppTopBar`, `AppConfirmationDialog` actions,
+      `FormScreen`
 
 ### Phase 2 -- shells and shared widgets
-- [ ] `member_shell_screen`, `rider_shell_screen`, `admin_shell_screen`
+- [~] `member_shell_screen`, `rider_shell_screen`, `admin_shell_screen`
+      (nav bar restyled via `AppNavBar`; doc comments still mention the
+      brand bar)
 - [ ] `form_screen`, `booking_stage_scaffold`, `booking_review_section`,
       `parcel_measurements`, `offline_banner`, `simulated_clock_banner`,
       `email_verification_banner`, `map_fullscreen_page`, `route_preview_map`
@@ -153,15 +161,22 @@ Status: `[x]` done, `[~]` partly, `[ ]` not started.
       `developer_mode_tile`, `app_version_label`
 
 ### Phase 3 -- member (Figma-backed first)
-- [ ] `member_home_screen` (Figma: home)
-- [ ] `create_booking_screen` (Figma: booking, order-details x2, confirm order)
+- [x] `member_home_screen` (Figma: home)
+- [~] `create_booking_screen` (Figma: booking, order-details x2, confirm order)
+      Done: red section titles, grey field labels on the `*` fields, neutral
+      field icons, neutral saved-address picker, white bottom bar.
+      Left: "Remarks (optional)" and other non-`*` labels still titleMedium;
+      teal "Save Sender Address" button; schedule step calendar styling;
+      review step -> `TimelineStop` pair + info cards + price rows with red
+      total (`booking_review_section.dart`); parcel step titles.
 - [ ] `booking_detail_screen`
 - [ ] `member_orders_screen`
 - [ ] `address_picker_screen`, `address_form_screen`, `saved_addresses_screen`
 - [ ] `member_onboarding_screen`, `member_profile_screen`
 
 ### Phase 4 -- rider (Figma-backed first)
-- [ ] `rider_home_screen` (Figma: rider-home)
+- [x] `rider_home_screen` (Figma: rider-home) -- navy hero card, white
+      batch/earnings cards. Intraday alert banner still amber-tinted (fine).
 - [ ] `rider_route_screen` (Figma: route view, minus Accept/Decline)
 - [ ] `delivery_execution_screen` (Figma: delivery execution)
 - [ ] `delivery_pod_screen` (Figma: pod), `pickup_proof_screen`
@@ -169,7 +184,8 @@ Status: `[x]` done, `[~]` partly, `[ ]` not started.
       `rider_profile_screen`
 
 ### Phase 5 -- admin (Figma: admin home only)
-- [ ] `admin_home_screen`
+- [x] `admin_home_screen` -- quick actions stay buttons (tests may find
+      them by type); theme makes them one red primary + neutral secondaries.
 - [ ] `admin_orders_screen`, `admin_create_order_screen`
 - [ ] `admin_generate_batches_flow_screen`, `regenerate_batches_screen`,
       `admin_batch_detail_screen`, `batch_add_orders_screen`,
@@ -218,3 +234,15 @@ Per screen:
 3. `flutter analyze` + the screen's own tests, then the full suite.
 4. Render it; compare with the Figma frame or the language above.
 5. Tick it here and commit (`style(mobile): reskin <screen>`).
+
+## 6. Lessons so far
+
+- `dart format lib/screens` reformats files you did not touch. Format only the
+  files you changed, then check `git diff --stat` before committing.
+- The 360px widget tests catch real overflows: a pill inside a row must let its
+  label shrink (`Flexible`).
+- Tests find order cards and buttons by key and text, not by widget type, in
+  the screens done so far -- but check a screen's tests before converting a
+  button into a tile.
+- The black outline on the first filled button in harness renders is the test
+  focus highlight, not a style.
