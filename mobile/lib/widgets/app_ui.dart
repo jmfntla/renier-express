@@ -1611,7 +1611,11 @@ class GreetingHeader extends StatelessWidget {
     return Container(
       color: AppColors.background,
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+      // The subtitle runs under the trailing action too: on a phone at its
+      // own display size, squeezing it between avatar and bell wrapped a date
+      // line onto three lines.
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InitialsAvatar(name: name, size: 44),
           const SizedBox(width: 12),
@@ -1620,17 +1624,29 @@ class GreetingHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  greeting,
-                  style: GoogleFonts.geist(
-                    fontSize: 19,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          greeting,
+                          style: GoogleFonts.geist(
+                            fontSize: 19,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      if (trailing != null) ...[
+                        const SizedBox(width: 12),
+                        trailing!,
+                      ],
+                    ],
                   ),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+                if (subtitle != null)
                   DefaultTextStyle.merge(
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
@@ -1638,11 +1654,9 @@ class GreetingHeader extends StatelessWidget {
                     ),
                     child: subtitle!,
                   ),
-                ],
               ],
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ],
       ),
     );

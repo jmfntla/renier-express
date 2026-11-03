@@ -269,7 +269,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 Expanded(
                                   child: _ProfileStat(
                                     icon: Icons.hourglass_top_rounded,
-                                    iconColor: AppColors.amber,
+                                    iconColor: AppStatusColors.inProgress,
                                     value: activeBookings.toString(),
                                     label: 'Active',
                                   ),

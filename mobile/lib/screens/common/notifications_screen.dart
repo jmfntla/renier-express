@@ -564,8 +564,10 @@ class _NotificationCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: SurfaceCard(
-          tint: item.isRead ? null : const Color(0xFFFFF3F4),
-          borderColor: item.isRead ? null : const Color(0xFFF5C2C7),
+          tint: item.isRead ? null : AppColors.primaryTint,
+          borderColor: item.isRead
+              ? null
+              : AppColors.primary.withValues(alpha: 0.25),
           padding: const EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

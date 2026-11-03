@@ -314,7 +314,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                   FloatingActionButton(
                     key: TestKeys.adminGenerateBatches,
                     onPressed: _generateBatches,
-                    backgroundColor: const Color(0xFFC5343E),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     child: const Icon(Icons.add_rounded),
                   ),
@@ -1513,8 +1513,8 @@ class _BatchManagementCard extends StatelessWidget {
                       InfoPill(
                         label: hubLabel,
                         icon: Icons.place_outlined,
-                        backgroundColor: AppColors.primaryTint,
-                        foregroundColor: AppColors.primary,
+                        backgroundColor: AppColors.surfaceAlt,
+                        foregroundColor: AppColors.textSecondary,
                       ),
                       const SizedBox(height: 6),
                       InfoPill(
@@ -1648,11 +1648,19 @@ class _BatchManagementCard extends StatelessWidget {
                             ? 'Assign Rider'
                             : 'Reassign Rider',
                       ),
+                      // Red only when the batch is waiting on an assignment;
+                      // a reassign on a running batch is a secondary action.
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _needsAttention
                             ? AppColors.primary
-                            : Color.lerp(AppColors.primary, Colors.white, 0.12),
-                        foregroundColor: Colors.white,
+                            : AppColors.surface,
+                        foregroundColor: _needsAttention
+                            ? Colors.white
+                            : AppColors.textPrimary,
+                        elevation: 0,
+                        side: _needsAttention
+                            ? null
+                            : const BorderSide(color: AppColors.borderStrong),
                         minimumSize: const Size.fromHeight(44),
                       ),
                     ),

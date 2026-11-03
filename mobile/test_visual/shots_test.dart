@@ -18,6 +18,19 @@ import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/developer_mode_provider.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_home_screen.dart';
+import 'package:renier_express/screens/admin/admin_ai_insights_screen.dart';
+import 'package:renier_express/screens/admin/admin_analytics_screen.dart';
+import 'package:renier_express/screens/admin/admin_invite_codes_screen.dart';
+import 'package:renier_express/screens/admin/admin_profile_screen.dart';
+import 'package:renier_express/screens/auth/forgot_password_screen.dart';
+import 'package:renier_express/screens/auth/pending_approval_screen.dart';
+import 'package:renier_express/screens/common/notification_preferences_screen.dart';
+import 'package:renier_express/screens/common/support_screens.dart';
+import 'package:renier_express/screens/common/terms_of_service_screen.dart';
+import 'package:renier_express/screens/member/member_onboarding_screen.dart';
+import 'package:renier_express/screens/rider/rider_delivery_history_screen.dart';
+import 'package:renier_express/screens/rider/rider_earnings_screen.dart';
+import 'package:renier_express/screens/rider/rider_profile_screen.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
 import 'package:renier_express/screens/auth/login_screen.dart';
 import 'package:renier_express/screens/auth/register_screen.dart';
@@ -161,7 +174,77 @@ class ShotRepo extends BackendRepository {
     String accessToken, {
     String? date,
     bool forceRefresh = false,
+  }) async {
+    final day = date ?? philippineDateKey(DateTime.now());
+    return [
+      BatchSummary(
+        id: 'batch-1',
+        batchCode: 'B-0412',
+        hub: 'bulacan',
+        stopCount: 5,
+        status: 'in_progress',
+        batchDate: day,
+        isConfirmed: true,
+        isRouteOptimized: true,
+        assignedRiderId: 'rider-1',
+        assignedRiderName: 'Dino Rider',
+        totalDistanceKm: 28,
+        estimatedDurationHours: 3.5,
+        pickupCount: 2,
+        deliveryCount: 3,
+        orderCount: 3,
+      ),
+      BatchSummary(
+        id: 'batch-2',
+        batchCode: 'B-0413',
+        hub: 'manila',
+        stopCount: 4,
+        status: 'draft',
+        batchDate: day,
+        isConfirmed: false,
+        isRouteOptimized: true,
+        pickupCount: 2,
+        deliveryCount: 2,
+        orderCount: 2,
+      ),
+    ];
+  }
+
+  @override
+  Future<ResultPage<BookingSummary>> adminBookings(
+    String accessToken, {
+    bool forceRefresh = false,
+    int? limit,
+    int? offset,
+    String? search,
+  }) => memberBookings(accessToken);
+
+  @override
+  Future<List<AdminMemberSummary>> adminMembers(
+    String accessToken, {
+    bool forceRefresh = false,
   }) async => const [];
+
+  @override
+  Future<List<AdminRiderSummary>> adminRiders(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async => const [
+    AdminRiderSummary(
+      id: 'rider-1',
+      profileId: 'p-1',
+      fullName: 'Dino Rider',
+      email: 'dino@example.test',
+      contactNumber: '09171234567',
+      coverageZone: ['bulacan'],
+      isAvailable: true,
+      status: 'on_route',
+      currentBatchStopCount: 5,
+      remainingStops: 3,
+      completedToday: 2,
+      currentBatchId: 'batch-1',
+    ),
+  ];
 
   @override
   Future<AdminDashboardSummary> adminDashboard(
@@ -379,6 +462,22 @@ void main() {
       const NotificationsScreen(title: 'Notifications'),
     ),
     'admin_orders': (UserRole.admin, const AdminOrdersScreen()),
+    'admin_analytics': (UserRole.admin, const AdminAnalyticsScreen()),
+    'admin_ai_insights': (UserRole.admin, const AdminAiInsightsScreen()),
+    'admin_invite_codes': (UserRole.admin, const AdminInviteCodesScreen()),
+    'admin_profile': (UserRole.admin, const AdminProfileScreen()),
+    'rider_profile': (UserRole.rider, const RiderProfileScreen()),
+    'rider_history': (UserRole.rider, const RiderDeliveryHistoryScreen()),
+    'rider_earnings': (UserRole.rider, const RiderEarningsScreen()),
+    'forgot_password': (UserRole.member, const ForgotPasswordScreen()),
+    'pending_approval': (UserRole.member, const PendingApprovalScreen()),
+    'notification_prefs': (
+      UserRole.member,
+      const NotificationPreferencesScreen(),
+    ),
+    'help_faqs': (UserRole.member, const HelpFaqsScreen()),
+    'terms': (UserRole.member, const TermsOfServiceScreen()),
+    'member_onboarding': (UserRole.member, const MemberOnboardingScreen()),
   };
   for (final entry in simple.entries) {
     testWidgets(entry.key, (tester) async {

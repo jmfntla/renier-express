@@ -32,6 +32,11 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseSigning = keystoreProperties.getProperty("storeFile") != null
 
+// Visual-refresh experiment: RESKIN_BUILD=1 builds the app as a separate
+// package ("Renier Reskin") so it installs beside the real app instead of
+// replacing it. Without the variable the build is unchanged.
+val reskinBuild = providers.environmentVariable("RESKIN_BUILD").orNull == "1"
+
 android {
     namespace = "com.renierexpress.renier_express"
     compileSdk = flutter.compileSdkVersion
@@ -51,7 +56,16 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.renierexpress.renier_express"
+        applicationId = if (reskinBuild) {
+            "com.renierexpress.renier_express.reskin"
+        } else {
+            "com.renierexpress.renier_express"
+        }
+        resValue(
+            "string",
+            "app_name",
+            if (reskinBuild) "Renier Reskin" else "Renier Express",
+        )
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

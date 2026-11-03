@@ -303,7 +303,7 @@ void main() {
           SurfaceCard surface(String id) => tester.widget<SurfaceCard>(
             find.descendant(of: _card(id), matching: find.byType(SurfaceCard)),
           );
-          expect(surface('notification-1').tint, const Color(0xFFFFF3F4));
+          expect(surface('notification-1').tint, AppColors.primaryTint);
           expect(surface('read').tint, isNull);
           final container = ProviderScope.containerOf(
             tester.element(find.byType(NotificationsScreen)),

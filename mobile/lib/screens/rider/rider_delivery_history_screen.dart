@@ -533,7 +533,7 @@ class _HistoryStats extends StatelessWidget {
               _StatNumber(
                 label: 'In progress',
                 value: tally.inProgress.toString(),
-                color: AppColors.amber,
+                color: AppStatusColors.inProgress,
               ),
             ],
           ),
