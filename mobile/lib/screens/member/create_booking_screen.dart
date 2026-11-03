@@ -1222,7 +1222,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       ),
     ),
     const SizedBox(height: 14),
-    Text('Remarks (optional)', style: Theme.of(context).textTheme.titleMedium),
+    Text('Remarks (optional)', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     TestKeys.semantics(
       TestKeys.bookingRemarks,
@@ -1358,10 +1358,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
     ),
     if (_paymentOnDelivery) ...[
       const SizedBox(height: 14),
-      Text(
-        'Item Amount to Collect *',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
+      Text('Item Amount to Collect *', style: fieldLabelStyle(context)),
       const SizedBox(height: 8),
       TestKeys.semantics(
         TestKeys.bookingCodAmount,
@@ -1519,15 +1516,30 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         ),
       ],
     ),
-    const SizedBox(height: 16),
-    Text(
-      'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
-      style: Theme.of(context).textTheme.titleMedium,
-    ),
-    const SizedBox(height: 8),
-    Text(
-      'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
-      style: Theme.of(context).textTheme.titleMedium,
+    const SizedBox(height: 4),
+    SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Divider(),
+          ),
+          Text(
+            'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
     ),
   ];
 
@@ -1749,9 +1761,8 @@ class _ImmediateSaveAddressButton extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: isSender ? AppColors.accent : AppColors.primary,
             side: BorderSide(
-              color: (isSender ? AppColors.accent : AppColors.primary).withValues(
-                alpha: alreadySaved ? 0.3 : 0.55,
-              ),
+              color: (isSender ? AppColors.accent : AppColors.primary)
+                  .withValues(alpha: alreadySaved ? 0.3 : 0.55),
             ),
             backgroundColor: alreadySaved
                 ? (isSender ? AppColors.accentTint : AppColors.primaryTint)
