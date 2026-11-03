@@ -316,7 +316,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: Icons.location_on_outlined,
+                        icon: Icons.location_on_rounded,
                         title: widget.isSender
                             ? 'Pickup location'
                             : 'Delivery location',
@@ -338,7 +338,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 hintText: 'Tap to pick on the map',
-                                suffixIcon: const Icon(Icons.map_outlined),
+                                suffixIcon: const Icon(Icons.map_rounded),
                                 errorMaxLines: 4,
                                 helperText: _isCovered
                                     ? 'Inside the Renier Express service area'
@@ -357,7 +357,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                               child: TextButton.icon(
                                 onPressed: _saving ? null : _pickAddress,
                                 icon: const Icon(
-                                  Icons.edit_location_alt_outlined,
+                                  Icons.edit_location_alt_rounded,
                                 ),
                                 label: const Text('Change on map'),
                               ),
@@ -367,7 +367,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: Icons.person_outline_outlined,
+                        icon: Icons.person_outline_rounded,
                         title: widget.isSender ? 'Your details' : 'Recipient',
                         children: [
                           TestKeys.semantics(

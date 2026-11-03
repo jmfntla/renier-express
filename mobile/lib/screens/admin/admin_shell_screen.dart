@@ -32,9 +32,9 @@ class AdminShellScreen extends StatelessWidget {
           currentIndex: _currentIndex,
           items: const [
             AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-            AppNavItem(icon: Icons.grid_view_outlined, label: 'Manage'),
-            AppNavItem(icon: Icons.notifications_outlined, label: 'Alerts'),
-            AppNavItem(icon: Icons.tune_outlined, label: 'Settings'),
+            AppNavItem(icon: Icons.grid_view_rounded, label: 'Manage'),
+            AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
+            AppNavItem(icon: Icons.tune_rounded, label: 'Settings'),
           ],
           onTap: (index) => _onTap(context, index),
         ),

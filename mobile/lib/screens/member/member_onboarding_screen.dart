@@ -291,7 +291,7 @@ class _GoodToKnowPage extends StatelessWidget {
                 borderRadius: BorderRadius.all(AppRadii.md),
               ),
               child: const Icon(
-                Icons.checklist_outlined,
+                Icons.checklist_rounded,
                 size: 36,
                 color: AppColors.textPrimary,
               ),
@@ -309,7 +309,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           _InfoRow(
-            icon: Icons.electric_moped_outlined,
+            icon: Icons.electric_moped_rounded,
             iconColor: AppColors.primary,
             iconBg: AppColors.primaryTint,
             title: 'Batch deliveries',
@@ -317,7 +317,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _InfoRow(
-            icon: Icons.location_on_outlined,
+            icon: Icons.location_on_rounded,
             iconColor: AppColors.accent,
             iconBg: AppColors.accentTint,
             title: 'Save your addresses',
@@ -327,7 +327,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _InfoRow(
-            icon: Icons.flash_on_outlined,
+            icon: Icons.flash_on_rounded,
             iconColor: AppColors.amber,
             iconBg: AppColors.amberTint,
             title: 'Same-day pickup available',
@@ -337,7 +337,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _InfoRow(
-            icon: Icons.schedule_outlined,
+            icon: Icons.access_time_rounded,
             iconColor: AppColors.primary,
             iconBg: AppColors.primaryTint,
             title: 'Delivery window estimate',
@@ -348,7 +348,7 @@ class _GoodToKnowPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _InfoRow(
-            icon: Icons.location_searching_outlined,
+            icon: Icons.location_searching_rounded,
             iconColor: AppColors.accent,
             iconBg: AppColors.accentTint,
             title: 'Live map when out for delivery',

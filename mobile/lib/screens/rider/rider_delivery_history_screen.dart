@@ -170,7 +170,7 @@ class _RiderDeliveryHistoryScreenState
                           leading: Icon(
                             option.value == currentValue
                                 ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_unchecked_rounded,
+                                : Icons.radio_button_off_rounded,
                             color: option.value == currentValue
                                 ? AppColors.primary
                                 : AppColors.textTertiary,
@@ -275,7 +275,7 @@ class _RiderDeliveryHistoryScreenState
                               TestKeys.riderHistoryError,
                               EmptyStateCard(
                                 key: TestKeys.riderHistoryError,
-                                icon: Icons.error_outline_outlined,
+                                icon: Icons.error_outline_rounded,
                                 title: 'Unable to load history',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -285,7 +285,7 @@ class _RiderDeliveryHistoryScreenState
                               TestKeys.riderHistoryEmpty,
                               const EmptyStateCard(
                                 key: TestKeys.riderHistoryEmpty,
-                                icon: Icons.history_outlined,
+                                icon: Icons.history_rounded,
                                 title: 'No deliveries yet',
                                 message:
                                     'Completed deliveries will appear here.',
@@ -326,7 +326,7 @@ class _RiderDeliveryHistoryScreenState
                                         ),
                                         _FilterChip(
                                           slot: 'status',
-                                          icon: Icons.flag_outlined,
+                                          icon: Icons.flag_rounded,
                                           label: _statusFilterLabel(),
                                           active: _statusFilter != 'all',
                                           onPressed: _selectStatusFilter,
@@ -388,7 +388,7 @@ class _RiderDeliveryHistoryScreenState
                                         TestKeys.riderHistoryRangeEmpty,
                                         const EmptyStateCard(
                                           key: TestKeys.riderHistoryRangeEmpty,
-                                          icon: Icons.local_shipping_outlined,
+                                          icon: Icons.local_shipping_rounded,
                                           title: 'No matching assigned orders',
                                           message:
                                               'Try changing the filters above.',

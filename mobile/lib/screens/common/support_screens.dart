@@ -414,7 +414,7 @@ class ContactSupportScreen extends StatelessWidget {
                         TestKeys.supportContactRow('Renier Alvarez'),
                         _ContactRow(
                           key: TestKeys.supportContactRow('Renier Alvarez'),
-                          icon: Icons.chat_bubble_outline_outlined,
+                          icon: Icons.chat_bubble_outline_rounded,
                           iconBg: AppColors.primaryTint,
                           iconColor: AppColors.primary,
                           label: 'Facebook',
@@ -430,7 +430,7 @@ class ContactSupportScreen extends StatelessWidget {
                         TestKeys.supportContactRow('Nette Flores'),
                         _ContactRow(
                           key: TestKeys.supportContactRow('Nette Flores'),
-                          icon: Icons.chat_bubble_outline_outlined,
+                          icon: Icons.chat_bubble_outline_rounded,
                           iconBg: AppColors.primaryTint,
                           iconColor: AppColors.primary,
                           label: 'Facebook',
@@ -478,17 +478,17 @@ class ContactSupportScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       _TipRow(
-                        icon: Icons.tag_outlined,
+                        icon: Icons.tag_rounded,
                         text: 'Include your booking reference number',
                       ),
                       const SizedBox(height: 6),
                       _TipRow(
-                        icon: Icons.person_outline_outlined,
+                        icon: Icons.person_outline_rounded,
                         text: 'Provide your registered name or email',
                       ),
                       const SizedBox(height: 6),
                       _TipRow(
-                        icon: Icons.description_outlined,
+                        icon: Icons.description_rounded,
                         text: 'Describe the issue as clearly as possible',
                       ),
                     ],

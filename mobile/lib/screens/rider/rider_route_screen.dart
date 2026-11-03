@@ -192,7 +192,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                               TestKeys.riderRouteError,
                               EmptyStateCard(
                                 key: TestKeys.riderRouteError,
-                                icon: Icons.error_outline_outlined,
+                                icon: Icons.error_outline_rounded,
                                 title: 'Unable to load route',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -202,7 +202,7 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                               TestKeys.riderRouteNoRoute,
                               const EmptyStateCard(
                                 key: TestKeys.riderRouteNoRoute,
-                                icon: Icons.route_outlined,
+                                icon: Icons.route_rounded,
                                 title: 'No assigned route today',
                                 message:
                                     'Optimized rider batches will appear here once assigned.',
@@ -433,7 +433,7 @@ class _RouteSummaryCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                allDone ? Icons.check_circle_outline_outlined : Icons.route_outlined,
+                allDone ? Icons.check_circle_rounded : Icons.route_rounded,
                 color: accent,
                 size: 22,
               ),
@@ -507,7 +507,7 @@ class _RoutePreviewCard extends StatelessWidget {
         TestKeys.riderRoutePreviewEmpty,
         const EmptyStateCard(
           key: TestKeys.riderRoutePreviewEmpty,
-          icon: Icons.map_outlined,
+          icon: Icons.map_rounded,
           title: 'Route preview unavailable',
           message: 'The assigned stops do not have map coordinates yet.',
         ),
@@ -668,7 +668,7 @@ class _RouteStopCard extends StatelessWidget {
                         _StopAddressRow(
                           icon: isPickup
                               ? Icons.radio_button_checked_rounded
-                              : Icons.location_on_outlined,
+                              : Icons.location_on_rounded,
                           iconColor: typeColor,
                           label: target.targetLine,
                           sublabel: target.address,
@@ -677,7 +677,7 @@ class _RouteStopCard extends StatelessWidget {
                           const SizedBox(height: 6),
                           _StopAddressRow(
                             icon: isPickup
-                                ? Icons.location_on_outlined
+                                ? Icons.location_on_rounded
                                 : Icons.radio_button_checked_rounded,
                             iconColor: AppColors.textTertiary,
                             label: target.counterpartLine!,

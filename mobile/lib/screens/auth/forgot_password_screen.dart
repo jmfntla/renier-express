@@ -275,7 +275,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               child: Row(
                 children: [
                   const Icon(
-                    Icons.mark_email_read_outlined,
+                    Icons.mark_email_read_rounded,
                     color: AppStatusColors.success,
                     size: 22,
                   ),
@@ -325,8 +325,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
                       size: 20,
                     ),
                   ),
@@ -400,7 +400,7 @@ class _ResetDoneCard extends StatelessWidget {
           child: Row(
             children: [
               const Icon(
-                Icons.check_circle_outline_outlined,
+                Icons.check_circle_outline_rounded,
                 color: AppStatusColors.success,
                 size: 22,
               ),

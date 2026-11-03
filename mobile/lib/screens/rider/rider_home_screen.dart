@@ -401,7 +401,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                               TestKeys.riderHomeError,
                               EmptyStateCard(
                                 key: TestKeys.riderHomeError,
-                                icon: Icons.error_outline_outlined,
+                                icon: Icons.error_outline_rounded,
                                 title: 'Failed to load route',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -562,7 +562,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                 TestKeys.riderHomeNoActiveBatch,
                                 const EmptyStateCard(
                                   key: TestKeys.riderHomeNoActiveBatch,
-                                  icon: Icons.route_outlined,
+                                  icon: Icons.route_rounded,
                                   title: 'No active batch',
                                   message:
                                       'Assigned route batches will appear here once optimized.',
@@ -610,7 +610,7 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                 TestKeys.riderHomeNoBatches,
                                 const EmptyStateCard(
                                   key: TestKeys.riderHomeNoBatches,
-                                  icon: Icons.route_outlined,
+                                  icon: Icons.route_rounded,
                                   title: 'No active batches',
                                   message:
                                       'Assigned route batches will appear here once optimized.',
@@ -777,7 +777,7 @@ class _IntradayAlertBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.flash_on_outlined, color: AppColors.amber),
+              const Icon(Icons.flash_on_rounded, color: AppColors.amber),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -885,7 +885,7 @@ class _EarningsCard extends StatelessWidget {
                       ),
                     )
                   : const IconTile(
-                      icon: Icons.payments_outlined,
+                      icon: Icons.payments_rounded,
                       color: AppColors.accent,
                       background: AppColors.accentTint,
                     ),

@@ -115,7 +115,7 @@ class _AdminRiderDetailScreenState
                   TestKeys.adminRiderDetailError,
                   EmptyStateCard(
                     key: TestKeys.adminRiderDetailError,
-                    icon: Icons.error_outline_outlined,
+                    icon: Icons.error_outline_rounded,
                     title: 'Failed to load rider data',
                     message: describeError(ref, snapshot.error),
                   ),
@@ -193,7 +193,7 @@ class _AdminRiderDetailScreenState
                   Row(
                     children: [
                       const Icon(
-                        Icons.calendar_today_outlined,
+                        Icons.calendar_today_rounded,
                         size: 13,
                         color: AppColors.textTertiary,
                       ),
@@ -227,28 +227,28 @@ class _AdminRiderDetailScreenState
         _StatCard(
           label: 'Completed',
           value: '${data.completedDeliveries}',
-          icon: Icons.check_circle_outline_outlined,
+          icon: Icons.check_circle_outline_rounded,
           iconTint: AppStatusColors.success,
           iconBg: AppStatusColors.successTint,
         ),
         _StatCard(
           label: 'Completion Rate',
           value: '${data.completionRate}%',
-          icon: Icons.pie_chart_outline_outlined,
+          icon: Icons.pie_chart_outline_rounded,
           iconTint: AppColors.primary,
           iconBg: AppColors.primaryTint,
         ),
         _StatCard(
           label: 'Failed attempts',
           value: '${data.failedAttempts}',
-          icon: Icons.cancel_outlined,
+          icon: Icons.cancel_rounded,
           iconTint: AppStatusColors.warning,
           iconBg: AppStatusColors.warningTint,
         ),
         _StatCard(
           label: 'Batches Assigned',
           value: '${data.batchesAssigned}',
-          icon: Icons.grid_view_outlined,
+          icon: Icons.grid_view_rounded,
           iconTint: AppColors.textSecondary,
           iconBg: AppColors.surfaceAlt,
         ),

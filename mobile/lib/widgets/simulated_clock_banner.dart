@@ -38,7 +38,7 @@ class SimulatedClockBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.schedule_outlined,
+            Icons.schedule_rounded,
             size: 18,
             color: AppStatusColors.warning,
           ),

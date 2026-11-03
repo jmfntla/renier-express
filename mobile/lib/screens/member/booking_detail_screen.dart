@@ -474,7 +474,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                 TestKeys.bookingDetailError,
                                 EmptyStateCard(
                                   key: TestKeys.bookingDetailError,
-                                  icon: Icons.error_outline_outlined,
+                                  icon: Icons.error_outline_rounded,
                                   title: 'Unable to load booking',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -546,7 +546,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                               : () =>
                                                     _rescheduleBooking(detail),
                                           icon: const Icon(
-                                            Icons.event_repeat_outlined,
+                                            Icons.event_repeat_rounded,
                                             size: 18,
                                           ),
                                           label: Text(
@@ -848,7 +848,7 @@ class _EtaCard extends StatelessWidget {
             color: AppColors.accentTint,
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.timer_outlined, color: AppColors.accent),
+          child: const Icon(Icons.timer_rounded, color: AppColors.accent),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -1043,8 +1043,8 @@ class _LiveTrackingSection extends StatelessWidget {
                   ? AppColors.primary
                   : AppColors.accent,
               icon: latestLocation == null
-                  ? Icons.sensors_outlined
-                  : Icons.location_searching_outlined,
+                  ? Icons.sensors_rounded
+                  : Icons.location_searching_rounded,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1064,7 +1064,7 @@ class _LiveTrackingSection extends StatelessWidget {
         if (errorMessage != null && errorMessage!.trim().isNotEmpty) ...[
           const SizedBox(height: 12),
           _TrackingNotice(
-            icon: Icons.error_outline_outlined,
+            icon: Icons.error_outline_rounded,
             message: errorMessage!,
           ),
         ],
@@ -1186,7 +1186,7 @@ class _TrackingMapPreviewState extends State<_TrackingMapPreview> {
                   TestKeys.bookingDetailMapFullscreen,
                   MapControlButton(
                     key: TestKeys.bookingDetailMapFullscreen,
-                    icon: Icons.fullscreen_outlined,
+                    icon: Icons.fullscreen_rounded,
                     onTap: _openFullscreen,
                     tooltip: 'Fullscreen',
                   ),
@@ -1267,7 +1267,7 @@ class _TrackingMapFallback extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
-                  Icons.map_outlined,
+                  Icons.map_rounded,
                   color: AppColors.primary,
                   size: 30,
                 ),
@@ -1340,7 +1340,7 @@ class _PodSection extends StatelessWidget {
           child: Row(
             children: [
               const Icon(
-                Icons.verified_outlined,
+                Icons.verified_rounded,
                 color: AppColors.accent,
                 size: 22,
               ),
@@ -1376,14 +1376,14 @@ class _PodSection extends StatelessWidget {
               slot: 'delivery_photo',
               title: 'Delivery photo',
               url: pod.photoUrl,
-              icon: Icons.local_shipping_outlined,
+              icon: Icons.local_shipping_rounded,
             ),
             const SizedBox(width: 10),
             _ProofThumbnail(
               slot: 'signature',
               title: 'Signature',
               url: pod.signatureUrl,
-              icon: Icons.gesture_outlined,
+              icon: Icons.gesture_rounded,
               fit: BoxFit.contain,
               backgroundColor: Colors.white,
             ),
@@ -1502,7 +1502,7 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
         Row(
           children: [
             const Icon(
-              Icons.location_on_outlined,
+              Icons.place_rounded,
               size: 16,
               color: AppColors.textTertiary,
             ),
@@ -1519,7 +1519,7 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
                 key: TestKeys.bookingDetailPodOpenLink,
                 onPressed: () =>
                     launchMapsLocation(widget.latitude, widget.longitude),
-                icon: const Icon(Icons.directions_outlined, size: 16),
+                icon: const Icon(Icons.directions_rounded, size: 16),
                 label: const Text('Open in Maps'),
               ),
             ),
@@ -1775,7 +1775,7 @@ class _ProofThumbnail extends StatelessWidget {
                         url!,
                         fit: fit,
                         errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.broken_image_outlined,
+                          Icons.broken_image_rounded,
                           color: AppColors.accent,
                         ),
                       ),
@@ -1789,7 +1789,7 @@ class _ProofThumbnail extends StatelessWidget {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: const Icon(
-                            Icons.fullscreen_outlined,
+                            Icons.fullscreen_rounded,
                             color: Colors.white,
                             size: 14,
                           ),
@@ -1849,7 +1849,7 @@ class _ProofFullscreenPage extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.broken_image_outlined,
+                        Icons.broken_image_rounded,
                         color: Colors.white70,
                         size: 44,
                       ),
@@ -1924,12 +1924,12 @@ class _HandlingSummary extends StatelessWidget {
               if (handling.isFragile)
                 const _HandlingBadge(
                   label: 'Fragile',
-                  icon: Icons.warning_amber_outlined,
+                  icon: Icons.warning_amber_rounded,
                 ),
               if (handling.isPerishable)
                 const _HandlingBadge(
                   label: 'Perishable',
-                  icon: Icons.icecream_outlined,
+                  icon: Icons.icecream_rounded,
                 ),
               if (handling.keepUpright)
                 const _HandlingBadge(
@@ -2133,7 +2133,7 @@ class _RiderCard extends StatelessWidget {
               TextButton.icon(
                 key: TestKeys.bookingDetailCallRider,
                 onPressed: () => unawaited(launchCall(contact)),
-                icon: const Icon(Icons.phone_outlined, size: 20),
+                icon: const Icon(Icons.phone_rounded, size: 20),
                 label: const Text('Call rider'),
               ),
             ),

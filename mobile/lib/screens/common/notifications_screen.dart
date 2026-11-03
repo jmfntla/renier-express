@@ -377,7 +377,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     TestKeys.notificationsError,
                     EmptyStateCard(
                       key: TestKeys.notificationsError,
-                      icon: Icons.error_outline_outlined,
+                      icon: Icons.error_outline_rounded,
                       title: 'Failed to load notifications',
                       message: describeError(ref, _error),
                     ),
@@ -387,7 +387,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     TestKeys.memberNotificationsEmpty,
                     const EmptyStateCard(
                       key: TestKeys.memberNotificationsEmpty,
-                      icon: Icons.notifications_outlined,
+                      icon: Icons.notifications_none_rounded,
                       title: 'No notifications yet',
                       message:
                           'Core events will appear here once the workflow is active.',
@@ -518,7 +518,7 @@ class _DismissBackground extends StatelessWidget {
         color: AppStatusColors.error,
         borderRadius: const BorderRadius.all(AppRadii.md),
       ),
-      child: const Icon(Icons.delete_outline_outlined, color: AppColors.surface),
+      child: const Icon(Icons.delete_outline_rounded, color: AppColors.surface),
     );
   }
 }
@@ -658,7 +658,7 @@ class _NotificationCard extends StatelessWidget {
     switch (data?['type']) {
       case 'intraday_insertion':
         return const _NotificationPresentation(
-          icon: Icons.local_shipping_outlined,
+          icon: Icons.local_shipping_rounded,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
@@ -668,26 +668,26 @@ class _NotificationCard extends StatelessWidget {
     switch (data?['status']) {
       case 'delivered':
         return const _NotificationPresentation(
-          icon: Icons.check_circle_outline_outlined,
+          icon: Icons.check_circle_outline_rounded,
           background: AppStatusColors.successTint,
           foreground: AppStatusColors.success,
         );
       case 'failed_attempt':
         return const _NotificationPresentation(
-          icon: Icons.warning_amber_outlined,
+          icon: Icons.warning_amber_rounded,
           background: AppStatusColors.warningTint,
           foreground: AppStatusColors.warning,
         );
       case 'returned_to_sender':
         return const _NotificationPresentation(
-          icon: Icons.warning_amber_outlined,
+          icon: Icons.warning_amber_rounded,
           background: AppStatusColors.errorTint,
           foreground: AppStatusColors.error,
         );
       case 'out_for_delivery':
       case 'out_for_pickup':
         return const _NotificationPresentation(
-          icon: Icons.local_shipping_outlined,
+          icon: Icons.local_shipping_rounded,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
@@ -704,19 +704,19 @@ class _NotificationCard extends StatelessWidget {
       case 'batched':
       case 'assigned':
         return const _NotificationPresentation(
-          icon: Icons.list_alt_outlined,
+          icon: Icons.assignment_rounded,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
       case 'rescheduled':
         return const _NotificationPresentation(
-          icon: Icons.local_shipping_outlined,
+          icon: Icons.local_shipping_rounded,
           background: AppStatusColors.warningTint,
           foreground: AppStatusColors.warning,
         );
       case 'cancelled':
         return const _NotificationPresentation(
-          icon: Icons.cancel_outlined,
+          icon: Icons.cancel_rounded,
           background: AppStatusColors.neutralTint,
           foreground: AppStatusColors.neutral,
         );
@@ -724,20 +724,20 @@ class _NotificationCard extends StatelessWidget {
 
     if (data?.containsKey('podId') ?? false) {
       return const _NotificationPresentation(
-        icon: Icons.check_circle_outline_outlined,
+        icon: Icons.check_circle_outline_rounded,
         background: AppStatusColors.successTint,
         foreground: AppStatusColors.success,
       );
     }
     if (data?.containsKey('batchId') ?? false) {
       return const _NotificationPresentation(
-        icon: Icons.local_shipping_outlined,
+        icon: Icons.local_shipping_rounded,
         background: AppColors.surfaceAlt,
         foreground: AppColors.textSecondary,
       );
     }
     return const _NotificationPresentation(
-      icon: Icons.notifications_outlined,
+      icon: Icons.notifications_none_rounded,
       background: AppColors.surfaceAlt,
       foreground: AppColors.textSecondary,
     );

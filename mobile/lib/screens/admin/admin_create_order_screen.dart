@@ -316,7 +316,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderSenderName,
       controller: _senderNameCtrl,
       label: 'Sender Name *',
-      icon: Icons.person_outline_outlined,
+      icon: Icons.person_outline_rounded,
       hintText: 'Juan Dela Cruz',
       textCapitalization: TextCapitalization.words,
       inputFormatters: InputFormatters.personName(),
@@ -327,7 +327,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderSenderContact,
       controller: _senderContactCtrl,
       label: 'Sender Contact *',
-      icon: Icons.phone_outlined,
+      icon: Icons.phone_rounded,
       hintText: '09171234567',
       keyboardType: TextInputType.phone,
       inputFormatters: InputFormatters.phone(),
@@ -342,7 +342,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderPickupAddress,
       controller: _pickupAddrCtrl,
       label: 'Pickup Address *',
-      icon: Icons.location_on_outlined,
+      icon: Icons.place_rounded,
       hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
       maxLines: 2,
       textCapitalization: TextCapitalization.words,
@@ -362,7 +362,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderDropoffAddress,
       controller: _dropoffAddrCtrl,
       label: 'Dropoff Address *',
-      icon: Icons.adjust_outlined,
+      icon: Icons.adjust_rounded,
       hintText: '88 Katipunan Ave., Brgy. Loyola Heights, Quezon City',
       maxLines: 2,
       textCapitalization: TextCapitalization.words,
@@ -378,7 +378,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderRecipientName,
       controller: _recipientNameCtrl,
       label: 'Recipient Name *',
-      icon: Icons.person_outline_outlined,
+      icon: Icons.person_outline_rounded,
       hintText: 'Maria Santos',
       textCapitalization: TextCapitalization.words,
       inputFormatters: InputFormatters.personName(),
@@ -390,7 +390,7 @@ class _AdminCreateOrderScreenState
       key: TestKeys.adminCreateOrderRecipientContact,
       controller: _recipientContactCtrl,
       label: 'Recipient Contact *',
-      icon: Icons.phone_outlined,
+      icon: Icons.phone_rounded,
       hintText: '09281234567',
       keyboardType: TextInputType.phone,
       inputFormatters: InputFormatters.phone(),
@@ -460,7 +460,7 @@ class _AdminCreateOrderScreenState
         key: TestKeys.adminCreateOrderCodAmount,
         controller: _codAmountCtrl,
         label: 'Item Amount to Collect *',
-        icon: Icons.payments_outlined,
+        icon: Icons.payments_rounded,
         hintText: '2500.00',
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: TextInputAction.done,
@@ -776,7 +776,7 @@ class _DateTile extends StatelessWidget {
           child: Row(
             children: [
               const Icon(
-                Icons.calendar_today_outlined,
+                Icons.calendar_today_rounded,
                 size: 18,
                 color: AppColors.textSecondary,
               ),
@@ -821,9 +821,9 @@ class _TimeWindowPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const options = [
-      (TimeWindowPreference.morning, 'Morning', Icons.wb_sunny_outlined),
-      (TimeWindowPreference.afternoon, 'Afternoon', Icons.wb_cloudy_outlined),
-      (TimeWindowPreference.evening, 'Evening', Icons.nights_stay_outlined),
+      (TimeWindowPreference.morning, 'Morning', Icons.wb_sunny_rounded),
+      (TimeWindowPreference.afternoon, 'Afternoon', Icons.wb_cloudy_rounded),
+      (TimeWindowPreference.evening, 'Evening', Icons.nights_stay_rounded),
     ];
 
     return Column(

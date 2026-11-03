@@ -117,7 +117,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                     key: TestKeys.memberOrdersRefresh,
                     onPressed: _toggleSearch,
                     icon: Icon(
-                      _searchOpen ? Icons.close_rounded : Icons.search_outlined,
+                      _searchOpen ? Icons.close_rounded : Icons.search_rounded,
                       size: 20,
                     ),
                   ),
@@ -150,7 +150,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                                   hintText:
                                       'Search by reference, recipient, address',
                                   prefixIcon: const Icon(
-                                    Icons.search_outlined,
+                                    Icons.search_rounded,
                                     size: 20,
                                   ),
                                   suffixIcon: _searchQuery.isEmpty
@@ -161,7 +161,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                                             key: TestKeys
                                                 .memberOrdersSearchClear,
                                             icon: const Icon(
-                                              Icons.close_rounded,
+                                              Icons.clear_rounded,
                                               size: 18,
                                             ),
                                             onPressed: () {
@@ -192,7 +192,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                               TestKeys.memberOrdersError,
                               EmptyStateCard(
                                 key: TestKeys.memberOrdersError,
-                                icon: Icons.error_outline_outlined,
+                                icon: Icons.error_outline_rounded,
                                 title: 'Unable to load orders',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -289,7 +289,7 @@ class _FirstBookingEmptyState extends StatelessWidget {
           TestKeys.memberOrdersEmptyFirstRun,
           const EmptyStateCard(
             key: TestKeys.memberOrdersEmptyFirstRun,
-            icon: Icons.local_shipping_outlined,
+            icon: Icons.local_shipping_rounded,
             title: 'No bookings yet',
             message:
                 'You have not booked a delivery yet. Your orders will show up '
@@ -424,7 +424,7 @@ class _OrderHistoryCard extends StatelessWidget {
               Row(
                 children: [
                   const Icon(
-                    Icons.map_outlined,
+                    Icons.map_rounded,
                     size: 16,
                     color: AppColors.textTertiary,
                   ),
@@ -436,7 +436,7 @@ class _OrderHistoryCard extends StatelessWidget {
                     ),
                   ),
                   const Icon(
-                    Icons.calendar_today_outlined,
+                    Icons.calendar_today_rounded,
                     size: 15,
                     color: AppColors.textTertiary,
                   ),

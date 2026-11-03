@@ -324,7 +324,7 @@ class _SplitNotice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outlined, size: 18, color: color),
+            Icon(Icons.info_outline_rounded, size: 18, color: color),
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: Text(

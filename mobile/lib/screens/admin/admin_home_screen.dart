@@ -240,7 +240,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               TestKeys.adminHomeError,
                               EmptyStateCard(
                                 key: TestKeys.adminHomeError,
-                                icon: Icons.error_outline_outlined,
+                                icon: Icons.error_outline_rounded,
                                 title: 'Failed to load dashboard',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -263,7 +263,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               ),
                               right: _DashboardStatCard(
                                 key: TestKeys.adminHomeStatBatches,
-                                icon: Icons.grid_view_outlined,
+                                icon: Icons.grid_view_rounded,
                                 iconTint: AppColors.amber,
                                 iconBg: AppColors.amberTint,
                                 title: 'Active Batches',
@@ -289,7 +289,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               ),
                               right: _DashboardStatCard(
                                 key: TestKeys.adminHomeStatPending,
-                                icon: Icons.analytics_outlined,
+                                icon: Icons.bar_chart_rounded,
                                 iconTint: AppColors.textTertiary,
                                 iconBg: AppColors.surfaceAlt,
                                 title: 'Pending Bookings',
@@ -323,7 +323,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                       await _refresh();
                                     }
                                   },
-                                  icon: const Icon(Icons.grid_view_outlined),
+                                  icon: const Icon(Icons.grid_view_rounded),
                                   label: const Text('Generate Batches Now'),
                                 ),
                               ),
@@ -351,7 +351,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                   onPressed: () =>
                                       context.push('/admin/ai-insights'),
                                   icon: const Icon(
-                                    Icons.query_stats_outlined,
+                                    Icons.insights_rounded,
                                   ),
                                   label: const Text('AI Insights & Forecast'),
                                 ),
@@ -402,7 +402,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                         const SizedBox(width: 10),
                                         const Text('Generating Invite Code...'),
                                       ] else ...[
-                                        const Icon(Icons.person_add_alt_1_outlined),
+                                        const Icon(Icons.person_add_alt_1_rounded),
                                         const SizedBox(width: 8),
                                         const Text('Generate Invite Code'),
                                       ],
@@ -420,7 +420,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                   key: TestKeys.adminHomeInviteCodes,
                                   onPressed: () =>
                                       context.push('/admin/invite-codes'),
-                                  icon: const Icon(Icons.list_alt_outlined),
+                                  icon: const Icon(Icons.list_alt_rounded),
                                   label: const Text('View Invite Codes'),
                                 ),
                               ),
@@ -745,7 +745,7 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
           Row(
             children: [
               Icon(
-                _expired ? Icons.timer_off_outlined : Icons.timer_outlined,
+                _expired ? Icons.timer_off_rounded : Icons.timer_rounded,
                 size: 14,
                 color: _expired ? AppColors.primary : AppColors.amber,
               ),
@@ -788,7 +788,7 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
                 widget.onCopy();
                 Navigator.of(context).pop();
               },
-              icon: const Icon(Icons.copy_outlined, size: 18),
+              icon: const Icon(Icons.copy_rounded, size: 18),
               label: const Text('Copy'),
             ),
           ),

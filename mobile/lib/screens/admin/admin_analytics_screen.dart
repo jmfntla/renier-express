@@ -233,7 +233,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
                     TestKeys.adminAnalyticsError,
                     EmptyStateCard(
                       key: TestKeys.adminAnalyticsError,
-                      icon: Icons.error_outline_outlined,
+                      icon: Icons.error_outline_rounded,
                       title: 'Failed to load analytics',
                       message: describeError(ref, snapshot.error),
                     ),
@@ -282,21 +282,21 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             _StatCard(
               label: 'Completed',
               value: '${data.completedOrders}',
-              icon: Icons.check_circle_outline_outlined,
+              icon: Icons.check_circle_outline_rounded,
               iconTint: AppStatusColors.success,
               iconBg: AppStatusColors.successTint,
             ),
             _StatCard(
               label: 'Failed attempts',
               value: '${data.failedOrders}',
-              icon: Icons.cancel_outlined,
+              icon: Icons.cancel_rounded,
               iconTint: AppStatusColors.warning,
               iconBg: AppStatusColors.warningTint,
             ),
             _StatCard(
               label: 'Completion Rate',
               value: '${data.completionRatePercent}%',
-              icon: Icons.pie_chart_outline_outlined,
+              icon: Icons.pie_chart_outline_rounded,
               iconTint: AppColors.primary,
               iconBg: AppColors.primaryTint,
             ),
@@ -358,7 +358,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             TestKeys.adminAnalyticsLeaderboardEmpty,
             const EmptyStateCard(
               key: TestKeys.adminAnalyticsLeaderboardEmpty,
-              icon: Icons.emoji_events_outlined,
+              icon: Icons.emoji_events_rounded,
               title: 'No completed deliveries',
               message:
                   'No riders have completed deliveries in this date range.',
@@ -429,7 +429,7 @@ class _DateRangeChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              Icons.calendar_today_outlined,
+              Icons.calendar_today_rounded,
               size: 16,
               color: AppColors.primary,
             ),
@@ -443,7 +443,7 @@ class _DateRangeChip extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             const Icon(
-              Icons.keyboard_arrow_down_rounded,
+              Icons.expand_more_rounded,
               size: 18,
               color: AppColors.primary,
             ),
@@ -688,7 +688,7 @@ class _ExportReadyDialog extends StatelessWidget {
           Row(
             children: [
               const IconTile(
-                icon: Icons.check_circle_outline_outlined,
+                icon: Icons.check_circle_outline_rounded,
                 color: AppStatusColors.success,
                 background: AppStatusColors.successTint,
               ),
@@ -733,7 +733,7 @@ class _ExportReadyDialog extends StatelessWidget {
                 const SnackBar(content: Text('CSV copied to clipboard')),
               );
             },
-            icon: const Icon(Icons.copy_outlined, size: 18),
+            icon: const Icon(Icons.copy_rounded, size: 18),
             label: const Text('Copy CSV'),
           ),
         ),

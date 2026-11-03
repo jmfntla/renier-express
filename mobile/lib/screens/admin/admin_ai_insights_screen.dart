@@ -142,7 +142,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
                     TestKeys.adminAiInsightsError,
                     EmptyStateCard(
                       key: TestKeys.adminAiInsightsError,
-                      icon: Icons.error_outline_outlined,
+                      icon: Icons.error_outline_rounded,
                       title: 'Failed to load AI status',
                       message: describeError(ref, snapshot.error),
                     ),
@@ -186,7 +186,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
 
   Widget _buildXgboostCard(AiStatusSummary s) {
     return _ModelCard(
-      icon: Icons.schedule_outlined,
+      icon: Icons.schedule_rounded,
       title: 'Delivery ETA',
       phase: s.xgboostPhase,
       metrics: [
@@ -330,7 +330,7 @@ class _ForecastChart extends StatelessWidget {
         TestKeys.adminAiForecastEmpty,
         const EmptyStateCard(
           key: TestKeys.adminAiForecastEmpty,
-          icon: Icons.query_stats_outlined,
+          icon: Icons.query_stats_rounded,
           title: 'Forecast not ready yet',
           message: 'Pull down to refresh.',
         ),

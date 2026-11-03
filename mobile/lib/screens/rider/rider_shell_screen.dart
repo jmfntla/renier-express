@@ -33,10 +33,10 @@ class RiderShellScreen extends StatelessWidget {
         bottomNavigationBar: AppNavBar(
           currentIndex: _currentIndex,
           items: const [
-            AppNavItem(icon: Icons.grid_view_outlined, label: 'Batches'),
-            AppNavItem(icon: Icons.history_outlined, label: 'History'),
-            AppNavItem(icon: Icons.notifications_outlined, label: 'Alerts'),
-            AppNavItem(icon: Icons.person_outline_outlined, label: 'Profile'),
+            AppNavItem(icon: Icons.grid_view_rounded, label: 'Batches'),
+            AppNavItem(icon: Icons.history_rounded, label: 'History'),
+            AppNavItem(icon: Icons.notifications_none_rounded, label: 'Alerts'),
+            AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
           ],
           onTap: (index) => _onTap(context, index),
         ),

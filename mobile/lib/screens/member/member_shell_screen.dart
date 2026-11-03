@@ -34,16 +34,16 @@ class MemberShellScreen extends ConsumerWidget {
     final navItems = isPending
         ? const [
             AppNavItem(icon: Icons.home_outlined, label: 'Home'),
-            AppNavItem(icon: Icons.person_outline_outlined, label: 'Profile'),
+            AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
           ]
         : const [
             AppNavItem(icon: Icons.home_outlined, label: 'Home'),
             AppNavItem(icon: Icons.inventory_2_outlined, label: 'Orders'),
             AppNavItem(
-              icon: Icons.notifications_outlined,
+              icon: Icons.notifications_none_rounded,
               label: 'Notifications',
             ),
-            AppNavItem(icon: Icons.person_outline_outlined, label: 'Profile'),
+            AppNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
           ];
 
     return RootTabBackGuard(

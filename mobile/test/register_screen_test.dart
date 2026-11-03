@@ -322,10 +322,10 @@ void main() {
     var checks = 0;
     for (final password in ['a', 'Aa', 'Aa1', 'Aa1!', 'Abcdef1!']) {
       await _enter(tester, TestKeys.registerPassword, password);
-      expect(find.byIcon(Icons.check_circle_outline_outlined), findsNWidgets(++checks));
+      expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(++checks));
     }
     await _enter(tester, TestKeys.registerPassword, '');
-    expect(find.byIcon(Icons.check_circle_outline_outlined), findsNothing);
+    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
     expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsNWidgets(5));
   });
 

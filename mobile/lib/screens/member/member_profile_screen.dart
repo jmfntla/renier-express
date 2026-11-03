@@ -136,7 +136,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     if (isApproved) ...[
                                       const SizedBox(width: 6),
                                       const Icon(
-                                        Icons.verified_outlined,
+                                        Icons.verified_rounded,
                                         size: 16,
                                         color: AppStatusColors.success,
                                       ),
@@ -149,7 +149,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
-                                        Icons.phone_outlined,
+                                        Icons.phone_rounded,
                                         size: 13,
                                         color: AppColors.textTertiary,
                                       ),
@@ -189,8 +189,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               children: [
                                 IconTile(
                                   icon: isApproved
-                                      ? Icons.check_circle_outline_outlined
-                                      : Icons.schedule_outlined,
+                                      ? Icons.check_circle_outline_rounded
+                                      : Icons.schedule_rounded,
                                   size: 36,
                                   background: AppColors.surface,
                                   color: isApproved
@@ -262,7 +262,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 const _VerticalDivider(),
                                 Expanded(
                                   child: _ProfileStat(
-                                    icon: Icons.hourglass_top_outlined,
+                                    icon: Icons.hourglass_top_rounded,
                                     iconColor: AppStatusColors.inProgress,
                                     value: activeBookings.toString(),
                                     label: 'Active',
@@ -287,35 +287,35 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           _SettingsGroup(
                             items: [
                               _SettingsItem(
-                                icon: Icons.person_outline_outlined,
+                                icon: Icons.person_outline_rounded,
                                 label: 'Edit Profile',
                                 testKey: TestKeys.memberProfileEditProfile,
                                 onTap: () =>
                                     context.push('/account/edit-profile'),
                               ),
                               _SettingsItem(
-                                icon: Icons.location_on_outlined,
+                                icon: Icons.location_on_rounded,
                                 label: 'Saved Addresses',
                                 testKey: TestKeys.memberProfileSavedAddresses,
                                 onTap: () =>
                                     context.push('/member/saved-addresses'),
                               ),
                               _SettingsItem(
-                                icon: Icons.mail_outline_outlined,
+                                icon: Icons.mail_outline_rounded,
                                 label: 'Change Email',
                                 testKey: TestKeys.memberProfileChangeEmail,
                                 onTap: () =>
                                     context.push('/account/change-email'),
                               ),
                               _SettingsItem(
-                                icon: Icons.lock_outlined,
+                                icon: Icons.lock_outline_rounded,
                                 label: 'Change Password',
                                 testKey: TestKeys.memberProfileChangePassword,
                                 onTap: () =>
                                     context.push('/account/change-password'),
                               ),
                               _SettingsItem(
-                                icon: Icons.notifications_outlined,
+                                icon: Icons.notifications_none_rounded,
                                 label: 'Notification Preferences',
                                 testKey:
                                     TestKeys.memberProfilePushNotifications,
@@ -337,13 +337,13 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           _SettingsGroup(
                             items: [
                               _SettingsItem(
-                                icon: Icons.help_outline_outlined,
+                                icon: Icons.help_outline_rounded,
                                 label: 'Help & FAQs',
                                 testKey: TestKeys.memberProfileHelpFaqs,
                                 onTap: () => context.push('/help-faqs'),
                               ),
                               _SettingsItem(
-                                icon: Icons.content_paste_search_outlined,
+                                icon: Icons.content_paste_search_rounded,
                                 label: 'Delivery Guidelines',
                                 testKey:
                                     TestKeys.memberProfileDeliveryGuidelines,
@@ -351,19 +351,19 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     context.push('/delivery-guidelines'),
                               ),
                               _SettingsItem(
-                                icon: Icons.forum_outlined,
+                                icon: Icons.forum_rounded,
                                 label: 'Contact Support',
                                 testKey: TestKeys.memberProfileContactSupport,
                                 onTap: () => context.push('/contact-support'),
                               ),
                               _SettingsItem(
-                                icon: Icons.description_outlined,
+                                icon: Icons.description_rounded,
                                 label: 'Terms of Service',
                                 testKey: TestKeys.memberProfileTermsOfService,
                                 onTap: () => context.push('/terms-of-service'),
                               ),
                               _SettingsItem(
-                                icon: Icons.shield_outlined,
+                                icon: Icons.shield_rounded,
                                 label: 'Privacy Policy',
                                 testKey: TestKeys.memberProfilePrivacyPolicy,
                                 onTap: () => context.push('/privacy-policy'),

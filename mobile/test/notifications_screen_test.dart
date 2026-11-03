@@ -392,7 +392,7 @@ void main() {
           await tester.pumpAndSettle();
           _expectPresentation(
             tester,
-            icon: Icons.local_shipping_outlined,
+            icon: Icons.local_shipping_rounded,
             background: AppColors.surfaceAlt,
             foreground: AppColors.textSecondary,
           );
@@ -403,31 +403,31 @@ void main() {
       for (final (status, icon, background, foreground) in const [
         (
           'order_placed',
-          Icons.list_alt_outlined,
+          Icons.assignment_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'confirmed',
-          Icons.list_alt_outlined,
+          Icons.assignment_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'batched',
-          Icons.list_alt_outlined,
+          Icons.assignment_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'assigned',
-          Icons.list_alt_outlined,
+          Icons.assignment_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'out_for_pickup',
-          Icons.local_shipping_outlined,
+          Icons.local_shipping_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
@@ -451,37 +451,37 @@ void main() {
         ),
         (
           'out_for_delivery',
-          Icons.local_shipping_outlined,
+          Icons.local_shipping_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'delivered',
-          Icons.check_circle_outline_outlined,
+          Icons.check_circle_outline_rounded,
           AppStatusColors.successTint,
           AppStatusColors.success,
         ),
         (
           'failed_attempt',
-          Icons.warning_amber_outlined,
+          Icons.warning_amber_rounded,
           AppStatusColors.warningTint,
           AppStatusColors.warning,
         ),
         (
           'rescheduled',
-          Icons.local_shipping_outlined,
+          Icons.local_shipping_rounded,
           AppStatusColors.warningTint,
           AppStatusColors.warning,
         ),
         (
           'returned_to_sender',
-          Icons.warning_amber_outlined,
+          Icons.warning_amber_rounded,
           AppStatusColors.errorTint,
           AppStatusColors.error,
         ),
         (
           'cancelled',
-          Icons.cancel_outlined,
+          Icons.cancel_rounded,
           AppStatusColors.neutralTint,
           AppStatusColors.neutral,
         ),
@@ -522,7 +522,7 @@ void main() {
         await tester.pumpAndSettle();
         _expectPresentation(
           tester,
-          icon: Icons.check_circle_outline_outlined,
+          icon: Icons.check_circle_outline_rounded,
           background: AppStatusColors.successTint,
           foreground: AppStatusColors.success,
         );
@@ -551,8 +551,8 @@ void main() {
             _expectPresentation(
               tester,
               icon: hasPod
-                  ? Icons.check_circle_outline_outlined
-                  : Icons.local_shipping_outlined,
+                  ? Icons.check_circle_outline_rounded
+                  : Icons.local_shipping_rounded,
               background: hasPod
                   ? AppStatusColors.successTint
                   : AppColors.surfaceAlt,
@@ -583,13 +583,13 @@ void main() {
           _expectPresentation(
             tester,
             id: id,
-            icon: Icons.notifications_outlined,
+            icon: Icons.notifications_none_rounded,
             background: AppColors.surfaceAlt,
             foreground: AppColors.textSecondary,
           );
         }
-        expect(find.byIcon(Icons.warning_amber_outlined), findsNothing);
-        expect(find.byIcon(Icons.check_circle_outline_outlined), findsNothing);
+        expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+        expect(find.byIcon(Icons.check_circle_outline_rounded), findsNothing);
       });
     });
   }

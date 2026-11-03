@@ -217,7 +217,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
           TestKeys.adminBatchOrdersError,
           EmptyStateCard(
             key: TestKeys.adminBatchOrdersError,
-            icon: Icons.error_outline_outlined,
+            icon: Icons.error_outline_rounded,
             title: 'Unable to load orders',
             message: describeError(ref, error),
           ),
@@ -285,7 +285,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       hintText: 'Search reference, name or address',
-                      prefixIcon: const Icon(Icons.search_outlined),
+                      prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: query.isEmpty
                           ? null
                           : IconButton(

@@ -305,7 +305,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                               TestKeys.riderPickupError,
                               EmptyStateCard(
                                 key: TestKeys.riderPickupError,
-                                icon: Icons.error_outline_outlined,
+                                icon: Icons.error_outline_rounded,
                                 title: 'Unable to load pickup',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -315,7 +315,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                               TestKeys.riderPickupNotFound,
                               const EmptyStateCard(
                                 key: TestKeys.riderPickupNotFound,
-                                icon: Icons.route_outlined,
+                                icon: Icons.route_rounded,
                                 title: 'Pickup stop not found',
                                 message:
                                     'The selected pickup stop could not be loaded.',
@@ -423,7 +423,7 @@ class _PickupProofScreenState extends ConsumerState<PickupProofScreen> {
                       ElevatedButton.icon(
                         key: TestKeys.popCameraButton,
                         onPressed: _isSubmitting ? null : _capturePhoto,
-                        icon: const Icon(Icons.photo_camera_outlined),
+                        icon: const Icon(Icons.camera_alt_rounded),
                         label: Text(
                           _photo == null ? 'Capture Photo' : 'Retake Photo',
                         ),
@@ -558,7 +558,7 @@ class _PickupCameraPlaceholder extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(
-            Icons.photo_camera_outlined,
+            Icons.photo_camera_rounded,
             size: 34,
             color: AppColors.textSecondary,
           ),

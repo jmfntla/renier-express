@@ -233,7 +233,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                   TestKeys.riderProfileError,
                                   EmptyStateCard(
                                     key: TestKeys.riderProfileError,
-                                    icon: Icons.error_outline_outlined,
+                                    icon: Icons.error_outline_rounded,
                                     title: 'Unable to load rider profile',
                                     message: errorMessage,
                                   ),
@@ -322,7 +322,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                   visualDensity:
                                                       VisualDensity.compact,
                                                   icon: const Icon(
-                                                    Icons.edit_outlined,
+                                                    Icons.edit_rounded,
                                                     size: 20,
                                                     color:
                                                         AppColors.textSecondary,
@@ -347,7 +347,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                             child: Column(
                                               children: [
                                                 _InfoLine(
-                                                  icon: Icons.phone_outlined,
+                                                  icon: Icons.call_rounded,
                                                   text: contactNumber,
                                                 ),
                                                 const SizedBox(height: 12),
@@ -548,7 +548,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                     _SettingsGroup(
                                       items: [
                                         _SettingsItem(
-                                          icon: Icons.mail_outline_outlined,
+                                          icon: Icons.mail_outline_rounded,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Change Email',
@@ -559,7 +559,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                           ),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.lock_outlined,
+                                          icon: Icons.lock_outline_rounded,
                                           iconTint: AppColors.primary,
                                           iconBg: AppColors.primaryTint,
                                           label: 'Change Password',
@@ -571,7 +571,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                         ),
                                         _SettingsItem(
                                           icon:
-                                              Icons.notifications_outlined,
+                                              Icons.notifications_none_rounded,
                                           iconTint: AppColors.primary,
                                           iconBg: AppColors.primaryTint,
                                           label: 'Notification Preferences',
@@ -607,7 +607,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                     _SettingsGroup(
                                       items: [
                                         _SettingsItem(
-                                          icon: Icons.help_outline_outlined,
+                                          icon: Icons.help_outline_rounded,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Help & FAQs',
@@ -629,7 +629,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                           ),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.forum_outlined,
+                                          icon: Icons.forum_rounded,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Contact Support',
@@ -638,7 +638,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                               context.push('/contact-support'),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.description_outlined,
+                                          icon: Icons.description_rounded,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Terms of Service',
@@ -648,7 +648,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                               context.push('/terms-of-service'),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.shield_outlined,
+                                          icon: Icons.shield_rounded,
                                           iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Privacy Policy',
@@ -990,7 +990,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                       IconButton(
                         key: TestKeys.riderProfileCalendarPrev,
                         onPressed: _prev,
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                        icon: const Icon(Icons.chevron_left_rounded),
                         iconSize: 22,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),

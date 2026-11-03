@@ -132,7 +132,7 @@ class _AdminInviteCodesScreenState
                       TestKeys.adminInviteError,
                       EmptyStateCard(
                         key: TestKeys.adminInviteError,
-                        icon: Icons.error_outline_outlined,
+                        icon: Icons.error_outline_rounded,
                         title: 'Failed to load invite codes',
                         message: describeError(ref, snapshot.error),
                       ),
@@ -160,7 +160,7 @@ class _AdminInviteCodesScreenState
                         TestKeys.adminInviteEmpty,
                         EmptyStateCard(
                           key: TestKeys.adminInviteEmpty,
-                          icon: Icons.person_add_alt_1_outlined,
+                          icon: Icons.person_add_alt_1_rounded,
                           title: all.isEmpty
                               ? 'No invite codes yet'
                               : 'Nothing in this filter',
@@ -213,7 +213,7 @@ class _SummaryRow extends StatelessWidget {
               key: TestKeys.adminInviteStatPending,
               label: 'Live',
               value: '$live',
-              icon: Icons.timer_outlined,
+              icon: Icons.timer_rounded,
               accent: AppStatusColors.success,
             ),
           ),
@@ -226,7 +226,7 @@ class _SummaryRow extends StatelessWidget {
               key: TestKeys.adminInviteStatUsed,
               label: 'Used',
               value: '$used',
-              icon: Icons.how_to_reg_outlined,
+              icon: Icons.how_to_reg_rounded,
               accent: AppStatusColors.confirmed,
             ),
           ),
@@ -239,7 +239,7 @@ class _SummaryRow extends StatelessWidget {
               key: TestKeys.adminInviteStatExpired,
               label: 'Expired',
               value: '$expired',
-              icon: Icons.timer_off_outlined,
+              icon: Icons.timer_off_rounded,
               accent: AppStatusColors.neutral,
             ),
           ),
@@ -351,21 +351,21 @@ class _InviteCodeCard extends StatelessWidget {
               if (used)
                 const InfoPill(
                   label: 'Used',
-                  icon: Icons.how_to_reg_outlined,
+                  icon: Icons.how_to_reg_rounded,
                   backgroundColor: AppStatusColors.confirmedTint,
                   foregroundColor: AppStatusColors.confirmed,
                 )
               else if (isLive)
                 const InfoPill(
                   label: 'Live',
-                  icon: Icons.timer_outlined,
+                  icon: Icons.timer_rounded,
                   backgroundColor: AppStatusColors.successTint,
                   foregroundColor: AppStatusColors.success,
                 )
               else
                 const InfoPill(
                   label: 'Expired',
-                  icon: Icons.timer_off_outlined,
+                  icon: Icons.timer_off_rounded,
                   backgroundColor: AppStatusColors.neutralTint,
                   foregroundColor: AppStatusColors.neutral,
                 ),
@@ -376,7 +376,7 @@ class _InviteCodeCard extends StatelessWidget {
                     key: TestKeys.adminInviteCopy(invite.id),
                     onPressed: onCopy,
                     tooltip: 'Copy code',
-                    icon: const Icon(Icons.copy_outlined, size: 18),
+                    icon: const Icon(Icons.copy_rounded, size: 18),
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -384,7 +384,7 @@ class _InviteCodeCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _DetailLine(
-            icon: Icons.event_available_outlined,
+            icon: Icons.event_available_rounded,
             text:
                 'Generated ${formatPhilippineRaw(invite.createdAt, 'MMM d, y h:mm a', fallback: 'recently')}'
                 '${invite.createdByName != null ? ' by ${invite.createdByName}' : ''}',
@@ -392,7 +392,7 @@ class _InviteCodeCard extends StatelessWidget {
           if (used) ...[
             const SizedBox(height: 4),
             _DetailLine(
-              icon: Icons.person_outline_outlined,
+              icon: Icons.person_outline_rounded,
               text:
                   'Redeemed by ${invite.usedByName ?? 'a new member'} on '
                   '${formatPhilippineRaw(invite.usedAt, 'MMM d, y h:mm a', fallback: 'an unknown date')}',
@@ -400,7 +400,7 @@ class _InviteCodeCard extends StatelessWidget {
           ] else ...[
             const SizedBox(height: 4),
             _DetailLine(
-              icon: isLive ? Icons.timer_outlined : Icons.timer_off_outlined,
+              icon: isLive ? Icons.timer_rounded : Icons.timer_off_rounded,
               text: isLive
                   ? '$_remainingLabel — unused'
                   : 'Expired ${formatPhilippineRaw(invite.expiresAt, 'MMM d, y h:mm a', fallback: '')} — never used',

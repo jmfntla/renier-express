@@ -227,7 +227,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: Icons.person_outline_outlined,
+                        icon: Icons.person_outline_rounded,
                         title: 'Identity and contact',
                         children: [
                           TextFormField(
@@ -298,7 +298,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                             )
                           else
                             _ReadOnlyLine(
-                              icon: Icons.mail_outline_outlined,
+                              icon: Icons.mail_outline_rounded,
                               label: 'Sign-in email',
                               value: rider!.email.isEmpty ? '-' : rider.email,
                             ),
@@ -306,7 +306,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: Icons.map_outlined,
+                        icon: Icons.map_rounded,
                         title: 'Coverage zones',
                         children: [
                           if (_creating)
@@ -377,7 +377,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: Icons.electric_moped_outlined,
+                        icon: Icons.two_wheeler_rounded,
                         title: 'Vehicle',
                         children: [
                           TextFormField(

@@ -276,7 +276,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               TestKeys.memberHomeError,
                               EmptyStateCard(
                                 key: TestKeys.memberHomeError,
-                                icon: Icons.error_outline_outlined,
+                                icon: Icons.error_outline_rounded,
                                 title: 'Failed to load bookings',
                                 message: describeError(ref, snapshot.error),
                               ),
@@ -318,7 +318,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                               TestKeys.memberHomeEmptyRecent,
                               const EmptyStateCard(
                                 key: TestKeys.memberHomeEmptyRecent,
-                                icon: Icons.history_outlined,
+                                icon: Icons.history_rounded,
                                 title: 'No recent orders',
                                 message:
                                     'Delivered bookings will show up here.',

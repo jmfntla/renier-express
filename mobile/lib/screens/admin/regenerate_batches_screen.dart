@@ -182,7 +182,7 @@ class _RegenerateBatchesScreenState
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: Icons.tune_outlined,
+                    icon: Icons.tune_rounded,
                     title: 'Stops per batch',
                     children: [
                       BatchConstraintStepper(
@@ -219,7 +219,7 @@ class _RegenerateBatchesScreenState
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: Icons.info_outlined,
+                    icon: Icons.info_outline_rounded,
                     title: 'Also applied',
                     children: [
                       _AppliedRow(
@@ -423,7 +423,7 @@ class BatchConstraintStepper extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.info_outlined,
+                Icons.info_outline_rounded,
                 size: 13,
                 color: AppStatusColors.warning,
               ),

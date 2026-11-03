@@ -38,7 +38,7 @@ class EmailVerificationBanner extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
-                Icons.mark_email_unread_outlined,
+                Icons.mark_email_unread_rounded,
                 color: AppStatusColors.warning,
                 size: 22,
               ),

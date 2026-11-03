@@ -711,7 +711,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                                 TestKeys.riderPodError,
                                 EmptyStateCard(
                                   key: TestKeys.riderPodError,
-                                  icon: Icons.error_outline_outlined,
+                                  icon: Icons.error_outline_rounded,
                                   title: 'Unable to load delivery',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -802,7 +802,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               child: Row(
                 children: [
                   const Icon(
-                    Icons.info_outlined,
+                    Icons.info_outline_rounded,
                     size: 18,
                     color: AppColors.primary,
                   ),
@@ -829,7 +829,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   if (codUnpaidBlocked) ...[
                     const AlertCard(
                       tone: AlertTone.warning,
-                      icon: Icons.warning_amber_outlined,
+                      icon: Icons.warning_amber_rounded,
                       child: Text('COD payment required to complete delivery'),
                     ),
                     const SizedBox(height: 10),
@@ -911,7 +911,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                               foregroundColor: AppColors.surface,
                               fixedSize: const Size(68, 68),
                             ),
-                            icon: const Icon(Icons.photo_camera_outlined),
+                            icon: const Icon(Icons.photo_camera_rounded),
                           ),
                         ),
                         if (_isTestMode) ...[
@@ -942,7 +942,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                           backgroundColor: AppColors.surface,
                           foregroundColor: AppColors.primary,
                         ),
-                        icon: const Icon(Icons.refresh_outlined, size: 18),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
                         label: const Text('Retake Photo'),
                       ),
                     ),
@@ -984,7 +984,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 TextButton.icon(
                   key: TestKeys.riderPodClearSignature,
                   onPressed: _hasSignature ? _clearSignature : null,
-                  icon: const Icon(Icons.refresh_outlined, size: 18),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: const Text('Clear'),
                 ),
               ),
@@ -1099,12 +1099,12 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               segments: const [
                 ButtonSegment(
                   value: 'paid',
-                  icon: Icon(Icons.payments_outlined),
+                  icon: Icon(Icons.payments_rounded),
                   label: Text('Paid'),
                 ),
                 ButtonSegment(
                   value: 'unpaid',
-                  icon: Icon(Icons.pending_actions_outlined),
+                  icon: Icon(Icons.pending_actions_rounded),
                   label: Text('Unpaid'),
                 ),
               ],
@@ -1245,7 +1245,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           ),
           const SizedBox(height: 12),
           _MetadataRow(
-            icon: Icons.my_location_outlined,
+            icon: Icons.my_location_rounded,
             label: 'Location',
             value: locationText,
             valueColor: _position == null
@@ -1254,7 +1254,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           ),
           const SizedBox(height: 10),
           _MetadataRow(
-            icon: Icons.schedule_outlined,
+            icon: Icons.schedule_rounded,
             label: 'Timestamp',
             value: formatPhilippineDateTime(
               _capturedAt,
@@ -1263,7 +1263,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
           ),
           const SizedBox(height: 10),
           _MetadataRow(
-            icon: Icons.sensors_outlined,
+            icon: Icons.sensors_rounded,
             label: 'GPS Tracking',
             value: _gpsActive
                 ? 'Active'
@@ -1299,7 +1299,7 @@ class _CameraPlaceholder extends StatelessWidget {
         color: AppColors.ink,
         child: Center(
           child: Icon(
-            Icons.photo_camera_outlined,
+            Icons.photo_camera_rounded,
             color: AppColors.surface.withValues(alpha: 0.7),
             size: 64,
           ),

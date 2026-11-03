@@ -125,7 +125,7 @@ class NotificationBellButton extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             const Icon(
-              Icons.notifications_outlined,
+              Icons.notifications_none_rounded,
               size: 20,
               color: AppColors.textPrimary,
             ),
@@ -742,7 +742,7 @@ void showErrorSnackBarOn(ScaffoldMessengerState messenger, String message) {
   messenger.showSnackBar(
     _statusSnackBar(
       message,
-      Icons.report_outlined,
+      Icons.report_rounded,
       AppStatusColors.error,
       AppStatusColors.errorTint,
     ),
@@ -753,7 +753,7 @@ void showSuccessSnackBarOn(ScaffoldMessengerState messenger, String message) {
   messenger.showSnackBar(
     _statusSnackBar(
       message,
-      Icons.check_circle_outline_outlined,
+      Icons.check_circle_outline_rounded,
       AppStatusColors.success,
       AppStatusColors.successTint,
     ),

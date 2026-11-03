@@ -95,7 +95,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                 TestKeys.riderEarningsError,
                                 EmptyStateCard(
                                   key: TestKeys.riderEarningsError,
-                                  icon: Icons.error_outline_outlined,
+                                  icon: Icons.error_outline_rounded,
                                   title: 'Unable to load earnings',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -105,7 +105,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                 TestKeys.riderEarningsEmpty,
                                 const EmptyStateCard(
                                   key: TestKeys.riderEarningsEmpty,
-                                  icon: Icons.payments_outlined,
+                                  icon: Icons.payments_rounded,
                                   title: 'No earnings yet',
                                   message:
                                       'Completed delivery earnings will appear here.',
@@ -169,7 +169,7 @@ class _RiderEarningsScreenState extends ConsumerState<RiderEarningsScreen> {
                                     child: Row(
                                       children: [
                                         const Icon(
-                                          Icons.verified_outlined,
+                                          Icons.verified_rounded,
                                           color: AppStatusColors.success,
                                         ),
                                         const SizedBox(width: 12),

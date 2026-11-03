@@ -27,7 +27,12 @@ def parse(path):
         for key in ("label", "value", "hint", "tooltip"):
             m = re.search(rf"(?:^| \| ){key}=(.*?)(?= \| |$)", n)
             if m:
-                words.update(m.group(1).split())
+                # Clock times (rider home's "2:09 PM PHT") move between the
+                # base and branch runs; they are not content.
+                words.update(
+                    "TIME" if re.fullmatch(r"\d{1,2}:\d{2}", w) else w
+                    for w in m.group(1).split()
+                )
     return action, words
 
 

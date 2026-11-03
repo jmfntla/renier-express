@@ -27,7 +27,7 @@ class OfflineDataBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.cloud_off_outlined,
+            Icons.cloud_off_rounded,
             size: 18,
             color: AppStatusColors.warning,
           ),

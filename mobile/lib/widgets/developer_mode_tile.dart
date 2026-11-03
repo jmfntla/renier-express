@@ -31,7 +31,7 @@ class DeveloperModeTile extends ConsumerWidget {
         value: enabled,
         onChanged: (value) =>
             ref.read(developerModeProvider.notifier).setEnabled(value),
-        secondary: const IconTile.neutral(icon: Icons.bug_report_outlined),
+        secondary: const IconTile.neutral(icon: Icons.bug_report_rounded),
         title: const Text('Developer error details'),
         subtitle: const Text(
           'Show raw technical error messages instead of friendly ones.',

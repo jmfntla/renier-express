@@ -154,7 +154,7 @@ class FormErrorBanner extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Icon(
-              Icons.error_outline_outlined,
+              Icons.error_outline_rounded,
               size: 18,
               color: AppStatusColors.error,
             ),

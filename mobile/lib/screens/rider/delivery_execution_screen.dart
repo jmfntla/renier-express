@@ -258,7 +258,7 @@ class _DeliveryExecutionScreenState
                                 TestKeys.riderExecError,
                                 EmptyStateCard(
                                   key: TestKeys.riderExecError,
-                                  icon: Icons.error_outline_outlined,
+                                  icon: Icons.error_outline_rounded,
                                   title: 'Unable to load stop',
                                   message: describeError(ref, snapshot.error),
                                 ),
@@ -268,7 +268,7 @@ class _DeliveryExecutionScreenState
                                 TestKeys.riderExecNotFound,
                                 const EmptyStateCard(
                                   key: TestKeys.riderExecNotFound,
-                                  icon: Icons.route_outlined,
+                                  icon: Icons.route_rounded,
                                   title: 'Stop not found',
                                   message:
                                       'The selected stop could not be loaded.',
@@ -545,7 +545,7 @@ class _DeliveryExecutionScreenState
               if (sequenceBlock != null) ...[
                 AlertCard(
                   tone: AlertTone.warning,
-                  icon: Icons.lock_outlined,
+                  icon: Icons.lock_outline_rounded,
                   child: Text(sequenceBlock),
                 ),
                 const SizedBox(height: 12),
@@ -729,7 +729,7 @@ class _IdleStopNotice extends StatelessWidget {
         return (
           AppStatusColors.success,
           AppStatusColors.successTint,
-          Icons.check_circle_outline_outlined,
+          Icons.check_circle_outline_rounded,
         );
       case RiderStopIdleReason.orderClosed:
         return (
@@ -741,7 +741,7 @@ class _IdleStopNotice extends StatelessWidget {
         return (
           AppStatusColors.pending,
           AppStatusColors.pendingTint,
-          Icons.schedule_outlined,
+          Icons.schedule_rounded,
         );
     }
   }
@@ -882,7 +882,7 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
                     TestKeys.riderExecMapFullscreen,
                     MapControlButton(
                       key: TestKeys.riderExecMapFullscreen,
-                      icon: Icons.fullscreen_outlined,
+                      icon: Icons.fullscreen_rounded,
                       onTap: _openFullscreen,
                       tooltip: 'Fullscreen',
                     ),
@@ -1233,7 +1233,7 @@ class _StopInfoCard extends StatelessWidget {
                     OutlinedButton.icon(
                       key: TestKeys.riderExecCall(title.toLowerCase()),
                       onPressed: () => launchCall(contactNumber!),
-                      icon: const Icon(Icons.phone_outlined, size: 16),
+                      icon: const Icon(Icons.phone_rounded, size: 16),
                       label: const Text('Call'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textPrimary,
@@ -1250,7 +1250,7 @@ class _StopInfoCard extends StatelessWidget {
                     OutlinedButton.icon(
                       key: TestKeys.riderExecMessage(title.toLowerCase()),
                       onPressed: () => _messageContact(context),
-                      icon: const Icon(Icons.message_outlined, size: 16),
+                      icon: const Icon(Icons.message_rounded, size: 16),
                       label: const Text('Message'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textPrimary,
@@ -1302,8 +1302,8 @@ class _HandlingBadge extends StatelessWidget {
   final String label;
 
   static const _icons = {
-    'Fragile': Icons.warning_amber_outlined,
-    'Perishable': Icons.icecream_outlined,
+    'Fragile': Icons.warning_amber_rounded,
+    'Perishable': Icons.icecream_rounded,
     'Keep upright': Icons.arrow_upward_rounded,
   };
 
@@ -1322,7 +1322,7 @@ class _HandlingBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            _icons[label] ?? Icons.info_outlined,
+            _icons[label] ?? Icons.info_outline_rounded,
             size: 15,
             color: AppStatusColors.warning,
           ),

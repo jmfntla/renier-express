@@ -193,7 +193,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                                     Row(
                                       children: [
                                         Icon(
-                                          Icons.phone_outlined,
+                                          Icons.phone_rounded,
                                           size: 13,
                                           color: AppColors.textTertiary,
                                         ),
@@ -245,7 +245,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: Icons.schedule_outlined,
+                            icon: Icons.access_time_rounded,
                             label: 'Cutoff Time',
                             subtitle: cutoffSubtitle,
                             testKey: TestKeys.adminProfileCutoffTime,
@@ -266,7 +266,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: Icons.paid_outlined,
+                            icon: Icons.paid_rounded,
                             label: 'Delivery Fee',
                             subtitle: deliveryFeeSubtitle,
                             testKey: TestKeys.adminProfileDeliveryFee,
@@ -280,7 +280,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: Icons.notifications_outlined,
+                            icon: Icons.notifications_none_rounded,
                             label: 'Push Preferences',
                             testKey: TestKeys.adminProfilePushPreferences,
                             onTap: () =>
@@ -295,7 +295,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                         items: [
                           _SettingsItem(
                             icon: _exportingCsv
-                                ? Icons.hourglass_top_outlined
+                                ? Icons.hourglass_top_rounded
                                 : Icons.download_rounded,
                             label: 'Export All Data',
                             subtitle: _exportingCsv
@@ -315,19 +315,19 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: Icons.person_outline_outlined,
+                            icon: Icons.person_outline_rounded,
                             label: 'Edit Profile',
                             testKey: TestKeys.adminProfileEditProfile,
                             onTap: () => context.push('/account/edit-profile'),
                           ),
                           _SettingsItem(
-                            icon: Icons.mail_outline_outlined,
+                            icon: Icons.mail_outline_rounded,
                             label: 'Change Email',
                             testKey: TestKeys.adminProfileChangeEmail,
                             onTap: () => context.push('/account/change-email'),
                           ),
                           _SettingsItem(
-                            icon: Icons.lock_outlined,
+                            icon: Icons.lock_outline_rounded,
                             label: 'Change Password',
                             testKey: TestKeys.adminProfileChangePassword,
                             onTap: () =>
@@ -345,31 +345,31 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
-                            icon: Icons.help_outline_outlined,
+                            icon: Icons.help_outline_rounded,
                             label: 'Help & FAQs',
                             testKey: TestKeys.adminProfileHelpFaqs,
                             onTap: () => context.push('/help-faqs'),
                           ),
                           _SettingsItem(
-                            icon: Icons.content_paste_search_outlined,
+                            icon: Icons.content_paste_search_rounded,
                             label: 'Delivery Guidelines',
                             testKey: TestKeys.adminProfileDeliveryGuidelines,
                             onTap: () => context.push('/delivery-guidelines'),
                           ),
                           _SettingsItem(
-                            icon: Icons.forum_outlined,
+                            icon: Icons.forum_rounded,
                             label: 'Contact Support',
                             testKey: TestKeys.adminProfileContactSupport,
                             onTap: () => context.push('/contact-support'),
                           ),
                           _SettingsItem(
-                            icon: Icons.description_outlined,
+                            icon: Icons.description_rounded,
                             label: 'Terms of Service',
                             testKey: TestKeys.adminProfileTermsOfService,
                             onTap: () => context.push('/terms-of-service'),
                           ),
                           _SettingsItem(
-                            icon: Icons.shield_outlined,
+                            icon: Icons.shield_rounded,
                             label: 'Privacy Policy',
                             testKey: TestKeys.adminProfilePrivacyPolicy,
                             onTap: () => context.push('/privacy-policy'),

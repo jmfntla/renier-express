@@ -115,7 +115,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   key: TestKeys.registerPhotoCamera,
                   contentPadding: EdgeInsets.zero,
                   leading: const IconTile.neutral(
-                    icon: Icons.photo_camera_outlined,
+                    icon: Icons.camera_alt_rounded,
                   ),
                   title: const Text('Take a Photo'),
                   onTap: () => Navigator.of(context).pop(ImageSource.camera),
@@ -127,7 +127,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   key: TestKeys.registerPhotoGallery,
                   contentPadding: EdgeInsets.zero,
                   leading: const IconTile.neutral(
-                    icon: Icons.photo_library_outlined,
+                    icon: Icons.photo_library_rounded,
                   ),
                   title: const Text('Choose Existing Photo'),
                   onTap: () => Navigator.of(context).pop(ImageSource.gallery),
@@ -450,8 +450,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
                     ),
                   ),
                 ),
@@ -491,8 +491,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 }),
                 icon: Icon(
                   _obscureConfirmPassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
                 ),
               ),
             ),
@@ -595,7 +595,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            Icons.photo_camera_outlined,
+                            Icons.add_a_photo_rounded,
                             size: 32,
                             color: AppColors.textTertiary,
                           ),
@@ -934,7 +934,7 @@ class _PasswordCriteriaRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              met ? Icons.check_circle_outline_outlined : Icons.radio_button_unchecked_rounded,
+              met ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
               size: 16,
               color: color,
             ),

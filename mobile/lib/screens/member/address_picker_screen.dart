@@ -353,7 +353,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                       labelText: 'Search address (optional)',
                       floatingLabelBehavior: FloatingLabelBehavior.always,
                       hintText: 'Search address',
-                      prefixIcon: const Icon(Icons.search_outlined),
+                      prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _queryController.text.isEmpty
                           ? null
                           : TestKeys.semantics(
@@ -381,7 +381,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: _InlineNotice(
-                      icon: Icons.map_outlined,
+                      icon: Icons.map_rounded,
                       text: 'Map search is unavailable.',
                     ),
                   ),
@@ -389,7 +389,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: _InlineNotice(
-                      icon: Icons.error_outline_outlined,
+                      icon: Icons.error_outline_rounded,
                       text: _searchError!,
                     ),
                   ),
@@ -441,7 +441,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                                 ),
                               )
                             : const Icon(
-                                Icons.location_on_outlined,
+                                Icons.place_rounded,
                                 color: AppColors.primary,
                               ),
                       ),
@@ -482,7 +482,7 @@ class _AddressPickerScreenState extends ConsumerState<AddressPickerScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.my_location_outlined, size: 18),
+                              : const Icon(Icons.my_location_rounded, size: 18),
                           label: Text(_isLocating ? 'Locating...' : 'Use GPS'),
                         ),
                       ),
@@ -536,7 +536,7 @@ class _PredictionList extends StatelessWidget {
               ListTile(
                 key: TestKeys.addressSuggestion(index),
                 leading: const IconTile.neutral(
-                  icon: Icons.location_on_outlined,
+                  icon: Icons.location_on_rounded,
                   size: 36,
                 ),
                 title: Text(
@@ -664,7 +664,7 @@ class _MapPreviewState extends State<_MapPreview> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(
-                      Icons.location_on_outlined,
+                      Icons.location_on_rounded,
                       size: 42,
                       color: AppColors.primary,
                     ),
@@ -740,7 +740,7 @@ class _MapFallback extends StatelessWidget {
                 borderRadius: const BorderRadius.all(AppRadii.md),
               ),
               child: const Icon(
-                Icons.map_outlined,
+                Icons.map_rounded,
                 color: AppColors.primary,
                 size: 30,
               ),

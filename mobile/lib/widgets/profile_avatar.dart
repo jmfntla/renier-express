@@ -66,12 +66,12 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
+              leading: const Icon(Icons.photo_camera_rounded),
               title: const Text('Take a Photo'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
+              leading: const Icon(Icons.photo_library_rounded),
               title: const Text('Choose from Gallery'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
             ),
@@ -206,7 +206,7 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
                     border: Border.all(color: AppColors.surface, width: 2),
                   ),
                   child: Icon(
-                    Icons.photo_camera_outlined,
+                    Icons.photo_camera_rounded,
                     size: badgeIconSize,
                     color: Colors.white,
                   ),

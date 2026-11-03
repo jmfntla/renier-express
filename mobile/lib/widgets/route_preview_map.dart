@@ -365,7 +365,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   MapControlButton(
-                    icon: Icons.fullscreen_outlined,
+                    icon: Icons.fullscreen_rounded,
                     onTap: _openFullscreen,
                     tooltip: 'Fullscreen',
                   ),

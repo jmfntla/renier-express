@@ -219,7 +219,7 @@ class _ErrorBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(
-            Icons.error_outline_outlined,
+            Icons.error_outline_rounded,
             size: 18,
             color: AppStatusColors.error,
           ),
@@ -257,7 +257,7 @@ class _ToggleVisibility extends StatelessWidget {
       IconButton(
         key: TestKeys.accountPasswordVisibility(slot),
         icon: Icon(
-          obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded,
           size: 20,
           color: AppColors.textSecondary,
         ),
@@ -348,7 +348,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     return _AccountFormPage(
       title: 'Edit Profile',
-      icon: Icons.person_outline_outlined,
+      icon: Icons.person_outline_rounded,
       iconTint: AppColors.primary,
       iconBg: AppColors.primaryTint,
       headline: 'Your details',
@@ -549,7 +549,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
 
     return _AccountFormPage(
       title: 'Change Email',
-      icon: Icons.mail_outline_outlined,
+      icon: Icons.mail_outline_rounded,
       iconTint: AppColors.accent,
       iconBg: AppColors.accentTint,
       headline: pending == null ? 'Update your email' : 'Confirm the new email',
@@ -566,7 +566,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
         borderColor: AppColors.border,
         child: Row(
           children: [
-            const IconTile.neutral(icon: Icons.alternate_email_outlined),
+            const IconTile.neutral(icon: Icons.alternate_email_rounded),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -762,7 +762,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     return _AccountFormPage(
       title: 'Change Password',
-      icon: Icons.lock_outlined,
+      icon: Icons.lock_outline_rounded,
       iconTint: AppColors.primary,
       iconBg: AppColors.primaryTint,
       headline: 'Choose a new password',

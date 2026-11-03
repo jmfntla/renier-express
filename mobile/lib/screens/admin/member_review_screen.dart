@@ -293,7 +293,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.badge_outlined,
+                            Icons.badge_rounded,
                             size: 15,
                             color: AppStatusColors.warning,
                           ),
@@ -313,22 +313,22 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: Icons.badge_outlined,
+                    icon: Icons.badge_rounded,
                     title: 'DCPH ID Photo',
                     children: [_buildPhotoSection(context)],
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: Icons.person_outline_outlined,
+                    icon: Icons.person_outline_rounded,
                     title: 'Applicant Details',
                     children: [
                       _InfoLine(
-                        icon: Icons.phone_outlined,
+                        icon: Icons.phone_rounded,
                         text: member.contactNumber,
                       ),
                       const SizedBox(height: 6),
                       _InfoLine(
-                        icon: Icons.mail_outline_outlined,
+                        icon: Icons.mail_outline_rounded,
                         text: member.email,
                       ),
                     ],
@@ -424,7 +424,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
   Widget _buildRejectionSection(BuildContext context) {
     final busy = _busy != null;
     return FormSection(
-      icon: Icons.block_outlined,
+      icon: Icons.block_rounded,
       title: 'Reject ${widget.member.fullName}?',
       children: [
         Text('Reason sent to applicant', style: fieldLabelStyle(context)),
@@ -515,7 +515,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              Icons.broken_image_outlined,
+              Icons.image_not_supported_rounded,
               size: 32,
               color: AppColors.textTertiary,
             ),
@@ -537,7 +537,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
               ),
               TextButton.icon(
                 onPressed: _fetchPhoto,
-                icon: const Icon(Icons.refresh_outlined, size: 18),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Try again'),
               ),
             ],
@@ -577,7 +577,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                   color: AppColors.surfaceAlt,
                   child: const Center(
                     child: Icon(
-                      Icons.broken_image_outlined,
+                      Icons.broken_image_rounded,
                       color: AppColors.textTertiary,
                       size: 36,
                     ),
@@ -601,8 +601,8 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                     children: [
                       Icon(
                         _photoExpanded
-                            ? Icons.zoom_out_outlined
-                            : Icons.zoom_in_outlined,
+                            ? Icons.zoom_out_rounded
+                            : Icons.zoom_in_rounded,
                         size: 14,
                         color: AppColors.surface,
                       ),

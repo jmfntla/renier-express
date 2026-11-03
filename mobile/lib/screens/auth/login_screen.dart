@@ -161,8 +161,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 },
                                 icon: Icon(
                                   _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
+                                      ? Icons.visibility_rounded
+                                      : Icons.visibility_off_rounded,
                                   color: AppColors.textSecondary,
                                 ),
                               ),

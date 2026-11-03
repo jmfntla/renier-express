@@ -140,7 +140,7 @@ class _NotificationPreferencesScreenState
                           TestKeys.notificationPrefsError,
                           EmptyStateCard(
                             key: TestKeys.notificationPrefsError,
-                            icon: Icons.error_outline_outlined,
+                            icon: Icons.error_outline_rounded,
                             title: 'Unable to load preferences',
                             message: describeError(ref, snapshot.error),
                           ),

@@ -278,7 +278,7 @@ class _AddressTab extends StatelessWidget {
                     TestKeys.savedAddressesEmpty,
                     EmptyStateCard(
                       key: TestKeys.savedAddressesEmpty,
-                      icon: Icons.location_on_outlined,
+                      icon: Icons.location_on_rounded,
                       title: isSender
                           ? 'No pickup locations'
                           : 'No saved recipients',
@@ -351,7 +351,7 @@ class _AddressCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const IconTile.neutral(icon: Icons.location_on_outlined, size: 36),
+          const IconTile.neutral(icon: Icons.location_on_rounded, size: 36),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -376,7 +376,7 @@ class _AddressCard extends StatelessWidget {
                   Row(
                     children: [
                       const Icon(
-                        Icons.person_outline_outlined,
+                        Icons.person_outline_rounded,
                         size: 13,
                         color: AppColors.textTertiary,
                       ),
@@ -395,7 +395,7 @@ class _AddressCard extends StatelessWidget {
                   Row(
                     children: [
                       const Icon(
-                        Icons.phone_outlined,
+                        Icons.phone_rounded,
                         size: 13,
                         color: AppColors.textTertiary,
                       ),
@@ -429,7 +429,7 @@ class _AddressCard extends StatelessWidget {
                 IconButton(
                   key: TestKeys.savedAddressEdit(address.id),
                   icon: const Icon(
-                    Icons.edit_outlined,
+                    Icons.edit_rounded,
                     size: 18,
                     color: AppColors.textSecondary,
                   ),
@@ -444,7 +444,7 @@ class _AddressCard extends StatelessWidget {
                 IconButton(
                   key: TestKeys.savedAddressDelete(address.id),
                   icon: const Icon(
-                    Icons.delete_outline_outlined,
+                    Icons.delete_outline_rounded,
                     size: 18,
                     color: AppColors.primary,
                   ),

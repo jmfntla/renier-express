@@ -71,7 +71,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
                         borderRadius: const BorderRadius.all(AppRadii.md),
                       ),
                       child: const Icon(
-                        Icons.schedule_outlined,
+                        Icons.schedule_rounded,
                         size: 38,
                         color: AppStatusColors.pending,
                       ),
@@ -134,7 +134,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
                     const SectionHeader(title: 'Registered account'),
                     const SizedBox(height: 12),
                     _InfoRow(
-                      icon: Icons.mail_outline_outlined,
+                      icon: Icons.mail_outline_rounded,
                       label: 'Email',
                       value: user?.email ?? 'Not available',
                     ),
@@ -142,7 +142,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
                     TestKeys.semantics(
                       TestKeys.pendingApprovalStatus,
                       _InfoRow(
-                        icon: Icons.person_outline_outlined,
+                        icon: Icons.person_outline_rounded,
                         label: 'Status',
                         value: 'Awaiting admin approval',
                       ),
