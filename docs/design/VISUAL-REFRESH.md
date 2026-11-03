@@ -223,8 +223,20 @@ only that; `[x]` marks one that has also had its own pass and a render.
   so the harness can render them.
 
 ### Phase 7 -- QA
-- [ ] Render every screen with the harness at 1.0 and 1.3 text scale
-- [ ] On-device pass on the Galaxy A51 (see the ADB notes in memory)
+- [x] Render every harness screen (29) at 1.0 and 1.3 text scale: zero
+      overflow errors at 1.3. One real large-text defect fixed (rider hero:
+      "stops remaining" broke mid-word beside the button).
+- [~] On-device pass on the Galaxy A51, 2026-11-03, side-by-side build
+      (`RESKIN_BUILD=1 flutter build apk --release`, installs as "Renier
+      Reskin" next to the real app; push and maps do not work in it).
+      Walked as member (home, booking form, booking detail, orders,
+      notifications, profile, sign-out dialog), rider (home, history,
+      profile) and admin (home, manage, alerts). Fixed from it: greeting
+      header wrap, amber counters, unread notification pink.
+      Not reachable with staging data that day: rider route / delivery
+      execution / POD (the QA rider had no batches), admin batch detail and
+      generate flow (no draft batches), member review (no pending members).
+      Do not create that data by hand -- the QA accounts are shared.
 - [ ] Decide whether to adopt the reskin (no merge into `main` until then)
 
 ## 5. Working on it

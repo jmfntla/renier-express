@@ -49,6 +49,17 @@ import 'package:renier_express/utils/philippine_time.dart';
 import '../test/booking_test_support.dart';
 import '../test/support/form_test_fonts.dart';
 
+/// `--dart-define=TEXT_SCALE=1.3` renders everything at a larger system text
+/// size; shots then land as `<name>@1.3.png`.
+const _textScale = String.fromEnvironment('TEXT_SCALE', defaultValue: '1.0');
+
+Widget _scaled(BuildContext context, Widget? child) => MediaQuery(
+  data: MediaQuery.of(
+    context,
+  ).copyWith(textScaler: TextScaler.linear(double.parse(_textScale))),
+  child: child!,
+);
+
 class ShotRepo extends BackendRepository {
   ShotRepo() : super(ApiClient());
 
@@ -348,6 +359,7 @@ Widget routedApp(ShotRepo repo, SessionUser user, Widget home, String path) {
     child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      builder: _scaled,
       routerConfig: router,
     ),
   );
@@ -360,7 +372,9 @@ Future<void> shot(WidgetTester tester, String name) async {
   }
   await expectLater(
     find.byType(MaterialApp),
-    matchesGoldenFile('shots/$name.png'),
+    matchesGoldenFile(
+      _textScale == '1.0' ? 'shots/$name.png' : 'shots/$name@$_textScale.png',
+    ),
   );
 }
 
@@ -391,6 +405,7 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(),
+          builder: _scaled,
           home: const CreateBookingScreen(),
         ),
       ),

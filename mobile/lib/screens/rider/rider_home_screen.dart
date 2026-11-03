@@ -512,37 +512,37 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                                 ),
                                               ),
                                             ),
-                                            TestKeys.semantics(
-                                              TestKeys.riderContinueDelivery,
-                                              ElevatedButton(
-                                                key: TestKeys
-                                                    .riderContinueDelivery,
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor:
-                                                      AppColors.primary,
-                                                  foregroundColor: Colors.white,
-                                                  minimumSize: const Size(
-                                                    140,
-                                                    36,
-                                                  ),
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 16,
-                                                        vertical: 0,
-                                                      ),
-                                                ),
-                                                onPressed: () =>
-                                                    _continueDelivery(
-                                                      activeBatch.stops,
-                                                    ),
-                                                child: Text(
-                                                  _currentStopLabel(
+                                          ],
+                                        ),
+                                        // Its own full-width row: beside the
+                                        // count it squeezed "stops remaining"
+                                        // into a mid-word break at large text.
+                                        const SizedBox(height: 12),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: TestKeys.semantics(
+                                            TestKeys.riderContinueDelivery,
+                                            ElevatedButton(
+                                              key: TestKeys
+                                                  .riderContinueDelivery,
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor:
+                                                    AppColors.primary,
+                                                foregroundColor: Colors.white,
+                                                minimumSize:
+                                                    const Size.fromHeight(46),
+                                              ),
+                                              onPressed: () =>
+                                                  _continueDelivery(
                                                     activeBatch.stops,
                                                   ),
+                                              child: Text(
+                                                _currentStopLabel(
+                                                  activeBatch.stops,
                                                 ),
                                               ),
                                             ),
-                                          ],
+                                          ),
                                         ),
                                       ],
                                     ),
