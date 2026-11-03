@@ -443,10 +443,7 @@ class CenteredTitleBar extends StatelessWidget {
       width: double.infinity,
       height: 56,
       padding: EdgeInsets.symmetric(horizontal: edgePadding),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
+      color: AppColors.background,
       child: Stack(
         alignment: Alignment.center,
         children: [

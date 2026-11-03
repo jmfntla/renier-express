@@ -31,7 +31,23 @@ class BookingStepHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        LinearProgressIndicator(value: (step + 1) / titles.length),
+        // One segment per step, filled up to and including the current one.
+        Row(
+          children: [
+            for (var i = 0; i < titles.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: i <= step ? AppColors.primary : AppColors.border,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,

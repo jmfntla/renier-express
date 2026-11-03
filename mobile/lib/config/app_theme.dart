@@ -23,6 +23,16 @@ ThemeData buildAppTheme() {
           onPrimary: Colors.white,
           onSecondary: Colors.white,
           onSurface: AppColors.textPrimary,
+          // fromSeed derives these from the red seed, which tints switch
+          // tracks, chips and dividers warm. Pin them to the cool neutrals.
+          onSurfaceVariant: AppColors.textSecondary,
+          outline: AppColors.textTertiary,
+          outlineVariant: AppColors.borderStrong,
+          surfaceContainerLowest: AppColors.surface,
+          surfaceContainerLow: AppColors.background,
+          surfaceContainer: AppColors.surfaceAlt,
+          surfaceContainerHigh: AppColors.surfaceAlt,
+          surfaceContainerHighest: AppColors.borderStrong,
         ),
     scaffoldBackgroundColor: AppColors.background,
     canvasColor: AppColors.surface,
