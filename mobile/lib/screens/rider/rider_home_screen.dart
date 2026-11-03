@@ -355,7 +355,14 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
             // the left, the bell on the right. The rider's own name moved
             // into the greeting line below, where the admin and member homes
             // already carry it.
-            DashboardBrandBar(
+            GreetingHeader(
+              name: user?.fullName ?? 'Rider',
+              greeting:
+                  '${philippineGreeting()}, ${(user?.fullName ?? 'Rider').split(' ').first}',
+              subtitle: Text(
+                'Today: ${formatPhilippineCalendarDate(now, 'EEEE, MMMM d, yyyy')}'
+                '\n${formatPhilippineCalendarDate(now, 'h:mm a')} PHT',
+              ),
               trailing: NotificationBellButton(
                 onPressed: _openNotifications,
                 hasUnread: ref.watch(unreadNotificationsProvider),
@@ -371,27 +378,10 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                     if (offlineSyncedAt != null)
                       OfflineDataBanner(syncedAt: offlineSyncedAt),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${philippineGreeting()}, ${(user?.fullName ?? 'Rider').split(' ').first}',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Today: ${formatPhilippineCalendarDate(now, 'EEEE, MMMM d, yyyy')}',
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${formatPhilippineCalendarDate(now, 'h:mm a')} PHT',
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                          const SizedBox(height: 18),
                           if (snapshot.connectionState ==
                               ConnectionState.waiting)
                             const Padding(
@@ -414,14 +404,18 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                 TestKeys.riderHomeActiveBatchOpen,
                                 InkWell(
                                   key: TestKeys.riderHomeActiveBatchOpen,
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: const BorderRadius.all(
+                                    AppRadii.md,
+                                  ),
                                   onTap: () => _openBatch(activeBatch.batchId),
                                   child: Container(
                                     width: double.infinity,
-                                    padding: const EdgeInsets.all(16),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primary,
-                                      borderRadius: BorderRadius.circular(18),
+                                    padding: const EdgeInsets.all(18),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.ink,
+                                      borderRadius: BorderRadius.all(
+                                        AppRadii.md,
+                                      ),
                                     ),
                                     child: Column(
                                       crossAxisAlignment:
@@ -430,8 +424,8 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                         const Text(
                                           'Active Batch',
                                           style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16,
+                                            color: Colors.white70,
+                                            fontSize: 13,
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
@@ -460,11 +454,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                             minHeight: 6,
                                             value:
                                                 activeBatch.progress.fraction,
-                                            backgroundColor: Colors.white38,
+                                            backgroundColor: Colors.white24,
                                             valueColor:
                                                 const AlwaysStoppedAnimation<
                                                   Color
-                                                >(Color(0xFFFFD4D8)),
+                                                >(AppColors.primary),
                                           ),
                                         ),
                                         const SizedBox(height: 12),
@@ -524,9 +518,9 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                                                 key: TestKeys
                                                     .riderContinueDelivery,
                                                 style: ElevatedButton.styleFrom(
-                                                  backgroundColor: Colors.white,
-                                                  foregroundColor:
+                                                  backgroundColor:
                                                       AppColors.primary,
+                                                  foregroundColor: Colors.white,
                                                   minimumSize: const Size(
                                                     140,
                                                     36,
@@ -596,7 +590,11 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
                             ),
                             Text(
                               'Assigned Batches (${batchSnapshots.length})',
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                             ),
                             const SizedBox(height: 12),
                             if (batchSnapshots.isEmpty)
@@ -852,34 +850,37 @@ class _EarningsCard extends StatelessWidget {
       TestKeys.riderHomeEarningsCard,
       InkWell(
         key: TestKeys.riderHomeEarningsCard,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         onTap: onTap,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.tealTint,
-            borderRadius: BorderRadius.circular(14),
+            color: AppColors.surface,
+            borderRadius: const BorderRadius.all(AppRadii.md),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                  color: AppColors.teal,
-                  shape: BoxShape.circle,
-                ),
-                child: isLoading
-                    ? const Padding(
-                        padding: EdgeInsets.all(10),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.payments_rounded, color: Colors.white),
-              ),
+              isLoading
+                  ? Container(
+                      width: 40,
+                      height: 40,
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: AppColors.tealTint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.teal,
+                      ),
+                    )
+                  : const IconTile(
+                      icon: Icons.payments_rounded,
+                      color: AppColors.teal,
+                      background: AppColors.tealTint,
+                    ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -899,7 +900,10 @@ class _EarningsCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.teal),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textTertiary,
+              ),
             ],
           ),
         ),
@@ -939,24 +943,17 @@ class _AssignedBatchCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
       ),
       child: Row(
         children: [
           Expanded(
             child: InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: const BorderRadius.all(AppRadii.md),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -965,7 +962,8 @@ class _AssignedBatchCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             batchId,
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
                         _TinyPill(
@@ -982,7 +980,10 @@ class _AssignedBatchCard extends StatelessWidget {
                         Text(
                           '$deliveries',
                           style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(color: AppColors.primary),
+                              ?.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w800,
+                              ),
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -998,7 +999,10 @@ class _AssignedBatchCard extends StatelessWidget {
                         Text(
                           '$pickups',
                           style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(color: AppColors.primary),
+                              ?.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w800,
+                              ),
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -1077,10 +1081,10 @@ class _TinyPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: const BorderRadius.all(AppRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

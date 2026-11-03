@@ -203,7 +203,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
 
         return Column(
           children: [
-            DashboardBrandBar(
+            GreetingHeader(
+              name: user?.fullName ?? firstName,
+              greeting: '${philippineGreeting()}, $firstName',
+              subtitle: Text(
+                'Today: ${formatPhilippineCalendarDate(_selectedDate, 'EEEE, MMMM d, yyyy')}',
+              ),
               trailing: NotificationBellButton(
                 onPressed: _openNotifications,
                 hasUnread: ref.watch(unreadNotificationsProvider),
@@ -217,21 +222,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${philippineGreeting()}, $firstName',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Today: ${formatPhilippineCalendarDate(_selectedDate, 'EEEE, MMMM d, yyyy')}',
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                          const SizedBox(height: 18),
                           if (snapshot.connectionState ==
                               ConnectionState.waiting)
                             const Padding(
@@ -305,7 +299,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                             const SizedBox(height: 18),
                             Text(
                               'Quick Actions',
-                              style: Theme.of(context).textTheme.titleLarge,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                             ),
                             const SizedBox(height: 12),
                             SizedBox(
@@ -428,7 +426,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               const SizedBox(height: 18),
                               Text(
                                 'Pending Verifications',
-                                style: Theme.of(context).textTheme.titleLarge,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                               ),
                               const SizedBox(height: 12),
                               ...dashboard.pendingMembers
@@ -589,7 +591,10 @@ class _DashboardStatCard extends StatelessWidget {
             Container(
               width: 38,
               height: 38,
-              decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Icon(icon, color: iconTint, size: 21),
             ),
             const SizedBox(height: 8),
