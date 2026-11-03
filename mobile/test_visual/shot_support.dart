@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -292,6 +293,8 @@ Future<void> _loadIcons() async {
 }
 
 Future<void> setupShot(WidgetTester tester, {double height = 1300}) async {
+  // Parity dumps need every lazily built row on screen, whatever its height.
+  if (shotParity && height < 4000) height = 4000;
   tester.view.physicalSize = Size(393 * 2, height * 2);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.resetPhysicalSize);
@@ -336,16 +339,70 @@ Widget routedApp(ShotRepo repo, SessionUser user, Widget home, String path) {
   );
 }
 
+/// `--dart-define=PARITY=true` also writes `parity/<name>.txt`: every
+/// semantics node with an identifier, text or action, in traversal order.
+/// Run the same harness against `main` and diff the two folders
+/// (tool/parity_diff.sh) -- a reskin may change how things look, never this
+/// list.
+const shotParity = bool.fromEnvironment('PARITY');
+
 Future<void> shot(WidgetTester tester, String name) async {
+  final semantics = shotParity ? tester.ensureSemantics() : null;
   await tester.runAsync(() => GoogleFonts.pendingFonts());
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 300));
   }
+  final suffix = shotTextScale == '1.0' ? '' : '@$shotTextScale';
+  if (semantics != null) {
+    final lines = <String>[];
+    void visit(SemanticsNode node) {
+      final data = node.getSemanticsData();
+      final actions = [
+        for (final action in SemanticsAction.values)
+          if (data.hasAction(action)) action.name,
+      ];
+      final flags = [
+        // ignore: deprecated_member_use
+        for (final flag in SemanticsFlag.values)
+          // ignore: deprecated_member_use
+          if (data.hasFlag(flag)) flag.name,
+      ]
+        ..remove('isFocused')
+        // Off-screen is layout, not behaviour.
+        ..remove('isHidden');
+      final text = [
+        if (data.identifier.isNotEmpty) 'id=${data.identifier}',
+        if (data.label.isNotEmpty) 'label=${data.label.replaceAll('\n', ' ')}',
+        if (data.value.isNotEmpty) 'value=${data.value}',
+        if (data.hint.isNotEmpty) 'hint=${data.hint}',
+        if (data.tooltip.isNotEmpty) 'tooltip=${data.tooltip}',
+      ];
+      if (text.isNotEmpty || actions.isNotEmpty) {
+        lines.add(
+          [
+            ...text,
+            'actions=${actions.join(',')}',
+            'flags=${flags.join(',')}',
+          ].join(' | '),
+        );
+      }
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+    }
+
+    for (final view in tester.binding.renderViews) {
+      final root = view.owner?.semanticsOwner?.rootSemanticsNode;
+      if (root != null) visit(root);
+    }
+    final file = File('test_visual/parity/$name$suffix.txt');
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync('${lines.join('\n')}\n');
+    semantics.dispose();
+  }
   await expectLater(
     find.byType(MaterialApp),
-    matchesGoldenFile(
-      shotTextScale == '1.0' ? 'shots/$name.png' : 'shots/$name@$shotTextScale.png',
-    ),
+    matchesGoldenFile('shots/$name$suffix.png'),
   );
 }
-

@@ -36,41 +36,89 @@ ThemeData buildAppTheme() {
         ),
     scaffoldBackgroundColor: AppColors.background,
     canvasColor: AppColors.surface,
+    // The redesign's type scale. Every role is pinned (size, weight, line
+    // height) so screens that ask for a role get the design's size rather
+    // than Material's default, and letter spacing is zero: Material's
+    // 0.1-0.5px tracking is tuned for Roboto and makes Geist look loose.
     textTheme: headings.copyWith(
       headlineLarge: headings.headlineLarge?.copyWith(
+        fontSize: 28,
+        height: 1.2,
+        letterSpacing: -0.3,
         fontWeight: FontWeight.w800,
         color: AppColors.textPrimary,
       ),
       headlineMedium: headings.headlineMedium?.copyWith(
-        fontWeight: FontWeight.w700,
+        fontSize: 26,
+        height: 1.2,
+        letterSpacing: -0.3,
+        fontWeight: FontWeight.w800,
         color: AppColors.textPrimary,
       ),
       headlineSmall: headings.headlineSmall?.copyWith(
+        fontSize: 22,
+        height: 1.25,
+        letterSpacing: -0.2,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimary,
       ),
       titleLarge: headings.titleLarge?.copyWith(
         fontSize: 19,
+        height: 1.25,
+        letterSpacing: -0.1,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimary,
       ),
       titleMedium: headings.titleMedium?.copyWith(
+        fontSize: 16,
+        height: 1.3,
+        letterSpacing: 0,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimary,
       ),
-      bodyLarge: body.bodyLarge?.copyWith(color: AppColors.textPrimary),
-      bodyMedium: body.bodyMedium?.copyWith(color: AppColors.textPrimary),
-      bodySmall: body.bodySmall?.copyWith(color: AppColors.textSecondary),
-      labelLarge: GoogleFonts.geist(
+      titleSmall: headings.titleSmall?.copyWith(
+        fontSize: 14,
+        height: 1.3,
+        letterSpacing: 0,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textPrimary,
+      ),
+      bodyLarge: body.bodyLarge?.copyWith(
         fontSize: 16,
+        height: 1.4,
+        letterSpacing: 0,
+        color: AppColors.textPrimary,
+      ),
+      bodyMedium: body.bodyMedium?.copyWith(
+        fontSize: 14,
+        height: 1.4,
+        letterSpacing: 0,
+        color: AppColors.textPrimary,
+      ),
+      bodySmall: body.bodySmall?.copyWith(
+        fontSize: 12.5,
+        height: 1.35,
+        letterSpacing: 0,
+        color: AppColors.textSecondary,
+      ),
+      labelLarge: GoogleFonts.geist(
+        fontSize: 15,
+        height: 1.2,
+        letterSpacing: 0,
         fontWeight: FontWeight.w700,
         color: Colors.white,
       ),
       labelMedium: body.labelMedium?.copyWith(
+        fontSize: 13,
+        height: 1.25,
+        letterSpacing: 0,
         color: AppColors.textPrimary,
         fontWeight: FontWeight.w600,
       ),
       labelSmall: body.labelSmall?.copyWith(
+        fontSize: 11.5,
+        height: 1.25,
+        letterSpacing: 0.1,
         color: AppColors.textSecondary,
         fontWeight: FontWeight.w600,
       ),
@@ -278,7 +326,7 @@ ThemeData buildAppTheme() {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(AppRadii.sm),
         ),
-        textStyle: GoogleFonts.geist(fontSize: 16, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.geist(fontSize: 15, fontWeight: FontWeight.w700),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -289,7 +337,7 @@ ThemeData buildAppTheme() {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(AppRadii.sm),
         ),
-        textStyle: GoogleFonts.geist(fontSize: 16, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.geist(fontSize: 15, fontWeight: FontWeight.w700),
       ),
     ),
     // Secondary actions are neutral: white with a grey outline and ink text,
@@ -303,7 +351,7 @@ ThemeData buildAppTheme() {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(AppRadii.sm),
         ),
-        textStyle: GoogleFonts.geist(fontSize: 15, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.geist(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(

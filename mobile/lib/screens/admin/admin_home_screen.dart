@@ -204,6 +204,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
         return Column(
           children: [
             GreetingHeader(
+              eyebrow: 'Renier Express',
               name: user?.fullName ?? firstName,
               greeting: '${philippineGreeting()}, $firstName',
               subtitle: Text(

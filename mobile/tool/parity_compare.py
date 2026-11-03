@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Compare two folders of semantics dumps (see test_visual/shot_support.dart).
+
+Per screen:
+  * ACTION  -- the multiset of interactive nodes (any node with actions or an
+    identifier: id, label, value, hint, tooltip, actions, flags) must match.
+  * TEXT    -- the multiset of words across every node's label/value/hint
+    must match, so text can be regrouped into other nodes but never lost,
+    added or changed.
+  * order   -- interactive nodes in a different traversal order are reported
+    as a warning, not a failure (a reskin may move a button).
+Exit 0 when every screen matches, 1 otherwise.
+"""
+import collections
+import os
+import re
+import sys
+
+base, head = sys.argv[1], sys.argv[2]
+
+
+def parse(path):
+    nodes = [l.rstrip("\n") for l in open(path) if l.strip()]
+    action = [n for n in nodes if re.search(r"actions=[a-zA-Z]", n) or n.startswith("id=")]
+    words = collections.Counter()
+    for n in nodes:
+        for key in ("label", "value", "hint", "tooltip"):
+            m = re.search(rf"(?:^| \| ){key}=(.*?)(?= \| |$)", n)
+            if m:
+                words.update(m.group(1).split())
+    return action, words
+
+
+fail = False
+for name in sorted(os.listdir(base)):
+    if not os.path.exists(os.path.join(head, name)):
+        print(f"MISSING  {name}")
+        fail = True
+        continue
+    a_act, a_words = parse(os.path.join(base, name))
+    b_act, b_words = parse(os.path.join(head, name))
+    problems = []
+    ca, cb = collections.Counter(a_act), collections.Counter(b_act)
+    for n in sorted((ca - cb).elements()):
+        problems.append(f"  - action  {n}")
+    for n in sorted((cb - ca).elements()):
+        problems.append(f"  + action  {n}")
+    lost, added = a_words - b_words, b_words - a_words
+    if lost:
+        problems.append(f"  - text    {' '.join(sorted(lost.elements()))}")
+    if added:
+        problems.append(f"  + text    {' '.join(sorted(added.elements()))}")
+    if problems:
+        fail = True
+        print(f"== {name}")
+        print("\n".join(problems[:40]))
+    elif a_act != b_act:
+        print(f"~~ {name}: same interactive nodes, different order (check it is only layout)")
+for name in sorted(os.listdir(head)):
+    if not os.path.exists(os.path.join(base, name)):
+        print(f"EXTRA    {name} (no base dump)")
+print(f"screens compared: {len(os.listdir(base))}")
+print("PARITY FAIL" if fail else "PARITY OK")
+sys.exit(1 if fail else 0)

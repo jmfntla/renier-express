@@ -152,6 +152,7 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
         return Column(
           children: [
             GreetingHeader(
+              eyebrow: 'Renier Express',
               name: user?.fullName ?? firstName,
               greeting: '${philippineGreeting()}, $firstName',
               subtitle: const Text('What would you like to send today?'),

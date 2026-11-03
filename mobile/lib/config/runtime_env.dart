@@ -3,8 +3,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class RuntimeEnv {
   const RuntimeEnv._();
 
-  static String get env =>
-      _coalesce(const String.fromEnvironment('ENV'), _dotenvValue('ENV')) ??
+  static String get env => _coalesce(
+        const String.fromEnvironment('ENV'),
+        _dotenvValue('ENV'),
+      ) ??
       'dev';
 
   /// The one and only backend the app talks to. Resolved from `--dart-define`

@@ -1527,20 +1527,24 @@ class InitialsAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppColors.primaryTint,
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        _initials,
-        style: GoogleFonts.geist(
-          fontSize: size * 0.38,
-          fontWeight: FontWeight.w700,
-          color: AppColors.primary,
+    // Decoration only: the name is already read out beside it, and the
+    // screens it replaced announced no avatar.
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: AppColors.primaryTint,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          _initials,
+          style: GoogleFonts.geist(
+            fontSize: size * 0.38,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primary,
+          ),
         ),
       ),
     );
@@ -1596,9 +1600,14 @@ class GreetingHeader extends StatelessWidget {
     required this.name,
     required this.greeting,
     super.key,
+    this.eyebrow,
     this.subtitle,
     this.trailing,
   });
+
+  /// Small brand line above the greeting ("Renier Express"). The bar this
+  /// header replaced showed the wordmark, so the homes keep it here.
+  final String? eyebrow;
 
   /// Full name, used only for the avatar's initials.
   final String name;
@@ -1624,6 +1633,17 @@ class GreetingHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (eyebrow != null)
+                  Text(
+                    eyebrow!,
+                    style: GoogleFonts.geist(
+                      fontSize: 12,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.2,
+                      color: AppColors.primary,
+                    ),
+                  ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
                   child: Row(

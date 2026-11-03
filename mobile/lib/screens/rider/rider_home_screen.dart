@@ -356,12 +356,18 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
             // into the greeting line below, where the admin and member homes
             // already carry it.
             GreetingHeader(
+              eyebrow: 'Renier Express',
               name: user?.fullName ?? 'Rider',
               greeting:
                   '${philippineGreeting()}, ${(user?.fullName ?? 'Rider').split(' ').first}',
-              subtitle: Text(
-                'Today: ${formatPhilippineCalendarDate(now, 'EEEE, MMMM d, yyyy')}'
-                '\n${formatPhilippineCalendarDate(now, 'h:mm a')} PHT',
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Today: ${formatPhilippineCalendarDate(now, 'EEEE, MMMM d, yyyy')}',
+                  ),
+                  Text('${formatPhilippineCalendarDate(now, 'h:mm a')} PHT'),
+                ],
               ),
               trailing: NotificationBellButton(
                 onPressed: _openNotifications,
