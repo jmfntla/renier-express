@@ -10,6 +10,27 @@ Flutter app, including the ~35 screens the Figma does not draw.
 
 This is a reskin. Nothing a user can *do* changes.
 
+## 0. Status (2026-11-04)
+
+Every screen has had its own pass (42 files by five Codex agents under
+`RESKIN-AGENT-RULES.md`, the rest by hand); the per-screen `[t]` marks below
+are historical. The behaviour contract is enforced by tools, not by review
+alone -- run all three before any commit:
+
+```bash
+cd mobile
+python3 -I tool/reskin_guard.py          # presentation-only diff vs main
+flutter test --dart-define=API_BASE_URL=https://example.test   # 713 tests
+tool/parity_check.sh                     # semantics parity vs main, 46 screens
+```
+
+Parity rule agreed with the owner: (1) behaviour never changes -- every
+interactive element keeps its key, label, action and state; (2) content
+stays -- every text on a screen remains on that screen, restyled or moved;
+(3) presentation is free. Pickup is green and delivery red as type colours
+everywhere; navy (`ink`/`accent`) is for hero cards, upcoming-stop badges and
+strong secondary actions.
+
 ## 1. Hard rules
 
 1. **No new behaviour.** No new buttons, routes, API calls, providers, fields,
