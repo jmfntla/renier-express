@@ -20,6 +20,10 @@ class AppColors {
   static const primaryPressed = Color(0xFFB32D38);
   static const primaryTint = Color(0xFFFBECED);
 
+  /// Deep navy for hero cards, numbered stop badges and the strong
+  /// non-brand action (e.g. "Mark Delivered" beside a neutral button).
+  static const ink = Color(0xFF172033);
+
   static const teal = Color(0xFF008474);
   static const tealTint = Color(0xFFE0F5F2);
 
@@ -120,6 +124,9 @@ class AppSpacing {
 
 class AppRadii {
   static const sm = Radius.circular(12);
-  static const md = Radius.circular(16);
+  static const md = Radius.circular(14);
   static const lg = Radius.circular(24);
+
+  /// Status pills and small tags: a rounded rectangle, not a capsule.
+  static const pill = Radius.circular(8);
 }

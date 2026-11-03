@@ -74,13 +74,166 @@ ThemeData buildAppTheme() {
         fontWeight: FontWeight.w600,
       ),
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
+    appBarTheme: AppBarTheme(
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
       foregroundColor: AppColors.textPrimary,
       elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      titleTextStyle: GoogleFonts.geist(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      ),
       systemOverlayStyle: appSystemUiOverlayStyle,
     ),
     dividerColor: AppColors.border,
+    dividerTheme: const DividerThemeData(
+      color: AppColors.border,
+      thickness: 1,
+      space: 1,
+    ),
+    iconTheme: const IconThemeData(color: AppColors.textPrimary),
+    listTileTheme: ListTileThemeData(
+      iconColor: AppColors.textSecondary,
+      textColor: AppColors.textPrimary,
+      titleTextStyle: body.bodyLarge?.copyWith(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w600,
+      ),
+      subtitleTextStyle: body.bodySmall?.copyWith(
+        color: AppColors.textSecondary,
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.primary,
+      linearTrackColor: AppColors.border,
+      circularTrackColor: Colors.transparent,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? AppColors.surfaceAlt
+            : Colors.white,
+      ),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return AppColors.border;
+        return states.contains(WidgetState.selected)
+            ? AppColors.primary
+            : AppColors.borderStrong;
+      }),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? AppColors.primary
+            : Colors.transparent,
+      ),
+      side: const BorderSide(color: AppColors.borderStrong, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+    ),
+    radioTheme: const RadioThemeData(
+      fillColor: WidgetStatePropertyAll(AppColors.primary),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: AppColors.surface,
+      selectedColor: AppColors.primaryTint,
+      disabledColor: AppColors.surfaceAlt,
+      checkmarkColor: AppColors.primary,
+      side: const BorderSide(color: AppColors.borderStrong),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(AppRadii.sm),
+      ),
+      labelStyle: body.labelMedium?.copyWith(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w600,
+      ),
+      secondaryLabelStyle: body.labelMedium?.copyWith(
+        color: AppColors.primary,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: AppColors.primary,
+      unselectedLabelColor: AppColors.textSecondary,
+      indicatorColor: AppColors.primary,
+      dividerColor: AppColors.border,
+      labelStyle: body.labelLarge?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+      unselectedLabelStyle: body.labelLarge?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.primaryTint
+              : AppColors.surface,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.primary
+              : AppColors.textPrimary,
+        ),
+        side: const WidgetStatePropertyAll(
+          BorderSide(color: AppColors.borderStrong),
+        ),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+      ),
+      titleTextStyle: GoogleFonts.geist(
+        fontSize: 19,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      ),
+      contentTextStyle: body.bodyMedium?.copyWith(
+        color: AppColors.textSecondary,
+        height: 1.4,
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      modalBackgroundColor: AppColors.surface,
+      dragHandleColor: AppColors.borderStrong,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      headerBackgroundColor: AppColors.surface,
+      headerForegroundColor: AppColors.textPrimary,
+      todayBorder: const BorderSide(color: AppColors.primary),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+      ),
+    ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
+      elevation: 1,
+    ),
+    popupMenuTheme: const PopupMenuThemeData(
+      color: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(AppRadii.sm),
+        side: BorderSide(color: AppColors.border),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       errorMaxLines: 4,
       helperMaxLines: 4,
@@ -108,10 +261,12 @@ ThemeData buildAppTheme() {
     ),
     cardTheme: const CardThemeData(
       color: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(AppRadii.md),
+        side: BorderSide(color: AppColors.border),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -122,24 +277,32 @@ ThemeData buildAppTheme() {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(AppRadii.sm),
         ),
-        textStyle: GoogleFonts.geist(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-        ),
+        textStyle: GoogleFonts.geist(fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(52),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(AppRadii.sm),
+        ),
+        textStyle: GoogleFonts.geist(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+    ),
+    // Secondary actions are neutral: white with a grey outline and ink text,
+    // so the red fill is the only red button on a screen.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        side: const BorderSide(color: AppColors.primary, width: 1.5),
+        foregroundColor: AppColors.textPrimary,
+        backgroundColor: AppColors.surface,
+        side: const BorderSide(color: AppColors.borderStrong),
         minimumSize: const Size.fromHeight(48),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(AppRadii.sm),
         ),
-        textStyle: GoogleFonts.geist(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-        ),
+        textStyle: GoogleFonts.geist(fontSize: 15, fontWeight: FontWeight.w700),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -149,7 +312,7 @@ ThemeData buildAppTheme() {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: AppColors.textPrimary,
+      backgroundColor: AppColors.ink,
       contentTextStyle: body.bodyMedium?.copyWith(color: Colors.white),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
