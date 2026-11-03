@@ -18,7 +18,7 @@ const SystemUiOverlayStyle appSystemUiOverlayStyle = SystemUiOverlayStyle(
 class AppColors {
   static const primary = Color(0xFFD33F49);
   static const primaryPressed = Color(0xFFB32D38);
-  static const primaryTint = Color(0xFFFADBDD);
+  static const primaryTint = Color(0xFFFBECED);
 
   static const teal = Color(0xFF008474);
   static const tealTint = Color(0xFFE0F5F2);
@@ -26,17 +26,19 @@ class AppColors {
   static const amber = Color(0xFFF59E0B);
   static const amberTint = Color(0xFFFEF3C7);
 
-  static const background = Color(0xFFFEFCFC);
+  // Cool neutrals: white cards on a pale grey canvas, with near-black ink.
+  // The brand red is the only warm colour left in the chrome.
+  static const background = Color(0xFFF7F8FA);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFF9F7F7);
+  static const surfaceAlt = Color(0xFFF1F3F5);
 
-  static const textPrimary = Color(0xFF3D2424);
-  static const textSecondary = Color(0xFF7A6363);
-  static const textTertiary = Color(0xFFB8A8A8);
+  static const textPrimary = Color(0xFF17191E);
+  static const textSecondary = Color(0xFF646872);
+  static const textTertiary = Color(0xFF9B9EA5);
 
-  static const border = Color(0xFFF0E8E8);
-  static const borderStrong = Color(0xFFE0D4D4);
-  static const shadow = Color(0x1F3D2424);
+  static const border = Color(0xFFEEF0F3);
+  static const borderStrong = Color(0xFFE0E3E6);
+  static const shadow = Color(0x0F17191E);
 }
 
 /// The status vocabulary, kept deliberately apart from [AppColors].
@@ -52,7 +54,7 @@ class AppColors {
 /// So: nothing here is a brand colour, and no brand colour is ever used to
 /// mean a status. Each state carries a strong foreground meant for text and
 /// icons (>= 4.5:1 on both white and its own tint, so it passes WCAG AA in a
-/// pill or on the warm off-white background) and a pale tint for the pill
+/// pill or on the pale grey background) and a pale tint for the pill
 /// behind it.
 class AppStatusColors {
   /// Success / completed (`delivered`, `completed`, `verified`).
@@ -96,8 +98,8 @@ class AppStatusColors {
   static const errorTint = Color(0xFFF8E2E8);
 
   /// Neutral / cancelled / inactive -- nothing is wrong, nothing is happening.
-  static const neutral = Color(0xFF5C5252);
-  static const neutralTint = Color(0xFFEFEBEB);
+  static const neutral = Color(0xFF555B66);
+  static const neutralTint = Color(0xFFEEF0F3);
 
   /// Pending / awaiting someone else (`order_placed`, pending approval).
   ///

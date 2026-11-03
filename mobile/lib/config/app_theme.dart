@@ -5,8 +5,10 @@ import 'design_tokens.dart';
 
 ThemeData buildAppTheme() {
   final base = ThemeData(useMaterial3: true);
-  final body = GoogleFonts.beVietnamProTextTheme(base.textTheme);
-  final headings = GoogleFonts.plusJakartaSansTextTheme(body);
+  // Geist throughout: one family, with weight alone separating headings
+  // from body copy.
+  final body = GoogleFonts.geistTextTheme(base.textTheme);
+  final headings = body;
 
   return ThemeData(
     useMaterial3: true,
@@ -48,7 +50,7 @@ ThemeData buildAppTheme() {
       bodyLarge: body.bodyLarge?.copyWith(color: AppColors.textPrimary),
       bodyMedium: body.bodyMedium?.copyWith(color: AppColors.textPrimary),
       bodySmall: body.bodySmall?.copyWith(color: AppColors.textSecondary),
-      labelLarge: GoogleFonts.plusJakartaSans(
+      labelLarge: GoogleFonts.geist(
         fontSize: 16,
         fontWeight: FontWeight.w700,
         color: Colors.white,
@@ -110,7 +112,7 @@ ThemeData buildAppTheme() {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(AppRadii.sm),
         ),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: GoogleFonts.geist(
           fontSize: 16,
           fontWeight: FontWeight.w700,
         ),
@@ -124,7 +126,7 @@ ThemeData buildAppTheme() {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(AppRadii.sm),
         ),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: GoogleFonts.geist(
           fontSize: 15,
           fontWeight: FontWeight.w700,
         ),

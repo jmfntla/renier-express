@@ -53,8 +53,8 @@ class SurfaceCard extends StatelessWidget {
         boxShadow: const [
           BoxShadow(
             color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
+            blurRadius: 12,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -78,15 +78,12 @@ class DashboardBrandBar extends StatelessWidget {
     return Container(
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
+      color: AppColors.background,
       child: Row(
         children: [
           Text(
             title,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 16,
               fontWeight: FontWeight.w800,
               color: AppColors.primary,
@@ -118,9 +115,10 @@ class NotificationBellButton extends StatelessWidget {
         key: const ValueKey('notifications.bell'),
         onPressed: onPressed,
         style: IconButton.styleFrom(
-          backgroundColor: AppColors.surfaceAlt,
-          minimumSize: const Size(36, 36),
-          maximumSize: const Size(36, 36),
+          backgroundColor: AppColors.surface,
+          side: const BorderSide(color: AppColors.border),
+          minimumSize: const Size(40, 40),
+          maximumSize: const Size(40, 40),
           padding: EdgeInsets.zero,
         ),
         icon: Stack(
@@ -165,7 +163,7 @@ class BrandHeader extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         Text(
           title,
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.geist(
             fontSize: 18,
             height: 1.1,
             fontWeight: FontWeight.w800,
@@ -204,7 +202,7 @@ class WordmarkLogo extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           'Renier\nExpress',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.geist(
             height: 0.9,
             fontSize: compact ? 18 : 22,
             fontWeight: FontWeight.w800,
@@ -243,7 +241,7 @@ class AuthHeader extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               'RE',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.geist(
                 color: Colors.white,
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
@@ -383,7 +381,7 @@ class AppTopBar extends StatelessWidget {
                 Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.geist(
                     fontSize: 20,
                     height: 1.2,
                     fontWeight: FontWeight.w700,
@@ -461,7 +459,7 @@ class CenteredTitleBar extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.geist(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -654,7 +652,7 @@ class SectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -766,7 +764,7 @@ SnackBar _statusSnackBar(
         Expanded(
           child: Text(
             message,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: foreground,
@@ -822,7 +820,7 @@ class StatTile extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 26,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -880,7 +878,7 @@ class EmptyStateCard extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -941,17 +939,7 @@ class AppNavBar extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 24,
-                          height: 3,
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
-                            color: index == currentIndex
-                                ? AppColors.primary
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
+                        const SizedBox(height: 4),
                         Icon(
                           items[index].icon,
                           color: index == currentIndex
