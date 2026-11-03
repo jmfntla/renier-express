@@ -32,14 +32,14 @@ class EmailVerificationBanner extends ConsumerWidget {
         TestKeys.verifyEmailBanner,
         SurfaceCard(
           key: TestKeys.verifyEmailBanner,
-          tint: AppColors.amberTint,
-          borderColor: AppColors.amber,
+          tint: AppStatusColors.warningTint,
+          borderColor: AppStatusColors.warning.withValues(alpha: 0.28),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
                 Icons.mark_email_unread_outlined,
-                color: AppColors.amber,
+                color: AppStatusColors.warning,
                 size: 22,
               ),
               const SizedBox(width: 12),
