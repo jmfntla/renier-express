@@ -442,7 +442,7 @@ class BatchConstraintStepper extends StatelessWidget {
                 child: Text(
                   warningText!,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.amber,
+                    color: AppStatusColors.warning,
                     fontSize: 11,
                   ),
                 ),

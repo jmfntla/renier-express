@@ -356,7 +356,7 @@ class _InviteCodeCard extends StatelessWidget {
                   label: 'Expired',
                   icon: Icons.timer_off_outlined,
                   backgroundColor: AppColors.amberTint,
-                  foregroundColor: AppColors.amber,
+                  foregroundColor: AppStatusColors.warning,
                 ),
               if (isLive)
                 TestKeys.semantics(

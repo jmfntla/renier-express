@@ -1329,7 +1329,7 @@ class _PendingBanner extends StatelessWidget {
         final title = Text(
           '$count pending verification${count == 1 ? '' : 's'}',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: AppColors.amber,
+            color: AppStatusColors.warning,
             fontWeight: FontWeight.w700,
           ),
         );
@@ -1337,7 +1337,7 @@ class _PendingBanner extends StatelessWidget {
           'New member registrations awaiting your review',
           style: Theme.of(
             context,
-          ).textTheme.bodySmall?.copyWith(color: AppColors.amber),
+          ).textTheme.bodySmall?.copyWith(color: AppStatusColors.warning),
         );
         final button = TestKeys.semantics(
           TestKeys.adminMemberReviewNow,
@@ -1918,7 +1918,7 @@ class _MemberManagementCard extends StatelessWidget {
                   Text(
                     'DCPH ID photo submitted',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.amber,
+                      color: AppStatusColors.warning,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

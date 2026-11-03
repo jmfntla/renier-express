@@ -964,7 +964,7 @@ class _OptimizationBanner extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: AppColors.amber,
+                foregroundColor: AppStatusColors.warning,
               ),
               child: isOptimizing
                   ? const SizedBox(
@@ -1502,7 +1502,7 @@ class _StopCard extends StatelessWidget {
                             'Conflict: Routed for PM but prefers AM',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
-                                  color: AppColors.amber,
+                                  color: AppStatusColors.warning,
                                   fontWeight: FontWeight.w600,
                                 ),
                           ),

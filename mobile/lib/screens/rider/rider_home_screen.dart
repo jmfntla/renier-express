@@ -780,7 +780,7 @@ class _IntradayAlertBanner extends StatelessWidget {
               InfoPill(
                 label: countdown,
                 backgroundColor: Colors.white,
-                foregroundColor: AppColors.amber,
+                foregroundColor: AppStatusColors.warning,
               ),
             ],
           ),

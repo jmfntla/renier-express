@@ -251,7 +251,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                       CircleAvatar(
                         radius: 22,
                         backgroundColor: AppColors.amberTint,
-                        foregroundColor: AppColors.amber,
+                        foregroundColor: AppStatusColors.warning,
                         child: Text(_initials(member.fullName)),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -302,7 +302,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                             child: Text(
                               'Verification method: DCPH ID Photo',
                               style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.amber,
+                                color: AppStatusColors.warning,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
