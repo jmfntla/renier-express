@@ -178,7 +178,9 @@ class _AdminCreateOrderScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Order created and added to pending pool.'),
+          content: Text(
+            'Booking created. Its stops will be batched with the others for its dates.',
+          ),
         ),
       );
       context.pop(true);
@@ -263,7 +265,7 @@ class _AdminCreateOrderScreenState
         nextLabel: _isSubmitting
             ? 'Creating...'
             : _step == 3
-            ? 'Create Order'
+            ? 'Create booking'
             : _editingFromReview
             ? 'Save and review'
             : 'Next',
@@ -275,11 +277,12 @@ class _AdminCreateOrderScreenState
         child: Column(
           children: [
             CenteredTitleBar(
-              title: 'New Manual Delivery',
+              title: 'Create delivery booking',
               leading: TestKeys.semantics(
                 TestKeys.adminCreateOrderHeaderBack,
                 IconButton(
                   key: TestKeys.adminCreateOrderHeaderBack,
+                  tooltip: 'Back',
                   onPressed: _isSubmitting ? null : _goBack,
                   icon: const Icon(Icons.arrow_back_rounded, size: 20),
                 ),
@@ -562,7 +565,7 @@ class _AdminCreateOrderScreenState
         Text('Pickup: ${formatShortDate(_pickupDate)}'),
         Text('Delivery: ${formatShortDate(_deliveryDate)}'),
         Text(
-          'Time window: ${_timeWindow == null ? "No preference" : _timeWindow!.name[0].toUpperCase() + _timeWindow!.name.substring(1)}',
+          'Preferred time of day: ${_timeWindow == null ? "No preference" : _timeWindow!.name[0].toUpperCase() + _timeWindow!.name.substring(1)}',
         ),
       ],
     ),
@@ -651,9 +654,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: Theme.of(
-        context,
-      ).textTheme.titleMedium?.copyWith(
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.w700,
         color: AppColors.primary,
       ),
@@ -785,10 +786,7 @@ class _DateTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      label,
-                      style: fieldLabelStyle(context),
-                    ),
+                    Text(label, style: fieldLabelStyle(context)),
                     const SizedBox(height: 2),
                     Text(
                       formatShortDate(date),
@@ -830,7 +828,7 @@ class _TimeWindowPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Preferred Time Window (optional)',
+          'Preferred time of day (optional)',
           style: fieldLabelStyle(context),
         ),
         const SizedBox(height: 8),

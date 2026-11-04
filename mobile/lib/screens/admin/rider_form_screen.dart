@@ -307,7 +307,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
                         icon: Icons.map_rounded,
-                        title: 'Coverage zones',
+                        title: 'Coverage areas',
                         children: [
                           if (_creating)
                             TextFormField(
@@ -318,7 +318,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                               textInputAction: TextInputAction.next,
                               decoration: InputDecoration(
                                 labelStyle: fieldLabelStyle(context),
-                                labelText: 'Coverage zones *',
+                                labelText: 'Coverage areas *',
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 hintText: 'Makati, Pasay',
@@ -326,15 +326,15 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                                     'Separate areas with commas (maximum 20)',
                               ),
                               validator: (_) => _coverageZones.isEmpty
-                                  ? 'Provide at least one coverage zone'
+                                  ? 'Provide at least one coverage area'
                                   : _coverageZones.length > _maxCoverageZones
-                                  ? 'Provide no more than 20 coverage zones'
+                                  ? 'Provide no more than 20 coverage areas'
                                   : null,
                             )
                           else ...[
                             if (rider!.coverageZone.isEmpty)
                               Text(
-                                'No coverage zones on record.',
+                                'No coverage areas on record.',
                                 style: textTheme.bodyMedium?.copyWith(
                                   color: AppColors.textSecondary,
                                 ),
@@ -366,7 +366,7 @@ class _RiderFormScreenState extends ConsumerState<RiderFormScreen> {
                               ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              'Zones are set when a rider is added and cannot '
+                              'Areas are set when a rider is added and cannot '
                               'be changed here.',
                               style: textTheme.bodySmall?.copyWith(
                                 color: AppColors.textTertiary,

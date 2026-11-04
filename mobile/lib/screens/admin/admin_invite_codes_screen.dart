@@ -133,7 +133,8 @@ class _AdminInviteCodesScreenState
                       EmptyStateCard(
                         key: TestKeys.adminInviteError,
                         icon: Icons.error_outline_rounded,
-                        title: 'Failed to load invite codes',
+                        title:
+                            "We couldn't load invite codes. Go back and open this screen again.",
                         message: describeError(ref, snapshot.error),
                       ),
                     )
@@ -165,8 +166,8 @@ class _AdminInviteCodesScreenState
                               ? 'No invite codes yet'
                               : 'Nothing in this filter',
                           message: all.isEmpty
-                              ? 'Generate a code from the dashboard to invite a member without a DCPH ID.'
-                              : 'No invite codes match the selected status.',
+                              ? 'Create a code from Home to invite a member without a Diecast Philippines (DCPH) ID.'
+                              : 'No invite codes match the selected status. Choose a different status.',
                         ),
                       )
                     else
@@ -386,7 +387,7 @@ class _InviteCodeCard extends StatelessWidget {
           _DetailLine(
             icon: Icons.event_available_rounded,
             text:
-                'Generated ${formatPhilippineRaw(invite.createdAt, 'MMM d, y h:mm a', fallback: 'recently')}'
+                'Created ${formatPhilippineRaw(invite.createdAt, 'MMM d, y h:mm a', fallback: 'recently')}'
                 '${invite.createdByName != null ? ' by ${invite.createdByName}' : ''}',
           ),
           if (used) ...[
@@ -394,7 +395,7 @@ class _InviteCodeCard extends StatelessWidget {
             _DetailLine(
               icon: Icons.person_outline_rounded,
               text:
-                  'Redeemed by ${invite.usedByName ?? 'a new member'} on '
+                  'Used by ${invite.usedByName ?? 'a new member'} on '
                   '${formatPhilippineRaw(invite.usedAt, 'MMM d, y h:mm a', fallback: 'an unknown date')}',
             ),
           ] else ...[

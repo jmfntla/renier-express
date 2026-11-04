@@ -333,6 +333,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                     TestKeys.adminManageRefresh,
                     IconButton(
                       key: TestKeys.adminManageRefresh,
+                      tooltip: 'Refresh',
                       onPressed: _refresh,
                       icon: const Icon(Icons.refresh_rounded, size: 20),
                     ),
@@ -367,7 +368,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                                 EmptyStateCard(
                                   key: TestKeys.adminManageError,
                                   icon: Icons.error_outline_rounded,
-                                  title: 'Unable to load management data',
+                                  title: _selectedTab == _AdminManageTab.orders
+                                      ? "We couldn't load bookings. Try again."
+                                      : "We couldn't load management data. Tap refresh to try again.",
                                   message: describeError(ref, snapshot.error),
                                 ),
                               )
@@ -435,7 +438,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                 value: _batchStatusFilter,
                 items: const [
                   ('all', 'All Status'),
-                  ('draft', 'Unassigned'),
+                  ('draft', 'Draft'),
                   ('assigned', 'Assigned'),
                   ('active', 'In progress'),
                   ('completed', 'Completed'),
@@ -467,7 +470,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
               key: TestKeys.adminManageBatchesEmpty,
               icon: Icons.grid_view_rounded,
               title: 'No batches found',
-              message: 'Batches matching this view will appear here.',
+              message:
+                  'Try a different date, search, or status. Create batches from Home.',
             ),
           )
         else ...[
@@ -548,7 +552,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
               key: TestKeys.adminManageMembersEmpty,
               icon: Icons.person_outline_rounded,
               title: 'No members found',
-              message: 'Members matching this filter will appear here.',
+              message: 'Try a different search or status to find a member.',
             ),
           )
         else
@@ -667,7 +671,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
       context: context,
       title: '$verb?',
       message: action == 'reset'
-          ? 'Generate a new password for ${rider.fullName}? Their current sessions will end.'
+          ? 'Create a new password for ${rider.fullName}? Their current sessions will end.'
           : '$verb ${rider.fullName}?',
       confirmLabel: verb,
       destructive: action == 'reset' || rider.isActive,
@@ -754,7 +758,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
               key: TestKeys.adminManageRidersEmpty,
               icon: Icons.electric_moped_rounded,
               title: 'No riders found',
-              message: 'Riders matching this filter will appear here.',
+              message: 'Add a rider or try a different search or status.',
             ),
           )
         else
@@ -793,14 +797,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
     final total = data.ordersTotal;
     if (!_hasLocalOrderFilter) {
       return data.ordersHasMore
-          ? 'Showing $loaded of $total order${total == 1 ? '' : 's'}'
-          : '$total order${total == 1 ? '' : 's'}';
+          ? 'Showing $loaded of $total booking${total == 1 ? '' : 's'}'
+          : '$total booking${total == 1 ? '' : 's'}';
     }
     if (data.ordersHasMore) {
-      return '$matching of the first $loaded order${loaded == 1 ? '' : 's'} '
+      return '$matching of the first $loaded booking${loaded == 1 ? '' : 's'} '
           'match this filter ($total in total)';
     }
-    return '$matching of $loaded order${loaded == 1 ? '' : 's'} '
+    return '$matching of $loaded booking${loaded == 1 ? '' : 's'} '
         'match this filter';
   }
 
@@ -876,13 +880,20 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             EmptyStateCard(
               key: TestKeys.adminManageOrdersEmpty,
               icon: Icons.inventory_2_outlined,
-              title: 'No orders found',
+              title:
+                  data.ordersTotal == 0 &&
+                      _searchQueryFor(_AdminManageTab.orders).isEmpty
+                  ? 'No bookings yet.'
+                  : 'No bookings match',
               // A chip can filter a whole page away while later pages still
               // hold matches, so say that rather than implying there are none.
               message: hasMore
-                  ? 'None of the ${data.orders.length} orders loaded so far '
-                        'match this filter. Load more to keep looking.'
-                  : 'Orders that match this filter will appear here.',
+                  ? 'None of the ${data.orders.length} bookings loaded so far '
+                        'match this filter. Try a different search or clear the filters. Load more to keep looking.'
+                  : data.ordersTotal == 0 &&
+                        _searchQueryFor(_AdminManageTab.orders).isEmpty
+                  ? 'Create a delivery booking from Home.'
+                  : 'Try a different search or clear the filters.',
             ),
           )
         else
@@ -1086,7 +1097,7 @@ class _ManageTabBar extends StatelessWidget {
             (_AdminManageTab.batches, 'Batches'),
             (_AdminManageTab.members, 'Members'),
             (_AdminManageTab.riders, 'Riders'),
-            (_AdminManageTab.orders, 'Orders'),
+            (_AdminManageTab.orders, 'Bookings'),
           ])
             Expanded(
               child: TestKeys.semantics(
@@ -1746,7 +1757,7 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                   icon: Icons.electric_moped_rounded,
                   title: 'No riders available',
                   message:
-                      'Riders will appear here once their profiles are ready.',
+                      'Close this panel and add a rider from the Riders tab.',
                 ),
               )
             else
@@ -1916,11 +1927,13 @@ class _MemberManagementCard extends StatelessWidget {
                     color: AppStatusColors.warning,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    'DCPH ID photo submitted',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppStatusColors.warning,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'Diecast Philippines (DCPH) ID photo submitted',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppStatusColors.warning,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -1989,13 +2002,12 @@ class _RiderManagementCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = statusStyleFor(rider.isActive ? rider.status : 'suspended');
     final subtitle = rider.coverageZone.isEmpty
-        ? 'Coverage zone not set'
+        ? 'Coverage area not set'
         : rider.coverageZone.join(', ');
     final statusText = !rider.isActive
         ? 'Suspended'
         : switch (rider.status) {
-            'on_route' =>
-              'On Route (${rider.currentBatchStopCount} deliveries)',
+            'on_route' => 'On Route (${rider.currentBatchStopCount} stops)',
             'offline' => 'Offline',
             _ => 'Available',
           };
@@ -2310,7 +2322,7 @@ String _titleForTab(_AdminManageTab tab) {
     _AdminManageTab.batches => 'Batch Management',
     _AdminManageTab.members => 'Member Management',
     _AdminManageTab.riders => 'Rider Management',
-    _AdminManageTab.orders => 'Order Management',
+    _AdminManageTab.orders => 'Manage bookings',
   };
 }
 

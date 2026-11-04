@@ -280,8 +280,25 @@ class ApiClient {
       } else if (statusCode == 403) {
         userMessage = 'Your account cannot access this action yet.';
       } else {
-        userMessage =
-            'Request failed${statusCode == null ? '' : ' ($statusCode)'}.';
+        if (statusCode == 404) {
+          userMessage =
+              "We couldn't find that. It may have been removed. Go back and refresh.";
+        } else if (statusCode == 408 || statusCode == 429) {
+          userMessage = 'The server is busy. Please try again in a moment.';
+        } else if (statusCode != null && statusCode >= 500) {
+          userMessage =
+              'Something went wrong on our side. Please try again in a moment.';
+        } else {
+          userMessage = 'Something went wrong. Please try again.';
+        }
+        if (statusCode != null) {
+          final detail = developerMessage ??
+              (error.message?.trim().isNotEmpty == true
+                  ? error.message!.trim()
+                  : null);
+          developerMessage =
+              'HTTP $statusCode${detail == null ? '' : ': $detail'}';
+        }
       }
     }
 

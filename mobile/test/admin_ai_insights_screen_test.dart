@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
@@ -10,14 +13,20 @@ import 'package:renier_express/screens/admin/admin_ai_insights_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 
+import 'support/form_test_fonts.dart';
+
 class _StubRepository extends BackendRepository {
   _StubRepository({
     this.prophetPhase = 'active',
     this.stubForecast,
     this.retrainResult,
+    this.missingMetrics = false,
+    this.failRetrain = false,
   }) : super(ApiClient());
 
   final String prophetPhase;
+  final bool missingMetrics;
+  final bool failRetrain;
   final ForecastSummary? stubForecast;
   final Completer<Map<String, dynamic>>? retrainResult;
   int retrainCalls = 0;
@@ -38,14 +47,14 @@ class _StubRepository extends BackendRepository {
       prophetPhase: prophetPhase,
       prophetDaysCollected: 90,
       prophetLastRetrain: '2026-10-02T08:00:00Z',
-      prophetMae: 2.5,
-      prophetMape: 0.12,
+      prophetMae: missingMetrics ? null : 2.5,
+      prophetMape: missingMetrics ? null : 0.12,
       xgboostEnabled: true,
       xgboostPhase: 'active',
       xgboostDeliveriesCollected: 6806,
       xgboostLastRetrain: '2026-10-02T08:00:00Z',
-      xgboostMae: 8.5,
-      xgboostWithin30: 0.94,
+      xgboostMae: missingMetrics ? null : 8.5,
+      xgboostWithin30: missingMetrics ? null : 0.94,
     );
   }
 
@@ -78,6 +87,7 @@ class _StubRepository extends BackendRepository {
     String target = 'all',
   }) async {
     retrainCalls++;
+    if (failRetrain) throw Exception('');
     return retrainResult?.future ?? <String, dynamic>{};
   }
 }
@@ -144,11 +154,20 @@ Future<void> _selectRetrain(WidgetTester tester) async {
   );
   await tester.tap(menu);
   await tester.pumpAndSettle();
-  expect(find.text('Retrain models'), findsOneWidget);
-  await tester.tap(find.text('Retrain models'));
+  expect(find.text('Update predictions'), findsOneWidget);
+  await tester.tap(find.text('Update predictions'));
 }
 
 void main() {
+  setUpAll(installFormTestFonts);
+  setUp(() {
+    dotenv.loadFromString(
+      envString: 'API_BASE_URL=https://renier-api-staging.up.railway.app',
+    );
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+  });
+
   group('AdminAiInsightsScreen', () {
     testWidgets('hides model names and internals', (tester) async {
       await _pumpInsights(tester, _StubRepository());
@@ -156,18 +175,59 @@ void main() {
       expect(find.byWidgetPredicate(_containsEngineeringDetail), findsNothing);
     });
 
+    testWidgets('names an in-progress prediction update plainly', (tester) async {
+      await _pumpInsights(tester, _StubRepository(prophetPhase: 'training'));
+      expect(find.text('Updating...'), findsOneWidget);
+    });
+
     testWidgets('shows plain insights', (tester) async {
       await _pumpInsights(tester, _StubRepository(), width: 412);
 
-      expect(find.text('Demand Forecast'), findsOneWidget);
-      expect(find.text('Delivery ETA'), findsOneWidget);
-      expect(find.text('Active'), findsNWidgets(2));
-      expect(find.text('Avg error'), findsNWidgets(2));
+      expect(find.text('Booking predictions'), findsOneWidget);
+      expect(find.text('Predictions'), findsOneWidget);
+      expect(find.text('Estimated delivery time'), findsOneWidget);
+      expect(find.text('Ready'), findsNWidgets(2));
+      expect(find.text('Typical miss'), findsNWidgets(2));
       expect(find.text('2.5 bookings/day'), findsOneWidget);
       expect(find.textContaining('12%'), findsOneWidget);
       expect(find.text('8.5 min'), findsOneWidget);
       expect(find.text('94%'), findsOneWidget);
-      expect(find.text('14-Day Demand Forecast'), findsOneWidget);
+      expect(find.text('Predicted bookings, next 14 days'), findsOneWidget);
+      expect(
+        find.text(
+          'Predictions learn from past bookings. Update them after a busy period.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Typical miss (%)'), findsOneWidget);
+      expect(find.text('Within 30 minutes'), findsOneWidget);
+      expect(
+        find.text(
+          'Average difference between estimated and actual delivery time.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Share of estimates that were 30 minutes or less off.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Average difference between predicted and actual bookings per day.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          "The same difference as a share of that day's bookings, on days that had bookings.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Bar: predicted bookings'), findsOneWidget);
+      expect(
+        find.text('Pale bar: upper end of the predicted range'),
+        findsOneWidget,
+      );
       // Every day retains its demand bar and upper capacity band.
       expect(find.byType(FractionallySizedBox), findsNWidgets(28));
       expect(find.text('Oct 3'), findsOneWidget);
@@ -178,6 +238,10 @@ void main() {
       await _pumpInsights(tester, _StubRepository(prophetPhase: 'unavailable'));
 
       expect(find.text('Not available'), findsOneWidget);
+      expect(
+        find.text('Not available yet - update predictions to calculate it.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('standard estimate'), findsNothing);
       // Even retained accuracy data must not imply an inactive prediction
       // is live. The card has its status and placeholders only.
@@ -192,14 +256,17 @@ void main() {
       await _pumpInsights(tester, repo);
 
       expect(find.text('Retrain Models'), findsNothing);
-      expect(find.text('Retrain models'), findsNothing);
+      expect(find.text('Update predictions'), findsNothing);
       await _selectRetrain(tester);
       await tester.pumpAndSettle();
 
       expect(repo.retrainCalls, 1);
       expect(repo.statusRefreshes, [false, true]);
       expect(repo.forecastRefreshes, [false, true]);
-      expect(find.text('Models retrained on the latest data.'), findsOneWidget);
+      expect(
+        find.text('Predictions updated with the latest bookings.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('shows progress while retraining', (tester) async {
@@ -213,6 +280,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(repo.retrainCalls, 1);
+      expect(
+        find.text('Updating predictions. This can take a few minutes.'),
+        findsOneWidget,
+      );
       expect(find.byTooltip('More options'), findsNothing);
       expect(
         find.descendant(
@@ -228,6 +299,43 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
 
+    testWidgets('missing metrics explain each card once', (tester) async {
+      await _pumpInsights(tester, _StubRepository(missingMetrics: true));
+      expect(
+        find.text('Not available yet - update predictions to calculate it.'),
+        findsNWidgets(2),
+      );
+      expect(find.text(String.fromCharCode(0x2014)), findsNWidgets(4));
+    });
+
+    testWidgets('active available metrics do not show missing notice', (
+      tester,
+    ) async {
+      await _pumpInsights(tester, _StubRepository());
+      expect(
+        find.text('Not available yet - update predictions to calculate it.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('failed update uses the predictions fallback', (tester) async {
+      await _pumpInsights(tester, _StubRepository(failRetrain: true));
+      await _selectRetrain(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.text("We couldn't update predictions. Try again later."),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Predictions updated with the latest bookings.'),
+        findsNothing,
+      );
+      expect(
+        find.text('Updating predictions. This can take a few minutes.'),
+        findsNothing,
+      );
+    });
+
     testWidgets('uses plain forecast empty-state copy', (tester) async {
       await _pumpInsights(
         tester,
@@ -236,7 +344,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Forecast not ready yet'), findsOneWidget);
+      expect(find.text('Predictions not ready yet'), findsOneWidget);
       expect(find.text('Pull down to refresh.'), findsOneWidget);
       expect(find.textContaining('demand model'), findsNothing);
       expect(find.byType(FractionallySizedBox), findsNothing);

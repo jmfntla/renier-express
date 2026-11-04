@@ -75,14 +75,24 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
       await ref.read(backendRepositoryProvider).retrainModels(token);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Models retrained on the latest data.')),
+        const SnackBar(
+          content: Text('Predictions updated with the latest bookings.'),
+        ),
       );
       await _refresh();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(describeError(ref, e))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            describeError(
+              ref,
+              e,
+              fallback: "We couldn't update predictions. Try again later.",
+            ),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isRetraining = false);
     }
@@ -93,7 +103,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('AI Insights'),
+        title: const Text('Predictions'),
         actions: [
           if (_isRetraining)
             const Padding(
@@ -113,7 +123,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
               itemBuilder: (context) => const [
                 PopupMenuItem(
                   value: _AiInsightsAction.retrainModels,
-                  child: Text('Retrain models'),
+                  child: Text('Update predictions'),
                 ),
               ],
             ),
@@ -125,6 +135,9 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
+              // Pull-to-refresh is the only retry on the error card, which is
+              // too short to scroll on its own.
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
                 20,
                 12,
@@ -132,6 +145,34 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
                 32 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
+                Text(
+                  'Predictions learn from past bookings. Update them after a busy period.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (_isRetraining)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Updating predictions. This can take a few minutes.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (snapshot.connectionState == ConnectionState.waiting)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 64),
@@ -143,7 +184,7 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
                     EmptyStateCard(
                       key: TestKeys.adminAiInsightsError,
                       icon: Icons.error_outline_rounded,
-                      title: 'Failed to load AI status',
+                      title: "We couldn't load predictions. Pull down to try again.",
                       message: describeError(ref, snapshot.error),
                     ),
                   )
@@ -165,20 +206,24 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
   Widget _buildProphetCard(AiStatusSummary s) {
     return _ModelCard(
       icon: Icons.trending_up_rounded,
-      title: 'Demand Forecast',
+      title: 'Booking predictions',
       phase: s.prophetPhase,
       metrics: [
         _MetricTile(
-          label: 'Avg error',
+          label: 'Typical miss',
+          explanation:
+              'Average difference between predicted and actual bookings per day.',
           value: s.prophetMae == null
               ? '—'
               : '${s.prophetMae!.toStringAsFixed(1)} bookings/day',
         ),
         _MetricTile(
-          label: 'On operating days',
+          label: 'Typical miss (%)',
+          explanation:
+              "The same difference as a share of that day's bookings, on days that had bookings.",
           value: s.prophetMape == null
               ? '—'
-              : '±${(s.prophetMape! * 100).toStringAsFixed(0)}%',
+              : '${(s.prophetMape! * 100).toStringAsFixed(0)}%',
         ),
       ],
     );
@@ -187,17 +232,20 @@ class _AdminAiInsightsScreenState extends ConsumerState<AdminAiInsightsScreen> {
   Widget _buildXgboostCard(AiStatusSummary s) {
     return _ModelCard(
       icon: Icons.schedule_rounded,
-      title: 'Delivery ETA',
+      title: 'Estimated delivery time',
       phase: s.xgboostPhase,
       metrics: [
         _MetricTile(
-          label: 'Avg error',
+          label: 'Typical miss',
+          explanation:
+              'Average difference between estimated and actual delivery time.',
           value: s.xgboostMae == null
               ? '—'
               : '${s.xgboostMae!.toStringAsFixed(1)} min',
         ),
         _MetricTile(
-          label: 'Within 30 min',
+          label: 'Within 30 minutes',
+          explanation: 'Share of estimates that were 30 minutes or less off.',
           value: s.xgboostWithin30 == null
               ? '—'
               : '${(s.xgboostWithin30! * 100).toStringAsFixed(0)}%',
@@ -230,10 +278,10 @@ class _StatusPill extends StatelessWidget {
       ),
       child: Text(
         switch (phase) {
-          'active' => 'Active',
+          'active' => 'Ready',
           'disabled' => 'Turned off',
           'unavailable' => 'Not available',
-          _ => 'Training…',
+          _ => 'Updating...',
         },
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: fg,
@@ -245,9 +293,14 @@ class _StatusPill extends StatelessWidget {
 }
 
 class _MetricTile {
-  const _MetricTile({required this.label, required this.value});
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.explanation,
+  });
   final String label;
   final String value;
+  final String explanation;
 }
 
 class _ModelCard extends StatelessWidget {
@@ -291,6 +344,7 @@ class _ModelCard extends StatelessWidget {
           Row(
             children: [
               for (var i = 0; i < metrics.length; i++) ...[
+                if (i > 0) const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,12 +361,26 @@ class _ModelCard extends StatelessWidget {
                           color: AppColors.textSecondary,
                         ),
                       ),
+                      Text(
+                        metrics[i].explanation,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ],
             ],
           ),
+          if (!_hasActivePredictions ||
+              metrics.any((metric) => metric.value == '\u2014'))
+            Text(
+              'Not available yet - update predictions to calculate it.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
         ],
       ),
     );
@@ -331,7 +399,7 @@ class _ForecastChart extends StatelessWidget {
         const EmptyStateCard(
           key: TestKeys.adminAiForecastEmpty,
           icon: Icons.query_stats_rounded,
-          title: 'Forecast not ready yet',
+          title: 'Predictions not ready yet',
           message: 'Pull down to refresh.',
         ),
       );
@@ -345,10 +413,22 @@ class _ForecastChart extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '14-Day Demand Forecast',
+          'Predicted bookings, next 14 days',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        Text(
+          'Bar: predicted bookings',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        Text(
+          'Pale bar: upper end of the predicted range',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 10),
         SurfaceCard(

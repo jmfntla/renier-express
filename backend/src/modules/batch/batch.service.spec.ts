@@ -2586,9 +2586,9 @@ describe('BatchService', () => {
       const detail = await service.get(batch.id);
 
       expect(listItem.status).toBe('draft');
-      expect(listItem.statusLabel).toBe('Unassigned');
+      expect(listItem.statusLabel).toBe('Draft');
       expect(detail.status).toBe('draft');
-      expect(detail.statusLabel).toBe('Unassigned');
+      expect(detail.statusLabel).toBe('Draft');
     });
   });
   describe('unconfirm', () => {
@@ -2767,7 +2767,7 @@ describe('BatchService', () => {
 
       await expect(
         service.update(batch.id, { isConfirmed: false }),
-      ).rejects.toThrow(/unconfirm/i);
+      ).rejects.toThrow(/undo the confirmation/i);
       // The flag must not flip without the orders walking back with it.
       expect(store.getBatch(batch.id)?.isConfirmed).toBe(true);
       expect(store.getOrder(order.id)?.currentStatus).toBe('assigned');

@@ -36,6 +36,45 @@ class ShotRepo extends BackendRepository {
   ShotRepo() : super(ApiClient());
 
   @override
+  Future<AiStatusSummary> aiStatus(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async => const AiStatusSummary(
+    trainingDataCount: 6806,
+    daysCollected: 90,
+    forecastStatus: 'active',
+    prophetEnabled: true,
+    prophetPhase: 'active',
+    prophetDaysCollected: 90,
+    prophetLastRetrain: '2026-10-02T08:00:00Z',
+    prophetMae: 2.5,
+    prophetMape: 0.12,
+    xgboostEnabled: true,
+    xgboostPhase: 'active',
+    xgboostDeliveriesCollected: 6806,
+    xgboostLastRetrain: '2026-10-02T08:00:00Z',
+    xgboostMae: 8.5,
+    xgboostWithin30: 0.94,
+  );
+
+  @override
+  Future<ForecastSummary> forecast(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async => ForecastSummary(
+    available: true,
+    days: List.generate(
+      14,
+      (i) => ForecastDay(
+        date: '2026-10-${(i + 3).toString().padLeft(2, '0')}',
+        predictedBookings: 20 + i.toDouble(),
+        lower: 15 + i.toDouble(),
+        upper: 30 + i.toDouble(),
+      ),
+    ),
+  );
+
+  @override
   Future<ResultPage<BookingSummary>> memberBookings(
     String accessToken, {
     bool forceRefresh = false,

@@ -161,7 +161,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
         child: Column(
           children: [
             CenteredTitleBar(
-              title: 'Add Orders',
+              title: 'Add stops',
               leading: TestKeys.semantics(
                 TestKeys.adminBatchOrdersClose,
                 IconButton(
@@ -200,7 +200,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
 
   Widget _buildIntro() {
     return Text(
-      'Unassigned stops for ${widget.batch.displayCode} '
+      'Stops without a batch for ${widget.batch.displayCode} '
       '(${formatStatusLabel(widget.batch.hub)}, same date). '
       'Pickup and delivery are listed separately.',
       style: Theme.of(
@@ -218,7 +218,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
           EmptyStateCard(
             key: TestKeys.adminBatchOrdersError,
             icon: Icons.error_outline_rounded,
-            title: 'Unable to load orders',
+            title: "We couldn't load stops. Try again.",
             message: describeError(ref, error),
           ),
         ),
@@ -246,9 +246,9 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
           EmptyStateCard(
             key: TestKeys.adminBatchOrdersEmpty,
             icon: Icons.inventory_2_outlined,
-            title: 'No eligible orders',
+            title: 'No stops without a batch',
             message: _addedIds.isEmpty
-                ? 'There are no unassigned stops for this date and hub.'
+                ? 'There are no stops without a batch for this date and hub.'
                 : 'Every remaining stop for this date and hub is now in '
                       '${widget.batch.displayCode}.',
           ),
@@ -284,7 +284,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
                     enabled: !_adding,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: 'Search reference, name or address',
+                      hintText: 'Search booking code, name or address',
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: query.isEmpty
                           ? null

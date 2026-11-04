@@ -8,6 +8,8 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/philippine_time.dart';
+import '../../services/file_share.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/email_verification_banner.dart';
 import '../../widgets/app_version_label.dart';
@@ -75,16 +77,16 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
       if (mounted) {
         setState(() => _currentCapacity = confirmed);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Daily capacity updated to $confirmed stops/day'),
-          ),
+          SnackBar(content: Text('Daily booking limit set to $confirmed.')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Failed to update capacity. Try again.'),
+            content: Text(
+              'We couldn\'t save the daily booking limit. Try again.',
+            ),
           ),
         );
       }
@@ -98,18 +100,23 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
 
     setState(() => _exportingCsv = true);
     try {
-      // No range: the button says "Export All Data", so it exports all of it.
+      // No range: the button exports every booking.
       // It used to ask for the last 30 days of preferred delivery dates, which
       // for a service people book ahead meant the file was usually empty.
       final csv = await ref
           .read(backendRepositoryProvider)
           .exportOrdersCsv(token);
-      final lines = csv.split('\n').length - 1;
+      final lines = _csvBookingCount(csv);
       if (!mounted) return;
-      Clipboard.setData(ClipboardData(text: csv));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$lines orders exported — CSV copied to clipboard'),
+      // The export is done; don't leave "Exporting..." behind the dialog.
+      setState(() => _exportingCsv = false);
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => _ExportReadyDialog(
+          csv: csv,
+          rowCount: lines,
+          fileName:
+              'renier-bookings-all-${philippineDateKey(philippineToday())}.csv',
         ),
       );
     } catch (e) {
@@ -131,15 +138,15 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
     final contactNumber = session?.contactNumber ?? '';
 
     final capacitySubtitle = _loadingCapacity
-        ? 'Loading…'
+        ? 'Loading...'
         : _currentCapacity != null
-        ? '$_currentCapacity stops / day'
-        : '150 stops / day';
+        ? '$_currentCapacity bookings per delivery date'
+        : '150 bookings per delivery date';
     final cutoffSubtitle = _settings == null
-        ? (_loadingCapacity ? 'Loading…' : '8:00 PM')
-        : _formatCutoff(_settings!.cutoffTime);
+        ? (_loadingCapacity ? 'Loading...' : '8:00 PM (Philippine time)')
+        : '${_formatCutoff(_settings!.cutoffTime)} (Philippine time)';
     final deliveryFeeSubtitle = _settings == null
-        ? (_loadingCapacity ? 'Loading…' : 'PHP 100 per delivery')
+        ? (_loadingCapacity ? 'Loading...' : 'PHP 100 per delivery')
         : 'PHP ${_settings!.deliveryFeePhp.toStringAsFixed(0)} per delivery';
 
     return Column(
@@ -235,25 +242,25 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                                 borderRadius: BorderRadius.all(AppRadii.sm),
                               ),
                             ),
-                            child: const Text('Open Analytics Dashboard'),
+                            child: const Text('Open reports'),
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
-                      _SettingsLabel(label: 'Batch Configuration'),
+                      _SettingsLabel(label: 'Batch settings'),
                       const SizedBox(height: 8),
                       _SettingsGroup(
                         items: [
                           _SettingsItem(
                             icon: Icons.access_time_rounded,
-                            label: 'Cutoff Time',
+                            label: 'Booking cutoff time',
                             subtitle: cutoffSubtitle,
                             testKey: TestKeys.adminProfileCutoffTime,
                             onTap: _editCutoffTime,
                           ),
                           _SettingsItem(
                             icon: Icons.inventory_2_outlined,
-                            label: 'Daily Capacity',
+                            label: 'Daily booking limit',
                             subtitle: capacitySubtitle,
                             testKey: TestKeys.adminProfileCapacity,
                             onTap: _showCapacityDialog,
@@ -261,7 +268,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      _SettingsLabel(label: 'Business Configuration'),
+                      _SettingsLabel(label: 'Business settings'),
                       const SizedBox(height: 8),
                       _SettingsGroup(
                         items: [
@@ -281,7 +288,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                         items: [
                           _SettingsItem(
                             icon: Icons.notifications_none_rounded,
-                            label: 'Push Preferences',
+                            label: 'Notification settings',
                             testKey: TestKeys.adminProfilePushPreferences,
                             onTap: () =>
                                 context.push('/notification-preferences'),
@@ -297,10 +304,10 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                             icon: _exportingCsv
                                 ? Icons.hourglass_top_rounded
                                 : Icons.download_rounded,
-                            label: 'Export All Data',
+                            label: 'Export bookings',
                             subtitle: _exportingCsv
-                                ? 'Exporting…'
-                                : 'All orders as CSV',
+                                ? 'Exporting...'
+                                : 'Every booking as a spreadsheet (CSV) file',
                             testKey: TestKeys.adminProfileExport,
                             onTap: _exportingCsv ? () {} : _exportCsv,
                           ),
@@ -419,72 +426,78 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
   }
 
   Future<void> _editCutoffTime() async {
-    final controller = TextEditingController(
-      text: _settings?.cutoffTime ?? '20:00',
+    final parts = (_settings?.cutoffTime ?? '20:00').split(':');
+    var selected = TimeOfDay(
+      hour: int.parse(parts[0]),
+      minute: int.parse(parts[1]),
     );
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Booking Cutoff Time'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Bookings placed after the cutoff are deferred to the next available delivery day. Enter a 24-hour time (HH:mm), Philippine time.',
-                style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TestKeys.semantics(
-                TestKeys.adminProfileCutoffField,
-                TextFormField(
-                  key: TestKeys.adminProfileCutoffField,
-                  controller: controller,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelStyle: fieldLabelStyle(ctx),
-                    labelText: 'Cutoff time',
-                    hintText: '20:00',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Booking cutoff time'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Bookings made at or after this time can't be picked up tomorrow; the earliest pickup becomes the day after. Same-day requests close at this time.",
+                  style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
                   ),
-                  validator: (v) {
-                    final value = (v ?? '').trim();
-                    final match = RegExp(
-                      r'^([01]\d|2[0-3]):[0-5]\d$',
-                    ).hasMatch(value);
-                    return match ? null : 'Use 24-hour HH:mm (e.g. 20:00)';
-                  },
                 ),
+                const SizedBox(height: 16),
+                TestKeys.semantics(
+                  TestKeys.adminProfileCutoffField,
+                  ListTile(
+                    key: TestKeys.adminProfileCutoffField,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${_formatCutoff('${selected.hour.toString().padLeft(2, '0')}:${selected.minute.toString().padLeft(2, '0')}')} (Philippine time)',
+                    ),
+                    trailing: const Icon(Icons.access_time_rounded),
+                    onTap: () async {
+                      final picked = await showTimePicker(
+                        context: ctx,
+                        initialTime: selected,
+                      );
+                      if (picked != null && ctx.mounted) {
+                        setDialogState(() => selected = picked);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TestKeys.semantics(
+              TestKeys.adminProfileCutoffCancel,
+              TextButton(
+                key: TestKeys.adminProfileCutoffCancel,
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel'),
               ),
-            ],
-          ),
+            ),
+            TestKeys.semantics(
+              TestKeys.adminProfileCutoffSave,
+              FilledButton(
+                key: TestKeys.adminProfileCutoffSave,
+                onPressed: () {
+                  if (formKey.currentState!.validate()) {
+                    Navigator.of(ctx).pop(
+                      '${selected.hour.toString().padLeft(2, '0')}:${selected.minute.toString().padLeft(2, '0')}',
+                    );
+                  }
+                },
+                child: const Text('Save'),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TestKeys.semantics(
-            TestKeys.adminProfileCutoffCancel,
-            TextButton(
-              key: TestKeys.adminProfileCutoffCancel,
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-          ),
-          TestKeys.semantics(
-            TestKeys.adminProfileCutoffSave,
-            FilledButton(
-              key: TestKeys.adminProfileCutoffSave,
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  Navigator.of(ctx).pop(controller.text.trim());
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ),
-        ],
       ),
     );
 
@@ -508,7 +521,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Flat fee; COD paid by recipient',
+                'Flat fee. Cash on delivery (COD) items are paid by the recipient. Applies to bookings made after you save. Existing bookings keep their fee.',
                 style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -529,8 +542,12 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   ),
                   validator: (v) {
                     final n = int.tryParse(v ?? '');
-                    if (n == null || n < 0) return 'Enter a valid amount';
-                    if (n > 100000) return 'Value too large';
+                    if (n == null || n < 0) {
+                      return 'Enter an amount in pesos, like 100.';
+                    }
+                    if (n > 100000) {
+                      return 'Enter a delivery fee of at most 100000 pesos.';
+                    }
                     return null;
                   },
                 ),
@@ -629,13 +646,19 @@ class _CapacityDialogState extends State<_CapacityDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Daily Capacity'),
+      title: const Text('Daily booking limit'),
       content: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              "The most bookings the whole operation accepts for one delivery date. Cancelled bookings don't count. When a date is full, new bookings for that date are refused. When booking predictions are on, the limit in use can be lower.",
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
             const SizedBox(height: 16),
             TestKeys.semantics(
               TestKeys.adminProfileCapacityField,
@@ -647,13 +670,15 @@ class _CapacityDialogState extends State<_CapacityDialog> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   labelStyle: fieldLabelStyle(context),
-                  labelText: 'Max stops / day',
-                  suffixText: 'stops',
+                  labelText: 'Bookings per delivery date',
+                  suffixText: 'bookings',
                 ),
                 validator: (v) {
                   final n = int.tryParse(v ?? '');
-                  if (n == null || n < 1) return 'Enter a number ≥ 1';
-                  if (n > 9999) return 'Value too large';
+                  if (n == null || n < 1) return 'Enter at least 1 booking.';
+                  if (n > 9999) {
+                    return 'Enter at most 9999 bookings per delivery date.';
+                  }
                   return null;
                 },
               ),
@@ -798,6 +823,101 @@ class _SettingsRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+int _csvBookingCount(String csv) {
+  if (csv.isEmpty) return 0;
+  var quoted = false;
+  var separators = 0;
+  for (var i = 0; i < csv.length; i++) {
+    if (csv[i] == '"') {
+      if (quoted && i + 1 < csv.length && csv[i + 1] == '"') {
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (csv[i] == '\n' && !quoted) {
+      separators++;
+    }
+  }
+  return separators - (csv.endsWith('\n') ? 1 : 0);
+}
+
+class _ExportReadyDialog extends ConsumerWidget {
+  const _ExportReadyDialog({
+    required this.csv,
+    required this.rowCount,
+    required this.fileName,
+  });
+  final String csv;
+  final int rowCount;
+  final String fileName;
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: csv));
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.of(context).pop();
+    messenger?.showSnackBar(
+      const SnackBar(
+        content: Text('Data copied. Paste it into a spreadsheet.'),
+      ),
+    );
+  }
+
+  Future<void> _share(BuildContext context, WidgetRef ref) async {
+    try {
+      final outcome = await ref
+          .read(fileSharerProvider)
+          .shareText(fileName: fileName, contents: csv, mimeType: 'text/csv');
+      if (!context.mounted) return;
+      if (outcome == FileShareOutcome.shared) {
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(const SnackBar(content: Text('File shared.')));
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "We couldn't open the share options. Try Copy data instead.",
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AlertDialog(
+      title: const Text('Export ready'),
+      content: Text(
+        '${rowCount == 0 ? 'No bookings' : '$rowCount bookings'}, every date and status, including cancelled.${rowCount == 0 ? '' : ' CSV is a spreadsheet file that opens in Excel or Google Sheets.'}',
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+      ),
+      // Stacked on a phone: keep Share file on top, Close at the bottom.
+      actionsOverflowDirection: VerticalDirection.up,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+        if (rowCount > 0) ...[
+          TextButton(
+            onPressed: () => _copy(context),
+            child: const Text('Copy data'),
+          ),
+          FilledButton(
+            onPressed: () => _share(context, ref),
+            child: const Text('Share file'),
+          ),
+        ],
+      ],
     );
   }
 }

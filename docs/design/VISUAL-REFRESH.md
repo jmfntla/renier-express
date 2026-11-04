@@ -47,6 +47,10 @@ strong secondary actions.
 2. **Keep every user-visible string as-is.** About 650 `find.text` lookups in the
    tests depend on them. That includes letter case: the Figma's ALL-CAPS field
    labels are rendered with the existing sentence-case text, not upper-cased.
+   **Exception (2026-11-04):** the admin plain-language pass rewrites admin
+   wording on purpose, with the tests updated alongside; see
+   [ADMIN-PLAIN-LANGUAGE.md](ADMIN-PLAIN-LANGUAGE.md). Its review gate is
+   `tool/copy_guard.py`, not `tool/reskin_guard.py`.
 3. **Keep every `Key`, `TestKeys.semantics(...)` wrapper and callback.** Restyle
    the widget a key sits on; never move the key to a different widget or drop it.
 4. **Keep layout order and scroll structure** unless a reorder is purely visual

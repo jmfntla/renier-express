@@ -8,6 +8,7 @@ import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
+import '../../services/file_share.dart';
 import '../../utils/philippine_time.dart';
 import '../../utils/simulated_clock.dart';
 import '../../widgets/app_ui.dart';
@@ -98,8 +99,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       final csv = await ref
           .read(backendRepositoryProvider)
           .exportOrdersCsv(token, from: _from, to: _to);
-      final lines = csv.split('\n').length - 1; // subtract header
+      final lines = _csvBookingCount(csv);
       if (!mounted) return;
+      setState(() => _isExporting = false);
       await _showExportDialog(csv, lines);
     } catch (e) {
       if (!mounted) return;
@@ -171,7 +173,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Analytics'),
+        title: const Text('Reports'),
         actions: [
           TestKeys.semantics(
             TestKeys.adminAnalyticsExport,
@@ -234,8 +236,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
                     EmptyStateCard(
                       key: TestKeys.adminAnalyticsError,
                       icon: Icons.error_outline_rounded,
-                      title: 'Failed to load analytics',
-                      message: describeError(ref, snapshot.error),
+                      title: 'Report unavailable',
+                      message:
+                          "We couldn't load the report. Pull down to try again.",
                     ),
                   )
                 else ...[
@@ -273,14 +276,14 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
           physics: const NeverScrollableScrollPhysics(),
           children: [
             _StatCard(
-              label: 'Total Orders',
+              label: 'Bookings',
               value: '${data.totalOrders}',
               icon: Icons.inventory_2_outlined,
               iconTint: AppColors.primary,
               iconBg: AppColors.primaryTint,
             ),
             _StatCard(
-              label: 'Completed',
+              label: 'Delivered',
               value: '${data.completedOrders}',
               icon: Icons.check_circle_outline_rounded,
               iconTint: AppStatusColors.success,
@@ -294,7 +297,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
               iconBg: AppStatusColors.warningTint,
             ),
             _StatCard(
-              label: 'Completion Rate',
+              label: 'Completion rate',
               value: '${data.completionRatePercent}%',
               icon: Icons.pie_chart_outline_rounded,
               iconTint: AppColors.primary,
@@ -302,6 +305,31 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             ),
           ],
         ),
+        Text(
+          'Counts bookings by delivery date in the selected range.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        Text(
+          'Completion rate: delivered bookings out of all bookings in the range, including cancelled and unfinished ones.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        Text(
+          'Failed attempts: bookings whose latest delivery attempt failed.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        if (data.totalOrders == 0)
+          Text(
+            'No bookings in this range.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
       ],
     );
   }
@@ -316,11 +344,23 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Volume by Day',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Bookings per day',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              'Last 7 days of the range.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         SurfaceCard(
@@ -348,7 +388,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Rider Leaderboard',
+            'Deliveries by rider',
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -372,7 +412,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Rider Leaderboard',
+          'Deliveries by rider',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -664,55 +704,87 @@ class _LeaderboardRow extends StatelessWidget {
   }
 }
 
-class _ExportReadyDialog extends StatelessWidget {
+int _csvBookingCount(String csv) {
+  if (csv.isEmpty) return 0;
+  var quoted = false;
+  var separators = 0;
+  for (var i = 0; i < csv.length; i++) {
+    if (csv[i] == '"') {
+      if (quoted && i + 1 < csv.length && csv[i + 1] == '"') {
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (csv[i] == '\n' && !quoted) {
+      separators++;
+    }
+  }
+  return separators - (csv.endsWith('\n') ? 1 : 0);
+}
+
+class _ExportReadyDialog extends ConsumerWidget {
   const _ExportReadyDialog({
     required this.csv,
     required this.rowCount,
     required this.from,
     required this.to,
   });
-
   final String csv;
   final int rowCount;
   final String from;
   final String to;
 
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Export Ready'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const IconTile(
-                icon: Icons.check_circle_outline_rounded,
-                color: AppStatusColors.success,
-                background: AppStatusColors.successTint,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '$rowCount orders exported',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Date range: $from to $to\nCopy the CSV data to paste into Excel or Google Sheets.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.5,
-            ),
-          ),
-        ],
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: csv));
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.of(context).pop();
+    messenger?.showSnackBar(
+      const SnackBar(
+        content: Text('Data copied. Paste it into a spreadsheet.'),
       ),
+    );
+  }
+
+  Future<void> _share(BuildContext context, WidgetRef ref) async {
+    try {
+      final outcome = await ref
+          .read(fileSharerProvider)
+          .shareText(
+            fileName: 'renier-bookings-$from-to-$to.csv',
+            contents: csv,
+            mimeType: 'text/csv',
+          );
+      if (!context.mounted) return;
+      if (outcome == FileShareOutcome.shared) {
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(const SnackBar(content: Text('File shared.')));
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "We couldn't open the share options. Try Copy data instead.",
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AlertDialog(
+      title: const Text('Export ready'),
+      content: Text(
+        '${rowCount == 0 ? 'No bookings' : '$rowCount bookings'}, delivery dates ${_formatExportDate(from)} to ${_formatExportDate(to)}.${rowCount == 0 ? '' : ' CSV is a spreadsheet file that opens in Excel or Google Sheets.'}',
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+      ),
+      // Stacked on a phone: keep Share file on top, Close at the bottom.
+      actionsOverflowDirection: VerticalDirection.up,
       actions: [
         TestKeys.semantics(
           TestKeys.adminAnalyticsExportClose,
@@ -722,22 +794,25 @@ class _ExportReadyDialog extends StatelessWidget {
             child: const Text('Close'),
           ),
         ),
-        TestKeys.semantics(
-          TestKeys.adminAnalyticsExportCopy,
-          FilledButton.icon(
-            key: TestKeys.adminAnalyticsExportCopy,
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: csv));
-              Navigator.of(context).pop();
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                const SnackBar(content: Text('CSV copied to clipboard')),
-              );
-            },
-            icon: const Icon(Icons.copy_rounded, size: 18),
-            label: const Text('Copy CSV'),
+        if (rowCount > 0) ...[
+          TestKeys.semantics(
+            TestKeys.adminAnalyticsExportCopy,
+            TextButton.icon(
+              key: TestKeys.adminAnalyticsExportCopy,
+              onPressed: () => _copy(context),
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: const Text('Copy data'),
+            ),
           ),
-        ),
+          FilledButton(
+            onPressed: () => _share(context, ref),
+            child: const Text('Share file'),
+          ),
+        ],
       ],
     );
   }
 }
+
+String _formatExportDate(String key) =>
+    formatPhilippineCalendarDate(DateTime.parse(key), 'MMM d');

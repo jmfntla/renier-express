@@ -155,7 +155,10 @@ void main() {
   };
   for (final entry in simple.entries) {
     testWidgets(entry.key, (tester) async {
-      await setupShot(tester, height: 1100);
+      await setupShot(
+        tester,
+        height: entry.key == 'admin_ai_insights' ? 2400 : 1100,
+      );
       final repo = ShotRepo();
       await tester.pumpWidget(
         routedApp(
@@ -166,6 +169,16 @@ void main() {
         ),
       );
       await shot(tester, entry.key);
+      if (entry.key == 'admin_ai_insights') {
+        expect(find.text('Booking predictions'), findsOneWidget);
+        expect(find.text('Estimated delivery time'), findsOneWidget);
+        expect(find.text('2.5 bookings/day'), findsOneWidget);
+        expect(find.text('8.5 min'), findsOneWidget);
+        expect(find.text('Predicted bookings, next 14 days'), findsOneWidget);
+        expect(find.text('Oct 3'), findsOneWidget);
+        expect(find.text('Oct 16'), findsOneWidget);
+        expect(find.byType(FractionallySizedBox), findsNWidgets(28));
+      }
     });
   }
 }

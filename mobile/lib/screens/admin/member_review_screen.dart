@@ -300,7 +300,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              'Verification method: DCPH ID Photo',
+                              'Verification method: Diecast Philippines (DCPH) ID photo',
                               style: textTheme.bodySmall?.copyWith(
                                 color: AppStatusColors.warning,
                                 fontWeight: FontWeight.w600,
@@ -314,7 +314,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
                     icon: Icons.badge_rounded,
-                    title: 'DCPH ID Photo',
+                    title: 'DCPH ID photo',
                     children: [_buildPhotoSection(context)],
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -521,7 +521,9 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Photo not available',
+              hasPhoto
+                  ? 'Photo not available'
+                  : 'No ID photo submitted. Go back to the member list.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -529,7 +531,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             // The old sheet said "pull to refresh", which it never supported.
             if (hasPhoto) ...[
               Text(
-                'The signed link may have expired.',
+                "We couldn't load the ID photo. Tap Try again.",
                 textAlign: TextAlign.center,
                 style: Theme.of(
                   context,
@@ -575,11 +577,13 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                 },
                 errorBuilder: (context, error, stack) => Container(
                   color: AppColors.surfaceAlt,
-                  child: const Center(
-                    child: Icon(
-                      Icons.broken_image_rounded,
-                      color: AppColors.textTertiary,
-                      size: 36,
+                  child: Center(
+                    child: Text(
+                      "We couldn't load the ID photo. Go back and open it again.",
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ),

@@ -149,6 +149,13 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text('Deliver to: Liza Mendoza'), findsOneWidget);
       expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Add stops'), findsOneWidget);
+      expect(
+        find.text(
+          'Stops without a batch for BATCH-001 (Bulacan, same date). Pickup and delivery are listed separately.',
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(TestKeys.adminBatchStopPick('b')), findsOneWidget);
     });
 
@@ -159,7 +166,11 @@ void main() {
       await host.pump(tester, screen(load: () async => const []));
       await tester.pumpAndSettle();
       expect(find.byKey(TestKeys.adminBatchOrdersEmpty), findsOneWidget);
-      expect(find.text('No eligible orders'), findsOneWidget);
+      expect(
+        find.text('There are no stops without a batch for this date and hub.'),
+        findsOneWidget,
+      );
+      expect(find.text('No stops without a batch'), findsOneWidget);
       expect(find.byKey(TestKeys.adminBatchAddToBatch), findsNothing);
     });
 
@@ -179,6 +190,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(TestKeys.adminBatchOrdersError), findsOneWidget);
       expect(find.text("Can't reach the server."), findsOneWidget);
+      expect(find.text("We couldn't load stops. Try again."), findsOneWidget);
 
       await _tap(tester, find.byKey(TestKeys.adminBatchOrdersRetry));
       expect(calls, 2);
@@ -417,6 +429,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Nothing to split'), findsOneWidget);
+      expect(find.text('A hub is the base a batch runs from.'), findsOneWidget);
+      expect(
+        find.text(
+          'The stops you select move to a new batch for the same date, hub and rider. The rest stay in BATCH-001.',
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(TestKeys.adminBatchSplitSubmit), findsNothing);
     });
 

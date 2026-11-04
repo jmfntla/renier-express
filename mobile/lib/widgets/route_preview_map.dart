@@ -43,6 +43,7 @@ class RoutePreviewMap extends StatefulWidget {
     this.height = 230,
     this.showLegend = true,
     this.showHubMarker = true,
+    this.fullscreenTitle = 'Route Preview',
   });
 
   final String mapId;
@@ -50,6 +51,7 @@ class RoutePreviewMap extends StatefulWidget {
   final String? hubId;
   final double height;
   final bool showLegend;
+  final String fullscreenTitle;
   final bool showHubMarker;
 
   @override
@@ -311,7 +313,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MapFullscreenPage(
-          title: 'Route Preview',
+          title: widget.fullscreenTitle,
           markers: _markers,
           polylines: _polylines,
           initialCamera: _fullscreenInitialCamera(),

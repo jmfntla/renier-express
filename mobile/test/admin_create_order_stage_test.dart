@@ -166,6 +166,7 @@ Future<void> _review(WidgetTester tester, {bool cod = false}) async {
   await _tap(tester, TestKeys.adminCreateOrderNext);
   await _tap(tester, TestKeys.adminCreateOrderNext);
   expect(find.text('Step 4 of 4: Review'), findsOneWidget);
+  expect(find.text('Create booking'), findsOneWidget);
 }
 
 void main() {
@@ -200,6 +201,7 @@ void main() {
       expect(_value(tester, TestKeys.adminCreateOrderSenderName), 'Admin User');
       await _tap(tester, TestKeys.adminCreateOrderNext);
       expect(find.text('Step 1 of 4: Addresses'), findsOneWidget);
+      expect(find.text('Create delivery booking'), findsOneWidget);
       expect(find.text('Length is required.'), findsNothing);
       expect(find.byKey(TestKeys.adminCreateOrderSubmit), findsNothing);
       expect(api.requests, isEmpty);
@@ -303,7 +305,7 @@ void main() {
         'Recipient total due: PHP 2600.50',
         'Pickup: ${formatShortDate(philippineToday())}',
         'Delivery: ${formatShortDate(philippineToday())}',
-        'Time window: Morning',
+        'Preferred time of day: Morning',
       ]) {
         expect(find.text(value), findsOneWidget);
       }
@@ -336,7 +338,7 @@ void main() {
         TestKeys.adminCreateOrderTimeWindowOption('afternoon'),
       );
       await _tap(tester, TestKeys.adminCreateOrderNext);
-      expect(find.text('Time window: Afternoon'), findsOneWidget);
+      expect(find.text('Preferred time of day: Afternoon'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -403,6 +405,12 @@ void main() {
       });
       expect(find.byType(AdminCreateOrderScreen), findsNothing);
       expect(find.text('Open order'), findsOneWidget);
+      expect(
+        find.text(
+          'Booking created. Its stops will be batched with the others for its dates.',
+        ),
+        findsOneWidget,
+      );
       // The preexisting success message is queued before the caller's result.
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();

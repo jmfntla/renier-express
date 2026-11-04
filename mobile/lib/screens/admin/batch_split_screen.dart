@@ -171,6 +171,12 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                       color: AppColors.textSecondary,
                     ),
                   ),
+                  Text(
+                    'A hub is the base a batch runs from.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   if (tooFew)
                     const EmptyStateCard(

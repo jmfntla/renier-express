@@ -29,6 +29,12 @@ const List<String> _leakySignals = [
   'null check operator',
   'type \'',
   'is not a subtype',
+  'rangeerror',
+  'formatexception',
+  'nosuchmethod',
+  'unhandled exception',
+  "instance of '",
+  'request failed (',
 ];
 
 /// Converts any thrown [error] into a message suitable for display.
@@ -37,18 +43,15 @@ const List<String> _leakySignals = [
 /// can be diagnosed. Otherwise a friendly, user-safe message is returned:
 /// [ApiException.userMessage] when available, a fallback for known technical
 /// leaks, or [fallback].
-String friendlyError(
-  Object? error, {
-  required bool devMode,
-  String? fallback,
-}) {
+String friendlyError(Object? error, {required bool devMode, String? fallback}) {
   final resolvedFallback = fallback ?? _defaultFallback;
 
   if (error is ApiException) {
     if (devMode) {
       return error.developerMessage ?? error.userMessage;
     }
-    return error.userMessage.trim().isEmpty
+    return error.userMessage.trim().isEmpty ||
+            _looksTechnical(error.userMessage)
         ? resolvedFallback
         : error.userMessage;
   }
@@ -63,11 +66,12 @@ String friendlyError(
     return 'This is taking longer than expected. Please try again.';
   }
 
-  if (raw.isEmpty || _looksTechnical(raw)) {
+  // Check the unstripped text so 'FormatException: ...' is still caught.
+  if (raw.isEmpty || _looksTechnical(error?.toString() ?? '')) {
     return resolvedFallback;
   }
 
-  return raw;
+  return _stripErrorPrefix(raw);
 }
 
 /// Convenience wrapper for widgets: resolves the current developer-mode state
@@ -82,6 +86,15 @@ String describeError(WidgetRef ref, Object? error, {String? fallback}) {
 
 String _stripException(String value) {
   return value.replaceFirst(RegExp(r'^[A-Za-z]*Exception:\s*'), '').trim();
+}
+
+/// StateError/ArgumentError carry deliberate user-facing text in this app
+/// ("Your session has expired..."), so outside developer mode their prefix is
+/// dropped and the message shown.
+String _stripErrorPrefix(String value) {
+  return value
+      .replaceFirst(RegExp(r'^(?:Bad state|Invalid argument\(s\)):\s*'), '')
+      .trim();
 }
 
 bool _looksTechnical(String value) {

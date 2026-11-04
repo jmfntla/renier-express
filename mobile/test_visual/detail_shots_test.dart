@@ -298,7 +298,7 @@ void main() {
     );
     await shot(tester, 'admin_rider_detail');
     expect(find.byKey(TestKeys.adminRiderDetailError), findsNothing);
-    expect(find.text('Daily Deliveries'), findsOneWidget);
+    expect(find.text('Deliveries per day'), findsOneWidget);
     expect(find.text('48'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

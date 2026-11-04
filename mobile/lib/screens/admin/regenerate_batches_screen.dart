@@ -9,7 +9,7 @@ import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/form_screen.dart';
 
-/// The stop-count bounds a batch run uses. 0 means "Auto": no bound is sent
+/// The stop-count bounds a batch run uses. 0 means no bound: no bound is sent
 /// and the optimizer decides.
 class BatchConstraints {
   const BatchConstraints({
@@ -21,7 +21,7 @@ class BatchConstraints {
   final int minStopsPerBatch;
 }
 
-/// True when both bounds are explicit (0 means "Auto") and Min is not below
+/// True when both bounds are explicit (0 means no bound) and Min is not below
 /// Max. Neither stepper rewrites the other any more, so the caller both shows
 /// the warning and refuses to submit while this holds.
 bool batchConstraintsConflict(int maxStops, int minStops) =>
@@ -113,7 +113,7 @@ class _RegenerateBatchesScreenState
           ref,
           error,
           fallback:
-              'Could not regenerate the batches. Check your connection and try again.',
+              'Could not redo the batches. Check your connection and try again.',
         );
       });
     }
@@ -149,7 +149,7 @@ class _RegenerateBatchesScreenState
         child: Column(
           children: [
             CenteredTitleBar(
-              title: 'Regenerate Batches',
+              title: 'Redo batches',
               leading: TestKeys.semantics(
                 TestKeys.adminFlowRegenCancel,
                 IconButton(
@@ -172,9 +172,9 @@ class _RegenerateBatchesScreenState
                   Text(
                     drafts == 0
                         ? 'There are no draft batches left, so the stops that '
-                              'still need a batch are grouped from scratch.'
+                              'still need a batch on ${formatPhilippineCalendarDate(widget.date, 'MMM d, yyyy')} are grouped from scratch.'
                         : 'The $drafts current draft batch${drafts == 1 ? ' is' : 'es are'} '
-                              'discarded and the stops are grouped again. Riders '
+                              'discarded and the stops for ${formatPhilippineCalendarDate(widget.date, 'MMM d, yyyy')} are grouped again. Riders '
                               'picked on them are replaced by fresh suggestions.',
                     style: textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
@@ -187,32 +187,32 @@ class _RegenerateBatchesScreenState
                     children: [
                       BatchConstraintStepper(
                         keyPrefix: 'batch_constraints.max',
-                        label: 'Max Stops per Batch',
+                        label: 'Maximum stops per batch',
                         subtitle:
-                            'Caps the stops one rider gets. Auto sets no cap.',
+                            'Limits stops per batch. Choose "No maximum" to leave it unlimited.',
                         value: _maxStops,
                         onChanged: _busy
                             ? null
                             : (v) => setState(() => _maxStops = v),
                         min: 0,
                         max: 40,
-                        zeroLabel: 'Auto',
+                        zeroLabel: 'No maximum',
                       ),
                       const Divider(height: 22),
                       BatchConstraintStepper(
                         keyPrefix: 'batch_constraints.min',
-                        label: 'Min Stops per Batch',
+                        label: 'Minimum stops per batch',
                         subtitle:
-                            'Smaller batches merge into a neighbour. Auto keeps them.',
+                            'Smaller batches merge into a nearby batch. Choose "Keep smaller batches" to keep them.',
                         value: _minStops,
                         onChanged: _busy
                             ? null
                             : (v) => setState(() => _minStops = v),
                         min: 0,
                         max: 39,
-                        zeroLabel: 'Auto',
+                        zeroLabel: 'Keep smaller batches',
                         warningText: _hasConflict
-                            ? 'Min must be less than Max'
+                            ? 'Minimum stops must be fewer than maximum stops.'
                             : null,
                       ),
                     ],
@@ -220,7 +220,7 @@ class _RegenerateBatchesScreenState
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
                     icon: Icons.info_outline_rounded,
-                    title: 'Also applied',
+                    title: 'Also used',
                     children: [
                       _AppliedRow(
                         label: 'Batch date',
@@ -236,7 +236,7 @@ class _RegenerateBatchesScreenState
                         label: 'Riders',
                         value: riders > 0
                             ? '$riders available'
-                            : 'All eligible',
+                            : 'All riders who can take batches',
                         helper: riders > 0
                             ? 'Suggestions use the riders you confirmed as available.'
                             : 'Suggestions consider every rider who can take batches.',
@@ -246,8 +246,8 @@ class _RegenerateBatchesScreenState
                         label: 'Removed stops',
                         value: excluded > 0 ? '$excluded' : 'None',
                         helper: excluded > 0
-                            ? 'Steered away from the batch they were removed from.'
-                            : 'Stops taken out of a batch are steered away from it.',
+                            ? 'The app tries not to put these stops back in the batch you took them from.'
+                            : 'The app tries not to put these stops back in the batch you took them from.',
                       ),
                     ],
                   ),
@@ -258,7 +258,7 @@ class _RegenerateBatchesScreenState
               buttonKey: TestKeys.adminFlowRegenConfirm,
               saving: _busy,
               error: _error,
-              label: 'Regenerate',
+              label: 'Redo batches',
               onPressed: _hasConflict ? null : _submit,
             ),
           ],
@@ -386,7 +386,7 @@ class BatchConstraintStepper extends StatelessWidget {
                   TestKeys.batchConstraintValue(keyPrefix),
                   Container(
                     key: TestKeys.batchConstraintValue(keyPrefix),
-                    width: 52,
+                    width: 96,
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     decoration: BoxDecoration(
@@ -462,10 +462,8 @@ class _StepperButton extends StatelessWidget {
         decoration: BoxDecoration(
           // A no-op control has to look like one. surfaceAlt and background sit
           // two shades apart against a white card and the border was shared, so
-          // the "-" at the "Auto" bound read as pressable next to its "+".
-          color: isEnabled
-              ? AppColors.surfaceAlt
-              : Colors.transparent,
+          // the "-" at the zero bound read as pressable next to its "+".
+          color: isEnabled ? AppColors.surfaceAlt : Colors.transparent,
           borderRadius: const BorderRadius.all(AppRadii.sm),
           border: Border.all(
             color: isEnabled ? AppColors.borderStrong : AppColors.border,

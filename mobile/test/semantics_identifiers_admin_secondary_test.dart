@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -400,7 +401,7 @@ void main() {
       tester,
     ) async {
       await _mount(tester, const AdminAiInsightsScreen(), _Repository());
-      expect(find.text('Demand Forecast'), findsOneWidget);
+      expect(find.text('Booking predictions'), findsOneWidget);
       expect(find.byKey(TestKeys.adminAiForecastEmpty), findsNothing);
       expect(find.byKey(TestKeys.adminAiInsightsError), findsNothing);
       _expectGuard(tester);
@@ -408,9 +409,9 @@ void main() {
       // The overflow menu carries no TestKeys id of its own (none exists in
       // the vocabulary); opening it must still not introduce a duplicate.
       await _tap(tester, find.byTooltip('More options'));
-      expect(find.text('Retrain models'), findsOneWidget);
+      expect(find.text('Update predictions'), findsOneWidget);
       expectNoDuplicateIdentifiers(tester);
-      await tester.tap(find.text('Retrain models'));
+      await tester.tap(find.text('Update predictions'));
       await tester.pumpAndSettle();
       _expectGuard(tester);
     });
@@ -437,13 +438,10 @@ void main() {
   });
 
   group('Analytics', () {
-    // The export button swaps to a spinner for as long as its dialog is open
-    // (_isExporting stays true until the dialog closes), so pumpAndSettle can
-    // never settle there; the dialog is opened with fixed pumps instead.
     Future<void> openExport(WidgetTester tester) async {
       await tester.tap(find.byKey(TestKeys.adminAnalyticsExport));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
     }
 
     testWidgets('summary, leaderboard rows and export dialog publish', (
@@ -452,8 +450,26 @@ void main() {
       final repo = _Repository();
       // Tall enough that the whole leaderboard is laid out onstage.
       await _mount(tester, const AdminAnalyticsScreen(), repo, height: 1600);
+      expect(find.text('Reports'), findsOneWidget);
       expectPublished(tester, TestKeys.adminAnalyticsExport);
       expectPublished(tester, TestKeys.adminAnalyticsDateRange);
+      expect(
+        find.text('Counts bookings by delivery date in the selected range.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Completion rate: delivered bookings out of all bookings in the range, including cancelled and unfinished ones.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Failed attempts: bookings whose latest delivery attempt failed.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Last 7 days of the range.'), findsOneWidget);
       for (final entry in repo.leaderboard) {
         expectPublished(
           tester,
@@ -471,17 +487,38 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       _expectGuard(tester);
 
+      // Copy awaits the clipboard write; answer it as the platform would.
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
       await openExport(tester);
       await tester.tap(find.byKey(TestKeys.adminAnalyticsExportCopy));
       await tester.pumpAndSettle();
-      expect(find.text('CSV copied to clipboard'), findsOneWidget);
+      expect(
+        find.text('Data copied. Paste it into a spreadsheet.'),
+        findsOneWidget,
+      );
       _expectGuard(tester);
     });
 
     testWidgets('date range picker opens and closes without losing ids', (
       tester,
     ) async {
-      await _mount(tester, const AdminAnalyticsScreen(), _Repository());
+      // Tall enough that the whole leaderboard is laid out onstage; rows
+      // built in the scroll cache below the fold have no semantics yet.
+      await _mount(
+        tester,
+        const AdminAnalyticsScreen(),
+        _Repository(),
+        height: 1600,
+      );
       await _tap(tester, find.byKey(TestKeys.adminAnalyticsDateRange));
       // The Material range picker has no TestKeys ids; the check is that
       // opening it publishes nothing twice.
@@ -515,6 +552,11 @@ void main() {
         _Repository(failDashboard: true),
       );
       expectPublished(tester, TestKeys.adminAnalyticsError);
+      expect(
+        find.text("We couldn't load the report. Pull down to try again."),
+        findsOneWidget,
+      );
+      expect(find.text('Report unavailable'), findsOneWidget);
       expectPublished(tester, TestKeys.adminAnalyticsDateRange);
       _expectGuard(tester);
     });
@@ -577,6 +619,12 @@ void main() {
       await _tap(tester, find.byKey(TestKeys.adminInviteFilter('Live')));
       expect(find.text('Nothing in this filter'), findsOneWidget);
       expectPublished(tester, TestKeys.adminInviteEmpty);
+      expect(
+        find.text(
+          'No invite codes match the selected status. Choose a different status.',
+        ),
+        findsOneWidget,
+      );
       _expectGuard(tester);
     });
 
@@ -587,6 +635,12 @@ void main() {
         _Repository(invites: const []),
       );
       expect(find.text('No invite codes yet'), findsOneWidget);
+      expect(
+        find.text(
+          'Create a code from Home to invite a member without a Diecast Philippines (DCPH) ID.',
+        ),
+        findsOneWidget,
+      );
       expectPublished(tester, TestKeys.adminInviteEmpty);
       _expectGuard(tester);
     });
@@ -598,6 +652,12 @@ void main() {
         _Repository(failInvites: true),
       );
       expectPublished(tester, TestKeys.adminInviteError);
+      expect(
+        find.text(
+          "We couldn't load invite codes. Go back and open this screen again.",
+        ),
+        findsOneWidget,
+      );
       _expectGuard(tester);
     });
   });
@@ -620,6 +680,7 @@ void main() {
       tester,
     ) async {
       await mountProfile(tester);
+      expect(find.text('Open reports'), findsOneWidget);
       for (final key in [
         TestKeys.adminProfileHeader,
         TestKeys.adminProfileAnalytics,
@@ -642,9 +703,13 @@ void main() {
       }
       _expectGuard(tester);
 
-      // Export copies to the clipboard and reports in a snackbar.
-      await _tap(tester, find.byKey(TestKeys.adminProfileExport));
-      expect(find.textContaining('orders exported'), findsOneWidget);
+      // Export waits for a share or copy action.
+      await tester.tap(find.byKey(TestKeys.adminProfileExport));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Export ready'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
       _expectGuard(tester);
     });
 
@@ -661,11 +726,21 @@ void main() {
       expectPublished(tester, TestKeys.adminProfileCutoffField);
       expectPublished(tester, TestKeys.adminProfileCutoffCancel);
       expectPublished(tester, TestKeys.adminProfileCutoffSave);
+      expect(
+        find.text(
+          "Bookings made at or after this time can't be picked up tomorrow; the earliest pickup becomes the day after. Same-day requests close at this time.",
+        ),
+        findsOneWidget,
+      );
 
-      // Validation error state keeps the dialog's ids.
-      await _enter(tester, TestKeys.adminProfileCutoffField, '25:00');
-      await _tap(tester, find.byKey(TestKeys.adminProfileCutoffSave));
-      expect(find.text('Use 24-hour HH:mm (e.g. 20:00)'), findsOneWidget);
+      await _tap(tester, find.byKey(TestKeys.adminProfileCutoffField));
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+      final picker = tester.widget<TimePickerDialog>(
+        find.byType(TimePickerDialog),
+      );
+      expect(picker.initialTime, const TimeOfDay(hour: 20, minute: 0));
+      await _tap(tester, find.text('Cancel').last);
+      expect(find.text('8:00 PM (Philippine time)'), findsNWidgets(2));
       _expectModalGuard(tester, find.byType(AlertDialog));
 
       await _tap(tester, find.byKey(TestKeys.adminProfileCutoffCancel));
@@ -673,7 +748,12 @@ void main() {
       _expectGuard(tester);
 
       await _tap(tester, find.byKey(TestKeys.adminProfileCutoffTime));
-      await _enter(tester, TestKeys.adminProfileCutoffField, '19:30');
+      await _tap(tester, find.byKey(TestKeys.adminProfileCutoffField));
+      tester
+          .state<NavigatorState>(find.byType(Navigator).last)
+          .pop(const TimeOfDay(hour: 19, minute: 30));
+      await tester.pumpAndSettle();
+      expect(find.text('7:30 PM (Philippine time)'), findsOneWidget);
       await _tap(tester, find.byKey(TestKeys.adminProfileCutoffSave));
       expect(repo.settingsUpdates.single['cutoffTime'], '19:30');
       _expectGuard(tester);
@@ -693,9 +773,19 @@ void main() {
       _expectGuard(tester);
 
       await _tap(tester, find.byKey(TestKeys.adminProfileCapacity));
+      await _enter(tester, TestKeys.adminProfileCapacityField, '0');
+      await _tap(tester, find.byKey(TestKeys.adminProfileCapacitySave));
+      expect(find.text('Enter at least 1 booking.'), findsOneWidget);
+      await _enter(tester, TestKeys.adminProfileCapacityField, '10000');
+      await _tap(tester, find.byKey(TestKeys.adminProfileCapacitySave));
+      expect(
+        find.text('Enter at most 9999 bookings per delivery date.'),
+        findsOneWidget,
+      );
       await _enter(tester, TestKeys.adminProfileCapacityField, '200');
       await _tap(tester, find.byKey(TestKeys.adminProfileCapacitySave));
       expect(repo.capacityUpdates, [200]);
+      expect(find.text('Daily booking limit set to 200.'), findsOneWidget);
       _expectGuard(tester);
     });
 
@@ -708,11 +798,26 @@ void main() {
       expectPublished(tester, TestKeys.adminProfileFeeField);
       expectPublished(tester, TestKeys.adminProfileFeeCancel);
       expectPublished(tester, TestKeys.adminProfileFeeSave);
+      expect(
+        find.text(
+          'Flat fee. Cash on delivery (COD) items are paid by the recipient. Applies to bookings made after you save. Existing bookings keep their fee.',
+        ),
+        findsOneWidget,
+      );
 
       await _tap(tester, find.byKey(TestKeys.adminProfileFeeCancel));
       _expectGuard(tester);
 
       await _tap(tester, find.byKey(TestKeys.adminProfileDeliveryFee));
+      await _enter(tester, TestKeys.adminProfileFeeField, '');
+      await _tap(tester, find.byKey(TestKeys.adminProfileFeeSave));
+      expect(find.text('Enter an amount in pesos, like 100.'), findsOneWidget);
+      await _enter(tester, TestKeys.adminProfileFeeField, '100001');
+      await _tap(tester, find.byKey(TestKeys.adminProfileFeeSave));
+      expect(
+        find.text('Enter a delivery fee of at most 100000 pesos.'),
+        findsOneWidget,
+      );
       await _enter(tester, TestKeys.adminProfileFeeField, '120');
       await _tap(tester, find.byKey(TestKeys.adminProfileFeeSave));
       expect(repo.settingsUpdates.single['deliveryFeePhp'], 120);
@@ -753,7 +858,24 @@ void main() {
         ),
         _Repository(),
       );
-      expect(find.text('Daily Deliveries'), findsOneWidget);
+      expect(find.text('Deliveries per day'), findsOneWidget);
+      expect(find.text('Completion rate'), findsOneWidget);
+      expect(find.text('Batches assigned'), findsOneWidget);
+      expect(
+        find.text(
+          "Share of this rider's finished deliveries in this period that were delivered.",
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Bookings whose latest attempt failed.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Batches assigned are counted by batch date in this period.'),
+        findsOneWidget,
+      );
+      expect(find.text('Oct 26 - Nov 1'), findsOneWidget);
       expect(find.byKey(TestKeys.adminRiderDetailError), findsNothing);
       _expectGuard(tester);
     });
@@ -766,7 +888,7 @@ void main() {
         const AdminRiderDetailScreen(riderId: 'rider-1'),
         _Repository(riderDays: const []),
       );
-      expect(find.text('Daily Deliveries'), findsNothing);
+      expect(find.text('Deliveries per day'), findsNothing);
       _expectGuard(tester);
     });
 
@@ -777,6 +899,12 @@ void main() {
         _Repository(failRiderAnalytics: true),
       );
       expectPublished(tester, TestKeys.adminRiderDetailError);
+      expect(
+        find.text(
+          "We couldn't load rider data. Go back and open this screen again.",
+        ),
+        findsOneWidget,
+      );
       _expectGuard(tester);
     });
   });
