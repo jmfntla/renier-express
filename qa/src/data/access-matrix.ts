@@ -98,6 +98,7 @@ export const ACCESS_MATRIX: RoutePolicy[] = [
   { method: 'POST', path: '/bookings', url: '/bookings', policy: ['member'], source: 'backend/src/modules/booking/booking.controller.ts:49' },
   { method: 'GET', path: '/bookings/:id', url: '/bookings/a1b2c3d4-e5f6-7890-abcd-ef1234567890', policy: ['admin', 'member', 'rider'], source: 'backend/src/modules/booking/booking.controller.ts:77' },
   { method: 'PATCH', path: '/bookings/:id/cancel', url: '/bookings/a1b2c3d4-e5f6-7890-abcd-ef1234567890/cancel', policy: ['admin', 'member'], source: 'backend/src/modules/booking/booking.controller.ts:136' },
+  { method: 'PATCH', path: '/bookings/:id/contacts', url: '/bookings/a1b2c3d4-e5f6-7890-abcd-ef1234567890/contacts', policy: ['admin', 'member'], source: 'backend/src/modules/booking/booking.controller.ts:160' },
   { method: 'GET', path: '/bookings/:id/rating', url: '/bookings/a1b2c3d4-e5f6-7890-abcd-ef1234567890/rating', policy: ['admin', 'member'], source: 'backend/src/modules/rating/rating.controller.ts:47' },
   { method: 'POST', path: '/bookings/:id/rating', url: '/bookings/a1b2c3d4-e5f6-7890-abcd-ef1234567890/rating', policy: ['member'], source: 'backend/src/modules/rating/rating.controller.ts:35' },
   { method: 'PATCH', path: '/bookings/:id/reschedule', url: '/bookings/a1b2c3d4-e5f6-7890-abcd-ef1234567890/reschedule', policy: ['admin', 'member'], source: 'backend/src/modules/booking/booking.controller.ts:147' },
