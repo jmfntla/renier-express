@@ -73,6 +73,7 @@ export const ACCESS_MATRIX: RoutePolicy[] = [
   { method: 'GET', path: '/admin/riders', url: '/admin/riders', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:35' },
   { method: 'POST', path: '/admin/riders', url: '/admin/riders', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:42' },
   { method: 'PATCH', path: '/admin/riders/:id', url: '/admin/riders/a1b2c3d4-e5f6-7890-abcd-ef1234567890', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:51' },
+  { method: 'GET', path: '/admin/coverage', url: '/admin/coverage', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:34' },
   { method: 'PATCH', path: '/admin/riders/:id/coverage-zone', url: '/admin/riders/a1b2c3d4-e5f6-7890-abcd-ef1234567890/coverage-zone', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:98' },
   { method: 'POST', path: '/admin/riders/:id/reactivate', url: '/admin/riders/a1b2c3d4-e5f6-7890-abcd-ef1234567890/reactivate', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:61' },
   { method: 'POST', path: '/admin/riders/:id/reset-password', url: '/admin/riders/a1b2c3d4-e5f6-7890-abcd-ef1234567890/reset-password', policy: ['admin'], source: 'backend/src/modules/rider/rider.controller.ts:89' },

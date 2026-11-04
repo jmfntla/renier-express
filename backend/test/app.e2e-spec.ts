@@ -1496,7 +1496,7 @@ describe('Renier Express E2E', () => {
         fullName: 'New Rider',
         email: 'new.rider@example.test',
         contactNumber: '09171234567',
-        coverageZone: ['Makati'],
+        coverageZone: ['Makati / BGC'],
         vehiclePlate: 'ABC 123',
         isActive: true,
       });

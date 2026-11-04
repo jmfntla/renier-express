@@ -674,6 +674,13 @@ class TestKeys {
   static const adminRiderFormCancel = ValueKey('admin.riders.form_cancel');
   static const adminRiderFormSubmit = ValueKey('admin.riders.form_submit');
   static const adminRidersUnavailable = ValueKey('admin.riders.unavailable');
+  static const adminRidersCoverageCheck = ValueKey('admin.riders.coverage_check');
+  static const adminRiderFormCoverageRetry = ValueKey(
+    'admin.riders.form_coverage_retry',
+  );
+  static const adminCoverageBack = ValueKey('admin.coverage.back');
+  static const adminCoverageSummary = ValueKey('admin.coverage.summary');
+  static const adminCoverageRetry = ValueKey('admin.coverage.retry');
   static const adminMemberReviewNow = ValueKey('admin.members.review_now');
   static const adminMemberApproveConfirm = ValueKey(
     'admin.members.approve_confirm',
@@ -702,6 +709,18 @@ class TestKeys {
 
   static ValueKey<String> adminOrderCard(String orderId) =>
       ValueKey('admin.orders.card.$orderId');
+
+  /// Area names hold spaces and slashes, which automation ids should not.
+  static String _areaSlug(String area) => area
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_|_$'), '');
+
+  static ValueKey<String> adminRiderCoverageArea(String area) =>
+      ValueKey('admin.riders.coverage_area.${_areaSlug(area)}');
+
+  static ValueKey<String> adminCoverageArea(String area) =>
+      ValueKey('admin.coverage.area.${_areaSlug(area)}');
 
   static ValueKey<String> adminRiderCard(String riderId) =>
       ValueKey('admin.riders.card.$riderId');

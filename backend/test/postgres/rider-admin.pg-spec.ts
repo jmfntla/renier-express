@@ -182,4 +182,98 @@ describe('Admin rider management over Postgres', () => {
       (reset.body as { temporaryPassword: string }).temporaryPassword,
     );
   });
+
+  describe('coverage fail-safe', () => {
+    const addRider = async (email: string, coverageZone: string[]) => {
+      const response = await request(app.getHttpServer())
+        .post('/admin/riders')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...input, email, coverageZone })
+        .expect(201);
+      return (response.body as { id: string }).id;
+    };
+    const patchZones = (id: string, coverageZone: string[]) =>
+      request(app.getHttpServer())
+        .patch(`/admin/riders/${id}/coverage-zone`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ coverageZone });
+    const suspend = (id: string, body: object = {}) =>
+      request(app.getHttpServer())
+        .post(`/admin/riders/${id}/suspend`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body);
+
+    it('reports coverage from stored rows, town names included', async () => {
+      const id = await addRider('a@example.test', ['Laguna']);
+      await riders.updateCoverageZone(id, ['Calamba', 'South Metro']);
+      const response = await request(app.getHttpServer())
+        .get('/admin/coverage')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      const body = response.body as {
+        isFullyCovered: boolean;
+        uncoveredAreas: string[];
+        ridersNeedingReview: { unrecognizedZones: string[] }[];
+      };
+      expect(body.isFullyCovered).toBe(false);
+      expect(body.uncoveredAreas).not.toContain('Laguna');
+      expect(body.uncoveredAreas).toContain('Cavite');
+      expect(body.ridersNeedingReview[0].unrecognizedZones).toEqual([
+        'South Metro',
+      ]);
+    });
+
+    // The advisory lock does nothing in memory mode, so only this proves it.
+    it('never lets concurrent edits empty an area', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        await pg.query('DELETE FROM rider_profiles');
+        const first = await addRider(`a${round}@example.test`, [
+          'Laguna',
+          'Cavite',
+        ]);
+        const second = await addRider(`b${round}@example.test`, [
+          'Laguna',
+          'Pampanga',
+        ]);
+        const results = await Promise.all([
+          patchZones(first, ['Cavite']),
+          patchZones(second, ['Pampanga']),
+        ]);
+        expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+        const rows = await riders.list();
+        expect(
+          rows.filter((rider) => rider.coverageZone.includes('Laguna')),
+        ).toHaveLength(1);
+      }
+    });
+
+    it('never lets an edit and a suspension race an area empty', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        await pg.query('DELETE FROM rider_profiles');
+        const first = await addRider(`c${round}@example.test`, [
+          'Laguna',
+          'Cavite',
+        ]);
+        const second = await addRider(`d${round}@example.test`, ['Laguna']);
+        const results = await Promise.all([
+          patchZones(first, ['Cavite']),
+          suspend(second),
+        ]);
+        const statuses = results.map((r) => r.status);
+        expect(statuses.filter((status) => status === 409)).toHaveLength(1);
+      }
+    });
+
+    it('keeps the suspension gate through the members route', async () => {
+      const id = await addRider('e@example.test', ['Laguna']);
+      const rider = await riders.getById(id);
+      await request(app.getHttpServer())
+        .post(`/admin/members/${rider!.profileId}/suspend`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({})
+        .expect(400);
+      await suspend(id).expect(409);
+      await suspend(id, { acknowledgeCoverageGap: true }).expect(201);
+    });
+  });
 });

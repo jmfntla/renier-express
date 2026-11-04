@@ -9,6 +9,7 @@ import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
+import '../../services/backend_repository.dart';
 import '../../utils/api_exception.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
@@ -121,6 +122,12 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
       repository.adminMembers(token, forceRefresh: forceRefresh),
       repository.adminRiders(token, forceRefresh: forceRefresh),
       repository.batches(token, date: batchDate, forceRefresh: forceRefresh),
+      // A failed coverage check hides its card; it must not take the whole
+      // screen down with it.
+      repository
+          .adminCoverage(token, forceRefresh: forceRefresh)
+          .then<CoverageReport?>((report) => report)
+          .catchError((Object _) => null),
     ]);
 
     final ordersPage = results[0] as ResultPage<BookingSummary>;
@@ -131,6 +138,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
       members: results[1] as List<AdminMemberSummary>,
       riders: results[2] as List<AdminRiderSummary>,
       batches: results[3] as List<BatchSummary>,
+      coverage: results[4] as CoverageReport?,
     );
   }
 
@@ -394,7 +402,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
       case _AdminManageTab.members:
         return _buildMemberTab(data.members);
       case _AdminManageTab.riders:
-        return _buildRiderTab(data.riders);
+        return _buildRiderTab(data.riders, data.coverage);
       case _AdminManageTab.orders:
         return _buildOrderTab(data);
     }
@@ -686,7 +694,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
         final password = await repository.resetRiderPassword(token, rider.id);
         if (mounted) await _showRiderPassword(password);
       } else if (rider.isActive) {
-        await repository.suspendRider(token, rider.id);
+        await _suspendRider(repository, token, rider);
       } else {
         await repository.reactivateRider(token, rider.id);
       }
@@ -708,7 +716,45 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
     }
   }
 
-  Widget _buildRiderTab(List<AdminRiderSummary> riders) {
+  /// The first attempt carries no acknowledgement, so the server decides
+  /// whether this rider is the last one in any area. Its answer is what the
+  /// admin confirms, rather than a count this screen could have read stale.
+  Future<void> _suspendRider(
+    BackendRepository repository,
+    String token,
+    AdminRiderSummary rider,
+  ) async {
+    try {
+      await repository.suspendRider(token, rider.id);
+    } on ApiException catch (error) {
+      if (error.statusCode != 409 || !mounted) rethrow;
+      final confirmed = await showAppConfirmationDialog(
+        context: context,
+        title: 'Leave an area without a rider?',
+        message:
+            '${error.userMessage} Members can still book there, and those '
+            'bookings may not reach a rider who knows the area.',
+        confirmLabel: 'Suspend anyway',
+        destructive: true,
+      );
+      if (!confirmed) return;
+      await repository.suspendRider(
+        token,
+        rider.id,
+        acknowledgeCoverageGap: true,
+      );
+    }
+  }
+
+  Future<void> _openCoverageCheck() async {
+    await context.push('/admin/coverage');
+    if (mounted) await _refresh();
+  }
+
+  Widget _buildRiderTab(
+    List<AdminRiderSummary> riders,
+    CoverageReport? coverage,
+  ) {
     final filtered = _filteredRiders(riders);
 
     return Column(
@@ -726,6 +772,10 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             ),
           ),
         ),
+        if (coverage != null) ...[
+          const SizedBox(height: 12),
+          _CoverageCheckCard(report: coverage, onTap: _openCoverageCheck),
+        ],
         const SizedBox(height: 12),
         _SearchField(
           fieldKey: ValueKey('admin-manage-search-${_selectedTab.name}'),
@@ -1729,6 +1779,46 @@ class _StopIndicator extends StatelessWidget {
   }
 }
 
+/// One line on the Riders tab saying whether every area has a rider.
+class _CoverageCheckCard extends StatelessWidget {
+  const _CoverageCheckCard({required this.report, required this.onTap});
+
+  final CoverageReport report;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final gaps = report.uncoveredAreas;
+    final style = statusStyleFor(gaps.isEmpty ? 'delivered' : 'failed_attempt');
+    final title = gaps.isEmpty
+        ? 'All ${report.areas.length} coverage areas have a rider'
+        : gaps.length == 1
+        ? '1 coverage area has no rider'
+        : '${gaps.length} coverage areas have no rider';
+    return TestKeys.semantics(
+      TestKeys.adminRidersCoverageCheck,
+      ListTile(
+        key: TestKeys.adminRidersCoverageCheck,
+        onTap: onTap,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(AppRadii.md),
+          side: BorderSide(
+            color: gaps.isEmpty ? AppColors.border : style.foreground,
+          ),
+        ),
+        tileColor: gaps.isEmpty ? AppColors.surface : style.background,
+        leading: Icon(
+          gaps.isEmpty ? Icons.verified_outlined : Icons.warning_amber_rounded,
+          color: style.foreground,
+        ),
+        title: Text(title),
+        subtitle: gaps.isEmpty ? null : Text(gaps.join(', ')),
+        trailing: const Icon(Icons.chevron_right_rounded),
+      ),
+    );
+  }
+}
+
 class _BatchRiderAssignmentSheet extends StatelessWidget {
   const _BatchRiderAssignmentSheet({required this.batch, required this.riders});
 
@@ -2286,6 +2376,7 @@ class _AdminManageData {
     required this.members,
     required this.riders,
     required this.batches,
+    this.coverage,
     this.ordersTotal = 0,
     this.ordersHasMore = false,
   });
@@ -2304,6 +2395,7 @@ class _AdminManageData {
   final bool ordersHasMore;
   final List<BookingSummary> orders;
   final List<AdminMemberSummary> members;
+  final CoverageReport? coverage;
   final List<AdminRiderSummary> riders;
   final List<BatchSummary> batches;
 }

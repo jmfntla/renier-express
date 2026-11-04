@@ -1,6 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
+import { Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { UploadService } from '../upload/upload.service';
 
@@ -120,6 +125,7 @@ export class UserService {
     if (!profile) {
       throw new NotFoundException('Member not found');
     }
+    this.refuseRider(profile);
     const updated = await this.profiles.update(profileId, {
       registrationStatus: 'rejected',
       rejectionReason: reason,
@@ -131,6 +137,25 @@ export class UserService {
       { profileId: updated.id },
     );
     return updated;
+  }
+
+  /**
+   * The members endpoint's suspend. Riders go through RiderService instead,
+   * which checks their active route and coverage areas first; this route used
+   * to accept any profile id, walking around both checks.
+   */
+  async suspendNonRider(profileId: string, reason?: string) {
+    const profile = await this.profiles.getById(profileId);
+    if (profile) this.refuseRider(profile);
+    return this.suspendMember(profileId, reason);
+  }
+
+  private refuseRider(profile: Profile) {
+    if (profile.role === 'rider') {
+      throw new BadRequestException(
+        'This account is a rider. Manage it from the Riders tab.',
+      );
+    }
   }
 
   async suspendMember(profileId: string, reason?: string) {

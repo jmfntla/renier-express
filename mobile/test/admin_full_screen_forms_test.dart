@@ -12,6 +12,7 @@ import 'package:renier_express/screens/admin/rider_form_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/utils/api_exception.dart';
+import 'fixtures/coverage_fixture.dart';
 
 /// The rider form and the member review used to be a dialog and a pair of
 /// stacked bottom sheets that closed before their request went out. These
@@ -21,6 +22,9 @@ class _Repository extends BackendRepository {
   _Repository() : super(ApiClient());
 
   String? photoUrl;
+  final List<List<String>?> updatedCoverage = [];
+  List<String>? createdCoverage;
+  bool failCoverage = false;
 
   final List<AdminRiderSummary> riders = [
     AdminRiderSummary.fromJson({
@@ -66,6 +70,7 @@ class _Repository extends BackendRepository {
     required List<String> coverageZone,
     String? vehiclePlate,
   }) async {
+    createdCoverage = coverageZone;
     if (failingCreates > 0) {
       failingCreates--;
       throw ApiException('The server could not be reached.');
@@ -90,7 +95,9 @@ class _Repository extends BackendRepository {
     String? fullName,
     String? contactNumber,
     String? vehiclePlate,
+    List<String>? coverageZone,
   }) async {
+    updatedCoverage.add(coverageZone);
     if (failingUpdates > 0) {
       failingUpdates--;
       throw ApiException('The server could not be reached.');
@@ -146,6 +153,15 @@ class _Repository extends BackendRepository {
     String accessToken, {
     bool forceRefresh = false,
   }) async => members;
+
+  @override
+  Future<CoverageReport> adminCoverage(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async {
+    if (failCoverage) throw ApiException('The server could not be reached.');
+    return coverageFixture();
+  }
 
   @override
   Future<List<AdminRiderSummary>> adminRiders(
@@ -209,13 +225,20 @@ Future<void> _pump(WidgetTester tester, _Repository repo, String tab) async {
 const _name = ValueKey('rider-fullName');
 const _contact = ValueKey('rider-contactNumber');
 const _email = ValueKey('rider-email');
-const _zones = ValueKey('rider-coverageZone');
 
 Future<void> _fillNewRider(WidgetTester tester) async {
   await tester.enterText(find.byKey(_name), 'New Rider');
   await tester.enterText(find.byKey(_contact), '09171234567');
   await tester.enterText(find.byKey(_email), 'new.rider@example.test');
-  await tester.enterText(find.byKey(_zones), 'Makati, Pasay');
+  await tester.pumpAndSettle();
+  await _tick(tester, 'Laguna');
+}
+
+Future<void> _tick(WidgetTester tester, String area) async {
+  final box = find.byKey(TestKeys.adminRiderCoverageArea(area));
+  await tester.ensureVisible(box);
+  await tester.pumpAndSettle();
+  await tester.tap(box);
   await tester.pumpAndSettle();
 }
 
@@ -249,7 +272,7 @@ void main() {
       await _tapKey(tester, TestKeys.adminRidersAdd);
       expect(find.byType(RiderFormScreen), findsOneWidget);
       expect(find.text('Coverage areas'), findsOneWidget);
-      expect(find.text('Coverage areas *'), findsOneWidget);
+      expect(find.text('Choose at least one *'), findsOneWidget);
       await _fillNewRider(tester);
       await _tapKey(tester, TestKeys.adminRiderFormSubmit);
 
@@ -258,12 +281,20 @@ void main() {
       expect(_fieldText(tester, _name), 'New Rider');
       expect(_fieldText(tester, _contact), '09171234567');
       expect(_fieldText(tester, _email), 'new.rider@example.test');
-      expect(_fieldText(tester, _zones), 'Makati, Pasay');
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.byKey(TestKeys.adminRiderCoverageArea('Laguna')),
+            )
+            .value,
+        isTrue,
+      );
       expect(repo.createdNames, isEmpty);
 
       await _tapKey(tester, TestKeys.adminRiderFormSubmit);
 
       expect(repo.createdNames, ['New Rider']);
+      expect(repo.createdCoverage, ['Laguna']);
       expect(find.byType(RiderFormScreen), findsNothing);
       // The password is shown once, before anything else can fail.
       expect(find.text('Temporary123!'), findsOneWidget);
@@ -281,11 +312,9 @@ void main() {
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       expect(find.byType(RiderFormScreen), findsOneWidget);
-      // Zones and the sign-in email are fixed after creation.
+      // The sign-in email is fixed after creation.
       expect(find.byKey(_email), findsNothing);
-      expect(find.byKey(_zones), findsNothing);
       expect(find.text('ramon@renierexpress.local'), findsOneWidget);
-      expect(find.text('Areas are set when a rider is added and cannot be changed here.'), findsOneWidget);
 
       await tester.enterText(find.byKey(_name), 'Edited Rider');
       await _tapKey(tester, TestKeys.adminRiderFormSubmit);
@@ -294,10 +323,86 @@ void main() {
 
       await _tapKey(tester, TestKeys.adminRiderFormSubmit);
       expect(repo.updatedNames, ['Edited Rider']);
+      // Details-only edits must not rewrite stored coverage.
+      expect(repo.updatedCoverage.last, isNull);
       expect(find.byType(RiderFormScreen), findsNothing);
       // An edit has no password to show.
       expect(find.text('Temporary password'), findsNothing);
       expect(find.text('Changes to Edited Rider saved'), findsOneWidget);
+    });
+
+    testWidgets('a new rider needs at least one area', (tester) async {
+      final repo = _Repository();
+      await _pump(tester, repo, 'riders');
+      await _tapKey(tester, TestKeys.adminRidersAdd);
+      await _fillNewRider(tester);
+      await _tick(tester, 'Laguna');
+      await _tapKey(tester, TestKeys.adminRiderFormSubmit);
+
+      expect(find.text('Choose at least one coverage area'), findsOneWidget);
+      expect(repo.createdNames, isEmpty);
+    });
+
+    testWidgets('unticking the last rider in an area blocks the save', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await _pump(tester, repo, 'riders');
+      await _tapKey(tester, TestKeys.adminRiderMenu('rider-1'));
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+
+      await _tick(tester, 'Laguna');
+      const warning =
+          'Laguna would have no rider. Add that area to another rider first.';
+      expect(find.text(warning), findsOneWidget);
+      await _tapKey(tester, TestKeys.adminRiderFormSubmit);
+      expect(find.byType(RiderFormScreen), findsOneWidget);
+      expect(repo.updatedCoverage, isEmpty);
+
+      // Ticking it back clears the block.
+      await _tick(tester, 'Laguna');
+      expect(find.text(warning), findsNothing);
+    });
+
+    testWidgets('an area with another rider can be unticked and saved', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await _pump(tester, repo, 'riders');
+      await _tapKey(tester, TestKeys.adminRiderMenu('rider-1'));
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+
+      await _tick(tester, 'Cavite');
+      await _tick(tester, 'Pampanga');
+      await _tapKey(tester, TestKeys.adminRiderFormSubmit);
+      expect(repo.updatedCoverage.last, ['Pampanga', 'Laguna']);
+    });
+
+    testWidgets('a failed area load cannot create a rider with no area', (
+      tester,
+    ) async {
+      final repo = _Repository()..failCoverage = true;
+      await _pump(tester, repo, 'riders');
+      await _tapKey(tester, TestKeys.adminRidersAdd);
+      await tester.enterText(find.byKey(_name), 'New Rider');
+      await tester.enterText(find.byKey(_contact), '09171234567');
+      await tester.enterText(find.byKey(_email), 'new.rider@example.test');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(TestKeys.adminRiderFormCoverageRetry),
+        findsOneWidget,
+      );
+      await _tapKey(tester, TestKeys.adminRiderFormSubmit);
+      expect(repo.createdNames, isEmpty);
+
+      repo.failCoverage = false;
+      await _tapKey(tester, TestKeys.adminRiderFormCoverageRetry);
+      expect(
+        find.byKey(TestKeys.adminRiderCoverageArea('Laguna')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the close button asks before discarding input', (

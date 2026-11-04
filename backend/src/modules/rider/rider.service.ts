@@ -11,6 +11,7 @@ import { CreateRiderDto } from './dto/create-rider.dto';
 import { UpdateRiderDto } from './dto/update-rider.dto';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -23,6 +24,11 @@ import { StopRepository } from '../../repositories/stop.repository';
 import { Profile } from '../../store/types';
 import { SettingsService } from '../settings/settings.service';
 import { SetCoverageZoneDto } from './dto/set-coverage-zone.dto';
+import {
+  listAreaNames,
+  RIDER_COVERAGE_LOCK,
+  RiderCoverageService,
+} from './rider-coverage.service';
 import {
   addDaysToDateKey,
   matchesPhilippineDate,
@@ -44,13 +50,11 @@ export class RiderService {
     private readonly auth: AuthService,
     private readonly authCodes: AuthCodeService,
     private readonly users: UserService,
+    private readonly coverage: RiderCoverageService,
   ) {}
 
   async createRider(dto: CreateRiderDto) {
-    const zones = dto.coverageZone.map((zone) => zone.trim()).filter(Boolean);
-    if (zones.length === 0) {
-      throw new BadRequestException('Provide at least one coverage zone');
-    }
+    const zones = this.coverage.normaliseSelection(dto.coverageZone);
     const temporaryPassword = generateTemporaryPassword();
     const mode = resolvePersistenceMode(this.config);
     const { profile, rider } = await this.uow.run(async () => {
@@ -125,8 +129,13 @@ export class RiderService {
   }
 
   async updateRider(riderId: string, dto: UpdateRiderDto) {
+    const zones =
+      dto.coverageZone != null
+        ? this.coverage.normaliseSelection(dto.coverageZone)
+        : undefined;
     await this.uow.run(async () => {
       const rider = await this.requireRider(riderId);
+      if (zones) await this.applyCoverage(rider.id, zones);
       const patch = {
         ...(dto.fullName != null ? { fullName: dto.fullName } : {}),
         ...(dto.contactNumber != null
@@ -147,13 +156,31 @@ export class RiderService {
     return this.adminRow(riderId);
   }
 
-  async suspendRider(riderId: string, reason?: string) {
+  async suspendRider(
+    riderId: string,
+    reason?: string,
+    acknowledgeCoverageGap = false,
+  ) {
     await this.uow.run(async () => {
+      await this.uow.lock(RIDER_COVERAGE_LOCK);
       const rider = await this.requireRider(riderId);
       if (await this.isOnActiveRoute(rider.id)) {
         throw new BadRequestException(
           'Cannot suspend a rider who is on an active route. Reassign or unconfirm their batch first.',
         );
+      }
+      // A suspension can be urgent, so unlike an area edit it may go ahead,
+      // but only once the admin has seen which areas it empties.
+      const gaps = await this.coverage.newGaps({
+        riderId: rider.id,
+        suspending: true,
+      });
+      if (gaps.length > 0 && !acknowledgeCoverageGap) {
+        throw new ConflictException({
+          code: 'coverage_gap',
+          areas: gaps,
+          message: `${listAreaNames(gaps)} will have no rider if you suspend this rider.`,
+        });
       }
       // Clear availability too, or a rider suspended while online reports
       // "available" in the admin list and snaps back online on reactivation.
@@ -178,11 +205,28 @@ export class RiderService {
   }
 
   async setCoverageZone(riderId: string, dto: SetCoverageZoneDto) {
-    const zones = dto.coverageZone
-      .map((zone) => zone.trim())
-      .filter((zone) => zone.length > 0);
-    if (zones.length === 0) {
-      throw new BadRequestException('Provide at least one coverage zone');
+    const zones = this.coverage.normaliseSelection(dto.coverageZone);
+    return this.uow.run(async () => {
+      const rider = await this.requireRider(riderId);
+      return this.applyCoverage(rider.id, zones);
+    });
+  }
+
+  /**
+   * The one write path for a rider's areas. Must run inside a unit of work:
+   * the lock is what keeps the check and the write together.
+   */
+  private async applyCoverage(riderId: string, zones: string[]) {
+    await this.uow.lock(RIDER_COVERAGE_LOCK);
+    const gaps = await this.coverage.newGaps({ riderId, coverageZone: zones });
+    if (gaps.length > 0) {
+      throw new ConflictException({
+        code: 'coverage_gap',
+        areas: gaps,
+        message: `${listAreaNames(gaps)} would have no rider. Add ${
+          gaps.length === 1 ? 'that area' : 'those areas'
+        } to another rider first.`,
+      });
     }
     const updated = await this.riderProfiles.updateCoverageZone(riderId, zones);
     if (!updated) {

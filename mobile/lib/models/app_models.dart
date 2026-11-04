@@ -2868,3 +2868,129 @@ class NotificationPreferences {
     );
   }
 }
+
+/// One rider listed against a coverage area in [CoverageReport].
+class CoverageAreaRider {
+  const CoverageAreaRider({
+    required this.id,
+    required this.fullName,
+    required this.isActive,
+    required this.isAvailable,
+  });
+
+  factory CoverageAreaRider.fromJson(Map<String, dynamic> json) {
+    return CoverageAreaRider(
+      id: json['id'] as String? ?? '',
+      fullName: json['fullName'] as String? ?? 'Rider',
+      isActive: json['isActive'] as bool? ?? false,
+      isAvailable: json['isAvailable'] as bool? ?? false,
+    );
+  }
+
+  final String id;
+  final String fullName;
+  final bool isActive;
+  final bool isAvailable;
+}
+
+/// Whether one bookable area has a rider, from `GET /admin/coverage`.
+class AreaCoverage {
+  const AreaCoverage({
+    required this.name,
+    required this.status,
+    required this.activeRiderCount,
+    required this.onlineRiderCount,
+    required this.riders,
+  });
+
+  factory AreaCoverage.fromJson(Map<String, dynamic> json) {
+    return AreaCoverage(
+      name: json['name'] as String? ?? '',
+      // An unknown status reads as a gap: this screen must never look safer
+      // than the data behind it.
+      status: json['status'] as String? ?? 'uncovered',
+      activeRiderCount: json['activeRiderCount'] as int? ?? 0,
+      onlineRiderCount: json['onlineRiderCount'] as int? ?? 0,
+      riders: ((json['riders'] as List<dynamic>?) ?? const [])
+          .map(
+            (item) => CoverageAreaRider.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(),
+    );
+  }
+
+  final String name;
+
+  /// `covered`, `no_rider_online` or `uncovered`.
+  final String status;
+  final int activeRiderCount;
+  final int onlineRiderCount;
+
+  /// Includes suspended riders; [activeRiderCount] does not count them.
+  final List<CoverageAreaRider> riders;
+
+  bool get isUncovered => status != 'covered' && status != 'no_rider_online';
+  bool hasRider(String riderId) => riders.any((rider) => rider.id == riderId);
+}
+
+/// A rider holding stored entries that match no bookable area.
+class CoverageReviewRider {
+  const CoverageReviewRider({
+    required this.id,
+    required this.fullName,
+    required this.unrecognizedZones,
+  });
+
+  factory CoverageReviewRider.fromJson(Map<String, dynamic> json) {
+    return CoverageReviewRider(
+      id: json['id'] as String? ?? '',
+      fullName: json['fullName'] as String? ?? 'Rider',
+      unrecognizedZones:
+          ((json['unrecognizedZones'] as List<dynamic>?) ?? const [])
+              .map((zone) => zone.toString())
+              .toList(),
+    );
+  }
+
+  final String id;
+  final String fullName;
+  final List<String> unrecognizedZones;
+}
+
+/// The answer to "does every bookable area have a rider?".
+class CoverageReport {
+  const CoverageReport({
+    required this.isFullyCovered,
+    required this.uncoveredAreas,
+    required this.noRiderOnlineAreas,
+    required this.areas,
+    required this.ridersNeedingReview,
+  });
+
+  factory CoverageReport.fromJson(Map<String, dynamic> json) {
+    List<String> names(String key) => ((json[key] as List<dynamic>?) ?? const [])
+        .map((name) => name.toString())
+        .toList();
+    return CoverageReport(
+      isFullyCovered: json['isFullyCovered'] as bool? ?? false,
+      uncoveredAreas: names('uncoveredAreas'),
+      noRiderOnlineAreas: names('noRiderOnlineAreas'),
+      areas: ((json['areas'] as List<dynamic>?) ?? const [])
+          .map((item) => AreaCoverage.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      ridersNeedingReview:
+          ((json['ridersNeedingReview'] as List<dynamic>?) ?? const [])
+              .map(
+                (item) =>
+                    CoverageReviewRider.fromJson(item as Map<String, dynamic>),
+              )
+              .toList(),
+    );
+  }
+
+  final bool isFullyCovered;
+  final List<String> uncoveredAreas;
+  final List<String> noRiderOnlineAreas;
+  final List<AreaCoverage> areas;
+  final List<CoverageReviewRider> ridersNeedingReview;
+}
