@@ -25,7 +25,7 @@ export class DownloadController {
   constructor(private readonly downloads: DownloadService) {}
 
   /**
-   * The link handed to testers. A walkthrough rather than a bare file, because
+   * The standalone install page. Steps rather than a bare file, because
    * every warning Android shows on the way in — Play Protect especially — looks
    * like malware detection if nobody told you it was coming.
    */
@@ -36,7 +36,8 @@ export class DownloadController {
       response.type('html').send(
         renderDownloadPage({
           subtitle: 'Downloads are not configured on this server yet.',
-          action: '<p class="unavailable">GITHUB_RELEASE_TOKEN is not set.</p>',
+          action: '<p class="unavailable">Download unavailable</p>',
+          available: false,
         }),
       );
       return;
@@ -45,28 +46,27 @@ export class DownloadController {
     try {
       const apk = await this.downloads.resolveLatestApk();
       const sizeLabel = `${(apk.sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+      const version = escapeHtml(apk.tag.replace(/^mobile-v/, ''));
       response.type('html').send(
         renderDownloadPage({
-          subtitle: `Version ${escapeHtml(apk.tag.replace(/^mobile-v/, ''))} · ${sizeLabel} · published ${escapeHtml(
-            new Date(apk.publishedAt).toISOString().slice(0, 10),
-          )}`,
-          action:
-            '<a class="cta" href="/download/android">Download the app</a>',
-          sizeLabel,
+          subtitle: `Version ${version} &middot; ${sizeLabel}`,
+          action: '<a class="cta" href="/download/android">Download</a>',
+          available: true,
         }),
       );
     } catch {
       response.type('html').send(
         renderDownloadPage({
           subtitle: 'No Android build is available right now.',
-          action: '<p class="unavailable">Check back shortly.</p>',
+          action: '<p class="unavailable">Download unavailable</p>',
+          available: false,
         }),
       );
     }
   }
 
   /**
-   * The app icon and walkthrough screenshots, served from the module's own
+   * The app icon and install screenshots, served from the module's own
    * `public` directory (nest-cli.json copies it into dist). Matched against an
    * explicit allowlist rather than sanitised: the set is fixed and small, so
    * there is no traversal to reason about.
