@@ -682,6 +682,79 @@ describe('Renier Express E2E', () => {
       expect(res.body.history).toBeDefined();
     });
 
+    it('validates booking edit forms and routes both date forms and contacts', async () => {
+      const path = `/bookings/${createdBookingId}`;
+      for (const body of [
+        {},
+        { newDate: deliveryDate, pickupDate },
+        { deliveryDate: null },
+        { pickupDate: 'bad-date' },
+      ]) {
+        await request(app.getHttpServer())
+          .patch(`${path}/reschedule`)
+          .set('Authorization', `Bearer ${memberToken}`)
+          .send(body)
+          .expect(400);
+      }
+      for (const body of [
+        {},
+        { deliveryContactNumber: '123' },
+        { pickupContactName: null },
+        { recipientName: 'Forbidden Field' },
+      ]) {
+        await request(app.getHttpServer())
+          .patch(`${path}/contacts`)
+          .set('Authorization', `Bearer ${memberToken}`)
+          .send(body)
+          .expect(400);
+      }
+      await request(app.getHttpServer())
+        .patch(`${path}/contacts`)
+        .set('Authorization', `Bearer ${riderToken}`)
+        .send({ deliveryContactName: 'New Recipient' })
+        .expect(403);
+      const moved = addDaysToDateKey(deliveryDate, 2);
+      const rescheduled: {
+        body: { preferredPickupDate: string; preferredDeliveryDate: string };
+      } = await request(app.getHttpServer())
+        .patch(`${path}/reschedule`)
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ deliveryDate: moved })
+        .expect(200);
+      expect(rescheduled.body.preferredPickupDate).toBe(pickupDate);
+      expect(rescheduled.body.preferredDeliveryDate).toBe(moved);
+      const legacy: { body: { preferredDeliveryDate: string } } = await request(
+        app.getHttpServer(),
+      )
+        .patch(`${path}/reschedule`)
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ newDate: deliveryDate })
+        .expect(200);
+      expect(legacy.body.preferredDeliveryDate).toBe(deliveryDate);
+      const contacts: {
+        body: {
+          recipientName: string;
+          deliveryStop: { contactName: string };
+          pickupStop: { contactNumber: string };
+          editability: unknown;
+        };
+      } = await request(app.getHttpServer())
+        .patch(`${path}/contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          deliveryContactName: 'New Recipient',
+          pickupContactNumber: '09173334444',
+        })
+        .expect(200);
+      expect(contacts.body.recipientName).toBe('New Recipient');
+      expect(contacts.body.deliveryStop.contactName).toBe('New Recipient');
+      expect(contacts.body.pickupStop.contactNumber).toBe('09173334444');
+      expect(contacts.body.editability).toEqual({
+        pickup: { locked: false, reason: null },
+        delivery: { locked: false, reason: null },
+      });
+    });
+
     it('cancels the booking', async () => {
       const res = await request(app.getHttpServer())
         .patch(`/bookings/${createdBookingId}/cancel`)

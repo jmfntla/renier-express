@@ -599,6 +599,27 @@ If POD already exists and order is already `delivered`, the existing POD is retu
 - Will be included in the next batch generation for the appropriate date
 - Original booking data preserved
 
+### 13.3 Member Reschedules and Contact Edits
+
+A booking has two legs, pickup and delivery, and each locks on its own. The same
+lock covers that leg's date and the name and mobile number of the person the
+rider meets. `getLegEditability` in `backend/src/modules/booking/booking-edit-rules.ts`
+is the single source, and `GET /bookings/:id` returns the result as `editability`.
+
+| Leg | Locked when |
+|-----|-------------|
+| Pickup | The stop is on a confirmed batch, the rider has set out for it, or it is done |
+| Delivery | The stop is on a confirmed batch, it is out for delivery, or it is done |
+| Both | The booking is `order_placed`, `delivered`, `cancelled`, `returned_to_sender` or `rescheduled` |
+
+- A draft batch does not lock a leg. Moving a stop takes it out of the draft.
+- A failed delivery is not locked by its old batch, so the member can rebook it.
+- Admins follow the same lock. To override it, unconfirm the batch or move the stop.
+- Delivery can never land before pickup. A new pickup date obeys the same earliest
+  date and cutoff as a new booking.
+- A booking only returns to `confirmed` when no open stop is left on a confirmed
+  batch. Otherwise its status stays where it is, so the rider's route still works.
+
 ---
 
 ## 14. Rider Earnings

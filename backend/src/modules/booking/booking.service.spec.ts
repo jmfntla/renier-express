@@ -1,3 +1,8 @@
+import { UnitOfWork } from '../../repositories/unit-of-work';
+import { StopRepository } from '../../repositories/stop.repository';
+import { OrderRepository } from '../../repositories/order.repository';
+import { STATUS_TRANSITIONS } from '../../common/constants/status-transitions';
+import { Stop } from '../../store/types';
 import { Test } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import {
@@ -44,6 +49,9 @@ describe('BookingService', () => {
   let service: BookingService;
   let aiService: AiService;
   let notifications: NotificationService;
+  let unitOfWork: UnitOfWork;
+  let stopRepository: StopRepository;
+  let orderRepository: OrderRepository;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -80,6 +88,9 @@ describe('BookingService', () => {
       ],
     }).compile();
 
+    unitOfWork = moduleRef.get(UnitOfWork);
+    stopRepository = moduleRef.get(StopRepository);
+    orderRepository = moduleRef.get(OrderRepository);
     store = moduleRef.get(AppStore);
     service = moduleRef.get(BookingService);
     aiService = moduleRef.get(AiService);
@@ -535,46 +546,88 @@ describe('BookingService', () => {
   });
 
   it('leaves an unmoved pickup stop attached to its batch', async () => {
-    const member = store
-      .listProfiles()
-      .find((profile) => profile.role === 'member')!;
-
-    const order = await service.createBooking(member, rescheduleDto());
-    const batch = store.createBatch({
-      batchDate: order.preferredPickupDate,
-      assignedHub: order.assignedHub,
-      clusterLabel: 0,
-      isManuallyCreated: false,
-      isConfirmed: true,
-      isRouteOptimized: true,
-      stopCount: 2,
+    const { member, order, pickup } = await editableFixture();
+    const batch = attach(pickup, true);
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      currentStatus: 'assigned',
     });
-    const orderStops = store
-      .listStops()
-      .filter((stop) => stop.orderId === order.id);
-    for (const [index, stop] of orderStops.entries()) {
-      store.saveStop({ ...stop, batchId: batch.id, routeSequenceIndex: index });
-    }
-    store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: 'batched' });
-
-    const pickupStopId = orderStops.find((stop) => stop.type === 'pickup')!.id;
-    const pickupSequence = store.getStop(pickupStopId)!.routeSequenceIndex;
-
-    await service.rescheduleBooking(
-      member,
-      order.id,
-      addDaysToDateKey(philippineDateKey(), 10),
+    const history = store.listOrderHistory(order.id);
+    await expect(
+      service.rescheduleBookingLegs(member, order.id, { pickupDate: day(4) }),
+    ).rejects.toThrow('Pickup');
+    const result = await service.rescheduleBookingLegs(member, order.id, {
+      deliveryDate: day(8),
+    });
+    expect(result.currentStatus).toBe('assigned');
+    expect(store.getStop(pickup.id)).toMatchObject({
+      batchId: batch.id,
+      routeSequenceIndex: 7,
+    });
+    expect(store.getBatch(batch.id)).toEqual(batch);
+    expect(store.listOrderHistory(order.id)).toEqual(history);
+    expect(result.editability).toEqual({
+      pickup: { locked: true, reason: 'batched' },
+      delivery: { locked: false, reason: null },
+    });
+    expect(STATUS_TRANSITIONS[result.currentStatus]).toContain(
+      'out_for_pickup',
     );
+    expect(STATUS_TRANSITIONS.out_for_pickup).toContain('picked_up');
+  });
 
-    // The rider may already have this pickup on today's route, so it keeps its
-    // batch and its position in it.
-    const pickupAfter = store.getStop(pickupStopId)!;
-    expect(pickupAfter.batchId).toBe(batch.id);
-    expect(pickupAfter.routeSequenceIndex).toBe(pickupSequence);
+  it('leaves a locked stop alone when its date has drifted from the order', async () => {
+    const { member, order, pickup } = await editableFixture();
+    const batch = attach(pickup, true);
+    const drifted = day(1);
+    store.saveStop({ ...store.getStop(pickup.id)!, scheduledDate: drifted });
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      currentStatus: 'assigned',
+    });
 
-    const batchAfter = store.getBatch(batch.id)!;
-    expect(batchAfter.stopCount).toBe(1);
-    expect(batchAfter.isRouteOptimized).toBe(false);
+    await service.rescheduleBookingLegs(member, order.id, {
+      deliveryDate: day(8),
+    });
+
+    expect(store.getStop(pickup.id)).toMatchObject({
+      batchId: batch.id,
+      scheduledDate: drifted,
+    });
+  });
+
+  it('returns a delivery-phase order to batching when its draft stop moves', async () => {
+    const { member, order, pickup, delivery } = await editableFixture();
+    attach(pickup, true);
+    attach(delivery, false);
+    store.saveStop({ ...store.getStop(pickup.id)!, isCompleted: true });
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      currentStatus: 'batched',
+    });
+
+    const result = await service.rescheduleBookingLegs(member, order.id, {
+      deliveryDate: day(8),
+    });
+
+    // A completed pickup on a confirmed batch is history, not pending work.
+    expect(result.currentStatus).toBe('confirmed');
+    expect(store.getStop(delivery.id)!.batchId).toBeUndefined();
+  });
+
+  it('records both dates when a reschedule re-enters batching', async () => {
+    const { member, order } = await editableFixture();
+
+    await service.rescheduleBookingLegs(member, order.id, {
+      deliveryDate: day(8),
+    });
+
+    const remarks = store
+      .listOrderHistory(order.id)
+      .map((entry) => entry.remarks);
+    expect(remarks).toContain(
+      `Rescheduled: pickup ${order.preferredPickupDate}, delivery ${day(8)}`,
+    );
   });
 
   it('keeps the original pickup date when the parcel was already collected', async () => {
@@ -999,5 +1052,379 @@ describe('BookingService', () => {
         service.rescheduleBooking(member, other.id, fullDate),
       ).resolves.toMatchObject({ preferredDeliveryDate: fullDate });
     });
+  });
+  const day = (offset: number) => addDaysToDateKey(philippineDateKey(), offset);
+  const editableFixture = async () => {
+    const member = store
+      .listProfiles()
+      .find((profile) => profile.role === 'member')!;
+    const order = await service.createBooking(member, rescheduleDto());
+    return {
+      member,
+      order,
+      pickup: order.pickupStop!,
+      delivery: order.deliveryStop!,
+    };
+  };
+  const attach = (stop: Stop, confirmed: boolean) => {
+    const batch = store.createBatch({
+      batchDate: stop.scheduledDate,
+      assignedHub: stop.assignedHub,
+      clusterLabel: 0,
+      isManuallyCreated: false,
+      isConfirmed: confirmed,
+      isRouteOptimized: true,
+      stopCount: 1,
+    });
+    store.saveStop({ ...stop, batchId: batch.id, routeSequenceIndex: 7 });
+    return batch;
+  };
+
+  it('moves both unbatched legs in one request', async () => {
+    const { member, order } = await editableFixture();
+    const result = await service.rescheduleBookingLegs(member, order.id, {
+      pickupDate: day(4),
+      deliveryDate: day(5),
+    });
+    expect(result).toMatchObject({
+      preferredPickupDate: day(4),
+      preferredDeliveryDate: day(5),
+      pickupStop: { scheduledDate: day(4) },
+      deliveryStop: { scheduledDate: day(5) },
+    });
+  });
+
+  it('rejects a delivery on a confirmed batch without writes', async () => {
+    const { member, order, delivery } = await editableFixture();
+    attach(delivery, true);
+    const before = store.getOrder(order.id);
+    await expect(
+      service.rescheduleBookingLegs(member, order.id, { deliveryDate: day(8) }),
+    ).rejects.toThrow('Delivery');
+    expect(store.getOrder(order.id)).toEqual(before);
+    expect(store.getStop(delivery.id)!.scheduledDate).toBe(
+      delivery.scheduledDate,
+    );
+  });
+
+  it('moves a draft pickup and refreshes the draft', async () => {
+    const { member, order, pickup } = await editableFixture();
+    const batch = attach(pickup, false);
+    await service.rescheduleBookingLegs(member, order.id, {
+      pickupDate: day(3),
+    });
+    expect(store.getStop(pickup.id)).toMatchObject({ scheduledDate: day(3) });
+    expect(store.getStop(pickup.id)!.batchId).toBeUndefined();
+    expect(store.getStop(pickup.id)!.routeSequenceIndex).toBeUndefined();
+    expect(store.getBatch(batch.id)).toMatchObject({
+      stopCount: 0,
+      isRouteOptimized: false,
+    });
+  });
+
+  it.each([
+    'out_for_pickup',
+    'picked_up',
+    'in_transit',
+    'arrived_at_hub',
+  ] as const)(
+    'moves delivery during %s without a status history row',
+    async (status) => {
+      const { member, order } = await editableFixture();
+      store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: status });
+      const history = store.listOrderHistory(order.id);
+      const result = await service.rescheduleBookingLegs(member, order.id, {
+        deliveryDate: day(8),
+      });
+      expect(result.preferredDeliveryDate).toBe(day(8));
+      expect(result.currentStatus).toBe(status);
+      expect(store.listOrderHistory(order.id)).toEqual(history);
+    },
+  );
+
+  it('rebooks failed delivery despite its confirmed batch id', async () => {
+    const { member, order, delivery } = await editableFixture();
+    const batch = attach(delivery, true);
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      currentStatus: 'failed_attempt',
+      failedAttemptCount: 2,
+    });
+    const result = await service.rescheduleBookingLegs(member, order.id, {
+      deliveryDate: day(8),
+    });
+    expect(result).toMatchObject({
+      preferredDeliveryDate: day(8),
+      currentStatus: 'confirmed',
+      failedAttemptCount: 0,
+    });
+    expect(result.deliveryStop!.batchId).toBeUndefined();
+    expect(store.getBatch(batch.id)!.stopCount).toBe(0);
+    expect(
+      store
+        .listOrderHistory(order.id)
+        .slice(-2)
+        .map((row) => row.toStatus),
+    ).toEqual(['rescheduled', 'confirmed']);
+  });
+
+  it.each(['legacy', 'legs'])(
+    'rejects delivery before a locked pickup in the %s form',
+    async (form) => {
+      const { member, order, pickup } = await editableFixture();
+      attach(pickup, true);
+      const before = store.getOrder(order.id);
+      await expect(
+        form === 'legacy'
+          ? service.rescheduleBooking(member, order.id, day(1))
+          : service.rescheduleBookingLegs(member, order.id, {
+              deliveryDate: day(1),
+            }),
+      ).rejects.toThrow('on or after pickup');
+      expect(store.getOrder(order.id)).toEqual(before);
+    },
+  );
+
+  it('allows pickup-only moves on a full delivery day without reserving capacity', async () => {
+    const { member, order } = await editableFixture();
+    store.setSystemConfig('daily_capacity_limit', 1);
+    const capacity = jest.spyOn(aiService, 'getEffectiveDailyCapacity');
+    const result = await service.rescheduleBookingLegs(member, order.id, {
+      pickupDate: order.preferredDeliveryDate,
+    });
+    expect(result.preferredPickupDate).toBe(order.preferredDeliveryDate);
+    expect(result.preferredDeliveryDate).toBe(order.preferredDeliveryDate);
+    expect(capacity).not.toHaveBeenCalled();
+  });
+
+  it('rejects pickup earlier than the earliest bookable date', async () => {
+    const { member, order } = await editableFixture();
+    await expect(
+      service.rescheduleBookingLegs(member, order.id, { pickupDate: day(0) }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(store.getOrder(order.id)!.preferredPickupDate).toBe(
+      order.preferredPickupDate,
+    );
+  });
+
+  it.each([
+    'delivered',
+    'cancelled',
+    'returned_to_sender',
+    'rescheduled',
+    'order_placed',
+  ] as const)('rejects every edit for %s', async (status) => {
+    const { member, order } = await editableFixture();
+    store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: status });
+    for (const dto of [{ pickupDate: day(3) }, { deliveryDate: day(8) }]) {
+      await expect(
+        service.rescheduleBookingLegs(member, order.id, dto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+    await expect(
+      service.rescheduleBooking(member, order.id, day(8)),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    for (const dto of [
+      { pickupContactName: 'New Sender' },
+      { deliveryContactName: 'New Recipient' },
+    ]) {
+      await expect(
+        service.updateBookingContacts(member, order.id, dto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+  });
+
+  it('updates stop contacts and the delivery order copy without changing the profile', async () => {
+    const { member, order, pickup, delivery } = await editableFixture();
+    const before = { ...store.getOrder(order.id)! };
+    const profile = { ...store.getProfile(member.id)! };
+    await service.updateBookingContacts(member, order.id, {
+      pickupContactName: 'New Sender',
+      pickupContactNumber: '09171112222',
+    });
+    expect(store.getStop(pickup.id)).toMatchObject({
+      contactName: 'New Sender',
+      contactNumber: '09171112222',
+    });
+    expect(store.getOrder(order.id)).toEqual(before);
+    const result = await service.updateBookingContacts(member, order.id, {
+      deliveryContactName: 'New Recipient',
+      deliveryContactNumber: '09173334444',
+    });
+    expect(result).toMatchObject({
+      recipientName: 'New Recipient',
+      recipientContact: '09173334444',
+    });
+    expect(store.getStop(delivery.id)).toMatchObject({
+      contactName: 'New Recipient',
+      contactNumber: '09173334444',
+    });
+    expect(store.getProfile(member.id)).toEqual(profile);
+  });
+
+  it.each(['pickup', 'delivery'] as const)(
+    'rejects mixed contacts atomically when %s is locked',
+    async (leg) => {
+      const { member, order, pickup, delivery } = await editableFixture();
+      attach(leg === 'pickup' ? pickup : delivery, true);
+      const before = store
+        .listStops()
+        .filter((stop) => stop.orderId === order.id);
+      const beforeOrder = store.getOrder(order.id);
+      await expect(
+        service.updateBookingContacts(member, order.id, {
+          pickupContactName: 'New Sender',
+          deliveryContactName: 'New Recipient',
+        }),
+      ).rejects.toThrow(leg === 'pickup' ? 'Pickup' : 'Delivery');
+      expect(
+        store.listStops().filter((stop) => stop.orderId === order.id),
+      ).toEqual(before);
+      expect(store.getOrder(order.id)).toEqual(beforeOrder);
+    },
+  );
+
+  it('hides another member booking on both edit endpoints', async () => {
+    const { member, order } = await editableFixture();
+    const other = { ...member, id: 'another-member' };
+    await expect(
+      service.rescheduleBookingLegs(other, order.id, { deliveryDate: day(8) }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      service.rescheduleBooking(other, order.id, day(8)),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      service.updateBookingContacts(other, order.id, {
+        pickupContactName: 'New Sender',
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('rejects empty and unchanged edits and new-form delivery before an unlocked pickup', async () => {
+    const { member, order } = await editableFixture();
+    for (const dto of [
+      {},
+      { pickupDate: order.preferredPickupDate },
+      { deliveryDate: day(1) },
+      { newDate: day(8), pickupDate: day(3) },
+    ]) {
+      await expect(
+        service.rescheduleBookingLegs(member, order.id, dto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+    await expect(
+      service.updateBookingContacts(member, order.id, {}),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.updateBookingContacts(member, order.id, {
+        deliveryContactName: order.recipientName,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('notifies the owner after an admin contact edit', async () => {
+    const { order } = await editableFixture();
+    const admin = store
+      .listProfiles()
+      .find((profile) => profile.role === 'admin')!;
+    const notify = jest.spyOn(notifications, 'notify');
+    await service.updateBookingContacts(admin, order.id, {
+      deliveryContactName: 'New Recipient',
+    });
+    expect(notify).toHaveBeenCalledWith(
+      order.senderId,
+      'Booking contacts updated',
+      expect.any(String),
+      { orderId: order.id },
+      false,
+      'booking',
+    );
+  });
+  it('applies the cutoff and simulation exemption to explicit pickup edits', async () => {
+    const { member, order } = await editableFixture();
+    store.setSystemConfig('daily_cutoff_time', '00:00');
+    await expect(
+      service.rescheduleBookingLegs(member, order.id, { pickupDate: day(1) }),
+    ).rejects.toThrow(/cutoff/);
+    const result = await runWithRequestContext(
+      { testRunId: 'booking-edit-simulation' },
+      () =>
+        service.rescheduleBookingLegs(member, order.id, { pickupDate: day(0) }),
+    );
+    expect(result.preferredPickupDate).toBe(day(0));
+  });
+
+  it('rescues a stale unlocked pickup in the new form without pulling it back for delivery', async () => {
+    const { member, order, pickup } = await editableFixture();
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      preferredPickupDate: day(-2),
+    });
+    store.saveStop({ ...pickup, scheduledDate: day(-2) });
+    const result = await service.rescheduleBookingLegs(member, order.id, {
+      deliveryDate: day(8),
+    });
+    expect(result.preferredPickupDate).toBe(day(0));
+    expect(result.pickupStop!.scheduledDate).toBe(day(0));
+  });
+
+  it('enforces the same confirmed leg locks for admins', async () => {
+    const { order, pickup } = await editableFixture();
+    attach(pickup, true);
+    const admin = store
+      .listProfiles()
+      .find((profile) => profile.role === 'admin')!;
+    await expect(
+      service.rescheduleBookingLegs(admin, order.id, { pickupDate: day(3) }),
+    ).rejects.toThrow('Pickup');
+    await expect(
+      service.updateBookingContacts(admin, order.id, {
+        pickupContactName: 'New Sender',
+      }),
+    ).rejects.toThrow('Pickup');
+  });
+
+  it('reserves capacity and writes inside the transaction, then notifies after commit', async () => {
+    const { member, order } = await editableFixture();
+    const admin = store
+      .listProfiles()
+      .find((profile) => profile.role === 'admin')!;
+    let inside = false;
+    jest.spyOn(unitOfWork, 'run').mockImplementation(async (fn) => {
+      inside = true;
+      try {
+        return await fn();
+      } finally {
+        inside = false;
+      }
+    });
+    const lock = jest.spyOn(unitOfWork, 'lock').mockImplementation(() => {
+      expect(inside).toBe(true);
+      return Promise.resolve();
+    });
+    const originalStopUpdate = stopRepository.update.bind(stopRepository);
+    const originalOrderUpdate = orderRepository.update.bind(orderRepository);
+    jest.spyOn(stopRepository, 'update').mockImplementation((id, patch) => {
+      expect(inside).toBe(true);
+      return originalStopUpdate(id, patch);
+    });
+    jest.spyOn(orderRepository, 'update').mockImplementation((id, patch) => {
+      expect(inside).toBe(true);
+      return originalOrderUpdate(id, patch);
+    });
+    const notify = jest
+      .spyOn(notifications, 'notify')
+      .mockImplementation(() => {
+        expect(inside).toBe(false);
+      });
+    await service.rescheduleBookingLegs(member, order.id, {
+      deliveryDate: day(8),
+    });
+    expect(lock).toHaveBeenCalledWith(`booking-capacity:${day(8)}`);
+    expect(notify).toHaveBeenCalledTimes(1);
+    await service.updateBookingContacts(admin, order.id, {
+      deliveryContactName: 'New Recipient',
+    });
+    expect(notify).toHaveBeenCalledTimes(2);
   });
 });

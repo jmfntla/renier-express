@@ -543,6 +543,51 @@ class ItemHandling {
   }
 }
 
+class BookingLegEditability {
+  const BookingLegEditability({this.locked = true, this.reason});
+
+  factory BookingLegEditability.fromJson(Map<String, dynamic>? json) =>
+      BookingLegEditability(
+        locked: json?['locked'] != false,
+        reason: json?['reason'] as String?,
+      );
+
+  final bool locked;
+  final String? reason;
+
+  String? lockedMessage(String leg) {
+    if (!locked) return null;
+    if (reason == 'batched') {
+      return "A rider is already scheduled for this $leg, so it can't be changed.";
+    }
+    if (reason == 'completed') {
+      return 'This $leg is already done.';
+    }
+    return null;
+  }
+}
+
+class BookingEditability {
+  const BookingEditability({
+    this.pickup = const BookingLegEditability(),
+    this.delivery = const BookingLegEditability(),
+  });
+
+  factory BookingEditability.fromJson(Map<String, dynamic>? json) =>
+      BookingEditability(
+        pickup: BookingLegEditability.fromJson(
+          json?['pickup'] as Map<String, dynamic>?,
+        ),
+        delivery: BookingLegEditability.fromJson(
+          json?['delivery'] as Map<String, dynamic>?,
+        ),
+      );
+
+  final BookingLegEditability pickup;
+  final BookingLegEditability delivery;
+  bool get canEdit => !pickup.locked || !delivery.locked;
+}
+
 class BookingDetail {
   const BookingDetail({
     required this.id,
@@ -583,10 +628,14 @@ class BookingDetail {
     this.estimatedDeliveryMinutes,
     this.etaComputedAt,
     this.etaSource,
+    this.editability = const BookingEditability(),
   });
 
   factory BookingDetail.fromJson(Map<String, dynamic> json) {
     return BookingDetail(
+      editability: BookingEditability.fromJson(
+        json['editability'] as Map<String, dynamic>?,
+      ),
       id: json['id'] as String,
       referenceCode: json['referenceCode'] as String? ?? '',
       recipientName: json['recipientName'] as String? ?? '',
@@ -652,6 +701,8 @@ class BookingDetail {
       etaSource: json['etaSource'] as String?,
     );
   }
+
+  final BookingEditability editability;
 
   final String id;
   final String referenceCode;

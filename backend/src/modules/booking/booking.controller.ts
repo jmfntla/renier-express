@@ -21,6 +21,7 @@ import {
 } from '../../common/pipes/parse-entity-id.pipe';
 import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
+import { UpdateBookingContactsDto } from './dto/update-booking-contacts.dto';
 import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
 
 // `/member|/admin|/rider/bookings/:id` are deep-linkable and notifications
@@ -149,6 +150,18 @@ export class BookingController {
     @Param('id', bookingIdParam) id: string,
     @Body() dto: RescheduleBookingDto,
   ) {
-    return this.bookingService.rescheduleBooking(request.user, id, dto.newDate);
+    return this.bookingService.rescheduleBookingLegs(request.user, id, dto);
+  }
+
+  @Patch('bookings/:id/contacts')
+  @Roles('member', 'admin')
+  @ApiOperation({ summary: 'Edit pickup and delivery contacts' })
+  @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
+  updateContacts(
+    @Req() request: { user: Profile },
+    @Param('id', bookingIdParam) id: string,
+    @Body() dto: UpdateBookingContactsDto,
+  ) {
+    return this.bookingService.updateBookingContacts(request.user, id, dto);
   }
 }
