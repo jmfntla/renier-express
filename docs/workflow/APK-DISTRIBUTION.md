@@ -168,8 +168,10 @@ builds do not litter the Releases page.
 
 ## How testers actually get the APK
 
-Testers go to **<https://renier-api-staging.up.railway.app/download>**. No
-GitHub account, no Firebase, no tester group — just a link.
+Testers go to **<https://renierexpress.jmtf.dev/download>**. No GitHub account,
+no Firebase, no tester group — just a link. The page itself is served by the
+backend at `/download`; the website's `src/proxy.ts` forwards that path, so
+visitors stay on the website's domain.
 
 The backend does not store the APK. Railway's container filesystem is
 ephemeral: anything written to it is gone on the next deploy or restart, and
@@ -280,7 +282,7 @@ them separately.
 
 ## What testers do
 
-Open <https://renier-api-staging.up.railway.app/download> on the Android phone,
+Open <https://renierexpress.jmtf.dev/download> on the Android phone,
 tap Download, then open the downloaded file. Android asks them to allow
 "Install unknown apps" for their browser — that prompt is expected, looks
 alarming, and only has to be granted once. The download page says so, because
