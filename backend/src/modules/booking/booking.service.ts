@@ -3,7 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { isPostPickupStatus } from '../../common/constants/status-transitions';
+import { getLegEditability } from './booking-edit-rules';
+import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
+import { UpdateBookingContactsDto } from './dto/update-booking-contacts.dto';
 import {
   getCurrentTestRunId,
   isSeedingRun,
@@ -33,7 +35,14 @@ import { ReferenceCodeRepository } from '../../repositories/reference-code.repos
 import { RiderLocationRepository } from '../../repositories/rider-location.repository';
 import { UnitOfWork } from '../../repositories/unit-of-work';
 import { AppStore } from '../../store/app.store';
-import { HubId, Order, OrderStatus, Profile } from '../../store/types';
+import {
+  HubId,
+  Order,
+  OrderStatus,
+  Profile,
+  Stop,
+  Batch,
+} from '../../store/types';
 import { AiService } from '../ai/ai.service';
 import { NotificationService } from '../notification/notification.service';
 import { SettingsService } from '../settings/settings.service';
@@ -175,7 +184,16 @@ export class BookingService {
 
   private validateBookingDates(pickupDate: string, deliveryDate: string): void {
     const pickupDateKey = pickupDate.slice(0, 10);
-    const deliveryDateKey = deliveryDate.slice(0, 10);
+    this.validatePickupDate(pickupDate);
+    if (deliveryDate.slice(0, 10) < pickupDateKey) {
+      throw new BadRequestException(
+        'Delivery date must be on or after pickup date',
+      );
+    }
+  }
+
+  private validatePickupDate(pickupDate: string): void {
+    const pickupDateKey = pickupDate.slice(0, 10);
     const today = philippineDateKey(this.clock.now());
     const cutoffTime = this.settingsService.getCutoffTime();
     // Simulation books "today" for each simulated day, so it is exempt from
@@ -200,12 +218,6 @@ export class BookingService {
           pickupDateKey >= addDaysToDateKey(today, 1)
           ? `Bookings placed after the daily ${cutoffTime} cutoff start on ${minimumPickupDate}. Please choose a later pickup date.`
           : 'Pickup date must be at least tomorrow',
-      );
-    }
-
-    if (deliveryDateKey < pickupDateKey) {
-      throw new BadRequestException(
-        'Delivery date must be on or after pickup date',
       );
     }
   }
@@ -425,6 +437,12 @@ export class BookingService {
       history: await this.history.listForOrder(order.id),
       pickupStop,
       deliveryStop,
+      editability: getLegEditability(
+        order,
+        pickupStop,
+        deliveryStop,
+        await this.editBatches(stops),
+      ),
       pickupProof: pickupProofWithSignedUrl,
       pod: podWithSignedUrls,
       rating,
@@ -841,145 +859,263 @@ export class BookingService {
     return updated;
   }
 
+  private async editBatches(stops: Stop[]): Promise<Batch[]> {
+    const ids = [
+      ...new Set(stops.flatMap((stop) => (stop.batchId ? [stop.batchId] : []))),
+    ];
+    const batches = await Promise.all(
+      ids.map((id) => this.batches.getById(id)),
+    );
+    return batches.filter((batch): batch is Batch => !!batch);
+  }
+
+  private async editableBooking(user: Profile, bookingId: string) {
+    const order = await this.orders.getById(bookingId);
+    if (!order || (user.role === 'member' && order.senderId !== user.id)) {
+      throw new NotFoundException('Booking not found');
+    }
+    const stops = await this.stops.listForOrder(order.id);
+    const pickup = stops.find((stop) => stop.type === 'pickup');
+    const delivery = stops.find((stop) => stop.type === 'delivery');
+    const batches = await this.editBatches(stops);
+    return {
+      order,
+      stops,
+      pickup,
+      delivery,
+      batches,
+      editability: getLegEditability(order, pickup, delivery, batches),
+    };
+  }
+
   async rescheduleBooking(
     user: Profile,
     bookingId: string,
     newDateRaw: string,
   ) {
-    const order = await this.orders.getById(bookingId);
-    if (!order) {
-      throw new NotFoundException('Booking not found');
-    }
+    return this.rescheduleCore(user, bookingId, { newDate: newDateRaw });
+  }
 
-    if (user.role === 'member' && order.senderId !== user.id) {
-      throw new NotFoundException('Booking not found');
-    }
+  async rescheduleBookingLegs(
+    user: Profile,
+    bookingId: string,
+    dto: RescheduleBookingDto,
+  ) {
+    return this.rescheduleCore(user, bookingId, dto);
+  }
 
-    const reschedulableStatuses = [
-      'confirmed',
-      'batched',
-      'assigned',
-      'failed_attempt',
-    ];
-    if (!reschedulableStatuses.includes(order.currentStatus)) {
-      throw new BadRequestException(
-        'This booking can no longer be rescheduled',
-      );
-    }
-
-    const newDate = newDateRaw.slice(0, 10);
-    const today = philippineDateKey(this.clock.now());
-    if (newDate < today) {
-      throw new BadRequestException('New delivery date cannot be in the past');
-    }
-    if (newDate === order.preferredDeliveryDate) {
-      throw new BadRequestException('Select a different date to reschedule to');
-    }
-
-    const dailyCapacityLimit = (
-      await this.aiService.getEffectiveDailyCapacity(newDate)
-    ).limit;
+  private async rescheduleCore(
+    user: Profile,
+    bookingId: string,
+    dto: RescheduleBookingDto,
+  ) {
+    const legacy = dto.newDate !== undefined;
     if (
-      (await this.orders.countForDeliveryDate(newDate)) >= dailyCapacityLimit
+      (legacy &&
+        (dto.pickupDate !== undefined || dto.deliveryDate !== undefined)) ||
+      (!legacy &&
+        dto.pickupDate === undefined &&
+        dto.deliveryDate === undefined)
     ) {
-      throw new BadRequestException('Selected delivery date is at capacity');
-    }
-
-    const orderStops = await this.stops.listForOrder(order.id);
-    const pickupStop = orderStops.find((stop) => stop.type === 'pickup');
-
-    // `failed_attempt` is reschedulable and means the parcel WAS collected, so
-    // every status from pickup onwards keeps the pickup leg where it is. The
-    // same set now closes an outstanding pickup stop in the status service
-    // (F40), so it lives in one place.
-    const pickupAlreadyHappened =
-      pickupStop?.isCompleted === true ||
-      isPostPickupStatus(order.currentStatus);
-
-    // Reschedule moves the delivery leg. An outstanding pickup keeps its date
-    // unless that date no longer works: a stop left on a past date is never
-    // picked up (batch generation matches scheduledDate exactly), and the model
-    // needs delivery >= pickup.
-    let newPickupDate = order.preferredPickupDate;
-    if (!pickupAlreadyHappened) {
-      if (newPickupDate < today) {
-        newPickupDate = today;
-      }
-      if (newPickupDate > newDate) {
-        newPickupDate = newDate;
-      }
-    }
-    const pickupMoved = newPickupDate !== order.preferredPickupDate;
-
-    // Only the stops that actually change date are re-dated and detached.
-    // Re-dating a pickup that has not moved would throw away its batch, its
-    // route position and any work the rider has already done on it.
-    const affectedBatchIds = new Set<string>();
-    for (const stop of orderStops) {
-      const stopDate =
-        stop.type === 'pickup'
-          ? pickupAlreadyHappened
-            ? stop.scheduledDate
-            : newPickupDate
-          : newDate;
-      if (stopDate === stop.scheduledDate) {
-        continue;
-      }
-      if (stop.batchId) {
-        affectedBatchIds.add(stop.batchId);
-      }
-      await this.stops.update(stop.id, {
-        batchId: null,
-        routeSequenceIndex: null,
-        scheduledDate: stopDate,
-        isCompleted: false,
-        completedAt: null,
-      });
-    }
-
-    for (const batchId of affectedBatchIds) {
-      const batch = await this.batches.getById(batchId);
-      if (!batch) continue;
-      const remainingStops = (await this.stops.list()).filter(
-        (s) => s.batchId === batchId,
+      throw new BadRequestException(
+        'Use newDate alone or pickupDate and/or deliveryDate',
       );
-      await this.batches.update(batchId, {
-        stopCount: remainingStops.length,
-        isRouteOptimized: false,
-      });
     }
-
-    const updatedOrder = await this.orders.update(order.id, {
-      preferredPickupDate: newPickupDate,
-      preferredDeliveryDate: newDate,
-      failedAttemptCount: 0,
+    const order = await this.unitOfWork.run(async () => {
+      const { order, stops, editability, batches } = await this.editableBooking(
+        user,
+        bookingId,
+      );
+      if (dto.pickupDate !== undefined && editability.pickup.locked) {
+        throw new BadRequestException('Pickup can no longer be rescheduled');
+      }
+      if (
+        (legacy || dto.deliveryDate !== undefined) &&
+        editability.delivery.locked
+      ) {
+        throw new BadRequestException('Delivery can no longer be rescheduled');
+      }
+      const today = philippineDateKey(this.clock.now());
+      let pickupDate =
+        dto.pickupDate?.slice(0, 10) ?? order.preferredPickupDate;
+      const deliveryDate =
+        (dto.newDate ?? dto.deliveryDate)?.slice(0, 10) ??
+        order.preferredDeliveryDate;
+      if (dto.pickupDate !== undefined) this.validatePickupDate(pickupDate);
+      // Batch generation matches dates exactly, so an open past pickup would be stranded.
+      if (!editability.pickup.locked) {
+        if (pickupDate < today) pickupDate = today;
+        if (legacy && pickupDate > deliveryDate) pickupDate = deliveryDate;
+      }
+      if (deliveryDate < today) {
+        throw new BadRequestException(
+          'New delivery date cannot be in the past',
+        );
+      }
+      if (deliveryDate < pickupDate) {
+        throw new BadRequestException(
+          'Delivery date must be on or after pickup date',
+        );
+      }
+      if (
+        pickupDate === order.preferredPickupDate &&
+        deliveryDate === order.preferredDeliveryDate
+      ) {
+        throw new BadRequestException(
+          'Select a different date to reschedule to',
+        );
+      }
+      if (deliveryDate !== order.preferredDeliveryDate)
+        await this.reserveCapacity(deliveryDate);
+      // Only a leg whose date this request changed is touched. Comparing with
+      // the stop instead would catch a locked stop whose date has drifted from
+      // the order's, and strip it of its batch and its completed flag.
+      const pickupMoved = pickupDate !== order.preferredPickupDate;
+      const deliveryMoved = deliveryDate !== order.preferredDeliveryDate;
+      const affectedBatchIds = new Set<string>();
+      for (const stop of stops) {
+        if (!(stop.type === 'pickup' ? pickupMoved : deliveryMoved)) continue;
+        const date = stop.type === 'pickup' ? pickupDate : deliveryDate;
+        if (stop.batchId) affectedBatchIds.add(stop.batchId);
+        await this.stops.update(stop.id, {
+          scheduledDate: date,
+          batchId: null,
+          routeSequenceIndex: null,
+          isCompleted: false,
+          completedAt: null,
+        });
+      }
+      for (const batchId of affectedBatchIds) {
+        if (!batches.some((batch) => batch.id === batchId)) continue;
+        const remaining = (await this.stops.list()).filter(
+          (stop) => stop.batchId === batchId,
+        );
+        await this.batches.update(batchId, {
+          stopCount: remaining.length,
+          isRouteOptimized: false,
+        });
+      }
+      // A completed stop stays on its batch for the record, so it says nothing
+      // about work still to come. Counting it would hold a delivery-phase order
+      // at `batched`, a status batch generation never picks up.
+      const stillConfirmed = (await this.stops.listForOrder(order.id)).some(
+        (stop) =>
+          !stop.isCompleted &&
+          batches.some(
+            (batch) => batch.id === stop.batchId && batch.isConfirmed,
+          ),
+      );
+      // A confirmed pickup still needs the rider's assigned -> out_for_pickup edge.
+      const reset =
+        order.currentStatus === 'failed_attempt' ||
+        (['confirmed', 'batched', 'assigned'].includes(order.currentStatus) &&
+          !stillConfirmed);
+      const updated = await this.orders.update(order.id, {
+        preferredPickupDate: pickupDate,
+        preferredDeliveryDate: deliveryDate,
+        ...(order.currentStatus === 'failed_attempt'
+          ? { failedAttemptCount: 0 }
+          : {}),
+      });
+      if (reset) {
+        const rescheduled = await this.transitionOrder(
+          updated,
+          'rescheduled',
+          user.id,
+          `Rescheduled: pickup ${pickupDate}, delivery ${deliveryDate}`,
+        );
+        await this.transitionOrder(
+          rescheduled,
+          'confirmed',
+          user.id,
+          'Re-entered batching after reschedule',
+        );
+      }
+      return updated;
     });
-    const rescheduled = await this.transitionOrder(
-      updatedOrder,
-      'rescheduled',
-      user.id,
-      pickupMoved
-        ? `Rescheduled to ${newDate} (pickup moved to ${newPickupDate})`
-        : `Rescheduled to ${newDate} (pickup unchanged)`,
-    );
-    await this.transitionOrder(
-      rescheduled,
-      'confirmed',
-      user.id,
-      'Re-entered batching after reschedule',
-    );
-
     this.notificationService.notify(
       order.senderId,
       'Booking rescheduled',
-      pickupMoved
-        ? `Your booking ${order.referenceCode} is now scheduled for delivery on ${newDate}, with pickup moved to ${newPickupDate}.`
-        : `Your booking ${order.referenceCode} is now scheduled for delivery on ${newDate}. Pickup stays on ${newPickupDate}.`,
+      `Your booking ${order.referenceCode} is now scheduled for pickup on ${order.preferredPickupDate} and delivery on ${order.preferredDeliveryDate}.`,
       { orderId: order.id },
       false,
       'booking',
     );
+    return this.getBooking(user, order.id);
+  }
 
+  async updateBookingContacts(
+    user: Profile,
+    bookingId: string,
+    dto: UpdateBookingContactsDto,
+  ) {
+    const pickupNamed =
+      dto.pickupContactName !== undefined ||
+      dto.pickupContactNumber !== undefined;
+    const deliveryNamed =
+      dto.deliveryContactName !== undefined ||
+      dto.deliveryContactNumber !== undefined;
+    if (!pickupNamed && !deliveryNamed)
+      throw new BadRequestException('At least one contact field is required');
+    const order = await this.unitOfWork.run(async () => {
+      const { order, pickup, delivery, editability } =
+        await this.editableBooking(user, bookingId);
+      if (pickupNamed && editability.pickup.locked)
+        throw new BadRequestException('Pickup contact is locked');
+      if (deliveryNamed && editability.delivery.locked)
+        throw new BadRequestException('Delivery contact is locked');
+      const pickupChanged =
+        pickupNamed &&
+        ((dto.pickupContactName !== undefined &&
+          dto.pickupContactName !== pickup?.contactName) ||
+          (dto.pickupContactNumber !== undefined &&
+            dto.pickupContactNumber !== pickup?.contactNumber));
+      const deliveryChanged =
+        deliveryNamed &&
+        ((dto.deliveryContactName !== undefined &&
+          dto.deliveryContactName !== delivery?.contactName) ||
+          (dto.deliveryContactNumber !== undefined &&
+            dto.deliveryContactNumber !== delivery?.contactNumber));
+      if (!pickupChanged && !deliveryChanged)
+        throw new BadRequestException('Contact details have not changed');
+      if (pickupChanged && pickup)
+        await this.stops.update(pickup.id, {
+          ...(dto.pickupContactName !== undefined
+            ? { contactName: dto.pickupContactName }
+            : {}),
+          ...(dto.pickupContactNumber !== undefined
+            ? { contactNumber: dto.pickupContactNumber }
+            : {}),
+        });
+      if (deliveryChanged && delivery) {
+        await this.stops.update(delivery.id, {
+          ...(dto.deliveryContactName !== undefined
+            ? { contactName: dto.deliveryContactName }
+            : {}),
+          ...(dto.deliveryContactNumber !== undefined
+            ? { contactNumber: dto.deliveryContactNumber }
+            : {}),
+        });
+        await this.orders.update(order.id, {
+          ...(dto.deliveryContactName !== undefined
+            ? { recipientName: dto.deliveryContactName }
+            : {}),
+          ...(dto.deliveryContactNumber !== undefined
+            ? { recipientContact: dto.deliveryContactNumber }
+            : {}),
+        });
+      }
+      return order;
+    });
+    if (user.role === 'admin' && order.senderId !== user.id)
+      this.notificationService.notify(
+        order.senderId,
+        'Booking contacts updated',
+        `Contact details for your booking ${order.referenceCode} were updated.`,
+        { orderId: order.id },
+        false,
+        'booking',
+      );
     return this.getBooking(user, order.id);
   }
 
