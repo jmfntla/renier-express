@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../config/design_tokens.dart';
 import '../providers/session_provider.dart';
 import '../utils/error_messages.dart';
+import 'app_ui.dart';
 
 /// A circular profile avatar that displays the signed avatar image when set,
 /// falling back to the user's initials. Tapping it lets the user pick/take a
@@ -65,12 +66,12 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
+              leading: const Icon(Icons.photo_camera_rounded),
               title: const Text('Take a Photo'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
+              leading: const Icon(Icons.photo_library_rounded),
               title: const Text('Choose from Gallery'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
             ),
@@ -99,11 +100,9 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
 
     setState(() => _uploading = true);
     try {
-      final objectPath = await ref.read(uploadServiceProvider).uploadImage(
-            accessToken: token,
-            bucket: 'avatars',
-            file: picked,
-          );
+      final objectPath = await ref
+          .read(uploadServiceProvider)
+          .uploadImage(accessToken: token, bucket: 'avatars', file: picked);
       final response = await ref
           .read(backendRepositoryProvider)
           .updateMyProfile(token, avatarPath: objectPath);
@@ -111,18 +110,16 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
         return;
       }
       setState(() => _avatarUrl = response['avatarUrl'] as String?);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile photo updated.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profile photo updated.')));
     } catch (error) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(describeError(ref, error)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(ref, error))));
     } finally {
       if (mounted) {
         setState(() => _uploading = false);
@@ -236,5 +233,66 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
     }
     return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
         .toUpperCase();
+  }
+}
+
+/// Read-only avatar for the home headers: the user's profile photo when one
+/// is set and loads, otherwise their monogram. Fetches the profile once per
+/// mount, the same way [EditableProfileAvatar] does, and treats any failure
+/// (no token, request error, expired signed link) as "show the monogram".
+class HomeProfileAvatar extends ConsumerStatefulWidget {
+  const HomeProfileAvatar({required this.name, super.key, this.size = 44});
+
+  final String name;
+  final double size;
+
+  @override
+  ConsumerState<HomeProfileAvatar> createState() => _HomeProfileAvatarState();
+}
+
+class _HomeProfileAvatarState extends ConsumerState<HomeProfileAvatar> {
+  String? _avatarUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAvatar();
+  }
+
+  Future<void> _loadAvatar() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    try {
+      final profile = await ref.read(backendRepositoryProvider).me(token);
+      if (mounted) {
+        setState(() => _avatarUrl = profile.avatarUrl);
+      }
+    } catch (_) {
+      // Non-critical: the monogram stays.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = _avatarUrl;
+    final monogram = InitialsAvatar(name: widget.name, size: widget.size);
+    if (url == null || url.isEmpty) {
+      return monogram;
+    }
+    return ExcludeSemantics(
+      child: ClipOval(
+        child: Image.network(
+          url,
+          width: widget.size,
+          height: widget.size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => monogram,
+          loadingBuilder: (context, child, progress) =>
+              progress == null ? child : monogram,
+        ),
+      ),
+    );
   }
 }

@@ -95,7 +95,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: AppRadii.md),
       ),
       builder: (context) => SafeArea(
         child: Padding(
@@ -106,7 +106,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             children: [
               Text(
                 'Add DCPH ID Photo',
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 16),
               TestKeys.semantics(
@@ -114,7 +114,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ListTile(
                   key: TestKeys.registerPhotoCamera,
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.camera_alt_outlined),
+                  leading: const IconTile.neutral(
+                    icon: Icons.camera_alt_rounded,
+                  ),
                   title: const Text('Take a Photo'),
                   onTap: () => Navigator.of(context).pop(ImageSource.camera),
                 ),
@@ -124,7 +126,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ListTile(
                   key: TestKeys.registerPhotoGallery,
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.photo_library_outlined),
+                  leading: const IconTile.neutral(
+                    icon: Icons.photo_library_rounded,
+                  ),
                   title: const Text('Choose Existing Photo'),
                   onTap: () => Navigator.of(context).pop(ImageSource.gallery),
                 ),
@@ -257,7 +261,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             Expanded(
               child: ListView(
                 key: ValueKey(_step),
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
                   TestKeys.semantics(
                     TestKeys.registerStepIndicator,
@@ -266,7 +270,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       liveRegion: true,
                       child: Text(
                         'Step ${_step + 1} of 4: ${_stepTitles[_step]}',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
                   ),
@@ -446,8 +450,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
                     ),
                   ),
                 ),
@@ -487,8 +491,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 }),
                 icon: Icon(
                   _obscureConfirmPassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
                 ),
               ),
             ),
@@ -499,22 +503,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   ];
 
   List<Widget> _verificationFields() => [
-    Text(
-      'Membership verification *',
-      style: Theme.of(context).textTheme.titleMedium,
-    ),
+    Text('Membership verification *', style: fieldLabelStyle(context)),
     const SizedBox(height: 8),
     const Text('Provide a DCPH ID photo or an invite code to continue.'),
     const SizedBox(height: 12),
     Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF7FF),
-        borderRadius: BorderRadius.circular(12),
+        color: AppStatusColors.confirmedTint,
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(
+          color: AppStatusColors.confirmed.withValues(alpha: 0.28),
+        ),
       ),
       child: Text(
         _verificationBannerText(),
-        style: Theme.of(context).textTheme.bodySmall,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppStatusColors.confirmed),
       ),
     ),
     const SizedBox(height: 16),
@@ -532,16 +538,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               height: 140,
               decoration: BoxDecoration(
                 color: AppColors.surfaceAlt,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: const BorderRadius.all(AppRadii.sm),
                 border: Border.all(
                   color: _dcphIdPhoto != null
-                      ? AppColors.teal
-                      : AppColors.textTertiary.withValues(alpha: 0.3),
+                      ? AppStatusColors.success
+                      : AppColors.border,
                 ),
               ),
               child: _dcphIdPhoto != null
                   ? ClipRRect(
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: const BorderRadius.all(AppRadii.sm),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -553,7 +559,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             top: 8,
                             right: 8,
                             child: Material(
-                              color: Colors.black54,
+                              color: AppColors.ink.withValues(alpha: 0.54),
                               borderRadius: BorderRadius.circular(20),
                               child: TestKeys.semantics(
                                 TestKeys.registerRemovePhoto,
@@ -566,7 +572,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     padding: EdgeInsets.all(6),
                                     child: Icon(
                                       Icons.close_rounded,
-                                      color: Colors.white,
+                                      color: AppColors.surface,
                                       size: 18,
                                     ),
                                   ),
@@ -589,7 +595,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            Icons.add_a_photo_outlined,
+                            Icons.add_a_photo_rounded,
                             size: 32,
                             color: AppColors.textTertiary,
                           ),
@@ -833,15 +839,17 @@ class _MessageBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.primaryTint,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primary),
+        color: AppStatusColors.errorTint,
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(
+          color: AppStatusColors.error.withValues(alpha: 0.28),
+        ),
       ),
       child: Text(
         message,
         style: Theme.of(
           context,
-        ).textTheme.bodySmall?.copyWith(color: AppColors.primaryPressed),
+        ).textTheme.bodySmall?.copyWith(color: AppStatusColors.error),
       ),
     );
   }
@@ -860,7 +868,7 @@ class _LabeledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.titleMedium),
+          Text(label, style: fieldLabelStyle(context)),
           const SizedBox(height: 8),
           child,
         ],
@@ -883,7 +891,7 @@ class _PasswordCriteriaCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -916,7 +924,7 @@ class _PasswordCriteriaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = met ? AppColors.teal : AppColors.textSecondary;
+    final color = met ? AppStatusColors.success : AppColors.textSecondary;
 
     return Semantics(
       label: '$label: ${met ? 'met' : 'not met'}',
@@ -926,7 +934,7 @@ class _PasswordCriteriaRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              met ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+              met ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
               size: 16,
               color: color,
             ),

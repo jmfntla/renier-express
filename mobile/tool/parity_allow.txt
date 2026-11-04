@@ -1,0 +1,5 @@
+# Screens whose on-screen TEXT may differ from main (owner-approved content
+# changes). Their interactive nodes are still compared exactly.
+# 2026-11-04: support content ported from renier-express-web.
+help_faqs
+terms

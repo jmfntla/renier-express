@@ -244,7 +244,7 @@ class _DeliveryExecutionScreenState
                     padding: EdgeInsets.zero,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                         child:
                             snapshot.connectionState == ConnectionState.waiting
                             ? const Padding(
@@ -376,10 +376,12 @@ class _DeliveryExecutionScreenState
             actionLabel: 'Pickup stop',
             scheduleLabel: 'Pickup date',
             scheduleValue: _formatCalendarDate(detail.pickupDate),
+            // The stop being worked is the white card; the other end of the
+            // order sits back on the grey tone.
             tint: _currentStopType == 'PICKUP'
-                ? AppColors.primaryTint
-                : Colors.white,
-            accent: AppColors.primary,
+                ? AppColors.surface
+                : AppColors.surfaceAlt,
+            accent: AppStatusColors.success,
             latitude: pickupLatLng?.latitude,
             longitude: pickupLatLng?.longitude,
             riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
@@ -401,9 +403,9 @@ class _DeliveryExecutionScreenState
             scheduleLabel: 'Delivery date',
             scheduleValue: _formatCalendarDate(detail.deliveryDate),
             tint: _currentStopType == 'DELIVERY'
-                ? const Color(0xFFFFF1F2)
-                : Colors.white,
-            accent: const Color(0xFFD9465A),
+                ? AppColors.surface
+                : AppColors.surfaceAlt,
+            accent: AppColors.primary,
             latitude: deliveryLatLng?.latitude,
             longitude: deliveryLatLng?.longitude,
             riderName: ref.read(sessionProvider)?.fullName ?? 'Your rider',
@@ -541,31 +543,10 @@ class _DeliveryExecutionScreenState
               const SectionHeader(title: 'Update Status'),
               const SizedBox(height: 12),
               if (sequenceBlock != null) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.amberTint,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.amber),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 18,
-                        color: AppColors.amber,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          sequenceBlock,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: AppColors.amber),
-                        ),
-                      ),
-                    ],
-                  ),
+                AlertCard(
+                  tone: AlertTone.warning,
+                  icon: Icons.lock_outline_rounded,
+                  child: Text(sequenceBlock),
                 ),
                 const SizedBox(height: 12),
               ],
@@ -595,7 +576,7 @@ class _DeliveryExecutionScreenState
                           : () => _handleAction(detail, primaryAction),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: primaryAction == 'submit_pod'
-                            ? AppColors.teal
+                            ? AppColors.ink
                             : AppColors.primary,
                         minimumSize: const Size.fromHeight(50),
                       ),
@@ -746,18 +727,22 @@ class _IdleStopNotice extends StatelessWidget {
       case RiderStopIdleReason.stopCompleted:
       case RiderStopIdleReason.legOvertaken:
         return (
-          AppColors.teal,
-          AppColors.tealTint,
+          AppStatusColors.success,
+          AppStatusColors.successTint,
           Icons.check_circle_outline_rounded,
         );
       case RiderStopIdleReason.orderClosed:
         return (
-          AppColors.textSecondary,
-          AppColors.surfaceAlt,
+          AppStatusColors.neutral,
+          AppStatusColors.neutralTint,
           Icons.inventory_2_outlined,
         );
       case RiderStopIdleReason.notYetReached:
-        return (AppColors.amber, AppColors.amberTint, Icons.schedule_rounded);
+        return (
+          AppStatusColors.pending,
+          AppStatusColors.pendingTint,
+          Icons.schedule_rounded,
+        );
     }
   }
 
@@ -769,8 +754,8 @@ class _IdleStopNotice extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: foreground),
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(color: foreground.withValues(alpha: 0.28)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -870,7 +855,7 @@ class _RouteHeroMapState extends State<_RouteHeroMap> {
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: const BorderRadius.all(AppRadii.md),
       child: SizedBox(
         height: 250,
         child: Stack(
@@ -987,9 +972,9 @@ class _RouteHeroFallback extends StatelessWidget {
       height: 250,
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         gradient: const LinearGradient(
-          colors: [Color(0xFF1F3559), Color(0xFF4B5E80)],
+          colors: [AppColors.ink, AppColors.textPrimary],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -1003,7 +988,7 @@ class _RouteHeroFallback extends StatelessWidget {
             child: Text(
               'Manila',
               style: TextStyle(
-                color: Colors.white70,
+                color: AppColors.surface,
                 fontSize: 56,
                 fontWeight: FontWeight.w800,
               ),
@@ -1016,11 +1001,11 @@ class _RouteHeroFallback extends StatelessWidget {
             child: Center(
               child: CircleAvatar(
                 radius: 18,
-                backgroundColor: const Color(0xFFD9465A),
+                backgroundColor: AppColors.primary,
                 child: Text(
                   '${sequence ?? 1}',
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1030,7 +1015,10 @@ class _RouteHeroFallback extends StatelessWidget {
           const Positioned(
             bottom: 70,
             right: 80,
-            child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF2C7DFF)),
+            child: CircleAvatar(
+              radius: 10,
+              backgroundColor: AppStatusColors.success,
+            ),
           ),
         ],
       ),
@@ -1042,7 +1030,7 @@ class _MapGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.12)
+      ..color = AppColors.surface.withValues(alpha: 0.12)
       ..strokeWidth = 1;
 
     for (var row = 1; row < 6; row++) {
@@ -1078,7 +1066,7 @@ class _StatusHistoryRow extends StatelessWidget {
           height: 10,
           margin: const EdgeInsets.only(top: 6),
           decoration: const BoxDecoration(
-            color: AppColors.teal,
+            color: AppColors.accent,
             shape: BoxShape.circle,
           ),
         ),
@@ -1178,8 +1166,8 @@ class _StopInfoCard extends StatelessWidget {
         children: [
           Text(
             title.toUpperCase(),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textTertiary,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: accent,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1211,9 +1199,9 @@ class _StopInfoCard extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: accent),
+                color: AppColors.surface,
+                borderRadius: const BorderRadius.all(AppRadii.sm),
+                border: Border.all(color: AppColors.borderStrong),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1221,12 +1209,16 @@ class _StopInfoCard extends StatelessWidget {
                   Text(
                     actionLabel,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: accent,
+                      color: AppColors.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(Icons.open_in_new_rounded, size: 16, color: accent),
+                  Icon(
+                    Icons.open_in_new_rounded,
+                    size: 16,
+                    color: AppColors.textPrimary,
+                  ),
                 ],
               ),
             ),
@@ -1244,8 +1236,8 @@ class _StopInfoCard extends StatelessWidget {
                       icon: const Icon(Icons.phone_rounded, size: 16),
                       label: const Text('Call'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: accent,
-                        side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: AppColors.borderStrong),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
                     ),
@@ -1261,8 +1253,8 @@ class _StopInfoCard extends StatelessWidget {
                       icon: const Icon(Icons.message_rounded, size: 16),
                       label: const Text('Message'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: accent,
-                        side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: AppColors.borderStrong),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
                     ),
@@ -1311,17 +1303,17 @@ class _HandlingBadge extends StatelessWidget {
 
   static const _icons = {
     'Fragile': Icons.warning_amber_rounded,
-    'Perishable': Icons.icecream_outlined,
+    'Perishable': Icons.icecream_rounded,
     'Keep upright': Icons.arrow_upward_rounded,
   };
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: AppStatusColors.warningTint,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: const BorderRadius.all(AppRadii.pill),
         border: Border.all(
           color: AppStatusColors.warning.withValues(alpha: 0.35),
         ),

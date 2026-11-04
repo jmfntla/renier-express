@@ -136,12 +136,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             child: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
                   const SizedBox(height: 20),
                   Text(
                     'Confirm your email',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -151,10 +151,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    '6-digit code',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  Text('6-digit code', style: fieldLabelStyle(context)),
                   const SizedBox(height: 8),
                   TestKeys.semantics(
                     TestKeys.verifyEmailCode,
@@ -169,18 +166,18 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     const SizedBox(height: 12),
                     _Banner(
                       message: _notice!,
-                      tint: AppColors.tealTint,
-                      border: AppColors.teal,
-                      text: AppColors.teal,
+                      tint: AppStatusColors.confirmedTint,
+                      border: AppStatusColors.confirmed,
+                      text: AppStatusColors.confirmed,
                     ),
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     _Banner(
                       message: _error!,
-                      tint: AppColors.primaryTint,
-                      border: AppColors.primary,
-                      text: AppColors.primaryPressed,
+                      tint: AppStatusColors.errorTint,
+                      border: AppStatusColors.error,
+                      text: AppStatusColors.error,
                     ),
                   ],
                   const SizedBox(height: 20),
@@ -232,8 +229,8 @@ class _Banner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: tint,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: border),
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(color: border.withValues(alpha: 0.28)),
       ),
       child: Text(
         message,

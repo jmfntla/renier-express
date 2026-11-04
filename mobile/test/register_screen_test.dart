@@ -326,7 +326,7 @@ void main() {
     }
     await _enter(tester, TestKeys.registerPassword, '');
     expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
-    expect(find.byIcon(Icons.radio_button_unchecked), findsNWidgets(5));
+    expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsNWidgets(5));
   });
 
   testWidgets(

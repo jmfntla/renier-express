@@ -14,6 +14,7 @@ import '../../utils/philippine_time.dart';
 import '../../utils/simulated_clock.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/profile_avatar.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/simulated_clock_banner.dart';
 
@@ -151,7 +152,12 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
 
         return Column(
           children: [
-            DashboardBrandBar(
+            GreetingHeader(
+              eyebrow: 'Renier Express',
+              name: user?.fullName ?? firstName,
+              avatar: HomeProfileAvatar(name: user?.fullName ?? firstName),
+              greeting: '${philippineGreeting()}, $firstName',
+              subtitle: const Text('What would you like to send today?'),
               trailing: NotificationBellButton(
                 onPressed: _openNotifications,
                 hasUnread: ref.watch(unreadNotificationsProvider),
@@ -165,76 +171,64 @@ class _MemberHomeScreenState extends ConsumerState<MemberHomeScreen>
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${philippineGreeting()}, $firstName',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'What would you like to send today?',
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                          const SizedBox(height: 20),
                           TestKeys.semantics(
                             TestKeys.memberHomeBookDelivery,
-                            InkWell(
-                              key: TestKeys.memberHomeBookDelivery,
-                              onTap: _openNewBooking,
-                              borderRadius: BorderRadius.circular(18),
-                              child: Container(
-                                padding: const EdgeInsets.all(24),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary,
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 58,
-                                      height: 58,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.16,
+                            Material(
+                              color: AppColors.surface,
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(AppRadii.md),
+                                side: BorderSide(color: AppColors.border),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                key: TestKeys.memberHomeBookDelivery,
+                                onTap: _openNewBooking,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    children: [
+                                      const IconTile(
+                                        icon: Icons.inventory_2_outlined,
+                                        size: 48,
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Book a delivery',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleMedium
+                                                  ?.copyWith(
+                                                    fontSize: 17,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              'Send your collectibles across Metro Manila and nearby provinces',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(height: 1.35),
+                                            ),
+                                          ],
                                         ),
-                                        borderRadius: BorderRadius.circular(14),
                                       ),
-                                      child: const Icon(
-                                        Icons.inventory_2_outlined,
-                                        color: Colors.white,
-                                        size: 28,
+                                      const SizedBox(width: 8),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: AppColors.textTertiary,
                                       ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    const Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Book a delivery',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                          SizedBox(height: 4),
-                                          Text(
-                                            'Send your collectibles across Metro Manila and nearby provinces',
-                                            style: TextStyle(
-                                              color: Color(0xFFFBEDEE),
-                                              height: 1.35,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -430,7 +424,10 @@ class _SectionTitle extends StatelessWidget {
             child: Text(
               title,
               key: resolvedTitleKey,
-              style: Theme.of(context).textTheme.titleLarge,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           if (actionLabel != null && onActionTap != null)
@@ -483,113 +480,91 @@ class _MemberOrderCard extends StatelessWidget {
 
     return TestKeys.semantics(
       TestKeys.memberHomeOrderItem(booking.id),
-      InkWell(
-        key: TestKeys.memberHomeOrderItem(booking.id),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.shadow,
-                blurRadius: 10,
-                offset: Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      booking.referenceCode,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(letterSpacing: 0.4),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      booking.recipientName,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    if (!showTrack)
+      Material(
+        color: AppColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(AppRadii.md),
+          side: BorderSide(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: TestKeys.memberHomeOrderItem(booking.id),
+          onTap: onTap,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                const IconTile.neutral(icon: Icons.inventory_2_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        dateLabel,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: chipBg,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          formatStatusLabel(booking.status),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: chipFg,
-                                fontWeight: FontWeight.w600,
-                              ),
+                        booking.referenceCode,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
                         ),
                       ),
-                    if (message != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        booking.recipientName,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                       const SizedBox(height: 6),
-                      Text(
-                        message!,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      if (!showTrack)
+                        Text(
+                          dateLabel,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        )
+                      else
+                        InfoPill(
+                          label: formatStatusLabel(booking.status),
+                          backgroundColor: chipBg,
+                          foregroundColor: chipFg,
+                        ),
+                      if (message != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          message!,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              if (showTrack && actionLabel != null)
-                TestKeys.semantics(
-                  TestKeys.memberHomeTrackOrder(booking.id),
-                  TextButton(
-                    key: TestKeys.memberHomeTrackOrder(booking.id),
-                    onPressed: onTrack,
-                    style: TextButton.styleFrom(
-                      backgroundColor: AppColors.tealTint,
-                      foregroundColor: AppColors.teal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 8,
+                if (showTrack && actionLabel != null)
+                  TestKeys.semantics(
+                    TestKeys.memberHomeTrackOrder(booking.id),
+                    TextButton(
+                      key: TestKeys.memberHomeTrackOrder(booking.id),
+                      onPressed: onTrack,
+                      style: TextButton.styleFrom(
+                        backgroundColor: AppColors.primaryTint,
+                        foregroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(AppRadii.sm),
+                        ),
                       ),
+                      child: Text(actionLabel!),
                     ),
-                    child: Text(actionLabel!),
+                  )
+                else if (!showTrack)
+                  InfoPill(
+                    label: formatStatusLabel(booking.status),
+                    backgroundColor: chipBg,
+                    foregroundColor: chipFg,
                   ),
-                )
-              else if (!showTrack)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: chipBg,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    formatStatusLabel(booking.status),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: chipFg,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -8,6 +8,7 @@ import '../../config/design_tokens.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
+import '../../services/file_share.dart';
 import '../../utils/philippine_time.dart';
 import '../../utils/simulated_clock.dart';
 import '../../widgets/app_ui.dart';
@@ -74,7 +75,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(context).colorScheme.copyWith(
             primary: AppColors.primary,
-            onPrimary: Colors.white,
+            onPrimary: AppColors.surface,
           ),
         ),
         child: child!,
@@ -98,8 +99,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       final csv = await ref
           .read(backendRepositoryProvider)
           .exportOrdersCsv(token, from: _from, to: _to);
-      final lines = csv.split('\n').length - 1; // subtract header
+      final lines = _csvBookingCount(csv);
       if (!mounted) return;
+      setState(() => _isExporting = false);
       await _showExportDialog(csv, lines);
     } catch (e) {
       if (!mounted) return;
@@ -171,7 +173,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Analytics'),
+        title: const Text('Reports'),
         actions: [
           TestKeys.semantics(
             TestKeys.adminAnalyticsExport,
@@ -205,9 +207,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             },
             child: ListView(
               padding: EdgeInsets.fromLTRB(
-                16,
+                20,
                 0,
-                16,
+                20,
                 32 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
@@ -234,8 +236,9 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
                     EmptyStateCard(
                       key: TestKeys.adminAnalyticsError,
                       icon: Icons.error_outline_rounded,
-                      title: 'Failed to load analytics',
-                      message: describeError(ref, snapshot.error),
+                      title: 'Report unavailable',
+                      message:
+                          "We couldn't load the report. Pull down to try again.",
                     ),
                   )
                 else ...[
@@ -273,28 +276,28 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
           physics: const NeverScrollableScrollPhysics(),
           children: [
             _StatCard(
-              label: 'Total Orders',
+              label: 'Bookings',
               value: '${data.totalOrders}',
               icon: Icons.inventory_2_outlined,
               iconTint: AppColors.primary,
               iconBg: AppColors.primaryTint,
             ),
             _StatCard(
-              label: 'Completed',
+              label: 'Delivered',
               value: '${data.completedOrders}',
               icon: Icons.check_circle_outline_rounded,
-              iconTint: AppColors.teal,
-              iconBg: AppColors.tealTint,
+              iconTint: AppStatusColors.success,
+              iconBg: AppStatusColors.successTint,
             ),
             _StatCard(
               label: 'Failed attempts',
               value: '${data.failedOrders}',
-              icon: Icons.cancel_outlined,
-              iconTint: AppColors.amber,
-              iconBg: AppColors.amberTint,
+              icon: Icons.cancel_rounded,
+              iconTint: AppStatusColors.warning,
+              iconBg: AppStatusColors.warningTint,
             ),
             _StatCard(
-              label: 'Completion Rate',
+              label: 'Completion rate',
               value: '${data.completionRatePercent}%',
               icon: Icons.pie_chart_outline_rounded,
               iconTint: AppColors.primary,
@@ -302,6 +305,31 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             ),
           ],
         ),
+        Text(
+          'Counts bookings by delivery date in the selected range.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        Text(
+          'Completion rate: delivered bookings out of all bookings in the range, including cancelled and unfinished ones.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        Text(
+          'Failed attempts: bookings whose latest delivery attempt failed.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        if (data.totalOrders == 0)
+          Text(
+            'No bookings in this range.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
       ],
     );
   }
@@ -316,11 +344,23 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Volume by Day',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Bookings per day',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              'Last 7 days of the range.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         SurfaceCard(
@@ -348,7 +388,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Rider Leaderboard',
+            'Deliveries by rider',
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -358,7 +398,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
             TestKeys.adminAnalyticsLeaderboardEmpty,
             const EmptyStateCard(
               key: TestKeys.adminAnalyticsLeaderboardEmpty,
-              icon: Icons.emoji_events_outlined,
+              icon: Icons.emoji_events_rounded,
               title: 'No completed deliveries',
               message:
                   'No riders have completed deliveries in this date range.',
@@ -372,7 +412,7 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Rider Leaderboard',
+          'Deliveries by rider',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -422,14 +462,14 @@ class _DateRangeChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: const BorderRadius.all(AppRadii.pill),
           border: Border.all(color: AppColors.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              Icons.calendar_today_outlined,
+              Icons.calendar_today_rounded,
               size: 16,
               color: AppColors.primary,
             ),
@@ -476,12 +516,7 @@ class _StatCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-            child: Icon(icon, color: iconTint, size: 17),
-          ),
+          IconTile(icon: icon, color: iconTint, background: iconBg, size: 36),
           const SizedBox(height: 6),
           Text(
             label,
@@ -544,7 +579,7 @@ class _VolumeBar extends StatelessWidget {
                   height: 10,
                   decoration: BoxDecoration(
                     color: AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
                   ),
                 ),
                 FractionallySizedBox(
@@ -553,7 +588,7 @@ class _VolumeBar extends StatelessWidget {
                     height: 10,
                     decoration: BoxDecoration(
                       color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                   ),
                 ),
@@ -595,7 +630,7 @@ class _LeaderboardRow extends StatelessWidget {
     final medalColors = [
       AppColors.amber,
       AppColors.textSecondary,
-      AppColors.teal,
+      AppColors.accent,
     ];
     final rankColor = rank <= 3
         ? medalColors[rank - 1]
@@ -630,8 +665,8 @@ class _LeaderboardRow extends StatelessWidget {
                 foregroundColor: AppColors.primary,
                 child: Text(
                   _initials(entry.riderName),
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -669,62 +704,87 @@ class _LeaderboardRow extends StatelessWidget {
   }
 }
 
-class _ExportReadyDialog extends StatelessWidget {
+int _csvBookingCount(String csv) {
+  if (csv.isEmpty) return 0;
+  var quoted = false;
+  var separators = 0;
+  for (var i = 0; i < csv.length; i++) {
+    if (csv[i] == '"') {
+      if (quoted && i + 1 < csv.length && csv[i + 1] == '"') {
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (csv[i] == '\n' && !quoted) {
+      separators++;
+    }
+  }
+  return separators - (csv.endsWith('\n') ? 1 : 0);
+}
+
+class _ExportReadyDialog extends ConsumerWidget {
   const _ExportReadyDialog({
     required this.csv,
     required this.rowCount,
     required this.from,
     required this.to,
   });
-
   final String csv;
   final int rowCount;
   final String from;
   final String to;
 
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Export Ready'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: AppColors.tealTint,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_circle_outline_rounded,
-                  color: AppColors.teal,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '$rowCount orders exported',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Date range: $from to $to\nCopy the CSV data to paste into Excel or Google Sheets.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.5,
-            ),
-          ),
-        ],
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: csv));
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.of(context).pop();
+    messenger?.showSnackBar(
+      const SnackBar(
+        content: Text('Data copied. Paste it into a spreadsheet.'),
       ),
+    );
+  }
+
+  Future<void> _share(BuildContext context, WidgetRef ref) async {
+    try {
+      final outcome = await ref
+          .read(fileSharerProvider)
+          .shareText(
+            fileName: 'renier-bookings-$from-to-$to.csv',
+            contents: csv,
+            mimeType: 'text/csv',
+          );
+      if (!context.mounted) return;
+      if (outcome == FileShareOutcome.shared) {
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(const SnackBar(content: Text('File shared.')));
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "We couldn't open the share options. Try Copy data instead.",
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AlertDialog(
+      title: const Text('Export ready'),
+      content: Text(
+        '${rowCount == 0 ? 'No bookings' : '$rowCount bookings'}, delivery dates ${_formatExportDate(from)} to ${_formatExportDate(to)}.${rowCount == 0 ? '' : ' CSV is a spreadsheet file that opens in Excel or Google Sheets.'}',
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+      ),
+      // Stacked on a phone: keep Share file on top, Close at the bottom.
+      actionsOverflowDirection: VerticalDirection.up,
       actions: [
         TestKeys.semantics(
           TestKeys.adminAnalyticsExportClose,
@@ -734,22 +794,25 @@ class _ExportReadyDialog extends StatelessWidget {
             child: const Text('Close'),
           ),
         ),
-        TestKeys.semantics(
-          TestKeys.adminAnalyticsExportCopy,
-          FilledButton.icon(
-            key: TestKeys.adminAnalyticsExportCopy,
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: csv));
-              Navigator.of(context).pop();
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                const SnackBar(content: Text('CSV copied to clipboard')),
-              );
-            },
-            icon: const Icon(Icons.copy_rounded, size: 18),
-            label: const Text('Copy CSV'),
+        if (rowCount > 0) ...[
+          TestKeys.semantics(
+            TestKeys.adminAnalyticsExportCopy,
+            TextButton.icon(
+              key: TestKeys.adminAnalyticsExportCopy,
+              onPressed: () => _copy(context),
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: const Text('Copy data'),
+            ),
           ),
-        ),
+          FilledButton(
+            onPressed: () => _share(context, ref),
+            child: const Text('Share file'),
+          ),
+        ],
       ],
     );
   }
 }
+
+String _formatExportDate(String key) =>
+    formatPhilippineCalendarDate(DateTime.parse(key), 'MMM d');

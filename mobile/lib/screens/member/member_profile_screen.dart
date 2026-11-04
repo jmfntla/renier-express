@@ -104,7 +104,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -116,9 +116,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 const SizedBox(height: 14),
                                 Text(
                                   fullName,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
+                                  style: Theme.of(context).textTheme.titleLarge
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 6),
@@ -140,7 +138,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                       const Icon(
                                         Icons.verified_rounded,
                                         size: 16,
-                                        color: AppColors.teal,
+                                        color: AppStatusColors.success,
                                       ),
                                     ],
                                   ],
@@ -151,7 +149,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
-                                        Icons.phone_outlined,
+                                        Icons.phone_rounded,
                                         size: 13,
                                         color: AppColors.textTertiary,
                                       ),
@@ -162,7 +160,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                             .textTheme
                                             .bodySmall
                                             ?.copyWith(
-                                              color: AppColors.textTertiary,
+                                              color: AppColors.textSecondary,
                                             ),
                                       ),
                                     ],
@@ -172,7 +170,9 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 Text(
                                   memberSince,
                                   style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: AppColors.textTertiary),
+                                      ?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
                                 ),
                               ],
                             ),
@@ -180,28 +180,22 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           const SizedBox(height: 20),
                           SurfaceCard(
                             tint: isApproved
-                                ? AppColors.tealTint
-                                : AppColors.amberTint,
+                                ? AppStatusColors.successTint
+                                : AppStatusColors.warningTint,
                             borderColor: isApproved
-                                ? AppColors.tealTint
-                                : AppColors.amberTint,
+                                ? AppStatusColors.successTint
+                                : AppStatusColors.warningTint,
                             child: Row(
                               children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.surface,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    isApproved
-                                        ? Icons.check_circle_outline_rounded
-                                        : Icons.schedule_rounded,
-                                    color: isApproved
-                                        ? AppColors.teal
-                                        : AppColors.amber,
-                                  ),
+                                IconTile(
+                                  icon: isApproved
+                                      ? Icons.check_circle_outline_rounded
+                                      : Icons.schedule_rounded,
+                                  size: 36,
+                                  background: AppColors.surface,
+                                  color: isApproved
+                                      ? AppStatusColors.success
+                                      : AppStatusColors.warning,
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -215,11 +209,11 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                             : 'Account Pending Verification',
                                         style: Theme.of(context)
                                             .textTheme
-                                            .titleMedium
+                                            .titleSmall
                                             ?.copyWith(
                                               color: isApproved
-                                                  ? AppColors.teal
-                                                  : AppColors.amber,
+                                                  ? AppStatusColors.success
+                                                  : AppStatusColors.warning,
                                               fontWeight: FontWeight.w700,
                                             ),
                                       ),
@@ -233,8 +227,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                             .bodySmall
                                             ?.copyWith(
                                               color: isApproved
-                                                  ? AppColors.teal
-                                                  : AppColors.amber,
+                                                  ? AppStatusColors.success
+                                                  : AppStatusColors.warning,
                                             ),
                                       ),
                                     ],
@@ -260,7 +254,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 Expanded(
                                   child: _ProfileStat(
                                     icon: Icons.check_rounded,
-                                    iconColor: AppColors.teal,
+                                    iconColor: AppStatusColors.success,
                                     value: completedBookings.toString(),
                                     label: 'Completed',
                                   ),
@@ -269,7 +263,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 Expanded(
                                   child: _ProfileStat(
                                     icon: Icons.hourglass_top_rounded,
-                                    iconColor: AppColors.amber,
+                                    iconColor: AppStatusColors.inProgress,
                                     value: activeBookings.toString(),
                                     label: 'Active',
                                   ),
@@ -283,10 +277,10 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           ),
                           Text(
                             'Account Settings',
-                            style: Theme.of(context).textTheme.bodySmall
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
                                 ),
                           ),
                           const SizedBox(height: 10),
@@ -300,7 +294,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     context.push('/account/edit-profile'),
                               ),
                               _SettingsItem(
-                                icon: Icons.location_on_outlined,
+                                icon: Icons.location_on_rounded,
                                 label: 'Saved Addresses',
                                 testKey: TestKeys.memberProfileSavedAddresses,
                                 onTap: () =>
@@ -333,10 +327,10 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           const SizedBox(height: 18),
                           Text(
                             'Support & Info',
-                            style: Theme.of(context).textTheme.bodySmall
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
                                 ),
                           ),
                           const SizedBox(height: 10),
@@ -349,7 +343,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 onTap: () => context.push('/help-faqs'),
                               ),
                               _SettingsItem(
-                                icon: Icons.content_paste_search_outlined,
+                                icon: Icons.content_paste_search_rounded,
                                 label: 'Delivery Guidelines',
                                 testKey:
                                     TestKeys.memberProfileDeliveryGuidelines,
@@ -357,19 +351,19 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     context.push('/delivery-guidelines'),
                               ),
                               _SettingsItem(
-                                icon: Icons.forum_outlined,
+                                icon: Icons.forum_rounded,
                                 label: 'Contact Support',
                                 testKey: TestKeys.memberProfileContactSupport,
                                 onTap: () => context.push('/contact-support'),
                               ),
                               _SettingsItem(
-                                icon: Icons.description_outlined,
+                                icon: Icons.description_rounded,
                                 label: 'Terms of Service',
                                 testKey: TestKeys.memberProfileTermsOfService,
                                 onTap: () => context.push('/terms-of-service'),
                               ),
                               _SettingsItem(
-                                icon: Icons.shield_outlined,
+                                icon: Icons.shield_rounded,
                                 label: 'Privacy Policy',
                                 testKey: TestKeys.memberProfilePrivacyPolicy,
                                 onTap: () => context.push('/privacy-policy'),
@@ -387,13 +381,13 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               key: TestKeys.memberProfileLogout,
                               onPressed: _logout,
                               style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(54),
+                                minimumSize: const Size.fromHeight(52),
                                 foregroundColor: AppColors.primary,
                                 side: const BorderSide(
                                   color: AppColors.primary,
                                 ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.all(AppRadii.sm),
                                 ),
                               ),
                               child: const Text('Sign Out'),
@@ -457,7 +451,7 @@ class _ProfileStat extends StatelessWidget {
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
-            ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -523,15 +517,18 @@ class _SettingsRow extends StatelessWidget {
         key: item.testKey,
         onTap: item.onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Icon(item.icon, size: 20, color: AppColors.textSecondary),
+              IconTile.neutral(icon: item.icon, size: 36),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   item.label,
-                  style: Theme.of(context).textTheme.bodyLarge,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
               const Icon(

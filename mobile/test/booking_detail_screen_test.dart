@@ -812,7 +812,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_timelineDotColor(tester, 'history-1'), AppStatusColors.success);
-      expect(_timelineDotColor(tester, 'history-1'), isNot(AppColors.teal));
+      expect(_timelineDotColor(tester, 'history-1'), isNot(AppColors.accent));
     });
   });
 }

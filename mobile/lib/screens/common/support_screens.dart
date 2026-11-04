@@ -1,8 +1,8 @@
 import '../../config/test_keys.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/design_tokens.dart';
-import '../../utils/launcher_utils.dart';
 import '../../widgets/app_ui.dart';
 
 // ── Shared layout helpers ─────────────────────────────────────────────────────
@@ -31,7 +31,7 @@ class _InfoPage extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 for (final section in sections) ...[
                   _SectionCard(section: section),
@@ -70,7 +70,7 @@ class _SectionCard extends StatelessWidget {
         children: [
           Text(
             section.heading,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: AppColors.primary,
               fontWeight: FontWeight.w700,
             ),
@@ -133,15 +133,15 @@ class HelpFaqsScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'How do I place a booking?',
-              a: 'Select Book a delivery on Home. Enter your pickup address, delivery address, recipient details, and item details, choose a date, then review and confirm your booking.',
+              a: 'Select Book a delivery on Home. Enter the pickup address, delivery address and recipient details, review the fee, then confirm your booking.',
             ),
             _Entry(
               q: 'Why is my account pending?',
-              a: 'New accounts require admin approval, which typically takes 1–2 business days. You will be notified via the app once your account is verified.',
+              a: 'New accounts need administrator approval, which typically takes 1-2 business days. You will get a notification when your account is approved. You can update your name and mobile number in the Profile tab while you wait.',
             ),
             _Entry(
-              q: 'Can I place a booking on the same day?',
-              a: 'Yes. Request same-day pickup before the daily cutoff shown on the booking form, subject to rider availability. The rider has 10 minutes to accept. If the rider declines or does not answer, your pickup moves to the next day.',
+              q: 'Can I book a same-day pickup?',
+              a: 'Yes, before the daily cutoff shown on the booking form, when a rider on a route today is near your pickup address. The rider has 10 minutes to accept. If the rider declines or does not answer, your pickup moves to the next day.',
             ),
           ],
         ),
@@ -150,19 +150,23 @@ class HelpFaqsScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'What areas do you serve?',
-              a: 'We currently serve Metro Manila, Bulacan, Pampanga, Laguna, and Rizal. The booking form will alert you if your address is outside our coverage zone.',
+              a: 'We currently serve Metro Manila and select nearby areas. The booking form tells you if an address is outside the service area.',
             ),
             _Entry(
               q: 'How do I track my delivery?',
-              a: 'Open your booking from the Orders tab to view real-time status updates and see which rider has been assigned to your package.',
+              a: 'Open the order from the Orders tab to see its status updates. While it is out for delivery, the order shows your rider and their last recorded location.',
             ),
             _Entry(
               q: 'What if nobody is home at delivery?',
-              a: 'If nobody can receive the parcel, the rider brings it back and the order is marked as a failed attempt. Open the booking and reschedule it to a new delivery date, or contact support for help.',
+              a: 'Your rider will attempt delivery. If it is unsuccessful after the maximum attempts, the order is marked as failed. Please contact support to arrange a re-delivery.',
             ),
             _Entry(
               q: 'Can I cancel a booking?',
               a: 'Bookings can be cancelled before they are assigned to a batch. Once a rider has picked up your package, cancellation is no longer possible.',
+            ),
+            _Entry(
+              q: 'Where are my orders?',
+              a: 'Open the Orders tab and search by booking reference, recipient or delivery address.',
             ),
           ],
         ),
@@ -171,11 +175,11 @@ class HelpFaqsScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'What is the delivery fee?',
-              a: 'A flat delivery fee applies. The booking form shows the current fee before you confirm.',
+              a: 'A flat delivery fee applies to each booking, regardless of distance within the service area. The booking form shows the current fee before you confirm.',
             ),
             _Entry(
-              q: 'How does Cash on Delivery (COD) work?',
-              a: 'If you select COD, your recipient pays the item amount plus the flat delivery fee upon receipt. The booking form shows the current fee before you confirm. Enter the correct item amount when placing your booking.',
+              q: 'How does cash on delivery (COD) work?',
+              a: 'If you choose COD, your recipient pays the item amount plus the delivery fee on receipt. Enter the correct item amount when you book.',
             ),
           ],
         ),
@@ -183,12 +187,12 @@ class HelpFaqsScreen extends StatelessWidget {
           heading: 'Account & Security',
           entries: [
             _Entry(
-              q: 'How do I change my password or email?',
-              a: 'Go to Profile → Change Password or Change Email. You will need your current password to make these changes.',
+              q: 'How do I change my account details?',
+              a: 'Open the Profile tab to edit your name and mobile number, or change your email and password. You need your current password. A new email is confirmed with a 6-digit code sent to it. Changing your password signs out your other devices.',
             ),
             _Entry(
-              q: 'I forgot my password. What do I do?',
-              a: 'Use the "Forgot Password" link on the login screen. We email a 6-digit code to your account email. Enter it with your new password within 10 minutes. If you still have trouble, contact support.',
+              q: 'I forgot my password.',
+              a: 'Use the "Forgot Password" link on the login screen to request a password reset. We email a 6-digit code to your account email. Enter it with your new password within 10 minutes. If the code does not arrive, request a new one after a minute.',
             ),
           ],
         ),
@@ -279,19 +283,19 @@ class PrivacyPolicyScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'Account information',
-              a: 'We collect the name, email address, and contact number you provide at registration and when updating your profile.',
+              a: 'We collect the name, email address and contact number you give at registration and when you update your profile.',
             ),
             _Entry(
               q: 'Booking and order data',
-              a: 'We store pickup addresses, delivery addresses, recipient details, and order history to fulfil and manage your deliveries.',
+              a: 'We store pickup addresses, delivery addresses, recipient details and order history to carry out and manage your deliveries.',
             ),
             _Entry(
               q: 'Device and usage data',
-              a: 'We collect device identifiers and usage logs to improve app performance and diagnose issues.',
+              a: 'We collect device identifiers and usage logs to improve the service and diagnose problems.',
             ),
             _Entry(
               q: 'Location data',
-              a: 'Rider accounts share real-time location during active deliveries to enable route tracking. Member accounts do not have background location access.',
+              a: 'Rider accounts share their location during active deliveries so deliveries can be tracked. Member accounts do not share background location.',
             ),
           ],
         ),
@@ -300,15 +304,15 @@ class PrivacyPolicyScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'Service delivery',
-              a: 'Your data is used to process bookings, assign riders, and notify you of status updates via push notifications.',
+              a: 'Your data is used to process bookings, assign riders and send you notifications about status updates.',
             ),
             _Entry(
               q: 'Service improvement',
-              a: 'Aggregated, anonymised usage data helps us improve routing algorithms and app features.',
+              a: 'Aggregated, anonymised usage data helps us improve routing and service features.',
             ),
             _Entry(
               q: 'Legal compliance',
-              a: 'We may retain and share data as required to comply with applicable Philippine laws and regulations.',
+              a: 'We may keep and share data as required to comply with applicable Philippine laws and regulations.',
             ),
           ],
         ),
@@ -317,11 +321,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'Do you sell my data?',
-              a: 'No. We do not sell, rent, or trade your personal data to any third party.',
+              a: 'No. We do not sell, rent or trade your personal data to any third party.',
             ),
             _Entry(
               q: 'Who can see my booking details?',
-              a: 'Your assigned rider can see the pickup and delivery addresses for active deliveries only. Admin staff can access booking records for operational purposes.',
+              a: 'Your assigned rider can see the pickup and delivery addresses for active deliveries only. Administrators can access booking records for operational purposes.',
             ),
           ],
         ),
@@ -330,11 +334,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'Access and correction',
-              a: 'You can view and update your profile information at any time in the app under Profile → Edit Profile.',
+              a: 'You can view and update your profile information at any time in the Profile tab.',
             ),
             _Entry(
               q: 'Account deletion',
-              a: 'To request deletion of your account and associated data, contact us at privacy@renierexpress.com. We will process your request within 30 days.',
+              a: 'To request deletion of your account and its data, contact support through the Contact Support screen in this app. We will process your request within 30 days.',
             ),
           ],
         ),
@@ -347,7 +351,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
             _Entry(
               q: 'Policy updates',
-              a: 'This Privacy Policy may be updated periodically. Significant changes will be communicated through an in-app notification.',
+              a: 'This Privacy Policy may be updated from time to time. Significant changes will be announced in a notification.',
             ),
           ],
         ),
@@ -379,7 +383,7 @@ class ContactSupportScreen extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 SurfaceCard(
                   child: Column(
@@ -407,46 +411,33 @@ class ContactSupportScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       TestKeys.semantics(
-                        TestKeys.supportContactRow('Email'),
+                        TestKeys.supportContactRow('Renier Alvarez'),
                         _ContactRow(
-                          key: TestKeys.supportContactRow('Email'),
-                          icon: Icons.mail_outline_rounded,
+                          key: TestKeys.supportContactRow('Renier Alvarez'),
+                          icon: Icons.chat_bubble_outline_rounded,
                           iconBg: AppColors.primaryTint,
                           iconColor: AppColors.primary,
-                          label: 'Email',
-                          value: 'support@renierexpress.com',
-                          onTap: () => launchEmail(
-                            'support@renierexpress.com',
-                            subject: 'Support Request',
+                          label: 'Facebook',
+                          value: 'Renier Alvarez',
+                          onTap: () => launchUrl(
+                            Uri.parse('https://www.facebook.com/renier.alvarez.1'),
+                            mode: LaunchMode.externalApplication,
                           ),
                         ),
                       ),
                       const Divider(height: 1, color: AppColors.border),
                       TestKeys.semantics(
-                        TestKeys.supportContactRow('Phone'),
+                        TestKeys.supportContactRow('Nette Flores'),
                         _ContactRow(
-                          key: TestKeys.supportContactRow('Phone'),
-                          icon: Icons.phone_outlined,
-                          iconBg: AppColors.tealTint,
-                          iconColor: AppColors.teal,
-                          label: 'Phone',
-                          value: '+63 2 8700 0000',
-                          onTap: () => launchCall('+63280700000'),
-                        ),
-                      ),
-                      const Divider(height: 1, color: AppColors.border),
-                      TestKeys.semantics(
-                        TestKeys.supportContactRow('SMS Viber'),
-                        _ContactRow(
-                          key: TestKeys.supportContactRow('SMS Viber'),
+                          key: TestKeys.supportContactRow('Nette Flores'),
                           icon: Icons.chat_bubble_outline_rounded,
-                          iconBg: AppColors.amberTint,
-                          iconColor: AppColors.amber,
-                          label: 'SMS / Viber',
-                          value: '+63 917 000 0000',
-                          onTap: () => launchSms(
-                            '+639170000000',
-                            body: 'Hi Renier Express Support,',
+                          iconBg: AppColors.primaryTint,
+                          iconColor: AppColors.primary,
+                          label: 'Facebook',
+                          value: 'Nette Flores',
+                          onTap: () => launchUrl(
+                            Uri.parse('https://www.facebook.com/borjnethe'),
+                            mode: LaunchMode.externalApplication,
                           ),
                         ),
                       ),
@@ -460,9 +451,8 @@ class ContactSupportScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Business Hours',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 10),
                       _HoursRow(
@@ -483,9 +473,8 @@ class ContactSupportScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Tips for faster support',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 10),
                       _TipRow(
@@ -494,12 +483,12 @@ class ContactSupportScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       _TipRow(
-                        icon: Icons.person_outline,
+                        icon: Icons.person_outline_rounded,
                         text: 'Provide your registered name or email',
                       ),
                       const SizedBox(height: 6),
                       _TipRow(
-                        icon: Icons.description_outlined,
+                        icon: Icons.description_rounded,
                         text: 'Describe the issue as clearly as possible',
                       ),
                     ],
@@ -540,11 +529,11 @@ class _ContactRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-              child: Icon(icon, size: 18, color: iconColor),
+            IconTile(
+              icon: icon,
+              background: iconBg,
+              color: iconColor,
+              size: 36,
             ),
             const SizedBox(width: 12),
             Expanded(

@@ -120,7 +120,7 @@ class _AdminInviteCodesScreenState
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
                 children: [
                   if (snapshot.connectionState == ConnectionState.waiting)
                     const Padding(
@@ -133,7 +133,8 @@ class _AdminInviteCodesScreenState
                       EmptyStateCard(
                         key: TestKeys.adminInviteError,
                         icon: Icons.error_outline_rounded,
-                        title: 'Failed to load invite codes',
+                        title:
+                            "We couldn't load invite codes. Go back and open this screen again.",
                         message: describeError(ref, snapshot.error),
                       ),
                     )
@@ -165,8 +166,8 @@ class _AdminInviteCodesScreenState
                               ? 'No invite codes yet'
                               : 'Nothing in this filter',
                           message: all.isEmpty
-                              ? 'Generate a code from the dashboard to invite a member without a DCPH ID.'
-                              : 'No invite codes match the selected status.',
+                              ? 'Create a code from Home to invite a member without a Diecast Philippines (DCPH) ID.'
+                              : 'No invite codes match the selected status. Choose a different status.',
                         ),
                       )
                     else
@@ -213,8 +214,8 @@ class _SummaryRow extends StatelessWidget {
               key: TestKeys.adminInviteStatPending,
               label: 'Live',
               value: '$live',
-              icon: Icons.timer_outlined,
-              accent: AppColors.teal,
+              icon: Icons.timer_rounded,
+              accent: AppStatusColors.success,
             ),
           ),
         ),
@@ -227,7 +228,7 @@ class _SummaryRow extends StatelessWidget {
               label: 'Used',
               value: '$used',
               icon: Icons.how_to_reg_rounded,
-              accent: AppColors.primary,
+              accent: AppStatusColors.confirmed,
             ),
           ),
         ),
@@ -239,8 +240,8 @@ class _SummaryRow extends StatelessWidget {
               key: TestKeys.adminInviteStatExpired,
               label: 'Expired',
               value: '$expired',
-              icon: Icons.timer_off_outlined,
-              accent: AppColors.amber,
+              icon: Icons.timer_off_rounded,
+              accent: AppStatusColors.neutral,
             ),
           ),
         ),
@@ -274,6 +275,17 @@ class _FilterBar extends StatelessWidget {
               ChoiceChip(
                 key: TestKeys.adminInviteFilter(entry.value),
                 label: Text(entry.value),
+                backgroundColor: AppColors.surface,
+                selectedColor: AppColors.primaryTint,
+                checkmarkColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.border),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(AppRadii.pill),
+                ),
+                labelStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
                 selected: selected == entry.key,
                 onSelected: (_) => onChanged(entry.key),
               ),
@@ -341,22 +353,22 @@ class _InviteCodeCard extends StatelessWidget {
                 const InfoPill(
                   label: 'Used',
                   icon: Icons.how_to_reg_rounded,
-                  backgroundColor: AppColors.primaryTint,
-                  foregroundColor: AppColors.primary,
+                  backgroundColor: AppStatusColors.confirmedTint,
+                  foregroundColor: AppStatusColors.confirmed,
                 )
               else if (isLive)
                 const InfoPill(
                   label: 'Live',
-                  icon: Icons.timer_outlined,
-                  backgroundColor: AppColors.tealTint,
-                  foregroundColor: AppColors.teal,
+                  icon: Icons.timer_rounded,
+                  backgroundColor: AppStatusColors.successTint,
+                  foregroundColor: AppStatusColors.success,
                 )
               else
                 const InfoPill(
                   label: 'Expired',
-                  icon: Icons.timer_off_outlined,
-                  backgroundColor: AppColors.amberTint,
-                  foregroundColor: AppColors.amber,
+                  icon: Icons.timer_off_rounded,
+                  backgroundColor: AppStatusColors.neutralTint,
+                  foregroundColor: AppStatusColors.neutral,
                 ),
               if (isLive)
                 TestKeys.semantics(
@@ -373,9 +385,9 @@ class _InviteCodeCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _DetailLine(
-            icon: Icons.event_available_outlined,
+            icon: Icons.event_available_rounded,
             text:
-                'Generated ${formatPhilippineRaw(invite.createdAt, 'MMM d, y h:mm a', fallback: 'recently')}'
+                'Created ${formatPhilippineRaw(invite.createdAt, 'MMM d, y h:mm a', fallback: 'recently')}'
                 '${invite.createdByName != null ? ' by ${invite.createdByName}' : ''}',
           ),
           if (used) ...[
@@ -383,17 +395,17 @@ class _InviteCodeCard extends StatelessWidget {
             _DetailLine(
               icon: Icons.person_outline_rounded,
               text:
-                  'Redeemed by ${invite.usedByName ?? 'a new member'} on '
+                  'Used by ${invite.usedByName ?? 'a new member'} on '
                   '${formatPhilippineRaw(invite.usedAt, 'MMM d, y h:mm a', fallback: 'an unknown date')}',
             ),
           ] else ...[
             const SizedBox(height: 4),
             _DetailLine(
-              icon: isLive ? Icons.timer_outlined : Icons.timer_off_outlined,
+              icon: isLive ? Icons.timer_rounded : Icons.timer_off_rounded,
               text: isLive
                   ? '$_remainingLabel — unused'
                   : 'Expired ${formatPhilippineRaw(invite.expiresAt, 'MMM d, y h:mm a', fallback: '')} — never used',
-              accent: isLive ? AppColors.teal : AppColors.textTertiary,
+              accent: isLive ? AppStatusColors.success : AppColors.textTertiary,
             ),
           ],
         ],

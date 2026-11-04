@@ -9,13 +9,8 @@ import 'package:google_fonts/google_fonts.dart';
 Future<void> installFormTestFonts() async {
   GoogleFonts.config.allowRuntimeFetching = false;
   final fonts = <String, ByteData>{};
-  for (final family in ['BeVietnamPro', 'PlusJakartaSans']) {
-    final filename = family == 'BeVietnamPro'
-        ? 'BeVietnamPro-Regular.ttf'
-        : 'PlusJakartaSans.ttf';
-    final bytes = await File('test/fixtures/fonts/$filename').readAsBytes();
-    fonts[family] = ByteData.sublistView(bytes);
-  }
+  final bytes = await File('test/fixtures/fonts/Geist.ttf').readAsBytes();
+  fonts['Geist'] = ByteData.sublistView(bytes);
   const variants = [
     'Thin',
     'ExtraLight',

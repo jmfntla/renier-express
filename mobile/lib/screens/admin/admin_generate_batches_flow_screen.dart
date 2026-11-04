@@ -37,9 +37,6 @@ class _AdminGenerateBatchesFlowScreenState
   String? _previewError;
   BatchPreviewSummary? _previewSummary;
   CapacitySummary? _capacity;
-  Timer? _processingTimer;
-  int _processingIndex = 0;
-  double _processingProgress = 0.18;
   List<BatchSummary> _reviewBatches = const [];
   Map<String, BatchDetail> _reviewBatchDetails = const {};
   Set<String> _loadingReviewBatchIds = <String>{};
@@ -59,13 +56,6 @@ class _AdminGenerateBatchesFlowScreenState
   // Passed to the backend so DBSCAN penalises re-joining the same cluster.
   final Map<String, ({double lat, double lng})> _removedStopExclusions = {};
 
-  static const List<String> _processingMessages = [
-    'Filtering scheduled stops by hub...',
-    'Grouping nearby stops into batches...',
-    'Previewing route order...',
-    'Finalizing...',
-  ];
-
   int get _pendingStopCount => _previewSummary?.stopCount ?? 0;
 
   bool get _hasConstraintConflict =>
@@ -79,7 +69,6 @@ class _AdminGenerateBatchesFlowScreenState
 
   @override
   void dispose() {
-    _processingTimer?.cancel();
     _reviewScrollController.dispose();
     super.dispose();
   }
@@ -193,28 +182,6 @@ class _AdminGenerateBatchesFlowScreenState
     await _loadPreview(forceRefresh: true);
   }
 
-  void _startProcessingTicker() {
-    _processingTimer?.cancel();
-    _processingIndex = 0;
-    _processingProgress = 0.18;
-    _processingTimer = Timer.periodic(const Duration(milliseconds: 700), (
-      timer,
-    ) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      setState(() {
-        if (_processingIndex < _processingMessages.length - 1) {
-          _processingIndex += 1;
-        }
-        _processingProgress = (_processingProgress + 0.22)
-            .clamp(0.18, 0.92)
-            .toDouble();
-      });
-    });
-  }
-
   Future<void> _startGeneration() async {
     if (_pendingStopCount <= 0 || _isPreviewLoading || _hasConstraintConflict) {
       return;
@@ -238,12 +205,9 @@ class _AdminGenerateBatchesFlowScreenState
     setState(() {
       _confirmedAvailableRiderIds = confirmedIds;
       _step = _GenerateFlowStep.processing;
-      _processingIndex = 0;
-      _processingProgress = 0.18;
       _cancelAfterProcessing = false;
       _removedStopExclusions.clear();
     });
-    _startProcessingTicker();
 
     try {
       final repository = ref.read(backendRepositoryProvider);
@@ -262,7 +226,6 @@ class _AdminGenerateBatchesFlowScreenState
         return;
       }
 
-      _processingTimer?.cancel();
       if (_cancelAfterProcessing) {
         final discarded = await _discardDraftBatchesForSelectedDate();
         if (!mounted) {
@@ -275,7 +238,6 @@ class _AdminGenerateBatchesFlowScreenState
       }
       setState(() {
         _unassignedStops = result.unassignedStops;
-        _processingProgress = 1;
         _step = _GenerateFlowStep.review;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -284,7 +246,6 @@ class _AdminGenerateBatchesFlowScreenState
         }
       });
     } catch (error) {
-      _processingTimer?.cancel();
       final discarded = await _discardDraftBatchesForSelectedDate(
         showErrors: false,
       );
@@ -293,11 +254,11 @@ class _AdminGenerateBatchesFlowScreenState
       }
       final failureMessage = discarded
           ? describeError(ref, error)
-          : '${describeError(ref, error)}\n\nDraft cleanup also failed. Re-open Generate Batches and try again before continuing.';
+          : '${describeError(ref, error)}\n\nThe draft batches could not be discarded either. Re-open Create batches and try again before continuing.';
       final retry = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Batch generation failed'),
+          title: const Text('We couldn\'t create the batches'),
           content: Text(failureMessage),
           actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 22),
           actions: [
@@ -480,7 +441,7 @@ class _AdminGenerateBatchesFlowScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Could not load batch preview: ${describeError(ref, error)}',
+              "We couldn't load the batch preview. ${describeError(ref, error)}",
             ),
           ),
         );
@@ -762,7 +723,7 @@ class _AdminGenerateBatchesFlowScreenState
       context: context,
       title: 'Remove batch?',
       message:
-          '${batch.stopCount} stop${batch.stopCount == 1 ? '' : 's'} will become orphaned and must be handled before confirming.',
+          'Deleting this batch keeps its bookings. Its ${batch.stopCount} stop${batch.stopCount == 1 ? '' : 's'} ${batch.stopCount == 1 ? 'waits' : 'wait'} for another batch on ${formatPhilippineCalendarDate(_selectedDate, 'MMM d, yyyy')}; use "Assign Manually" or "Redo batches" to assign them again.',
       confirmLabel: 'Remove',
       destructive: true,
     );
@@ -818,7 +779,7 @@ class _AdminGenerateBatchesFlowScreenState
   }
 
   // Runs with no drafts too: after every draft batch is deleted, the
-  // "still need a batch" card's Regenerate is the way to group the leftovers.
+  // "still need a batch" card's Redo batches is the way to group the leftovers.
   Future<void> _regenerateBatches() async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -1061,9 +1022,9 @@ class _AdminGenerateBatchesFlowScreenState
       if (_step == _GenerateFlowStep.processing) {
         final discardAfterProcessing = await showAppConfirmationDialog(
           context: context,
-          title: 'Stop after generation finishes?',
+          title: 'Discard after batches are created?',
           message:
-              'The server is still generating draft batches. We cannot interrupt that request mid-run, but we can discard the drafts as soon as it finishes so your pending bookings are restored.',
+              'The request keeps running. When it finishes, all draft batches for ${formatPhilippineCalendarDate(_selectedDate, 'MMM d, yyyy')} are discarded and this screen closes.',
           confirmLabel: 'Discard When Ready',
           destructive: true,
         );
@@ -1072,7 +1033,7 @@ class _AdminGenerateBatchesFlowScreenState
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Finishing generation, then discarding the draft batches automatically.',
+                'The batches are still being created. The drafts will be discarded when that finishes.',
               ),
             ),
           );
@@ -1085,7 +1046,7 @@ class _AdminGenerateBatchesFlowScreenState
           context: context,
           title: 'Discard draft batches?',
           message:
-              'These generated batches are still unconfirmed. Leaving now will return their orders to pending bookings.',
+              'Leaving discards the draft batches; their stops wait for another batch on ${formatPhilippineCalendarDate(_selectedDate, 'MMM d, yyyy')}.',
           confirmLabel: 'Discard',
           destructive: true,
         );
@@ -1144,11 +1105,12 @@ class _AdminGenerateBatchesFlowScreenState
     return Column(
       children: [
         CenteredTitleBar(
-          title: 'Generate Batches',
+          title: 'Create batches',
           leading: TestKeys.semantics(
             TestKeys.adminFlowBack,
             IconButton(
               key: TestKeys.adminFlowBack,
+              tooltip: 'Back',
               onPressed: _closeFlow,
               icon: const Icon(Icons.arrow_back_rounded, size: 20),
             ),
@@ -1157,8 +1119,26 @@ class _AdminGenerateBatchesFlowScreenState
         Expanded(
           child: ListView(
             key: const PageStorageKey<String>('generate-batches-select-date'),
-            padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
             children: [
+              Text(
+                'Choose a date and riders, create batches, review them, then confirm.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+              Text(
+                'A batch is a group of pickup and delivery stops for one rider. A hub is the base a batch runs from.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+              Text(
+                'A stop is one pickup or delivery visit. A booking usually has both, and they can fall on different days.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
               const SizedBox(height: 22),
               TestKeys.semantics(
                 TestKeys.adminFlowPickDate,
@@ -1200,7 +1180,7 @@ class _AdminGenerateBatchesFlowScreenState
                   EmptyStateCard(
                     key: TestKeys.adminFlowDateError,
                     icon: Icons.error_outline_rounded,
-                    title: 'Unable to load date summary',
+                    title: "We couldn't load this date's summary",
                     message: _previewError!,
                   ),
                 )
@@ -1225,9 +1205,12 @@ class _AdminGenerateBatchesFlowScreenState
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'Batch Constraints',
+                            'Stops per batch',
                             style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                                ?.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                           const Spacer(),
                           if (_maxStopsPerBatch > 0 || _minStopsPerBatch > 0)
@@ -1254,7 +1237,7 @@ class _AdminGenerateBatchesFlowScreenState
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Set the number of stops per batch before generating.',
+                        'Set the number of stops per batch before creating batches.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -1276,7 +1259,7 @@ class _AdminGenerateBatchesFlowScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
             children: [
               TestKeys.semantics(
@@ -1309,73 +1292,40 @@ class _AdminGenerateBatchesFlowScreenState
   }
 
   Widget _buildProcessingStep() {
-    final stepNumber = _processingIndex.clamp(0, 2) + 1;
-    final percent = (_processingProgress * 100).round();
-
     return Column(
       children: [
         const SizedBox(height: 84),
         Text(
-          'Generating Batches...',
+          'Creating batches...',
           style: Theme.of(
             context,
           ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
-        Text(
-          'Grouping pickup and delivery stops into batches...',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(color: AppColors.textSecondary),
-        ),
         const SizedBox(height: 28),
         const _DrivingMotorcycle(),
         const SizedBox(height: 22),
-        Text(
-          'This may take a moment',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(color: AppColors.textTertiary),
-        ),
         const SizedBox(height: 28),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: SurfaceCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Processing $_pendingStopCount stops...',
+                  'Creating batches for ${formatPhilippineCalendarDate(_selectedDate, 'MMM d, yyyy')}. Please wait.',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Step $stepNumber of 3: ${_processingMessages[_processingIndex.clamp(0, 2)]}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
                 const SizedBox(height: 14),
                 LinearProgressIndicator(
-                  value: _processingProgress,
                   minHeight: 7,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: const BorderRadius.all(AppRadii.pill),
                   valueColor: const AlwaysStoppedAnimation<Color>(
                     AppColors.primary,
                   ),
-                  backgroundColor: AppColors.borderStrong,
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '$percent%',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
+                  backgroundColor: AppColors.border,
                 ),
               ],
             ),
@@ -1386,19 +1336,19 @@ class _AdminGenerateBatchesFlowScreenState
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
             child: SurfaceCard(
-              tint: AppColors.amberTint,
-              borderColor: AppColors.amber.withValues(alpha: 0.32),
+              tint: AppStatusColors.warningTint,
+              borderColor: AppStatusColors.warning.withValues(alpha: 0.28),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
                     Icons.info_outline_rounded,
-                    color: AppColors.amber,
+                    color: AppStatusColors.warning,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Cancellation queued. We are waiting for the current generation request to finish so the draft batches can be discarded safely.',
+                      'The request keeps running. When it finishes, the draft batches for this date are discarded and this screen closes.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textPrimary,
                       ),
@@ -1408,43 +1358,6 @@ class _AdminGenerateBatchesFlowScreenState
               ),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: _processingMessages.map((message) {
-              final index = _processingMessages.indexOf(message);
-              final isComplete = index < _processingIndex;
-              final isActive = index == _processingIndex;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: isComplete || isActive
-                            ? (isActive ? AppColors.primary : AppColors.teal)
-                            : AppColors.borderStrong,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      message,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: isComplete || isActive
-                            ? AppColors.textPrimary
-                            : AppColors.textTertiary,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-        ),
       ],
     );
   }
@@ -1452,9 +1365,21 @@ class _AdminGenerateBatchesFlowScreenState
   Widget _buildReviewStep() {
     final groupedCount = _reviewBatches.fold<int>(
       0,
-      (sum, batch) =>
-          sum + (batch.orderCount > 0 ? batch.orderCount : batch.stopCount),
+      (sum, batch) => sum + batch.stopCount,
     );
+    // Mirrors the Confirm button's onPressed conditions, in the same order.
+    final String? disabledReason;
+    if (!_allBatchesAssigned) {
+      disabledReason = _reviewBatches.isEmpty
+          ? 'Create batches for a date with stops to continue.'
+          : 'Choose a rider for every batch to continue.';
+    } else if (_unassignedStops.isNotEmpty) {
+      disabledReason = 'Assign all stops to a batch to continue.';
+    } else if (_isConfirming || _isDiscardingDrafts || _isConsolidating) {
+      disabledReason = 'Please wait for the current action to finish.';
+    } else {
+      disabledReason = null;
+    }
 
     return Column(
       children: [
@@ -1464,6 +1389,7 @@ class _AdminGenerateBatchesFlowScreenState
             TestKeys.adminFlowBackReview,
             IconButton(
               key: TestKeys.adminFlowBackReview,
+              tooltip: 'Back',
               onPressed: _closeFlow,
               icon: const Icon(Icons.arrow_back_rounded, size: 20),
             ),
@@ -1473,16 +1399,28 @@ class _AdminGenerateBatchesFlowScreenState
           child: ListView(
             key: const PageStorageKey<String>('generate-batches-review'),
             controller: _reviewScrollController,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
               Text(
-                'Generated ${_reviewBatches.length} batches • $groupedCount orders grouped',
+                'Created ${_reviewBatches.length} ${_reviewBatches.length == 1 ? 'batch' : 'batches'} - $groupedCount ${groupedCount == 1 ? 'stop' : 'stops'} grouped',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 14),
+              Text(
+                'Draft batches are not sent to riders until you confirm them.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+              Text(
+                "Match is a rough guide based on the rider's status, coverage area and current load.",
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
               _EconomicsSummaryCard(batches: _reviewBatches),
               const SizedBox(height: 14),
               _MapListToggle(
@@ -1497,7 +1435,7 @@ class _AdminGenerateBatchesFlowScreenState
                   padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
                   decoration: BoxDecoration(
                     color: AppColors.primaryTint,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: const BorderRadius.all(AppRadii.md),
                     border: Border.all(
                       color: AppColors.primary.withValues(alpha: 0.25),
                     ),
@@ -1530,7 +1468,7 @@ class _AdminGenerateBatchesFlowScreenState
                       Padding(
                         padding: const EdgeInsets.only(left: 30),
                         child: Text(
-                          'You cannot confirm until all stops are placed. Assign them manually to an existing batch, or tap "Regenerate Batches..." to group the stops again.',
+                          'Stops are waiting for a batch on ${formatPhilippineCalendarDate(_selectedDate, 'MMM d, yyyy')}. Use "Assign Manually" or "Redo batches" to assign them before confirming.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppColors.textPrimary),
                         ),
@@ -1547,7 +1485,7 @@ class _AdminGenerateBatchesFlowScreenState
                                   ? _regenerateBatches
                                   : null,
                               icon: const Icon(Icons.refresh_rounded, size: 16),
-                              label: const Text('Regenerate'),
+                              label: const Text('Redo batches'),
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -1597,7 +1535,7 @@ class _AdminGenerateBatchesFlowScreenState
                     icon: Icons.grid_view_rounded,
                     title: 'No draft batches to review',
                     message:
-                        'The generated set is empty, or all draft batches were already cleared.',
+                        'No batches were created, or all draft batches were already cleared.',
                   ),
                 )
               else
@@ -1635,7 +1573,7 @@ class _AdminGenerateBatchesFlowScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
             children: [
               if (_reviewBatches.isNotEmpty) ...[
@@ -1653,11 +1591,24 @@ class _AdminGenerateBatchesFlowScreenState
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Regenerate Batches...'),
+                    label: const Text('Redo batches'),
                   ),
                 ),
                 const SizedBox(height: 10),
               ],
+              Text(
+                'Confirming assigns each batch to its rider and notifies the riders and senders.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+              if (disabledReason != null)
+                Text(
+                  disabledReason,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               TestKeys.semantics(
                 TestKeys.adminFlowConfirmAssign,
                 ElevatedButton(
@@ -1676,7 +1627,7 @@ class _AdminGenerateBatchesFlowScreenState
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Confirm & Assign'),
+                      : const Text('Review assignments'),
                 ),
               ),
             ],
@@ -1694,13 +1645,13 @@ class _AdminGenerateBatchesFlowScreenState
           width: 94,
           height: 94,
           decoration: const BoxDecoration(
-            color: AppColors.tealTint,
+            color: AppStatusColors.successTint,
             shape: BoxShape.circle,
           ),
           child: const Icon(
             Icons.check_rounded,
             size: 48,
-            color: AppColors.teal,
+            color: AppStatusColors.success,
           ),
         ),
         const SizedBox(height: 24),
@@ -1721,7 +1672,7 @@ class _AdminGenerateBatchesFlowScreenState
         const SizedBox(height: 28),
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: _successAssignments.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
@@ -1734,7 +1685,7 @@ class _AdminGenerateBatchesFlowScreenState
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
                         Icons.check_rounded,
-                        color: AppColors.teal,
+                        color: AppStatusColors.success,
                         size: 20,
                       ),
                     ),
@@ -1774,7 +1725,7 @@ class _AdminGenerateBatchesFlowScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
             children: [
               TestKeys.semantics(
@@ -1791,7 +1742,7 @@ class _AdminGenerateBatchesFlowScreenState
                 OutlinedButton(
                   key: TestKeys.adminFlowBackToDashboard,
                   onPressed: () => context.go('/admin'),
-                  child: const Text('Back to Dashboard'),
+                  child: const Text('Back to Home'),
                 ),
               ),
             ],
@@ -1816,11 +1767,17 @@ class _GeneratePreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = switch (status) {
-      _CapacityStatus.available => (AppColors.tealTint, AppColors.teal),
-      _CapacityStatus.atCapacity => (AppColors.amberTint, AppColors.amber),
+      _CapacityStatus.available => (
+        AppStatusColors.successTint,
+        AppStatusColors.success,
+      ),
+      _CapacityStatus.atCapacity => (
+        AppStatusColors.warningTint,
+        AppStatusColors.warning,
+      ),
       _CapacityStatus.overCapacity => (
-        AppColors.primaryTint,
-        AppColors.primary,
+        AppStatusColors.errorTint,
+        AppStatusColors.error,
       ),
       _CapacityStatus.unknown => (
         AppColors.surfaceAlt,
@@ -1829,8 +1786,8 @@ class _GeneratePreviewCard extends StatelessWidget {
     };
     final statusLabel = switch (status) {
       _CapacityStatus.available => 'Available',
-      _CapacityStatus.atCapacity => 'At capacity',
-      _CapacityStatus.overCapacity => 'Over capacity!',
+      _CapacityStatus.atCapacity => 'Limit reached',
+      _CapacityStatus.overCapacity => 'Over the limit',
       _CapacityStatus.unknown => 'Unavailable',
     };
 
@@ -1845,7 +1802,7 @@ class _GeneratePreviewCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Schedulable Stops',
+                      'Pickup and delivery stops to plan',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
@@ -1871,17 +1828,23 @@ class _GeneratePreviewCard extends StatelessWidget {
           const Divider(height: 1),
           const SizedBox(height: 12),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Daily Capacity',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: Text(
+                  'Daily booking limit',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-              const Spacer(),
-              Text(
-                '$totalCapacity stops / day',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '$totalCapacity bookings per delivery date',
+                  textAlign: TextAlign.end,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1917,7 +1880,7 @@ class _MapListToggle extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: const BorderRadius.all(AppRadii.md),
       ),
       child: Row(
         children: [
@@ -1965,21 +1928,15 @@ class _ToggleOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: const BorderRadius.all(AppRadii.sm),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: selected ? AppColors.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: selected
-              ? const [
-                  BoxShadow(
-                    color: AppColors.shadow,
-                    blurRadius: 10,
-                    offset: Offset(0, 3),
-                  ),
-                ]
-              : const [],
+          borderRadius: const BorderRadius.all(AppRadii.sm),
+          border: Border.all(
+            color: selected ? AppColors.border : AppColors.surfaceAlt,
+          ),
         ),
         child: Text(
           label,
@@ -2010,7 +1967,7 @@ class _ReviewMapPreview extends StatelessWidget {
     return _buildSelectedPreview(context); /*
       height: 230,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -2032,10 +1989,10 @@ class _ReviewMapPreview extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.map_outlined, color: Colors.white),
+                    const Icon(Icons.map_rounded, color: Colors.white),
                     const SizedBox(width: 8),
                     Text(
-                      'Batch distribution preview',
+                      'Batches on the map',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -2078,7 +2035,7 @@ class _ReviewMapPreview extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '${batch.stopCount} orders • ${formatStatusLabel(batch.hub)}',
+                            '${batch.stopCount} ${batch.stopCount == 1 ? 'stop' : 'stops'} - ${formatStatusLabel(batch.hub)}',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: Colors.white,
                             ),
@@ -2104,10 +2061,10 @@ class _ReviewMapPreview extends StatelessWidget {
         TestKeys.adminFlowSelectBatchHint,
         const EmptyStateCard(
           key: TestKeys.adminFlowSelectBatchHint,
-          icon: Icons.map_outlined,
+          icon: Icons.map_rounded,
           title: 'Select a batch',
           message:
-              'Tap a generated batch below to preview its stops on the map.',
+              'Tap a created batch below to preview its stops on the map.',
         ),
       );
     }
@@ -2138,7 +2095,7 @@ class _ReviewMapPreview extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Batch stop preview',
+                            'Stops in this batch',
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
@@ -2172,8 +2129,8 @@ class _ReviewMapPreview extends StatelessWidget {
                       _StopTypeCountPill(
                         label:
                             '$pickupCount ${_pluralize(pickupCount, 'pickup')}',
-                        backgroundColor: AppColors.tealTint,
-                        foregroundColor: AppColors.teal,
+                        backgroundColor: AppStatusColors.successTint,
+                        foregroundColor: AppStatusColors.success,
                       ),
                     if (deliveryCount > 0)
                       _StopTypeCountPill(
@@ -2186,7 +2143,7 @@ class _ReviewMapPreview extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Tap pin for reference; pickup green, delivery red',
+                  'Tap a pin to see its booking code or address. Green is pickup, red is delivery.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -2221,12 +2178,13 @@ class _ReviewMapPreview extends StatelessWidget {
                 if (!MapsConfig.isConfigured) {
                   return _ReviewMapFallback(
                     title: 'Map preview unavailable',
-                    message: 'Review the stop sequence below.',
+                    message: 'Check the stop order below.',
                     stops: detail.stops,
                   );
                 }
                 return RoutePreviewMap(
                   mapId: 'review-${detail.id}',
+                  fullscreenTitle: 'Stops on the map',
                   hubId: detail.hub,
                   stops: _orderedStops(detail.stops)
                       .asMap()
@@ -2340,9 +2298,9 @@ class _ReviewBatchCard extends StatelessWidget {
                   Text(
                     suggestedRider == null
                         ? 'Suggested rider unavailable'
-                        : 'Suggested: ${suggestedRider!.rider.fullName} (${suggestedRider!.matchPercentage}%)',
+                        : 'Suggested rider: ${suggestedRider!.rider.fullName} (${suggestedRider!.matchPercentage}% match)',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.teal,
+                      color: AppColors.accent,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -2358,8 +2316,9 @@ class _ReviewBatchCard extends StatelessWidget {
                           child: Text(
                             selectedRider == null
                                 ? 'Assign Rider'
-                                : selectedRider!.fullName,
+                                : 'Selected rider: ${selectedRider!.fullName}',
                             overflow: TextOverflow.ellipsis,
+                            maxLines: 2,
                           ),
                         ),),
                       ),
@@ -2391,7 +2350,7 @@ class _ReviewBatchCard extends StatelessWidget {
       borderColor: isSelected ? accent.withValues(alpha: 0.30) : null,
       child: InkWell(
         onTap: previewChild == null ? onSelect : null,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2455,8 +2414,8 @@ class _ReviewBatchCard extends StatelessWidget {
                           _StopTypeCountPill(
                             label:
                                 '${batch.pickupCount} ${_pluralize(batch.pickupCount, 'pickup')}',
-                            backgroundColor: AppColors.tealTint,
-                            foregroundColor: AppColors.teal,
+                            backgroundColor: AppStatusColors.successTint,
+                            foregroundColor: AppStatusColors.success,
                           ),
                           _StopTypeCountPill(
                             label:
@@ -2470,9 +2429,9 @@ class _ReviewBatchCard extends StatelessWidget {
                       Text(
                         suggestedRider == null
                             ? 'Suggested rider unavailable'
-                            : 'Suggested: ${suggestedRider!.rider.fullName} (${suggestedRider!.matchPercentage}%)',
+                            : 'Suggested rider: ${suggestedRider!.rider.fullName} (${suggestedRider!.matchPercentage}% match)',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.teal,
+                          color: AppColors.accent,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -2481,74 +2440,87 @@ class _ReviewBatchCard extends StatelessWidget {
                         previewChild!,
                       ],
                       const SizedBox(height: 12),
-                      Row(
+                      // The rider button gets its own row: at large text sizes
+                      // 'Selected rider: <name>' did not fit beside Edit.
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: TestKeys.semantics(
-                              TestKeys.adminFlowBatchPickRider(batch.id),
-                              OutlinedButton.icon(
-                                key: TestKeys.adminFlowBatchPickRider(batch.id),
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 44),
-                                  side: BorderSide(
-                                    color: selectedRider != null
-                                        ? AppColors.teal
-                                        : AppColors.border,
-                                  ),
-                                  foregroundColor: selectedRider != null
-                                      ? AppColors.teal
-                                      : null,
-                                ),
-                                onPressed: onPickRider,
-                                icon: Icon(
-                                  selectedRider != null
-                                      ? Icons.check_circle_outline_rounded
-                                      : Icons.person_add_alt_1_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  selectedRider == null
-                                      ? 'Assign Rider'
-                                      : selectedRider!.fullName,
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
                           TestKeys.semantics(
-                            TestKeys.adminFlowBatchEdit(batch.id),
-                            FilledButton.icon(
-                              key: TestKeys.adminFlowBatchEdit(batch.id),
-                              style: FilledButton.styleFrom(
+                            TestKeys.adminFlowBatchPickRider(batch.id),
+                            OutlinedButton.icon(
+                              key: TestKeys.adminFlowBatchPickRider(batch.id),
+                              style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 44),
-                                backgroundColor: AppColors.primary,
+                                side: BorderSide(
+                                  color: selectedRider != null
+                                      ? AppColors.accent
+                                      : AppColors.border,
+                                ),
+                                foregroundColor: selectedRider != null
+                                    ? AppColors.accent
+                                    : null,
                               ),
-                              onPressed: onEdit,
-                              icon: const Icon(
-                                Icons.visibility_rounded,
+                              onPressed: onPickRider,
+                              icon: Icon(
+                                selectedRider != null
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.person_add_alt_1_rounded,
                                 size: 18,
                               ),
-                              label: const Text('Edit'),
+                              label: Text(
+                                selectedRider == null
+                                    ? 'Assign Rider'
+                                    : 'Selected rider: ${selectedRider!.fullName}',
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 2,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          TestKeys.semantics(
-                            TestKeys.adminFlowBatchRemove(batch.id),
-                            IconButton(
-                              key: TestKeys.adminFlowBatchRemove(batch.id),
-                              onPressed: onDelete,
-                              style: IconButton.styleFrom(
-                                foregroundColor: AppColors.primary,
-                                minimumSize: const Size(44, 44),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TestKeys.semantics(
+                                  TestKeys.adminFlowBatchEdit(batch.id),
+                                  FilledButton.icon(
+                                    key: TestKeys.adminFlowBatchEdit(batch.id),
+                                    // Secondary to "Review assignments" below, so
+                                    // neutral rather than a second red button.
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 44),
+                                      backgroundColor: AppColors.surface,
+                                      foregroundColor: AppColors.textPrimary,
+                                      side: const BorderSide(
+                                        color: AppColors.borderStrong,
+                                      ),
+                                    ),
+                                    onPressed: onEdit,
+                                    icon: const Icon(
+                                      Icons.visibility_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Edit'),
+                                  ),
+                                ),
                               ),
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 20,
+                              const SizedBox(width: 8),
+                              TestKeys.semantics(
+                                TestKeys.adminFlowBatchRemove(batch.id),
+                                IconButton(
+                                  key: TestKeys.adminFlowBatchRemove(batch.id),
+                                  onPressed: onDelete,
+                                  style: IconButton.styleFrom(
+                                    foregroundColor: AppColors.primary,
+                                    minimumSize: const Size(44, 44),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 20,
+                                  ),
+                                  tooltip: 'Remove batch',
+                                ),
                               ),
-                              tooltip: 'Remove batch',
-                            ),
+                            ],
                           ),
                         ],
                       ),
@@ -2587,7 +2559,7 @@ class _BatchConstraintFields extends StatelessWidget {
       children: [
         BatchConstraintStepper(
           keyPrefix: 'batch_constraints.max',
-          label: 'Max Stops per Batch',
+          label: 'Maximum stops per batch',
           value: maxStops,
           // The other field is left alone. Silently rewriting Min to Max - 1
           // discarded a number the admin had typed in, and did it on the very
@@ -2595,20 +2567,20 @@ class _BatchConstraintFields extends StatelessWidget {
           onChanged: onMaxChanged,
           min: 0,
           max: 40,
-          zeroLabel: 'Auto',
+          zeroLabel: 'No maximum',
         ),
         const Divider(height: 22),
         BatchConstraintStepper(
           keyPrefix: 'batch_constraints.min',
-          label: 'Min Stops per Batch',
+          label: 'Minimum stops per batch',
           subtitle: 'Merge smaller batches',
           value: minStops,
           onChanged: onMinChanged,
           min: 0,
           max: 39,
-          zeroLabel: 'Auto',
+          zeroLabel: 'Keep smaller batches',
           warningText: batchConstraintsConflict(maxStops, minStops)
-              ? 'Min must be less than Max'
+              ? 'Minimum stops must be fewer than maximum stops.'
               : null,
         ),
       ],
@@ -2632,10 +2604,9 @@ class _EconomicsSummaryCard extends StatelessWidget {
     final isEfficient = (totalStops / batches.length) >= 6;
 
     return SurfaceCard(
-      tint: isEfficient ? AppColors.tealTint : AppColors.amberTint,
-      borderColor: (isEfficient ? AppColors.teal : AppColors.amber).withValues(
-        alpha: 0.22,
-      ),
+      tint: isEfficient ? AppColors.accentTint : AppStatusColors.warningTint,
+      borderColor: (isEfficient ? AppColors.accent : AppStatusColors.warning)
+          .withValues(alpha: 0.22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2646,14 +2617,20 @@ class _EconomicsSummaryCard extends StatelessWidget {
                     ? Icons.trending_up_rounded
                     : Icons.warning_amber_rounded,
                 size: 18,
-                color: isEfficient ? AppColors.teal : AppColors.amber,
+                color: isEfficient ? AppColors.accent : AppStatusColors.warning,
               ),
               const SizedBox(width: 8),
-              Text(
-                isEfficient ? 'Batch Economics' : 'Low Stop Density',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: isEfficient ? AppColors.teal : AppColors.amber,
+              Expanded(
+                child: Text(
+                  isEfficient
+                      ? 'Batch size summary'
+                      : 'Some batches have few stops',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: isEfficient
+                        ? AppColors.accent
+                        : AppStatusColors.warning,
+                  ),
                 ),
               ),
             ],
@@ -2664,15 +2641,15 @@ class _EconomicsSummaryCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               _EconMetric(label: 'Batches', value: '${batches.length}'),
-              _EconMetric(label: 'Total Stops', value: '$totalStops'),
-              _EconMetric(label: 'Avg Stops', value: avgStops),
-              _EconMetric(label: 'Min Stops', value: '$minStops'),
+              _EconMetric(label: 'Total stops', value: '$totalStops'),
+              _EconMetric(label: 'Average stops', value: avgStops),
+              _EconMetric(label: 'Smallest batch', value: '$minStops'),
             ],
           ),
           if (!isEfficient) ...[
             const SizedBox(height: 10),
             Text(
-              'Some batches have fewer than 6 stops. Consider using "Regenerate Batches..." to improve per-delivery economics.',
+              'Some batches have fewer than 6 stops. Using "Redo batches" may reduce the cost per delivery.',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: AppColors.textPrimary),
@@ -2762,7 +2739,7 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Auto-assignment limited to selected riders',
+            'Only the riders you pick are suggested for batches.',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -2775,9 +2752,9 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
                 TestKeys.adminFlowRidersEmpty,
                 EmptyStateCard(
                   key: TestKeys.adminFlowRidersEmpty,
-                  icon: Icons.person_off_outlined,
+                  icon: Icons.person_off_rounded,
                   title: 'No riders found',
-                  message: 'Add rider accounts before generating batches.',
+                  message: 'Add rider accounts before creating batches.',
                 ),
               ),
             )
@@ -2794,9 +2771,9 @@ class _RiderAvailabilitySheetState extends State<_RiderAvailabilitySheet> {
                   final rider = widget.riders[index];
                   final isSelected = _selectedIds.contains(rider.id);
                   final statusColor = rider.status == 'available'
-                      ? AppColors.teal
+                      ? AppStatusColors.success
                       : rider.status == 'on_route'
-                      ? AppColors.amber
+                      ? AppStatusColors.inProgress
                       : AppColors.textTertiary;
                   final statusLabel = rider.status == 'available'
                       ? 'Available'
@@ -2874,16 +2851,16 @@ class _StopTypeCountPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: const BorderRadius.all(AppRadii.pill),
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: foregroundColor,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -2905,11 +2882,13 @@ class _ReviewMapFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final orderedStops = _orderedStops(stops);
 
+    // A floor, not a fixed height: at large text sizes the title, message and
+    // stop chips need more than 230px.
     return Container(
-      height: 230,
+      constraints: const BoxConstraints(minHeight: 230),
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -2923,7 +2902,7 @@ class _ReviewMapFallback extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.map_outlined, color: Colors.white),
+                const Icon(Icons.map_rounded, color: Colors.white),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2944,7 +2923,7 @@ class _ReviewMapFallback extends StatelessWidget {
                 height: 1.35,
               ),
             ),
-            const Spacer(),
+            const SizedBox(height: 16),
             if (orderedStops.isNotEmpty)
               Wrap(
                 spacing: 8,
@@ -2963,7 +2942,9 @@ class _ReviewMapFallback extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: (isPickup ? AppColors.teal : AppColors.primary)
+                        // White for pickups: the navy accent vanishes on
+                        // this navy card.
+                        color: (isPickup ? Colors.white : AppColors.primary)
                             .withValues(alpha: 0.75),
                       ),
                     ),
@@ -3053,14 +3034,14 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                     InkWell(
                       key: TestKeys.adminFlowRiderOption(rider.id),
                       onTap: () => setState(() => _selectedRiderId = rider.id),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: const BorderRadius.all(AppRadii.md),
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: selected
                               ? AppColors.primaryTint
                               : AppColors.surface,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: const BorderRadius.all(AppRadii.md),
                           border: Border.all(
                             color: selected
                                 ? AppColors.primary
@@ -3069,14 +3050,14 @@ class _ReviewRiderPickerSheetState extends State<_ReviewRiderPickerSheet> {
                         ),
                         child: Row(
                           children: [
-                            CircleAvatar(
-                              backgroundColor: selected
-                                  ? AppColors.primary
+                            IconTile(
+                              icon: Icons.electric_moped_rounded,
+                              background: selected
+                                  ? AppColors.primaryTint
                                   : AppColors.surfaceAlt,
-                              foregroundColor: selected
-                                  ? Colors.white
-                                  : AppColors.textSecondary,
-                              child: const Icon(Icons.electric_moped_rounded),
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -3170,6 +3151,12 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
               'Confirm Batch Assignment',
               style: Theme.of(context).textTheme.titleLarge,
             ),
+            Text(
+              'Each rider gets their batch and a notification. Senders are told their booking has been assigned.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
             const SizedBox(height: 16),
             Flexible(
               child: ListView.separated(
@@ -3233,7 +3220,7 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
                     ElevatedButton(
                       key: TestKeys.adminFlowDialogConfirm,
                       onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('Confirm'),
+                      child: const Text('Confirm batches and notify riders'),
                     ),
                   ),
                 ),
@@ -3311,7 +3298,9 @@ Color _batchAccent(int index) {
     case 1:
       return AppColors.amber;
     case 2:
-      return AppColors.teal;
+      // A categorical colour, not the navy accent: batches are told apart
+      // by hue, and these markers also sit on the navy map fallback.
+      return const Color(0xFF0E9F8A);
     case 3:
       return AppColors.textSecondary;
     default:
@@ -3360,7 +3349,7 @@ class _ManageUnassignedStopsSheetState
       height: screenHeight * 0.72,
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: AppRadii.md),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -3381,7 +3370,7 @@ class _ManageUnassignedStopsSheetState
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Text(
-              'Unassigned Stops (${pending.length})',
+              'Stops without a batch (${pending.length})',
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -3390,7 +3379,7 @@ class _ManageUnassignedStopsSheetState
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Text(
-              'These stops have no batch yet. Assign each one to a batch.',
+              'Choose a batch for each stop, then tap "Assign".',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -3405,7 +3394,7 @@ class _ManageUnassignedStopsSheetState
                       children: [
                         const Icon(
                           Icons.check_circle_rounded,
-                          color: AppColors.teal,
+                          color: AppStatusColors.success,
                           size: 40,
                         ),
                         const SizedBox(height: 10),
@@ -3478,7 +3467,7 @@ class _ManageUnassignedStopsSheetState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Could not assign stop: ${describeError(ref, error)}',
+              "We couldn't assign this stop. ${describeError(ref, error)}",
             ),
           ),
         );
@@ -3510,7 +3499,7 @@ class _UnassignedStopRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPickup = stop.type == 'pickup';
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
     final typeLabel = isPickup ? 'Pickup' : 'Delivery';
     final address = isPickup
         ? (stop.pickupAddress ?? stop.address)
@@ -3632,7 +3621,7 @@ class _UnassignedStopCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPickup = stop.type == 'pickup';
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
     final typeLabel = isPickup ? 'Pickup' : 'Delivery';
     final address = isPickup
         ? (stop.pickupAddress ?? stop.address)
@@ -3650,15 +3639,8 @@ class _UnassignedStopCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3697,7 +3679,8 @@ class _UnassignedStopCard extends StatelessWidget {
           DropdownButtonFormField<String>(
             initialValue: selectedBatchId,
             isExpanded: true,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
+              labelStyle: fieldLabelStyle(context),
               labelText: 'Assign to batch',
               hintText: 'Select batch',
             ),

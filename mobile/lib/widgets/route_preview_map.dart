@@ -43,6 +43,7 @@ class RoutePreviewMap extends StatefulWidget {
     this.height = 230,
     this.showLegend = true,
     this.showHubMarker = true,
+    this.fullscreenTitle = 'Route Preview',
   });
 
   final String mapId;
@@ -50,6 +51,7 @@ class RoutePreviewMap extends StatefulWidget {
   final String? hubId;
   final double height;
   final bool showLegend;
+  final String fullscreenTitle;
   final bool showHubMarker;
 
   @override
@@ -311,7 +313,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MapFullscreenPage(
-          title: 'Route Preview',
+          title: widget.fullscreenTitle,
           markers: _markers,
           polylines: _polylines,
           initialCamera: _fullscreenInitialCamera(),
@@ -421,7 +423,7 @@ class _RoutePreviewMapState extends State<RoutePreviewMap> {
                           ]
                         : null,
                     const _MapLegendPill(
-                      color: AppColors.teal,
+                      color: AppStatusColors.success,
                       label: 'Pickup',
                     ),
                     const _MapLegendPill(
@@ -540,7 +542,9 @@ class _NumberedMarkerFactory {
       const height = 112.0;
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      final fillColor = isPickup ? AppColors.teal : AppColors.primary;
+      // Green pickups, red deliveries: the redesign's pairing, and what the
+      // map hints ("pickup green, delivery red") already say.
+      final fillColor = isPickup ? AppStatusColors.success : AppColors.primary;
       final shadowPaint = Paint()
         ..color = Colors.black.withValues(alpha: 0.22)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);

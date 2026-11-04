@@ -70,21 +70,13 @@ class _AccountFormPage extends StatelessWidget {
             child: Form(
               key: formKey,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
                 children: [
                   if (header != null) ...[header!, const SizedBox(height: 20)],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: iconBg,
-                          borderRadius: const BorderRadius.all(AppRadii.sm),
-                        ),
-                        child: Icon(icon, color: iconTint, size: 22),
-                      ),
+                      IconTile(icon: icon, color: iconTint, background: iconBg),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -179,7 +171,7 @@ class _SubmitBar extends StatelessWidget {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppColors.surface,
                       ),
                     )
                   : Text(label),
@@ -202,13 +194,7 @@ class _FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: AppColors.textPrimary,
-        ),
-      ),
+      child: Text(text, style: fieldLabelStyle(context)),
     );
   }
 }
@@ -223,9 +209,11 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.primaryTint,
+        color: AppStatusColors.errorTint,
         borderRadius: const BorderRadius.all(AppRadii.sm),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: AppStatusColors.error.withValues(alpha: 0.28),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,14 +221,14 @@ class _ErrorBanner extends StatelessWidget {
           const Icon(
             Icons.error_outline_rounded,
             size: 18,
-            color: AppColors.primary,
+            color: AppStatusColors.error,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.primaryPressed,
+                color: AppStatusColors.error,
                 height: 1.4,
               ),
             ),
@@ -269,7 +257,7 @@ class _ToggleVisibility extends StatelessWidget {
       IconButton(
         key: TestKeys.accountPasswordVisibility(slot),
         icon: Icon(
-          obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded,
           size: 20,
           color: AppColors.textSecondary,
         ),
@@ -562,8 +550,8 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
     return _AccountFormPage(
       title: 'Change Email',
       icon: Icons.mail_outline_rounded,
-      iconTint: AppColors.teal,
-      iconBg: AppColors.tealTint,
+      iconTint: AppColors.accent,
+      iconBg: AppColors.accentTint,
       headline: pending == null ? 'Update your email' : 'Confirm the new email',
       description: pending == null
           ? 'Confirmation via 6-digit code to new email'
@@ -578,11 +566,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
         borderColor: AppColors.border,
         child: Row(
           children: [
-            const Icon(
-              Icons.alternate_email_rounded,
-              size: 18,
-              color: AppColors.textSecondary,
-            ),
+            const IconTile.neutral(icon: Icons.alternate_email_rounded),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -903,11 +887,11 @@ class _PasswordStrengthMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     const labels = ['Very weak', 'Weak', 'Fair', 'Good', 'Strong'];
     const colors = [
-      AppColors.primary,
-      AppColors.primary,
-      AppColors.amber,
-      AppColors.teal,
-      AppColors.teal,
+      AppStatusColors.error,
+      AppStatusColors.error,
+      AppStatusColors.warning,
+      AppStatusColors.success,
+      AppStatusColors.success,
     ];
     final score = _score;
 
@@ -919,7 +903,7 @@ class _PasswordStrengthMeter extends StatelessWidget {
               height: 4,
               decoration: BoxDecoration(
                 color: i < score ? colors[score] : AppColors.border,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: const BorderRadius.all(AppRadii.pill),
               ),
             ),
           ),

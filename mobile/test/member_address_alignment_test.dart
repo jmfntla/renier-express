@@ -259,7 +259,7 @@ void main() {
     final existing = _address('home', 'Home');
     final repo = _Repository(senders: [existing]);
     await _pump(tester, const SavedAddressesScreen(), repo);
-    await _tap(tester, find.byIcon(Icons.edit_outlined).first);
+    await _tap(tester, find.byIcon(Icons.edit_rounded).first);
     await _enter(tester, _field('Label *'), ' HOME ');
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(repo.updated.single.id, existing.id);
@@ -273,7 +273,7 @@ void main() {
       senders: [_address('home', 'Home'), _address('office', 'Office')],
     );
     await _pump(tester, const SavedAddressesScreen(), repo);
-    await _tap(tester, find.byIcon(Icons.edit_outlined).first);
+    await _tap(tester, find.byIcon(Icons.edit_rounded).first);
     await _enter(tester, _field('Label *'), ' office ');
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(
@@ -290,7 +290,7 @@ void main() {
       senders: [_address('home', 'Home', lat: 0, lng: 0)],
     );
     await _pump(tester, const SavedAddressesScreen(), repo);
-    await _tap(tester, find.byIcon(Icons.edit_outlined).first);
+    await _tap(tester, find.byIcon(Icons.edit_rounded).first);
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(
       find.text('Pick this address on the map before saving.'),

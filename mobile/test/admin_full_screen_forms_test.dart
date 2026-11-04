@@ -20,6 +20,8 @@ import 'package:renier_express/utils/api_exception.dart';
 class _Repository extends BackendRepository {
   _Repository() : super(ApiClient());
 
+  String? photoUrl;
+
   final List<AdminRiderSummary> riders = [
     AdminRiderSummary.fromJson({
       'id': 'rider-1',
@@ -100,7 +102,7 @@ class _Repository extends BackendRepository {
   Future<String?> getMemberDcphPhotoUrl(
     String accessToken,
     String memberId,
-  ) async => null;
+  ) async => photoUrl;
 
   @override
   Future<void> approveMember(String accessToken, String memberId) async {
@@ -246,6 +248,8 @@ void main() {
 
       await _tapKey(tester, TestKeys.adminRidersAdd);
       expect(find.byType(RiderFormScreen), findsOneWidget);
+      expect(find.text('Coverage areas'), findsOneWidget);
+      expect(find.text('Coverage areas *'), findsOneWidget);
       await _fillNewRider(tester);
       await _tapKey(tester, TestKeys.adminRiderFormSubmit);
 
@@ -281,6 +285,7 @@ void main() {
       expect(find.byKey(_email), findsNothing);
       expect(find.byKey(_zones), findsNothing);
       expect(find.text('ramon@renierexpress.local'), findsOneWidget);
+      expect(find.text('Areas are set when a rider is added and cannot be changed here.'), findsOneWidget);
 
       await tester.enterText(find.byKey(_name), 'Edited Rider');
       await _tapKey(tester, TestKeys.adminRiderFormSubmit);
@@ -347,12 +352,79 @@ void main() {
   });
 
   group('MemberReviewScreen', () {
+    testWidgets('ID photo load failure explains the existing retry', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: MemberReviewScreen(
+              member: const AdminMemberSummary(
+                id: 'member-photo',
+                fullName: 'Pending Member',
+                email: 'pending@example.test',
+                contactNumber: '09170000002',
+                registrationStatus: 'pending',
+                isActive: true,
+                bookingCount: 0,
+                createdAt: '2026-10-30T08:00:00Z',
+                dcphIdPhotoPath: 'dcph/photo.jpg',
+              ),
+              repository: repo,
+              accessToken: 'fake-token',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text("We couldn't load the ID photo. Tap Try again."),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets('ID image failure explains how to reopen it', (tester) async {
+      final repo = _Repository()..photoUrl = 'https://example.test/photo.jpg';
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: MemberReviewScreen(
+              member: const AdminMemberSummary(
+                id: 'member-photo',
+                fullName: 'Pending Member',
+                email: 'pending@example.test',
+                contactNumber: '09170000002',
+                registrationStatus: 'pending',
+                isActive: true,
+                bookingCount: 0,
+                createdAt: '2026-10-30T08:00:00Z',
+                dcphIdPhotoPath: 'dcph/photo.jpg',
+              ),
+              repository: repo,
+              accessToken: 'fake-token',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text("We couldn't load the ID photo. Go back and open it again."),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a failed approval stays open and a retry succeeds', (
       tester,
     ) async {
       final repo = _Repository()..failingApprovals = 1;
       await _pump(tester, repo, 'members');
       await _openReview(tester);
+      expect(
+        find.text('No ID photo submitted. Go back to the member list.'),
+        findsOneWidget,
+      );
 
       await _tapKey(tester, TestKeys.adminMemberApproveConfirm);
       expect(find.byType(MemberReviewScreen), findsOneWidget);

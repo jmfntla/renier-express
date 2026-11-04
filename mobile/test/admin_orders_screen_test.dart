@@ -38,6 +38,7 @@ class _StubRepository extends BackendRepository {
   String? reactivatedRiderId;
   String? suspendedRiderId;
   String? createError;
+  bool failBookings = false;
 
   @override
   Future<Map<String, dynamic>> createRider(
@@ -113,6 +114,7 @@ class _StubRepository extends BackendRepository {
   }) async {
     rejections.add((memberId: memberId, reason: rejectionReason));
   }
+
   final List<bool> adminMembersForceRefresh = [];
   final List<bool> adminRidersForceRefresh = [];
   final List<({String? date, bool forceRefresh})> batchRequests = [];
@@ -125,6 +127,7 @@ class _StubRepository extends BackendRepository {
     int? offset,
     String? search,
   }) async {
+    if (failBookings) throw ApiException('Bookings unavailable');
     adminBookingsForceRefresh.add(forceRefresh);
     return ResultPage(
       items: stubOrders,
@@ -352,6 +355,58 @@ Future<void> _usePhoneViewport(WidgetTester tester) async {
 
 void main() {
   group('AdminOrdersScreen', () {
+    testWidgets('empty bookings explain filters and creating a booking', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(_StubRepository(), initialLocation: '/admin/orders?tab=orders'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No bookings yet.'), findsOneWidget);
+      expect(find.text('Create a delivery booking from Home.'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('No bookings yet.'), findsOneWidget);
+      expect(find.text('Create a delivery booking from Home.'), findsOneWidget);
+    });
+
+    testWidgets('filtered bookings explain how to find matches', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(_demoRepository(), initialLocation: '/admin/orders?tab=orders'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All Status').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelled').last);
+      await tester.pumpAndSettle();
+      expect(find.text('No bookings match'), findsOneWidget);
+      expect(
+        find.text('Try a different search or clear the filters.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('booking load failure offers the existing refresh', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          _StubRepository()..failBookings = true,
+          initialLocation: '/admin/orders?tab=orders',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text("We couldn't load bookings. Try again."),
+        findsOneWidget,
+      );
+      expect(find.text('No bookings yet.'), findsNothing);
+      expect(find.text('No bookings match'), findsNothing);
+      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+    });
+
     testWidgets('Riders tab shows Add Rider and suspended actions', (
       tester,
     ) async {
@@ -518,7 +573,7 @@ void main() {
         await tester.tap(find.text('Create Rider'));
         await tester.pumpAndSettle();
         expect(repo.createdRiderData, isNull);
-        expect(find.text('Provide at least one coverage zone'), findsOneWidget);
+        expect(find.text('Provide at least one coverage area'), findsOneWidget);
         await tester.enterText(
           find.byKey(const ValueKey('rider-fullName')),
           'New Rider',
@@ -592,6 +647,10 @@ void main() {
       expect(repo.batchRequests.single.date, isNotEmpty);
       expect(find.text('Alice Member'), findsOneWidget);
       expect(find.text('Pending Member'), findsOneWidget);
+      expect(
+        find.text('Diecast Philippines (DCPH) ID photo submitted'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('keeps search text scoped to each manage tab', (tester) async {
@@ -619,6 +678,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('RE-2026-001'), findsOneWidget);
+      expect(find.text('Manage bookings'), findsOneWidget);
+      expect(find.text('Bookings'), findsOneWidget);
       expect(find.text('RE-2026-002'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('admin.manage.tab.members')));
@@ -673,20 +734,24 @@ void main() {
 
       // Nothing is filtered locally, so the server total is the real answer -
       // said alongside how much of it is on screen.
-      expect(_orderCountLabel(tester), 'Showing 2 of 25 orders');
+      expect(_orderCountLabel(tester), 'Showing 2 of 25 bookings');
 
-      await tester.tap(
-        find.byKey(const ValueKey('order-status-filter-all')),
-      );
+      await tester.tap(find.byKey(const ValueKey('order-status-filter-all')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancelled').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('No orders found'), findsOneWidget);
-      expect(find.text('25 orders'), findsNothing);
+      expect(find.text('No bookings match'), findsOneWidget);
+      expect(
+        find.text(
+          'None of the 2 bookings loaded so far match this filter. Try a different search or clear the filters. Load more to keep looking.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('25 bookings'), findsNothing);
       expect(
         _orderCountLabel(tester),
-        '0 of the first 2 orders match this filter (25 in total)',
+        '0 of the first 2 bookings match this filter (25 in total)',
       );
       // The page can be filtered empty while later pages still hold matches.
       expect(find.textContaining('Load More'), findsOneWidget);
@@ -700,7 +765,7 @@ void main() {
 
       expect(
         _orderCountLabel(tester),
-        '1 of the first 2 orders match this filter (25 in total)',
+        '1 of the first 2 bookings match this filter (25 in total)',
       );
       expect(find.text('RE-2026-002'), findsOneWidget);
     });

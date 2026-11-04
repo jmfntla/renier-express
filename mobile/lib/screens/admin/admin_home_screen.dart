@@ -12,6 +12,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/profile_avatar.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/simulated_clock_banner.dart';
 
@@ -183,27 +184,26 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
         final unassignedBatchCount = dashboard.batches
             .where((batch) => batch.assignedRiderId == null)
             .length;
-        // `availableRiders` counts riders who are on shift, and
-        // `inTransitToday` counts today's moving *orders* — not riders. An
-        // available rider holding no batch today is the normal morning state,
-        // so the sublabel says that instead of leaving "Available" next to a
-        // zero that reads as a contradiction.
+        // Rider availability and deliveries on the way are independent.
         final availableRiders = dashboard.analytics.availableRiders;
-        final deliveriesInTransit = availableRiders == 0
-            ? 0
-            : dashboard.analytics.inTransitToday;
+        final deliveriesInTransit = dashboard.analytics.inTransitToday;
         final String riderSubLabel;
-        if (availableRiders == 0) {
-          riderSubLabel = 'None on shift';
-        } else if (deliveriesInTransit == 0) {
-          riderSubLabel = 'No deliveries in transit';
+        if (deliveriesInTransit == 0) {
+          riderSubLabel = 'No deliveries on the way';
         } else {
-          riderSubLabel = '$deliveriesInTransit in transit now';
+          riderSubLabel = '$deliveriesInTransit deliveries on the way';
         }
 
         return Column(
           children: [
-            DashboardBrandBar(
+            GreetingHeader(
+              eyebrow: 'Renier Express',
+              name: user?.fullName ?? firstName,
+              avatar: HomeProfileAvatar(name: user?.fullName ?? firstName),
+              greeting: '${philippineGreeting()}, $firstName',
+              subtitle: Text(
+                'Today: ${formatPhilippineCalendarDate(_selectedDate, 'EEEE, MMMM d, yyyy')}',
+              ),
               trailing: NotificationBellButton(
                 onPressed: _openNotifications,
                 hasUnread: ref.watch(unreadNotificationsProvider),
@@ -217,21 +217,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${philippineGreeting()}, $firstName',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Today: ${formatPhilippineCalendarDate(_selectedDate, 'EEEE, MMMM d, yyyy')}',
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                          const SizedBox(height: 18),
                           if (snapshot.connectionState ==
                               ConnectionState.waiting)
                             const Padding(
@@ -244,7 +233,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               EmptyStateCard(
                                 key: TestKeys.adminHomeError,
                                 icon: Icons.error_outline_rounded,
-                                title: 'Failed to load dashboard',
+                                title:
+                                    "We couldn't load the dashboard. Pull down to try again.",
                                 message: describeError(ref, snapshot.error),
                               ),
                             )
@@ -255,12 +245,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                 icon: Icons.inventory_2_outlined,
                                 iconTint: AppColors.primary,
                                 iconBg: AppColors.primaryTint,
-                                title: 'Total Deliveries',
+                                title: 'Deliveries today',
                                 value:
                                     '${dashboard.analytics.totalDeliveriesToday}',
                                 subLabel:
-                                    '${dashboard.analytics.completedToday} completed',
-                                subLabelColor: AppColors.teal,
+                                    '${dashboard.analytics.completedToday} delivered',
+                                subLabelColor: AppColors.accent,
                                 onTap: () =>
                                     context.go('/admin/orders?tab=orders'),
                               ),
@@ -269,9 +259,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                 icon: Icons.grid_view_rounded,
                                 iconTint: AppColors.amber,
                                 iconBg: AppColors.amberTint,
-                                title: 'Active Batches',
+                                title: 'Active batches today',
                                 value: '${dashboard.analytics.activeBatches}',
-                                subLabel: '$unassignedBatchCount unassigned',
+                                subLabel:
+                                    '$unassignedBatchCount without a rider',
                                 subLabelColor: AppColors.primary,
                                 onTap: () =>
                                     context.go('/admin/orders?tab=batches'),
@@ -281,10 +272,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                             _DashboardStatRow(
                               left: _DashboardStatCard(
                                 key: TestKeys.adminHomeStatRiders,
-                                icon: Icons.local_shipping_outlined,
-                                iconTint: AppColors.teal,
-                                iconBg: AppColors.tealTint,
-                                title: 'Available Riders',
+                                icon: Icons.delivery_dining_outlined,
+                                iconTint: AppColors.accent,
+                                iconBg: AppColors.accentTint,
+                                title: 'Riders available now',
                                 value: '$availableRiders',
                                 subLabel: riderSubLabel,
                                 onTap: () =>
@@ -292,12 +283,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               ),
                               right: _DashboardStatCard(
                                 key: TestKeys.adminHomeStatPending,
-                                icon: Icons.analytics_outlined,
+                                icon: Icons.bar_chart_rounded,
                                 iconTint: AppColors.textTertiary,
                                 iconBg: AppColors.surfaceAlt,
-                                title: 'Pending Bookings',
+                                title: 'Bookings to batch',
                                 value: '${dashboard.analytics.pendingBookings}',
-                                subLabel: 'Not yet batched',
+                                subLabel: 'Not in a confirmed batch yet',
                                 onTap: () =>
                                     context.go('/admin/orders?tab=orders'),
                               ),
@@ -305,7 +296,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                             const SizedBox(height: 18),
                             Text(
                               'Quick Actions',
-                              style: Theme.of(context).textTheme.titleLarge,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                             ),
                             const SizedBox(height: 12),
                             SizedBox(
@@ -323,7 +318,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                     }
                                   },
                                   icon: const Icon(Icons.grid_view_rounded),
-                                  label: const Text('Generate Batches Now'),
+                                  label: const Text('Create batches'),
                                 ),
                               ),
                             ),
@@ -336,7 +331,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                   key: TestKeys.adminHomeViewAllOrders,
                                   onPressed: () => context.go('/admin/orders'),
                                   icon: const Icon(Icons.inventory_2_outlined),
-                                  label: const Text('View All Orders'),
+                                  label: const Text('View all bookings'),
                                 ),
                               ),
                             ),
@@ -350,7 +345,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                   onPressed: () =>
                                       context.push('/admin/ai-insights'),
                                   icon: const Icon(Icons.insights_rounded),
-                                  label: const Text('AI Insights & Forecast'),
+                                  label: const Text('Predictions'),
                                 ),
                               ),
                             ),
@@ -370,7 +365,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                     }
                                   },
                                   icon: const Icon(Icons.add_rounded),
-                                  label: const Text('New Manual Delivery'),
+                                  label: const Text('Create delivery booking'),
                                 ),
                               ),
                             ),
@@ -397,13 +392,13 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                           ),
                                         ),
                                         const SizedBox(width: 10),
-                                        const Text('Generating Invite Code...'),
+                                        const Text('Creating invite code...'),
                                       ] else ...[
                                         const Icon(
                                           Icons.person_add_alt_1_rounded,
                                         ),
                                         const SizedBox(width: 8),
-                                        const Text('Generate Invite Code'),
+                                        const Text('Create invite code'),
                                       ],
                                     ],
                                   ),
@@ -428,7 +423,11 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                               const SizedBox(height: 18),
                               Text(
                                 'Pending Verifications',
-                                style: Theme.of(context).textTheme.titleLarge,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                               ),
                               const SizedBox(height: 12),
                               ...dashboard.pendingMembers
@@ -589,7 +588,10 @@ class _DashboardStatCard extends StatelessWidget {
             Container(
               width: 38,
               height: 38,
-              decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Icon(icon, color: iconTint, size: 21),
             ),
             const SizedBox(height: 8),
@@ -603,7 +605,9 @@ class _DashboardStatCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               subLabel,
-              maxLines: 1,
+              // Two lines: the plain-language sublabels run longer at large
+              // text sizes and a cut-off one loses its meaning.
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(
                 context,
@@ -706,7 +710,7 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Invite Code Generated'),
+      title: const Text('Invite code created'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -737,17 +741,17 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
           Row(
             children: [
               Icon(
-                _expired ? Icons.timer_off_outlined : Icons.timer_outlined,
+                _expired ? Icons.timer_off_rounded : Icons.timer_rounded,
                 size: 14,
                 color: _expired ? AppColors.primary : AppColors.amber,
               ),
               const SizedBox(width: 4),
               Text(
                 _expired
-                    ? 'Code expired — generate a new one'
+                    ? 'Code expired - create a new one'
                     : 'Expires in $_countdownLabel',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: _expired ? AppColors.primary : AppColors.amber,
+                  color: _expired ? AppColors.primary : AppStatusColors.warning,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -755,7 +759,7 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Codes are case-sensitive and single-use.',
+            'Codes are used once and must match the uppercase and lowercase letters shown.',
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),

@@ -158,9 +158,9 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
+                  20,
                   AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
+                  20,
                   AppSpacing.lg,
                 ),
                 children: [
@@ -168,6 +168,12 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                     'The stops you select move to a new batch for the same '
                     'date, hub and rider. The rest stay in $code.',
                     style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    'A hub is the base a batch runs from.',
+                    style: textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -206,7 +212,7 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                             label: 'New Batch',
                             count: _movingCount,
                             accent: _movingCount > 0
-                                ? AppColors.teal
+                                ? AppColors.accent
                                 : AppColors.textTertiary,
                           ),
                         ),
@@ -224,7 +230,7 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                     if (separated.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       _SplitNotice(
-                        color: AppColors.amber,
+                        color: AppStatusColors.warning,
                         message:
                             '${separated.join(', ')}: same-day pickup and '
                             'delivery would end up in different batches. '
@@ -273,14 +279,14 @@ class _BatchSplitScreenState extends ConsumerState<BatchSplitScreen> {
                       BatchStopPickTile(
                         stop: stop,
                         selected: _selectedIds.contains(stop.id),
-                        accent: AppColors.teal,
-                        accentTint: AppColors.tealTint,
+                        accent: AppColors.primary,
+                        accentTint: AppColors.primaryTint,
                         showMoveArrow: true,
                         onChanged: _splitting
                             ? null
                             : (value) => _toggle(stop, value),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                     ],
                   ],
                 ],
@@ -319,6 +325,7 @@ class _SplitNotice extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.08),
           borderRadius: const BorderRadius.all(AppRadii.sm),
+          border: Border.all(color: color.withValues(alpha: 0.28)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -356,9 +363,9 @@ class _SplitBinChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.22)),
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.all(AppRadii.md),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

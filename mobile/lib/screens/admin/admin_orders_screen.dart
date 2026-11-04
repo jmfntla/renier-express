@@ -314,8 +314,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                   FloatingActionButton(
                     key: TestKeys.adminGenerateBatches,
                     onPressed: _generateBatches,
-                    backgroundColor: const Color(0xFFC5343E),
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.surface,
                     child: const Icon(Icons.add_rounded),
                   ),
                 )
@@ -333,6 +333,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                     TestKeys.adminManageRefresh,
                     IconButton(
                       key: TestKeys.adminManageRefresh,
+                      tooltip: 'Refresh',
                       onPressed: _refresh,
                       icon: const Icon(Icons.refresh_rounded, size: 20),
                     ),
@@ -348,9 +349,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(
-                        16,
+                        20,
                         12,
-                        16,
+                        20,
                         showsGenerateFab ? 24 + _fabClearance : 24,
                       ),
                       children: [
@@ -367,7 +368,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                                 EmptyStateCard(
                                   key: TestKeys.adminManageError,
                                   icon: Icons.error_outline_rounded,
-                                  title: 'Unable to load management data',
+                                  title: _selectedTab == _AdminManageTab.orders
+                                      ? "We couldn't load bookings. Try again."
+                                      : "We couldn't load management data. Tap refresh to try again.",
                                   message: describeError(ref, snapshot.error),
                                 ),
                               )
@@ -435,7 +438,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
                 value: _batchStatusFilter,
                 items: const [
                   ('all', 'All Status'),
-                  ('draft', 'Unassigned'),
+                  ('draft', 'Draft'),
                   ('assigned', 'Assigned'),
                   ('active', 'In progress'),
                   ('completed', 'Completed'),
@@ -467,7 +470,8 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
               key: TestKeys.adminManageBatchesEmpty,
               icon: Icons.grid_view_rounded,
               title: 'No batches found',
-              message: 'Batches matching this view will appear here.',
+              message:
+                  'Try a different date, search, or status. Create batches from Home.',
             ),
           )
         else ...[
@@ -548,7 +552,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
               key: TestKeys.adminManageMembersEmpty,
               icon: Icons.person_outline_rounded,
               title: 'No members found',
-              message: 'Members matching this filter will appear here.',
+              message: 'Try a different search or status to find a member.',
             ),
           )
         else
@@ -630,7 +634,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             TestKeys.adminRiderPasswordCopy,
             TextButton.icon(
               key: TestKeys.adminRiderPasswordCopy,
-              icon: const Icon(Icons.copy),
+              icon: const Icon(Icons.copy_rounded),
               label: const Text('Copy password'),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: password));
@@ -667,7 +671,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
       context: context,
       title: '$verb?',
       message: action == 'reset'
-          ? 'Generate a new password for ${rider.fullName}? Their current sessions will end.'
+          ? 'Create a new password for ${rider.fullName}? Their current sessions will end.'
           : '$verb ${rider.fullName}?',
       confirmLabel: verb,
       destructive: action == 'reset' || rider.isActive,
@@ -717,7 +721,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             FilledButton.icon(
               key: TestKeys.adminRidersAdd,
               onPressed: _riderActionBusy ? null : () => _editRider(),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add_rounded),
               label: const Text('Add Rider'),
             ),
           ),
@@ -752,9 +756,9 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             TestKeys.adminManageRidersEmpty,
             const EmptyStateCard(
               key: TestKeys.adminManageRidersEmpty,
-              icon: Icons.electric_moped_outlined,
+              icon: Icons.electric_moped_rounded,
               title: 'No riders found',
-              message: 'Riders matching this filter will appear here.',
+              message: 'Add a rider or try a different search or status.',
             ),
           )
         else
@@ -793,14 +797,14 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
     final total = data.ordersTotal;
     if (!_hasLocalOrderFilter) {
       return data.ordersHasMore
-          ? 'Showing $loaded of $total order${total == 1 ? '' : 's'}'
-          : '$total order${total == 1 ? '' : 's'}';
+          ? 'Showing $loaded of $total booking${total == 1 ? '' : 's'}'
+          : '$total booking${total == 1 ? '' : 's'}';
     }
     if (data.ordersHasMore) {
-      return '$matching of the first $loaded order${loaded == 1 ? '' : 's'} '
+      return '$matching of the first $loaded booking${loaded == 1 ? '' : 's'} '
           'match this filter ($total in total)';
     }
-    return '$matching of $loaded order${loaded == 1 ? '' : 's'} '
+    return '$matching of $loaded booking${loaded == 1 ? '' : 's'} '
         'match this filter';
   }
 
@@ -876,13 +880,20 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen>
             EmptyStateCard(
               key: TestKeys.adminManageOrdersEmpty,
               icon: Icons.inventory_2_outlined,
-              title: 'No orders found',
+              title:
+                  data.ordersTotal == 0 &&
+                      _searchQueryFor(_AdminManageTab.orders).isEmpty
+                  ? 'No bookings yet.'
+                  : 'No bookings match',
               // A chip can filter a whole page away while later pages still
               // hold matches, so say that rather than implying there are none.
               message: hasMore
-                  ? 'None of the ${data.orders.length} orders loaded so far '
-                        'match this filter. Load more to keep looking.'
-                  : 'Orders that match this filter will appear here.',
+                  ? 'None of the ${data.orders.length} bookings loaded so far '
+                        'match this filter. Try a different search or clear the filters. Load more to keep looking.'
+                  : data.ordersTotal == 0 &&
+                        _searchQueryFor(_AdminManageTab.orders).isEmpty
+                  ? 'Create a delivery booking from Home.'
+                  : 'Try a different search or clear the filters.',
             ),
           )
         else
@@ -1086,7 +1097,7 @@ class _ManageTabBar extends StatelessWidget {
             (_AdminManageTab.batches, 'Batches'),
             (_AdminManageTab.members, 'Members'),
             (_AdminManageTab.riders, 'Riders'),
-            (_AdminManageTab.orders, 'Orders'),
+            (_AdminManageTab.orders, 'Bookings'),
           ])
             Expanded(
               child: TestKeys.semantics(
@@ -1258,7 +1269,7 @@ class _DateFilterButton extends StatelessWidget {
     }
 
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: const BorderRadius.all(AppRadii.sm),
       onTap: () async {
         final picked = await showDatePicker(
           context: context,
@@ -1329,7 +1340,7 @@ class _PendingBanner extends StatelessWidget {
         final title = Text(
           '$count pending verification${count == 1 ? '' : 's'}',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: AppColors.amber,
+            color: AppStatusColors.warning,
             fontWeight: FontWeight.w700,
           ),
         );
@@ -1337,7 +1348,7 @@ class _PendingBanner extends StatelessWidget {
           'New member registrations awaiting your review',
           style: Theme.of(
             context,
-          ).textTheme.bodySmall?.copyWith(color: AppColors.amber),
+          ).textTheme.bodySmall?.copyWith(color: AppStatusColors.warning),
         );
         final button = TestKeys.semantics(
           TestKeys.adminMemberReviewNow,
@@ -1345,9 +1356,9 @@ class _PendingBanner extends StatelessWidget {
             key: TestKeys.adminMemberReviewNow,
             onPressed: onReviewNow,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.amber,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(0, 42),
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.surface,
+              minimumSize: const Size(0, 52),
               padding: const EdgeInsets.symmetric(horizontal: 14),
             ),
             child: const Text('Review Now'),
@@ -1357,9 +1368,9 @@ class _PendingBanner extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.amberTint,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.amber),
+            color: AppStatusColors.warningTint,
+            borderRadius: const BorderRadius.all(AppRadii.md),
+            border: Border.all(color: AppStatusColors.warning),
           ),
           child: compact
               ? Column(
@@ -1367,7 +1378,7 @@ class _PendingBanner extends StatelessWidget {
                   children: [
                     const Icon(
                       Icons.warning_amber_rounded,
-                      color: AppColors.amber,
+                      color: AppStatusColors.warning,
                       size: 22,
                     ),
                     const SizedBox(height: 10),
@@ -1382,7 +1393,7 @@ class _PendingBanner extends StatelessWidget {
                   children: [
                     const Icon(
                       Icons.warning_amber_rounded,
-                      color: AppColors.amber,
+                      color: AppStatusColors.warning,
                       size: 22,
                     ),
                     const SizedBox(width: 10),
@@ -1413,15 +1424,8 @@ class _ManagementCardFrame extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
       ),
       child: Padding(padding: const EdgeInsets.all(14), child: child),
     );
@@ -1456,7 +1460,7 @@ class _BatchManagementCard extends StatelessWidget {
         InkWell(
           key: TestKeys.adminBatchCard(batch.id),
           onTap: onView,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: const BorderRadius.all(AppRadii.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1478,7 +1482,7 @@ class _BatchManagementCard extends StatelessWidget {
                           children: [
                             Icon(
                               batch.assignedRiderName == null
-                                  ? Icons.person_off_outlined
+                                  ? Icons.person_off_rounded
                                   : Icons.person_outline_rounded,
                               size: 15,
                               color: batch.assignedRiderName == null
@@ -1512,9 +1516,9 @@ class _BatchManagementCard extends StatelessWidget {
                     children: [
                       InfoPill(
                         label: hubLabel,
-                        icon: Icons.place_outlined,
-                        backgroundColor: AppColors.primaryTint,
-                        foregroundColor: AppColors.primary,
+                        icon: Icons.place_rounded,
+                        backgroundColor: AppColors.surfaceAlt,
+                        foregroundColor: AppColors.textSecondary,
                       ),
                       const SizedBox(height: 6),
                       InfoPill(
@@ -1535,7 +1539,7 @@ class _BatchManagementCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: const BorderRadius.all(AppRadii.sm),
                 ),
                 // The two indicators share whatever the total is not using.
                 // Their words scale down rather than ellipsise, so a wider
@@ -1549,7 +1553,7 @@ class _BatchManagementCard extends StatelessWidget {
                           Flexible(
                             child: _StopIndicator(
                               icon: Icons.arrow_upward_rounded,
-                              color: AppColors.teal,
+                              color: AppColors.accent,
                               label: 'Pickup',
                               count: batch.pickupCount,
                             ),
@@ -1648,11 +1652,19 @@ class _BatchManagementCard extends StatelessWidget {
                             ? 'Assign Rider'
                             : 'Reassign Rider',
                       ),
+                      // Red only when the batch is waiting on an assignment;
+                      // a reassign on a running batch is a secondary action.
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _needsAttention
                             ? AppColors.primary
-                            : Color.lerp(AppColors.primary, Colors.white, 0.12),
-                        foregroundColor: Colors.white,
+                            : AppColors.surface,
+                        foregroundColor: _needsAttention
+                            ? AppColors.surface
+                            : AppColors.textPrimary,
+                        elevation: 0,
+                        side: _needsAttention
+                            ? null
+                            : const BorderSide(color: AppColors.borderStrong),
                         minimumSize: const Size.fromHeight(44),
                       ),
                     ),
@@ -1727,7 +1739,7 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1742,10 +1754,10 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                 TestKeys.adminRidersUnavailable,
                 const EmptyStateCard(
                   key: TestKeys.adminRidersUnavailable,
-                  icon: Icons.electric_moped_outlined,
+                  icon: Icons.electric_moped_rounded,
                   title: 'No riders available',
                   message:
-                      'Riders will appear here once their profiles are ready.',
+                      'Close this panel and add a rider from the Riders tab.',
                 ),
               )
             else
@@ -1774,16 +1786,16 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
                         key: TestKeys.adminBatchAssignOption(rider.id),
                         onTap: () => Navigator.of(context).pop(rider),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: const BorderRadius.all(AppRadii.md),
                           side: const BorderSide(color: AppColors.border),
                         ),
                         tileColor: rider.status == 'available'
-                            ? AppColors.tealTint
+                            ? AppColors.accentTint
                             : AppColors.surface,
-                        leading: CircleAvatar(
-                          backgroundColor: riderPalette.background,
-                          foregroundColor: riderPalette.foreground,
-                          child: const Icon(Icons.electric_moped_rounded),
+                        leading: IconTile(
+                          icon: Icons.electric_moped_rounded,
+                          background: riderPalette.background,
+                          color: riderPalette.foreground,
                         ),
                         title: Text(rider.fullName),
                         subtitle: Text(subtitle),
@@ -1867,7 +1879,7 @@ class _MemberManagementCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _InfoLine(icon: Icons.call_outlined, text: member.contactNumber),
+          _InfoLine(icon: Icons.call_rounded, text: member.contactNumber),
           const SizedBox(height: 6),
           _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
           const SizedBox(height: 10),
@@ -1903,23 +1915,25 @@ class _MemberManagementCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.amberTint,
-                borderRadius: BorderRadius.circular(6),
+                color: AppStatusColors.warningTint,
+                borderRadius: const BorderRadius.all(AppRadii.pill),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(
-                    Icons.badge_outlined,
+                    Icons.badge_rounded,
                     size: 13,
-                    color: AppColors.amber,
+                    color: AppStatusColors.warning,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    'DCPH ID photo submitted',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.amber,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'Diecast Philippines (DCPH) ID photo submitted',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppStatusColors.warning,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -1942,8 +1956,8 @@ class _MemberManagementCard extends StatelessWidget {
                         icon: const Icon(Icons.manage_search_rounded, size: 18),
                         label: const Text('Review Application'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.amber,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.surface,
                         ),
                       ),
                     ),
@@ -1988,13 +2002,12 @@ class _RiderManagementCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = statusStyleFor(rider.isActive ? rider.status : 'suspended');
     final subtitle = rider.coverageZone.isEmpty
-        ? 'Coverage zone not set'
+        ? 'Coverage area not set'
         : rider.coverageZone.join(', ');
     final statusText = !rider.isActive
         ? 'Suspended'
         : switch (rider.status) {
-            'on_route' =>
-              'On Route (${rider.currentBatchStopCount} deliveries)',
+            'on_route' => 'On Route (${rider.currentBatchStopCount} stops)',
             'offline' => 'Offline',
             _ => 'Available',
           };
@@ -2003,11 +2016,10 @@ class _RiderManagementCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: palette.background,
-            foregroundColor: palette.foreground,
-            child: const Icon(Icons.electric_moped_rounded),
+          IconTile(
+            icon: Icons.electric_moped_rounded,
+            background: palette.background,
+            color: palette.foreground,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2028,10 +2040,10 @@ class _RiderManagementCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                _InfoLine(icon: Icons.call_outlined, text: rider.contactNumber),
+                _InfoLine(icon: Icons.call_rounded, text: rider.contactNumber),
                 if (rider.vehiclePlate?.isNotEmpty == true)
                   _InfoLine(
-                    icon: Icons.directions_bike,
+                    icon: Icons.directions_bike_rounded,
                     text: rider.vehiclePlate!,
                   ),
                 const SizedBox(height: 10),
@@ -2127,7 +2139,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: const BorderRadius.all(AppRadii.md),
       child: _ManagementCardFrame(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2156,7 +2168,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.route_outlined,
+                  Icons.route_rounded,
                   size: 15,
                   color: AppColors.textTertiary,
                 ),
@@ -2200,7 +2212,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.calendar_today_outlined,
+                  Icons.calendar_today_rounded,
                   size: 13,
                   color: AppColors.textTertiary,
                 ),
@@ -2221,7 +2233,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                     child: Text(
                       order.batchId!,
@@ -2310,7 +2322,7 @@ String _titleForTab(_AdminManageTab tab) {
     _AdminManageTab.batches => 'Batch Management',
     _AdminManageTab.members => 'Member Management',
     _AdminManageTab.riders => 'Rider Management',
-    _AdminManageTab.orders => 'Order Management',
+    _AdminManageTab.orders => 'Manage bookings',
   };
 }
 

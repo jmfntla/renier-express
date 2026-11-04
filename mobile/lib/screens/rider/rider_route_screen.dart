@@ -424,10 +424,9 @@ class _RouteSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final allDone = progress.isComplete;
-    final accent = allDone ? AppColors.teal : AppColors.primary;
+    final accent = allDone ? AppColors.accent : AppColors.primary;
 
     return SurfaceCard(
-      tint: allDone ? AppColors.tealTint : AppColors.primaryTint,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -508,7 +507,7 @@ class _RoutePreviewCard extends StatelessWidget {
         TestKeys.riderRoutePreviewEmpty,
         const EmptyStateCard(
           key: TestKeys.riderRoutePreviewEmpty,
-          icon: Icons.map_outlined,
+          icon: Icons.map_rounded,
           title: 'Route preview unavailable',
           message: 'The assigned stops do not have map coordinates yet.',
         ),
@@ -587,14 +586,16 @@ class _RouteStopCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = stop.target;
     final isPickup = target.isPickup;
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
-    final typeTint = isPickup ? AppColors.tealTint : AppColors.primaryTint;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
+    final typeTint = isPickup
+        ? AppStatusColors.successTint
+        : AppColors.primaryTint;
 
+    // The current stop is the white card with the red outline; finished stops
+    // drop back to the grey canvas tone.
     final cardTint = stop.isCompleted
-        ? AppColors.tealTint
-        : isActive
-        ? typeTint
-        : Colors.white;
+        ? AppColors.surfaceAlt
+        : AppColors.surface;
 
     // The stop's own destination leads; the other end of the order follows as
     // context. Rendering the order's endpoints made a pickup stop and a
@@ -611,7 +612,9 @@ class _RouteStopCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: cardTint,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: isActive && !stop.isCompleted
+                ? Border.all(color: AppColors.primary, width: 1.5)
+                : Border.all(color: AppColors.border),
           ),
           clipBehavior: Clip.antiAlias,
           child: IntrinsicHeight(
@@ -650,8 +653,8 @@ class _RouteStopCard extends StatelessWidget {
                             if (stop.isCompleted)
                               _TypeChip(
                                 label: 'Done',
-                                color: AppColors.teal,
-                                tint: AppColors.tealTint,
+                                color: AppColors.accent,
+                                tint: AppColors.accentTint,
                               )
                             else
                               _TypeChip(
@@ -674,7 +677,7 @@ class _RouteStopCard extends StatelessWidget {
                           const SizedBox(height: 6),
                           _StopAddressRow(
                             icon: isPickup
-                                ? Icons.location_on_outlined
+                                ? Icons.location_on_rounded
                                 : Icons.radio_button_checked_rounded,
                             iconColor: AppColors.textTertiary,
                             label: target.counterpartLine!,
@@ -858,28 +861,17 @@ class _SequenceBadge extends StatelessWidget {
       height: 32,
       decoration: BoxDecoration(
         color: isCompleted
-            ? AppColors.tealTint
+            ? AppColors.borderStrong
             : isActive
             ? typeColor
-            : AppColors.surfaceAlt,
+            : AppColors.ink,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: isCompleted
-              ? AppColors.teal
-              : isActive
-              ? typeColor
-              : typeColor.withValues(alpha: 0.5),
-        ),
       ),
       child: Center(
         child: Text(
           '$sequence',
           style: TextStyle(
-            color: isCompleted
-                ? AppColors.teal
-                : isActive
-                ? Colors.white
-                : typeColor,
+            color: isCompleted ? AppColors.textSecondary : Colors.white,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),

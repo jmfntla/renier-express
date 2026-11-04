@@ -185,17 +185,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final title = _paragraph(tester, 'Pending Bookings');
+      final title = _paragraph(tester, 'Active batches today');
       expect(
         _wrapsToMoreThanOneLine(title),
         isTrue,
         reason: 'the two-line title is the condition this test exists for',
       );
       _expectNotVerticallyClipped(title);
-      _expectNotVerticallyClipped(_paragraph(tester, 'Not yet batched'));
+      _expectNotVerticallyClipped(
+        _paragraph(tester, 'Not in a confirmed batch yet'),
+      );
       _expectNotVerticallyClipped(_paragraph(tester, '37'));
 
-      // At this scale the "Generate Invite Code" button's Row overflows to the
+      // At this scale the "Create invite code" button's Row overflows to the
       // right — a separate, pre-existing bug in the quick actions below the
       // grid, not the stat cards. Drain it so it does not fail the assertions
       // above; the default-scale test still asserts the screen is clean.
@@ -212,10 +214,10 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final label in const [
-        'Not yet batched',
-        'No deliveries in transit',
-        '0 completed',
-        '0 unassigned',
+        'Not in a confirmed batch yet',
+        'No deliveries on the way',
+        '0 delivered',
+        '0 without a rider',
       ]) {
         _expectNotVerticallyClipped(_paragraph(tester, label));
       }
@@ -233,7 +235,10 @@ void main() {
 
       // "Available Riders 1" next to a bare "0 in transit today" was the
       // contradiction; the sublabel now names what the zero is.
-      expect(find.text('No deliveries in transit'), findsOneWidget);
+      expect(find.text('No deliveries on the way'), findsOneWidget);
+      expect(find.text('Not in a confirmed batch yet'), findsOneWidget);
+      expect(find.text('View all bookings'), findsOneWidget);
+      expect(find.text('Create delivery booking'), findsOneWidget);
     });
 
     testWidgets('admin dashboard shows no counter explainer paragraph', (
@@ -246,18 +251,21 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final title in const [
-        'Total Deliveries',
-        'Active Batches',
-        'Available Riders',
-        'Pending Bookings',
+        'Deliveries today',
+        'Active batches today',
+        'Riders available now',
+        'Bookings to batch',
       ]) {
         expect(find.text(title), findsOneWidget);
       }
+      expect(find.text('Create batches'), findsOneWidget);
+      expect(find.text('Predictions'), findsOneWidget);
+      expect(find.text('Create invite code'), findsOneWidget);
       final quickActions = find.text('Quick Actions');
       expect(quickActions, findsOneWidget);
       expect(
         tester.getTopLeft(quickActions).dy,
-        greaterThan(tester.getBottomLeft(find.text('Pending Bookings')).dy),
+        greaterThan(tester.getBottomLeft(find.text('Bookings to batch')).dy),
       );
       expect(tester.takeException(), isNull);
       expect(
@@ -277,10 +285,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('2 in transit now'), findsOneWidget);
+      expect(find.text('2 deliveries on the way'), findsOneWidget);
     });
 
-    testWidgets('says nobody is on shift when no rider is available', (
+    testWidgets('reports deliveries independently of rider availability', (
       tester,
     ) async {
       await _usePhoneViewport(tester);
@@ -293,7 +301,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('None on shift'), findsOneWidget);
+      expect(find.text('5 deliveries on the way'), findsOneWidget);
+      expect(find.text('0'), findsNWidgets(2));
+      expect(find.text('Riders available now'), findsOneWidget);
     });
   });
 }

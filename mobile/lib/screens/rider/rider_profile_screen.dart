@@ -220,7 +220,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                       padding: EdgeInsets.zero,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                           child: isLoading
                               ? const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 48),
@@ -322,7 +322,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                   visualDensity:
                                                       VisualDensity.compact,
                                                   icon: const Icon(
-                                                    Icons.edit_outlined,
+                                                    Icons.edit_rounded,
                                                     size: 20,
                                                     color:
                                                         AppColors.textSecondary,
@@ -347,13 +347,13 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                             child: Column(
                                               children: [
                                                 _InfoLine(
-                                                  icon: Icons.call_outlined,
+                                                  icon: Icons.call_rounded,
                                                   text: contactNumber,
                                                 ),
                                                 const SizedBox(height: 12),
                                                 _InfoLine(
                                                   icon: Icons
-                                                      .mail_outline_rounded,
+                                                      .mail_outline_outlined,
                                                   text: email,
                                                 ),
                                                 if (riderProfile.vehiclePlate !=
@@ -410,22 +410,22 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                     (zone) => Container(
                                                       padding:
                                                           const EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                            vertical: 6,
+                                                            horizontal: 8,
+                                                            vertical: 4,
                                                           ),
                                                       decoration: BoxDecoration(
                                                         color: AppColors
                                                             .primaryTint,
                                                         borderRadius:
-                                                            BorderRadius.circular(
-                                                              999,
+                                                            const BorderRadius.all(
+                                                              AppRadii.pill,
                                                             ),
                                                       ),
                                                       child: Text(
                                                         zone,
                                                         style: Theme.of(context)
                                                             .textTheme
-                                                            .bodyMedium
+                                                            .bodySmall
                                                             ?.copyWith(
                                                               color: AppColors
                                                                   .primary,
@@ -451,15 +451,15 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                     child: Container(
                                                       padding:
                                                           const EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                            vertical: 6,
+                                                            horizontal: 8,
+                                                            vertical: 4,
                                                           ),
                                                       decoration: BoxDecoration(
                                                         color: AppColors
                                                             .surfaceAlt,
                                                         borderRadius:
-                                                            BorderRadius.circular(
-                                                              999,
+                                                            const BorderRadius.all(
+                                                              AppRadii.pill,
                                                             ),
                                                         border: Border.all(
                                                           color: AppColors
@@ -470,7 +470,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                         '+${coverageZones.length - 3} more',
                                                         style: Theme.of(context)
                                                             .textTheme
-                                                            .bodyMedium
+                                                            .bodySmall
                                                             ?.copyWith(
                                                               color: AppColors
                                                                   .primary,
@@ -497,15 +497,15 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                     child: Container(
                                                       padding:
                                                           const EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                            vertical: 6,
+                                                            horizontal: 8,
+                                                            vertical: 4,
                                                           ),
                                                       decoration: BoxDecoration(
                                                         color: AppColors
                                                             .surfaceAlt,
                                                         borderRadius:
-                                                            BorderRadius.circular(
-                                                              999,
+                                                            const BorderRadius.all(
+                                                              AppRadii.pill,
                                                             ),
                                                         border: Border.all(
                                                           color: AppColors
@@ -516,7 +516,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                                         'Show less',
                                                         style: Theme.of(context)
                                                             .textTheme
-                                                            .bodyMedium
+                                                            .bodySmall
                                                             ?.copyWith(
                                                               color: AppColors
                                                                   .primary,
@@ -549,7 +549,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                       items: [
                                         _SettingsItem(
                                           icon: Icons.mail_outline_rounded,
-                                          iconTint: AppColors.textTertiary,
+                                          iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Change Email',
                                           testKey:
@@ -572,8 +572,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                         _SettingsItem(
                                           icon:
                                               Icons.notifications_none_rounded,
-                                          iconTint: AppColors.amber,
-                                          iconBg: AppColors.amberTint,
+                                          iconTint: AppColors.primary,
+                                          iconBg: AppColors.primaryTint,
                                           label: 'Notification Preferences',
                                           testKey: TestKeys
                                               .riderProfilePushNotifications,
@@ -608,7 +608,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                       items: [
                                         _SettingsItem(
                                           icon: Icons.help_outline_rounded,
-                                          iconTint: AppColors.textTertiary,
+                                          iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Help & FAQs',
                                           testKey:
@@ -619,7 +619,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                         _SettingsItem(
                                           icon: Icons
                                               .content_paste_search_outlined,
-                                          iconTint: AppColors.textTertiary,
+                                          iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Delivery Guidelines',
                                           testKey: TestKeys
@@ -629,8 +629,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                           ),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.forum_outlined,
-                                          iconTint: AppColors.textTertiary,
+                                          icon: Icons.forum_rounded,
+                                          iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Contact Support',
                                           testKey: TestKeys.riderProfileHelp,
@@ -638,8 +638,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                               context.push('/contact-support'),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.description_outlined,
-                                          iconTint: AppColors.textTertiary,
+                                          icon: Icons.description_rounded,
+                                          iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Terms of Service',
                                           testKey: TestKeys
@@ -648,8 +648,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                               context.push('/terms-of-service'),
                                         ),
                                         _SettingsItem(
-                                          icon: Icons.shield_outlined,
-                                          iconTint: AppColors.textTertiary,
+                                          icon: Icons.shield_rounded,
+                                          iconTint: AppColors.textPrimary,
                                           iconBg: AppColors.surfaceAlt,
                                           label: 'Privacy Policy',
                                           testKey: TestKeys
@@ -698,7 +698,9 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
 
   Widget _buildAvailabilityCard() {
     final isOnline = _isAvailable ?? false;
-    final statusColor = isOnline ? AppColors.teal : AppColors.textTertiary;
+    final statusColor = isOnline
+        ? AppStatusColors.success
+        : AppColors.textTertiary;
     final statusLabel = isOnline ? 'Online' : 'Offline';
 
     return SurfaceCard(
@@ -747,8 +749,8 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                 key: TestKeys.riderProfileAvailabilityToggle,
                 value: isOnline,
                 onChanged: _isAvailable == null ? null : _setAvailability,
-                activeThumbColor: AppColors.teal,
-                activeTrackColor: AppColors.teal.withValues(alpha: 0.4),
+                activeThumbColor: AppColors.primary,
+                activeTrackColor: AppColors.primaryTint,
               ),
             ),
         ],
@@ -951,7 +953,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                       color: _range == tab.$1
                           ? AppColors.primary
                           : AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                       border: Border.all(
                         color: _range == tab.$1
                             ? AppColors.primary
@@ -960,13 +962,12 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                     ),
                     child: Text(
                       tab.$2,
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: _range == tab.$1
                             ? FontWeight.w600
                             : FontWeight.normal,
                         color: _range == tab.$1
-                            ? Colors.white
+                            ? AppColors.surface
                             : AppColors.textSecondary,
                       ),
                     ),
@@ -1061,7 +1062,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.teal,
+                                color: AppColors.accent,
                               ),
                         ),
                         const SizedBox(height: 4),
@@ -1130,8 +1131,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                   child: Center(
                     child: Text(
                       label,
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: AppColors.textTertiary,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1163,7 +1163,7 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: hasDeliveries
-                          ? AppColors.teal
+                          ? AppColors.accent
                           : isToday
                           ? AppColors.primaryTint
                           : null,
@@ -1171,10 +1171,9 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                     child: Center(
                       child: Text(
                         '$day',
-                        style: TextStyle(
-                          fontSize: 11,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: hasDeliveries
-                              ? Colors.white
+                              ? AppColors.surface
                               : isToday
                               ? AppColors.primary
                               : AppColors.textPrimary,
@@ -1228,9 +1227,8 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
             children: [
               Text(
                 count > 0 ? '$count' : '',
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: AppColors.teal,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: AppColors.accent,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -1242,26 +1240,24 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                   width: 22,
                   height: count > 0 ? barHeight : 2,
                   decoration: BoxDecoration(
-                    color: count > 0 ? AppColors.teal : AppColors.border,
-                    borderRadius: BorderRadius.circular(4),
+                    color: count > 0 ? AppColors.accent : AppColors.border,
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
                   ),
                 ),
               ),
               const SizedBox(height: 5),
               Text(
                 ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
-                style: TextStyle(
-                  fontSize: 11,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: isToday ? AppColors.primary : AppColors.textSecondary,
                   fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
               Text(
                 DateFormat('d').format(day),
-                style: const TextStyle(
-                  fontSize: 9,
-                  color: AppColors.textTertiary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelSmall?.copyWith(color: AppColors.textTertiary),
               ),
             ],
           ),
@@ -1316,9 +1312,8 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
             children: [
               Text(
                 count > 0 ? '$count' : '',
-                style: const TextStyle(
-                  fontSize: 8,
-                  color: AppColors.teal,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: AppColors.accent,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -1332,18 +1327,17 @@ class _EarningsOverviewState extends State<_EarningsOverview> {
                   decoration: BoxDecoration(
                     color: count > 0
                         ? (isCurrentMonth
-                              ? AppColors.teal
-                              : AppColors.teal.withValues(alpha: 0.45))
+                              ? AppColors.accent
+                              : AppColors.accent.withValues(alpha: 0.45))
                         : AppColors.border,
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
                   ),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 monthLabels[i],
-                style: TextStyle(
-                  fontSize: 9,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: isCurrentMonth
                       ? AppColors.primary
                       : AppColors.textTertiary,
@@ -1380,10 +1374,10 @@ class _RatingPill extends StatelessWidget {
               '${profile.ratingCount == 1 ? 'rating' : 'ratings'}';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: unrated ? AppColors.surfaceAlt : AppColors.amberTint,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: const BorderRadius.all(AppRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1488,20 +1482,19 @@ class _SettingsRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: item.iconBg,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(item.icon, size: 18, color: item.iconTint),
+              IconTile(
+                icon: item.icon,
+                color: item.iconTint,
+                background: item.iconBg,
+                size: 36,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   item.label,
-                  style: Theme.of(context).textTheme.bodyLarge,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               const Icon(

@@ -392,7 +392,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Review Batches'), findsOneWidget);
-    expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+    expect(find.textContaining('Created 2 batches'), findsOneWidget);
+    expect(find.text('Total stops'), findsOneWidget);
+    expect(find.text('Average stops'), findsOneWidget);
+    expect(find.text('Smallest batch'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('B-2026-0407-002'),
       220,
@@ -415,6 +418,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Review Batches'), findsNothing);
+    expect(find.text('Create batches'), findsOneWidget);
+    expect(
+      find.text('A batch is a group of pickup and delivery stops for one rider. A hub is the base a batch runs from.'),
+      findsOneWidget,
+    );
+    expect(find.text('Daily booking limit'), findsOneWidget);
+    // The workflow intro pushes this below the fold on the test surface.
+    await tester.scrollUntilVisible(
+      find.text('Set the number of stops per batch before creating batches.'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Set the number of stops per batch before creating batches.'), findsOneWidget);
+    expect(
+      find.text(
+        'A stop is one pickup or delivery visit. A booking usually has both, and they can fall on different days.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Continue'), findsOneWidget);
     expect(_continueButton(tester).onPressed, isNotNull);
     expect(repo.generationCalled, isFalse);
@@ -453,7 +475,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Review Batches'), findsOneWidget);
-    expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+    expect(find.textContaining('Created 2 batches'), findsOneWidget);
     expect(repo.generationCalled, isFalse);
     expect(tester.takeException(), isNull);
   });
@@ -499,10 +521,10 @@ void main() {
         _wrap(makeRepo(), const AdminGenerateBatchesFlowScreen()),
       );
       await tester.pumpAndSettle();
-      final maxLabel = find.text('Max Stops per Batch');
+      final maxLabel = find.text('Maximum stops per batch');
       await tester.ensureVisible(maxLabel);
       expect(maxLabel, findsOneWidget);
-      expect(find.text('Min Stops per Batch'), findsOneWidget);
+      expect(find.text('Minimum stops per batch'), findsOneWidget);
       final labelColumn = find
           .ancestor(of: maxLabel, matching: find.byType(Column))
           .first;
@@ -525,7 +547,7 @@ void main() {
     await _startGeneration(tester);
 
     expect(find.text('Review Batches'), findsOneWidget);
-    expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+    expect(find.textContaining('Created 2 batches'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('B-2026-0407-002'),
@@ -539,7 +561,7 @@ void main() {
     expect(find.text('B-2026-0407-001'), findsWidgets);
     expect(find.text('B-2026-0407-002'), findsOneWidget);
     expect(find.text('Edit'), findsNWidgets(2));
-    expect(find.text('Carlos M.'), findsWidgets);
+    expect(find.text('Selected rider: Carlos M.'), findsWidgets);
     expect(find.textContaining('Pickup'), findsWidgets);
     expect(find.textContaining('Deliver'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -570,7 +592,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // The preview panel follows the selected card, so it now sits under 002.
-    expect(find.text('Batch stop preview'), findsOneWidget);
+    expect(find.text('Stops in this batch'), findsOneWidget);
+    expect(find.text('Tap a pin to see its booking code or address. Green is pickup, red is delivery.'), findsOneWidget);
+    expect(find.text('Check the stop order below.'), findsOneWidget);
     expect(find.text('B-2026-0407-002'), findsWidgets);
     expect(find.text('2 Pickups'), findsWidgets);
     expect(find.text('1 Delivery'), findsWidgets);
@@ -580,6 +604,12 @@ void main() {
   testWidgets('batch detail screen renders content without layout exceptions', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(600, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
     final repo = makeRepo();
 
     await tester.pumpWidget(
@@ -595,8 +625,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(
+      find.text(
+        'The stop order is the route: the order the rider visits these stops.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Estimated time'), findsOneWidget);
     expect(find.text('Change Rider'), findsOneWidget);
-    expect(find.text('Optimize Now'), findsOneWidget);
+    expect(find.text('Arrange stops'), findsOneWidget);
     expect(find.text('Carlos M.'), findsWidgets);
     expect(find.text('B-2026-0407-001'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -622,7 +659,7 @@ void main() {
       await tester.pump();
     }
     expect(_stepperValue(tester, 'batch_constraints.min'), '3');
-    expect(_stepperValue(tester, 'batch_constraints.max'), 'Auto');
+    expect(_stepperValue(tester, 'batch_constraints.max'), 'No maximum');
 
     // One press of Max's "+" used to rewrite Min to 0 ("Auto"). Min is the
     // admin's number and stays put; the pair is simply invalid for now.
@@ -633,7 +670,10 @@ void main() {
 
     expect(_stepperValue(tester, 'batch_constraints.max'), '1');
     expect(_stepperValue(tester, 'batch_constraints.min'), '3');
-    expect(find.text('Min must be less than Max'), findsOneWidget);
+    expect(
+      find.text('Minimum stops must be fewer than maximum stops.'),
+      findsOneWidget,
+    );
     expect(_continueButton(tester).onPressed, isNull);
 
     // Raising Max past Min clears the warning and re-enables generation.
@@ -646,7 +686,10 @@ void main() {
 
     expect(_stepperValue(tester, 'batch_constraints.max'), '4');
     expect(_stepperValue(tester, 'batch_constraints.min'), '3');
-    expect(find.text('Min must be less than Max'), findsNothing);
+    expect(
+      find.text('Minimum stops must be fewer than maximum stops.'),
+      findsNothing,
+    );
     expect(_continueButton(tester).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
@@ -666,7 +709,7 @@ void main() {
     const decrement = ValueKey('batch_constraints.max.decrement');
     const increment = ValueKey('batch_constraints.max.increment');
 
-    expect(_stepperValue(tester, 'batch_constraints.max'), 'Auto');
+    expect(_stepperValue(tester, 'batch_constraints.max'), 'No maximum');
     expect(_stepperInk(tester, decrement).onTap, isNull);
     expect(_stepperFill(tester, decrement), Colors.transparent);
     expect(_stepperInk(tester, increment).onTap, isNotNull);
@@ -718,6 +761,38 @@ void main() {
   });
 
   group('RegenerateBatchesScreen', () {
+    testWidgets('explains rider choices and removed-stop hints', (tester) async {
+      tester.view.physicalSize = const Size(600, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = makeRepo();
+      await tester.pumpWidget(
+        _wrap(
+          repo,
+          RegenerateBatchesScreen(
+            date: philippineToday(),
+            initialConstraints: const BatchConstraints(
+              maxStopsPerBatch: 0,
+              minStopsPerBatch: 0,
+            ),
+            draftBatchCount: 2,
+            availableRiderCount: 0,
+            excludedStopCount: 1,
+            onSubmit: (_) async => throw const FormatException(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Redo batches'), findsNWidgets(2));
+      expect(find.text('All riders who can take batches'), findsOneWidget);
+      expect(find.text('The app tries not to put these stops back in the batch you took them from.'), findsOneWidget);
+      await tester.ensureVisible(find.text('Redo batches').last);
+      await tester.tap(find.text('Redo batches').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Could not redo the batches. Check your connection and try again.'), findsOneWidget);
+    });
+
     Future<void> openFromReview(WidgetTester tester) async {
       await tester.tap(find.byKey(TestKeys.adminFlowRegenerateOpen));
       await tester.pumpAndSettle();
@@ -747,9 +822,34 @@ void main() {
       await _startGeneration(tester);
       await openFromReview(tester);
 
-      expect(find.text('Regenerate Batches'), findsOneWidget);
+      expect(find.text('Redo batches'), findsNWidgets(2));
+      expect(find.text('Also used'), findsOneWidget);
+      expect(find.text('The app tries not to put these stops back in the batch you took them from.'), findsOneWidget);
+      expect(find.text('Maximum stops per batch'), findsOneWidget);
+      expect(find.text('Minimum stops per batch'), findsOneWidget);
+      expect(
+        find.text(
+          'Limits stops per batch. Choose "No maximum" to leave it unlimited.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Smaller batches merge into a nearby batch. Choose "Keep smaller batches" to keep them.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'The 2 current draft batches are discarded and the stops for ${formatPhilippineCalendarDate(philippineToday(), 'MMM d, yyyy')} are grouped again. Riders picked on them are replaced by fresh suggestions.',
+        ),
+        findsOneWidget,
+      );
       expect(_stepperValue(tester, 'batch_constraints.max'), '5');
-      expect(_stepperValue(tester, 'batch_constraints.min'), 'Auto');
+      expect(
+        _stepperValue(tester, 'batch_constraints.min'),
+        'Keep smaller batches',
+      );
       expect(
         find.textContaining('The 2 current draft batches are'),
         findsOneWidget,
@@ -813,7 +913,7 @@ void main() {
 
       expect(find.byType(RegenerateBatchesScreen), findsNothing);
       expect(find.text('Review Batches'), findsOneWidget);
-      expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+      expect(find.textContaining('Created 2 batches'), findsOneWidget);
       expect(repo.discardCalls, 0);
       expect(repo.generateCalls, isEmpty);
       expect(tester.takeException(), isNull);
@@ -842,14 +942,17 @@ void main() {
       expect(find.byType(FormErrorBanner), findsOneWidget);
       expect(find.text('The optimizer is busy. Try again.'), findsOneWidget);
       expect(_stepperValue(tester, 'batch_constraints.max'), '6');
-      expect(_stepperValue(tester, 'batch_constraints.min'), 'Auto');
+      expect(
+        _stepperValue(tester, 'batch_constraints.min'),
+        'Keep smaller batches',
+      );
       expect(find.byType(SnackBar), findsNothing);
 
       await tapRegenerate(tester);
 
       expect(find.byType(RegenerateBatchesScreen), findsNothing);
       expect(find.text('Review Batches'), findsOneWidget);
-      expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+      expect(find.textContaining('Created 2 batches'), findsOneWidget);
       expect(repo.discardCalls, 2);
       expect(repo.generateCalls, [(max: 6, min: null), (max: 6, min: null)]);
       expect(tester.takeException(), isNull);
@@ -876,7 +979,7 @@ void main() {
 
       expect(find.byType(RegenerateBatchesScreen), findsNothing);
       expect(find.byKey(TestKeys.adminFlowReviewEmpty), findsOneWidget);
-      expect(find.textContaining('Generated 0 batches'), findsOneWidget);
+      expect(find.textContaining('Created 0 batches'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -910,6 +1013,12 @@ void main() {
 
       expect(find.byType(RegenerateBatchesScreen), findsOneWidget);
       expect(find.textContaining('no draft batches left'), findsOneWidget);
+      expect(
+        find.text(
+          'There are no draft batches left, so the stops that still need a batch on ${formatPhilippineCalendarDate(philippineToday(), 'MMM d, yyyy')} are grouped from scratch.',
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -933,7 +1042,7 @@ void main() {
 
       expect(find.byType(RegenerateBatchesScreen), findsNothing);
       expect(find.text('Review Batches'), findsOneWidget);
-      expect(find.textContaining('Generated 2 batches'), findsOneWidget);
+      expect(find.textContaining('Created 2 batches'), findsOneWidget);
       expect(repo.discardCalls, 1);
       expect(repo.generateCalls, [(max: null, min: 2)]);
 

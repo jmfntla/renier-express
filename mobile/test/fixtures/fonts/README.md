@@ -1,9 +1,7 @@
 Fonts used only by form layout tests (not bundled into the app):
 
-- BeVietnamPro-Regular.ttf: https://github.com/google/fonts/tree/main/ofl/bevietnampro
-- PlusJakartaSans.ttf (variable weight): https://github.com/google/fonts/tree/main/ofl/plusjakartasans
+- Geist.ttf (variable weight): https://github.com/google/fonts/tree/main/ofl/geist
 
-Both use the SIL Open Font License; the license files are included here.
-The asset mock supplies regular Be Vietnam Pro for other weights because the
-paint assertions measure regular helper/error text. Plus Jakarta Sans uses its
-variable font. Keeping local fixtures avoids network requests and Ahem metrics.
+It uses the SIL Open Font License; the license file is included here.
+The asset mock supplies the variable font for every weight the app asks for.
+Keeping a local fixture avoids network requests and Ahem metrics.

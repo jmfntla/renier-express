@@ -110,10 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     children: [
                       const AuthHeader(subtitle: 'Login to Your Account'),
                       const SizedBox(height: 40),
-                      Text(
-                        'Email',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+                      Text('Email', style: fieldLabelStyle(context)),
                       const SizedBox(height: 8),
                       TestKeys.semantics(
                         TestKeys.loginEmail,
@@ -135,10 +132,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Text(
-                        'Password',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+                      Text('Password', style: fieldLabelStyle(context)),
                       const SizedBox(height: 8),
                       TestKeys.semantics(
                         TestKeys.loginPassword,
@@ -167,8 +161,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 },
                                 icon: Icon(
                                   _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
+                                      ? Icons.visibility_rounded
+                                      : Icons.visibility_off_rounded,
                                   color: AppColors.textSecondary,
                                 ),
                               ),

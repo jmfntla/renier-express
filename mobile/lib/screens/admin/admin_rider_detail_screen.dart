@@ -116,7 +116,8 @@ class _AdminRiderDetailScreenState
                   EmptyStateCard(
                     key: TestKeys.adminRiderDetailError,
                     icon: Icons.error_outline_rounded,
-                    title: 'Failed to load rider data',
+                    title:
+                        "We couldn't load rider data. Go back and open this screen again.",
                     message: describeError(ref, snapshot.error),
                   ),
                 ),
@@ -137,9 +138,9 @@ class _AdminRiderDetailScreenState
             },
             child: ListView(
               padding: EdgeInsets.fromLTRB(
-                16,
+                20,
                 0,
-                16,
+                20,
                 32 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
@@ -147,6 +148,27 @@ class _AdminRiderDetailScreenState
                 _buildHeader(data),
                 const SizedBox(height: 20),
                 _buildStatsRow(data),
+                const SizedBox(height: 10),
+                Text(
+                  "Share of this rider's finished deliveries in this period that were delivered.",
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Bookings whose latest attempt failed.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Batches assigned are counted by batch date in this period.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 20),
                 _buildDailyChart(data),
               ],
@@ -159,7 +181,7 @@ class _AdminRiderDetailScreenState
 
   Widget _buildHeader(RiderAnalyticsSummary data) {
     final rangeLabel = data.dateRangeFrom != null && data.dateRangeTo != null
-        ? '${_formatDate(data.dateRangeFrom!)} – ${_formatDate(data.dateRangeTo!)}'
+        ? '${_formatDate(data.dateRangeFrom!)} - ${_formatDate(data.dateRangeTo!)}'
         : '';
 
     return SurfaceCard(
@@ -167,11 +189,14 @@ class _AdminRiderDetailScreenState
         children: [
           CircleAvatar(
             radius: 26,
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
+            backgroundColor: AppColors.primaryTint,
+            foregroundColor: AppColors.primary,
             child: Text(
               _initials(data.riderName),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -190,7 +215,7 @@ class _AdminRiderDetailScreenState
                   Row(
                     children: [
                       const Icon(
-                        Icons.calendar_today_outlined,
+                        Icons.calendar_today_rounded,
                         size: 13,
                         color: AppColors.textTertiary,
                       ),
@@ -225,11 +250,11 @@ class _AdminRiderDetailScreenState
           label: 'Completed',
           value: '${data.completedDeliveries}',
           icon: Icons.check_circle_outline_rounded,
-          iconTint: AppColors.teal,
-          iconBg: AppColors.tealTint,
+          iconTint: AppStatusColors.success,
+          iconBg: AppStatusColors.successTint,
         ),
         _StatCard(
-          label: 'Completion Rate',
+          label: 'Completion rate',
           value: '${data.completionRate}%',
           icon: Icons.pie_chart_outline_rounded,
           iconTint: AppColors.primary,
@@ -238,12 +263,12 @@ class _AdminRiderDetailScreenState
         _StatCard(
           label: 'Failed attempts',
           value: '${data.failedAttempts}',
-          icon: Icons.cancel_outlined,
-          iconTint: AppColors.amber,
-          iconBg: AppColors.amberTint,
+          icon: Icons.cancel_rounded,
+          iconTint: AppStatusColors.warning,
+          iconBg: AppStatusColors.warningTint,
         ),
         _StatCard(
-          label: 'Batches Assigned',
+          label: 'Batches assigned',
           value: '${data.batchesAssigned}',
           icon: Icons.grid_view_rounded,
           iconTint: AppColors.textSecondary,
@@ -264,7 +289,7 @@ class _AdminRiderDetailScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Daily Deliveries',
+          'Deliveries per day',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -312,12 +337,7 @@ class _StatCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-            child: Icon(icon, color: iconTint, size: 17),
-          ),
+          IconTile(icon: icon, color: iconTint, background: iconBg, size: 36),
           const SizedBox(height: 6),
           Text(
             label,
@@ -380,7 +400,7 @@ class _DailyBar extends StatelessWidget {
                   height: 10,
                   decoration: BoxDecoration(
                     color: AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
                   ),
                 ),
                 FractionallySizedBox(
@@ -388,8 +408,8 @@ class _DailyBar extends StatelessWidget {
                   child: Container(
                     height: 10,
                     decoration: BoxDecoration(
-                      color: AppColors.teal,
-                      borderRadius: BorderRadius.circular(5),
+                      color: AppColors.accent,
+                      borderRadius: const BorderRadius.all(AppRadii.pill),
                     ),
                   ),
                 ),

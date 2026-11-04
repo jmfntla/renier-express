@@ -500,9 +500,16 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                       child: Text(
                                         formatStatusLabel(detail.status),
                                         key: TestKeys.bookingDetailStatus,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.headlineSmall,
+                                        // The status reads in its own tone,
+                                        // the way its pill does elsewhere.
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .headlineSmall
+                                            ?.copyWith(
+                                              color: statusStyleFor(
+                                                detail.status,
+                                              ).foreground,
+                                            ),
                                       ),
                                     ),
                                   ),
@@ -838,10 +845,10 @@ class _EtaCard extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: const BoxDecoration(
-            color: AppColors.tealTint,
+            color: AppColors.accentTint,
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.timer_outlined, color: AppColors.teal),
+          child: const Icon(Icons.timer_rounded, color: AppColors.accent),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -903,9 +910,11 @@ class _SummaryCard extends StatelessWidget {
                 detail.referenceCode,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                ),
               ),
             ),
           ],
@@ -969,9 +978,20 @@ class _CompactMeta extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 4),
-          Text(value, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
         ],
       ),
     );
@@ -1018,12 +1038,12 @@ class _LiveTrackingSection extends StatelessWidget {
               label: latestLocation == null ? 'Waiting for GPS' : 'GPS Active',
               backgroundColor: latestLocation == null
                   ? AppColors.primaryTint
-                  : AppColors.tealTint,
+                  : AppColors.accentTint,
               foregroundColor: latestLocation == null
                   ? AppColors.primary
-                  : AppColors.teal,
+                  : AppColors.accent,
               icon: latestLocation == null
-                  ? Icons.sensors_outlined
+                  ? Icons.sensors_rounded
                   : Icons.location_searching_rounded,
             ),
             const SizedBox(width: 10),
@@ -1244,10 +1264,10 @@ class _TrackingMapFallback extends StatelessWidget {
                 height: 56,
                 decoration: BoxDecoration(
                   color: AppColors.primaryTint,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
-                  Icons.map_outlined,
+                  Icons.map_rounded,
                   color: AppColors.primary,
                   size: 30,
                 ),
@@ -1314,14 +1334,14 @@ class _PodSection extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.tealTint,
+            color: AppColors.accentTint,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
               const Icon(
                 Icons.verified_rounded,
-                color: AppColors.teal,
+                color: AppColors.accent,
                 size: 22,
               ),
               const SizedBox(width: 10),
@@ -1332,7 +1352,7 @@ class _PodSection extends StatelessWidget {
                     Text(
                       'Delivered successfully',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: AppColors.teal,
+                        color: AppColors.accent,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1340,7 +1360,7 @@ class _PodSection extends StatelessWidget {
                       capturedAt,
                       style: Theme.of(
                         context,
-                      ).textTheme.bodySmall?.copyWith(color: AppColors.teal),
+                      ).textTheme.bodySmall?.copyWith(color: AppColors.accent),
                     ),
                   ],
                 ),
@@ -1356,7 +1376,7 @@ class _PodSection extends StatelessWidget {
               slot: 'delivery_photo',
               title: 'Delivery photo',
               url: pod.photoUrl,
-              icon: Icons.local_shipping_outlined,
+              icon: Icons.local_shipping_rounded,
             ),
             const SizedBox(width: 10),
             _ProofThumbnail(
@@ -1482,7 +1502,7 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
         Row(
           children: [
             const Icon(
-              Icons.place_outlined,
+              Icons.place_rounded,
               size: 16,
               color: AppColors.textTertiary,
             ),
@@ -1499,7 +1519,7 @@ class _PodLocationPreviewState extends State<_PodLocationPreview> {
                 key: TestKeys.bookingDetailPodOpenLink,
                 onPressed: () =>
                     launchMapsLocation(widget.latitude, widget.longitude),
-                icon: const Icon(Icons.directions_outlined, size: 16),
+                icon: const Icon(Icons.directions_rounded, size: 16),
                 label: const Text('Open in Maps'),
               ),
             ),
@@ -1699,7 +1719,7 @@ class _ProofThumbnail extends StatelessWidget {
     required this.icon,
     this.url,
     this.fit = BoxFit.cover,
-    this.backgroundColor = AppColors.tealTint,
+    this.backgroundColor = AppColors.accentTint,
   });
 
   final String slot;
@@ -1747,7 +1767,7 @@ class _ProofThumbnail extends StatelessWidget {
               border: Border.all(color: AppColors.border),
             ),
             child: !hasUrl
-                ? Icon(icon, color: AppColors.teal)
+                ? Icon(icon, color: AppColors.accent)
                 : Stack(
                     fit: StackFit.expand,
                     children: [
@@ -1755,8 +1775,8 @@ class _ProofThumbnail extends StatelessWidget {
                         url!,
                         fit: fit,
                         errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.broken_image_outlined,
-                          color: AppColors.teal,
+                          Icons.broken_image_rounded,
+                          color: AppColors.accent,
                         ),
                       ),
                       Positioned(
@@ -1829,7 +1849,7 @@ class _ProofFullscreenPage extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.broken_image_outlined,
+                        Icons.broken_image_rounded,
                         color: Colors.white70,
                         size: 44,
                       ),
@@ -1909,7 +1929,7 @@ class _HandlingSummary extends StatelessWidget {
               if (handling.isPerishable)
                 const _HandlingBadge(
                   label: 'Perishable',
-                  icon: Icons.icecream_outlined,
+                  icon: Icons.icecream_rounded,
                 ),
               if (handling.keepUpright)
                 const _HandlingBadge(

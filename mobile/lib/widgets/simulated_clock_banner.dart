@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config/design_tokens.dart';
 import '../utils/philippine_time.dart';
 import '../utils/simulated_clock.dart';
 
@@ -25,19 +26,21 @@ class SimulatedClockBanner extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.colorScheme.error),
+        color: AppStatusColors.warningTint,
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(
+          color: AppStatusColors.warning.withValues(alpha: 0.28),
+        ),
       ),
       child: Row(
         children: [
           Icon(
             Icons.schedule_rounded,
             size: 18,
-            color: theme.colorScheme.onErrorContainer,
+            color: AppStatusColors.warning,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -46,7 +49,7 @@ class SimulatedClockBanner extends StatelessWidget {
               '${formatPhilippineCalendarDate(philippineToday(), 'EEEE, MMMM d, yyyy')} '
               'as today. Reset it in the staging simulation panel.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
+                color: AppStatusColors.warning,
               ),
             ),
           ),

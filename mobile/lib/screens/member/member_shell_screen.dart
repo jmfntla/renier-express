@@ -65,7 +65,7 @@ class MemberShellScreen extends ConsumerWidget {
                 child: Text(
                   'Your account is pending verification. Profile updates are still available.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.amber,
+                    color: AppStatusColors.warning,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

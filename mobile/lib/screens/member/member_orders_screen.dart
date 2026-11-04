@@ -131,7 +131,7 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                   padding: EdgeInsets.zero,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -289,7 +289,7 @@ class _FirstBookingEmptyState extends StatelessWidget {
           TestKeys.memberOrdersEmptyFirstRun,
           const EmptyStateCard(
             key: TestKeys.memberOrdersEmptyFirstRun,
-            icon: Icons.local_shipping_outlined,
+            icon: Icons.local_shipping_rounded,
             title: 'No bookings yet',
             message:
                 'You have not booked a delivery yet. Your orders will show up '
@@ -342,14 +342,16 @@ class _FilterRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontSize: 13,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 labelPadding: EdgeInsets.zero,
                 padding: const EdgeInsets.symmetric(vertical: 10),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(AppRadii.pill),
+                ),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
                 selected: selected == items[index].$1,
@@ -385,7 +387,7 @@ class _OrderHistoryCard extends StatelessWidget {
       InkWell(
         key: TestKeys.memberOrderItem(order.id),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         child: SurfaceCard(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -396,8 +398,9 @@ class _OrderHistoryCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       order.referenceCode,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textTertiary,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -412,13 +415,16 @@ class _OrderHistoryCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 order.recipientName,
-                style: Theme.of(context).textTheme.titleMedium,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
               const SizedBox(height: 10),
               Row(
                 children: [
                   const Icon(
-                    Icons.map_outlined,
+                    Icons.map_rounded,
                     size: 16,
                     color: AppColors.textTertiary,
                   ),
@@ -430,7 +436,7 @@ class _OrderHistoryCard extends StatelessWidget {
                     ),
                   ),
                   const Icon(
-                    Icons.calendar_today_outlined,
+                    Icons.calendar_today_rounded,
                     size: 15,
                     color: AppColors.textTertiary,
                   ),
@@ -448,8 +454,11 @@ class _OrderHistoryCard extends StatelessWidget {
                       key: TestKeys.memberOrderTrack(order.id),
                       onPressed: onTap,
                       style: TextButton.styleFrom(
-                        backgroundColor: AppColors.tealTint,
-                        foregroundColor: AppColors.teal,
+                        backgroundColor: AppColors.primaryTint,
+                        foregroundColor: AppColors.primary,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(AppRadii.sm),
+                        ),
                       ),
                       child: const Text('Track Order ->'),
                     ),

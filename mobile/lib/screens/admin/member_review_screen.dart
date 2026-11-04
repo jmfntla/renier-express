@@ -240,9 +240,9 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
+                  20,
                   AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
+                  20,
                   AppSpacing.lg,
                 ),
                 children: [
@@ -250,8 +250,8 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                     children: [
                       CircleAvatar(
                         radius: 22,
-                        backgroundColor: AppColors.amberTint,
-                        foregroundColor: AppColors.amber,
+                        backgroundColor: AppStatusColors.warningTint,
+                        foregroundColor: AppStatusColors.warning,
                         child: Text(_initials(member.fullName)),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -286,8 +286,8 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.amberTint,
-                        borderRadius: BorderRadius.circular(8),
+                        color: AppStatusColors.warningTint,
+                        borderRadius: const BorderRadius.all(AppRadii.pill),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -295,14 +295,14 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                           const Icon(
                             Icons.badge_rounded,
                             size: 15,
-                            color: AppColors.amber,
+                            color: AppStatusColors.warning,
                           ),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              'Verification method: DCPH ID Photo',
+                              'Verification method: Diecast Philippines (DCPH) ID photo',
                               style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.amber,
+                                color: AppStatusColors.warning,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -313,17 +313,17 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: Icons.badge_outlined,
-                    title: 'DCPH ID Photo',
+                    icon: Icons.badge_rounded,
+                    title: 'DCPH ID photo',
                     children: [_buildPhotoSection(context)],
                   ),
                   const SizedBox(height: AppSpacing.md),
                   FormSection(
-                    icon: Icons.person_outline,
+                    icon: Icons.person_outline_rounded,
                     title: 'Applicant Details',
                     children: [
                       _InfoLine(
-                        icon: Icons.phone_outlined,
+                        icon: Icons.phone_rounded,
                         text: member.contactNumber,
                       ),
                       const SizedBox(height: 6),
@@ -361,8 +361,8 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             key: TestKeys.adminMemberApproveConfirm,
             onPressed: busy ? null : () => _decide(_Decision.approve),
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.teal,
-              minimumSize: const Size.fromHeight(48),
+              backgroundColor: AppColors.accent,
+              minimumSize: const Size.fromHeight(52),
             ),
             child: _busy == _Decision.approve
                 ? const _ButtonSpinner()
@@ -378,7 +378,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
               side: const BorderSide(color: AppColors.primary),
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(52),
             ),
             child: const Text('Reject Registration'),
           ),
@@ -400,7 +400,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             onPressed: canSubmit ? () => _decide(_Decision.reject) : null,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(52),
             ),
             child: _busy == _Decision.reject
                 ? const _ButtonSpinner()
@@ -422,16 +422,12 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
   }
 
   Widget _buildRejectionSection(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final busy = _busy != null;
     return FormSection(
       icon: Icons.block_rounded,
       title: 'Reject ${widget.member.fullName}?',
       children: [
-        Text(
-          'Reason sent to applicant',
-          style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-        ),
+        Text('Reason sent to applicant', style: fieldLabelStyle(context)),
         const SizedBox(height: AppSpacing.sm),
         for (final reason in _presetReasons)
           Padding(
@@ -481,7 +477,10 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
               onChanged: (_) => setState(() => _customEdited = true),
               decoration: InputDecoration(
                 hintText: 'Describe the reason for rejection…',
-                border: const OutlineInputBorder(),
+                border: const OutlineInputBorder(
+                  borderRadius: BorderRadius.all(AppRadii.sm),
+                  borderSide: BorderSide(color: AppColors.border),
+                ),
                 errorText: _customError,
               ),
             ),
@@ -497,7 +496,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
         height: 200,
         decoration: BoxDecoration(
           color: AppColors.surfaceAlt,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: const BorderRadius.all(AppRadii.md),
         ),
         child: const Center(child: CircularProgressIndicator()),
       );
@@ -509,20 +508,22 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         decoration: BoxDecoration(
           color: AppColors.surfaceAlt,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: const BorderRadius.all(AppRadii.md),
           border: Border.all(color: AppColors.border),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              Icons.image_not_supported_outlined,
+              Icons.image_not_supported_rounded,
               size: 32,
               color: AppColors.textTertiary,
             ),
             const SizedBox(height: 8),
             Text(
-              'Photo not available',
+              hasPhoto
+                  ? 'Photo not available'
+                  : 'No ID photo submitted. Go back to the member list.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -530,7 +531,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
             // The old sheet said "pull to refresh", which it never supported.
             if (hasPhoto) ...[
               Text(
-                'The signed link may have expired.',
+                "We couldn't load the ID photo. Tap Try again.",
                 textAlign: TextAlign.center,
                 style: Theme.of(
                   context,
@@ -557,7 +558,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
           curve: Curves.easeInOut,
           height: _photoExpanded ? 340 : 200,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: const BorderRadius.all(AppRadii.md),
             border: Border.all(color: AppColors.border),
           ),
           clipBehavior: Clip.antiAlias,
@@ -576,11 +577,13 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                 },
                 errorBuilder: (context, error, stack) => Container(
                   color: AppColors.surfaceAlt,
-                  child: const Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      color: AppColors.textTertiary,
-                      size: 36,
+                  child: Center(
+                    child: Text(
+                      "We couldn't load the ID photo. Go back and open it again.",
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -594,8 +597,8 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.ink.withValues(alpha: 0.72),
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -605,14 +608,13 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                             ? Icons.zoom_out_rounded
                             : Icons.zoom_in_rounded,
                         size: 14,
-                        color: Colors.white,
+                        color: AppColors.surface,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         _photoExpanded ? 'Tap to shrink' : 'Tap to expand',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppColors.surface,
                         ),
                       ),
                     ],
@@ -638,12 +640,7 @@ class _DecisionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, AppSpacing.md),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
@@ -699,12 +696,12 @@ class _ReasonOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: const BorderRadius.all(AppRadii.sm),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: selected ? AppColors.primaryTint : AppColors.surfaceAlt,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: const BorderRadius.all(AppRadii.sm),
           border: Border.all(
             color: selected ? AppColors.primary : AppColors.border,
           ),

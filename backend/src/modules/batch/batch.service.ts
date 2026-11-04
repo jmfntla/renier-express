@@ -53,7 +53,7 @@ type BatchStatus = 'draft' | 'assigned' | 'active' | 'completed';
 
 // The vocabulary the admin screens already show the user.
 const BATCH_STATUS_LABELS: Record<BatchStatus, string> = {
-  draft: 'Unassigned',
+  draft: 'Draft',
   assigned: 'Assigned',
   active: 'In Progress',
   completed: 'Completed',
@@ -223,7 +223,7 @@ export class BatchService {
         this.notificationService.notify(
           riderProfile.profileId,
           'Batch confirmed',
-          `Batch ${BatchService.batchCodeFor(batch)} is confirmed and ready for route optimization.`,
+          `Batch ${BatchService.batchCodeFor(batch)} is confirmed and ready to start.`,
           { batchId: batch.id, batchDate: batch.batchDate },
           true,
         );
@@ -303,7 +303,7 @@ export class BatchService {
     const batch = await this.requireBatch(batchId);
     if (batch.isConfirmed) {
       throw new BadRequestException(
-        'Only unconfirmed batches can be edited in this workflow.',
+        'Only draft batches can be edited.',
       );
     }
     return batch;
@@ -1947,7 +1947,7 @@ export class BatchService {
     // trying to get out of.
     if (dto.isConfirmed === false) {
       throw new BadRequestException(
-        'Use POST /admin/batches/:id/unconfirm to undo a confirmation.',
+        'Undo the confirmation before changing this batch.',
       );
     }
 
@@ -2036,7 +2036,7 @@ export class BatchService {
 
     if (BatchService.hasBatchStarted(batchStops, orders)) {
       throw new BadRequestException(
-        'This batch is already underway and can no longer be unconfirmed. Cancel the affected orders instead.',
+        'This batch is already underway, so the confirmation can\'t be undone. Cancel the affected bookings instead.',
       );
     }
 
@@ -2225,12 +2225,12 @@ export class BatchService {
 
     if (sourceBatch?.isConfirmed) {
       throw new BadRequestException(
-        'Only unconfirmed batches can be edited in this workflow.',
+        'Only draft batches can be edited.',
       );
     }
     if (targetBatch?.isConfirmed) {
       throw new BadRequestException(
-        'Only unconfirmed batches can receive moved stops in this workflow.',
+        'Only draft batches can receive stops.',
       );
     }
     if (
@@ -2248,7 +2248,7 @@ export class BatchService {
       dto.routeSequenceIndex === undefined
     ) {
       throw new BadRequestException(
-        'No batch move or sequence update was provided.',
+        'No changes to save.',
       );
     }
 
@@ -2263,7 +2263,7 @@ export class BatchService {
         );
         if (!pickupStop || pickupStop.batchId !== targetBatch.id) {
           throw new BadRequestException(
-            'For same-day orders, the pickup must be in the batch before the delivery can be added.',
+            'For same-day bookings, the pickup must be in the batch before the delivery can be added.',
           );
         }
       }

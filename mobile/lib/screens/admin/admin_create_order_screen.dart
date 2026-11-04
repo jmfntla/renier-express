@@ -178,7 +178,9 @@ class _AdminCreateOrderScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Order created and added to pending pool.'),
+          content: Text(
+            'Booking created. Its stops will be batched with the others for its dates.',
+          ),
         ),
       );
       context.pop(true);
@@ -242,7 +244,7 @@ class _AdminCreateOrderScreenState
     );
     return SingleChildScrollView(
       controller: _scrollControllers[stage],
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: stage < 3 ? Form(key: _formKeys[stage], child: content) : content,
     );
   }
@@ -263,7 +265,7 @@ class _AdminCreateOrderScreenState
         nextLabel: _isSubmitting
             ? 'Creating...'
             : _step == 3
-            ? 'Create Order'
+            ? 'Create booking'
             : _editingFromReview
             ? 'Save and review'
             : 'Next',
@@ -275,11 +277,12 @@ class _AdminCreateOrderScreenState
         child: Column(
           children: [
             CenteredTitleBar(
-              title: 'New Manual Delivery',
+              title: 'Create delivery booking',
               leading: TestKeys.semantics(
                 TestKeys.adminCreateOrderHeaderBack,
                 IconButton(
                   key: TestKeys.adminCreateOrderHeaderBack,
+                  tooltip: 'Back',
                   onPressed: _isSubmitting ? null : _goBack,
                   icon: const Icon(Icons.arrow_back_rounded, size: 20),
                 ),
@@ -311,7 +314,7 @@ class _AdminCreateOrderScreenState
 
   List<Widget> _addressFields() => [
     _SectionLabel(label: 'Sender'),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     _Field(
       key: TestKeys.adminCreateOrderSenderName,
       controller: _senderNameCtrl,
@@ -322,27 +325,27 @@ class _AdminCreateOrderScreenState
       inputFormatters: InputFormatters.personName(),
       validator: (value) => Validators.personName(value, label: 'Sender name'),
     ),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     _Field(
       key: TestKeys.adminCreateOrderSenderContact,
       controller: _senderContactCtrl,
       label: 'Sender Contact *',
-      icon: Icons.phone_outlined,
+      icon: Icons.phone_rounded,
       hintText: '09171234567',
       keyboardType: TextInputType.phone,
       inputFormatters: InputFormatters.phone(),
       validator: (value) =>
           Validators.philippineMobile(value, label: 'Sender contact'),
     ),
-    const SizedBox(height: 20),
+    const SizedBox(height: 24),
 
     _SectionLabel(label: 'Pickup'),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     _Field(
       key: TestKeys.adminCreateOrderPickupAddress,
       controller: _pickupAddrCtrl,
       label: 'Pickup Address *',
-      icon: Icons.place_outlined,
+      icon: Icons.place_rounded,
       hintText: '24 Rizal St., Brgy. Mojon, Malolos, Bulacan',
       maxLines: 2,
       textCapitalization: TextCapitalization.words,
@@ -353,10 +356,10 @@ class _AdminCreateOrderScreenState
       onChanged: (_) => _revalidateDropoffAddress(),
       validator: (value) => Validators.address(value, label: 'Pickup address'),
     ),
-    const SizedBox(height: 20),
+    const SizedBox(height: 24),
 
     _SectionLabel(label: 'Delivery'),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     _Field(
       fieldKey: _dropoffAddrFieldKey,
       key: TestKeys.adminCreateOrderDropoffAddress,
@@ -370,10 +373,10 @@ class _AdminCreateOrderScreenState
       helperText: 'Different from pickup address',
       validator: _validateDropoffAddress,
     ),
-    const SizedBox(height: 20),
+    const SizedBox(height: 24),
 
     _SectionLabel(label: 'Recipient'),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     _Field(
       key: TestKeys.adminCreateOrderRecipientName,
       controller: _recipientNameCtrl,
@@ -385,19 +388,19 @@ class _AdminCreateOrderScreenState
       validator: (value) =>
           Validators.personName(value, label: 'Recipient name'),
     ),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     _Field(
       key: TestKeys.adminCreateOrderRecipientContact,
       controller: _recipientContactCtrl,
       label: 'Recipient Contact *',
-      icon: Icons.phone_outlined,
+      icon: Icons.phone_rounded,
       hintText: '09281234567',
       keyboardType: TextInputType.phone,
       inputFormatters: InputFormatters.phone(),
       validator: (value) =>
           Validators.philippineMobile(value, label: 'Recipient contact'),
     ),
-    const SizedBox(height: 20),
+    const SizedBox(height: 24),
   ];
 
   List<Widget> _parcelFields() => [
@@ -411,9 +414,9 @@ class _AdminCreateOrderScreenState
       heightKey: TestKeys.adminCreateOrderItemHeight,
       weightKey: TestKeys.adminCreateOrderItemWeight,
     ),
-    const SizedBox(height: 20),
+    const SizedBox(height: 24),
     _SectionLabel(label: 'Parcel'),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     _Field(
       key: TestKeys.adminCreateOrderItemDescription,
       controller: _itemDescCtrl,
@@ -440,13 +443,14 @@ class _AdminCreateOrderScreenState
         },
       ),
     ),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.all(AppRadii.md),
+        border: Border.all(color: AppColors.border),
       ),
       child: Text(
         'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
@@ -454,12 +458,12 @@ class _AdminCreateOrderScreenState
       ),
     ),
     if (_paymentOnDelivery) ...[
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
       _Field(
         key: TestKeys.adminCreateOrderCodAmount,
         controller: _codAmountCtrl,
         label: 'Item Amount to Collect *',
-        icon: Icons.payments_outlined,
+        icon: Icons.payments_rounded,
         hintText: '2500.00',
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: TextInputAction.done,
@@ -473,20 +477,24 @@ class _AdminCreateOrderScreenState
         onChanged: (_) => setState(() {}),
       ),
     ],
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.primaryTint,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: const BorderRadius.all(AppRadii.md),
+        border: Border.all(color: AppColors.border),
       ),
       child: Text(
         'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
-        style: Theme.of(context).textTheme.titleMedium,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          color: AppColors.primary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
   ];
 
   List<Widget> _scheduleFields() => [
@@ -557,7 +565,7 @@ class _AdminCreateOrderScreenState
         Text('Pickup: ${formatShortDate(_pickupDate)}'),
         Text('Delivery: ${formatShortDate(_deliveryDate)}'),
         Text(
-          'Time window: ${_timeWindow == null ? "No preference" : _timeWindow!.name[0].toUpperCase() + _timeWindow!.name.substring(1)}',
+          'Preferred time of day: ${_timeWindow == null ? "No preference" : _timeWindow!.name[0].toUpperCase() + _timeWindow!.name.substring(1)}',
         ),
       ],
     ),
@@ -565,7 +573,10 @@ class _AdminCreateOrderScreenState
     Text('Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}'),
     Text(
       'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
-      style: Theme.of(context).textTheme.titleMedium,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        color: AppColors.primary,
+        fontWeight: FontWeight.w700,
+      ),
     ),
   ];
 
@@ -643,9 +654,10 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: Theme.of(
-        context,
-      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: AppColors.primary,
+      ),
     );
   }
 }
@@ -710,18 +722,22 @@ class _Field extends StatelessWidget {
         inputFormatters: inputFormatters,
         decoration: InputDecoration(
           labelText: label,
+          labelStyle: fieldLabelStyle(context),
+          floatingLabelStyle: fieldLabelStyle(context),
           hintText: hintText,
           helperText: helperText,
           prefixText: prefixText,
           prefixIcon: Icon(icon, size: 20),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          border: OutlineInputBorder(
+            borderRadius: const BorderRadius.all(AppRadii.sm),
+          ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: const BorderRadius.all(AppRadii.sm),
             borderSide: const BorderSide(color: AppColors.border),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.primary, width: 2),
+            borderRadius: const BorderRadius.all(AppRadii.sm),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
           ),
           filled: true,
           fillColor: AppColors.surface,
@@ -750,12 +766,12 @@ class _DateTile extends StatelessWidget {
       key!,
       InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: const BorderRadius.all(AppRadii.sm),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: const BorderRadius.all(AppRadii.sm),
             border: Border.all(color: AppColors.border),
           ),
           child: Row(
@@ -770,12 +786,7 @@ class _DateTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
+                    Text(label, style: fieldLabelStyle(context)),
                     const SizedBox(height: 2),
                     Text(
                       formatShortDate(date),
@@ -808,19 +819,17 @@ class _TimeWindowPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const options = [
-      (TimeWindowPreference.morning, 'Morning', Icons.wb_sunny_outlined),
-      (TimeWindowPreference.afternoon, 'Afternoon', Icons.wb_cloudy_outlined),
-      (TimeWindowPreference.evening, 'Evening', Icons.nights_stay_outlined),
+      (TimeWindowPreference.morning, 'Morning', Icons.wb_sunny_rounded),
+      (TimeWindowPreference.afternoon, 'Afternoon', Icons.wb_cloudy_rounded),
+      (TimeWindowPreference.evening, 'Evening', Icons.nights_stay_rounded),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Preferred Time Window (optional)',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          'Preferred time of day (optional)',
+          style: fieldLabelStyle(context),
         ),
         const SizedBox(height: 8),
         Row(
@@ -835,7 +844,7 @@ class _TimeWindowPicker extends StatelessWidget {
                   InkWell(
                     key: TestKeys.adminCreateOrderTimeWindowOption(pref.name),
                     onTap: () => onChanged(selected ? null : pref),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: const BorderRadius.all(AppRadii.sm),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
                       padding: const EdgeInsets.symmetric(
@@ -846,7 +855,7 @@ class _TimeWindowPicker extends StatelessWidget {
                         color: selected
                             ? AppColors.primaryTint
                             : AppColors.surface,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: const BorderRadius.all(AppRadii.sm),
                         border: Border.all(
                           color: selected
                               ? AppColors.primary

@@ -161,7 +161,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
         child: Column(
           children: [
             CenteredTitleBar(
-              title: 'Add Orders',
+              title: 'Add stops',
               leading: TestKeys.semantics(
                 TestKeys.adminBatchOrdersClose,
                 IconButton(
@@ -200,7 +200,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
 
   Widget _buildIntro() {
     return Text(
-      'Unassigned stops for ${widget.batch.displayCode} '
+      'Stops without a batch for ${widget.batch.displayCode} '
       '(${formatStatusLabel(widget.batch.hub)}, same date). '
       'Pickup and delivery are listed separately.',
       style: Theme.of(
@@ -211,14 +211,14 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
 
   Widget _buildLoadError(Object? error) {
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(20),
       children: [
         TestKeys.semantics(
           TestKeys.adminBatchOrdersError,
           EmptyStateCard(
             key: TestKeys.adminBatchOrdersError,
             icon: Icons.error_outline_rounded,
-            title: 'Unable to load orders',
+            title: "We couldn't load stops. Try again.",
             message: describeError(ref, error),
           ),
         ),
@@ -237,7 +237,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
 
   Widget _buildEmpty() {
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(20),
       children: [
         _buildIntro(),
         const SizedBox(height: AppSpacing.md),
@@ -246,9 +246,9 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
           EmptyStateCard(
             key: TestKeys.adminBatchOrdersEmpty,
             icon: Icons.inventory_2_outlined,
-            title: 'No eligible orders',
+            title: 'No stops without a batch',
             message: _addedIds.isEmpty
-                ? 'There are no unassigned stops for this date and hub.'
+                ? 'There are no stops without a batch for this date and hub.'
                 : 'Every remaining stop for this date and hub is now in '
                       '${widget.batch.displayCode}.',
           ),
@@ -267,9 +267,9 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(
+              20,
               AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
+              20,
               AppSpacing.lg,
             ),
             children: [
@@ -284,7 +284,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
                     enabled: !_adding,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: 'Search reference, name or address',
+                      hintText: 'Search booking code, name or address',
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: query.isEmpty
                           ? null
@@ -330,7 +330,7 @@ class _BatchAddOrdersScreenState extends ConsumerState<BatchAddOrdersScreen> {
                   selected: _selectedIds.contains(stop.id),
                   onChanged: _adding ? null : (value) => _toggle(stop, value),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
               ],
             ],
           ),
@@ -383,7 +383,7 @@ class BatchStopPickTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final target = stop.target;
     final isPickup = target.isPickup;
-    final typeColor = isPickup ? AppColors.teal : AppColors.primary;
+    final typeColor = isPickup ? AppStatusColors.success : AppColors.primary;
     final window = (stop.timeWindowPreference ?? '').trim();
     final item = (stop.itemDescription ?? '').trim();
     final toggle = onChanged == null ? null : () => onChanged!(!selected);
@@ -393,12 +393,12 @@ class BatchStopPickTile extends StatelessWidget {
       InkWell(
         key: TestKeys.adminBatchStopPick(stop.id),
         onTap: toggle,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: selected ? accentTint : AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: const BorderRadius.all(AppRadii.md),
             border: Border.all(color: selected ? accent : AppColors.border),
           ),
           child: Row(
@@ -435,7 +435,12 @@ class BatchStopPickTile extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text(target.targetLine, style: textTheme.bodyMedium),
+                    Text(
+                      target.targetLine,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     Text(
                       target.address,
                       style: textTheme.bodySmall?.copyWith(

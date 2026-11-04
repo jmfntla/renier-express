@@ -132,7 +132,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Completion Rate'), findsOneWidget);
+        expect(
+          find.text(riderDetail ? 'Completion rate' : 'Completion rate'),
+          findsOneWidget,
+        );
         expect(find.text(riderDetail ? '95%' : '83%'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });

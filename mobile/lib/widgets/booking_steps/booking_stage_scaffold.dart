@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../config/design_tokens.dart';
 import '../../config/test_keys.dart';
 
 /// Keeps stage content scrollable independently of its persistent navigation bar.
@@ -41,39 +42,45 @@ class BookingStageNavigation extends StatelessWidget {
   final VoidCallback? onBack;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-      child: Row(
-        children: [
-          if (onBack != null) ...[
-            // Both themed buttons have an infinite minimum width, so each
-            // needs a finite share of the row before it can lay out.
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: AppColors.surface,
+      border: Border(top: BorderSide(color: AppColors.border)),
+    ),
+    child: SafeArea(
+      top: false,
+      minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        child: Row(
+          children: [
+            if (onBack != null) ...[
+              // Both themed buttons have an infinite minimum width, so each
+              // needs a finite share of the row before it can lay out.
+              Expanded(
+                child: TestKeys.semantics(
+                  backKey,
+                  OutlinedButton(
+                    key: backKey,
+                    onPressed: onBack,
+                    child: const Text('Back'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: TestKeys.semantics(
-                backKey,
-                OutlinedButton(
-                  key: backKey,
-                  onPressed: onBack,
-                  child: const Text('Back'),
+                nextKey,
+                ElevatedButton(
+                  key: nextKey,
+                  onPressed: onNext,
+                  child: Text(nextLabel, textAlign: TextAlign.center),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
           ],
-          Expanded(
-            child: TestKeys.semantics(
-              nextKey,
-              ElevatedButton(
-                key: nextKey,
-                onPressed: onNext,
-                child: Text(nextLabel, textAlign: TextAlign.center),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );

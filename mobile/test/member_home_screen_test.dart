@@ -16,6 +16,13 @@ class _Repository extends BackendRepository {
 
   final List<BookingSummary> bookings;
 
+  // The home header loads the profile photo; answer locally so no request
+  // goes out (a real response would reset the simulated clock these tests
+  // set). Throwing is what a failed load does: the monogram stays.
+  @override
+  Future<AccountProfile> me(String accessToken) async =>
+      throw StateError('no profile in this test');
+
   @override
   Future<ResultPage<BookingSummary>> memberBookings(
     String accessToken, {

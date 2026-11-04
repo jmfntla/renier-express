@@ -300,9 +300,9 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                 // it and an empty Label could be saved on a short screen.
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
+                    20,
                     AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
+                    20,
                     AppSpacing.lg,
                   ),
                   child: Column(
@@ -316,7 +316,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: Icons.location_on_outlined,
+                        icon: Icons.location_on_rounded,
                         title: widget.isSender
                             ? 'Pickup location'
                             : 'Delivery location',
@@ -333,11 +333,12 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                               autovalidateMode:
                                   AutovalidateMode.onUserInteraction,
                               decoration: InputDecoration(
+                                labelStyle: fieldLabelStyle(context),
                                 labelText: 'Address *',
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 hintText: 'Tap to pick on the map',
-                                suffixIcon: const Icon(Icons.map_outlined),
+                                suffixIcon: const Icon(Icons.map_rounded),
                                 errorMaxLines: 4,
                                 helperText: _isCovered
                                     ? 'Inside the Renier Express service area'
@@ -356,7 +357,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                               child: TextButton.icon(
                                 onPressed: _saving ? null : _pickAddress,
                                 icon: const Icon(
-                                  Icons.edit_location_alt_outlined,
+                                  Icons.edit_location_alt_rounded,
                                 ),
                                 label: const Text('Change on map'),
                               ),
@@ -366,7 +367,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       FormSection(
-                        icon: Icons.person_outline,
+                        icon: Icons.person_outline_rounded,
                         title: widget.isSender ? 'Your details' : 'Recipient',
                         children: [
                           TestKeys.semantics(
@@ -382,6 +383,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                                   AutovalidateMode.onUserInteraction,
                               inputFormatters: InputFormatters.personName(),
                               decoration: InputDecoration(
+                                labelStyle: fieldLabelStyle(context),
                                 labelText: widget.isSender
                                     ? 'Your name *'
                                     : 'Recipient name *',
@@ -415,6 +417,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                                   AutovalidateMode.onUserInteraction,
                               inputFormatters: InputFormatters.phone(),
                               decoration: InputDecoration(
+                                labelStyle: fieldLabelStyle(context),
                                 labelText: widget.isSender
                                     ? 'Your contact *'
                                     : 'Recipient contact *',
@@ -456,7 +459,8 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                               inputFormatters: InputFormatters.maxLength(
                                 _labelMaxLength,
                               ),
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
+                                labelStyle: fieldLabelStyle(context),
                                 labelText: 'Label *',
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
@@ -476,6 +480,11 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                                 for (final suggestion in _labelSuggestions)
                                   ChoiceChip(
                                     label: Text(suggestion),
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.all(
+                                        AppRadii.pill,
+                                      ),
+                                    ),
                                     selected:
                                         _labelCtrl.text.trim() == suggestion,
                                     onSelected: _saving
@@ -507,7 +516,8 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                               inputFormatters: InputFormatters.maxLength(
                                 InputRules.notesMaxLength,
                               ),
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
+                                labelStyle: fieldLabelStyle(context),
                                 labelText: 'Notes for the rider (optional)',
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,

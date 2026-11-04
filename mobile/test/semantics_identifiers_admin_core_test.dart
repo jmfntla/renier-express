@@ -20,6 +20,7 @@ import 'package:renier_express/screens/admin/rider_form_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/utils/api_exception.dart';
+import 'package:renier_express/utils/philippine_time.dart';
 
 import 'support/form_test_fonts.dart';
 import 'support/semantics_assertions.dart';
@@ -347,7 +348,12 @@ BatchSummary _batch(
   );
 }
 
-BatchStopDetail _stop(String id, int index, {String type = 'delivery'}) {
+BatchStopDetail _stop(
+  String id,
+  int index, {
+  String type = 'delivery',
+  bool sameDay = false,
+}) {
   return BatchStopDetail(
     id: id,
     orderId: 'order-$id',
@@ -363,6 +369,8 @@ BatchStopDetail _stop(String id, int index, {String type = 'delivery'}) {
     createdAt: _today,
     routeSequenceIndex: index,
     referenceCode: 'RE-2026-00$index',
+    preferredPickupDate: sameDay ? _today : null,
+    preferredDeliveryDate: sameDay ? _today : null,
     recipientName: 'Recipient $index',
     pickupAddress: 'Makati City',
     dropoffAddress: 'Marilao, Bulacan',
@@ -557,6 +565,10 @@ void main() {
 
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminHomeError);
+      expect(
+        find.text("We couldn't load the dashboard. Pull down to try again."),
+        findsOneWidget,
+      );
     });
 
     testWidgets('invite code dialog publishes close and copy', (tester) async {
@@ -577,6 +589,8 @@ void main() {
       _expectCleanWithin(tester, _dialog);
       expectPublished(tester, TestKeys.adminInviteDialogClose);
       expectPublished(tester, TestKeys.adminInviteDialogCopy);
+      expect(find.text('Invite code created'), findsOneWidget);
+      expect(find.text('Codes are used once and must match the uppercase and lowercase letters shown.'), findsOneWidget);
 
       await tester.tap(find.byKey(TestKeys.adminInviteDialogClose));
       await tester.pump();
@@ -604,6 +618,7 @@ void main() {
       _expectCleanWithin(tester, _dialog);
       expectPublished(tester, TestKeys.adminInviteDialogClose);
       expect(find.byKey(TestKeys.adminInviteDialogCopy), findsNothing);
+      expect(find.text('Code expired - create a new one'), findsOneWidget);
 
       await tester.tap(find.byKey(TestKeys.adminInviteDialogClose));
       await tester.pump();
@@ -726,6 +741,10 @@ void main() {
         await tester.pumpAndSettle();
         _expectClean(tester);
         expectPublished(tester, TestKeys.adminManageBatchesEmpty);
+        expect(
+          find.text('Try a different date, search, or status. Create batches from Home.'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -751,6 +770,10 @@ void main() {
 
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminManageBatchesEmpty);
+      expect(
+        find.text('Try a different date, search, or status. Create batches from Home.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('assign-rider sheet publishes one option per rider', (
@@ -774,6 +797,10 @@ void main() {
 
       _expectCleanWithin(tester, _sheet);
       expectPublished(tester, TestKeys.adminRidersUnavailable);
+      expect(
+        find.text('Close this panel and add a rider from the Riders tab.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('members tab publishes review, suspend and reactivate', (
@@ -804,6 +831,10 @@ void main() {
       await tester.pumpAndSettle();
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminManageMembersEmpty);
+      expect(
+        find.text('Try a different search or status to find a member.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('members tab empty state is selectable', (tester) async {
@@ -815,6 +846,10 @@ void main() {
 
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminManageMembersEmpty);
+      expect(
+        find.text('Try a different search or status to find a member.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('member review screen and reason step publish their ids', (
@@ -831,6 +866,14 @@ void main() {
 
       _expectCleanWithin(tester, _memberReview);
       expectPublished(tester, TestKeys.adminMemberReviewPhoto);
+      expect(
+        find.text('Verification method: Diecast Philippines (DCPH) ID photo'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('DCPH ID photo'),
+        findsOneWidget,
+      );
       expectPublished(tester, TestKeys.adminMemberApproveConfirm);
       expectPublished(tester, TestKeys.adminMemberRejectConfirm);
       expectPublished(tester, TestKeys.adminMemberReviewClose);
@@ -894,6 +937,10 @@ void main() {
 
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminManageRidersEmpty);
+      expect(
+        find.text('Add a rider or try a different search or status.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('rider form screen and password dialog publish actions', (
@@ -973,6 +1020,10 @@ void main() {
 
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminManageError);
+      expect(
+        find.text("We couldn't load management data. Tap refresh to try again."),
+        findsOneWidget,
+      );
     });
   });
   group('AdminBatchDetailScreen', () {
@@ -1007,6 +1058,15 @@ void main() {
       tester,
     ) async {
       await pumpDetail(tester, detailRepo());
+      expect(find.text('Arrange stops'), findsOneWidget);
+      expect(find.text('Arrange stops automatically'), findsOneWidget);
+      expect(
+        find.text('The app tries to reduce travel distance by changing the stop order. You can still change it.'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Edit stop order'), findsOneWidget);
+      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Save'), findsNothing);
       _expectClean(tester);
       for (final key in [
         TestKeys.adminBatchMenu,
@@ -1020,6 +1080,54 @@ void main() {
         expectPublished(tester, key);
       }
       // Stop cards push GoRouter destinations; verify them without navigating.
+    });
+
+    testWidgets('remove and delete explain where the stops wait', (
+      tester,
+    ) async {
+      await pumpDetail(tester, detailRepo());
+      await openMenu(tester, 'Delete Batch');
+      expect(
+        find.text(
+          'Deleting this batch keeps its bookings. Its 2 stops wait for another batch on ${formatPhilippineRaw(_today, 'MMM d, yyyy')}; use "Add stops" in another batch to assign them again. This cannot be undone.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Edit stop order'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'RE-2026-001 leaves this batch and waits for another batch on ${formatPhilippineRaw(_today, 'MMM d, yyyy')}. To assign it again, use "Add stops" in another batch.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('removing a same-day pickup explains its delivery moves too', (
+      tester,
+    ) async {
+      final repo = detailRepo()
+        ..details = {
+          'BATCH-001': _detail('BATCH-001', [
+            _stop('stop-1', 1, type: 'pickup', sameDay: true),
+            _stop('stop-2', 2),
+          ]),
+        };
+      await pumpDetail(tester, repo);
+      await tester.tap(find.byTooltip('Edit stop order'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'RE-2026-001 leaves this batch and waits for another batch on ${formatPhilippineRaw(_today, 'MMM d, yyyy')}. If its delivery is in this batch, the delivery leaves too. To assign it again, use "Add stops" in another batch.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('detail failure and retry publish the recovered screen', (
@@ -1058,11 +1166,22 @@ void main() {
       await _tapKey(tester, TestKeys.adminBatchEditRoute);
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminBatchRouteSave);
+      expect(find.byTooltip('Done editing'), findsOneWidget);
+      expect(find.byTooltip('Stop editing'), findsOneWidget);
+      expect(find.text('Add stops'), findsOneWidget);
       expectPublished(tester, TestKeys.adminBatchAddOrders);
       for (final stopId in ['stop-1', 'stop-2']) {
         expectPublished(tester, TestKeys.adminBatchStopMove(stopId));
         expectPublished(tester, TestKeys.adminBatchStopRemove(stopId));
       }
+      tester
+          .widget<ReorderableListView>(find.byType(ReorderableListView))
+          .onReorderItem!(0, 1);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Save changes'), findsOneWidget);
+      await tester.longPress(find.byTooltip('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save changes'), findsOneWidget);
     });
 
     for (final state in ['populated', 'empty', 'error']) {
@@ -1139,6 +1258,9 @@ void main() {
         }
         await pumpDetail(tester, repo);
         await openMenu(tester, 'Merge with Another Batch');
+        if (state == 'empty') {
+          expect(find.text('No batches to merge with'), findsOneWidget);
+        }
         _expectCleanWithin(tester, _sheet);
         if (state == 'populated') {
           for (final key in [
@@ -1150,6 +1272,24 @@ void main() {
           }
           await _tapKey(tester, TestKeys.adminBatchTarget('BATCH-002'));
           _expectCleanWithin(tester, _sheet);
+          expect(
+            find.text(
+              'The receiving batch becomes a draft. Arrange its stop order again.',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Stops are added to BATCH-002 and BATCH-001 is deleted.'),
+            findsOneWidget,
+          );
+          await tester.tap(find.text('Merge Batches'));
+          await tester.pumpAndSettle();
+          expect(
+            find.text(
+              'Stops are added to BATCH-002 and BATCH-001 is deleted. Arrange the stop order again in BATCH-002.',
+            ),
+            findsOneWidget,
+          );
         } else {
           expectPublished(
             tester,
@@ -1202,6 +1342,7 @@ void main() {
       );
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminBatchOrdersSearch);
+      expect(find.text('Search booking code, name or address'), findsOneWidget);
       await _tapKey(tester, TestKeys.adminBatchStopPick('eligible-6'));
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminBatchAddToBatch);
@@ -1291,6 +1432,20 @@ void main() {
       'date step publishes controls, constraints, reset and date picker',
       (tester) async {
         await pumpFlow(tester, flowRepo());
+        expect(
+          find.text(
+            'Choose a date and riders, create batches, review them, then confirm.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'A batch is a group of pickup and delivery stops for one rider. A hub is the base a batch runs from.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('No maximum'), findsOneWidget);
+        expect(find.text('Keep smaller batches'), findsOneWidget);
         _expectClean(tester);
         for (final key in [
           TestKeys.adminFlowBack,
@@ -1337,64 +1492,127 @@ void main() {
       await _tapKey(tester, TestKeys.adminFlowContinue);
       _expectCleanWithin(tester, _sheet);
       expectPublished(tester, TestKeys.adminFlowRidersEmpty);
+      expect(find.text('Only the riders you pick are suggested for batches.'), findsOneWidget);
+      expect(find.text('Add rider accounts before creating batches.'), findsOneWidget);
       expectPublished(tester, TestKeys.adminFlowRiderPickSubmit);
     });
 
-    testWidgets(
-      'walks processing, review, rider selection, confirmation and success',
-      (tester) async {
-        final repo = flowRepo()..generationGate = Completer<void>();
-        await pumpFlow(tester, repo);
-        await startGeneration(tester);
-        // Processing repeats animation and timers; pump bounded frames while the
-        // fake request is held, rather than waiting for an impossible settle.
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('Review Batches'), findsNothing);
-        expect(repo.generationCalled, isTrue);
-        _expectClean(tester);
-        repo.generationGate!.complete();
-        await tester.pumpAndSettle();
-        _expectClean(tester);
-        for (final key in [
-          TestKeys.adminFlowBackReview,
-          TestKeys.adminFlowBatchCard('BATCH-001'),
-          TestKeys.adminFlowBatchCard('BATCH-002'),
-          TestKeys.adminFlowBatchPickRider('BATCH-001'),
-          TestKeys.adminFlowBatchEdit('BATCH-001'),
-          TestKeys.adminFlowBatchRemove('BATCH-001'),
-          TestKeys.adminFlowRegenerateOpen,
-          TestKeys.adminFlowConfirmAssign,
-          TestKeys.adminFlowToggle('Map View'),
-          TestKeys.adminFlowToggle('List View'),
-        ]) {
-          expectPublished(tester, key);
-        }
-        await _tapKey(tester, TestKeys.adminFlowBatchCard('BATCH-002'));
-        _expectClean(tester);
-        await _tapKey(tester, TestKeys.adminFlowToggle('List View'));
-        _expectClean(tester);
-        await _tapKey(tester, TestKeys.adminFlowToggle('Map View'));
-        _expectClean(tester);
-        await _tapKey(tester, TestKeys.adminFlowBatchPickRider('BATCH-001'));
-        _expectCleanWithin(tester, _sheet);
-        expectPublished(tester, TestKeys.adminFlowRiderOption('rider-1'));
-        expectPublished(tester, TestKeys.adminFlowRiderOption('rider-2'));
-        expectPublished(tester, TestKeys.adminFlowUseRider);
-        await _tapKey(tester, TestKeys.adminFlowRiderOption('rider-1'));
-        _expectCleanWithin(tester, _sheet);
-        await _tapKey(tester, TestKeys.adminFlowUseRider);
-        _expectClean(tester);
-        await _tapKey(tester, TestKeys.adminFlowConfirmAssign);
-        _expectCleanWithin(tester, _sheet);
-        expectPublished(tester, TestKeys.adminFlowDialogCancel);
-        expectPublished(tester, TestKeys.adminFlowDialogConfirm);
-        await _tapKey(tester, TestKeys.adminFlowDialogConfirm);
-        _expectClean(tester);
-        expectPublished(tester, TestKeys.adminFlowViewBatches);
-        expectPublished(tester, TestKeys.adminFlowBackToDashboard);
-        // Success actions require GoRouter; their publication is verified above.
-      },
-    );
+    testWidgets('walks processing, review, rider selection, confirmation and success', (
+      tester,
+    ) async {
+      final repo = flowRepo()..generationGate = Completer<void>();
+      await pumpFlow(tester, repo);
+      await startGeneration(tester);
+      // Processing repeats animation; pump bounded frames while the
+      // fake request is held, rather than waiting for an impossible settle.
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Review Batches'), findsNothing);
+      expect(find.text('Creating batches...'), findsOneWidget);
+      expect(
+        find.text(
+          'Creating batches for ${formatPhilippineCalendarDate(philippineToday(), 'MMM d, yyyy')}. Please wait.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .value,
+        isNull,
+      );
+      expect(repo.generationCalled, isTrue);
+      _expectClean(tester);
+      repo.generationGate!.complete();
+      await tester.pumpAndSettle();
+      _expectClean(tester);
+      for (final key in [
+        TestKeys.adminFlowBackReview,
+        TestKeys.adminFlowBatchCard('BATCH-001'),
+        TestKeys.adminFlowBatchCard('BATCH-002'),
+        TestKeys.adminFlowBatchPickRider('BATCH-001'),
+        TestKeys.adminFlowBatchEdit('BATCH-001'),
+        TestKeys.adminFlowBatchRemove('BATCH-001'),
+        TestKeys.adminFlowRegenerateOpen,
+        TestKeys.adminFlowConfirmAssign,
+        TestKeys.adminFlowToggle('Map View'),
+        TestKeys.adminFlowToggle('List View'),
+      ]) {
+        expectPublished(tester, key);
+      }
+      expect(
+        find.text(
+          'Draft batches are not sent to riders until you confirm them.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          "Match is a rough guide based on the rider's status, coverage area and current load.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Review assignments'), findsOneWidget);
+      expect(
+        find.text(
+          'Confirming assigns each batch to its rider and notifies the riders and senders.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(''), findsNothing);
+      expect(find.text('Selected rider: Carlos Rider'), findsWidgets);
+      expect(
+        find.text('Suggested rider: Carlos Rider (92% match)'),
+        findsWidgets,
+      );
+      expect(
+        find.text('Created 2 batches - 8 stops grouped'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Some batches have fewer than 6 stops. Using "Redo batches" may reduce the cost per delivery.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Please wait for the current action to finish.'),
+        findsNothing,
+      );
+      await _tapKey(tester, TestKeys.adminFlowBatchCard('BATCH-002'));
+      _expectClean(tester);
+      await _tapKey(tester, TestKeys.adminFlowToggle('List View'));
+      _expectClean(tester);
+      await _tapKey(tester, TestKeys.adminFlowToggle('Map View'));
+      _expectClean(tester);
+      await _tapKey(tester, TestKeys.adminFlowBatchPickRider('BATCH-001'));
+      _expectCleanWithin(tester, _sheet);
+      expectPublished(tester, TestKeys.adminFlowRiderOption('rider-1'));
+      expectPublished(tester, TestKeys.adminFlowRiderOption('rider-2'));
+      expectPublished(tester, TestKeys.adminFlowUseRider);
+      await _tapKey(tester, TestKeys.adminFlowRiderOption('rider-1'));
+      _expectCleanWithin(tester, _sheet);
+      await _tapKey(tester, TestKeys.adminFlowUseRider);
+      _expectClean(tester);
+      await _tapKey(tester, TestKeys.adminFlowConfirmAssign);
+      _expectCleanWithin(tester, _sheet);
+      expectPublished(tester, TestKeys.adminFlowDialogCancel);
+      expectPublished(tester, TestKeys.adminFlowDialogConfirm);
+      expect(find.text('Confirm batches and notify riders'), findsOneWidget);
+      expect(
+        find.text(
+          'Each rider gets their batch and a notification. Senders are told their booking has been assigned.',
+        ),
+        findsOneWidget,
+      );
+      await _tapKey(tester, TestKeys.adminFlowDialogConfirm);
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.adminFlowViewBatches);
+      expectPublished(tester, TestKeys.adminFlowBackToDashboard);
+      expect(find.text('Back to Home'), findsOneWidget);
+      // Success actions require GoRouter; their publication is verified above.
+    });
 
     testWidgets(
       'generation failure dialog publishes cancel and retry then returns to date',
@@ -1408,6 +1626,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         _expectCleanWithin(tester, _dialog);
         expectPublished(tester, TestKeys.adminFlowCancel);
+        expect(find.text("We couldn't create the batches"), findsOneWidget);
         expectPublished(tester, TestKeys.adminFlowRetry);
         await tester.tap(find.byKey(TestKeys.adminFlowCancel));
         await tester.pumpAndSettle();
@@ -1424,7 +1643,12 @@ void main() {
       await tester.pumpAndSettle();
       _expectClean(tester);
       expectPublished(tester, TestKeys.adminFlowReviewEmpty);
+      expect(find.text('No batches were created, or all draft batches were already cleared.'), findsOneWidget);
       expectPublished(tester, TestKeys.adminFlowConfirmAssign);
+      expect(
+        find.text('Create batches for a date with stops to continue.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -1457,6 +1681,16 @@ void main() {
         _expectClean(tester);
         expectPublished(tester, TestKeys.adminFlowRegenerate);
         expectPublished(tester, TestKeys.adminFlowAssignManually);
+        expect(
+          find.text('Assign all stops to a batch to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Stops are waiting for a batch on ${formatPhilippineCalendarDate(philippineToday(), 'MMM d, yyyy')}. Use "Assign Manually" or "Redo batches" to assign them before confirming.',
+          ),
+          findsOneWidget,
+        );
         await _tapKey(tester, TestKeys.adminFlowRegenerate);
         _expectCleanWithin(tester, _regenerateScreen);
         expectPublished(tester, TestKeys.adminFlowRegenConfirm);
@@ -1480,6 +1714,10 @@ void main() {
         await _tapKey(tester, TestKeys.adminFlowAssignManually);
         _expectCleanWithin(tester, _sheet);
         expectPublished(tester, TestKeys.adminFlowDone);
+        expect(
+          find.text('Choose a batch for each stop, then tap "Assign".'),
+          findsOneWidget,
+        );
         expectPublished(
           tester,
           TestKeys.adminFlowAssignConfirm('unassigned-1'),
@@ -1490,6 +1728,72 @@ void main() {
         );
       },
     );
+
+    testWidgets('one draft batch uses a singular summary', (tester) async {
+      final repo = flowRepo();
+      repo.batchesAfterGeneration = repo.batchesAfterGeneration!
+          .take(1)
+          .toList();
+      await resumeReview(tester, repo);
+      expect(find.text('Created 1 batch - 4 stops grouped'), findsOneWidget);
+    });
+
+    testWidgets('draft review explains missing riders and discarding work', (
+      tester,
+    ) async {
+      await resumeReview(tester, flowRepo()..riders = const []);
+      expect(
+        find.text('Choose a rider for every batch to continue.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Remove batch').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Deleting this batch keeps its bookings. Its 4 stops wait for another batch on ${formatPhilippineCalendarDate(philippineToday(), 'MMM d, yyyy')}; use "Assign Manually" or "Redo batches" to assign them again.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Leaving discards the draft batches; their stops wait for another batch on ${formatPhilippineCalendarDate(philippineToday(), 'MMM d, yyyy')}.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('leaving during generation explains the running request', (
+      tester,
+    ) async {
+      final repo = flowRepo()..generationGate = Completer<void>();
+      await pumpFlow(tester, repo);
+      await startGeneration(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.text(
+          'The request keeps running. When it finishes, all draft batches for ${formatPhilippineCalendarDate(philippineToday(), 'MMM d, yyyy')} are discarded and this screen closes.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Discard after batches are created?'), findsOneWidget);
+      await tester.tap(find.text('Discard When Ready'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.text(
+          'The request keeps running. When it finishes, the draft batches for this date are discarded and this screen closes.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('The batches are still being created. The drafts will be discarded when that finishes.'), findsOneWidget);
+      expect(repo.generationGate!.isCompleted, isFalse);
+    });
 
     // adminFlowSelectBatchHint requires a null batch in _ReviewMapPreview,
     // while the live builder always passes a selected batch. adminFlowAssignSubmit

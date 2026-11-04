@@ -516,9 +516,9 @@ class _DismissBackground extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: BoxDecoration(
         color: AppStatusColors.error,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: const BorderRadius.all(AppRadii.md),
       ),
-      child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+      child: const Icon(Icons.delete_outline_rounded, color: AppColors.surface),
     );
   }
 }
@@ -562,10 +562,12 @@ class _NotificationCard extends StatelessWidget {
       InkWell(
         key: TestKeys.notificationItem(item.id),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: const BorderRadius.all(AppRadii.md),
         child: SurfaceCard(
-          tint: item.isRead ? null : const Color(0xFFFFF3F4),
-          borderColor: item.isRead ? null : const Color(0xFFF5C2C7),
+          tint: item.isRead ? null : AppColors.primaryTint,
+          borderColor: item.isRead
+              ? null
+              : AppColors.primary.withValues(alpha: 0.25),
           padding: const EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,7 +658,7 @@ class _NotificationCard extends StatelessWidget {
     switch (data?['type']) {
       case 'intraday_insertion':
         return const _NotificationPresentation(
-          icon: Icons.local_shipping_outlined,
+          icon: Icons.local_shipping_rounded,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
@@ -685,7 +687,7 @@ class _NotificationCard extends StatelessWidget {
       case 'out_for_delivery':
       case 'out_for_pickup':
         return const _NotificationPresentation(
-          icon: Icons.local_shipping_outlined,
+          icon: Icons.local_shipping_rounded,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
@@ -702,19 +704,19 @@ class _NotificationCard extends StatelessWidget {
       case 'batched':
       case 'assigned':
         return const _NotificationPresentation(
-          icon: Icons.assignment_outlined,
+          icon: Icons.assignment_rounded,
           background: AppColors.surfaceAlt,
           foreground: AppColors.textSecondary,
         );
       case 'rescheduled':
         return const _NotificationPresentation(
-          icon: Icons.local_shipping_outlined,
+          icon: Icons.local_shipping_rounded,
           background: AppStatusColors.warningTint,
           foreground: AppStatusColors.warning,
         );
       case 'cancelled':
         return const _NotificationPresentation(
-          icon: Icons.cancel_outlined,
+          icon: Icons.cancel_rounded,
           background: AppStatusColors.neutralTint,
           foreground: AppStatusColors.neutral,
         );
@@ -729,7 +731,7 @@ class _NotificationCard extends StatelessWidget {
     }
     if (data?.containsKey('batchId') ?? false) {
       return const _NotificationPresentation(
-        icon: Icons.local_shipping_outlined,
+        icon: Icons.local_shipping_rounded,
         background: AppColors.surfaceAlt,
         foreground: AppColors.textSecondary,
       );

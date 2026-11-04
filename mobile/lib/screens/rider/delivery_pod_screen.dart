@@ -728,7 +728,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             ),
             if (_isSubmitting)
               Container(
-                color: Colors.black.withValues(alpha: 0.38),
+                color: AppColors.ink.withValues(alpha: 0.38),
                 child: Center(
                   child: SurfaceCard(
                     padding: const EdgeInsets.symmetric(
@@ -754,7 +754,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
 
   Widget _buildContent(BuildContext context, BookingDetail detail) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -827,30 +827,10 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (codUnpaidBlocked) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.amberTint,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.amber),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.warning_amber_rounded,
-                            color: AppColors.amber,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'COD payment required to complete delivery',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.amber),
-                            ),
-                          ),
-                        ],
-                      ),
+                    const AlertCard(
+                      tone: AlertTone.warning,
+                      icon: Icons.warning_amber_rounded,
+                      child: Text('COD payment required to complete delivery'),
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -864,7 +844,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                             ? () => _confirmAndSubmit(detail)
                             : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.teal,
+                          backgroundColor: AppColors.ink,
                           minimumSize: const Size.fromHeight(50),
                         ),
                         child: const Text('Complete Delivery'),
@@ -886,8 +866,8 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColors.textPrimary,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.ink,
+        borderRadius: const BorderRadius.all(AppRadii.md),
       ),
       child: Stack(
         children: [
@@ -906,7 +886,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   : 'Delivery photo ready',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Colors.white,
+                color: AppColors.surface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -928,7 +908,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                             iconSize: 34,
                             style: IconButton.styleFrom(
                               backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
+                              foregroundColor: AppColors.surface,
                               fixedSize: const Size(68, 68),
                             ),
                             icon: const Icon(Icons.photo_camera_rounded),
@@ -944,7 +924,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                                   ? null
                                   : _useTestPhoto,
                               style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white,
+                                backgroundColor: AppColors.surface,
                                 foregroundColor: AppColors.primary,
                               ),
                               child: const Text('Use Test Photo'),
@@ -959,7 +939,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                         key: TestKeys.riderPodRetake,
                         onPressed: _isCapturingPhoto ? null : _capturePhoto,
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
+                          backgroundColor: AppColors.surface,
                           foregroundColor: AppColors.primary,
                         ),
                         icon: const Icon(Icons.refresh_rounded, size: 18),
@@ -984,7 +964,10 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               Expanded(
                 child: Text(
                   'Recipient Signature',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               if (_isTestMode)
@@ -1016,12 +999,12 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               height: 180,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.surface,
+                borderRadius: const BorderRadius.all(AppRadii.sm),
                 border: Border.all(
                   color: _hasSignature
-                      ? AppColors.teal
-                      : AppColors.borderStrong,
+                      ? AppStatusColors.success
+                      : AppColors.border,
                 ),
               ),
               child: Stack(
@@ -1064,7 +1047,13 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('POD Details', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'POD Details',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 12),
           TestKeys.semantics(
             TestKeys.podReceivedBy,
@@ -1077,7 +1066,8 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               // defence: a name cannot take digits and cannot run past the
               // length the API accepts.
               inputFormatters: InputFormatters.personName(),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
+                labelStyle: fieldLabelStyle(context),
                 labelText: 'Received By',
                 hintText: 'Maria Santos',
               ),
@@ -1094,7 +1084,8 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               maxLength: 200,
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.newline,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
+                labelStyle: fieldLabelStyle(context),
                 labelText: 'Rider Remarks (Optional)',
                 hintText: 'Paid in cash, handed to the building guard',
               ),
@@ -1108,12 +1099,12 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               segments: const [
                 ButtonSegment(
                   value: 'paid',
-                  icon: Icon(Icons.payments_outlined),
+                  icon: Icon(Icons.payments_rounded),
                   label: Text('Paid'),
                 ),
                 ButtonSegment(
                   value: 'unpaid',
-                  icon: Icon(Icons.pending_actions_outlined),
+                  icon: Icon(Icons.pending_actions_rounded),
                   label: Text('Unpaid'),
                 ),
               ],
@@ -1130,7 +1121,10 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.primaryTint,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: const BorderRadius.all(AppRadii.md),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.28),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1151,7 +1145,10 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   const SizedBox(height: 6),
                   Text(
                     'Total due: ${_formatPhp(detail.totalCollectionAmount ?? 0)}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -1171,6 +1168,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 inputFormatters: InputFormatters.decimal(),
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
+                  labelStyle: fieldLabelStyle(context),
                   labelText: 'Amount Collected',
                   hintText: '2600.00',
                   prefixText: 'PHP ',
@@ -1194,6 +1192,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                     InputRules.notesMaxLength,
                   ),
                   decoration: InputDecoration(
+                    labelStyle: fieldLabelStyle(context),
                     labelText: 'Reason for short payment',
                     hintText: 'Recipient short on cash, sender to settle',
                     helperText:
@@ -1250,7 +1249,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
             label: 'Location',
             value: locationText,
             valueColor: _position == null
-                ? AppColors.amber
+                ? AppStatusColors.warning
                 : AppColors.textPrimary,
           ),
           const SizedBox(height: 10),
@@ -1272,10 +1271,10 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                 ? 'Waiting for active delivery'
                 : 'Inactive - $_gpsError',
             valueColor: _gpsActive
-                ? AppColors.teal
+                ? AppStatusColors.success
                 : _gpsError == null
-                ? AppColors.amber
-                : AppColors.primary,
+                ? AppStatusColors.pending
+                : AppStatusColors.error,
           ),
         ],
       ),
@@ -1297,11 +1296,11 @@ class _CameraPlaceholder extends StatelessWidget {
     return CustomPaint(
       painter: _GridPainter(),
       child: Container(
-        color: const Color(0xFF3D4B5C),
-        child: const Center(
+        color: AppColors.ink,
+        child: Center(
           child: Icon(
-            Icons.photo_camera_outlined,
-            color: Colors.white70,
+            Icons.photo_camera_rounded,
+            color: AppColors.surface.withValues(alpha: 0.7),
             size: 64,
           ),
         ),
@@ -1314,7 +1313,7 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.22)
+      ..color = AppColors.surface.withValues(alpha: 0.22)
       ..strokeWidth = 1;
     for (final dx in [size.width / 3, size.width * 2 / 3]) {
       canvas.drawLine(Offset(dx, 0), Offset(dx, size.height), paint);

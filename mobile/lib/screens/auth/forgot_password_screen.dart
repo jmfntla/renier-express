@@ -176,14 +176,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
                 const SizedBox(height: 20),
                 Text(switch (_step) {
                   _Step.requestCode => 'Forgot your password?',
                   _Step.enterCode => 'Check your email',
                   _Step.done => 'Password updated',
-                }, style: Theme.of(context).textTheme.titleLarge),
+                }, style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 Text(
                   switch (_step) {
@@ -218,7 +218,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Email', style: Theme.of(context).textTheme.titleMedium),
+          Text('Email', style: fieldLabelStyle(context)),
           const SizedBox(height: 8),
           TestKeys.semantics(
             TestKeys.forgotPasswordEmail,
@@ -270,13 +270,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             TestKeys.forgotPasswordResult,
             SurfaceCard(
               key: TestKeys.forgotPasswordResult,
-              tint: AppColors.tealTint,
-              borderColor: AppColors.teal,
+              tint: AppStatusColors.successTint,
+              borderColor: AppStatusColors.success.withValues(alpha: 0.28),
               child: Row(
                 children: [
                   const Icon(
-                    Icons.mark_email_read_outlined,
-                    color: AppColors.teal,
+                    Icons.mark_email_read_rounded,
+                    color: AppStatusColors.success,
                     size: 22,
                   ),
                   const SizedBox(width: 10),
@@ -291,7 +291,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          Text('6-digit code', style: Theme.of(context).textTheme.titleMedium),
+          Text('6-digit code', style: fieldLabelStyle(context)),
           const SizedBox(height: 8),
           TestKeys.semantics(
             TestKeys.forgotPasswordCode,
@@ -302,7 +302,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          Text('New password', style: Theme.of(context).textTheme.titleMedium),
+          Text('New password', style: fieldLabelStyle(context)),
           const SizedBox(height: 8),
           TestKeys.semantics(
             TestKeys.forgotPasswordNewPassword,
@@ -325,8 +325,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
                       size: 20,
                     ),
                   ),
@@ -337,10 +337,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            'Confirm new password',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text('Confirm new password', style: fieldLabelStyle(context)),
           const SizedBox(height: 8),
           TestKeys.semantics(
             TestKeys.forgotPasswordRepeat,
@@ -398,13 +395,13 @@ class _ResetDoneCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SurfaceCard(
-          tint: AppColors.tealTint,
-          borderColor: AppColors.teal,
+          tint: AppStatusColors.successTint,
+          borderColor: AppStatusColors.success.withValues(alpha: 0.28),
           child: Row(
             children: [
               const Icon(
                 Icons.check_circle_outline_rounded,
-                color: AppColors.teal,
+                color: AppStatusColors.success,
                 size: 22,
               ),
               const SizedBox(width: 10),
@@ -443,15 +440,17 @@ class _MessageBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.primaryTint,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primary),
+        color: AppStatusColors.errorTint,
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(
+          color: AppStatusColors.error.withValues(alpha: 0.28),
+        ),
       ),
       child: Text(
         message,
         style: Theme.of(
           context,
-        ).textTheme.bodySmall?.copyWith(color: AppColors.primaryPressed),
+        ).textTheme.bodySmall?.copyWith(color: AppStatusColors.error),
       ),
     );
   }

@@ -303,7 +303,7 @@ void main() {
           SurfaceCard surface(String id) => tester.widget<SurfaceCard>(
             find.descendant(of: _card(id), matching: find.byType(SurfaceCard)),
           );
-          expect(surface('notification-1').tint, const Color(0xFFFFF3F4));
+          expect(surface('notification-1').tint, AppColors.primaryTint);
           expect(surface('read').tint, isNull);
           final container = ProviderScope.containerOf(
             tester.element(find.byType(NotificationsScreen)),
@@ -392,7 +392,7 @@ void main() {
           await tester.pumpAndSettle();
           _expectPresentation(
             tester,
-            icon: Icons.local_shipping_outlined,
+            icon: Icons.local_shipping_rounded,
             background: AppColors.surfaceAlt,
             foreground: AppColors.textSecondary,
           );
@@ -403,31 +403,31 @@ void main() {
       for (final (status, icon, background, foreground) in const [
         (
           'order_placed',
-          Icons.assignment_outlined,
+          Icons.assignment_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'confirmed',
-          Icons.assignment_outlined,
+          Icons.assignment_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'batched',
-          Icons.assignment_outlined,
+          Icons.assignment_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'assigned',
-          Icons.assignment_outlined,
+          Icons.assignment_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
         (
           'out_for_pickup',
-          Icons.local_shipping_outlined,
+          Icons.local_shipping_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
@@ -451,7 +451,7 @@ void main() {
         ),
         (
           'out_for_delivery',
-          Icons.local_shipping_outlined,
+          Icons.local_shipping_rounded,
           AppColors.surfaceAlt,
           AppColors.textSecondary,
         ),
@@ -469,7 +469,7 @@ void main() {
         ),
         (
           'rescheduled',
-          Icons.local_shipping_outlined,
+          Icons.local_shipping_rounded,
           AppStatusColors.warningTint,
           AppStatusColors.warning,
         ),
@@ -481,7 +481,7 @@ void main() {
         ),
         (
           'cancelled',
-          Icons.cancel_outlined,
+          Icons.cancel_rounded,
           AppStatusColors.neutralTint,
           AppStatusColors.neutral,
         ),
@@ -552,7 +552,7 @@ void main() {
               tester,
               icon: hasPod
                   ? Icons.check_circle_outline_rounded
-                  : Icons.local_shipping_outlined,
+                  : Icons.local_shipping_rounded,
               background: hasPod
                   ? AppStatusColors.successTint
                   : AppColors.surfaceAlt,

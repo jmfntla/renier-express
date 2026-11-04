@@ -1166,12 +1166,16 @@ String? _batchStatusLabelFrom(Map<String, dynamic> json) {
   if (json['status'] == null) {
     return null;
   }
+  // A draft can already have a rider, so the server's 'Unassigned' misleads.
+  if ((json['status'] as String).toLowerCase() == 'draft') {
+    return null;
+  }
   return json['statusLabel'] as String?;
 }
 
 String _batchStatusLabelFor(String status) {
   return switch (status.toLowerCase()) {
-    'draft' => 'Unassigned',
+    'draft' => 'Draft',
     'active' => 'In progress',
     _ => formatStatusLabel(status),
   };

@@ -24,14 +24,14 @@ class DeveloperModeTile extends ConsumerWidget {
     return SurfaceCard(
       padding: EdgeInsets.zero,
       child: SwitchListTile.adaptive(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
         value: enabled,
         onChanged: (value) =>
             ref.read(developerModeProvider.notifier).setEnabled(value),
-        secondary: const Icon(
-          Icons.bug_report_outlined,
-          size: 20,
-          color: AppColors.textSecondary,
-        ),
+        secondary: const IconTile.neutral(icon: Icons.bug_report_rounded),
         title: const Text('Developer error details'),
         subtitle: const Text(
           'Show raw technical error messages instead of friendly ones.',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -257,7 +258,7 @@ void main() {
     'SavedAddressesScreen labels required fields and keeps map picker',
     (tester) async {
       await _pump(tester, const SavedAddressesScreen());
-      await tester.tap(find.byIcon(Icons.add).first);
+      await tester.tap(find.byIcon(Icons.add_rounded).first);
       await tester.pumpAndSettle();
       expect(find.text('Label *'), findsOneWidget);
       expect(
@@ -452,14 +453,21 @@ void main() {
     expect(find.text('Pickup photo required'), findsOneWidget);
   });
 
-  testWidgets('AdminProfileScreen keeps capacity label without explanation', (
-    tester,
-  ) async {
+  testWidgets('AdminProfileScreen explains the booking limit', (tester) async {
+    dotenv.loadFromString(
+      envString: 'API_BASE_URL=https://renier-api-staging.up.railway.app',
+    );
     await _pump(tester, const AdminProfileScreen());
     await tester.ensureVisible(find.byKey(TestKeys.adminProfileCapacity));
     await tester.tap(find.byKey(TestKeys.adminProfileCapacity));
     await tester.pumpAndSettle();
-    expect(find.text('Max stops / day'), findsOneWidget);
+    expect(find.text('Bookings per delivery date'), findsOneWidget);
+    expect(
+      find.text(
+        "The most bookings the whole operation accepts for one delivery date. Cancelled bookings don't count. When a date is full, new bookings for that date are refused. When booking predictions are on, the limit in use can be lower.",
+      ),
+      findsOneWidget,
+    );
     final text = tester
         .widgetList<Text>(
           find.descendant(
@@ -471,9 +479,10 @@ void main() {
     expect(
       text,
       unorderedEquals([
-        'Daily Capacity',
-        'Max stops / day',
-        'stops',
+        "The most bookings the whole operation accepts for one delivery date. Cancelled bookings don't count. When a date is full, new bookings for that date are refused. When booking predictions are on, the limit in use can be lower.",
+        'Daily booking limit',
+        'Bookings per delivery date',
+        'bookings',
         'Cancel',
         'Save',
       ]),

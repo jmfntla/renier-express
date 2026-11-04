@@ -203,7 +203,7 @@ void main() {
         final entries = isSender ? repo.senders : repo.recipients;
         expect(entries, hasLength(1));
         expect(entries.single.remarks, 'Green gate');
-        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.tap(find.byIcon(Icons.edit_rounded));
         await tester.pumpAndSettle();
         _expectIds(_dialogKeys);
         expect(find.text('Save'), findsOneWidget);

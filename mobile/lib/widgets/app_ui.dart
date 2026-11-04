@@ -53,8 +53,8 @@ class SurfaceCard extends StatelessWidget {
         boxShadow: const [
           BoxShadow(
             color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
+            blurRadius: 12,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -78,15 +78,12 @@ class DashboardBrandBar extends StatelessWidget {
     return Container(
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
+      color: AppColors.background,
       child: Row(
         children: [
           Text(
             title,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 16,
               fontWeight: FontWeight.w800,
               color: AppColors.primary,
@@ -118,9 +115,10 @@ class NotificationBellButton extends StatelessWidget {
         key: const ValueKey('notifications.bell'),
         onPressed: onPressed,
         style: IconButton.styleFrom(
-          backgroundColor: AppColors.surfaceAlt,
-          minimumSize: const Size(36, 36),
-          maximumSize: const Size(36, 36),
+          backgroundColor: AppColors.surface,
+          side: const BorderSide(color: AppColors.border),
+          minimumSize: const Size(40, 40),
+          maximumSize: const Size(40, 40),
           padding: EdgeInsets.zero,
         ),
         icon: Stack(
@@ -165,7 +163,7 @@ class BrandHeader extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         Text(
           title,
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.geist(
             fontSize: 18,
             height: 1.1,
             fontWeight: FontWeight.w800,
@@ -204,7 +202,7 @@ class WordmarkLogo extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           'Renier\nExpress',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.geist(
             height: 0.9,
             fontSize: compact ? 18 : 22,
             fontWeight: FontWeight.w800,
@@ -243,7 +241,7 @@ class AuthHeader extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               'RE',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.geist(
                 color: Colors.white,
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
@@ -383,7 +381,7 @@ class AppTopBar extends StatelessWidget {
                 Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.geist(
                     fontSize: 20,
                     height: 1.2,
                     fontWeight: FontWeight.w700,
@@ -444,54 +442,66 @@ class CenteredTitleBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       height: 56,
-      padding: EdgeInsets.symmetric(horizontal: edgePadding),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: reservedSideWidth + titleGap,
-            ),
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+      padding: EdgeInsets.symmetric(horizontal: edgePadding + 12),
+      color: AppColors.background,
+      // Back/close/action icons in the bar render as white circles, whichever
+      // screen supplied them.
+      child: IconButtonTheme(
+        data: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            foregroundColor: AppColors.textPrimary,
+            side: const BorderSide(color: AppColors.border),
+            minimumSize: const Size(40, 40),
+            maximumSize: const Size(40, 40),
+            padding: EdgeInsets.zero,
+            iconSize: 20,
+          ),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: reservedSideWidth + titleGap,
+              ),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.geist(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
-          ),
-          Positioned.fill(
-            child: Row(
-              children: [
-                if (leading != null)
-                  SizedBox(
-                    width: resolvedLeadingWidth,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: leading,
+            Positioned.fill(
+              child: Row(
+                children: [
+                  if (leading != null)
+                    SizedBox(
+                      width: resolvedLeadingWidth,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: leading,
+                      ),
                     ),
-                  ),
-                const Spacer(),
-                if (trailing != null)
-                  SizedBox(
-                    width: resolvedTrailingWidth,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: trailing,
+                  const Spacer(),
+                  if (trailing != null)
+                    SizedBox(
+                      width: resolvedTrailingWidth,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: trailing,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -549,7 +559,7 @@ class StopCountSummary extends StatelessWidget {
           Text(
             '$pickupCount',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: AppColors.teal,
+              color: AppColors.accent,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -581,8 +591,8 @@ class StopCountSummary extends StatelessWidget {
               if (pickupCount > 0)
                 InfoPill(
                   label: '$pickupCount ${_pluralize(pickupCount, 'pickup')}',
-                  backgroundColor: AppColors.tealTint,
-                  foregroundColor: AppColors.teal,
+                  backgroundColor: AppColors.accentTint,
+                  foregroundColor: AppColors.accent,
                 ),
               if (deliveryCount > 0)
                 InfoPill(
@@ -654,8 +664,8 @@ class SectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 18,
+            style: GoogleFonts.geist(
+              fontSize: 17,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
@@ -685,10 +695,10 @@ class InfoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: const BorderRadius.all(AppRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -697,11 +707,13 @@ class InfoPill extends StatelessWidget {
             Icon(icon, size: 14, color: foregroundColor),
             const SizedBox(width: 6),
           ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: foregroundColor,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: foregroundColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -730,7 +742,7 @@ void showErrorSnackBarOn(ScaffoldMessengerState messenger, String message) {
   messenger.showSnackBar(
     _statusSnackBar(
       message,
-      Icons.report_outlined,
+      Icons.report_rounded,
       AppStatusColors.error,
       AppStatusColors.errorTint,
     ),
@@ -766,7 +778,7 @@ SnackBar _statusSnackBar(
         Expanded(
           child: Text(
             message,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: foreground,
@@ -796,21 +808,14 @@ class StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = Color.alphaBlend(accent.withValues(alpha: 0.10), Colors.white);
     return SurfaceCard(
-      tint: tint,
-      borderColor: accent.withValues(alpha: 0.18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: accent),
+          IconTile(
+            icon: icon,
+            color: accent,
+            background: accent.withValues(alpha: 0.12),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -822,7 +827,7 @@ class StatTile extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 26,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
@@ -858,29 +863,18 @@ class EmptyStateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SurfaceCard(
-      tint: AppColors.surfaceAlt,
       child: Column(
         // Fill the parent's width. Inside a Column that aligns its children to
         // the start, the card would otherwise shrink to the width of its own
         // text and sit narrower than the cards stacked above it.
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: AppColors.primaryTint,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(icon, color: AppColors.primary),
-            ),
-          ),
+          Center(child: IconTile(icon: icon, size: 52)),
           const SizedBox(height: AppSpacing.sm),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.geist(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -941,17 +935,7 @@ class AppNavBar extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 24,
-                          height: 3,
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
-                            color: index == currentIndex
-                                ? AppColors.primary
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
+                        const SizedBox(height: 4),
                         Icon(
                           items[index].icon,
                           color: index == currentIndex
@@ -1126,3 +1110,585 @@ class MapControlButton extends StatelessWidget {
     );
   }
 }
+
+/// A rounded square holding one icon: the design's marker for an action or a
+/// list row. Brand red on its tint by default; pass [color]/[background] for a
+/// neutral or status tone.
+class IconTile extends StatelessWidget {
+  const IconTile({
+    required this.icon,
+    super.key,
+    this.color = AppColors.primary,
+    this.background = AppColors.primaryTint,
+    this.size = 40,
+  });
+
+  /// Neutral tile for list rows: ink icon on the light grey tile.
+  const IconTile.neutral({required this.icon, super.key, this.size = 40})
+    : color = AppColors.textPrimary,
+      background = AppColors.surfaceAlt;
+
+  final IconData icon;
+  final Color color;
+  final Color background;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(size / 4),
+      ),
+      child: Icon(icon, color: color, size: size * 0.5),
+    );
+  }
+}
+
+/// White circular back button used at the top of pushed screens.
+class CircleBackButton extends StatelessWidget {
+  const CircleBackButton({
+    required this.onPressed,
+    super.key,
+    this.icon = Icons.arrow_back_rounded,
+    this.tooltip = 'Back',
+  });
+
+  final VoidCallback? onPressed;
+  final IconData icon;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      style: IconButton.styleFrom(
+        backgroundColor: AppColors.surface,
+        side: const BorderSide(color: AppColors.border),
+        minimumSize: const Size(40, 40),
+        maximumSize: const Size(40, 40),
+        padding: EdgeInsets.zero,
+      ),
+      icon: Icon(icon, size: 20, color: AppColors.textPrimary),
+    );
+  }
+}
+
+/// Small bold label above a value or block ("PICKUP", "STEP 1 OF 4"). The text
+/// is shown as given -- callers keep their existing wording and case.
+class EyebrowText extends StatelessWidget {
+  const EyebrowText(
+    this.text, {
+    super.key,
+    this.color = AppColors.textSecondary,
+  });
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: GoogleFonts.geist(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.4,
+        color: color,
+      ),
+    );
+  }
+}
+
+/// Section heading inside a form ("Pickup Details"): brand red, so a long form
+/// reads as named chunks.
+class FormSectionTitle extends StatelessWidget {
+  const FormSectionTitle(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: GoogleFonts.geist(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: AppColors.primary,
+      ),
+    );
+  }
+}
+
+/// A white row card: leading tile, title and subtitle, optional trailing.
+class ListRowCard extends StatelessWidget {
+  const ListRowCard({
+    required this.title,
+    super.key,
+    this.leading,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.padding = const EdgeInsets.all(14),
+  });
+
+  final Widget? leading;
+  final Widget title;
+  final Widget? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DefaultTextStyle.merge(
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                  child: title,
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 3),
+                  DefaultTextStyle.merge(
+                    style: Theme.of(context).textTheme.bodySmall,
+                    child: subtitle!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+        ],
+      ),
+    );
+    return Material(
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(AppRadii.md),
+        side: BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+    );
+  }
+}
+
+/// Square-ish action card: icon tile, bold title, one-line subtitle.
+class QuickActionTile extends StatelessWidget {
+  const QuickActionTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    super.key,
+    this.subtitle,
+    this.iconColor = AppColors.primary,
+    this.iconBackground = AppColors.primaryTint,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final Color iconColor;
+  final Color iconBackground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(AppRadii.md),
+        side: BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconTile(
+                icon: icon,
+                size: 36,
+                color: iconColor,
+                background: iconBackground,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                style: GoogleFonts.geist(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum AlertTone { error, warning, info, success }
+
+/// Tinted callout with a matching border: special instructions, warnings,
+/// inline errors.
+class AlertCard extends StatelessWidget {
+  const AlertCard({
+    required this.child,
+    super.key,
+    this.tone = AlertTone.error,
+    this.title,
+    this.icon,
+  });
+
+  final Widget child;
+  final AlertTone tone;
+  final String? title;
+  final IconData? icon;
+
+  (Color, Color) get _colors => switch (tone) {
+    AlertTone.error => (AppColors.primary, AppColors.primaryTint),
+    AlertTone.warning => (AppStatusColors.warning, AppStatusColors.warningTint),
+    AlertTone.info => (
+      AppStatusColors.confirmed,
+      AppStatusColors.confirmedTint,
+    ),
+    AlertTone.success => (AppStatusColors.success, AppStatusColors.successTint),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = _colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: const BorderRadius.all(AppRadii.sm),
+        border: Border.all(color: fg.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: fg),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null) ...[
+                  EyebrowText(title!, color: fg),
+                  const SizedBox(height: 4),
+                ],
+                DefaultTextStyle.merge(
+                  style: TextStyle(color: fg, height: 1.35),
+                  child: child,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Deep navy card for the one figure a screen is about (rider's run).
+class HeroCard extends StatelessWidget {
+  const HeroCard({
+    required this.child,
+    super.key,
+    this.padding = const EdgeInsets.all(18),
+    this.color = AppColors.ink,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: const BorderRadius.all(AppRadii.md),
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.white),
+        child: IconTheme.merge(
+          data: const IconThemeData(color: Colors.white),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Numbered circle for a stop's position in a route.
+class SequenceBadge extends StatelessWidget {
+  const SequenceBadge({
+    required this.label,
+    super.key,
+    this.color = AppColors.ink,
+    this.size = 30,
+  });
+
+  final String label;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: Text(
+        label,
+        style: GoogleFonts.geist(
+          fontSize: size * 0.42,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
+/// White bar pinned under a screen's content for its primary action(s).
+class BottomActionBar extends StatelessWidget {
+  const BottomActionBar({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        12 + MediaQuery.paddingOf(context).bottom,
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Initials in a tinted circle. Never fetches a photo: headers use this so a
+/// reskin adds no network calls.
+class InitialsAvatar extends StatelessWidget {
+  const InitialsAvatar({required this.name, super.key, this.size = 40});
+
+  final String name;
+  final double size;
+
+  String get _initials {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    final first = parts.first[0];
+    final last = parts.length > 1 ? parts.last[0] : '';
+    return (first + last).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Decoration only: the name is already read out beside it, and the
+    // screens it replaced announced no avatar.
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: AppColors.primaryTint,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          _initials,
+          style: GoogleFonts.geist(
+            fontSize: size * 0.38,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Coloured dot + label + value lines: one end of a pickup/delivery pair.
+class TimelineStop extends StatelessWidget {
+  const TimelineStop({
+    required this.label,
+    required this.children,
+    super.key,
+    this.dotColor = AppColors.primary,
+  });
+
+  final String label;
+  final List<Widget> children;
+  final Color dotColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              EyebrowText(label),
+              const SizedBox(height: 4),
+              ...children,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Top of a home tab: initials avatar, the greeting, an optional subtitle and
+/// a trailing action (the bell). Sits on the canvas -- no bar behind it.
+class GreetingHeader extends StatelessWidget {
+  const GreetingHeader({
+    required this.name,
+    required this.greeting,
+    super.key,
+    this.eyebrow,
+    this.subtitle,
+    this.trailing,
+    this.avatar,
+  });
+
+  /// Replaces the monogram, e.g. with a profile photo that falls back to it.
+  final Widget? avatar;
+
+  /// Small brand line above the greeting ("Renier Express"). The bar this
+  /// header replaced showed the wordmark, so the homes keep it here.
+  final String? eyebrow;
+
+  /// Full name, used only for the avatar's initials.
+  final String name;
+  final String greeting;
+  final Widget? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    // Avatar, title block and bell share one row centred on each other; the
+    // subtitle runs underneath, aligned with the text and under the bell, so
+    // a long date line never squeezes beside the bell.
+    const avatarSize = 44.0;
+    const gap = 12.0;
+    return Container(
+      color: AppColors.background,
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              avatar ?? InitialsAvatar(name: name, size: avatarSize),
+              const SizedBox(width: gap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (eyebrow != null)
+                      Text(
+                        eyebrow!,
+                        style: GoogleFonts.geist(
+                          fontSize: 12,
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    Text(
+                      greeting,
+                      style: GoogleFonts.geist(
+                        fontSize: 19,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: gap), trailing!],
+            ],
+          ),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(left: avatarSize + gap, top: 4),
+              child: DefaultTextStyle.merge(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+                child: subtitle!,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Label above a form field: small, semibold, secondary ink.
+TextStyle? fieldLabelStyle(BuildContext context) =>
+    Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textSecondary,
+    );

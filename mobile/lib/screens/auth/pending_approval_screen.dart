@@ -56,103 +56,103 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
               SurfaceCard(
-          tint: AppColors.amberTint,
-          borderColor: AppColors.amber,
-          child: Column(
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: const Icon(
-                  Icons.schedule_rounded,
-                  size: 38,
-                  color: AppColors.amber,
+                tint: AppStatusColors.pendingTint,
+                borderColor: AppStatusColors.pending.withValues(alpha: 0.28),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: const BorderRadius.all(AppRadii.md),
+                      ),
+                      child: const Icon(
+                        Icons.schedule_rounded,
+                        size: 38,
+                        color: AppStatusColors.pending,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Your account is pending verification.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Stay signed in so we can deliver your approval update here as soon as the review is complete.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppStatusColors.pending,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Your account is pending verification.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
+              // A member who just registered is holding a live confirmation code
+              // and lands here, not on a profile screen, so without this the one
+              // place that mentions the code is the email itself.
+              const EmailVerificationBanner(margin: EdgeInsets.only(top: 20)),
+              const SizedBox(height: 20),
+              SurfaceCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    SectionHeader(title: 'What happens next'),
+                    SizedBox(height: 16),
+                    _PendingStep(
+                      number: '1',
+                      title: 'Profile review',
+                      description: 'An admin checks your registration details.',
+                    ),
+                    SizedBox(height: 12),
+                    _PendingStep(
+                      number: '2',
+                      title: 'Community verification',
+                      description: 'Your DCPH membership details are matched.',
+                    ),
+                    SizedBox(height: 12),
+                    _PendingStep(
+                      number: '3',
+                      title: 'Approval notice',
+                      description:
+                          'Notifications and profile updates stay available while you wait.',
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Stay signed in so we can deliver your approval update here as soon as the review is complete.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
+              const SizedBox(height: 20),
+              SurfaceCard(
+                tint: AppColors.surface,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SectionHeader(title: 'Registered account'),
+                    const SizedBox(height: 12),
+                    _InfoRow(
+                      icon: Icons.mail_outline_rounded,
+                      label: 'Email',
+                      value: user?.email ?? 'Not available',
+                    ),
+                    const SizedBox(height: 10),
+                    TestKeys.semantics(
+                      TestKeys.pendingApprovalStatus,
+                      _InfoRow(
+                        icon: Icons.person_outline_rounded,
+                        label: 'Status',
+                        value: 'Awaiting admin approval',
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-        // A member who just registered is holding a live confirmation code
-        // and lands here, not on a profile screen, so without this the one
-        // place that mentions the code is the email itself.
-        const EmailVerificationBanner(margin: EdgeInsets.only(top: 20)),
-        const SizedBox(height: 20),
-        SurfaceCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
-              SectionHeader(title: 'What happens next'),
-              SizedBox(height: 16),
-              _PendingStep(
-                number: '1',
-                title: 'Profile review',
-                description: 'An admin checks your registration details.',
-              ),
-              SizedBox(height: 12),
-              _PendingStep(
-                number: '2',
-                title: 'Community verification',
-                description: 'Your DCPH membership details are matched.',
-              ),
-              SizedBox(height: 12),
-              _PendingStep(
-                number: '3',
-                title: 'Approval notice',
-                description:
-                    'Notifications and profile updates stay available while you wait.',
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        SurfaceCard(
-          tint: AppColors.surfaceAlt,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SectionHeader(title: 'Registered account'),
-              const SizedBox(height: 12),
-              _InfoRow(
-                icon: Icons.mail_outline_rounded,
-                label: 'Email',
-                value: user?.email ?? 'Not available',
-              ),
-              const SizedBox(height: 10),
-              TestKeys.semantics(
-                TestKeys.pendingApprovalStatus,
-                _InfoRow(
-                  icon: Icons.person_outline_rounded,
-                  label: 'Status',
-                  value: 'Awaiting admin approval',
-                ),
-              ),
-            ],
-          ),
-            ),
-          ],
-        ),
-      ),
       ],
     );
 
@@ -289,15 +289,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.primaryTint,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, color: AppColors.primary),
-        ),
+        IconTile.neutral(icon: icon),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
