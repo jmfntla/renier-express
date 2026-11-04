@@ -50,6 +50,11 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
         TestKeys.semantics(
           TestKeys.pendingApprovalHeader,
           AppTopBar(
+            // No brand text on this screen, so the pin carries the name.
+            leading: const BrandPin(
+              height: 36,
+              semanticLabel: 'Renier Express',
+            ),
             title: 'Registration Submitted',
             subtitle: user?.fullName ?? 'Member',
           ),

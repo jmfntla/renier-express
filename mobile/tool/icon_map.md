@@ -11,7 +11,9 @@ and a Lucide pass were both tried and rejected.
 - Exceptions, exactly as the render showed them: `inventory_2_outlined`,
   `home_outlined`, `delivery_dining_outlined` (Available Riders), and Pending
   Bookings uses the render's `bar_chart_rounded`.
-- Brand logo: `electric_moped_rounded`.
+- Brand logo: not an icon. It is the pin image, `BrandPin` in
+  `lib/widgets/app_ui.dart`. `electric_moped_rounded` stays only where it means
+  "rider" or "batch".
 - A glyph with no `_rounded` variant keeps its plain name.
 
 To check: `grep -rhoE 'Icons\.[a-z_0-9]+' lib | grep -vE '_rounded$'` should

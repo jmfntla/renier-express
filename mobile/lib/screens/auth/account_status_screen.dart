@@ -21,6 +21,11 @@ class AccountStatusScreen extends ConsumerWidget {
       child: Column(
         children: [
           AppTopBar(
+            // No brand text on this screen, so the pin carries the name.
+            leading: const BrandPin(
+              height: 36,
+              semanticLabel: 'Renier Express',
+            ),
             title: config.title,
             subtitle: user?.fullName ?? 'Member',
             actions: [
