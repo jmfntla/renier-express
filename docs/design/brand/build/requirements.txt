@@ -1,0 +1,5 @@
+numpy==2.0.2
+pillow==11.3.0
+potracer==0.0.4
+PyMuPDF==1.26.5
+scipy==1.13.1
