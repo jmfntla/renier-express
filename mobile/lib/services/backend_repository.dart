@@ -869,6 +869,7 @@ class BackendRepository {
     String? fullName,
     String? contactNumber,
     String? vehiclePlate,
+    List<String>? coverageZone,
   }) async {
     await _apiClient.patch(
       '/admin/riders/$riderId',
@@ -877,15 +878,23 @@ class BackendRepository {
         'fullName': ?fullName,
         'contactNumber': ?contactNumber,
         'vehiclePlate': ?vehiclePlate,
+        'coverageZone': ?coverageZone,
       },
     );
     _invalidatePrefixes(const ['admin.riders']);
   }
 
-  Future<void> suspendRider(String accessToken, String riderId) async {
+  /// Refused with a 409 when an area would be left with no rider, unless
+  /// [acknowledgeCoverageGap] says the admin has seen that and wants to go on.
+  Future<void> suspendRider(
+    String accessToken,
+    String riderId, {
+    bool acknowledgeCoverageGap = false,
+  }) async {
     await _apiClient.post(
       '/admin/riders/$riderId/suspend',
       accessToken: accessToken,
+      data: {if (acknowledgeCoverageGap) 'acknowledgeCoverageGap': true},
     );
     _invalidatePrefixes(const ['admin.riders']);
   }
@@ -927,6 +936,23 @@ class BackendRepository {
                   AdminRiderSummary.fromJson(item as Map<String, dynamic>),
             )
             .toList();
+      },
+    );
+  }
+
+  /// Under the `admin.riders` prefix so every rider change invalidates it.
+  Future<CoverageReport> adminCoverage(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.riders.coverage',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get('/admin/coverage', accessToken: accessToken)
+                as Map<String, dynamic>;
+        return CoverageReport.fromJson(response);
       },
     );
   }

@@ -20,6 +20,7 @@ import {
 } from '../../repositories/testing';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { SettingsService } from '../settings/settings.service';
+import { RiderCoverageService } from './rider-coverage.service';
 import { RiderService } from './rider.service';
 
 describe('RiderService', () => {
@@ -59,6 +60,7 @@ describe('RiderService', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         SettingsService,
+        RiderCoverageService,
         RiderService,
       ],
     }).compile();

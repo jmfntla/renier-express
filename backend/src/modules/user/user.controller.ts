@@ -82,7 +82,7 @@ export class UserController {
   @ApiOperation({ summary: 'Suspend an active member' })
   @ApiParam({ name: 'id', example: EXAMPLE_ENTITY_ID })
   suspend(@Param('id', memberIdParam) id: string, @Body() dto: VerifyUserDto) {
-    return this.userService.suspendMember(id, dto.rejectionReason);
+    return this.userService.suspendNonRider(id, dto.rejectionReason);
   }
 
   @Post(':id/reactivate')

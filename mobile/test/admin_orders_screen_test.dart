@@ -6,10 +6,12 @@ import 'package:go_router/go_router.dart';
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
+import 'package:renier_express/screens/admin/admin_coverage_screen.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
 import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/utils/api_exception.dart';
 import 'package:renier_express/services/backend_repository.dart';
+import 'fixtures/coverage_fixture.dart';
 
 class _StubRepository extends BackendRepository {
   _StubRepository({
@@ -70,6 +72,7 @@ class _StubRepository extends BackendRepository {
     String? fullName,
     String? contactNumber,
     String? vehiclePlate,
+    List<String>? coverageZone,
   }) async {
     updatedRiderData = {
       'id': riderId,
@@ -91,7 +94,15 @@ class _StubRepository extends BackendRepository {
   }
 
   @override
-  Future<void> suspendRider(String accessToken, String riderId) async {
+  Future<void> suspendRider(
+    String accessToken,
+    String riderId, {
+    bool acknowledgeCoverageGap = false,
+  }) async {
+    suspendAcknowledgements.add(acknowledgeCoverageGap);
+    if (suspendGapMessage != null && !acknowledgeCoverageGap) {
+      throw ApiException(suspendGapMessage!, statusCode: 409);
+    }
     suspendedRiderId = riderId;
   }
 
@@ -117,6 +128,8 @@ class _StubRepository extends BackendRepository {
 
   final List<bool> adminMembersForceRefresh = [];
   final List<bool> adminRidersForceRefresh = [];
+  final List<bool> suspendAcknowledgements = [];
+  String? suspendGapMessage;
   final List<({String? date, bool forceRefresh})> batchRequests = [];
 
   @override
@@ -146,6 +159,12 @@ class _StubRepository extends BackendRepository {
     adminMembersForceRefresh.add(forceRefresh);
     return stubMembers;
   }
+
+  @override
+  Future<CoverageReport> adminCoverage(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async => coverageFixture();
 
   @override
   Future<List<AdminRiderSummary>> adminRiders(
@@ -307,6 +326,10 @@ GoRouter _router({String initialLocation = '/admin/orders?tab=members'}) {
     initialLocation: initialLocation,
     routes: [
       GoRoute(
+        path: '/admin/coverage',
+        builder: (context, state) => const AdminCoverageScreen(),
+      ),
+      GoRoute(
         path: '/admin/orders',
         builder: (context, state) => AdminOrdersScreen(
           initialTab: state.uri.queryParameters['tab'] ?? 'batches',
@@ -454,14 +477,15 @@ void main() {
         find.byKey(const ValueKey('rider-email')),
         'new.rider@example.test',
       );
-      await tester.enterText(
-        find.byKey(const ValueKey('rider-coverageZone')),
-        'Makati, Pasay',
-      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Laguna'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Laguna'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create Rider'));
       await tester.pumpAndSettle();
       expect(repo.createdRiderData?['fullName'], 'New Rider');
-      expect(repo.createdRiderData?['coverageZone'], ['Makati', 'Pasay']);
+      expect(repo.createdRiderData?['coverageZone'], ['Laguna']);
       expect(find.text('Temporary password'), findsOneWidget);
       expect(find.text('Temporary123!'), findsOneWidget);
       expect(find.text('Copy password'), findsOneWidget);
@@ -559,6 +583,91 @@ void main() {
       expect(repo.reactivatedRiderId, isNull);
     });
 
+    testWidgets('suspending the last rider in an area asks first', (
+      tester,
+    ) async {
+      final repo = _StubRepository(
+        stubRiders: [
+          AdminRiderSummary.fromJson({
+            'id': 'active-rider',
+            'profileId': 'active-rider-profile',
+            'fullName': 'Active Rider',
+            'isActive': true,
+          }),
+        ],
+      )..suspendGapMessage = 'Laguna will have no rider if you suspend this rider.';
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rider-menu-active-rider')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Suspend'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Suspend'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Leave an area without a rider?'), findsOneWidget);
+      expect(repo.suspendAcknowledgements, [false]);
+      expect(repo.suspendedRiderId, isNull);
+
+      await tester.tap(find.text('Suspend anyway'));
+      await tester.pumpAndSettle();
+      expect(repo.suspendAcknowledgements, [false, true]);
+      expect(repo.suspendedRiderId, 'active-rider');
+    });
+
+    testWidgets('declining the coverage warning leaves the rider active', (
+      tester,
+    ) async {
+      final repo = _StubRepository(
+        stubRiders: [
+          AdminRiderSummary.fromJson({
+            'id': 'active-rider',
+            'profileId': 'active-rider-profile',
+            'fullName': 'Active Rider',
+            'isActive': true,
+          }),
+        ],
+      )..suspendGapMessage = 'Laguna will have no rider if you suspend this rider.';
+      await tester.pumpWidget(
+        _wrap(repo, initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rider-menu-active-rider')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Suspend'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Suspend'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repo.suspendAcknowledgements, [false]);
+      expect(repo.suspendedRiderId, isNull);
+    });
+
+    testWidgets('Riders tab flags a gap and opens the coverage check', (
+      tester,
+    ) async {
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(_StubRepository(), initialLocation: '/admin/orders?tab=riders'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 coverage area has no rider'), findsOneWidget);
+      expect(find.text('Pampanga'), findsOneWidget);
+
+      await tester.tap(find.byKey(TestKeys.adminRidersCoverageCheck));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdminCoverageScreen), findsOneWidget);
+      expect(find.text('1 area has no rider'), findsOneWidget);
+      expect(find.text('No rider'), findsOneWidget);
+      expect(find.text('1 of 1 online'), findsOneWidget);
+      expect(find.text('1 of 2 online'), findsOneWidget);
+      expect(find.text('Ramon Rider, Second Rider'), findsOneWidget);
+    });
+
     testWidgets(
       'form validates fields and preserves the server error message',
       (tester) async {
@@ -573,7 +682,7 @@ void main() {
         await tester.tap(find.text('Create Rider'));
         await tester.pumpAndSettle();
         expect(repo.createdRiderData, isNull);
-        expect(find.text('Provide at least one coverage area'), findsOneWidget);
+        expect(find.text('Choose at least one coverage area'), findsOneWidget);
         await tester.enterText(
           find.byKey(const ValueKey('rider-fullName')),
           'New Rider',
@@ -586,10 +695,11 @@ void main() {
           find.byKey(const ValueKey('rider-email')),
           'new@example.test',
         );
-        await tester.enterText(
-          find.byKey(const ValueKey('rider-coverageZone')),
-          'Makati',
-        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Laguna'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Laguna'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Create Rider'));
         await tester.pumpAndSettle();
         expect(find.text('Email is already registered'), findsOneWidget);

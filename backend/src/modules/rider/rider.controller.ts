@@ -1,6 +1,5 @@
 import { CreateRiderDto } from './dto/create-rider.dto';
 import { UpdateRiderDto } from './dto/update-rider.dto';
-import { VerifyUserDto } from '../user/dto/verify-user.dto';
 import {
   Body,
   Controller,
@@ -18,10 +17,12 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { Profile } from '../../store/types';
 import { SetAvailabilityDto } from './dto/set-availability.dto';
 import { SetCoverageZoneDto } from './dto/set-coverage-zone.dto';
+import { SuspendRiderDto } from './dto/suspend-rider.dto';
 import {
   EXAMPLE_ENTITY_ID,
   parseEntityId,
 } from '../../common/pipes/parse-entity-id.pipe';
+import { RiderCoverageService } from './rider-coverage.service';
 import { RiderService } from './rider.service';
 
 const riderIdParam = parseEntityId('That rider link is not valid.');
@@ -30,7 +31,22 @@ const riderIdParam = parseEntityId('That rider link is not valid.');
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
 export class RiderController {
-  constructor(private readonly riderService: RiderService) {}
+  constructor(
+    private readonly riderService: RiderService,
+    private readonly coverage: RiderCoverageService,
+  ) {}
+
+  @Get('admin/coverage')
+  @Roles('admin')
+  @ApiOperation({
+    summary: 'Check that every bookable area has a rider (admin)',
+    description:
+      'Only approved, unsuspended riders count. An area whose riders are ' +
+      'all offline is reported separately and is not a gap.',
+  })
+  coverageReport() {
+    return this.coverage.report();
+  }
 
   @Get('admin/riders')
   @Roles('admin')
@@ -71,8 +87,9 @@ export class RiderController {
     summary: 'Suspend a rider and revoke their sessions (admin)',
     description:
       'Refused with 400 while the rider holds a confirmed batch with an ' +
-      'incomplete delivery stop; reassign or unconfirm it first. The body ' +
-      'is optional.',
+      'incomplete delivery stop; reassign or unconfirm it first. Refused ' +
+      'with 409 when an area would be left with no active rider, unless ' +
+      'acknowledgeCoverageGap is true. The body is optional.',
   })
   @ApiParam({
     name: 'id',
@@ -81,9 +98,13 @@ export class RiderController {
   })
   suspendRider(
     @Param('id', riderIdParam) id: string,
-    @Body() dto: VerifyUserDto,
+    @Body() dto: SuspendRiderDto,
   ) {
-    return this.riderService.suspendRider(id, dto.rejectionReason);
+    return this.riderService.suspendRider(
+      id,
+      dto.rejectionReason,
+      dto.acknowledgeCoverageGap,
+    );
   }
 
   @Post('admin/riders/:id/reset-password')
@@ -101,8 +122,8 @@ export class RiderController {
     summary: "Set a rider's coverage zones (admin)",
     description:
       'Coverage zones decide which hub a rider is matched to during batch ' +
-      'generation. They were readable everywhere and writable nowhere, so a ' +
-      'rider kept whatever zones they were created with forever.',
+      'generation. Refused with 409 when the change would leave an area ' +
+      'with no active rider.',
   })
   @ApiParam({
     name: 'id',

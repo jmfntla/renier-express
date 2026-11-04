@@ -9,6 +9,7 @@ import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_batch_detail_screen.dart';
+import 'package:renier_express/screens/admin/admin_coverage_screen.dart';
 import 'package:renier_express/screens/admin/admin_generate_batches_flow_screen.dart';
 import 'package:renier_express/screens/admin/admin_home_screen.dart';
 import 'package:renier_express/screens/admin/admin_orders_screen.dart';
@@ -24,6 +25,7 @@ import 'package:renier_express/utils/philippine_time.dart';
 
 import 'support/form_test_fonts.dart';
 import 'support/semantics_assertions.dart';
+import 'fixtures/coverage_fixture.dart';
 
 /// Runtime half of the automation-id guard for the admin core screens: the
 /// dashboard, Manage (batches / members / riders / orders), batch detail and
@@ -132,6 +134,17 @@ class _FakeRepository extends BackendRepository {
     String accessToken, {
     bool forceRefresh = false,
   }) async => members;
+
+  bool coverageFails = false;
+
+  @override
+  Future<CoverageReport> adminCoverage(
+    String accessToken, {
+    bool forceRefresh = false,
+  }) async {
+    if (coverageFails) throw StateError('coverage unavailable');
+    return coverageFixture();
+  }
 
   @override
   Future<List<AdminRiderSummary>> adminRiders(
@@ -626,6 +639,43 @@ void main() {
     });
   });
 
+  group('AdminCoverageScreen', () {
+    testWidgets('publishes the verdict, every area and the way back', (
+      tester,
+    ) async {
+      await pumpScreenForSemantics(
+        tester,
+        const AdminCoverageScreen(),
+        width: 390,
+        height: 1600,
+        wrap: _scope(_FakeRepository()),
+      );
+      _expectClean(tester);
+      for (final key in [
+        TestKeys.adminCoverageBack,
+        TestKeys.adminCoverageSummary,
+        TestKeys.adminCoverageArea('Pampanga'),
+        TestKeys.adminCoverageArea('Laguna'),
+        TestKeys.adminCoverageArea('Cavite'),
+      ]) {
+        expectPublished(tester, key);
+      }
+    });
+
+    testWidgets('a failed check says so and publishes retry', (tester) async {
+      await pumpScreenForSemantics(
+        tester,
+        const AdminCoverageScreen(),
+        width: 390,
+        height: 1600,
+        wrap: _scope(_FakeRepository()..coverageFails = true),
+      );
+      _expectClean(tester);
+      expect(find.text('Could not check coverage'), findsOneWidget);
+      expectPublished(tester, TestKeys.adminCoverageRetry);
+    });
+  });
+
   group('AdminOrdersScreen', () {
     _FakeRepository manageRepo() => _FakeRepository()
       ..orders = [
@@ -915,6 +965,7 @@ void main() {
       _expectClean(tester);
       for (final key in [
         TestKeys.adminRidersAdd,
+        TestKeys.adminRidersCoverageCheck,
         TestKeys.adminRiderCard('rider-1'),
         TestKeys.adminRiderCard('rider-2'),
         TestKeys.adminRiderMenu('rider-1'),
@@ -966,10 +1017,12 @@ void main() {
         find.byKey(const ValueKey('rider-email')),
         'new.rider@example.test',
       );
-      await tester.enterText(
-        find.byKey(const ValueKey('rider-coverageZone')),
-        'Makati',
-      );
+      await tester.pumpAndSettle();
+      final laguna = find.byKey(TestKeys.adminRiderCoverageArea('Laguna'));
+      await tester.ensureVisible(laguna);
+      await tester.pumpAndSettle();
+      await tester.tap(laguna);
+      await tester.pumpAndSettle();
       await _tapKey(tester, TestKeys.adminRiderFormSubmit);
 
       _expectCleanWithin(tester, _dialog);

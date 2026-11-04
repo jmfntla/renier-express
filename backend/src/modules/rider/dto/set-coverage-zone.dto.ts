@@ -8,11 +8,10 @@ import {
 
 export class SetCoverageZoneDto {
   @ApiProperty({
-    example: ['North Metro', 'Caloocan', 'Valenzuela'],
+    example: ['North Metro', 'Central Metro'],
     description:
-      'Free-text service areas. Matched against the keyword table in ' +
-      'rider-area-matching.ts to bucket the rider for hub assignment, so ' +
-      'town names work as well as area names.',
+      'Bookable area names from GET /settings. A town inside an area, such ' +
+      'as Caloocan, is stored as that area; anything else is refused.',
     type: [String],
   })
   @IsArray()

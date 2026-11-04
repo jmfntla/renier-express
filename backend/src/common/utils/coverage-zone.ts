@@ -59,3 +59,118 @@ export function isWithinRenierExpressCoverage(
 ): boolean {
   return isWithinCoverage(latitude, longitude, DEFAULT_COVERAGE_AREAS);
 }
+
+/**
+ * Place names that belong to each bookable area, in the form placeKey() gives.
+ *
+ * Riders were entered as free text before areas became a fixed list, so stored
+ * rows hold names like "Taguig" or "Caloocan". This lets those rows count
+ * toward the area they plainly sit in.
+ *
+ * Matching is on the whole entry, never a substring: "Metro Manila South"
+ * contains "manila", and crediting it to Central Metro would report coverage
+ * that does not exist. Southern Metro names (Paranaque, Muntinlupa, Las Pinas)
+ * are left out for the same reason, since they span several bookable areas.
+ */
+const AREA_ALIASES: Record<string, readonly string[]> = {
+  'Bulacan hub': [
+    'bulacan',
+    'malolos',
+    'meycauayan',
+    'san jose del monte',
+    'baliwag',
+  ],
+  Pampanga: ['pampanga', 'san fernando', 'angeles'],
+  'North Metro': [
+    'north metro manila',
+    'caloocan',
+    'valenzuela',
+    'malabon',
+    'navotas',
+    'novaliches',
+    'north quezon',
+    'fairview',
+  ],
+  'Central Metro': [
+    'central metro manila',
+    'east metro manila',
+    'manila',
+    'quezon',
+    'san juan',
+    'mandaluyong',
+    'pasig',
+    'marikina',
+    'rizal',
+    'cainta',
+    'taytay',
+    'antipolo',
+  ],
+  'Makati / BGC': [
+    'makati',
+    'bgc',
+    'makati bgc',
+    'makati bgc corridor',
+    'bonifacio global',
+    'taguig',
+    'pasay',
+    'pateros',
+  ],
+  Laguna: ['laguna', 'san pedro', 'binan', 'santa rosa', 'cabuyao', 'calamba'],
+  Cavite: [
+    'cavite',
+    'bacoor',
+    'imus',
+    'dasmarinas',
+    'general trias',
+    'kawit',
+    'noveleta',
+    'rosario',
+    'tanza',
+    'trece martires',
+    'silang',
+    'carmona',
+  ],
+};
+
+/** Lower case, no accents, single spaces, no trailing "City". */
+function placeKey(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/ city$/, '');
+}
+
+/** The bookable area one stored or submitted zone refers to, if any. */
+export function matchCoverageArea(
+  zone: string,
+  areas: CoverageArea[],
+): string | undefined {
+  const key = placeKey(zone);
+  if (key.length === 0) return undefined;
+  const area =
+    areas.find((candidate) => placeKey(candidate.name) === key) ??
+    areas.find((candidate) => AREA_ALIASES[candidate.name]?.includes(key));
+  return area?.name;
+}
+
+/**
+ * Splits a rider's zones into the bookable areas they cover and the entries
+ * that match nothing. Unmatched entries are reported rather than guessed at:
+ * for a safety check, overstating coverage is the failure that matters.
+ */
+export function resolveRiderCoverage(
+  zones: string[],
+  areas: CoverageArea[],
+): { areaNames: Set<string>; unrecognized: string[] } {
+  const areaNames = new Set<string>();
+  const unrecognized: string[] = [];
+  for (const zone of zones) {
+    const matched = matchCoverageArea(zone, areas);
+    if (matched) areaNames.add(matched);
+    else if (zone.trim().length > 0) unrecognized.push(zone.trim());
+  }
+  return { areaNames, unrecognized };
+}
