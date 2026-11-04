@@ -737,6 +737,19 @@ class TestKeys {
   static const bookingDetailError = ValueKey('booking.detail.error');
   static const bookingDetailNotFound = ValueKey('booking.detail.not_found');
   static const bookingDetailReschedule = ValueKey('booking.detail.reschedule');
+  static const bookingDetailContacts = ValueKey('booking.detail.contacts');
+  static const bookingReschedulePickup = ValueKey('booking.reschedule.pickup');
+  static const bookingRescheduleDelivery = ValueKey(
+    'booking.reschedule.delivery',
+  );
+  static const bookingRescheduleSave = ValueKey('booking.reschedule.save');
+  static const bookingRescheduleClose = ValueKey('booking.reschedule.close');
+  static const bookingContactsSave = ValueKey('booking.contacts.save');
+  static const bookingContactsClose = ValueKey('booking.contacts.close');
+  static ValueKey<String> bookingContactName(String leg) =>
+      ValueKey('booking.contacts.$leg.name');
+  static ValueKey<String> bookingContactNumber(String leg) =>
+      ValueKey('booking.contacts.$leg.number');
   static const bookingDetailMapFullscreen = ValueKey(
     'booking.detail.map_fullscreen',
   );

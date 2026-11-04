@@ -85,8 +85,10 @@ BookingDetail _booking({
   PodSummary? pod,
   PickupProofSummary? pickupProof,
   bool canRate = false,
+  BookingEditability editability = const BookingEditability(),
 }) {
   return BookingDetail(
+    editability: editability,
     id: 'booking-1',
     referenceCode: 'RE-2026-0042',
     recipientName: 'Liza Mendoza',
@@ -358,11 +360,15 @@ void main() {
     });
 
     testWidgets('allowed actions precede booking information', (tester) async {
-      await tester.pumpWidget(_wrap(_StubRepository(stubDetail: _booking())));
+      await tester.pumpWidget(_wrap(_StubRepository(stubDetail: _booking(
+        editability: const BookingEditability(
+          delivery: BookingLegEditability(locked: false),
+        ),
+      ))));
       await tester.pumpAndSettle();
       final summaryY = tester.getTopLeft(find.text('RE-2026-0042')).dy;
       expect(
-        tester.getTopLeft(find.text('Reschedule Delivery')).dy,
+        tester.getTopLeft(find.text('Reschedule')).dy,
         lessThan(summaryY),
       );
       expect(
@@ -689,7 +695,11 @@ void main() {
     testWidgets('cancel is the outlined action, reschedule the filled one', (
       tester,
     ) async {
-      final repo = _StubRepository(stubDetail: _booking());
+      final repo = _StubRepository(stubDetail: _booking(
+        editability: const BookingEditability(
+          delivery: BookingLegEditability(locked: false),
+        ),
+      ));
 
       await tester.pumpWidget(_wrap(repo));
       await tester.pumpAndSettle();
@@ -706,7 +716,7 @@ void main() {
         isA<OutlinedButton>(),
       );
       expect(find.byType(ElevatedButton), findsOneWidget);
-      expect(find.text('Reschedule Delivery'), findsOneWidget);
+      expect(find.text('Reschedule'), findsOneWidget);
     });
   });
 

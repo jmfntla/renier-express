@@ -198,6 +198,12 @@ BookingDetail _detail({
   PickupProofSummary? pickupProof,
   bool canRate = false,
 }) => BookingDetail(
+  editability: status == 'confirmed'
+      ? const BookingEditability(
+          pickup: BookingLegEditability(locked: false),
+          delivery: BookingLegEditability(locked: false),
+        )
+      : const BookingEditability(),
   id: 'booking-1',
   referenceCode: 'RE-2026-0042',
   recipientName: 'Liza Mendoza',

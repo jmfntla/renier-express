@@ -457,17 +457,47 @@ class BackendRepository {
     _invalidatePrefixes(_bookingDataPrefixes);
   }
 
-  Future<void> rescheduleBooking(
+  Future<BookingDetail> rescheduleBooking(
     String accessToken,
     String bookingId, {
-    required String newDate,
+    String? pickupDate,
+    String? deliveryDate,
   }) async {
-    await _apiClient.patch(
+    final response = await _apiClient.patch(
       '/bookings/$bookingId/reschedule',
       accessToken: accessToken,
-      data: {'newDate': newDate},
-    );
+      data: {
+        if (pickupDate != null) 'pickupDate': pickupDate,
+        if (deliveryDate != null) 'deliveryDate': deliveryDate,
+      },
+    ) as Map<String, dynamic>;
     _invalidatePrefixes(_orderLifecyclePrefixes(bookingId));
+    return BookingDetail.fromJson(response);
+  }
+
+  Future<BookingDetail> updateBookingContacts(
+    String accessToken,
+    String bookingId, {
+    String? pickupContactName,
+    String? pickupContactNumber,
+    String? deliveryContactName,
+    String? deliveryContactNumber,
+  }) async {
+    final response = await _apiClient.patch(
+      '/bookings/$bookingId/contacts',
+      accessToken: accessToken,
+      data: {
+        if (pickupContactName != null) 'pickupContactName': pickupContactName,
+        if (pickupContactNumber != null)
+          'pickupContactNumber': pickupContactNumber,
+        if (deliveryContactName != null)
+          'deliveryContactName': deliveryContactName,
+        if (deliveryContactNumber != null)
+          'deliveryContactNumber': deliveryContactNumber,
+      },
+    ) as Map<String, dynamic>;
+    _invalidatePrefixes(_orderLifecyclePrefixes(bookingId));
+    return BookingDetail.fromJson(response);
   }
 
   Future<void> rateBooking(

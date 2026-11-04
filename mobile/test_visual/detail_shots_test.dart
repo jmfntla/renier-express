@@ -36,10 +36,11 @@ class _BookingDetailShotRepo extends ShotRepo {
   }
 
   @override
-  Future<void> rescheduleBooking(
+  Future<BookingDetail> rescheduleBooking(
     String accessToken,
     String bookingId, {
-    required String newDate,
+    String? pickupDate,
+    String? deliveryDate,
   }) async {
     throw UnsupportedError('Screenshot fixtures are read-only.');
   }
