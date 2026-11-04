@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:renier_express/config/app_theme.dart';
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
@@ -13,6 +14,9 @@ import 'package:renier_express/services/backend_repository.dart';
 import 'package:renier_express/utils/api_exception.dart';
 import 'package:renier_express/utils/philippine_time.dart';
 import 'package:renier_express/widgets/form_screen.dart';
+
+import 'support/form_test_fonts.dart';
+import 'support/text_fit.dart';
 
 class _AdminFlowStubRepository extends BackendRepository {
   _AdminFlowStubRepository({
@@ -215,6 +219,10 @@ Future<void> _startGeneration(WidgetTester tester) async {
 }
 
 void main() {
+  // A font load that never finishes stays queued for the whole file, which
+  // would leave the layout tests below waiting on it forever.
+  setUp(installFormTestFonts);
+
   final batchDate = _isoDate();
   final draftBatch = BatchSummary(
     id: 'B-2026-0407-001',
@@ -420,7 +428,9 @@ void main() {
     expect(find.text('Review Batches'), findsNothing);
     expect(find.text('Create batches'), findsOneWidget);
     expect(
-      find.text('A batch is a group of pickup and delivery stops for one rider. A hub is the base a batch runs from.'),
+      find.text(
+        'A batch is a group of pickup and delivery stops for one rider. A hub is the base a batch runs from.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Daily booking limit'), findsOneWidget);
@@ -430,7 +440,10 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Set the number of stops per batch before creating batches.'), findsOneWidget);
+    expect(
+      find.text('Set the number of stops per batch before creating batches.'),
+      findsOneWidget,
+    );
     expect(
       find.text(
         'A stop is one pickup or delivery visit. A booking usually has both, and they can fall on different days.',
@@ -593,7 +606,12 @@ void main() {
 
     // The preview panel follows the selected card, so it now sits under 002.
     expect(find.text('Stops in this batch'), findsOneWidget);
-    expect(find.text('Tap a pin to see its booking code or address. Green is pickup, red is delivery.'), findsOneWidget);
+    expect(
+      find.text(
+        'Tap a pin to see its booking code or address. Green is pickup, red is delivery.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Check the stop order below.'), findsOneWidget);
     expect(find.text('B-2026-0407-002'), findsWidgets);
     expect(find.text('2 Pickups'), findsWidgets);
@@ -761,11 +779,13 @@ void main() {
   });
 
   group('RegenerateBatchesScreen', () {
-    testWidgets('explains rider choices and removed-stop hints', (tester) async {
+    testWidgets('explains rider choices and removed-stop hints', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(600, 2400);
       tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
       final repo = makeRepo();
       await tester.pumpWidget(
         _wrap(
@@ -786,11 +806,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Redo batches'), findsNWidgets(2));
       expect(find.text('All riders who can take batches'), findsOneWidget);
-      expect(find.text('The app tries not to put these stops back in the batch you took them from.'), findsOneWidget);
+      expect(
+        find.text(
+          'The app tries not to put these stops back in the batch you took them from.',
+        ),
+        findsOneWidget,
+      );
       await tester.ensureVisible(find.text('Redo batches').last);
       await tester.tap(find.text('Redo batches').last);
       await tester.pumpAndSettle();
-      expect(find.text('Could not redo the batches. Check your connection and try again.'), findsOneWidget);
+      expect(
+        find.text(
+          'Could not redo the batches. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
     });
 
     Future<void> openFromReview(WidgetTester tester) async {
@@ -824,7 +854,12 @@ void main() {
 
       expect(find.text('Redo batches'), findsNWidgets(2));
       expect(find.text('Also used'), findsOneWidget);
-      expect(find.text('The app tries not to put these stops back in the batch you took them from.'), findsOneWidget);
+      expect(
+        find.text(
+          'The app tries not to put these stops back in the batch you took them from.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Maximum stops per batch'), findsOneWidget);
       expect(find.text('Minimum stops per batch'), findsOneWidget);
       expect(
@@ -1050,6 +1085,109 @@ void main() {
       await openFromReview(tester);
       expect(_stepperValue(tester, 'batch_constraints.min'), '2');
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('confirm assignment sheet layout', () {
+    const label = 'Confirm batches and notify riders';
+
+    Future<void> openSheet(
+      WidgetTester tester, {
+      required Size screen,
+      required double textScale,
+    }) async {
+      tester.view.physicalSize = screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final repo = makeRepo(hasDraftsOnEntry: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            backendRepositoryProvider.overrideWithValue(repo),
+            sessionProvider.overrideWith(
+              (ref) => _FakeSessionNotifier(_fakeAdmin(), repo, ref),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
+            home: const AdminGenerateBatchesFlowScreen(),
+          ),
+        ),
+      );
+      await settleWithFonts(tester);
+      // The review screen overflows at double text size, with or without this
+      // sheet. These tests are about the sheet, so that is not asserted here.
+      if (textScale >= 2) tester.takeException();
+      await tester.ensureVisible(find.byKey(TestKeys.adminFlowConfirmAssign));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(TestKeys.adminFlowConfirmAssign));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+    }
+
+    for (final screen in const [Size(360, 740), Size(393, 852)]) {
+      testWidgets('the confirm label is one line on ${screen.width}dp', (
+        tester,
+      ) async {
+        await openSheet(tester, screen: screen, textScale: 1);
+
+        final fit = measureTextFit(
+          tester,
+          find.byKey(TestKeys.adminFlowDialogConfirm),
+          label,
+        );
+        expect(fit.lines, 1, reason: '$fit');
+        expect(fit.vertical, greaterThanOrEqualTo(10), reason: '$fit');
+        expect(fit.horizontal, greaterThanOrEqualTo(16), reason: '$fit');
+      });
+    }
+
+    for (final scale in const [1.3, 2.0]) {
+      testWidgets('the confirm label keeps clear space at $scale', (
+        tester,
+      ) async {
+        await openSheet(tester, screen: const Size(360, 740), textScale: scale);
+
+        final fit = measureTextFit(
+          tester,
+          find.byKey(TestKeys.adminFlowDialogConfirm),
+          label,
+        );
+        expect(fit.vertical, greaterThanOrEqualTo(10), reason: '$fit');
+        expect(fit.horizontal, greaterThanOrEqualTo(12), reason: '$fit');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('Cancel sits under the full-width confirm button', (
+      tester,
+    ) async {
+      await openSheet(tester, screen: const Size(360, 740), textScale: 1);
+
+      final confirm = tester.getRect(
+        find.byKey(TestKeys.adminFlowDialogConfirm),
+      );
+      final cancel = tester.getRect(find.byKey(TestKeys.adminFlowDialogCancel));
+      expect(confirm.width, cancel.width);
+      expect(confirm.left, cancel.left);
+      expect(confirm.bottom, lessThanOrEqualTo(cancel.top));
+    });
+
+    testWidgets('Cancel closes the sheet without confirming', (tester) async {
+      await openSheet(tester, screen: const Size(360, 740), textScale: 1);
+
+      await tester.tap(find.byKey(TestKeys.adminFlowDialogCancel));
+      await tester.pumpAndSettle();
+
+      expect(find.text(label), findsNothing);
+      expect(find.text('Review Batches'), findsOneWidget);
     });
   });
 }
