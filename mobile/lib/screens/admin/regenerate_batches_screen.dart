@@ -351,70 +351,69 @@ class BatchConstraintStepper extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: fieldLabelStyle(context)),
+            if (_hasSubtitle) ...[
+              const SizedBox(height: 2),
+              Text(
+                subtitle!,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: fieldLabelStyle(context)),
-                  if (_hasSubtitle) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+            _StepperButton(
+              key: ValueKey('$keyPrefix.decrement'),
+              icon: Icons.remove_rounded,
+              onPressed: change != null && value > min
+                  ? () => change(value - 1)
+                  : null,
             ),
-            const SizedBox(width: 12),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _StepperButton(
-                  key: ValueKey('$keyPrefix.decrement'),
-                  icon: Icons.remove_rounded,
-                  onPressed: change != null && value > min
-                      ? () => change(value - 1)
-                      : null,
-                ),
-                const SizedBox(width: 4),
-                TestKeys.semantics(
-                  TestKeys.batchConstraintValue(keyPrefix),
-                  Container(
-                    key: TestKeys.batchConstraintValue(keyPrefix),
-                    width: 96,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(
+            const SizedBox(width: 8),
+            Expanded(
+              child: TestKeys.semantics(
+                TestKeys.batchConstraintValue(keyPrefix),
+                Container(
+                  key: TestKeys.batchConstraintValue(keyPrefix),
+                  constraints: const BoxConstraints(minHeight: 32),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: value == 0
+                        ? AppColors.surfaceAlt
+                        : AppColors.primaryTint,
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
+                  ),
+                  child: Text(
+                    displayValue,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                       color: value == 0
-                          ? AppColors.surfaceAlt
-                          : AppColors.primaryTint,
-                      borderRadius: const BorderRadius.all(AppRadii.pill),
-                    ),
-                    child: Text(
-                      displayValue,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: value == 0
-                            ? AppColors.textSecondary
-                            : AppColors.primary,
-                      ),
+                          ? AppColors.textSecondary
+                          : AppColors.primary,
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                _StepperButton(
-                  key: ValueKey('$keyPrefix.increment'),
-                  icon: Icons.add_rounded,
-                  onPressed: change != null && value < max
-                      ? () => change(value + 1)
-                      : null,
-                ),
-              ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _StepperButton(
+              key: ValueKey('$keyPrefix.increment'),
+              icon: Icons.add_rounded,
+              onPressed: change != null && value < max
+                  ? () => change(value + 1)
+                  : null,
             ),
           ],
         ),

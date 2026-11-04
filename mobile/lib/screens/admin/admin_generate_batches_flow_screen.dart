@@ -2063,8 +2063,7 @@ class _ReviewMapPreview extends StatelessWidget {
           key: TestKeys.adminFlowSelectBatchHint,
           icon: Icons.map_rounded,
           title: 'Select a batch',
-          message:
-              'Tap a created batch below to preview its stops on the map.',
+          message: 'Tap a created batch below to preview its stops on the map.',
         ),
       );
     }
@@ -3201,27 +3200,24 @@ class _ConfirmAssignmentsSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: TestKeys.semantics(
-                    TestKeys.adminFlowDialogCancel,
-                    OutlinedButton(
-                      key: TestKeys.adminFlowDialogCancel,
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Cancel'),
-                    ),
+                TestKeys.semantics(
+                  TestKeys.adminFlowDialogConfirm,
+                  ElevatedButton(
+                    key: TestKeys.adminFlowDialogConfirm,
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: const Text('Confirm batches and notify riders'),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TestKeys.semantics(
-                    TestKeys.adminFlowDialogConfirm,
-                    ElevatedButton(
-                      key: TestKeys.adminFlowDialogConfirm,
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('Confirm batches and notify riders'),
-                    ),
+                const SizedBox(height: 12),
+                TestKeys.semantics(
+                  TestKeys.adminFlowDialogCancel,
+                  OutlinedButton(
+                    key: TestKeys.adminFlowDialogCancel,
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text('Cancel'),
                   ),
                 ),
               ],
