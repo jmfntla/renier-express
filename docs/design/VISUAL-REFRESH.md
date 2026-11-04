@@ -1,8 +1,7 @@
 # Visual Refresh (reskin) -- spec and working plan
 
-Branch `feature/visual-refresh`. **This is an experiment, not a pending
-release:** it stays on its own branch and is not merged into `main` unless the
-team decides to adopt it after full testing. The source design is the Figma file "RE Copy"
+Branch `feature/visual-refresh`. It began as an experiment; the owner tested it
+and chose to promote it to `main` on 2026-11-04. The source design is the Figma file "RE Copy"
 (https://www.figma.com/design/By3LvcXVIppfYIXPTNc6Ka/RE-Copy). It covers 11
 frames (6 member booking flow, 1 admin home, 4 rider). This document turns
 those frames into a design language and applies it to **every** screen in the

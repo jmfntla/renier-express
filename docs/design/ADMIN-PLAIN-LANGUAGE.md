@@ -128,13 +128,14 @@ Needed before this work counts as finished.
 1. Run the usability sessions with nontechnical admins (plan section 10): the
    seven tasks without coaching, then revise whatever confuses people. No real
    admin has tried this wording yet.
-2. Decide whether this branch's backend wording ships. The branch is not headed
-   for `main`, so see item 3.
+2. Test maps and push notifications on a real-package build. The reskin package
+   has neither, so they were never exercised with this UI.
 
 **Engineering**
 
-3. Deploy the batch wording in `batch.service.ts`, by itself or with the branch.
-   Until then staging sends the old text: "Only unconfirmed batches...",
+3. Check the batch wording in `batch.service.ts` on staging after merging; a
+   merge to `main` that touches `backend/` deploys it. Until then staging sends
+   the old text: "Only unconfirmed batches...",
    `Use POST /admin/batches/:id/unconfirm...`, and the rider notification "ready
    for route optimization". The Draft label is already handled in the app.
 4. Run the full admin workflow in a controlled staging scenario: create, review,
@@ -197,7 +198,9 @@ acceptance criteria, but each needs its own decision.
 
 - `tool/reskin_guard.py` and `tool/parity_check.sh` forbid text changes, so they now
   report this pass. Use `tool/copy_guard.py` against `2e6ff01` for this work.
-- `share_plus` is a new dependency on this branch only.
+- `share_plus` is a new dependency.
+- The `RESKIN_BUILD` switch and the extra Firebase client stay for side-by-side
+  builds. They do nothing unless `RESKIN_BUILD=1` is set.
 - The `rider route` shot cannot render the Google Maps view in the harness.
 - CI still runs only `flutter analyze` for mobile, so none of these tests gate a merge.
 
