@@ -18,11 +18,32 @@ function escapeHtml(value: string): string {
 }
 
 /**
+ * The logo above every HTML mail. It is an absolute URL because a mail has no
+ * origin to resolve against, so with no base URL there is nothing to point at
+ * and the image is left out: a broken-image box is worse than no logo. Text
+ * parts never carry it.
+ */
+function logoHeader(baseUrl: string | undefined): string {
+  const base = baseUrl?.trim().replace(/\/+$/, '');
+  if (!base) {
+    return '';
+  }
+  const src = escapeHtml(`${base}/download/img/logo.png`);
+  return `<img src="${src}" alt="${APP_NAME}" width="32" height="44" style="display:block;border:0;margin:0 0 16px">`;
+}
+
+/**
  * Wraps a code in the same frame for all three flows, so the three mails read
  * as coming from one system. Inline styles only: every mail client worth
  * supporting strips a <style> block.
  */
-function layout(heading: string, intro: string, code: string, outro: string) {
+function layout(
+  header: string,
+  heading: string,
+  intro: string,
+  code: string,
+  outro: string,
+) {
   const text = [
     `${heading}`,
     '',
@@ -37,6 +58,7 @@ function layout(heading: string, intro: string, code: string, outro: string) {
 
   const html = `
 <div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1a1a1a">
+  ${header}
   <h1 style="font-size:20px;margin:0 0 16px">${heading}</h1>
   <p style="font-size:15px;line-height:1.5;margin:0 0 20px">${intro}</p>
   <p style="font-size:32px;letter-spacing:8px;font-weight:700;text-align:center;background:#f4f4f5;border-radius:12px;padding:16px;margin:0 0 20px">${code}</p>
@@ -88,6 +110,7 @@ export class MailService {
     ].join('\n');
     const html = `
 <div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1a1a1a">
+  ${this.logoHeader()}
   <h1 style="font-size:20px;margin:0 0 16px">${escapeHtml(title)}</h1>
   <p style="font-size:15px;line-height:1.5;margin:0 0 20px">${escapeHtml(body)}</p>
   ${url ? `<p style="font-size:15px;margin:0 0 20px"><a href="${escapeHtml(url)}">View order</a></p>` : ''}
@@ -103,6 +126,7 @@ export class MailService {
     ttlMinutes: number,
   ): Promise<boolean> {
     const { text, html } = layout(
+      this.logoHeader(),
       'Reset your password',
       `Enter this code in the ${APP_NAME} app to set a new password.`,
       code,
@@ -126,6 +150,7 @@ export class MailService {
     ttlMinutes: number,
   ): Promise<boolean> {
     const { text, html } = layout(
+      this.logoHeader(),
       'Confirm your email address',
       `Enter this code in the ${APP_NAME} app to confirm this is your email.`,
       code,
@@ -148,6 +173,7 @@ export class MailService {
     ttlMinutes: number,
   ): Promise<boolean> {
     const { text, html } = layout(
+      this.logoHeader(),
       'Confirm your new email address',
       `Someone asked to move a ${APP_NAME} account to this address. Enter ` +
         'this code in the app to finish the change.',
@@ -162,6 +188,10 @@ export class MailService {
       text,
       html,
     });
+  }
+
+  private logoHeader(): string {
+    return logoHeader(this.config.get<string>('APP_BASE_URL'));
   }
 
   private async deliver(message: MailMessage): Promise<boolean> {
