@@ -83,7 +83,8 @@ flutter_launcher_icons:
   android: "ic_launcher"
   adaptive_icon_background: "assets/icon/app_icon_background.png"
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
-  adaptive_icon_monochrome: "assets/icon/app_icon_foreground.png"
+  adaptive_icon_monochrome: "assets/icon/app_icon_monochrome.png"
+  adaptive_icon_foreground_inset: 0
   remove_alpha_ios: true
   ios: true
   web:
