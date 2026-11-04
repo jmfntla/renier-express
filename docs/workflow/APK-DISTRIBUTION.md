@@ -169,9 +169,11 @@ builds do not litter the Releases page.
 ## How testers actually get the APK
 
 Testers go to **<https://renierexpress.jmtf.dev/download>**. No GitHub account,
-no Firebase, no tester group — just a link. The page itself is served by the
-backend at `/download`; the website's `src/proxy.ts` forwards that path, so
-visitors stay on the website's domain.
+no Firebase, no tester group — just a link. That page belongs to the website
+(`renier-express-web`), which reads the version and size from
+`/download/android/latest.json` and forwards `/download/android` to the backend.
+The backend keeps its own standalone page at `/download` for links to the
+Railway host, so a change to the install steps belongs in both.
 
 The backend does not store the APK. Railway's container filesystem is
 ephemeral: anything written to it is gone on the next deploy or restart, and
@@ -179,7 +181,7 @@ the release workflow has no way to write into a running container anyway. So
 the GitHub Release stays the single source of truth, and the backend is a thin
 public gateway in front of it:
 
-1. `GET /download` renders a small install page naming the current version.
+1. `GET /download` renders the standalone install page naming the current version.
 2. `GET /download/android` asks the GitHub API for the newest non-draft release
    tagged `mobile-v*`, requests its `.apk` asset with
    `Accept: application/octet-stream`, and **302s the tester to the pre-signed
