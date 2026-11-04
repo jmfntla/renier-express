@@ -481,7 +481,7 @@ export function renderDownloadPage(state: DownloadPageState): string {
 <main>
   <header class="masthead">
     <div class="identity">
-      <img src="/download/img/app-icon.png" alt="The Renier Express app icon: a white electric scooter on red.">
+      <img src="/download/img/app-icon.png" alt="The Renier Express logo: a delivery rider inside a red map pin.">
       <div>
         <h1>Renier Express</h1>
         <p class="release">${state.subtitle}</p>
