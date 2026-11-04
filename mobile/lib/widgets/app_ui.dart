@@ -63,40 +63,6 @@ class SurfaceCard extends StatelessWidget {
   }
 }
 
-class DashboardBrandBar extends StatelessWidget {
-  const DashboardBrandBar({
-    super.key,
-    this.trailing,
-    this.title = 'Renier Express',
-  });
-
-  final Widget? trailing;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      color: AppColors.background,
-      child: Row(
-        children: [
-          Text(
-            title,
-            style: GoogleFonts.geist(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.primary,
-            ),
-          ),
-          const Spacer(),
-          trailing ?? const SizedBox.shrink(),
-        ],
-      ),
-    );
-  }
-}
-
 class NotificationBellButton extends StatelessWidget {
   const NotificationBellButton({
     super.key,
@@ -145,48 +111,40 @@ class NotificationBellButton extends StatelessWidget {
   }
 }
 
-class BrandHeader extends StatelessWidget {
-  const BrandHeader({
-    required this.subtitle,
-    super.key,
-    this.title = 'Renier Express',
-  });
+/// The pin-and-rider logo, drawn from `assets/brand/`.
+///
+/// Sizes follow docs/design/brand/README.md: below 18pt the rider turns into a
+/// blob, so do not go smaller.
+///
+/// With no [semanticLabel] it is decorative and adds nothing to the semantics
+/// tree, which is right when brand text sits next to it. Pass a label only
+/// where it is the one thing naming the brand.
+class BrandPin extends StatelessWidget {
+  const BrandPin({required this.height, super.key, this.semanticLabel});
 
-  final String title;
-  final String subtitle;
+  static const asset = 'assets/brand/logo_pin.png';
+
+  /// The 3x bitmap's proportions, the closest to the vector master.
+  static const _aspectRatio = 97 / 132;
+
+  final double height;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const WordmarkLogo(),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          title,
-          style: GoogleFonts.geist(
-            fontSize: 18,
-            height: 1.1,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-        ),
-      ],
+    return Image.asset(
+      asset,
+      height: height,
+      width: height * _aspectRatio,
+      fit: BoxFit.contain,
+      semanticLabel: semanticLabel,
+      excludeFromSemantics: semanticLabel == null,
     );
   }
 }
 
 class WordmarkLogo extends StatelessWidget {
-  const WordmarkLogo({super.key, this.compact = false});
-
-  final bool compact;
+  const WordmarkLogo({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -194,17 +152,13 @@ class WordmarkLogo extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Icons.electric_moped_rounded,
-          size: compact ? 28 : 44,
-          color: AppColors.primary,
-        ),
+        const BrandPin(height: 44),
         const SizedBox(width: 8),
         Text(
           'Renier\nExpress',
           style: GoogleFonts.geist(
             height: 0.9,
-            fontSize: compact ? 18 : 22,
+            fontSize: 22,
             fontWeight: FontWeight.w800,
             color: AppColors.primary,
           ),
@@ -215,41 +169,16 @@ class WordmarkLogo extends StatelessWidget {
 }
 
 class AuthHeader extends StatelessWidget {
-  const AuthHeader({
-    required this.subtitle,
-    super.key,
-    this.footer,
-    this.useCircleMark = false,
-  });
+  const AuthHeader({required this.subtitle, super.key, this.footer});
 
   final String subtitle;
   final String? footer;
-  final bool useCircleMark;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        if (useCircleMark)
-          Container(
-            width: 78,
-            height: 78,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'RE',
-              style: GoogleFonts.geist(
-                color: Colors.white,
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          )
-        else
-          const WordmarkLogo(),
+        const WordmarkLogo(),
         const SizedBox(height: 14),
         Text(
           subtitle,
@@ -273,76 +202,6 @@ class AuthHeader extends StatelessWidget {
   }
 }
 
-class BrandMark extends StatelessWidget {
-  const BrandMark({super.key, this.small = false});
-
-  final bool small;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = small ? 48.0 : 72.0;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(small ? 16 : 22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.primary, AppColors.primaryPressed],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33D33F49),
-            blurRadius: 20,
-            offset: Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            left: small ? 11 : 16,
-            top: small ? 14 : 20,
-            child: Container(
-              width: small ? 16 : 22,
-              height: small ? 16 : 22,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-          ),
-          Positioned(
-            right: small ? 11 : 16,
-            top: small ? 14 : 20,
-            child: Container(
-              width: small ? 14 : 18,
-              height: small ? 28 : 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEE6E7),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: small ? 11 : 16,
-            child: Container(
-              width: small ? 24 : 34,
-              height: small ? 8 : 10,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF1F2),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class AppTopBar extends StatelessWidget {
   const AppTopBar({
     required this.title,
@@ -360,12 +219,8 @@ class AppTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
+      // 20 lines the bar up with the screen content below it.
+      padding: const EdgeInsets.fromLTRB(20, AppSpacing.xs, 20, AppSpacing.md),
       child: Row(
         children: [
           if (leading != null) ...[
@@ -374,12 +229,13 @@ class AppTopBar extends StatelessWidget {
           ],
           Expanded(
             child: Column(
-              crossAxisAlignment: leading == null
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Two lines: with a leading logo and a Sign Out action, a
+                // large system text size has no room left for one.
                 Text(
                   title,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.geist(
                     fontSize: 20,
@@ -1643,15 +1499,23 @@ class GreetingHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (eyebrow != null)
-                      Text(
-                        eyebrow!,
-                        style: GoogleFonts.geist(
-                          fontSize: 12,
-                          height: 1.2,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
-                          color: AppColors.primary,
-                        ),
+                      Row(
+                        children: [
+                          const BrandPin(height: 18),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              eyebrow!,
+                              style: GoogleFonts.geist(
+                                fontSize: 12,
+                                height: 1.2,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.2,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     Text(
                       greeting,

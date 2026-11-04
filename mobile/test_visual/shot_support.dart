@@ -385,9 +385,22 @@ Widget routedApp(ShotRepo repo, SessionUser user, Widget home, String path) {
 /// list.
 const shotParity = bool.fromEnvironment('PARITY');
 
+/// Image decoding runs outside the test's fake clock, so pumping alone leaves
+/// the logo blank in the shot.
+Future<void> _decodeAssetImages(WidgetTester tester) async {
+  await tester.pump();
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      final image = (element.widget as Image).image;
+      if (image is AssetImage) await precacheImage(image, element);
+    }
+  });
+}
+
 Future<void> shot(WidgetTester tester, String name) async {
   final semantics = shotParity ? tester.ensureSemantics() : null;
   await tester.runAsync(() => GoogleFonts.pendingFonts());
+  await _decodeAssetImages(tester);
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 300));
   }

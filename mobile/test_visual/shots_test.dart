@@ -13,6 +13,7 @@ import 'package:renier_express/screens/admin/admin_ai_insights_screen.dart';
 import 'package:renier_express/screens/admin/admin_analytics_screen.dart';
 import 'package:renier_express/screens/admin/admin_invite_codes_screen.dart';
 import 'package:renier_express/screens/admin/admin_profile_screen.dart';
+import 'package:renier_express/screens/auth/account_status_screen.dart';
 import 'package:renier_express/screens/auth/forgot_password_screen.dart';
 import 'package:renier_express/screens/auth/pending_approval_screen.dart';
 import 'package:renier_express/screens/common/notification_preferences_screen.dart';
@@ -145,6 +146,14 @@ void main() {
     'rider_earnings': (UserRole.rider, const RiderEarningsScreen()),
     'forgot_password': (UserRole.member, const ForgotPasswordScreen()),
     'pending_approval': (UserRole.member, const PendingApprovalScreen()),
+    'account_suspended': (
+      UserRole.member,
+      const AccountStatusScreen(mode: 'suspended'),
+    ),
+    'account_rejected': (
+      UserRole.member,
+      const AccountStatusScreen(mode: 'rejected'),
+    ),
     'notification_prefs': (
       UserRole.member,
       const NotificationPreferencesScreen(),

@@ -66,7 +66,7 @@ export class DownloadController {
   }
 
   /**
-   * The app icon and install screenshots, served from the module's own
+   * The app icon, logo and install screenshots, served from the module's own
    * `public` directory (nest-cli.json copies it into dist). Matched against an
    * explicit allowlist rather than sanitised: the set is fixed and small, so
    * there is no traversal to reason about.
@@ -80,7 +80,13 @@ export class DownloadController {
     // Immutable in practice — a new screenshot ships as a new deploy — but a
     // day is long enough to spare a tester re-fetching them while they read.
     response.setHeader('Cache-Control', 'public, max-age=86400');
-    response.sendFile(join(__dirname, 'public', name));
+    // Mail clients load the logo from another origin, and helmet's default of
+    // same-origin would block it. Set here and not on helmet: only these
+    // public images should be embeddable.
+    response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    // `root`, not one absolute path: without it Express treats any dot-folder
+    // above the app as a dotfile and answers 404.
+    response.sendFile(name, { root: join(__dirname, 'public') });
   }
 
   /**

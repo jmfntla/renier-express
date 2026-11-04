@@ -4,6 +4,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../config/design_tokens.dart';
+
 /// Android only shows an incoming FCM message in the system tray by itself
 /// while the app is in the background. With the app open, the message arrives
 /// on [FirebaseMessaging.onMessage] and nothing is posted — which is why
@@ -26,6 +28,11 @@ class PushNotifications {
     importance: Importance.high,
   );
 
+  /// The status-bar icon. Android reduces it to its alpha channel, so it has to
+  /// be a silhouette: the launcher icon comes out as a solid blob. Matches the
+  /// default_notification_icon that background messages use in the manifest.
+  static const notificationIcon = '@drawable/ic_notification';
+
   static bool _initialised = false;
 
   /// Called when the user taps a notification this service posted. The payload
@@ -36,7 +43,7 @@ class PushNotifications {
     if (_initialised) return;
 
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings(notificationIcon),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -130,7 +137,11 @@ class PushNotifications {
             channelDescription: _channel.description,
             importance: Importance.high,
             priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
+            icon: notificationIcon,
+            // Same tint as notification_accent in the manifest, which only
+            // reaches background messages. Without it this row takes the
+            // system's default colour.
+            color: AppColors.primary,
             styleInformation: body == null
                 ? null
                 // Long status messages are otherwise cut to a single line.
