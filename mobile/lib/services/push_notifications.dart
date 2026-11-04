@@ -4,6 +4,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../config/design_tokens.dart';
+
 /// Android only shows an incoming FCM message in the system tray by itself
 /// while the app is in the background. With the app open, the message arrives
 /// on [FirebaseMessaging.onMessage] and nothing is posted — which is why
@@ -136,6 +138,10 @@ class PushNotifications {
             importance: Importance.high,
             priority: Priority.high,
             icon: notificationIcon,
+            // Same tint as notification_accent in the manifest, which only
+            // reaches background messages. Without it this row takes the
+            // system's default colour.
+            color: AppColors.primary,
             styleInformation: body == null
                 ? null
                 // Long status messages are otherwise cut to a single line.

@@ -158,6 +158,8 @@ void main() {
       isTrue,
     );
     expect(RegExp(r'icon: notificationIcon,').hasMatch(service), isTrue);
+    // The manifest accent only reaches background messages.
+    expect(service, contains('color: AppColors.primary'));
 
     expect(
       RegExp(
