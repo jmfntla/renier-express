@@ -34,4 +34,9 @@ export class InMemoryOrderStatusHistoryRepository extends OrderStatusHistoryRepo
       this.store.addOrderHistory(withRequestTestRunId(input)),
     );
   }
+
+  clearRemarksForOrders(ids: string[]): Promise<void> {
+    this.store.clearHistoryRemarksForRetention(ids);
+    return Promise.resolve();
+  }
 }

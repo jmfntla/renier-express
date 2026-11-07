@@ -22,4 +22,26 @@ export class InMemoryProofOfPickupRepository extends ProofOfPickupRepository {
       this.store.createProofOfPickup(withRequestTestRunId(input)),
     );
   }
+
+  countEvidence(cutoff: string): Promise<number> {
+    return Promise.resolve(this.store.retentionProofOfPickupCount(cutoff));
+  }
+
+  evidenceBatch(cutoff: string, after: string): Promise<ProofOfPickup[]> {
+    return Promise.resolve(
+      this.store.retentionProofOfPickupBatch(cutoff, after),
+    );
+  }
+
+  clearEvidence(
+    id: string,
+    photo?: string,
+    signature?: string,
+  ): Promise<boolean> {
+    return Promise.resolve(this.store.retentionProofOfPickupClear(id, photo));
+  }
+  clearRemarksForOrders(ids: string[]): Promise<void> {
+    this.store.retentionProofOfPickupRemarks(ids);
+    return Promise.resolve();
+  }
 }

@@ -75,6 +75,20 @@ class TestKeys {
     );
   }
 
+  static const adminProfileRetention = ValueKey('admin.profile.retention');
+  static const adminRetentionEnabled = ValueKey('admin.retention.enabled');
+  static const adminRetentionSave = ValueKey('admin.retention.save');
+  static const adminRetentionPreview = ValueKey('admin.retention.preview');
+  static const adminRetentionConfirm = ValueKey('admin.retention.confirm');
+  static const adminRetentionCancel = ValueKey('admin.retention.cancel');
+  static const adminRetentionBack = ValueKey('admin.retention.back');
+  static const adminRetentionRetry = ValueKey('admin.retention.retry');
+  static const adminRetentionOrders = ValueKey('admin.retention.orders');
+  static const adminRetentionEvidence = ValueKey('admin.retention.evidence');
+  static const adminRetentionNotifications = ValueKey('admin.retention.notifications');
+  static const adminRetentionAuthCodes = ValueKey('admin.retention.auth_codes');
+  static const adminRetentionDeviceTokens = ValueKey('admin.retention.device_tokens');
+
   static const adminCreateOrderStepIndicator = ValueKey(
     'admin.create_order.step_indicator',
   );

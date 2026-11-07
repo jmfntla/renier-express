@@ -110,4 +110,21 @@ export class PostgresNotificationRepository extends NotificationRepository {
     );
     return rowCount ?? 0;
   }
+
+  async countExpired(cutoff: string): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM notifications WHERE created_at < $1',
+      [cutoff],
+    );
+    return rows[0].count;
+  }
+
+  async pruneExpired(cutoff: string, limit: number): Promise<number> {
+    const { rowCount } = await this.pg.query(
+      `DELETE FROM notifications WHERE id IN (SELECT id FROM notifications
+       WHERE created_at < $1 ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)`,
+      [cutoff, Math.min(limit, 500)],
+    );
+    return rowCount ?? 0;
+  }
 }

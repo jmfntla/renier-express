@@ -7,5 +7,6 @@
  */
 export abstract class SystemConfigRepository {
   abstract getAll(): Promise<Record<string, unknown>>;
+  abstract getMany(keys: string[]): Promise<Record<string, unknown>>;
   abstract set(key: string, value: unknown): Promise<void>;
 }

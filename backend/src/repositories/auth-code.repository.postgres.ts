@@ -112,4 +112,21 @@ export class PostgresAuthCodeRepository extends AuthCodeRepository {
       [profileId, purpose],
     );
   }
+
+  async countExpired(cutoff: string): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM auth_codes WHERE expires_at < $1',
+      [cutoff],
+    );
+    return rows[0].count;
+  }
+
+  async pruneExpired(cutoff: string, limit: number): Promise<number> {
+    const { rowCount } = await this.pg.query(
+      `DELETE FROM auth_codes WHERE id IN (SELECT id FROM auth_codes
+       WHERE expires_at < $1 ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)`,
+      [cutoff, Math.min(limit, 500)],
+    );
+    return rowCount ?? 0;
+  }
 }

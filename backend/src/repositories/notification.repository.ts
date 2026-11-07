@@ -23,4 +23,7 @@ export abstract class NotificationRepository {
   abstract markAllRead(profileId: string): Promise<number>;
   abstract deleteForRecipient(profileId: string, id: string): Promise<boolean>;
   abstract deleteAll(profileId: string): Promise<number>;
+
+  abstract countExpired(cutoff: string): Promise<number>;
+  abstract pruneExpired(cutoff: string, limit: number): Promise<number>;
 }

@@ -47,4 +47,12 @@ export class InMemoryAuthCodeRepository extends AuthCodeRepository {
     this.store.invalidateAuthCodes(profileId, purpose);
     return Promise.resolve();
   }
+
+  countExpired(cutoff: string): Promise<number> {
+    return Promise.resolve(this.store.retentionAuthCode(cutoff));
+  }
+
+  pruneExpired(cutoff: string, limit: number): Promise<number> {
+    return Promise.resolve(this.store.retentionAuthCode(cutoff, limit));
+  }
 }

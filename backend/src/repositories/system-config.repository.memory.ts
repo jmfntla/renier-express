@@ -11,6 +11,10 @@ export class InMemorySystemConfigRepository extends SystemConfigRepository {
     return Promise.resolve({});
   }
 
+  getMany(_keys: string[]): Promise<Record<string, unknown>> {
+    return Promise.resolve({});
+  }
+
   set(): Promise<void> {
     return Promise.resolve();
   }

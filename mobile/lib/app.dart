@@ -19,6 +19,7 @@ import 'screens/admin/admin_home_screen.dart';
 import 'screens/admin/admin_invite_codes_screen.dart';
 import 'screens/admin/admin_orders_screen.dart';
 import 'screens/admin/admin_profile_screen.dart';
+import 'screens/admin/admin_data_retention_screen.dart';
 import 'screens/admin/admin_rider_detail_screen.dart';
 import 'screens/admin/admin_shell_screen.dart';
 import 'screens/auth/account_status_screen.dart';
@@ -378,6 +379,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
             GoRoute(
               path: '/admin/ai-insights',
               builder: (context, state) => const AdminAiInsightsScreen(),
+            ),
+            GoRoute(
+              path: '/admin/data-retention',
+              builder: (context, state) => const AdminDataRetentionScreen(),
             ),
             GoRoute(
               path: '/admin/coverage',

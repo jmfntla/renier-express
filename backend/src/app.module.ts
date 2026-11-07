@@ -26,6 +26,7 @@ import { RatingModule } from './modules/rating/rating.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { AccountModule } from './modules/account/account.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { RetentionModule } from './modules/retention/retention.module';
 import { SimulationModule } from './modules/simulation/simulation.module';
 import { SimulationJournalGuardService } from './modules/simulation/simulation-journal-guard.service';
 import { TestSupportModule } from './modules/test-support/test-support.module';
@@ -54,6 +55,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     PostgresModule,
     RepositoriesModule,
     SettingsModule,
+    RetentionModule,
     MailModule,
     NotificationModule,
     AuthModule,

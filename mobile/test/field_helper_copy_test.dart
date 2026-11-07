@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
+import 'package:renier_express/models/data_retention.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_create_order_screen.dart';
 import 'package:renier_express/screens/admin/admin_profile_screen.dart';
@@ -26,6 +27,9 @@ import 'booking_test_support.dart';
 
 class _CopyRepository extends BackendRepository {
   _CopyRepository() : super(ApiClient());
+
+  @override
+  Future<DataRetention> adminRetention(String accessToken) async => const DataRetention(enabled: false, settings: {});
 
   @override
   Future<AccountProfile> me(String accessToken) async => const AccountProfile(

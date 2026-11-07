@@ -1,6 +1,9 @@
 import { Order } from '../store/types';
 
-export type CreateOrderInput = Omit<Order, 'id' | 'createdAt' | 'updatedAt'>;
+export type CreateOrderInput = Omit<
+  Order,
+  'id' | 'createdAt' | 'updatedAt' | 'anonymizedAt'
+>;
 
 export type UpdateOrderInput = Partial<
   Omit<
@@ -59,4 +62,14 @@ export abstract class OrderRepository {
   abstract create(input: CreateOrderInput): Promise<Order>;
   abstract update(id: string, patch: UpdateOrderInput): Promise<Order>;
   abstract countForDeliveryDate(date: string): Promise<number>;
+
+  abstract countRetainable(cutoff: string): Promise<number>;
+  abstract retentionBatch(
+    cutoff: string,
+    excludedIds?: string[],
+    onlyId?: string,
+  ): Promise<Order[]>;
+  abstract anonymizeBatch(ids: string[], at: string): Promise<number>;
+  abstract retentionPhotoBatch(after: string): Promise<Order[]>;
+  abstract clearRetainedPhoto(id: string, path: string): Promise<boolean>;
 }

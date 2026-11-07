@@ -17,4 +17,16 @@ export abstract class ProofOfDeliveryRepository {
 
   /** Deliveries where less than the order total was collected. */
   abstract listShortfalls(): Promise<ProofOfDelivery[]>;
+
+  abstract countEvidence(cutoff: string): Promise<number>;
+  abstract evidenceBatch(
+    cutoff: string,
+    after: string,
+  ): Promise<ProofOfDelivery[]>;
+  abstract clearEvidence(
+    id: string,
+    photo?: string,
+    signature?: string,
+  ): Promise<boolean>;
+  abstract clearRemarksForOrders(ids: string[]): Promise<void>;
 }

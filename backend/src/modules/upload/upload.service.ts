@@ -20,6 +20,16 @@ import {
 import { ImageBucket } from './dto/upload-image.dto';
 import { sniffImageFormat } from './image-format';
 
+export class InvalidRetentionPathError extends Error {}
+
+export function isValidRetentionPath(path: string): boolean {
+  return (
+    typeof path === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(path) &&
+    !['..', '//', '://', '\\'].some((part) => path.includes(part))
+  );
+}
+
 export interface UploadInput {
   bucket: string;
   buffer: Buffer;
@@ -260,5 +270,25 @@ export class UploadService {
       throw new BadRequestException('File is required');
     }
     return file;
+  }
+
+  isStorageConfigured(): boolean {
+    return this.s3Enabled;
+  }
+
+  /** Delete only a DB-referenced object in a known retention bucket. Never list this shared bucket. */
+  async deleteRetentionObject(
+    bucket: 'pod-photos' | 'signatures' | 'pickup-photos' | 'item-photos',
+    objectPath: string,
+  ): Promise<void> {
+    if (!isValidRetentionPath(objectPath))
+      throw new InvalidRetentionPathError('Invalid retention object path');
+    if (!this.s3Enabled) throw new Error('Photo storage is not set up');
+    await this.s3.send(
+      new DeleteObjectCommand({
+        Bucket: this.s3Bucket,
+        Key: this.s3Key(bucket, objectPath),
+      }),
+    );
   }
 }

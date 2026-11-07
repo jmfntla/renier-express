@@ -78,4 +78,9 @@ export class InMemoryStopRepository extends StopRepository {
     };
     return Promise.resolve(this.store.saveStop(updated));
   }
+
+  anonymizeForOrders(ids: string[]): Promise<void> {
+    this.store.anonymizeStopsForRetention(ids);
+    return Promise.resolve();
+  }
 }

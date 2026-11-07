@@ -24,6 +24,14 @@ export class PostgresSystemConfigRepository extends SystemConfigRepository {
     return out;
   }
 
+  async getMany(keys: string[]): Promise<Record<string, unknown>> {
+    const { rows } = await this.pg.query<SystemConfigRow>(
+      'SELECT key, value FROM system_config WHERE key = ANY($1)',
+      [keys],
+    );
+    return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  }
+
   async set(key: string, value: unknown): Promise<void> {
     // value is JSONB NOT NULL; never persist null/undefined. Stringify + cast
     // so arrays are stored as JSON, not misread as a Postgres array literal.

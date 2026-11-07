@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/legal.dart';
 import '../models/app_models.dart';
+import '../models/data_retention.dart';
 import '../utils/coverage_zone.dart';
 import '../utils/philippine_time.dart';
 import '../utils/simulated_clock.dart';
@@ -1439,6 +1440,22 @@ class BackendRepository {
         return settings;
       },
     );
+  }
+
+  Future<DataRetention> adminRetention(String accessToken) async {
+    final response = await _apiClient.get('/admin/retention', accessToken: accessToken) as Map<String, dynamic>;
+    return DataRetention.fromJson(response);
+  }
+
+  Future<DataRetention> updateAdminRetention(String accessToken, {bool? enabled, Map<String, int>? settings}) async {
+    final response = await _apiClient.patch('/admin/retention', accessToken: accessToken,
+      data: {if (enabled != null) 'enabled': enabled, ...?settings}) as Map<String, dynamic>;
+    return DataRetention.fromJson(response);
+  }
+
+  Future<RetentionPreview> previewAdminRetention(String accessToken) async {
+    final response = await _apiClient.post('/admin/retention/preview', accessToken: accessToken) as Map<String, dynamic>;
+    return RetentionPreview.fromJson(response);
   }
 
   Future<BusinessSettings> updateBusinessSettings(
