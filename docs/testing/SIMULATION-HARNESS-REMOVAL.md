@@ -357,10 +357,12 @@ Find what exists first:
 ```sql
 SELECT test_run_id, count(*) FROM orders GROUP BY 1 ORDER BY 2 DESC;
 SELECT test_run_id, count(*) FROM profiles WHERE test_run_id IS NOT NULL GROUP BY 1;
-SELECT email FROM profiles WHERE email LIKE '%@seed.renier.test';
+SELECT email FROM profiles
+ WHERE email LIKE '%@renier.test' OR email LIKE '%@seed.renier.test';
 ```
 
-Seeded accounts are always `*@seed.renier.test` with contact numbers starting
+Seeded accounts are always `*@renier.test` (`*@seed.renier.test` before the
+seeder switched to name-based logins) with contact numbers starting
 `0999000`, so they are identifiable even if a tag is lost.
 
 `rider_profiles` and `addresses` have no `test_run_id` column; both cascade from

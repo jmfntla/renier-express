@@ -16,6 +16,7 @@
  *   node scripts/simulate.js seed --tag sim-2026-09-08-a --dry-run
  *   node scripts/simulate.js seed --tag sim-2026-09-08-a --days-back 14
  *   node scripts/simulate.js seed --tag sim-2026-09-08-a --visibility live
+ *   node scripts/simulate.js seed --tag sim-2026-09-08-a --metro-share 70
  *   node scripts/simulate.js teardown --tag sim-2026-09-08-a
  *   node scripts/simulate.js points
  *   node scripts/simulate.js start --label "before the insertion test"
@@ -253,6 +254,10 @@ async function main() {
         ...(args.daysForward ? { daysForward: Number(args.daysForward) } : {}),
         ...(args.members ? { memberCount: Number(args.members) } : {}),
         ...(args.perDay ? { ordersPerDay: Number(args.perDay) } : {}),
+        // `!== undefined`, not truthiness: 0 is a real answer here.
+        ...(args.metroShare !== undefined
+          ? { metroSharePercent: Number(args.metroShare) }
+          : {}),
       });
       console.log(
         `Run ${run.id} started (tag ${run.tag}, visibility ${run.visibility}).\n`,

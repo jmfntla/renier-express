@@ -34,7 +34,7 @@ import {
   TeardownDto,
 } from './dto/simulation.dto';
 import { RestorePointService } from './restore-point.service';
-import { SEED_EMAIL_DOMAIN, ScenarioRunner } from './scenario.runner';
+import { ScenarioRunner, isSeededProfile } from './scenario.runner';
 
 /**
  * Serves the control panel itself. Unauthenticated because the page has to
@@ -331,7 +331,7 @@ export class SimulationController {
   async actors() {
     const all = await this.profiles.list();
     return all
-      .filter((profile) => profile.email.endsWith(`@${SEED_EMAIL_DOMAIN}`))
+      .filter((profile) => isSeededProfile(profile))
       .map((profile) => ({
         role: profile.role,
         name: profile.fullName,

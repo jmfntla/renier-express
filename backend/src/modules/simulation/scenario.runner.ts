@@ -23,13 +23,127 @@ import { BookingService } from '../booking/booking.service';
 import { PickupProofService } from '../pickup-proof/pickup-proof.service';
 import { PodService } from '../pod/pod.service';
 import { StatusService } from '../status/status.service';
-import { SEED_PLACES, placesInBucket } from './fixtures/geo';
+import { SEED_PLACES, SeedPlace, placesInBucket } from './fixtures/geo';
 import { SEED_RIDERS } from './fixtures/riders';
 import { isForwardMove, statusPath } from './status-path';
 import { assertTeardownTag, teardownSeededRun } from './teardown';
 
-export const SEED_EMAIL_DOMAIN = 'seed.renier.test';
+export const SEED_EMAIL_DOMAIN = 'renier.test';
+/** Where seeded logins lived before they were named after the person. */
+export const LEGACY_SEED_EMAIL_DOMAIN = 'seed.renier.test';
+/** Every seeded contact number starts with this; no real one does. */
+export const SEED_CONTACT_PREFIX = '0999000';
+
+/**
+ * Whether a profile is one the seeder made. The domain alone is not enough
+ * now that it is the generic `renier.test`: a hand-made account there would
+ * otherwise be listed with the seeded password. Seeded accounts also carry the
+ * reserved contact-number prefix.
+ */
+export function isSeededProfile(profile: {
+  email: string;
+  contactNumber?: string | null;
+}): boolean {
+  const email = profile.email.toLowerCase();
+  return (
+    (email.endsWith(`@${SEED_EMAIL_DOMAIN}`) ||
+      email.endsWith(`@${LEGACY_SEED_EMAIL_DOMAIN}`)) &&
+    (profile.contactNumber ?? '').startsWith(SEED_CONTACT_PREFIX)
+  );
+}
 const SEED_PASSWORD = 'SeedPass123!';
+
+/**
+ * Login for a seeded account, built from the person's name so a demo can be
+ * driven without a lookup table: "Maria Santos" -> maria.santos@renier.test.
+ * Everything after the first name joins into one surname part, so
+ * "Cynthia Dela Cruz" -> cynthia.delacruz@renier.test.
+ */
+export function seedEmail(fullName: string): string {
+  const [first, ...rest] = fullName
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, '')
+    .trim()
+    .split(/\s+/);
+  const local = rest.length > 0 ? `${first}.${rest.join('')}` : first;
+  return `${local}@${SEED_EMAIL_DOMAIN}`;
+}
+
+/** Rider buckets inside Metro Manila. Every other bucket is a province. */
+const METRO_BUCKETS: ReadonlySet<SeedPlace['bucket']> = new Set([
+  'north_metro',
+  'central_metro',
+  'makati_bgc',
+]);
+
+export function isMetroBucket(bucket: SeedPlace['bucket']): boolean {
+  return METRO_BUCKETS.has(bucket);
+}
+
+/** Roughly what the old even rider rotation produced (3 of 6 buckets). */
+export const DEFAULT_METRO_SHARE_PERCENT = 50;
+
+/**
+ * Decides, booking by booking, which rider bucket the next order goes to so
+ * that the run as a whole lands on the requested Metro Manila share.
+ *
+ * The split is exact rather than random: after n bookings, exactly
+ * floor(n * share / 100) of them are Metro Manila, and the two kinds are
+ * interleaved instead of bunched. Within each kind the buckets take turns in
+ * roster order, so every seeded rider still gets work. Pickup and drop-off are
+ * drawn from the same bucket, so a Metro booking is Metro to Metro.
+ */
+export class BookingAreaMix {
+  private booked = 0;
+  private metro = 0;
+  private metroTurn = 0;
+  private provinceTurn = 0;
+  private readonly metroBuckets: SeedPlace['bucket'][];
+  private readonly provinceBuckets: SeedPlace['bucket'][];
+
+  constructor(readonly sharePercent: number = DEFAULT_METRO_SHARE_PERCENT) {
+    const buckets = SEED_RIDERS.map((rider) => rider.expectedBucket);
+    this.metroBuckets = buckets.filter(isMetroBucket);
+    this.provinceBuckets = buckets.filter((bucket) => !isMetroBucket(bucket));
+  }
+
+  next(): SeedPlace['bucket'] {
+    this.booked += 1;
+    const metroDue = Math.floor((this.booked * this.sharePercent) / 100);
+    if (metroDue > this.metro) {
+      this.metro += 1;
+      const bucket =
+        this.metroBuckets[this.metroTurn % this.metroBuckets.length];
+      this.metroTurn += 1;
+      return bucket;
+    }
+    const bucket =
+      this.provinceBuckets[this.provinceTurn % this.provinceBuckets.length];
+    this.provinceTurn += 1;
+    return bucket;
+  }
+}
+
+/**
+ * Two distinct saved addresses for a seeded member, each drawn from Metro
+ * Manila with the run's Metro share as its probability, so member profiles
+ * lean the same way the bookings do.
+ */
+function pickHomePlaces(
+  random: () => number,
+  sharePercent: number,
+): SeedPlace[] {
+  const chosen: SeedPlace[] = [];
+  while (chosen.length < 2) {
+    const wantMetro = random() * 100 < sharePercent;
+    const pool = SEED_PLACES.filter(
+      (place) =>
+        isMetroBucket(place.bucket) === wantMetro && !chosen.includes(place),
+    );
+    chosen.push(pool[Math.floor(random() * pool.length)]);
+  }
+  return chosen;
+}
 
 export interface RunEvent {
   at: string;
@@ -69,6 +183,13 @@ export interface ScenarioOptions {
   daysForward?: number;
   memberCount?: number;
   ordersPerDay?: number;
+  /**
+   * Percentage (0-100) of bookings that run Metro Manila to Metro Manila. The
+   * rest stay inside the provinces (Bulacan, Pampanga, Laguna, Cavite). Also
+   * weights where members' saved addresses are. Defaults to
+   * {@link DEFAULT_METRO_SHARE_PERCENT}.
+   */
+  metroSharePercent?: number;
 }
 
 /** Deterministic PRNG so a run can be reproduced exactly from its seed. */
@@ -89,7 +210,7 @@ function philippineDayAt(base: Date, dayOffset: number, phHour: number): Date {
   return new Date(Date.UTC(year, month - 1, day, phHour - 8, 0, 0));
 }
 
-const MEMBER_NAMES = [
+export const SEED_MEMBER_NAMES = [
   'Maria Santos',
   'Rafael Cruz',
   'Anna Gonzales',
@@ -212,16 +333,19 @@ export class ScenarioRunner {
     const daysForward = options.daysForward ?? 3;
     const memberCount = Math.min(
       options.memberCount ?? 15,
-      MEMBER_NAMES.length,
+      SEED_MEMBER_NAMES.length,
     );
     const ordersPerDay = options.ordersPerDay ?? 12;
+    const metroSharePercent =
+      options.metroSharePercent ?? DEFAULT_METRO_SHARE_PERCENT;
     const random = mulberry32(run.seed);
 
     this.emit(
       run,
       `Scenario baseline | tag=${run.tag} | seed=${run.seed} | ` +
         `${daysBack}d history + ${daysForward}d ahead | ${memberCount} members | ` +
-        `~${ordersPerDay} orders/day | visibility=${run.visibility}` +
+        `~${ordersPerDay} orders/day | ${metroSharePercent}% Metro Manila | ` +
+        `visibility=${run.visibility}` +
         `${run.dryRun ? ' | DRY RUN' : ''}`,
     );
 
@@ -248,6 +372,7 @@ export class ScenarioRunner {
         members: memberCount,
         addresses: memberCount * 2,
         orders: totalOrders,
+        metroOrders: Math.floor((totalOrders * metroSharePercent) / 100),
         stops: totalOrders * 2,
       };
       this.emit(run, 'Dry run: nothing was written. Planned counts above.');
@@ -280,7 +405,15 @@ export class ScenarioRunner {
           const base = new Date(Date.now() + clockOffsetBefore);
 
           const riders = await this.seedRiders(run);
-          const members = await this.seedMembers(run, memberCount, random);
+          const members = await this.seedMembers(
+            run,
+            memberCount,
+            random,
+            metroSharePercent,
+          );
+          // One mix for the whole run, so the share holds across the window
+          // rather than being rounded down afresh every day.
+          const areaMix = new BookingAreaMix(metroSharePercent);
 
           for (let day = -daysBack; day <= daysForward; day += 1) {
             this.clock.setOffsetMs(
@@ -295,6 +428,7 @@ export class ScenarioRunner {
               ordersPerDay,
               random,
               todayKey,
+              areaMix,
             );
             run.counts.orders = (run.counts.orders ?? 0) + created.length;
 
@@ -327,13 +461,45 @@ export class ScenarioRunner {
     return run.visibility === 'live' ? undefined : run.tag;
   }
 
+  /**
+   * The seeded account for this person, under its current login or the one it
+   * had before logins were named after people. Reusing the old account rather
+   * than creating a second one matters: two active copies of the same rider
+   * would split the day's batches between them, and the runner only drives
+   * the copy it knows about.
+   */
+  private async findSeeded(
+    run: RunState,
+    email: string,
+    legacyEmail: string,
+  ): Promise<Profile | undefined> {
+    const current = await this.profiles.getByEmail(email);
+    if (current) {
+      return current;
+    }
+    const legacy = await this.profiles.getByEmail(legacyEmail);
+    if (legacy) {
+      this.emit(
+        run,
+        `Reusing ${legacyEmail} instead of creating ${email}. Roll back or ` +
+          'tear down the run that made it to get name-based logins.',
+        'warn',
+      );
+    }
+    return legacy ?? undefined;
+  }
+
   private async seedRiders(run: RunState): Promise<Profile[]> {
     const created: Profile[] = [];
     const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
 
     for (const rider of SEED_RIDERS) {
-      const email = `${rider.key}@${SEED_EMAIL_DOMAIN}`;
-      let profile = await this.profiles.getByEmail(email);
+      const email = seedEmail(rider.fullName);
+      let profile = await this.findSeeded(
+        run,
+        email,
+        `${rider.key}@${LEGACY_SEED_EMAIL_DOMAIN}`,
+      );
       if (!profile) {
         profile = await this.profiles.create({
           authId: randomUUID(),
@@ -377,13 +543,14 @@ export class ScenarioRunner {
     run: RunState,
     count: number,
     random: () => number,
+    metroSharePercent: number = DEFAULT_METRO_SHARE_PERCENT,
   ): Promise<Profile[]> {
     const created: Profile[] = [];
     const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
     let addressCount = 0;
 
     for (let index = 0; index < count; index += 1) {
-      const email = `member${String(index + 1).padStart(2, '0')}@${SEED_EMAIL_DOMAIN}`;
+      const email = seedEmail(SEED_MEMBER_NAMES[index]);
       // Leave the approvals queue non-empty, but never at the cost of having
       // too few approved members left to book with: at most a third of a
       // small roster is held back.
@@ -395,13 +562,17 @@ export class ScenarioRunner {
             ? 'pending'
             : 'approved';
 
-      let profile = await this.profiles.getByEmail(email);
+      let profile = await this.findSeeded(
+        run,
+        email,
+        `member${String(index + 1).padStart(2, '0')}@${LEGACY_SEED_EMAIL_DOMAIN}`,
+      );
       if (!profile) {
         profile = await this.profiles.create({
           authId: randomUUID(),
           testRunId: this.seedTag(run),
           role: 'member',
-          fullName: MEMBER_NAMES[index],
+          fullName: SEED_MEMBER_NAMES[index],
           contactNumber: `099900002${String(index + 10).padStart(2, '0')}`,
           email,
           passwordHash,
@@ -414,7 +585,7 @@ export class ScenarioRunner {
           isActive: true,
         });
 
-        for (const place of pickMany(SEED_PLACES, 2, random)) {
+        for (const place of pickHomePlaces(random, metroSharePercent)) {
           await this.addresses.create({
             profileId: profile.id,
             label: place.label,
@@ -457,6 +628,7 @@ export class ScenarioRunner {
     ordersPerDay: number,
     random: () => number,
     todayKey: string,
+    areaMix: BookingAreaMix = new BookingAreaMix(),
   ): Promise<string[]> {
     const approved = members.filter(
       (member) => member.registrationStatus === 'approved',
@@ -465,10 +637,14 @@ export class ScenarioRunner {
 
     for (let index = 0; index < ordersPerDay; index += 1) {
       const member = approved[Math.floor(random() * approved.length)];
-      const bucket = SEED_RIDERS[index % SEED_RIDERS.length].expectedBucket;
+      const bucket = areaMix.next();
       const options = placesInBucket(bucket);
       const pickup = options[Math.floor(random() * options.length)];
-      const dropoff = options[Math.floor(random() * options.length)];
+      // Never the pickup itself: the booking service refuses identical
+      // addresses, and every refusal quietly bends the requested Metro share.
+      const dropoffOptions = options.filter((place) => place !== pickup);
+      const dropoff =
+        dropoffOptions[Math.floor(random() * dropoffOptions.length)];
       const paymentOnDelivery = random() < 0.4;
 
       try {
@@ -480,7 +656,7 @@ export class ScenarioRunner {
           dropoffLat: dropoff.latitude,
           dropoffLng: dropoff.longitude,
           recipientName:
-            MEMBER_NAMES[Math.floor(random() * MEMBER_NAMES.length)],
+            SEED_MEMBER_NAMES[Math.floor(random() * SEED_MEMBER_NAMES.length)],
           recipientContact: '09990000900',
           preferredPickupDate: todayKey,
           preferredDeliveryDate: todayKey,
@@ -495,6 +671,9 @@ export class ScenarioRunner {
             : undefined,
         });
         created.push(booking.id);
+        if (isMetroBucket(bucket)) {
+          run.counts.metroOrders = (run.counts.metroOrders ?? 0) + 1;
+        }
       } catch (error) {
         this.emit(
           run,
@@ -860,13 +1039,4 @@ export class ScenarioRunner {
     );
     return counts;
   }
-}
-
-function pickMany<T>(items: T[], count: number, random: () => number): T[] {
-  const pool = [...items];
-  const picked: T[] = [];
-  for (let index = 0; index < count && pool.length > 0; index += 1) {
-    picked.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
-  }
-  return picked;
 }
