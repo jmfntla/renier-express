@@ -32,7 +32,8 @@ void main() {
     await _pumpLegalPage(tester, const TermsOfServiceScreen());
 
     expect(find.byWidgetPredicate(_showsLastUpdated), findsNothing);
-    expect(find.text('9. Contact'), findsOneWidget);
+    expect(find.text('Version 8 November 2026'), findsOneWidget);
+    expect(find.text('10. Contact'), findsOneWidget);
   });
 
   testWidgets('renders every section as a numbered heading in order', (
@@ -48,8 +49,9 @@ void main() {
       '5. Sender Responsibilities',
       '6. Limitation of Liability',
       '7. Account Suspension & Termination',
-      '8. Changes to Terms',
-      '9. Contact',
+      '8. Your Account and Data',
+      '9. Changes to Terms',
+      '10. Contact',
     ];
     var previousY = -1.0;
     for (final heading in headings) {
@@ -130,6 +132,43 @@ void main() {
     expect(find.textContaining('8:00 PM'), findsNothing);
   });
 
+  testWidgets('terms explain export, deletion and explicit re-acceptance', (
+    tester,
+  ) async {
+    await _pumpLegalPage(tester, const TermsOfServiceScreen());
+    for (final text in [
+      'You can download a copy of your data from Download my data '
+          'in your Profile.',
+      'You can ask for your account to be deleted from Delete account '
+          'in your Profile. An administrator reviews each request '
+          'within 30 days.',
+      'How we collect, use and keep personal data is explained in '
+          'the Privacy Policy.',
+      'We may update these Terms of Service. When the changes are '
+          'significant, the app will ask you to read and accept the '
+          'new version before you continue.',
+    ]) {
+      expect(find.text(text), findsOneWidget);
+    }
+  });
+
+  testWidgets('privacy explains processors, retention and data rights', (
+    tester,
+  ) async {
+    await _pumpLegalPage(tester, const PrivacyPolicyScreen());
+    for (final heading in [
+      'Photos and signatures', 'Recipient details', 'Service Providers',
+      'How Long We Keep Data', 'A copy of your data',
+      'Questions and complaints',
+    ]) {
+      expect(find.text(heading), findsOneWidget);
+    }
+    expect(find.textContaining('Cloudflare R2'), findsOneWidget);
+    expect(find.textContaining('public OSRM routing service'), findsOneWidget);
+    expect(find.textContaining('deleted after 48 hours'), findsNWidgets(2));
+    expect(find.textContaining('Data Privacy Act requires.'), findsOneWidget);
+  });
+
   testWidgets('does not wrap sections in per-section cards', (tester) async {
     await _pumpLegalPage(tester, const TermsOfServiceScreen());
 
@@ -143,9 +182,11 @@ void main() {
 
     expect(find.text('Policy updates'), findsOneWidget);
     expect(find.byWidgetPredicate(_showsLastUpdated), findsNothing);
+    expect(find.text('Version 8 November 2026'), findsOneWidget);
     expect(
       find.text(
-        'This Privacy Policy may be updated from time to time. Significant changes will be announced in a notification.',
+        'This Privacy Policy may be updated from time to time. '
+        'Significant changes will be shown in the app for acceptance.',
       ),
       findsOneWidget,
     );

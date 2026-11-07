@@ -1,3 +1,4 @@
+import { CURRENT_TERMS_VERSION } from '../../common/legal/terms';
 import { AuthCodeRepository } from '../../repositories/auth-code.repository';
 import { Test } from '@nestjs/testing';
 import { ClockService } from '../../common/clock/clock.service';
@@ -72,6 +73,33 @@ describe('AuthService', () => {
   });
 
   describe('register', () => {
+    it('records current consent, allows absence, and rejects stale consent', async () => {
+      const base = {
+        fullName: 'Legal Member', contactNumber: '09170000001',
+        password: 'SecurePass123!', dcphIdPhotoPath: 'ids/legal.jpg',
+      };
+      await expect(service.register({ ...base, email: 'old@example.test',
+        acceptedTermsVersion: 'old',
+      })).rejects.toThrow('Please accept the current terms to register.');
+      await expect(service.registerWithInvite('unused', {
+        ...base, email: 'alias@example.test', acceptedTermsVersion: 'old',
+      })).rejects.toThrow('Please accept the current terms to register.');
+      for (const accepted of [true, false]) {
+        const email = `legal-${accepted}@example.test`;
+        const result = await service.register({ ...base, email,
+          ...(accepted ? { acceptedTermsVersion: CURRENT_TERMS_VERSION } : {}),
+        });
+        expect(result.profile.termsAcceptanceRequired).toBe(!accepted);
+        const stored = store.getProfileByEmail(email)!;
+        expect(stored.termsVersionAccepted ?? null)
+          .toBe(accepted ? CURRENT_TERMS_VERSION : null);
+        if (accepted) expect(stored.termsAcceptedAt).toEqual(expect.any(String));
+        const login = await service.login({ email, password: base.password });
+        expect(login.profile.currentTermsVersion).toBe(CURRENT_TERMS_VERSION);
+        expect(login.profile.termsAcceptanceRequired).toBe(!accepted);
+      }
+    });
+
     it('creates a pending member profile', async () => {
       const result = await service.register({
         fullName: 'Test User',

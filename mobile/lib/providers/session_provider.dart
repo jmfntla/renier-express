@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/legal.dart';
 import '../models/app_models.dart';
 import '../services/api_client.dart';
 import '../services/backend_repository.dart';
@@ -47,6 +48,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
 
   final BackendRepository _repository;
   final Ref _ref;
+  final Set<String> _acceptedTermsVersions = {};
   final SessionStorage _storage;
   final StreamController<void> _streamController = StreamController.broadcast();
   StreamSubscription<String>? _fcmTokenRefreshSubscription;
@@ -194,20 +196,52 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
           latest != null &&
           latest.id == current.id &&
           latest.accessToken == token;
-      if (!sameSession) return;
+      if (!sameSession) {
+        return;
+      }
+      final version = profile.currentTermsVersion ??
+          latest.currentTermsVersion ?? kCurrentTermsVersion;
+      final accepted = _acceptedTermsVersions.contains('${latest.id}:$version');
       await _setSession(
         latest.copyWith(
           email: profile.email,
           emailVerifiedAt: profile.emailVerifiedAt,
           onboardingCompletedAt: profile.onboardingCompletedAt,
+          termsAcceptanceRequired:
+              profile.termsAcceptanceRequired && !accepted,
+          currentTermsVersion: profile.currentTermsVersion,
           pendingEmail: profile.pendingEmail,
           clearPendingEmail: profile.pendingEmail == null,
         ),
+        announceRouteChange: true,
       );
     } catch (_) {
       // Best effort: this drives a prompt, and a prompt is not worth an error
       // in front of someone who only opened the app.
     }
+  }
+
+  Future<void> acceptTerms() async {
+    final current = state;
+    final token = current?.accessToken;
+    if (current == null || token == null) {
+      return;
+    }
+    final profile = await _repository.acceptTerms(token);
+    final latest = state;
+    if (latest == null || latest.id != current.id ||
+        latest.accessToken != token) {
+      return;
+    }
+    _acceptedTermsVersions.add('${latest.id}:$kCurrentTermsVersion');
+    await _setSession(
+      latest.copyWith(
+        currentTermsVersion:
+            profile.currentTermsVersion ?? kCurrentTermsVersion,
+        termsAcceptanceRequired: false,
+      ),
+      announceRouteChange: true,
+    );
   }
 
   /// Records that the address on the account is now confirmed.
@@ -311,6 +345,7 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   }
 
   Future<void> _clearSession({bool announceRouteChange = false}) async {
+    _acceptedTermsVersions.clear();
     _repository.clearCache();
     state = null;
     await _storage.clear();

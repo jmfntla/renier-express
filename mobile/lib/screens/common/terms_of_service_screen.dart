@@ -98,15 +98,32 @@ class TermsOfServiceScreen extends StatelessWidget {
     ),
     _TosSection(
       number: 8,
-      heading: 'Changes to Terms',
+      heading: 'Your Account and Data',
       blocks: [
-        _TosParagraph(
-          'Renier Express may update these Terms of Service at any time. Continued use of the service after a change means you accept the revised terms. Significant changes will be announced in a notification.',
-        ),
+        _TosBulletList([
+          'You can download a copy of your data from Download my '
+          'data in your Profile.',
+          'You can ask for your account to be deleted from Delete '
+          'account in your Profile. An administrator reviews each '
+          'request within 30 days.',
+          'How we collect, use and keep personal data is explained '
+          'in the Privacy Policy.',
+        ]),
       ],
     ),
     _TosSection(
       number: 9,
+      heading: 'Changes to Terms',
+      blocks: [
+        _TosParagraph(
+          'We may update these Terms of Service. When the changes '
+          'are significant, the app will ask you to read and accept '
+          'the new version before you continue.',
+        ),
+      ],
+    ),
+    _TosSection(
+      number: 10,
       heading: 'Contact',
       blocks: [
         _TosParagraph(
@@ -130,6 +147,15 @@ class TermsOfServiceScreen extends StatelessWidget {
                 key: TestKeys.termsBack,
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              'Version 8 November 2026',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
               ),
             ),
           ),

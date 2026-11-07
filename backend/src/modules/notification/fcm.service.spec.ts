@@ -33,6 +33,7 @@ function deviceTokens(activeCount = 0): DeviceTokenRepository {
     deleteForProfile: jest.fn(),
     upsert: jest.fn(),
     listForProfile: jest.fn().mockResolvedValue([]),
+    listAllForProfile: jest.fn().mockResolvedValue([]),
     deactivate: jest.fn(),
     countActive: jest.fn().mockResolvedValue(activeCount),
   };

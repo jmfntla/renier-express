@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:renier_express/app.dart';
+import 'package:renier_express/screens/common/terms_update_screen.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/auth/verify_email_screen.dart';
@@ -69,6 +70,7 @@ class _FakeSessionNotifier extends SessionNotifier {
 /// Every `/account/*` path and the screen it must land on.
 const _accountScreens = <String, Type>{
   '/account/delete-account': AccountDeletionScreen,
+  '/account/terms-update': TermsUpdateScreen,
   '/account/edit-profile': EditProfileScreen,
   '/account/change-email': ChangeEmailScreen,
   '/account/change-password': ChangePasswordScreen,

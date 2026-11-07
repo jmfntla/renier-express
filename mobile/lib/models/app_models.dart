@@ -73,6 +73,8 @@ class SessionUser {
     this.emailVerifiedAt,
     this.pendingEmail,
     this.onboardingCompletedAt,
+    this.termsAcceptanceRequired = false,
+    this.currentTermsVersion,
   });
 
   factory SessionUser.fromProfileJson(
@@ -99,6 +101,9 @@ class SessionUser {
       emailVerifiedAt: json['emailVerifiedAt'] as String?,
       pendingEmail: json['pendingEmail'] as String?,
       onboardingCompletedAt: json['onboardingCompletedAt'] as String?,
+      termsAcceptanceRequired:
+          json['termsAcceptanceRequired'] as bool? ?? false,
+      currentTermsVersion: json['currentTermsVersion'] as String?,
     );
   }
 
@@ -121,6 +126,9 @@ class SessionUser {
       emailVerifiedAt: json['emailVerifiedAt'] as String?,
       pendingEmail: json['pendingEmail'] as String?,
       onboardingCompletedAt: json['onboardingCompletedAt'] as String?,
+      termsAcceptanceRequired:
+          json['termsAcceptanceRequired'] as bool? ?? false,
+      currentTermsVersion: json['currentTermsVersion'] as String?,
     );
   }
 
@@ -147,6 +155,8 @@ class SessionUser {
 
   /// The account's first completion; absent in sessions stored by older apps.
   final String? onboardingCompletedAt;
+  final bool termsAcceptanceRequired;
+  final String? currentTermsVersion;
 
   bool get emailVerified => emailVerifiedAt != null;
 
@@ -166,6 +176,8 @@ class SessionUser {
     String? emailVerifiedAt,
     String? pendingEmail,
     String? onboardingCompletedAt,
+    bool? termsAcceptanceRequired,
+    String? currentTermsVersion,
     // `?? this.x` cannot express "back to null", and both of these genuinely
     // go back to null -- pendingEmail once a change lands or is abandoned.
     bool clearPendingEmail = false,
@@ -186,6 +198,9 @@ class SessionUser {
       emailVerifiedAt: emailVerifiedAt ?? this.emailVerifiedAt,
       onboardingCompletedAt:
           onboardingCompletedAt ?? this.onboardingCompletedAt,
+      termsAcceptanceRequired:
+          termsAcceptanceRequired ?? this.termsAcceptanceRequired,
+      currentTermsVersion: currentTermsVersion ?? this.currentTermsVersion,
       pendingEmail: clearPendingEmail
           ? null
           : (pendingEmail ?? this.pendingEmail),
@@ -217,6 +232,8 @@ class SessionUser {
       'emailVerifiedAt': emailVerifiedAt,
       'pendingEmail': pendingEmail,
       'onboardingCompletedAt': onboardingCompletedAt,
+      'termsAcceptanceRequired': termsAcceptanceRequired,
+      'currentTermsVersion': currentTermsVersion,
     };
   }
 }
@@ -387,6 +404,8 @@ class AccountProfile {
     this.emailVerifiedAt,
     this.pendingEmail,
     this.onboardingCompletedAt,
+    this.termsAcceptanceRequired = false,
+    this.currentTermsVersion,
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) {
@@ -400,6 +419,9 @@ class AccountProfile {
       emailVerifiedAt: json['emailVerifiedAt'] as String?,
       pendingEmail: json['pendingEmail'] as String?,
       onboardingCompletedAt: json['onboardingCompletedAt'] as String?,
+      termsAcceptanceRequired:
+          json['termsAcceptanceRequired'] as bool? ?? false,
+      currentTermsVersion: json['currentTermsVersion'] as String?,
     );
   }
 
@@ -414,6 +436,8 @@ class AccountProfile {
 
   /// The account's first completion; absent in sessions stored by older apps.
   final String? onboardingCompletedAt;
+  final bool termsAcceptanceRequired;
+  final String? currentTermsVersion;
 
   bool get emailVerified => emailVerifiedAt != null;
 }

@@ -10,6 +10,7 @@ export type DecideDeletionRequestInput = {
   decisionNote: string | null;
 };
 export abstract class DeletionRequestRepository {
+  abstract listForProfile(profileId: string): Promise<DeletionRequest[]>;
   abstract list(): Promise<DeletionRequest[]>;
   abstract getById(id: string): Promise<DeletionRequest | undefined>;
   abstract create(input: CreateDeletionRequestInput): Promise<DeletionRequest>;

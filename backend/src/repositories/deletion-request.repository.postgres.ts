@@ -36,6 +36,13 @@ export class PostgresDeletionRequestRepository extends DeletionRequestRepository
   constructor(private readonly pg: PgService) {
     super();
   }
+  async listForProfile(profileId: string) {
+    const { rows } = await this.pg.query<Row>(
+      'SELECT * FROM deletion_requests WHERE profile_id=$1 ORDER BY requested_at',
+      [profileId],
+    );
+    return rows.map(map);
+  }
   async list() {
     const { rows } = await this.pg.query<Row>(
       'SELECT * FROM deletion_requests ORDER BY requested_at ASC',

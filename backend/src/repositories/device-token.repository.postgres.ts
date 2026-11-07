@@ -25,6 +25,7 @@ function rowToDeviceToken(row: DeviceTokenRow): DeviceToken {
     profileId: row.profile_id,
     token: row.token,
     platform: row.platform,
+    isActive: row.is_active,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -64,6 +65,13 @@ export class PostgresDeviceTokenRepository extends DeviceTokenRepository {
       'UPDATE device_tokens SET is_active = false, updated_at = now() WHERE token = $1',
       [token],
     );
+  }
+
+  async listAllForProfile(profileId: string): Promise<DeviceToken[]> {
+    const { rows } = await this.pg.query<DeviceTokenRow>(
+      'SELECT * FROM device_tokens WHERE profile_id = $1', [profileId],
+    );
+    return rows.map(rowToDeviceToken);
   }
 
   async listForProfile(profileId: string): Promise<DeviceToken[]> {

@@ -18,6 +18,7 @@ This repository is a monorepo with:
 
 ## Current Implementation State
 
+- Personal data export and versioned terms acceptance are documented in [docs/architecture/TERMS-AND-DATA-EXPORT.md](docs/architecture/TERMS-AND-DATA-EXPORT.md).
 - Account deletion is requested by any role and reviewed by another admin; approval anonymizes personal data and retains booking records. See [docs/architecture/ACCOUNT-DELETION.md](docs/architecture/ACCOUNT-DELETION.md).
 - The backend has active modules for auth, user approval, addresses, bookings, intraday booking requests, batches, routes, status transitions, POD, notifications, analytics, GPS, uploads, rider data, AI status/retrain/forecast/ETA endpoints, and test-support helpers.
 - Persistence runs through repository interfaces under `backend/src/repositories/` (registered in `repositories.module.ts`, marked `@Global()`). Each repository has a Postgres implementation and an in-memory one backed by `AppStore`. The factory picks on `PERSISTENCE_MODE` (`postgres` | `memory`). The Supabase mode was removed; setting it now fails at boot rather than silently falling back to the in-memory store.

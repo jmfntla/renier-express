@@ -34,6 +34,11 @@ function normalizePhilippineMobileNumber(value: unknown): unknown {
 }
 
 export class RegisterDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  acceptedTermsVersion?: string;
+
   @ApiProperty({ example: 'juan.delacruz@email.com' })
   @Transform(({ value }) => trimString(value, true))
   @IsEmail({}, { message: 'Enter a valid email address' })

@@ -175,6 +175,7 @@ void main() {
       TestKeys.memberProfileSavedAddresses,
       TestKeys.memberProfileChangeEmail,
       TestKeys.memberProfileChangePassword,
+      TestKeys.downloadMyData,
       TestKeys.memberProfilePushNotifications,
       TestKeys.memberProfileHelpFaqs,
       TestKeys.memberProfileDeliveryGuidelines,

@@ -32,6 +32,7 @@ import 'screens/common/account_settings_screens.dart';
 import 'screens/common/notification_preferences_screen.dart';
 import 'screens/common/notifications_screen.dart';
 import 'screens/common/terms_of_service_screen.dart';
+import 'screens/common/terms_update_screen.dart';
 import 'screens/member/booking_detail_screen.dart';
 import 'screens/member/create_booking_screen.dart';
 import 'screens/member/member_home_screen.dart';
@@ -59,6 +60,7 @@ import 'widgets/app_root_back_guard.dart';
 /// redirect has to let them through explicitly.
 const sharedAuthenticatedRoutes = <String>{
   '/account/delete-account',
+  '/account/terms-update',
   '/account/edit-profile',
   '/account/change-email',
   '/account/change-password',
@@ -76,7 +78,8 @@ bool isSharedAuthenticatedRoute(String path) =>
 String? _systemBackFallback(SessionUser? session, bool onboardingSeen) {
   if (session == null) return '/login';
 
-  if (_mustStayOnStatusScreen(session) ||
+  if (session.termsAcceptanceRequired ||
+      _mustStayOnStatusScreen(session) ||
       _mustFinishOnboarding(session, onboardingSeen)) {
     return null;
   }
@@ -151,6 +154,12 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
           return state.uri.path == '/account-status/suspended'
               ? null
               : '/account-status/suspended';
+        }
+
+        if (session.termsAcceptanceRequired &&
+            state.uri.path != '/account/terms-update' &&
+            state.uri.path != '/privacy-policy') {
+          return '/account/terms-update';
         }
 
         // Account and support pages are reachable from every role's profile,
@@ -285,6 +294,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
               path: '/member/bookings/:id',
               builder: (context, state) =>
                   BookingDetailScreen(bookingId: state.pathParameters['id']!),
+            ),
+            GoRoute(
+              path: '/account/terms-update',
+              builder: (context, state) => const TermsUpdateScreen(),
             ),
             GoRoute(
               path: '/terms-of-service',

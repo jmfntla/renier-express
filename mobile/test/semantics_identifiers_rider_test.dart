@@ -879,6 +879,7 @@ void main() {
         TestKeys.riderProfileEdit,
         TestKeys.riderProfileAvailabilityToggle,
         TestKeys.riderProfileChangeEmail,
+        TestKeys.downloadMyData,
         TestKeys.riderProfileHelpFaqs,
         TestKeys.riderProfileHelp,
         TestKeys.riderProfileLogout,
