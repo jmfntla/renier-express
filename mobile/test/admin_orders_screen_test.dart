@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -321,7 +323,10 @@ _StubRepository _demoRepository({
   );
 }
 
-GoRouter _router({String initialLocation = '/admin/orders?tab=members'}) {
+GoRouter _router({
+  String initialLocation = '/admin/orders?tab=members',
+  ValueChanged<String>? onOrderVisit,
+}) {
   return GoRouter(
     initialLocation: initialLocation,
     routes: [
@@ -337,7 +342,10 @@ GoRouter _router({String initialLocation = '/admin/orders?tab=members'}) {
       ),
       GoRoute(
         path: '/admin/bookings/:id',
-        builder: (context, state) => const SizedBox(),
+        builder: (context, state) {
+          onOrderVisit?.call(state.pathParameters['id']!);
+          return const SizedBox();
+        },
       ),
       GoRoute(path: '/admin', builder: (context, state) => const SizedBox()),
     ],
@@ -347,6 +355,7 @@ GoRouter _router({String initialLocation = '/admin/orders?tab=members'}) {
 Widget _wrap(
   _StubRepository repo, {
   String initialLocation = '/admin/orders?tab=members',
+  ValueChanged<String>? onOrderVisit,
 }) {
   return ProviderScope(
     overrides: [
@@ -356,7 +365,10 @@ Widget _wrap(
       ),
     ],
     child: MaterialApp.router(
-      routerConfig: _router(initialLocation: initialLocation),
+      routerConfig: _router(
+        initialLocation: initialLocation,
+        onOrderVisit: onOrderVisit,
+      ),
     ),
   );
 }
@@ -377,6 +389,70 @@ Future<void> _usePhoneViewport(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('full reference fits a 360dp order card with a long status', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = _StubRepository(stubOrders: [
+      BookingSummary(
+        id: 'narrow-order',
+        referenceCode: 'RE-20261107-0001',
+        recipientName: 'Jordan Cruz',
+        pickupDate: _isoDate(0),
+        deliveryDate: _isoDate(0),
+        status: 'returned_to_sender',
+        pickupAddress: 'Salcedo Village, Makati',
+        dropoffAddress: 'Marilao, Bulacan',
+      ),
+    ]);
+    await tester.pumpWidget(_wrap(repo, initialLocation: '/admin/orders?tab=orders'));
+    await tester.pumpAndSettle();
+    final card = find.byKey(TestKeys.adminOrderCard('narrow-order'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    final code = find.descendant(of: card, matching: find.text('RE-20261107-0001'));
+    expect(code, findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('Returned to sender')), findsOneWidget);
+    final paragraph = tester.renderObject<RenderParagraph>(code);
+    // The transform includes the FittedBox scale, unlike the Text's layout size.
+    final bounds = MatrixUtils.transformRect(
+      paragraph.getTransformTo(null),
+      Offset.zero & tester.getSize(code),
+    );
+    final cardBounds = tester.getRect(card);
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(bounds.width.isFinite, isTrue);
+    expect(bounds.width, greaterThan(100));
+    expect(cardBounds.inflate(0.01).contains(bounds.topLeft), isTrue);
+    expect(cardBounds.inflate(0.01).contains(bounds.bottomRight), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('copying an order reference keeps the list open', (tester) async {
+    String? copied;
+    final orderVisits = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(_wrap(
+      _demoRepository(),
+      initialLocation: '/admin/orders?tab=orders',
+      onOrderVisit: orderVisits.add,
+    ));
+    await tester.pumpAndSettle();
+    final copy = find.byKey(TestKeys.adminOrderReferenceCopy('order-1'));
+    await tester.ensureVisible(copy);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminOrdersScreen), findsOneWidget);
+    expect(find.text('Reference copied'), findsOneWidget);
+    expect(copied, 'RE-2026-001');
+    expect(orderVisits, isEmpty);
+  });
+
   group('AdminOrdersScreen', () {
     testWidgets('empty bookings explain filters and creating a booking', (
       tester,

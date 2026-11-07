@@ -59,7 +59,7 @@ class TermsOfServiceScreen extends StatelessWidget {
       blocks: [
         _TosParagraph('As a sender, you are responsible for:'),
         _TosBulletList([
-          'Making sure the item is properly packaged and within our size and weight limits.',
+          'Making sure the item is properly packaged and within our size and weight limits: at most 100 cm on each side and 2 kg.',
           'Giving accurate pickup and delivery addresses, and making sure someone is available.',
           'Not sending prohibited items (see the Delivery Guidelines).',
           'Making sure the recipient\'s contact details are correct.',
@@ -73,7 +73,7 @@ class TermsOfServiceScreen extends StatelessWidget {
         _TosParagraph('Renier Express is not liable for:'),
         _TosBulletList([
           'Loss or damage resulting from inaccurate address or contact information given by the sender.',
-          'Items that are prohibited, improperly packaged or over our size and weight limits.',
+          'Items that are prohibited, improperly packaged or over our size and weight limits (100 cm on each side, 2 kg).',
           'Delays caused by force majeure events (weather, traffic, emergencies).',
         ]),
         _TosParagraph(

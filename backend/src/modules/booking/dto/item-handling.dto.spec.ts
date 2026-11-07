@@ -91,9 +91,9 @@ describe.each([CreateBookingDto, CreateIntradayDto])(
       }
     });
 
-    it('keeps minimums and two decimal places', () => {
+    it('keeps minimums and measurement-specific decimal places', () => {
       for (const field of fields) {
-        for (const invalid of [0, -1, 0.001, 1.234, NaN, Infinity, 'junk']) {
+        for (const invalid of [0, -1, 0.001, field === 'itemWeightKg' ? 1.2345 : 1.234, NaN, Infinity, 'junk']) {
           expect(
             parcelErrors(dtoType, { ...parcel, [field]: invalid }).map(
               (e) => e.property,
@@ -114,6 +114,13 @@ describe.each([CreateBookingDto, CreateIntradayDto])(
           (e) => e.property,
         ),
       ).toContain('itemLengthCm');
+    });
+
+    it('accepts gram precision and rejects excess precision or range', () => {
+      expect(parcelErrors(dtoType, { ...parcel, itemWeightKg: 1.255 })).toEqual([]);
+      for (const itemWeightKg of [1.2555, 2.001, 0.009]) {
+        expect(parcelErrors(dtoType, { ...parcel, itemWeightKg }).map(e => e.property)).toContain('itemWeightKg');
+      }
     });
 
     it('parses valid numeric strings', () => {
