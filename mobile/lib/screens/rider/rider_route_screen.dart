@@ -143,10 +143,11 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
                     .where((stop) => stop.batchId == _selectedBatchId)
                     .toList(growable: false);
           final batchLabels = stops
-              .map((stop) => stop.batchCode ?? stop.batchId)
+              .map((stop) => stop.batchCode ?? 'Batch')
               .where((value) => value.trim().isNotEmpty)
               .toSet();
-          final screenTitle = batchLabels.length == 1
+          final screenTitle = stops.every((stop) => stop.batchCode != null) &&
+                  batchLabels.length == 1
               ? batchLabels.first
               : 'Today\'s Route';
           final offlineSyncedAt = ref

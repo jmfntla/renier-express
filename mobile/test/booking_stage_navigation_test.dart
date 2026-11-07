@@ -138,6 +138,23 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('grams review submits kilograms', (tester) async {
+    final repo = _Repository();
+    await _pump(tester, repo);
+    await reachBookingParcel(tester);
+    await fillBookingParcel(tester);
+    final toggle = find.byKey(TestKeys.bookingItemWeightUnit);
+    await tester.ensureVisible(toggle);
+    await tester.tap(find.descendant(of: toggle, matching: find.text('g')));
+    await tester.pumpAndSettle();
+    await enterBooking(tester, TestKeys.bookingItemWeight, '0850');
+    await tapBooking(tester, TestKeys.bookingNext);
+    await tapBooking(tester, TestKeys.bookingNext);
+    expect(find.text('Weight: 850 g'), findsOneWidget);
+    await tapBooking(tester, TestKeys.bookingSubmit);
+    expect(repo.scheduled!.toJson()['itemWeightKg'], 0.85);
+  });
+
   testWidgets('Next validates only Addresses and scrolls to its first error', (
     tester,
   ) async {

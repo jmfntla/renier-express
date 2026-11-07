@@ -51,6 +51,12 @@ class TestKeys {
   static const adminProfileDeletionRequests = ValueKey(
     'admin.profile.deletion_requests',
   );
+  static const bookingDetailReferenceCopy = ValueKey('booking_detail.reference.copy');
+  static const riderDeliveryReferenceCopy = ValueKey('rider.delivery.reference.copy');
+  static ValueKey<String> adminOrderReferenceCopy(String orderId) =>
+      ValueKey('admin.orders.reference.copy.$orderId');
+  static const bookingItemWeightUnit = ValueKey('booking.item_weight_unit');
+  static const adminCreateOrderItemWeightUnit = ValueKey('admin.create_order.item_weight_unit');
 
   static String identifierFor(Key key) {
     if (key is ValueKey<String>) {

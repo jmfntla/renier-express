@@ -359,6 +359,12 @@ describe('BookingService', () => {
     expect(result.handlingNotes).toBe('Glass inside');
   });
 
+  it('preserves whole-gram precision in booking creation', async () => {
+    const member = store.listProfiles().find(profile => profile.role === 'member')!;
+    const result = await service.createBooking(member, { ...bookingDto(), itemWeightKg: 1.255 });
+    expect(result.itemWeightKg).toBe(1.255);
+  });
+
   it('defaults undeclared handling flags to false on a measured parcel', async () => {
     const member = store
       .listProfiles()
@@ -381,11 +387,11 @@ describe('BookingService', () => {
     for (const value of [undefined, null, '', '   ']) {
       invalidMeasurements.push([field, value, `${label} is required.`]);
     }
-    for (const value of [NaN, Infinity, -Infinity, true, 'bad', 1.001]) {
+    for (const value of [NaN, Infinity, -Infinity, true, 'bad', unit === 'kg' ? 1.0001 : 1.001]) {
       invalidMeasurements.push([
         field,
         value,
-        `${label} must be a number with at most 2 decimal places.`,
+        `${label} must be a number with at most ${unit === 'kg' ? 3 : 2} decimal places.`,
       ]);
     }
     invalidMeasurements.push([

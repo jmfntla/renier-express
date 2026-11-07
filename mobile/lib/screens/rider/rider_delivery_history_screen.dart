@@ -198,7 +198,7 @@ class _RiderDeliveryHistoryScreenState
         continue;
       }
       seen.add(value);
-      final labelCode = delivery.batchCode ?? delivery.batchId ?? 'Batch';
+      final labelCode = delivery.batchCode ?? 'Batch';
       final labelDate = delivery.batchDate.isEmpty
           ? 'No date'
           : formatPhilippineRaw(delivery.batchDate, 'MMM d, yyyy');
@@ -400,7 +400,6 @@ class _RiderDeliveryHistoryScreenState
                                         final first = items.first;
                                         final headerCode =
                                             first.batchCode ??
-                                            first.batchId ??
                                             'Batch';
                                         final headerDate =
                                             first.batchDate.isEmpty

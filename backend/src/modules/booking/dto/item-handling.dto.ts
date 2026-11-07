@@ -100,13 +100,13 @@ export class ItemHandlingDto {
     example: 1.5,
     minimum: 0.01,
     maximum: ITEM_WEIGHT_MAX_KG,
-    description: 'Required weight in kg.',
+    description: 'Required weight in kg, with at most 3 decimal places.',
   })
   @Transform(optionalNumber)
   @IsDefined({ message: 'Weight is required.' })
   @IsNumber(
-    { maxDecimalPlaces: 2 },
-    { message: 'Weight must be a number with at most 2 decimal places.' },
+    { maxDecimalPlaces: 3 },
+    { message: 'Weight must be a number with at most 3 decimal places.' },
   )
   @Min(0.01, { message: 'Weight must be at least 0.01 kg.' })
   @Max(ITEM_WEIGHT_MAX_KG, { message: 'Weight can be at most 2 kg.' })

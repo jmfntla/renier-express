@@ -1,3 +1,4 @@
+import { batchCodeFor } from '../batch/batch-code';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { execFile } from 'child_process';
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'fs';
@@ -59,17 +60,6 @@ function routeSolveTimeLimitSeconds(stopCount: number): number {
 @Injectable()
 export class RouteService {
   private readonly logger = new Logger(RouteService.name);
-
-  private static batchCodeFor(batch: {
-    batchDate: string;
-    assignedHub: string;
-    clusterLabel: number;
-  }): string {
-    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
-    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
-    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
-    return `RE-${datePart}-${hubPart}-${seqPart}`;
-  }
 
   constructor(
     private readonly clock: ClockService,
@@ -520,10 +510,13 @@ export class RouteService {
         plan.assignedRiderId,
       );
       if (riderProfile) {
+        const batch = await this.batches.getById(batchId);
         this.notificationService.notify(
           riderProfile.profileId,
           'Route optimized',
-          `Your route for batch ${batchId} is ready.`,
+          batch
+            ? `Your route for batch ${batchCodeFor(batch)} for ${plan.batchDate} is ready.`
+            : `Your route for ${plan.batchDate} is ready.`,
           { batchId, orderedStopIds: plan.orderedStopIds },
           true,
         );
@@ -576,7 +569,7 @@ export class RouteService {
 
     return batches.map((batch) => ({
       ...batch,
-      batchCode: RouteService.batchCodeFor(batch),
+      batchCode: batchCodeFor(batch),
       stops: allStops
         .filter((stop) => stop.batchId === batch.id)
         .sort(
