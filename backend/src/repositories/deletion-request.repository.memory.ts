@@ -16,6 +16,9 @@ export class InMemoryDeletionRequestRepository extends DeletionRequestRepository
   ) {
     super();
   }
+  async listForProfile(profileId: string) {
+    return (await this.list()).filter((item) => item.profileId === profileId);
+  }
   async list() {
     return this.store.listDeletionRequests();
   }

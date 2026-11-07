@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -8,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import { signAuthToken } from '../../common/auth/jwt';
+import { CURRENT_TERMS_VERSION, termsState } from '../../common/legal/terms';
 import { AppStore } from '../../store/app.store';
 import { Profile } from '../../store/types';
 import { ProfileRepository } from '../../repositories/profile.repository';
@@ -52,7 +54,7 @@ export class AccountService {
     const avatarUrl = profile.avatarPath
       ? await this.uploadService.createSignedUrl('avatars', profile.avatarPath)
       : undefined;
-    return { ...safe, avatarUrl };
+    return { ...safe, avatarUrl, ...termsState(profile) };
   }
 
   async getMe(user: Profile) {
@@ -61,6 +63,30 @@ export class AccountService {
       throw new NotFoundException('Profile not found');
     }
     return this.withAvatarUrl(profile);
+  }
+
+  async acceptTerms(user: Profile, version: string) {
+    if (version !== CURRENT_TERMS_VERSION) {
+      throw new ConflictException({
+        code: 'terms_version_outdated',
+        currentVersion: CURRENT_TERMS_VERSION,
+        message: 'These terms have changed. Please review the latest version.',
+      });
+    }
+    return this.unitOfWork.run(async () => {
+      await this.unitOfWork.lock(`profile-terms:${user.id}`);
+      const profile = await this.profiles.getById(user.id);
+      if (!profile) {
+        throw new NotFoundException('Profile not found');
+      }
+      if (profile.termsVersionAccepted === version) {
+        return this.withAvatarUrl(profile);
+      }
+      return this.withAvatarUrl(await this.profiles.update(user.id, {
+        termsVersionAccepted: version,
+        termsAcceptedAt: new Date().toISOString(),
+      }));
+    });
   }
 
   async completeOnboarding(user: Profile) {

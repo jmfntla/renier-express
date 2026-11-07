@@ -12,6 +12,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { Profile } from '../../store/types';
+import { DataExportService } from './data-export.service';
+import { AcceptTermsDto } from './dto/accept-terms.dto';
 import { AccountService } from './account.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ChangeEmailDto } from './dto/change-email.dto';
@@ -23,7 +25,24 @@ import { UpdateNotificationPreferencesDto } from './dto/update-notification-pref
 @Controller('me')
 @UseGuards(AuthGuard)
 export class AccountController {
-  constructor(private readonly accountService: AccountService) {}
+  constructor(
+    private readonly accountService: AccountService,
+    private readonly dataExport: DataExportService,
+  ) {}
+
+  @Get('export')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  export(@Req() request: { user: Profile }) {
+    return this.dataExport.export(request.user);
+  }
+
+  @Post('accept-terms')
+  acceptTerms(
+    @Req() request: { user: Profile },
+    @Body() dto: AcceptTermsDto,
+  ) {
+    return this.accountService.acceptTerms(request.user, dto.version);
+  }
 
   @Get()
   @ApiOperation({ summary: "Get the authenticated user's profile" })

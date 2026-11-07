@@ -30,6 +30,8 @@ interface ProfileRow {
   email_verified_at: string | null;
   pending_email: string | null;
   onboarding_completed_at: string | null;
+  terms_version_accepted: string | null;
+  terms_accepted_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -55,6 +57,8 @@ function rowToProfile(row: ProfileRow): Profile {
     emailVerifiedAt: row.email_verified_at ?? undefined,
     pendingEmail: row.pending_email ?? undefined,
     onboardingCompletedAt: row.onboarding_completed_at,
+    termsVersionAccepted: row.terms_version_accepted,
+    termsAcceptedAt: row.terms_accepted_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -95,6 +99,12 @@ function patchToRow(patch: UpdateProfileInput): Record<string, unknown> {
   }
   if (patch.onboardingCompletedAt !== undefined) {
     out.onboarding_completed_at = patch.onboardingCompletedAt;
+  }
+  if (patch.termsVersionAccepted !== undefined) {
+    out.terms_version_accepted = patch.termsVersionAccepted;
+  }
+  if (patch.termsAcceptedAt !== undefined) {
+    out.terms_accepted_at = patch.termsAcceptedAt;
   }
   out.updated_at = new Date().toISOString();
   return out;
@@ -213,8 +223,9 @@ export class PostgresProfileRepository extends ProfileRepository {
          (auth_id, test_run_id, role, full_name, contact_number, email,
           password_hash, registration_status, dcph_id_photo_path, avatar_path,
           rejection_reason, invite_link_id, is_active, email_verified_at,
-          onboarding_completed_at, deleted_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+          onboarding_completed_at, deleted_at, terms_version_accepted,
+          terms_accepted_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        RETURNING *`,
       [
         input.authId,
@@ -233,6 +244,8 @@ export class PostgresProfileRepository extends ProfileRepository {
         input.emailVerifiedAt ?? null,
         input.onboardingCompletedAt ?? null,
         input.deletedAt ?? null,
+        input.termsVersionAccepted ?? null,
+        input.termsAcceptedAt ?? null,
       ],
     );
     return rowToProfile(rows[0]);

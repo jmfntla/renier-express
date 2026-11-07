@@ -3,6 +3,16 @@ import 'package:flutter/widgets.dart';
 class TestKeys {
   const TestKeys._();
 
+  static const dataExportShare = ValueKey('account.data_export.share');
+  static const dataExportCopy = ValueKey('account.data_export.copy');
+  static const dataExportClose = ValueKey('account.data_export.close');
+  static const termsUpdateTerms = ValueKey('account.terms_update.terms');
+  static const termsUpdatePrivacy = ValueKey('account.terms_update.privacy');
+  static const termsUpdateSignOut = ValueKey('account.terms_update.sign_out');
+  static const downloadMyData = ValueKey('account.download_my_data');
+  static const termsUpdateAccept = ValueKey('account.terms_update.accept');
+  static const termsUpdateDownload = ValueKey('account.terms_update.download');
+
   static const accountDeleteBack = ValueKey('account.delete.back');
   static const accountDeleteReason = ValueKey('account.delete.reason');
   static const accountDeletePassword = ValueKey('account.delete.password');

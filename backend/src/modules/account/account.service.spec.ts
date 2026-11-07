@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { plainToInstance } from 'class-transformer';
 import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
+import { CURRENT_TERMS_VERSION } from '../../common/legal/terms';
 import { ClockService } from '../../common/clock/clock.service';
 import { AppStore } from '../../store/app.store';
 import { NotificationPreferences, Profile } from '../../store/types';
@@ -56,6 +57,27 @@ describe('AccountService — email verification and change', () => {
     mail = moduleRef.get<LogMailTransport>(MailTransport);
     member = store.listProfiles().find((p) => p.role === 'member')!;
   });
+
+  it('reports terms state, accepts idempotently and rejects an old version',
+    async () => {
+      expect(await service.getMe(member)).toMatchObject({
+        currentTermsVersion: CURRENT_TERMS_VERSION,
+        termsAcceptanceRequired: true,
+      });
+      await expect(service.acceptTerms(member, 'old')).rejects.toMatchObject({
+        response: {
+          code: 'terms_version_outdated',
+          currentVersion: CURRENT_TERMS_VERSION,
+          message: 'These terms have changed. Please review the latest version.',
+        },
+        status: 409,
+      });
+      const accepted = await service.acceptTerms(member, CURRENT_TERMS_VERSION);
+      expect(accepted.termsAcceptedAt).toEqual(expect.any(String));
+      expect(accepted.termsAcceptanceRequired).toBe(false);
+      const retry = await service.acceptTerms(member, CURRENT_TERMS_VERSION);
+      expect(retry.termsAcceptedAt).toBe(accepted.termsAcceptedAt);
+    });
 
   /** Digits out of the mail the member would have opened. */
   function codeSentTo(email: string): string {

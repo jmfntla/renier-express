@@ -716,6 +716,7 @@ void main() {
         TestKeys.adminProfileEditProfile,
         TestKeys.adminProfileChangeEmail,
         TestKeys.adminProfileChangePassword,
+        TestKeys.downloadMyData,
         TestKeys.adminProfileHelpFaqs,
         TestKeys.adminProfileDeliveryGuidelines,
         TestKeys.adminProfileContactSupport,

@@ -61,6 +61,8 @@ export interface Profile {
   pendingEmail?: string;
   /** First reported onboarding completion, shared across devices; null means unseen. */
   onboardingCompletedAt?: string | null;
+  termsVersionAccepted?: string | null;
+  termsAcceptedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -277,6 +279,7 @@ export interface DeviceToken {
   profileId: string;
   token: string;
   platform: 'android' | 'ios' | 'web';
+  isActive?: boolean;
   createdAt: string;
   updatedAt: string;
 }

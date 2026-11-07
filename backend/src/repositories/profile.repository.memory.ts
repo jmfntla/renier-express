@@ -87,6 +87,7 @@ export class InMemoryProfileRepository extends ProfileRepository {
       password: taggedInput.password ?? '',
       registrationStatus: taggedInput.registrationStatus,
       dcphIdPhotoPath: taggedInput.dcphIdPhotoPath,
+      avatarPath: taggedInput.avatarPath,
       rejectionReason: taggedInput.rejectionReason,
       inviteLinkId: taggedInput.inviteLinkId,
       isActive: taggedInput.isActive,
@@ -94,6 +95,8 @@ export class InMemoryProfileRepository extends ProfileRepository {
       testRunId: taggedInput.testRunId,
       emailVerifiedAt: taggedInput.emailVerifiedAt,
       onboardingCompletedAt: taggedInput.onboardingCompletedAt ?? null,
+      termsVersionAccepted: taggedInput.termsVersionAccepted ?? null,
+      termsAcceptedAt: taggedInput.termsAcceptedAt ?? null,
     });
     profile.authId = taggedInput.authId;
     this.store.saveProfile(profile);

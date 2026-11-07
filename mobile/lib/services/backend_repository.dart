@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../config/legal.dart';
 import '../models/app_models.dart';
 import '../models/data_retention.dart';
 import '../utils/coverage_zone.dart';
@@ -197,6 +198,7 @@ class BackendRepository {
                 'email': email.trim(),
                 'contactNumber': contactNumber.trim(),
                 'password': password,
+                'acceptedTermsVersion': kCurrentTermsVersion,
                 if (dcphIdPhotoPath != null && dcphIdPhotoPath.isNotEmpty)
                   'dcphIdPhotoPath': dcphIdPhotoPath,
                 if (inviteCode != null && inviteCode.trim().isNotEmpty)
@@ -384,6 +386,21 @@ class BackendRepository {
       },
     ) as Map<String, dynamic>;
     return response;
+  }
+
+  Future<Map<String, dynamic>> exportMyData(String token) async {
+    return await _apiClient.get(
+      '/me/export', accessToken: token,
+    ) as Map<String, dynamic>;
+  }
+
+  Future<AccountProfile> acceptTerms(String token) async {
+    final response = await _apiClient.post(
+      '/me/accept-terms',
+      accessToken: token,
+      data: {'version': kCurrentTermsVersion},
+    ) as Map<String, dynamic>;
+    return AccountProfile.fromJson(response);
   }
 
   Future<AccountProfile> completeOnboarding(String accessToken) async {

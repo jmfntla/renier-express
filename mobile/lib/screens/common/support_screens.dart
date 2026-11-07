@@ -8,9 +8,14 @@ import '../../widgets/app_ui.dart';
 // ── Shared layout helpers ─────────────────────────────────────────────────────
 
 class _InfoPage extends StatelessWidget {
-  const _InfoPage({required this.title, required this.sections});
+  const _InfoPage({
+    required this.title,
+    required this.sections,
+    this.version,
+  });
 
   final String title;
+  final String? version;
   final List<_Section> sections;
 
   @override
@@ -29,6 +34,16 @@ class _InfoPage extends StatelessWidget {
               ),
             ),
           ),
+          if (version != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                version!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -277,6 +292,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const _InfoPage(
       title: 'Privacy Policy',
+      version: 'Version 8 November 2026',
       sections: [
         _Section(
           heading: 'Information We Collect',
@@ -294,8 +310,25 @@ class PrivacyPolicyScreen extends StatelessWidget {
               a: 'We collect device identifiers and usage logs to improve the service and diagnose problems.',
             ),
             _Entry(
+              q: 'Photos and signatures',
+              a: 'We store photos you or your rider take: your '
+                  'DCPH ID photo (for account approval), profile '
+                  'photo, item photos, pickup and delivery photos, '
+                  'and the recipient\'s signature.',
+            ),
+            _Entry(
+              q: 'Recipient details',
+              a: 'When you book, you give us your recipient\'s '
+                  'name, contact number and address. Please share '
+                  'them only with your recipient\'s permission.',
+            ),
+            _Entry(
               q: 'Location data',
-              a: 'Rider accounts share their location during active deliveries so deliveries can be tracked. Member accounts do not share background location.',
+              a: 'Rider accounts share their location during '
+                  'active deliveries so deliveries can be tracked. '
+                  'Member accounts do not share background '
+                  'location. Rider location history is deleted '
+                  'after 48 hours.',
             ),
           ],
         ),
@@ -330,11 +363,52 @@ class PrivacyPolicyScreen extends StatelessWidget {
           ],
         ),
         _Section(
+          heading: 'Service Providers',
+          entries: [
+            _Entry(
+              q: 'Who processes data for us',
+              a: 'We use Railway (servers and database), '
+                  'Cloudflare R2 (photo storage), Brevo (email), '
+                  'Firebase Cloud Messaging (notifications) and '
+                  'Google Maps Platform (address search and maps in '
+                  'the app). Route lines may also be requested from '
+                  'the public OSRM routing service. Some of these '
+                  'providers store data outside the Philippines; we '
+                  'use them only to run the service.',
+            ),
+          ],
+        ),
+        _Section(
+          heading: 'How Long We Keep Data',
+          entries: [
+            _Entry(
+              q: 'Retention',
+              a: 'We keep personal data only as long as we need it '
+                  'to deliver your bookings and to meet legal, tax '
+                  'and accounting requirements. Booking and payment '
+                  'records are kept as Philippine tax rules '
+                  'require. Rider location history is deleted after '
+                  '48 hours.',
+            ),
+          ],
+        ),
+        _Section(
           heading: 'Your Rights',
           entries: [
             _Entry(
               q: 'Access and correction',
               a: 'You can view and update your profile information at any time in the Profile tab.',
+            ),
+            _Entry(
+              q: 'A copy of your data',
+              a: 'Download a copy of your data at any time from '
+                  'Download my data in your Profile.',
+            ),
+            _Entry(
+              q: 'Questions and complaints',
+              a: 'Contact our Data Protection Officer through '
+                  'Contact Support in this app. You may also file a '
+                  'complaint with the National Privacy Commission.',
             ),
             _Entry(
               q: 'Account deletion',
@@ -347,11 +421,18 @@ class PrivacyPolicyScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'How is my data secured?',
-              a: 'We use industry-standard encryption for data in transit (HTTPS) and at rest. Passwords are stored using one-way hashing and are never visible to staff.',
+              a: 'Data is encrypted in transit (HTTPS) and '
+                  'passwords are stored with one-way hashing; staff '
+                  'never see them. If a data breach puts your '
+                  'information at risk, we will notify you and the '
+                  'National Privacy Commission as the Data Privacy '
+                  'Act requires.',
             ),
             _Entry(
               q: 'Policy updates',
-              a: 'This Privacy Policy may be updated from time to time. Significant changes will be announced in a notification.',
+              a: 'This Privacy Policy may be updated from time to '
+                  'time. Significant changes will be shown in the '
+                  'app for acceptance.',
             ),
           ],
         ),

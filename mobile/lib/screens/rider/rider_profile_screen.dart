@@ -14,6 +14,7 @@ import '../../widgets/app_ui.dart';
 import '../../widgets/email_verification_banner.dart';
 import '../../widgets/app_version_label.dart';
 import '../../widgets/developer_mode_tile.dart';
+import '../../widgets/download_my_data.dart';
 import '../../widgets/profile_avatar.dart';
 
 class RiderProfileScreen extends ConsumerStatefulWidget {
@@ -23,7 +24,8 @@ class RiderProfileScreen extends ConsumerStatefulWidget {
   ConsumerState<RiderProfileScreen> createState() => _RiderProfileScreenState();
 }
 
-class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
+class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen>
+    with DownloadMyDataMixin<RiderProfileScreen> {
   int _commissionPerDeliveryPhp = 50;
   late Future<RiderDeliveryHistory> _historyFuture;
   late Future<RiderProfileSummary> _profileFuture;
@@ -580,6 +582,15 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                           onTap: () => context.push(
                                             '/notification-preferences',
                                           ),
+                                        ),
+                                        _SettingsItem(
+                                          icon: Icons.download_outlined,
+                                          iconTint: AppColors.primary,
+                                          iconBg: AppColors.primaryTint,
+                                          label: 'Download my data',
+                                          testKey: TestKeys.downloadMyData,
+                                          isLoading: downloadingMyData,
+                                          onTap: downloadMyData,
                                         ),
                                         _SettingsItem(
                                           icon: Icons.delete_outline_rounded,
@@ -1463,6 +1474,7 @@ class _SettingsGroup extends StatelessWidget {
 class _SettingsItem {
   const _SettingsItem({
     this.destructive = false,
+    this.isLoading = false,
     required this.icon,
     required this.iconTint,
     required this.iconBg,
@@ -1472,6 +1484,7 @@ class _SettingsItem {
   });
 
   final bool destructive;
+  final bool isLoading;
   final IconData icon;
   final Color iconTint;
   final Color iconBg;
@@ -1491,7 +1504,7 @@ class _SettingsRow extends StatelessWidget {
       item.testKey,
       InkWell(
         key: item.testKey,
-        onTap: item.onTap,
+        onTap: item.isLoading ? null : item.onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           child: Row(
@@ -1514,10 +1527,17 @@ class _SettingsRow extends StatelessWidget {
                   ),
                 ),
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textTertiary,
-              ),
+              if (item.isLoading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textTertiary,
+                ),
             ],
           ),
         ),

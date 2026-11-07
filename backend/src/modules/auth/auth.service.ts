@@ -24,6 +24,7 @@ import {
   PersistenceMode,
   resolvePersistenceMode,
 } from '../../common/utils/persistence-mode';
+import { CURRENT_TERMS_VERSION, termsState } from '../../common/legal/terms';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -33,7 +34,7 @@ export interface LoginResult {
   refreshToken: string | null;
   expiresAt: number | null;
   tokenType: 'Bearer';
-  profile: Profile;
+  profile: Profile & ReturnType<typeof termsState>;
 }
 
 export interface RegisterResult extends LoginResult {
@@ -104,7 +105,19 @@ export class AuthService {
     this.mode = resolvePersistenceMode(configService);
   }
 
+  private assertTermsVersion(dto: RegisterDto): void {
+    if (
+      dto.acceptedTermsVersion !== undefined &&
+      dto.acceptedTermsVersion !== CURRENT_TERMS_VERSION
+    ) {
+      throw new BadRequestException(
+        'Please accept the current terms to register.',
+      );
+    }
+  }
+
   async register(dto: RegisterDto): Promise<RegisterResult> {
+    this.assertTermsVersion(dto);
     const inviteCode = dto.inviteCode?.trim();
     const hasDcphIdPhoto = Boolean(
       dto.dcphIdPhotoPath?.trim() || dto.dcphIdPhotoUrl?.trim(),
@@ -125,7 +138,11 @@ export class AuthService {
       registrationStatus: 'pending',
     });
     await this.notifyAdminOfPendingRegistration(profile);
-    return { ...session, profile, nextStep: 'pending_approval' };
+    return {
+      ...session,
+      profile: { ...profile, ...termsState(profile) },
+      nextStep: 'pending_approval',
+    };
   }
 
   private async createProfileAndSession(
@@ -158,6 +175,8 @@ export class AuthService {
         dcphIdPhotoPath: dto.dcphIdPhotoPath ?? dto.dcphIdPhotoUrl,
         inviteLinkId: options.inviteLinkId,
       isActive: true,
+      termsVersionAccepted: dto.acceptedTermsVersion,
+      termsAcceptedAt: dto.acceptedTermsVersion ? new Date().toISOString() : null,
     });
 
     await this.sendEmailVerification(profile);
@@ -189,6 +208,7 @@ export class AuthService {
     token: string,
     dto: RegisterDto,
   ): Promise<RegisterResult> {
+    this.assertTermsVersion(dto);
     const invite = await this.requireUsableInvite(token);
     const { profile, session } = await this.createProfileAndSession(
       {
@@ -202,7 +222,11 @@ export class AuthService {
     );
     await this.invites.markUsed(invite.id, profile.id);
 
-    return { ...session, profile, nextStep: 'login' };
+    return {
+      ...session,
+      profile: { ...profile, ...termsState(profile) },
+      nextStep: 'login',
+    };
   }
 
   async login(dto: LoginDto): Promise<LoginResult> {
@@ -233,7 +257,7 @@ export class AuthService {
       refreshToken: null,
       expiresAt,
       tokenType: 'Bearer',
-      profile: found.profile,
+      profile: { ...found.profile, ...termsState(found.profile) },
     };
   }
 
@@ -337,7 +361,7 @@ export class AuthService {
       refreshToken: null,
       expiresAt: null,
       tokenType: 'Bearer',
-      profile,
+      profile: { ...profile, ...termsState(profile) },
     });
   }
 
@@ -355,7 +379,7 @@ export class AuthService {
         refreshToken: null,
         expiresAt,
         tokenType: 'Bearer',
-        profile,
+        profile: { ...profile, ...termsState(profile) },
       };
     }
 
@@ -365,7 +389,7 @@ export class AuthService {
       refreshToken: null,
       expiresAt: null,
       tokenType: 'Bearer',
-      profile,
+      profile: { ...profile, ...termsState(profile) },
     };
   }
 

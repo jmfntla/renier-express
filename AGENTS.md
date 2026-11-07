@@ -18,6 +18,7 @@ This repository is a monorepo with:
 
 ## Current Implementation State
 
+- Personal data export and versioned terms acceptance are documented in [docs/architecture/TERMS-AND-DATA-EXPORT.md](docs/architecture/TERMS-AND-DATA-EXPORT.md).
 - Data retention ships off and is controlled through admin-only settings. It deletes old transient records and storage objects and anonymizes terminal bookings while retaining financial proof rows. See [docs/architecture/DATA-RETENTION.md](docs/architecture/DATA-RETENTION.md).
 - Account deletion is requested by any role and reviewed by another admin; approval anonymizes personal data and retains booking records. See [docs/architecture/ACCOUNT-DELETION.md](docs/architecture/ACCOUNT-DELETION.md).
 - The backend has active modules for auth, user approval, addresses, bookings, intraday booking requests, batches, routes, status transitions, POD, notifications, analytics, GPS, uploads, rider data, AI status/retrain/forecast/ETA endpoints, and test-support helpers.

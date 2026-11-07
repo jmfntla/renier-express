@@ -10,6 +10,7 @@ import '../../utils/philippine_time.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/app_version_label.dart';
 import '../../widgets/developer_mode_tile.dart';
+import '../../widgets/download_my_data.dart';
 import '../../widgets/email_verification_banner.dart';
 import '../../widgets/profile_avatar.dart';
 
@@ -21,7 +22,8 @@ class MemberProfileScreen extends ConsumerStatefulWidget {
       _MemberProfileScreenState();
 }
 
-class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
+class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen>
+    with DownloadMyDataMixin<MemberProfileScreen> {
   late Future<List<BookingSummary>> _bookingsFuture;
 
   @override
@@ -323,6 +325,13 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                     context.push('/notification-preferences'),
                               ),
                               _SettingsItem(
+                                icon: Icons.download_outlined,
+                                label: 'Download my data',
+                                testKey: TestKeys.downloadMyData,
+                                isLoading: downloadingMyData,
+                                onTap: downloadMyData,
+                              ),
+                              _SettingsItem(
                                 icon: Icons.delete_outline_rounded,
                                 destructive: true,
                                 label: 'Delete account',
@@ -501,6 +510,7 @@ class _SettingsGroup extends StatelessWidget {
 class _SettingsItem {
   const _SettingsItem({
     this.destructive = false,
+    this.isLoading = false,
     required this.icon,
     required this.label,
     required this.testKey,
@@ -508,6 +518,7 @@ class _SettingsItem {
   });
 
   final bool destructive;
+  final bool isLoading;
   final IconData icon;
   final String label;
   final Key testKey;
@@ -525,7 +536,7 @@ class _SettingsRow extends StatelessWidget {
       item.testKey,
       InkWell(
         key: item.testKey,
-        onTap: item.onTap,
+        onTap: item.isLoading ? null : item.onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
@@ -552,10 +563,17 @@ class _SettingsRow extends StatelessWidget {
                   ),
                 ),
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textTertiary,
-              ),
+              if (item.isLoading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textTertiary,
+                ),
             ],
           ),
         ),
