@@ -15,6 +15,7 @@ export type CreateAuthCodeInput = Omit<
  * the first mail.
  */
 export abstract class AuthCodeRepository {
+  abstract deleteForProfile(profileId: string): Promise<void>;
   abstract create(input: CreateAuthCodeInput): Promise<AuthCode>;
 
   /**

@@ -9,6 +9,10 @@ import {
 
 @Injectable()
 export class InMemoryDeviceTokenRepository extends DeviceTokenRepository {
+  async deleteForProfile(profileId: string): Promise<void> {
+    this.store.deleteDeviceTokensForProfile(profileId);
+  }
+
   constructor(private readonly store: AppStore) {
     super();
   }

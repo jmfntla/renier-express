@@ -3,6 +3,51 @@ import 'package:flutter/widgets.dart';
 class TestKeys {
   const TestKeys._();
 
+  static const accountDeleteBack = ValueKey('account.delete.back');
+  static const accountDeleteReason = ValueKey('account.delete.reason');
+  static const accountDeletePassword = ValueKey('account.delete.password');
+  static const accountDeleteVisibility = ValueKey('account.delete.visibility');
+  static const accountDeleteSubmit = ValueKey('account.delete.submit');
+  static const accountDeleteCancel = ValueKey('account.delete.cancel');
+  static const accountDeleteRetry = ValueKey('account.delete.retry');
+  static const adminDeletionRequestsBack = ValueKey(
+    'admin.deletion_requests.back',
+  );
+  static const adminDeletionRequestsRetry = ValueKey(
+    'admin.deletion_requests.retry',
+  );
+  static const adminDeletionRequestsReason = ValueKey(
+    'admin.deletion_requests.reason',
+  );
+  static const adminDeletionRequestsRejectConfirm = ValueKey(
+    'admin.deletion_requests.reject_confirm',
+  );
+  static const adminDeletionRequestsRejectCancel = ValueKey(
+    'admin.deletion_requests.reject_cancel',
+  );
+  static ValueKey<String> adminDeletionRequestsApprove(String id) =>
+      ValueKey('admin.deletion_requests.approve.$id');
+  static ValueKey<String> adminDeletionRequestsReject(String id) =>
+      ValueKey('admin.deletion_requests.reject.$id');
+  static const memberProfileDeleteAccount = ValueKey(
+    'member.profile.delete_account',
+  );
+  static const riderProfileDeleteAccount = ValueKey(
+    'rider.profile.delete_account',
+  );
+  static const adminProfileDeleteAccount = ValueKey(
+    'admin.profile.delete_account',
+  );
+  static const adminProfileDeletionRequests = ValueKey(
+    'admin.profile.deletion_requests',
+  );
+  static const bookingDetailReferenceCopy = ValueKey('booking_detail.reference.copy');
+  static const riderDeliveryReferenceCopy = ValueKey('rider.delivery.reference.copy');
+  static ValueKey<String> adminOrderReferenceCopy(String orderId) =>
+      ValueKey('admin.orders.reference.copy.$orderId');
+  static const bookingItemWeightUnit = ValueKey('booking.item_weight_unit');
+  static const adminCreateOrderItemWeightUnit = ValueKey('admin.create_order.item_weight_unit');
+
   static String identifierFor(Key key) {
     if (key is ValueKey<String>) {
       return key.value;

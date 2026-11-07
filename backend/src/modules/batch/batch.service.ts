@@ -1,3 +1,4 @@
+import { batchCodeFor } from './batch-code';
 import { isAssignableRider } from '../../common/utils/rider-eligibility';
 import {
   BadRequestException,
@@ -127,13 +128,6 @@ export class BatchService {
     return { status, statusLabel: BATCH_STATUS_LABELS[status] };
   }
 
-  private static batchCodeFor(batch: Batch): string {
-    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
-    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
-    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
-    return `RE-${datePart}-${hubPart}-${seqPart}`;
-  }
-
   // Generation releases unconfirmed drafts before clustering. Preview must
   // therefore count their stops as available, while preserving confirmed work
   // and drafts belonging to another date.
@@ -203,7 +197,7 @@ export class BatchService {
     this.notificationService.notify(
       riderProfile.profileId,
       'Batch assigned',
-      `You have been assigned batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate}.`,
+      `You have been assigned batch ${batchCodeFor(batch)} for ${batch.batchDate}.`,
       { batchId: batch.id, batchDate: batch.batchDate },
       true,
     );
@@ -223,7 +217,7 @@ export class BatchService {
         this.notificationService.notify(
           riderProfile.profileId,
           'Batch confirmed',
-          `Batch ${BatchService.batchCodeFor(batch)} is confirmed and ready to start.`,
+          `Batch ${batchCodeFor(batch)} is confirmed and ready to start.`,
           { batchId: batch.id, batchDate: batch.batchDate },
           true,
         );
@@ -239,7 +233,7 @@ export class BatchService {
       this.notificationService.notify(
         order.senderId,
         'Order assigned to batch',
-        `Order ${order.referenceCode} is now scheduled in batch ${BatchService.batchCodeFor(batch)}.`,
+        `Order ${order.referenceCode} is now scheduled in batch ${batchCodeFor(batch)}.`,
         { orderId: order.id, batchId: batch.id },
       );
     }
@@ -260,7 +254,7 @@ export class BatchService {
     this.notificationService.notify(
       riderProfile.profileId,
       'Batch removed',
-      `Batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate} has been removed.`,
+      `Batch ${batchCodeFor(batch)} for ${batch.batchDate} has been removed.`,
       { batchId: batch.id, batchDate: batch.batchDate },
       true,
     );
@@ -285,7 +279,7 @@ export class BatchService {
     this.notificationService.notify(
       riderProfile.profileId,
       'Batch on hold',
-      `Batch ${BatchService.batchCodeFor(batch)} for ${batch.batchDate} has been put back on hold. Do not start it — you will be notified if it is reassigned to you.`,
+      `Batch ${batchCodeFor(batch)} for ${batch.batchDate} has been put back on hold. Do not start it — you will be notified if it is reassigned to you.`,
       { batchId: batch.id, batchDate: batch.batchDate },
       true,
     );
@@ -501,7 +495,7 @@ export class BatchService {
 
     return {
       ...batch,
-      batchCode: BatchService.batchCodeFor(batch),
+      batchCode: batchCodeFor(batch),
       assignedRiderName: riderProfile?.fullName,
       assignedRiderCoverageZone: rider?.coverageZone ?? [],
       canEdit: !batch.isConfirmed,
@@ -1769,7 +1763,7 @@ export class BatchService {
       date,
       batches: createdBatches.map((b) => ({
         ...b,
-        batchCode: BatchService.batchCodeFor(b),
+        batchCode: batchCodeFor(b),
       })),
       unassignedStops: enrichedUnassigned,
     };
@@ -2379,7 +2373,7 @@ export class BatchService {
 
     return {
       ...batch,
-      batchCode: BatchService.batchCodeFor(batch),
+      batchCode: batchCodeFor(batch),
       stops,
       status,
       statusLabel,

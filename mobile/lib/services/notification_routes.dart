@@ -27,6 +27,16 @@ String? resolveNotificationRoute(
     return null;
   }
 
+  final deletionRequestId = _stringValue(data?['deletionRequestId']);
+  if (deletionRequestId != null && deletionRequestId.isNotEmpty) {
+    if (data?['audience'] == 'requester') {
+      return '/account/delete-account';
+    }
+    return session.role == UserRole.admin
+        ? '/admin/deletion-requests'
+        : '/account/delete-account';
+  }
+
   final orderId = _stringValue(data?['orderId']);
   if (orderId != null && orderId.isNotEmpty) {
     return switch (session.role) {

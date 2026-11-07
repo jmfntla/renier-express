@@ -396,11 +396,11 @@ describe('IntradayService', () => {
     for (const value of [undefined, null, '', '   ']) {
       invalidMeasurements.push([field, value, `${label} is required.`]);
     }
-    for (const value of [NaN, Infinity, -Infinity, true, 'bad', 1.001]) {
+    for (const value of [NaN, Infinity, -Infinity, true, 'bad', unit === 'kg' ? 1.0001 : 1.001]) {
       invalidMeasurements.push([
         field,
         value,
-        `${label} must be a number with at most 2 decimal places.`,
+        `${label} must be a number with at most ${unit === 'kg' ? 3 : 2} decimal places.`,
       ]);
     }
     invalidMeasurements.push([
@@ -526,4 +526,54 @@ describe('IntradayService', () => {
       addDaysToDateKey(philippineDateKey(), 1),
     );
   });
+  it.each(['declined', 'expired'] as const)(
+    'sends %s insertion alerts only to active approved non-deleted admins',
+    async (outcome) => {
+      const oldAdmin = store.listProfiles().find((p) => p.role === 'admin')!;
+      oldAdmin.deletedAt = '2030-01-01T00:00:00Z';
+      const input = {
+        role: 'admin' as const,
+        fullName: 'Admin',
+        contactNumber: '',
+        password: 'secret',
+        registrationStatus: 'approved' as const,
+        isActive: true,
+      };
+      const active = store.createProfile({
+        ...input,
+        email: 'active@example.test',
+      });
+      const secondActive = store.createProfile({
+        ...input,
+        email: 'active2@example.test',
+      });
+      const inactive = store.createProfile({
+        ...input,
+        email: 'inactive@example.test',
+        isActive: false,
+      });
+      const pending = store.createProfile({
+        ...input,
+        email: 'pending@example.test',
+        registrationStatus: 'pending',
+      });
+      const order = createPendingInsertion(
+        new Date(Date.now() - 60_000).toISOString(),
+      );
+      if (outcome === 'declined') {
+        const rider = store.listProfiles().find((p) => p.role === 'rider')!;
+        await service.declineInsertion(order.id, 'Unavailable', rider);
+      } else {
+        await service.expireOverdueInsertions();
+      }
+      for (const admin of [oldAdmin, active, secondActive, inactive, pending]) {
+        const alerts = store
+          .listNotifications(admin.id)
+          .filter((n) => n.data?.orderId === order.id);
+        expect(alerts).toHaveLength(
+          admin.id === active.id || admin.id === secondActive.id ? 1 : 0,
+        );
+      }
+    },
+  );
 });

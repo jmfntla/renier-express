@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { Profile, RegistrationStatus, UserRole } from '../store/types';
 
 export type CreateProfileInput = Omit<
@@ -39,6 +40,13 @@ export interface ProfileWithHash {
 }
 
 export abstract class ProfileRepository {
+  abstract anonymize(id: string, deletedAt?: string): Promise<void>;
+  abstract isImagePathReferenced(
+    bucket: 'avatars' | 'dcph-ids',
+    objectPath: string,
+    excludingProfileId: string,
+  ): Promise<boolean>;
+
   abstract list(): Promise<Profile[]>;
   abstract listByRegistrationStatus(
     status: RegistrationStatus,
@@ -74,4 +82,13 @@ export abstract class ProfileRepository {
    * version. Returns the new version.
    */
   abstract bumpTokenVersion(id: string): Promise<number>;
+}
+
+export function assertAccountNotDeleted(profile: Profile): void {
+  if (profile.deletedAt) {
+    throw new ConflictException({
+      code: 'account_deleted',
+      message: 'This account has been deleted.',
+    });
+  }
 }

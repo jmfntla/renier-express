@@ -7,6 +7,7 @@ export type UpdateAddressInput = Partial<
 >;
 
 export abstract class AddressRepository {
+  abstract deleteForProfile(profileId: string): Promise<void>;
   abstract listForProfile(profileId: string): Promise<Address[]>;
   abstract getById(id: string): Promise<Address | undefined>;
   abstract create(input: CreateAddressInput): Promise<Address>;

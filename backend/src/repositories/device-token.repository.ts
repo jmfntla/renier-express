@@ -6,6 +6,7 @@ export type UpsertDeviceTokenInput = Omit<
 >;
 
 export abstract class DeviceTokenRepository {
+  abstract deleteForProfile(profileId: string): Promise<void>;
   abstract upsert(input: UpsertDeviceTokenInput): Promise<DeviceToken>;
   abstract listForProfile(profileId: string): Promise<DeviceToken[]>;
 

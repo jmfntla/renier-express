@@ -344,6 +344,13 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                             testKey: TestKeys.adminProfileExport,
                             onTap: _exportingCsv ? () {} : _exportCsv,
                           ),
+                          _SettingsItem(
+                            icon: Icons.person_remove_outlined,
+                            label: 'Deletion requests',
+                            testKey: TestKeys.adminProfileDeletionRequests,
+                            onTap: () =>
+                                context.push('/admin/deletion-requests'),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -372,6 +379,14 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                             testKey: TestKeys.adminProfileChangePassword,
                             onTap: () =>
                                 context.push('/account/change-password'),
+                          ),
+                          _SettingsItem(
+                            icon: Icons.delete_outline_rounded,
+                            destructive: true,
+                            label: 'Delete account',
+                            testKey: TestKeys.adminProfileDeleteAccount,
+                            onTap: () =>
+                                context.push('/account/delete-account'),
                           ),
                         ],
                       ),
@@ -793,6 +808,7 @@ class _SettingsGroup extends StatelessWidget {
 /// Colour on this screen is reserved for state, not for decoration.
 class _SettingsItem {
   const _SettingsItem({
+    this.destructive = false,
     required this.icon,
     required this.label,
     required this.testKey,
@@ -800,6 +816,7 @@ class _SettingsItem {
     this.subtitle,
   });
 
+  final bool destructive;
   final IconData icon;
   final String label;
   final String? subtitle;
@@ -823,7 +840,16 @@ class _SettingsRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           child: Row(
             children: [
-              IconTile.neutral(icon: item.icon, size: 36),
+              IconTile(
+                icon: item.icon,
+                color: item.destructive
+                    ? AppStatusColors.error
+                    : AppColors.textPrimary,
+                background: item.destructive
+                    ? AppStatusColors.errorTint
+                    : AppColors.surfaceAlt,
+                size: 36,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -832,7 +858,9 @@ class _SettingsRow extends StatelessWidget {
                     Text(
                       item.label,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: item.destructive
+                            ? AppStatusColors.error
+                            : AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

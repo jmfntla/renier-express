@@ -1,3 +1,4 @@
+import { AuthCodeRepository } from '../../repositories/auth-code.repository';
 import { Test } from '@nestjs/testing';
 import { ClockService } from '../../common/clock/clock.service';
 import { ConfigService } from '@nestjs/config';
@@ -32,6 +33,9 @@ describe('AuthService', () => {
   let store: AppStore;
   let service: AuthService;
   let mail: LogMailTransport;
+  let codes: AuthCodeRepository;
+  let authCodes: AuthCodeService;
+  let notifications: NotificationService;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -61,6 +65,9 @@ describe('AuthService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(AuthService);
+    codes = moduleRef.get(AuthCodeRepository);
+    authCodes = moduleRef.get(AuthCodeService);
+    notifications = moduleRef.get(NotificationService);
     mail = moduleRef.get<LogMailTransport>(MailTransport);
   });
 
@@ -282,7 +289,7 @@ describe('AuthService', () => {
 
       const result = await service.login({
         email: member!.email,
-        password: member!.password,
+        password: member!.password!,
       });
 
       expect(result.accessToken).toBeTruthy();
@@ -366,6 +373,23 @@ describe('AuthService', () => {
       // account exists.
       expect(unknown.message).toBe(known.message);
       expect(mail.outbox).toHaveLength(0);
+    });
+
+    it('treats a deleted profile as an unknown email without codes, mail or admin alerts', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member')!;
+      member.deletedAt = '2030-01-01T00:00:00Z';
+      const send = jest
+        .spyOn(authCodes, 'issueAndSend')
+        .mockResolvedValue(false);
+      const notify = jest.spyOn(notifications, 'notify');
+      const unknown = await service.forgotPassword('ghost@nowhere.com');
+      expect(await service.forgotPassword(member.email)).toEqual(unknown);
+      expect(
+        await codes.findLatest(member.id, 'password_reset'),
+      ).toBeUndefined();
+      expect(mail.outbox).toEqual([]);
+      expect(send).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
     });
 
     it('stays quiet about the resend cooldown so it cannot be probed', async () => {
@@ -501,6 +525,54 @@ describe('AuthService', () => {
           newPassword: 'BrandNewPass1!',
         }),
       ).rejects.toThrow(/incorrect or has expired/i);
+    });
+
+    it('treats a deleted profile like an unknown email and issues no auth code or alert', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member')!;
+      member.deletedAt = '2030-01-01T00:00:00Z';
+      const before = { ...member };
+      const verify = jest.spyOn(authCodes, 'verify');
+      const notify = jest.spyOn(notifications, 'notify');
+      const input = { code: '000000', newPassword: 'BrandNewPass1!' };
+      const unknown = await service
+        .resetPassword({ ...input, email: 'ghost@nowhere.com' })
+        .catch((error: unknown) => error);
+      const deleted = await service
+        .resetPassword({ ...input, email: member.email })
+        .catch((error: unknown) => error);
+      expect(deleted).toMatchObject({
+        status: 400,
+        message: 'That code is incorrect or has expired. Request a new one.',
+      });
+      expect(deleted).toMatchObject({ message: (unknown as Error).message });
+      expect(
+        await codes.findLatest(member.id, 'password_reset'),
+      ).toBeUndefined();
+      expect(member).toEqual(before);
+      expect(verify).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+      expect(mail.outbox).toEqual([]);
+    });
+
+    it('does not consume a code issued before the profile was deleted', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member')!;
+      const code = await requestCode(member.email);
+      const before = await codes.findLatest(member.id, 'password_reset');
+      member.deletedAt = '2030-01-01T00:00:00Z';
+      const verify = jest.spyOn(authCodes, 'verify');
+      await expect(
+        service.resetPassword({
+          email: member.email,
+          code,
+          newPassword: 'BrandNewPass1!',
+        }),
+      ).rejects.toThrow(
+        'That code is incorrect or has expired. Request a new one.',
+      );
+      expect(await codes.findLatest(member.id, 'password_reset')).toEqual(
+        before,
+      );
+      expect(verify).not.toHaveBeenCalled();
     });
 
     it('answers an unknown email the same way a wrong code is answered', async () => {

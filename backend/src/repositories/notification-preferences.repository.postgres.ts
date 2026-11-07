@@ -14,6 +14,13 @@ export class PostgresNotificationPreferencesRepository extends NotificationPrefe
     super();
   }
 
+  async deleteForProfile(profileId: string): Promise<void> {
+    await this.pg.query(
+      'DELETE FROM notification_preferences WHERE profile_id = $1',
+      [profileId],
+    );
+  }
+
   async getAll(): Promise<Record<string, NotificationPreferences>> {
     const { rows } = await this.pg.query<NotificationPreferencesRow>(
       'SELECT profile_id, preferences FROM notification_preferences',

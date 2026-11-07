@@ -18,6 +18,7 @@ import '../../utils/philippine_time.dart';
 import '../../utils/simulated_clock.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/reference_code.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/map_fullscreen_page.dart';
 import 'booking_contacts_sheet.dart';
@@ -823,12 +824,11 @@ class _SummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Text(
-                detail.referenceCode,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
+              child: ReferenceCode(
+                code: detail.referenceCode,
+                copyKey: TestKeys.bookingDetailReferenceCopy,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: AppColors.textPrimary,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.4,
                 ),

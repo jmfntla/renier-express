@@ -9,6 +9,10 @@ import {
 
 @Injectable()
 export class InMemoryAddressRepository extends AddressRepository {
+  async deleteForProfile(profileId: string): Promise<void> {
+    this.store.deleteAddressesForProfile(profileId);
+  }
+
   constructor(private readonly store: AppStore) {
     super();
   }

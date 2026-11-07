@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   InternalServerErrorException,
   NotImplementedException,
 } from '@nestjs/common';
@@ -66,12 +67,11 @@ const ALLOWED_SIGNATURE_TYPES = new Set(['image/png']);
  */
 @Injectable()
 export class UploadService {
+  private readonly logger = new Logger(UploadService.name);
   private readonly mode: PersistenceMode;
   private _s3?: S3Client;
 
-  constructor(
-    configService: ConfigService,
-  ) {
+  constructor(configService: ConfigService) {
     this.mode = resolvePersistenceMode(configService);
   }
 
@@ -158,6 +158,22 @@ export class UploadService {
       orderId: args.orderId,
       stopId: args.stopId,
     });
+  }
+
+  async deleteObject(bucket: string, objectPath: string): Promise<boolean> {
+    if (!this.s3Enabled || !objectPath.trim()) return false;
+    try {
+      await this.s3.send(
+        new DeleteObjectCommand({
+          Bucket: this.s3Bucket,
+          Key: this.s3Key(bucket, objectPath),
+        }),
+      );
+      return true;
+    } catch {
+      this.logger.warn('Object deletion failed');
+      return false;
+    }
   }
 
   async createSignedUrl(bucket: string, objectPath: string) {

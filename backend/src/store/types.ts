@@ -33,7 +33,8 @@ export interface Profile {
   fullName: string;
   contactNumber: string;
   email: string;
-  password: string;
+  password?: string;
+  deletedAt?: string;
   registrationStatus: RegistrationStatus;
   dcphIdPhotoPath?: string;
   avatarPath?: string;
@@ -367,4 +368,21 @@ export interface AiTrainingData {
   stopSequencePosition?: number;
   actualDeliveryDurationMinutes?: number;
   createdAt: string;
+}
+
+export type DeletionRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled';
+export interface DeletionRequest {
+  id: string;
+  profileId: string;
+  reason: string | null;
+  status: DeletionRequestStatus;
+  requestedAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  testRunId?: string;
 }

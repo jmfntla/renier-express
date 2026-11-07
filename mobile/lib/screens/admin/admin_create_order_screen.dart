@@ -39,6 +39,7 @@ class _AdminCreateOrderScreenState
   final _lengthCtrl = TextEditingController();
   final _widthCtrl = TextEditingController();
   final _heightCtrl = TextEditingController();
+  WeightUnit _weightUnit = WeightUnit.kg;
   final _weightCtrl = TextEditingController();
   final _senderNameCtrl = TextEditingController();
   final _senderContactCtrl = TextEditingController();
@@ -166,7 +167,7 @@ class _AdminCreateOrderScreenState
         itemLengthCm: Validators.parseDecimal(_lengthCtrl.text)!,
         itemWidthCm: Validators.parseDecimal(_widthCtrl.text)!,
         itemHeightCm: Validators.parseDecimal(_heightCtrl.text)!,
-        itemWeightKg: Validators.parseDecimal(_weightCtrl.text)!,
+        itemWeightKg: weightKgFrom(_weightCtrl.text, _weightUnit)!,
         timeWindowPreference: _timeWindow,
         paymentOnDelivery: _paymentOnDelivery,
         codAmount: _paymentOnDelivery
@@ -409,6 +410,9 @@ class _AdminCreateOrderScreenState
       widthController: _widthCtrl,
       heightController: _heightCtrl,
       weightController: _weightCtrl,
+      weightUnit: _weightUnit,
+      onWeightUnitChanged: (unit) => setState(() => _weightUnit = unit),
+      weightUnitKey: TestKeys.adminCreateOrderItemWeightUnit,
       lengthKey: TestKeys.adminCreateOrderItemLength,
       widthKey: TestKeys.adminCreateOrderItemWidth,
       heightKey: TestKeys.adminCreateOrderItemHeight,
@@ -548,7 +552,7 @@ class _AdminCreateOrderScreenState
         Text(
           'Size: ${_lengthCtrl.text} x ${_widthCtrl.text} x ${_heightCtrl.text} cm',
         ),
-        Text('Weight: ${_weightCtrl.text} kg'),
+        Text('Weight: ${_weightUnit == WeightUnit.kg ? _weightCtrl.text : (int.tryParse(_weightCtrl.text)?.toString() ?? _weightCtrl.text)} ${_weightUnit == WeightUnit.kg ? 'kg' : 'g'}'),
         Text('Cash on delivery: ${_paymentOnDelivery ? "Yes" : "No"}'),
         if (_paymentOnDelivery)
           Text(

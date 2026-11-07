@@ -81,3 +81,34 @@ describe('MailService logo header', () => {
     }
   });
 });
+
+describe('Account deletion mail', () => {
+  it('sends deletion confirmation with the exact subject, retained-record explanation and logo', async () => {
+    const { sent, mail } = setup(BASE_URL);
+    expect(
+      await mail.sendAccountDeleted('old@example.test', 'Original Name'),
+    ).toBe(true);
+    expect(sent[0]).toMatchObject({
+      to: 'old@example.test',
+      toName: 'Original Name',
+      subject: 'Your Renier Express account has been deleted',
+    });
+    expect(sent[0].text).toContain(
+      'Booking records are kept as required by law.',
+    );
+    expect(sent[0].html).toContain(LOGO);
+  });
+  it('escapes the rejection reason in HTML while preserving the plain text', async () => {
+    const { sent, mail } = setup(BASE_URL);
+    await mail.sendDeletionRejected(
+      'member@example.test',
+      'Member',
+      '<script> & reason',
+    );
+    expect(sent[0].text).toContain(
+      'Your account deletion request was not approved: <script> & reason',
+    );
+    expect(sent[0].html).toContain('&lt;script&gt; &amp; reason');
+    expect(sent[0].html).not.toContain('<script>');
+  });
+});

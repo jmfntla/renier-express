@@ -1,3 +1,4 @@
+import { batchCodeFor } from '../batch/batch-code';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { ConfigService } from '@nestjs/config';
@@ -17,7 +18,10 @@ import {
 } from '@nestjs/common';
 import { BatchRepository } from '../../repositories/batch.repository';
 import { OrderRepository } from '../../repositories/order.repository';
-import { ProfileRepository } from '../../repositories/profile.repository';
+import {
+  ProfileRepository,
+  assertAccountNotDeleted,
+} from '../../repositories/profile.repository';
 import { RatingRepository } from '../../repositories/rating.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
@@ -135,6 +139,7 @@ export class RiderService {
         : undefined;
     await this.uow.run(async () => {
       const rider = await this.requireRider(riderId);
+      await this.assertRiderNotDeleted(rider.profileId);
       if (zones) await this.applyCoverage(rider.id, zones);
       const patch = {
         ...(dto.fullName != null ? { fullName: dto.fullName } : {}),
@@ -164,6 +169,7 @@ export class RiderService {
     await this.uow.run(async () => {
       await this.uow.lock(RIDER_COVERAGE_LOCK);
       const rider = await this.requireRider(riderId);
+      await this.assertRiderNotDeleted(rider.profileId);
       if (await this.isOnActiveRoute(rider.id)) {
         throw new BadRequestException(
           'Cannot suspend a rider who is on an active route. Reassign or unconfirm their batch first.',
@@ -204,10 +210,18 @@ export class RiderService {
     };
   }
 
+  private async assertRiderNotDeleted(profileId: string): Promise<void> {
+    const profile = await this.profiles.getById(profileId);
+    if (profile) {
+      assertAccountNotDeleted(profile);
+    }
+  }
+
   async setCoverageZone(riderId: string, dto: SetCoverageZoneDto) {
     const zones = this.coverage.normaliseSelection(dto.coverageZone);
     return this.uow.run(async () => {
       const rider = await this.requireRider(riderId);
+      await this.assertRiderNotDeleted(rider.profileId);
       return this.applyCoverage(rider.id, zones);
     });
   }
@@ -263,6 +277,7 @@ export class RiderService {
     );
 
     return riderProfiles
+      .filter((rider) => !profileById.get(rider.profileId)?.deletedAt)
       .map((rider) => {
         const profile = profileById.get(rider.profileId);
         const assignedBatches = batches.filter(
@@ -381,17 +396,6 @@ export class RiderService {
     };
   }
 
-  private batchCodeFor(batch: {
-    batchDate: string;
-    assignedHub: string;
-    clusterLabel: number;
-  }) {
-    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
-    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
-    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
-    return `RE-${datePart}-${hubPart}-${seqPart}`;
-  }
-
   private roundMoney(amount: number): number {
     return Math.round(amount * 100) / 100;
   }
@@ -480,7 +484,7 @@ export class RiderService {
           orderId: stop.orderId,
           stopId: stop.id,
           batchId: stop.batchId,
-          batchCode: batch ? this.batchCodeFor(batch) : undefined,
+          batchCode: batch ? batchCodeFor(batch) : undefined,
           batchDate: batch?.batchDate ?? stop.scheduledDate,
           referenceCode: order?.referenceCode ?? stop.orderId,
           stopType: stop.type,
