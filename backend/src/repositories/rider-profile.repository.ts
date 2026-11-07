@@ -8,6 +8,7 @@ export type CreateRiderProfileInput = {
 };
 
 export abstract class RiderProfileRepository {
+  abstract anonymize(profileId: string): Promise<void>;
   abstract updateVehiclePlate(
     id: string,
     vehiclePlate: string,

@@ -8,6 +8,10 @@ import {
 
 @Injectable()
 export class InMemoryAuthCodeRepository extends AuthCodeRepository {
+  async deleteForProfile(profileId: string): Promise<void> {
+    this.store.deleteAuthCodesForProfile(profileId);
+  }
+
   constructor(private readonly store: AppStore) {
     super();
   }

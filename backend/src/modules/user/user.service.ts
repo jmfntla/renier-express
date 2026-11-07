@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { OrderRepository } from '../../repositories/order.repository';
-import { ProfileRepository } from '../../repositories/profile.repository';
+import {
+  ProfileRepository,
+  assertAccountNotDeleted,
+} from '../../repositories/profile.repository';
 import { Profile } from '../../store/types';
 import { NotificationService } from '../notification/notification.service';
 import { UploadService } from '../upload/upload.service';
@@ -20,7 +23,9 @@ export class UserService {
 
   async pendingMembers() {
     const pending = await this.profiles.listByRegistrationStatus('pending');
-    return pending.filter((profile) => profile.role === 'member');
+    return pending.filter(
+      (profile) => profile.role === 'member' && !profile.deletedAt,
+    );
   }
 
   async members() {
@@ -30,7 +35,7 @@ export class UserService {
     ]);
 
     return profiles
-      .filter((profile) => profile.role === 'member')
+      .filter((profile) => profile.role === 'member' && !profile.deletedAt)
       .map((profile) => {
         const memberOrders = orders.filter(
           (order) => order.senderId === profile.id,
@@ -108,6 +113,7 @@ export class UserService {
     if (!profile) {
       throw new NotFoundException('Member not found');
     }
+    assertAccountNotDeleted(profile);
     const updated = await this.profiles.update(profileId, {
       registrationStatus: 'approved',
     });
@@ -125,6 +131,7 @@ export class UserService {
     if (!profile) {
       throw new NotFoundException('Member not found');
     }
+    assertAccountNotDeleted(profile);
     this.refuseRider(profile);
     const updated = await this.profiles.update(profileId, {
       registrationStatus: 'rejected',
@@ -146,7 +153,10 @@ export class UserService {
    */
   async suspendNonRider(profileId: string, reason?: string) {
     const profile = await this.profiles.getById(profileId);
-    if (profile) this.refuseRider(profile);
+    if (profile) {
+      assertAccountNotDeleted(profile);
+      this.refuseRider(profile);
+    }
     return this.suspendMember(profileId, reason);
   }
 
@@ -163,6 +173,7 @@ export class UserService {
     if (!profile) {
       throw new NotFoundException('Member not found');
     }
+    assertAccountNotDeleted(profile);
     const updated = await this.profiles.update(profileId, {
       isActive: false,
       rejectionReason: reason ?? profile.rejectionReason,
@@ -184,6 +195,7 @@ export class UserService {
     if (!profile) {
       throw new NotFoundException('Member not found');
     }
+    assertAccountNotDeleted(profile);
     const updated = await this.profiles.update(profileId, {
       isActive: true,
     });

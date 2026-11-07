@@ -284,10 +284,7 @@ export class AccountService {
    * session is not enough for these: a borrowed phone should not be able to
    * move the account to another inbox.
    */
-  private async verifyPassword(
-    user: Profile,
-    currentPassword: string,
-  ): Promise<void> {
+  async verifyPassword(user: Profile, currentPassword: string): Promise<void> {
     if (this.mode === 'postgres') {
       return this.verifyPostgresPassword(user, currentPassword);
     }

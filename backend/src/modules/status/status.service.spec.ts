@@ -1,3 +1,5 @@
+import { ProfileRepository } from '../../repositories/profile.repository';
+import { orderInput } from '../../../test/postgres/harness';
 import { Test } from '@nestjs/testing';
 import { ClockService } from '../../common/clock/clock.service';
 import { AppStore } from '../../store/app.store';
@@ -20,6 +22,7 @@ import { StatusService } from './status.service';
 describe('StatusService', () => {
   let store: AppStore;
   let service: StatusService;
+  let profiles: ProfileRepository;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -49,6 +52,7 @@ describe('StatusService', () => {
 
     store = moduleRef.get(AppStore);
     service = moduleRef.get(StatusService);
+    profiles = moduleRef.get(ProfileRepository);
   });
 
   it('allows a valid transition', async () => {
@@ -652,4 +656,59 @@ describe('StatusService', () => {
       'Parcel handed over at the gate',
     );
   });
+  it.each(['failed_attempt', 'rescheduled', 'returned_to_sender'] as const)(
+    'sends %s alerts to the next eligible admin when the newest is deleted',
+    async (toStatus) => {
+      const next = store.listProfiles().find((p) => p.role === 'admin')!;
+      const input = {
+        role: 'admin' as const,
+        fullName: 'New admin',
+        contactNumber: '',
+        password: 'secret',
+        registrationStatus: 'approved' as const,
+        isActive: true,
+      };
+      const deleted = store.createProfile({
+        ...input,
+        email: 'deleted-admin@example.test',
+        deletedAt: '2030-01-01T00:00:00Z',
+      });
+      const suspended = store.createProfile({
+        ...input,
+        email: 'suspended-admin@example.test',
+        isActive: false,
+      });
+      const pending = store.createProfile({
+        ...input,
+        email: 'pending-admin@example.test',
+        registrationStatus: 'pending',
+      });
+      const anotherActive = store.createProfile({
+        ...input,
+        email: 'another-admin@example.test',
+      });
+      deleted.createdAt = '2030-01-04T00:00:00Z';
+      next.createdAt = '2030-01-03T00:00:00Z';
+      anotherActive.createdAt = '2030-01-02T00:00:00Z';
+      // Postgres list() supplies newest-first order; preserve it while filtering.
+      jest
+        .spyOn(profiles, 'list')
+        .mockResolvedValue([deleted, suspended, pending, next, anotherActive]);
+      const member = store.listProfiles().find((p) => p.role === 'member')!;
+      const rider = store.listProfiles().find((p) => p.role === 'rider')!;
+      const order = store.createOrder(
+        orderInput(member.id, {
+          currentStatus:
+            toStatus === 'rescheduled' ? 'failed_attempt' : 'out_for_delivery',
+        }),
+      );
+      await service.update(order.id, rider, { toStatus });
+      for (const admin of [deleted, suspended, pending, next, anotherActive]) {
+        const alerts = store
+          .listNotifications(admin.id)
+          .filter((n) => n.data?.orderId === order.id);
+        expect(alerts).toHaveLength(admin.id === next.id ? 1 : 0);
+      }
+    },
+  );
 });

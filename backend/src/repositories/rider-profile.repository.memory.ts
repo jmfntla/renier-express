@@ -8,6 +8,16 @@ import {
 
 @Injectable()
 export class InMemoryRiderProfileRepository extends RiderProfileRepository {
+  async anonymize(profileId: string): Promise<void> {
+    const rider = await this.getByProfileId(profileId);
+    if (rider) {
+      rider.vehiclePlate = undefined;
+      rider.availabilityUpdatedAt = undefined;
+      rider.isAvailable = false;
+      rider.updatedAt = new Date().toISOString();
+    }
+  }
+
   constructor(private readonly store: AppStore) {
     super();
   }

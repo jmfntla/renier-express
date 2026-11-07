@@ -225,7 +225,12 @@ export class StatusService {
       )
     ) {
       const admin = (await this.profiles.list()).find(
-        (profile) => profile.role === 'admin' && profile.id !== actor.id,
+        (profile) =>
+          profile.role === 'admin' &&
+          profile.id !== actor.id &&
+          profile.isActive &&
+          profile.registrationStatus === 'approved' &&
+          !profile.deletedAt,
       );
       if (admin) {
         this.notificationService.notify(

@@ -32,6 +32,12 @@ function rowToDeviceToken(row: DeviceTokenRow): DeviceToken {
 
 @Injectable()
 export class PostgresDeviceTokenRepository extends DeviceTokenRepository {
+  async deleteForProfile(profileId: string): Promise<void> {
+    await this.pg.query('DELETE FROM device_tokens WHERE profile_id = $1', [
+      profileId,
+    ]);
+  }
+
   constructor(private readonly pg: PgService) {
     super();
   }

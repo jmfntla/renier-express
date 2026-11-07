@@ -13,7 +13,10 @@ import * as bcrypt from 'bcryptjs';
 import { signAuthToken } from '../../common/auth/jwt';
 import { AppStore } from '../../store/app.store';
 import { InviteLink, Profile } from '../../store/types';
-import { ProfileRepository } from '../../repositories/profile.repository';
+import {
+  ProfileRepository,
+  assertAccountNotDeleted,
+} from '../../repositories/profile.repository';
 import { InviteLinkRepository } from '../../repositories/invite-link.repository';
 import { NotificationService } from '../notification/notification.service';
 import { AuthCodeService } from './auth-code.service';
@@ -390,7 +393,7 @@ export class AuthService {
    */
   async forgotPassword(email: string): Promise<{ message: string }> {
     const profile = await this.profiles.getByEmail(email);
-    if (!profile) {
+    if (!profile || profile.deletedAt) {
       return { message: AuthService.passwordResetAcknowledgement };
     }
 
@@ -424,7 +427,7 @@ export class AuthService {
    */
   async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
     const profile = await this.profiles.getByEmail(dto.email);
-    if (!profile) {
+    if (!profile || profile.deletedAt) {
       // No live code can exist for an account that does not, so the answer is
       // the one a wrong code gets. Returning "no such account" here would undo
       // the anti-enumeration work done by forgot-password.
@@ -509,16 +512,14 @@ export class AuthService {
     profileId: string,
     newPassword: string,
   ): Promise<{ message: string }> {
+    const profile = await this.profiles.getById(profileId);
+    if (profile) assertAccountNotDeleted(profile);
     if (this.mode !== 'postgres') {
       throw new BadRequestException(
         'Admin password reset requires PERSISTENCE_MODE=postgres.',
       );
     }
-
-    const profile = await this.profiles.getById(profileId);
-    if (!profile) {
-      throw new NotFoundException('Member not found');
-    }
+    if (!profile) throw new NotFoundException('Member not found');
 
     await this.profiles.setPasswordHash(
       profile.id,

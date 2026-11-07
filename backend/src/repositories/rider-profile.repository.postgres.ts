@@ -40,6 +40,13 @@ function rowToRider(row: RiderProfileRow): RiderProfile {
 
 @Injectable()
 export class PostgresRiderProfileRepository extends RiderProfileRepository {
+  async anonymize(profileId: string): Promise<void> {
+    await this.pg.query(
+      'UPDATE rider_profiles SET vehicle_plate=NULL, availability_updated_at=NULL, is_available=false, updated_at=now() WHERE profile_id=$1',
+      [profileId],
+    );
+  }
+
   constructor(private readonly pg: PgService) {
     super();
   }

@@ -338,7 +338,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
             _Entry(
               q: 'Account deletion',
-              a: 'To request deletion of your account and its data, contact support through the Contact Support screen in this app. We will process your request within 30 days.',
+              a: 'You can ask for your account to be deleted from Delete account in your Profile. An administrator reviews each request within 30 days. Your personal details are then removed; booking records are kept as required by law.',
             ),
           ],
         ),

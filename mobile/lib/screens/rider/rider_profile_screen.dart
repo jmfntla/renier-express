@@ -581,6 +581,18 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen> {
                                             '/notification-preferences',
                                           ),
                                         ),
+                                        _SettingsItem(
+                                          icon: Icons.delete_outline_rounded,
+                                          iconTint: AppStatusColors.error,
+                                          iconBg: AppStatusColors.errorTint,
+                                          destructive: true,
+                                          label: 'Delete account',
+                                          testKey: TestKeys
+                                              .riderProfileDeleteAccount,
+                                          onTap: () => context.push(
+                                            '/account/delete-account',
+                                          ),
+                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 18),
@@ -1450,6 +1462,7 @@ class _SettingsGroup extends StatelessWidget {
 
 class _SettingsItem {
   const _SettingsItem({
+    this.destructive = false,
     required this.icon,
     required this.iconTint,
     required this.iconBg,
@@ -1458,6 +1471,7 @@ class _SettingsItem {
     required this.onTap,
   });
 
+  final bool destructive;
   final IconData icon;
   final Color iconTint;
   final Color iconBg;
@@ -1492,9 +1506,12 @@ class _SettingsRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   item.label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: item.destructive
+                        ? AppStatusColors.error
+                        : AppColors.textPrimary,
+                  ),
                 ),
               ),
               const Icon(

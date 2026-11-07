@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { consumesDeliveryCapacity } from '../common/constants/status-transitions';
 import {
+  DeletionRequest,
   Address,
   AiTrainingData,
   AuthCode,
@@ -68,6 +69,34 @@ function mergeNotificationPreferences(
 
 @Injectable()
 export class AppStore {
+  private deletionRequests: DeletionRequest[] = [];
+
+  listDeletionRequests() {
+    return [...this.deletionRequests];
+  }
+  saveDeletionRequest(request: DeletionRequest) {
+    const index = this.deletionRequests.findIndex(
+      (item) => item.id === request.id,
+    );
+    if (index < 0) this.deletionRequests.push(request);
+    else this.deletionRequests[index] = request;
+    return request;
+  }
+  deleteAddressesForProfile(id: string) {
+    this.addresses = this.addresses.filter((item) => item.profileId !== id);
+  }
+  deleteDeviceTokensForProfile(id: string) {
+    this.deviceTokens = this.deviceTokens.filter(
+      (item) => item.profileId !== id,
+    );
+  }
+  deleteAuthCodesForProfile(id: string) {
+    this.authCodes = this.authCodes.filter((item) => item.profileId !== id);
+  }
+  deleteNotificationPreferencesForProfile(id: string) {
+    this.notificationPreferences.delete(id);
+  }
+
   private sessions: Session[] = [];
   private readonly seedProfileIds = new Set<string>();
   private profiles: Profile[] = [];
@@ -736,6 +765,28 @@ export class AppStore {
     };
     this.profiles.push(profile);
     return profile;
+  }
+
+  anonymizeProfile(id: string, deletedAt: string): void {
+    const profile = this.getProfile(id);
+    if (!profile) return;
+    Object.assign(profile, {
+      fullName: 'Deleted user',
+      contactNumber: '',
+      email: `deleted-${id}@deleted.invalid`,
+      password: undefined,
+      deletedAt,
+      registrationStatus: 'rejected',
+      pendingEmail: undefined,
+      emailVerifiedAt: undefined,
+      avatarPath: undefined,
+      dcphIdPhotoPath: undefined,
+      rejectionReason: undefined,
+      isActive: false,
+      updatedAt: nowIso(),
+    });
+    this.sessions = this.sessions.filter((session) => session.profileId !== id);
+    this.saveProfile(profile);
   }
 
   bumpProfileTokenVersion(id: string): number {
@@ -1554,6 +1605,9 @@ export class AppStore {
     this.stops = this.stops.filter((entry) => !matches(entry));
     this.batches = this.batches.filter((entry) => !matches(entry));
     this.orders = this.orders.filter((entry) => !matches(entry));
+    this.deletionRequests = this.deletionRequests.filter(
+      (request) => !testProfileIds.has(request.profileId),
+    );
     this.profiles = this.profiles.filter((profile) => !matches(profile));
     this.riderProfiles = this.riderProfiles.filter(
       (profile) => !testProfileIds.has(profile.profileId),

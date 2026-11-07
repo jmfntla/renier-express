@@ -86,6 +86,43 @@ export class MailService {
     private readonly config: ConfigService,
   ) {}
 
+  sendAccountDeleted(to: string, name: string): Promise<boolean> {
+    return this.sendDeletionMail(
+      to,
+      name,
+      'Your Renier Express account has been deleted',
+      'Your account and personal details have been removed. Booking records are kept as required by law.',
+    );
+  }
+
+  sendDeletionRejected(
+    to: string,
+    name: string,
+    reason: string,
+  ): Promise<boolean> {
+    return this.sendDeletionMail(
+      to,
+      name,
+      'Deletion request not approved',
+      `Your account deletion request was not approved: ${reason}`,
+    );
+  }
+
+  private sendDeletionMail(
+    to: string,
+    name: string,
+    subject: string,
+    body: string,
+  ): Promise<boolean> {
+    return this.deliver({
+      to,
+      toName: name,
+      subject,
+      text: `${subject}\n\n${body}`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:480px;padding:24px">${this.logoHeader()}<h1>${escapeHtml(subject)}</h1><p>${escapeHtml(body)}</p></div>`,
+    });
+  }
+
   sendNotificationEmail(
     to: string,
     title: string,

@@ -30,6 +30,7 @@ function config(values: Record<string, string | undefined>): ConfigService {
 
 function deviceTokens(activeCount = 0): DeviceTokenRepository {
   return {
+    deleteForProfile: jest.fn(),
     upsert: jest.fn(),
     listForProfile: jest.fn().mockResolvedValue([]),
     deactivate: jest.fn(),

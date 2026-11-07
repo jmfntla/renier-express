@@ -1,3 +1,4 @@
+import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -73,6 +74,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     RatingModule,
     ReconciliationModule,
     AccountModule,
+    AccountDeletionModule,
     TestSupportModule,
     // Bootstrap-time exclusion, not a runtime check: with the flag off the
     // simulation routes are never registered, so a misconfigured guard cannot
