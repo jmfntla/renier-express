@@ -1155,7 +1155,7 @@ class _RiderBatchSnapshot {
 
     return _RiderBatchSnapshot(
       batchId: batchId,
-      displayCode: first.batchCode ?? batchId,
+      displayCode: first.batchCode ?? 'Batch',
       stops: sortedStops,
       // Same helper the route screen's summary card counts with, so the two
       // screens cannot report different progress for one batch.

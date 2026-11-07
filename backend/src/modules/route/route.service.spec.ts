@@ -142,7 +142,12 @@ describe('RouteService', () => {
       isPriority: false,
     });
 
+    const notify = jest.spyOn(NotificationService.prototype, 'notify');
     const result = await service.optimize(batch.id);
+    const riderCall = notify.mock.calls.find(call => call[1] === 'Route optimized');
+    expect(riderCall?.[2]).toBe('Your route for batch RE-20260503-MKT-02 for 2026-05-03 is ready.');
+    expect(riderCall?.[2]).not.toContain(batch.id);
+    expect(riderCall?.[3]).toEqual({ batchId: batch.id, orderedStopIds: result.orderedStopIds });
 
     expect(result.batchId).toBe(batch.id);
     expect(result.orderedStopIds).toEqual([nearStop.id, farStop.id]);
@@ -151,6 +156,28 @@ describe('RouteService', () => {
     expect(store.getBatch(batch.id)?.isRouteOptimized).toBe(true);
     expect(store.getStop(nearStop.id)?.routeSequenceIndex).toBe(0);
     expect(store.getStop(farStop.id)?.routeSequenceIndex).toBe(1);
+
+    // A missing batch after planning must not expose the UUID in text.
+    const planSpy = jest.spyOn(service as any, 'buildRoutePlan').mockResolvedValue({
+      batchDate: batch.batchDate,
+      assignedRiderId: riderProfile.id,
+      orderedStopIds: result.orderedStopIds,
+      totalDistanceKm: result.totalDistanceKm,
+      estimatedDurationHours: result.estimatedDurationHours,
+      orderIds: [firstOrder.id, secondOrder.id],
+    });
+    const batchSpy = jest.spyOn(service['batches'], 'getById')
+      .mockResolvedValue(undefined);
+    try {
+      notify.mockClear();
+      await service.optimize(batch.id);
+      const fallbackCall = notify.mock.calls.find(call => call[1] === 'Route optimized');
+      expect(fallbackCall?.[2]).toBe('Your route for 2026-05-03 is ready.');
+      expect(fallbackCall?.[2]).not.toContain(batch.id);
+    } finally {
+      batchSpy.mockRestore();
+      planSpy.mockRestore();
+    }
   });
 
   it('keeps pickup before delivery when optimization output reverses a same-day pair', async () => {

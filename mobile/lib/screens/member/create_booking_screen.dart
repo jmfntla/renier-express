@@ -53,6 +53,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   final _itemLengthController = TextEditingController();
   final _itemWidthController = TextEditingController();
   final _itemHeightController = TextEditingController();
+  WeightUnit _weightUnit = WeightUnit.kg;
   final _itemWeightController = TextEditingController();
   final _handlingNotesController = TextEditingController();
   final _codAmountController = TextEditingController();
@@ -1282,6 +1283,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       widthController: _itemWidthController,
       heightController: _itemHeightController,
       weightController: _itemWeightController,
+      weightUnit: _weightUnit,
+      onWeightUnitChanged: (unit) => setState(() => _weightUnit = unit),
+      weightUnitKey: TestKeys.bookingItemWeightUnit,
       lengthKey: TestKeys.bookingItemLength,
       widthKey: TestKeys.bookingItemWidth,
       heightKey: TestKeys.bookingItemHeight,
@@ -1486,7 +1490,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         Text(
           'Size: ${_itemLengthController.text} x ${_itemWidthController.text} x ${_itemHeightController.text} cm',
         ),
-        Text('Weight: ${_itemWeightController.text} kg'),
+        Text('Weight: ${_weightUnit == WeightUnit.kg ? _itemWeightController.text : (int.tryParse(_itemWeightController.text)?.toString() ?? _itemWeightController.text)} ${_weightUnit == WeightUnit.kg ? 'kg' : 'g'}'),
         Text('Fragile: ${_isFragile ? "Yes" : "No"}'),
         Text('Keep upright: ${_keepUpright ? "Yes" : "No"}'),
         if (_handlingNotesController.text.trim().isNotEmpty)
@@ -1602,7 +1606,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
       lengthCm: Validators.parseDecimal(_itemLengthController.text),
       widthCm: Validators.parseDecimal(_itemWidthController.text),
       heightCm: Validators.parseDecimal(_itemHeightController.text),
-      weightKg: Validators.parseDecimal(_itemWeightController.text),
+      weightKg: weightKgFrom(_itemWeightController.text, _weightUnit),
       isFragile: _isFragile,
       keepUpright: _keepUpright,
       notes: notes.isEmpty ? null : notes,

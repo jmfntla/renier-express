@@ -14,6 +14,7 @@ import '../../utils/philippine_time.dart';
 import '../../utils/sms_templates.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/reference_code.dart';
 import '../../widgets/map_fullscreen_page.dart';
 
 class DeliveryExecutionScreen extends ConsumerStatefulWidget {
@@ -506,8 +507,9 @@ class _DeliveryExecutionScreenState
             children: [
               const SectionHeader(title: 'Reference Code'),
               const SizedBox(height: 10),
-              Text(
-                detail.referenceCode,
+              ReferenceCode(
+                code: detail.referenceCode,
+                copyKey: TestKeys.riderDeliveryReferenceCopy,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ],

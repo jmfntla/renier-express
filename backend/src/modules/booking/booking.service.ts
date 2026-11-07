@@ -82,9 +82,10 @@ export function normalizeItemHandling(dto: ItemHandlingDto) {
     if (value == null) {
       throw new BadRequestException(`${label} is required.`);
     }
-    if (!isNumber(value, { maxDecimalPlaces: 2 })) {
+    const decimalPlaces = unit === 'kg' ? 3 : 2;
+    if (!isNumber(value, { maxDecimalPlaces: decimalPlaces })) {
       throw new BadRequestException(
-        `${label} must be a number with at most 2 decimal places.`,
+        `${label} must be a number with at most ${decimalPlaces} decimal places.`,
       );
     }
     const number = value;

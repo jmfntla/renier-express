@@ -511,7 +511,8 @@ class ItemHandling {
     if (kg == null) {
       return null;
     }
-    final rounded = kg.toStringAsFixed(2);
+    if (kg < 1) return '${(kg * 1000).round()} g';
+    final rounded = kg.toStringAsFixed(3);
     final trimmed = rounded
         .replaceAll(RegExp(r'0+$'), '')
         .replaceAll(RegExp(r'\.$'), '');

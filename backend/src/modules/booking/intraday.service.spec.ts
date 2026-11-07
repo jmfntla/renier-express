@@ -396,11 +396,11 @@ describe('IntradayService', () => {
     for (const value of [undefined, null, '', '   ']) {
       invalidMeasurements.push([field, value, `${label} is required.`]);
     }
-    for (const value of [NaN, Infinity, -Infinity, true, 'bad', 1.001]) {
+    for (const value of [NaN, Infinity, -Infinity, true, 'bad', unit === 'kg' ? 1.0001 : 1.001]) {
       invalidMeasurements.push([
         field,
         value,
-        `${label} must be a number with at most 2 decimal places.`,
+        `${label} must be a number with at most ${unit === 'kg' ? 3 : 2} decimal places.`,
       ]);
     }
     invalidMeasurements.push([
