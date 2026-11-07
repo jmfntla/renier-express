@@ -1,3 +1,5 @@
+import { DeletionRequestRepository } from './deletion-request.repository';
+import { InMemoryDeletionRequestRepository } from './deletion-request.repository.memory';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '../modules/mail/mail.service';
 import { LogMailTransport } from '../modules/mail/transports/log.transport';
@@ -120,4 +122,9 @@ export const logMailServiceProvider: Provider = {
   provide: MailService,
   useFactory: () =>
     new MailService(new LogMailTransport(), new ConfigService()),
+};
+
+export const inMemoryDeletionRequestRepositoryProvider: Provider = {
+  provide: DeletionRequestRepository,
+  useClass: InMemoryDeletionRequestRepository,
 };

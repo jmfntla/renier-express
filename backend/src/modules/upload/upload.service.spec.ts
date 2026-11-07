@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 import { UploadService } from './upload.service';
 
@@ -66,6 +68,40 @@ describe('UploadService', () => {
     } else {
       process.env.S3_BUCKET = originalBucket;
     }
+  });
+
+  it('deletes only the exact namespaced key, never listing shared storage', async () => {
+    process.env.S3_BUCKET = 'shared-bucket';
+    const upload = service();
+    const send = jest.fn().mockResolvedValue({});
+    Object.defineProperty(upload, 's3', { get: () => ({ send }) });
+    expect(await upload.deleteObject('avatars', 'member/photo.jpg')).toBe(true);
+    expect(await upload.deleteObject('dcph-ids', 'id.jpg')).toBe(true);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0][0]).toBeInstanceOf(DeleteObjectCommand);
+    expect(send.mock.calls.map(([command]) => command.input)).toEqual([
+      { Bucket: 'shared-bucket', Key: 'avatars/member/photo.jpg' },
+      { Bucket: 'shared-bucket', Key: 'dcph-ids/id.jpg' },
+    ]);
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    send.mockRejectedValue(new Error('private storage credential details'));
+    expect(await upload.deleteObject('avatars', 'member/photo.jpg')).toBe(
+      false,
+    );
+    expect(warn).toHaveBeenCalledWith('Object deletion failed');
+    warn.mockRestore();
+  });
+
+  it('skips deletion when S3 is unset or the path is empty', async () => {
+    const upload = service();
+    const send = jest.fn();
+    Object.defineProperty(upload, 's3', { get: () => ({ send }) });
+    expect(await upload.deleteObject('avatars', 'photo.jpg')).toBe(false);
+    process.env.S3_BUCKET = 'shared-bucket';
+    expect(await upload.deleteObject('avatars', ' ')).toBe(false);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('builds POD object paths under {orderId}/{stopId}-{ts}.jpg', () => {

@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ClockService } from '../common/clock/clock.service';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { withRequestTestRunId } from '../common/request-context';
 import { AppStore } from '../store/app.store';
 import { Profile, RegistrationStatus, UserRole } from '../store/types';
@@ -10,8 +11,29 @@ import {
 
 @Injectable()
 export class InMemoryProfileRepository extends ProfileRepository {
-  constructor(private readonly store: AppStore) {
+  constructor(
+    private readonly store: AppStore,
+    @Optional() private readonly clock: ClockService = new ClockService(store),
+  ) {
     super();
+  }
+
+  async anonymize(id: string, deletedAt?: string): Promise<void> {
+    this.store.anonymizeProfile(
+      id,
+      deletedAt ?? this.clock.now().toISOString(),
+    );
+  }
+
+  async isImagePathReferenced(
+    bucket: 'avatars' | 'dcph-ids',
+    objectPath: string,
+    excludingProfileId: string,
+  ): Promise<boolean> {
+    const field = bucket === 'avatars' ? 'avatarPath' : 'dcphIdPhotoPath';
+    return this.store
+      .listProfiles()
+      .some((p) => p.id !== excludingProfileId && p[field] === objectPath);
   }
 
   list(): Promise<Profile[]> {
@@ -22,7 +44,10 @@ export class InMemoryProfileRepository extends ProfileRepository {
     return Promise.resolve(
       this.store
         .listProfiles()
-        .filter((profile) => profile.registrationStatus === status),
+        .filter(
+          (profile) =>
+            profile.registrationStatus === status && !profile.deletedAt,
+        ),
     );
   }
 
@@ -32,7 +57,9 @@ export class InMemoryProfileRepository extends ProfileRepository {
 
   listByRole(role: UserRole): Promise<Profile[]> {
     return Promise.resolve(
-      this.store.listProfiles().filter((profile) => profile.role === role),
+      this.store
+        .listProfiles()
+        .filter((profile) => profile.role === role && !profile.deletedAt),
     );
   }
 
@@ -63,6 +90,7 @@ export class InMemoryProfileRepository extends ProfileRepository {
       rejectionReason: taggedInput.rejectionReason,
       inviteLinkId: taggedInput.inviteLinkId,
       isActive: taggedInput.isActive,
+      deletedAt: taggedInput.deletedAt,
       testRunId: taggedInput.testRunId,
       emailVerifiedAt: taggedInput.emailVerifiedAt,
       onboardingCompletedAt: taggedInput.onboardingCompletedAt ?? null,

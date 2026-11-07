@@ -34,6 +34,32 @@ void main() {
   });
 
   group('resolveNotificationRoute', () {
+    test(
+      'deletion requests open the queue for admins and own request for other roles',
+      () {
+        const data = {'deletionRequestId': 'request-1'};
+        expect(
+          resolveNotificationRoute(_session(UserRole.admin), data),
+          '/admin/deletion-requests',
+        );
+        for (final role in [UserRole.member, UserRole.rider]) {
+          expect(
+            resolveNotificationRoute(_session(role), data),
+            '/account/delete-account',
+          );
+        }
+        expect(resolveNotificationRoute(null, data), isNull);
+      },
+    );
+
+    test('requester deletion notifications open their own request for every role', () {
+      const data = {'deletionRequestId': 'request-1', 'audience': 'requester'};
+      for (final role in UserRole.values) {
+        expect(resolveNotificationRoute(_session(role), data), '/account/delete-account');
+      }
+      expect(resolveNotificationRoute(_session(UserRole.admin), {'deletionRequestId': 'request-1'}), '/admin/deletion-requests');
+    });
+
     test('opens the named order, per role', () {
       const data = {'orderId': 'order-42'};
 

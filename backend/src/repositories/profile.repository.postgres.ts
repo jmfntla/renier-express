@@ -25,6 +25,7 @@ interface ProfileRow {
   rejection_reason: string | null;
   invite_link_id: string | null;
   is_active: boolean;
+  deleted_at: string | null;
   token_version: number;
   email_verified_at: string | null;
   pending_email: string | null;
@@ -49,6 +50,7 @@ function rowToProfile(row: ProfileRow): Profile {
     rejectionReason: row.rejection_reason ?? undefined,
     inviteLinkId: row.invite_link_id ?? undefined,
     isActive: row.is_active,
+    deletedAt: row.deleted_at ?? undefined,
     tokenVersion: row.token_version ?? 0,
     emailVerifiedAt: row.email_verified_at ?? undefined,
     pendingEmail: row.pending_email ?? undefined,
@@ -80,6 +82,7 @@ function patchToRow(patch: UpdateProfileInput): Record<string, unknown> {
   if (patch.inviteLinkId !== undefined) {
     out.invite_link_id = patch.inviteLinkId ?? null;
   }
+  if (patch.deletedAt !== undefined) out.deleted_at = patch.deletedAt;
   if (patch.isActive !== undefined) out.is_active = patch.isActive;
   // Both are explicitly nullable: clearing them is a real operation --
   // pending_email on confirm or cancel, email_verified_at when a change of
@@ -103,6 +106,26 @@ export class PostgresProfileRepository extends ProfileRepository {
     super();
   }
 
+  async anonymize(id: string, deletedAt?: string): Promise<void> {
+    await this.pg.query(
+      `UPDATE profiles SET full_name='Deleted user', contact_number='', email='deleted-' || id::text || '@deleted.invalid', password_hash=NULL, pending_email=NULL, email_verified_at=NULL, avatar_path=NULL, dcph_id_photo_path=NULL, rejection_reason=NULL, is_active=false, registration_status='rejected', deleted_at=COALESCE($2::timestamptz,now()), updated_at=now() WHERE id=$1`,
+      [id, deletedAt ?? null],
+    );
+  }
+
+  async isImagePathReferenced(
+    bucket: 'avatars' | 'dcph-ids',
+    objectPath: string,
+    excludingProfileId: string,
+  ): Promise<boolean> {
+    const column = bucket === 'avatars' ? 'avatar_path' : 'dcph_id_photo_path';
+    const { rows } = await this.pg.query<{ referenced: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM profiles WHERE ${column}=$1 AND id<>$2) AS referenced`,
+      [objectPath, excludingProfileId],
+    );
+    return rows[0].referenced;
+  }
+
   async list(): Promise<Profile[]> {
     const { rows } = await this.pg.query<ProfileRow>(
       'SELECT * FROM profiles ORDER BY created_at DESC',
@@ -114,7 +137,7 @@ export class PostgresProfileRepository extends ProfileRepository {
     status: RegistrationStatus,
   ): Promise<Profile[]> {
     const { rows } = await this.pg.query<ProfileRow>(
-      'SELECT * FROM profiles WHERE registration_status = $1 ORDER BY created_at DESC',
+      'SELECT * FROM profiles WHERE registration_status = $1 AND deleted_at IS NULL ORDER BY created_at DESC',
       [status],
     );
     return rows.map(rowToProfile);
@@ -122,7 +145,7 @@ export class PostgresProfileRepository extends ProfileRepository {
 
   async listByRole(role: UserRole): Promise<Profile[]> {
     const { rows } = await this.pg.query<ProfileRow>(
-      'SELECT * FROM profiles WHERE role = $1 ORDER BY created_at ASC',
+      'SELECT * FROM profiles WHERE role = $1 AND deleted_at IS NULL ORDER BY created_at ASC',
       [role],
     );
     return rows.map(rowToProfile);
@@ -190,8 +213,8 @@ export class PostgresProfileRepository extends ProfileRepository {
          (auth_id, test_run_id, role, full_name, contact_number, email,
           password_hash, registration_status, dcph_id_photo_path, avatar_path,
           rejection_reason, invite_link_id, is_active, email_verified_at,
-          onboarding_completed_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+          onboarding_completed_at, deleted_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
        RETURNING *`,
       [
         input.authId,
@@ -209,6 +232,7 @@ export class PostgresProfileRepository extends ProfileRepository {
         input.isActive,
         input.emailVerifiedAt ?? null,
         input.onboardingCompletedAt ?? null,
+        input.deletedAt ?? null,
       ],
     );
     return rowToProfile(rows[0]);

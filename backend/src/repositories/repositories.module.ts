@@ -1,3 +1,6 @@
+import { DeletionRequestRepository } from './deletion-request.repository';
+import { InMemoryDeletionRequestRepository } from './deletion-request.repository.memory';
+import { PostgresDeletionRequestRepository } from './deletion-request.repository.postgres';
 import { Global, InjectionToken, Module, Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppStore } from '../store/app.store';
@@ -89,6 +92,10 @@ function repoProvider(provide: InjectionToken, ctors: ModeCtors): Provider {
 }
 
 const providers: Provider[] = [
+  repoProvider(DeletionRequestRepository, {
+    postgres: (pg) => new PostgresDeletionRequestRepository(pg),
+    memory: (store) => new InMemoryDeletionRequestRepository(store),
+  }),
   repoProvider(ProfileRepository, {
     postgres: (pg) => new PostgresProfileRepository(pg),
     memory: (store) => new InMemoryProfileRepository(store),
@@ -167,7 +174,7 @@ const providers: Provider[] = [
   }),
   repoProvider(NotificationPreferencesRepository, {
     postgres: (pg) => new PostgresNotificationPreferencesRepository(pg),
-    memory: () => new InMemoryNotificationPreferencesRepository(),
+    memory: (store) => new InMemoryNotificationPreferencesRepository(store),
   }),
   repoProvider(SystemConfigRepository, {
     postgres: (pg) => new PostgresSystemConfigRepository(pg),
@@ -179,6 +186,7 @@ const providers: Provider[] = [
 @Module({
   providers,
   exports: [
+    DeletionRequestRepository,
     ProfileRepository,
     InviteLinkRepository,
     AuthCodeRepository,

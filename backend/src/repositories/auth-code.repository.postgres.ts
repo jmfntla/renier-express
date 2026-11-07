@@ -34,6 +34,12 @@ function rowToAuthCode(row: AuthCodeRow): AuthCode {
 
 @Injectable()
 export class PostgresAuthCodeRepository extends AuthCodeRepository {
+  async deleteForProfile(profileId: string): Promise<void> {
+    await this.pg.query('DELETE FROM auth_codes WHERE profile_id = $1', [
+      profileId,
+    ]);
+  }
+
   constructor(private readonly pg: PgService) {
     super();
   }

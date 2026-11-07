@@ -13,6 +13,7 @@ import 'screens/admin/admin_analytics_screen.dart';
 import 'screens/admin/admin_batch_detail_screen.dart';
 import 'screens/admin/admin_coverage_screen.dart';
 import 'screens/admin/admin_create_order_screen.dart';
+import 'screens/admin/admin_deletion_requests_screen.dart';
 import 'screens/admin/admin_generate_batches_flow_screen.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/admin/admin_invite_codes_screen.dart';
@@ -26,6 +27,7 @@ import 'screens/auth/verify_email_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/register_screen.dart';
+import 'screens/common/account_deletion_screen.dart';
 import 'screens/common/account_settings_screens.dart';
 import 'screens/common/notification_preferences_screen.dart';
 import 'screens/common/notifications_screen.dart';
@@ -56,6 +58,7 @@ import 'widgets/app_root_back_guard.dart';
 /// They intentionally have no role prefix, so the role guard in the router's
 /// redirect has to let them through explicitly.
 const sharedAuthenticatedRoutes = <String>{
+  '/account/delete-account',
   '/account/edit-profile',
   '/account/change-email',
   '/account/change-password',
@@ -311,6 +314,14 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
               path: '/notification-preferences',
               builder: (context, state) =>
                   const NotificationPreferencesScreen(),
+            ),
+            GoRoute(
+              path: '/account/delete-account',
+              builder: (context, state) => const AccountDeletionScreen(),
+            ),
+            GoRoute(
+              path: '/admin/deletion-requests',
+              builder: (context, state) => const AdminDeletionRequestsScreen(),
             ),
             GoRoute(
               path: '/account/edit-profile',

@@ -53,7 +53,8 @@ function patchToRow(patch: UpdateAddressInput): Record<string, unknown> {
   if (patch.placeId !== undefined) out.place_id = patch.placeId ?? null;
   if (patch.notes !== undefined) out.notes = patch.notes ?? null;
   if (patch.isDefault !== undefined) out.is_default = patch.isDefault;
-  if (patch.personName !== undefined) out.person_name = patch.personName ?? null;
+  if (patch.personName !== undefined)
+    out.person_name = patch.personName ?? null;
   if (patch.contactNumber !== undefined) {
     out.contact_number = patch.contactNumber ?? null;
   }
@@ -65,6 +66,12 @@ function patchToRow(patch: UpdateAddressInput): Record<string, unknown> {
 
 @Injectable()
 export class PostgresAddressRepository extends AddressRepository {
+  async deleteForProfile(profileId: string): Promise<void> {
+    await this.pg.query('DELETE FROM addresses WHERE profile_id = $1', [
+      profileId,
+    ]);
+  }
+
   constructor(private readonly pg: PgService) {
     super();
   }

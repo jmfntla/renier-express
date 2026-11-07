@@ -183,6 +183,7 @@ export class RiderCoverageService {
         fullName: profile?.fullName ?? 'Rider',
         isActive:
           profile?.isActive === true &&
+          !profile.deletedAt &&
           profile.registrationStatus === 'approved',
         isAvailable: rider.isAvailable,
         ...resolveRiderCoverage(rider.coverageZone, areas),

@@ -45,6 +45,87 @@ class BackendRepository {
     }
   }
 
+  Future<AccountDeletionRequest?> deletionRequest(String token) async {
+    final response = await _apiClient.get(
+      '/me/deletion-request',
+      accessToken: token,
+    );
+    return response == null
+        ? null
+        : AccountDeletionRequest.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<void> requestDeletion(
+    String token, {
+    required String currentPassword,
+    String? reason,
+  }) async {
+    await _apiClient.post(
+      '/me/deletion-request',
+      accessToken: token,
+      data: {
+        'currentPassword': currentPassword,
+        if (reason != null) 'reason': reason.trim(),
+      },
+    );
+    _invalidatePrefixes(['admin.deletion-requests']);
+  }
+
+  Future<void> cancelDeletionRequest(String token) async {
+    await _apiClient.delete('/me/deletion-request', accessToken: token);
+    _invalidatePrefixes(['admin.deletion-requests']);
+  }
+
+  Future<List<AccountDeletionRequest>> adminDeletionRequests(
+    String token, {
+    String status = 'pending',
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.deletion-requests.$status',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/deletion-requests?status=$status',
+                  accessToken: token,
+                )
+                as List<dynamic>;
+        return response
+            .map(
+              (item) =>
+                  AccountDeletionRequest.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
+      },
+    );
+  }
+
+  Future<void> approveDeletionRequest(String token, String id) async {
+    await _apiClient.post(
+      '/admin/deletion-requests/$id/approve',
+      accessToken: token,
+    );
+    _invalidatePrefixes([
+      ..._adminMemberPrefixes,
+      'admin.riders',
+      'admin.deletion-requests',
+    ]);
+  }
+
+  Future<void> rejectDeletionRequest(
+    String token,
+    String id, {
+    required String reason,
+  }) async {
+    await _apiClient.post(
+      '/admin/deletion-requests/$id/reject',
+      accessToken: token,
+      data: {'reason': reason.trim()},
+    );
+    _invalidatePrefixes(['admin.deletion-requests']);
+  }
+
   void clearCache() {
     _logCache('clear all cache entries');
     _responseCache.clear();

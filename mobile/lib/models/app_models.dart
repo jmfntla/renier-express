@@ -2994,3 +2994,67 @@ class CoverageReport {
   final List<AreaCoverage> areas;
   final List<CoverageReviewRider> ridersNeedingReview;
 }
+
+class DeletionBlocker {
+  const DeletionBlocker({required this.code, required this.message});
+  final String code;
+  final String message;
+  factory DeletionBlocker.fromJson(Map<String, dynamic> json) =>
+      DeletionBlocker(
+        code: json['code'] as String,
+        message: json['message'] as String,
+      );
+}
+
+class AccountDeletionRequest {
+  const AccountDeletionRequest({
+    required this.id,
+    required this.status,
+    required this.requestedAt,
+    this.reason,
+    this.decisionNote,
+    this.decidedAt,
+    this.daysWaiting = 0,
+    this.profileId,
+    this.fullName,
+    this.email,
+    this.role,
+    this.contactNumber,
+    this.blockers = const [],
+  });
+  final String id;
+  final String status;
+  final DateTime requestedAt;
+  final DateTime? decidedAt;
+  final String? reason;
+  final String? decisionNote;
+  final int daysWaiting;
+  final String? profileId;
+  final String? fullName;
+  final String? email;
+  final String? role;
+  final String? contactNumber;
+  final List<DeletionBlocker> blockers;
+  factory AccountDeletionRequest.fromJson(Map<String, dynamic> json) {
+    final profile = json['profile'] as Map<String, dynamic>?;
+    return AccountDeletionRequest(
+      id: json['id'] as String,
+      status: json['status'] as String,
+      requestedAt: DateTime.parse(json['requestedAt'] as String),
+      decidedAt: json['decidedAt'] == null
+          ? null
+          : DateTime.parse(json['decidedAt'] as String),
+      reason: json['reason'] as String?,
+      decisionNote: json['decisionNote'] as String?,
+      daysWaiting: (json['daysWaiting'] as num?)?.toInt() ?? 0,
+      profileId: profile?['id'] as String?,
+      fullName: profile?['fullName'] as String?,
+      email: profile?['email'] as String?,
+      role: profile?['role'] as String?,
+      contactNumber: profile?['contactNumber'] as String?,
+      blockers: (json['blockers'] as List<dynamic>? ?? [])
+          .map((item) => DeletionBlocker.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}

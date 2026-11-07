@@ -1,3 +1,4 @@
+import { AppStore } from '../store/app.store';
 import { Injectable } from '@nestjs/common';
 import { NotificationPreferencesRepository } from './notification-preferences.repository';
 import { NotificationPreferences } from '../store/types';
@@ -8,6 +9,13 @@ import { NotificationPreferences } from '../store/types';
  */
 @Injectable()
 export class InMemoryNotificationPreferencesRepository extends NotificationPreferencesRepository {
+  constructor(private readonly store: AppStore) {
+    super();
+  }
+  async deleteForProfile(profileId: string): Promise<void> {
+    this.store.deleteNotificationPreferencesForProfile(profileId);
+  }
+
   getAll(): Promise<Record<string, NotificationPreferences>> {
     return Promise.resolve({});
   }

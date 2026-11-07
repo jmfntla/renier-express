@@ -483,7 +483,11 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     );
 
     const admins = (await this.profiles.list()).filter(
-      (p) => p.role === 'admin',
+      (p) =>
+        p.role === 'admin' &&
+        p.isActive &&
+        p.registrationStatus === 'approved' &&
+        !p.deletedAt,
     );
     for (const admin of admins) {
       this.notificationService.notify(
@@ -530,7 +534,11 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     );
 
     const admins = (await this.profiles.list()).filter(
-      (p) => p.role === 'admin',
+      (p) =>
+        p.role === 'admin' &&
+        p.isActive &&
+        p.registrationStatus === 'approved' &&
+        !p.deletedAt,
     );
     for (const admin of admins) {
       this.notificationService.notify(
