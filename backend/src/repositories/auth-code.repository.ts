@@ -47,4 +47,7 @@ export abstract class AuthCodeRepository {
     profileId: string,
     purpose: AuthCodePurpose,
   ): Promise<void>;
+
+  abstract countExpired(cutoff: string): Promise<number>;
+  abstract pruneExpired(cutoff: string, limit: number): Promise<number>;
 }

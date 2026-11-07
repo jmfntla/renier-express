@@ -18,6 +18,7 @@ This repository is a monorepo with:
 
 ## Current Implementation State
 
+- Data retention ships off and is controlled through admin-only settings. It deletes old transient records and storage objects and anonymizes terminal bookings while retaining financial proof rows. See [docs/architecture/DATA-RETENTION.md](docs/architecture/DATA-RETENTION.md).
 - The backend has active modules for auth, user approval, addresses, bookings, intraday booking requests, batches, routes, status transitions, POD, notifications, analytics, GPS, uploads, rider data, AI status/retrain/forecast/ETA endpoints, and test-support helpers.
 - Persistence runs through repository interfaces under `backend/src/repositories/` (registered in `repositories.module.ts`, marked `@Global()`). Each repository has a Postgres implementation and an in-memory one backed by `AppStore`. The factory picks on `PERSISTENCE_MODE` (`postgres` | `memory`). The Supabase mode was removed; setting it now fails at boot rather than silently falling back to the in-memory store.
 - Multi-step writes go through `UnitOfWork` (`repositories/unit-of-work.ts`), which opens a real transaction in postgres mode and is a pass-through in memory mode. `UnitOfWork.lock(key)` takes a Postgres advisory lock for check-then-act sequences such as the daily capacity cap.

@@ -78,4 +78,11 @@ export class PostgresOrderStatusHistoryRepository extends OrderStatusHistoryRepo
     );
     return rowToHistory(rows[0]);
   }
+
+  async clearRemarksForOrders(ids: string[]): Promise<void> {
+    await this.pg.query(
+      `UPDATE order_status_history SET remarks = NULL WHERE order_id = ANY($1::uuid[])`,
+      [ids],
+    );
+  }
 }

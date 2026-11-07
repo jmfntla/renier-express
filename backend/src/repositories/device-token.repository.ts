@@ -21,4 +21,7 @@ export abstract class DeviceTokenRepository {
    * apart from "nobody is registered".
    */
   abstract countActive(): Promise<number>;
+
+  abstract countExpired(cutoff: string): Promise<number>;
+  abstract pruneExpired(cutoff: string, limit: number): Promise<number>;
 }

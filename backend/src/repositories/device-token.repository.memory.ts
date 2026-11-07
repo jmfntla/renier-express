@@ -31,4 +31,12 @@ export class InMemoryDeviceTokenRepository extends DeviceTokenRepository {
   countActive(): Promise<number> {
     return Promise.resolve(this.store.countDeviceTokens());
   }
+
+  countExpired(cutoff: string): Promise<number> {
+    return Promise.resolve(this.store.retentionDeviceToken(cutoff));
+  }
+
+  pruneExpired(cutoff: string, limit: number): Promise<number> {
+    return Promise.resolve(this.store.retentionDeviceToken(cutoff, limit));
+  }
 }

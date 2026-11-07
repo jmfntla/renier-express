@@ -42,4 +42,28 @@ export class InMemoryProofOfDeliveryRepository extends ProofOfDeliveryRepository
       this.store.createProofOfDelivery(withRequestTestRunId(input)),
     );
   }
+
+  countEvidence(cutoff: string): Promise<number> {
+    return Promise.resolve(this.store.retentionProofOfDeliveryCount(cutoff));
+  }
+
+  evidenceBatch(cutoff: string, after: string): Promise<ProofOfDelivery[]> {
+    return Promise.resolve(
+      this.store.retentionProofOfDeliveryBatch(cutoff, after),
+    );
+  }
+
+  clearEvidence(
+    id: string,
+    photo?: string,
+    signature?: string,
+  ): Promise<boolean> {
+    return Promise.resolve(
+      this.store.retentionProofOfDeliveryClear(id, photo, signature),
+    );
+  }
+  clearRemarksForOrders(ids: string[]): Promise<void> {
+    this.store.retentionProofOfDeliveryRemarks(ids);
+    return Promise.resolve();
+  }
 }

@@ -190,4 +190,11 @@ export class PostgresStopRepository extends StopRepository {
     }
     return rowToStop(rows[0]);
   }
+
+  async anonymizeForOrders(ids: string[]): Promise<void> {
+    await this.pg.query(
+      `UPDATE stops SET contact_name = 'Anonymized', contact_number = '', address = 'Anonymized', rider_remarks = NULL, latitude = round(latitude::numeric, 2), longitude = round(longitude::numeric, 2) WHERE order_id = ANY($1::uuid[])`,
+      [ids],
+    );
+  }
 }

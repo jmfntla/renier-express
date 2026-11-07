@@ -17,6 +17,7 @@ import {
 } from './order.repository';
 
 interface OrderRow {
+  anonymized_at: string | null;
   id: string;
   test_run_id: string | null;
   reference_code: string;
@@ -64,6 +65,7 @@ interface OrderRow {
 
 function rowToOrder(row: OrderRow): Order {
   return {
+    anonymizedAt: row.anonymized_at ?? undefined,
     id: row.id,
     testRunId: row.test_run_id ?? undefined,
     referenceCode: row.reference_code,
@@ -224,6 +226,7 @@ function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {
   if (patch.cancellationReason !== undefined) {
     out.cancellation_reason = patch.cancellationReason;
   }
+  if (patch.anonymizedAt !== undefined) out.anonymized_at = patch.anonymizedAt;
   out.updated_at = new Date().toISOString();
   return out;
 }
@@ -398,5 +401,53 @@ export class PostgresOrderRepository extends OrderRepository {
       [date, CAPACITY_CONSUMING_ORDER_STATUSES],
     );
     return rows[0]?.count ?? 0;
+  }
+
+  async countRetainable(cutoff: string): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM orders WHERE created_at < $1 AND anonymized_at IS NULL AND current_status IN ('delivered','cancelled','returned_to_sender')`,
+      [cutoff],
+    );
+    return rows[0].count;
+  }
+
+  async retentionBatch(
+    cutoff: string,
+    excludedIds: string[] = [],
+    onlyId?: string,
+  ): Promise<Order[]> {
+    const { rows } = await this.pg.query<OrderRow>(
+      `SELECT * FROM orders WHERE created_at < $1 AND anonymized_at IS NULL AND current_status IN ('delivered','cancelled','returned_to_sender') AND NOT (id = ANY($2::uuid[])) AND ($3::uuid IS NULL OR id = $3::uuid) ORDER BY id LIMIT 500 FOR UPDATE SKIP LOCKED`,
+      [cutoff, excludedIds, onlyId ?? null],
+    );
+    return rows.map(rowToOrder);
+  }
+
+  async anonymizeBatch(ids: string[], at: string): Promise<number> {
+    const { rowCount } = await this.pg.query(
+      `UPDATE orders SET recipient_name = 'Anonymized', recipient_contact = '',
+      pickup_address = 'Anonymized', dropoff_address = 'Anonymized', item_description = 'Anonymized',
+      handling_notes = NULL, cancellation_reason = NULL, recipient_id = NULL,
+      pickup_latitude = round(pickup_latitude::numeric, 2), pickup_longitude = round(pickup_longitude::numeric, 2),
+      dropoff_latitude = round(dropoff_latitude::numeric, 2), dropoff_longitude = round(dropoff_longitude::numeric, 2),
+      anonymized_at = $2 WHERE id = ANY($1::uuid[]) AND anonymized_at IS NULL`,
+      [ids, at],
+    );
+    return rowCount ?? 0;
+  }
+  async retentionPhotoBatch(after: string): Promise<Order[]> {
+    const { rows } = await this.pg.query<OrderRow>(
+      `SELECT * FROM orders WHERE anonymized_at IS NOT NULL AND item_photo_path <> ''
+       AND ($1::uuid IS NULL OR id > $1::uuid) ORDER BY id LIMIT 50`,
+      [after || null],
+    );
+    return rows.map(rowToOrder);
+  }
+  async clearRetainedPhoto(id: string, path: string): Promise<boolean> {
+    const { rowCount } = await this.pg.query(
+      "UPDATE orders SET item_photo_path = '' WHERE id = $1 AND item_photo_path = $2 AND anonymized_at IS NOT NULL",
+      [id, path],
+    );
+    return (rowCount ?? 0) > 0;
   }
 }

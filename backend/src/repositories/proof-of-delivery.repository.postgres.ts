@@ -106,4 +106,45 @@ export class PostgresProofOfDeliveryRepository extends ProofOfDeliveryRepository
     );
     return rowToPod(rows[0]);
   }
+
+  async countEvidence(cutoff: string): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM proof_of_delivery WHERE created_at < $1 AND (photo_path <> '' OR signature_path <> '')`,
+      [cutoff],
+    );
+    return rows[0].count;
+  }
+
+  async evidenceBatch(
+    cutoff: string,
+    after: string,
+  ): Promise<ProofOfDelivery[]> {
+    const { rows } = await this.pg.query<ProofOfDeliveryRow>(
+      `SELECT * FROM proof_of_delivery
+      WHERE created_at < $1 AND (photo_path <> '' OR signature_path <> '') AND ($2::uuid IS NULL OR id > $2::uuid)
+      ORDER BY id LIMIT 50`,
+      [cutoff, after || null],
+    );
+    return rows.map(rowToPod);
+  }
+
+  async clearEvidence(
+    id: string,
+    photo?: string,
+    signature?: string,
+  ): Promise<boolean> {
+    const { rowCount } = await this.pg.query(
+      `UPDATE proof_of_delivery SET photo_path = CASE WHEN photo_path = $2 THEN '' ELSE photo_path END, signature_path = CASE WHEN signature_path = $3 THEN '' ELSE signature_path END,
+       remarks = NULL, latitude = NULL, longitude = NULL
+       WHERE id = $1 AND (photo_path = $2 OR signature_path = $3)`,
+      [id, photo ?? null, signature ?? null],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+  async clearRemarksForOrders(ids: string[]): Promise<void> {
+    await this.pg.query(
+      'UPDATE proof_of_delivery SET remarks = NULL WHERE order_id = ANY($1::uuid[])',
+      [ids],
+    );
+  }
 }

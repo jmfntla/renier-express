@@ -71,4 +71,42 @@ export class PostgresProofOfPickupRepository extends ProofOfPickupRepository {
     );
     return rowToPickupProof(rows[0]);
   }
+
+  async countEvidence(cutoff: string): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM proof_of_pickup WHERE created_at < $1 AND photo_path <> ''`,
+      [cutoff],
+    );
+    return rows[0].count;
+  }
+
+  async evidenceBatch(cutoff: string, after: string): Promise<ProofOfPickup[]> {
+    const { rows } = await this.pg.query<ProofOfPickupRow>(
+      `SELECT * FROM proof_of_pickup
+      WHERE created_at < $1 AND photo_path <> '' AND ($2::uuid IS NULL OR id > $2::uuid)
+      ORDER BY id LIMIT 50`,
+      [cutoff, after || null],
+    );
+    return rows.map(rowToPickupProof);
+  }
+
+  async clearEvidence(
+    id: string,
+    photo?: string,
+    signature?: string,
+  ): Promise<boolean> {
+    const { rowCount } = await this.pg.query(
+      `UPDATE proof_of_pickup SET photo_path = CASE WHEN photo_path = $2 THEN '' ELSE photo_path END,
+       remarks = NULL, latitude = NULL, longitude = NULL
+       WHERE id = $1 AND (photo_path = $2)`,
+      [id, photo ?? null],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+  async clearRemarksForOrders(ids: string[]): Promise<void> {
+    await this.pg.query(
+      'UPDATE proof_of_pickup SET remarks = NULL WHERE order_id = ANY($1::uuid[])',
+      [ids],
+    );
+  }
 }

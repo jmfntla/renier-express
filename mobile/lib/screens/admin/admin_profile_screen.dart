@@ -28,11 +28,30 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
   bool _loadingCapacity = false;
   bool _exportingCsv = false;
   BusinessSettings? _settings;
+  bool? _retentionEnabled;
+  bool _retentionUnavailable = false;
 
   @override
   void initState() {
     super.initState();
     _loadSettings();
+    _loadRetention();
+  }
+
+  Future<void> _loadRetention() async {
+    final token = ref.read(sessionProvider)?.accessToken;
+    if (token == null) return;
+    try {
+      final retention = await ref.read(backendRepositoryProvider).adminRetention(token);
+      if (mounted) {
+        setState(() {
+          _retentionEnabled = retention.enabled;
+          _retentionUnavailable = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _retentionUnavailable = true);
+    }
   }
 
   Future<void> _loadSettings() async {
@@ -251,6 +270,20 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                       const SizedBox(height: 8),
                       _SettingsGroup(
                         items: [
+                          _SettingsItem(
+                            icon: Icons.auto_delete_outlined,
+                            label: 'Data retention',
+                            subtitle: _retentionUnavailable
+                                ? 'Unavailable'
+                                : _retentionEnabled == null
+                                    ? 'Loading...'
+                                    : (_retentionEnabled! ? 'On' : 'Off'),
+                            testKey: TestKeys.adminProfileRetention,
+                            onTap: () async {
+                              await context.push('/admin/data-retention');
+                              if (mounted) await _loadRetention();
+                            },
+                          ),
                           _SettingsItem(
                             icon: Icons.access_time_rounded,
                             label: 'Booking cutoff time',

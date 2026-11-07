@@ -1572,4 +1572,203 @@ export class AppStore {
 
     return counts;
   }
+
+  retentionNotification(cutoff: string, limit?: number): number {
+    const expired = this.notifications.filter(
+      (row) => new Date(row.createdAt).getTime() < new Date(cutoff).getTime(),
+    );
+    if (limit === undefined) return expired.length;
+    const ids = new Set(
+      expired.slice(0, Math.min(limit, 500)).map((row) => row.id),
+    );
+    this.notifications = this.notifications.filter((row) => !ids.has(row.id));
+    return ids.size;
+  }
+
+  retentionAuthCode(cutoff: string, limit?: number): number {
+    const expired = this.authCodes.filter(
+      (row) => new Date(row.expiresAt).getTime() < new Date(cutoff).getTime(),
+    );
+    if (limit === undefined) return expired.length;
+    const ids = new Set(
+      expired.slice(0, Math.min(limit, 500)).map((row) => row.id),
+    );
+    this.authCodes = this.authCodes.filter((row) => !ids.has(row.id));
+    return ids.size;
+  }
+
+  retentionDeviceToken(cutoff: string, limit?: number): number {
+    const expired = this.deviceTokens.filter(
+      (row) => new Date(row.updatedAt).getTime() < new Date(cutoff).getTime(),
+    );
+    if (limit === undefined) return expired.length;
+    const ids = new Set(
+      expired.slice(0, Math.min(limit, 500)).map((row) => row.id),
+    );
+    this.deviceTokens = this.deviceTokens.filter((row) => !ids.has(row.id));
+    return ids.size;
+  }
+
+  retentionProofOfDeliveryBatch(
+    cutoff: string,
+    after: string,
+  ): ProofOfDelivery[] {
+    return this.proofOfDelivery
+      .filter(
+        (row) =>
+          new Date(row.createdAt).getTime() < new Date(cutoff).getTime() &&
+          (row.photoPath || row.signaturePath) &&
+          row.id > after,
+      )
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .slice(0, 50)
+      .map((row) => ({ ...row }));
+  }
+
+  retentionProofOfDeliveryCount(cutoff: string): number {
+    return this.proofOfDelivery.filter(
+      (row) =>
+        new Date(row.createdAt).getTime() < new Date(cutoff).getTime() &&
+        (row.photoPath || row.signaturePath),
+    ).length;
+  }
+
+  retentionProofOfDeliveryClear(
+    id: string,
+    photo?: string,
+    signature?: string,
+  ): boolean {
+    const row = this.proofOfDelivery.find((row) => row.id === id);
+    if (!row) return false;
+    let changed = false;
+    if (photo !== undefined && row.photoPath === photo) {
+      row.photoPath = '';
+      changed = true;
+    }
+    if (signature !== undefined && row.signaturePath === signature) {
+      row.signaturePath = '';
+      changed = true;
+    }
+    if (changed) {
+      row.remarks = undefined;
+      row.latitude = undefined;
+      row.longitude = undefined;
+    }
+    return changed;
+  }
+  retentionProofOfDeliveryRemarks(ids: string[]): void {
+    this.proofOfDelivery
+      .filter((row) => ids.includes(row.orderId))
+      .forEach((row) => (row.remarks = undefined));
+  }
+
+  retentionProofOfPickupBatch(cutoff: string, after: string): ProofOfPickup[] {
+    return this.proofOfPickup
+      .filter(
+        (row) =>
+          new Date(row.createdAt).getTime() < new Date(cutoff).getTime() &&
+          row.photoPath &&
+          row.id > after,
+      )
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .slice(0, 50)
+      .map((row) => ({ ...row }));
+  }
+
+  retentionProofOfPickupCount(cutoff: string): number {
+    return this.proofOfPickup.filter(
+      (row) =>
+        new Date(row.createdAt).getTime() < new Date(cutoff).getTime() &&
+        row.photoPath,
+    ).length;
+  }
+
+  retentionProofOfPickupClear(id: string, photo?: string): boolean {
+    const row = this.proofOfPickup.find((row) => row.id === id);
+    if (!row) return false;
+    let changed = false;
+    if (photo !== undefined && row.photoPath === photo) {
+      row.photoPath = '';
+      changed = true;
+    }
+
+    if (changed) {
+      row.remarks = undefined;
+      row.latitude = undefined;
+      row.longitude = undefined;
+    }
+    return changed;
+  }
+  retentionProofOfPickupRemarks(ids: string[]): void {
+    this.proofOfPickup
+      .filter((row) => ids.includes(row.orderId))
+      .forEach((row) => (row.remarks = undefined));
+  }
+
+  retentionOrders(cutoff: string): Order[] {
+    return this.orders.filter(
+      (row) =>
+        !row.anonymizedAt &&
+        new Date(row.createdAt).getTime() < new Date(cutoff).getTime() &&
+        ['delivered', 'cancelled', 'returned_to_sender'].includes(
+          row.currentStatus,
+        ),
+    );
+  }
+
+  anonymizeOrders(ids: string[], at: string): number {
+    const rows = this.orders.filter(
+      (row) => ids.includes(row.id) && !row.anonymizedAt,
+    );
+    for (const row of rows) {
+      row.recipientName =
+        row.pickupAddress =
+        row.dropoffAddress =
+        row.itemDescription =
+          'Anonymized';
+      row.recipientContact = '';
+      row.handlingNotes = row.cancellationReason = row.recipientId = undefined;
+      row.pickupLatitude = Math.round(row.pickupLatitude * 100) / 100;
+      row.pickupLongitude = Math.round(row.pickupLongitude * 100) / 100;
+      row.dropoffLatitude = Math.round(row.dropoffLatitude * 100) / 100;
+      row.dropoffLongitude = Math.round(row.dropoffLongitude * 100) / 100;
+      row.anonymizedAt = at;
+    }
+    return rows.length;
+  }
+
+  anonymizeStopsForRetention(ids: string[]): void {
+    this.stops
+      .filter((row) => ids.includes(row.orderId))
+      .forEach((row) => {
+        row.contactName = row.address = 'Anonymized';
+        row.contactNumber = '';
+        row.riderRemarks = undefined;
+        row.latitude = Math.round(row.latitude * 100) / 100;
+        row.longitude = Math.round(row.longitude * 100) / 100;
+      });
+  }
+
+  clearHistoryRemarksForRetention(ids: string[]): void {
+    this.orderStatusHistory
+      .filter((row) => ids.includes(row.orderId))
+      .forEach((row) => {
+        row.remarks = undefined;
+      });
+  }
+  retentionOrderPhotos(after: string): Order[] {
+    return this.orders
+      .filter((row) => row.anonymizedAt && row.itemPhotoPath && row.id > after)
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .slice(0, 50)
+      .map((row) => ({ ...row }));
+  }
+  clearRetentionOrderPhoto(id: string, path: string): boolean {
+    const row = this.orders.find(
+      (row) => row.id === id && row.anonymizedAt && row.itemPhotoPath === path,
+    );
+    if (!row) return false;
+    row.itemPhotoPath = '';
+    return true;
+  }
 }

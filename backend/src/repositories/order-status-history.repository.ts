@@ -17,4 +17,6 @@ export abstract class OrderStatusHistoryRepository {
   abstract create(
     input: CreateOrderStatusHistoryInput,
   ): Promise<OrderStatusHistory>;
+
+  abstract clearRemarksForOrders(ids: string[]): Promise<void>;
 }

@@ -74,4 +74,21 @@ export class PostgresDeviceTokenRepository extends DeviceTokenRepository {
     );
     return rows[0]?.count ?? 0;
   }
+
+  async countExpired(cutoff: string): Promise<number> {
+    const { rows } = await this.pg.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM device_tokens WHERE updated_at < $1',
+      [cutoff],
+    );
+    return rows[0].count;
+  }
+
+  async pruneExpired(cutoff: string, limit: number): Promise<number> {
+    const { rowCount } = await this.pg.query(
+      `DELETE FROM device_tokens WHERE id IN (SELECT id FROM device_tokens
+       WHERE updated_at < $1 ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)`,
+      [cutoff, Math.min(limit, 500)],
+    );
+    return rowCount ?? 0;
+  }
 }

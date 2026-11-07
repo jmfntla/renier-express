@@ -45,4 +45,12 @@ export class InMemoryNotificationRepository extends NotificationRepository {
   deleteAll(profileId: string): Promise<number> {
     return Promise.resolve(this.store.deleteAllNotifications(profileId));
   }
+
+  countExpired(cutoff: string): Promise<number> {
+    return Promise.resolve(this.store.retentionNotification(cutoff));
+  }
+
+  pruneExpired(cutoff: string, limit: number): Promise<number> {
+    return Promise.resolve(this.store.retentionNotification(cutoff, limit));
+  }
 }
