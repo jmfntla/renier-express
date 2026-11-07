@@ -420,6 +420,23 @@ describe('AuthService', () => {
       expect(notify).not.toHaveBeenCalled();
     });
 
+    it('treats a suspended profile as an unknown email without codes, mail or admin alerts', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member')!;
+      member.isActive = false;
+      const send = jest
+        .spyOn(authCodes, 'issueAndSend')
+        .mockResolvedValue(false);
+      const notify = jest.spyOn(notifications, 'notify');
+      const unknown = await service.forgotPassword('ghost@nowhere.com');
+      expect(await service.forgotPassword(member.email)).toEqual(unknown);
+      expect(
+        await codes.findLatest(member.id, 'password_reset'),
+      ).toBeUndefined();
+      expect(mail.outbox).toEqual([]);
+      expect(send).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+    });
+
     it('stays quiet about the resend cooldown so it cannot be probed', async () => {
       const member = store.listProfiles().find((p) => p.role === 'member');
 
@@ -601,6 +618,52 @@ describe('AuthService', () => {
         before,
       );
       expect(verify).not.toHaveBeenCalled();
+    });
+
+    it('refuses a code issued before the profile was suspended and keeps the password', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member')!;
+      const code = await requestCode(member.email);
+      const issued = await codes.findLatest(member.id, 'password_reset');
+      member.isActive = false;
+      const before = { ...member };
+      const verify = jest.spyOn(authCodes, 'verify');
+      const notify = jest.spyOn(notifications, 'notify');
+      await expect(
+        service.resetPassword({
+          email: member.email,
+          code,
+          newPassword: 'BrandNewPass1!',
+        }),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: 'That code is incorrect or has expired. Request a new one.',
+      });
+      expect(store.getProfile(member.id)).toEqual(before);
+      expect(store.getProfile(member.id)!.password).toBe(before.password);
+      expect(await codes.findLatest(member.id, 'password_reset')).toEqual(
+        issued,
+      );
+      expect(verify).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('lets a reactivated profile reset its password again', async () => {
+      const member = store.listProfiles().find((p) => p.role === 'member')!;
+      member.isActive = false;
+      await service.forgotPassword(member.email);
+      expect(mail.lastTo(member.email)).toBeUndefined();
+      member.isActive = true;
+      const code = await requestCode(member.email);
+
+      await service.resetPassword({
+        email: member.email,
+        code,
+        newPassword: 'BrandNewPass1!',
+      });
+
+      await expect(
+        service.login({ email: member.email, password: 'BrandNewPass1!' }),
+      ).resolves.toMatchObject({ tokenType: 'Bearer' });
     });
 
     it('answers an unknown email the same way a wrong code is answered', async () => {
