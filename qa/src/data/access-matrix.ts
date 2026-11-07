@@ -120,6 +120,8 @@ export const ACCESS_MATRIX: RoutePolicy[] = [
   { method: 'DELETE', path: '/me/deletion-request', url: '/me/deletion-request', policy: 'any-auth', source: 'backend/src/modules/account-deletion/account-deletion.controller.ts:40' },
   { method: 'GET', path: '/me/deletion-request', url: '/me/deletion-request', policy: 'any-auth', source: 'backend/src/modules/account-deletion/account-deletion.controller.ts:36' },
   { method: 'POST', path: '/me/deletion-request', url: '/me/deletion-request', policy: 'any-auth', source: 'backend/src/modules/account-deletion/account-deletion.controller.ts:28' },
+  { method: 'POST', path: '/me/accept-terms', url: '/me/accept-terms', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:39' },
+  { method: 'GET', path: '/me/export', url: '/me/export', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:33' },
   { method: 'POST', path: '/me/onboarding/complete', url: '/me/onboarding/complete', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:116' },
   { method: 'GET', path: '/me', url: '/me', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:30' },
   { method: 'DELETE', path: '/me/change-email', url: '/me/change-email', policy: 'any-auth', source: 'backend/src/modules/account/account.controller.ts:76' },
