@@ -2,6 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
+enum WeightUnit { kg, g }
+
+double? weightKgFrom(String text, WeightUnit unit) {
+  final value = Validators.parseDecimal(text);
+  if (value == null) return null;
+  final kg = unit == WeightUnit.g ? value / 1000 : value;
+  return double.parse(kg.toStringAsFixed(3));
+}
+
 /// One place for what counts as valid user input.
 ///
 /// Every screen used to state its own rules, or none: the booking form checked
@@ -311,11 +320,18 @@ class Validators {
     String? value, {
     required String label,
     bool isWeight = false,
+    WeightUnit weightUnit = WeightUnit.kg,
   }) {
     final raw = (value ?? '').trim();
     if (raw.isEmpty) return '$label is required.';
     final parsed = double.tryParse(raw);
     if (parsed == null || !parsed.isFinite) return '$label must be a number.';
+    if (isWeight && weightUnit == WeightUnit.g) {
+      if (!RegExp(r'^\d+$').hasMatch(raw)) return 'Weight must be a whole number of grams.';
+      if (parsed < 10) return 'Weight must be at least 10 g.';
+      if (parsed > 2000) return 'Weight can be at most 2000 g.';
+      return null;
+    }
     if (parsed <= 0) return '$label must be more than zero.';
     final minimum = isWeight ? 0.01 : 0.1;
     final unit = isWeight ? 'kg' : 'cm';
@@ -326,8 +342,12 @@ class Validators {
           ? 'Weight can be at most 2 kg.'
           : 'Each side can be at most 100 cm.';
     }
-    if (!RegExp(r'^\d*(\.\d{0,2})?$').hasMatch(raw)) {
-      return '$label must have at most 2 decimal places.';
+    final places = isWeight ? 3 : 2;
+    final pattern = isWeight
+        ? RegExp(r'^\d*(\.\d{0,3})?$')
+        : RegExp(r'^\d*(\.\d{0,2})?$');
+    if (!pattern.hasMatch(raw)) {
+      return '$label must have at most $places decimal places.';
     }
     return null;
   }

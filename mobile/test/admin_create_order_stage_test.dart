@@ -343,6 +343,27 @@ void main() {
     },
   );
 
+  testWidgets('grams review submits kilograms', (tester) async {
+    final api = _Api();
+    await _mount(tester, api);
+    await _addresses(tester);
+    await _tap(tester, TestKeys.adminCreateOrderNext);
+    await _parcel(tester);
+    final toggle = find.byKey(TestKeys.adminCreateOrderItemWeightUnit);
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: toggle, matching: find.text('g')));
+    await tester.pumpAndSettle();
+    expect(find.text('Weight (g) *'), findsOneWidget);
+    await _enter(tester, TestKeys.adminCreateOrderItemWeight, '0850');
+    await _tap(tester, TestKeys.adminCreateOrderNext);
+    await _tap(tester, TestKeys.adminCreateOrderNext);
+    expect(find.text('Weight: 850 g'), findsOneWidget);
+    await _tap(tester, TestKeys.adminCreateOrderSubmit);
+    expect(api.requests, hasLength(1));
+    expect(api.requests.single['itemWeightKg'], 0.85);
+  });
+
   testWidgets(
     'Review submits the admin API payload with parcel measurements and returns true',
     (tester) async {

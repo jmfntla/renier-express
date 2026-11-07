@@ -233,11 +233,11 @@ class DeliveryGuidelinesScreen extends StatelessWidget {
           entries: [
             _Entry(
               q: 'What is the maximum parcel weight?',
-              a: 'Parcels must not exceed 30 kg. Heavier items may be declined or require a separate arrangement.',
+              a: 'Parcels can weigh at most 2 kg. The booking form does not accept a heavier parcel.',
             ),
             _Entry(
               q: 'What are the maximum dimensions?',
-              a: 'Maximum parcel dimensions are 60 cm × 60 cm × 60 cm. Oversized items may be declined at the rider\'s discretion.',
+              a: 'Each side (length, width and height) can be at most 100 cm. The booking form does not accept a larger parcel. A rider may decline a parcel at pickup if it is bigger or heavier than what was booked.',
             ),
           ],
         ),

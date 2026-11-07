@@ -15,6 +15,7 @@ import '../../utils/error_messages.dart';
 import '../../utils/philippine_time.dart';
 import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/reference_code.dart';
 import '../../widgets/live_refresh.dart';
 import 'member_review_screen.dart';
 import 'rider_form_screen.dart';
@@ -2234,25 +2235,40 @@ class _AdminOrderManagementCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    order.referenceCode,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final reference = ReferenceCode(
+                  code: order.referenceCode,
+                  copyKey: TestKeys.adminOrderReferenceCopy(order.id),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
-                ),
-                const SizedBox(width: 8),
-                InfoPill(
+                );
+                final status = InfoPill(
                   label: formatStatusLabel(order.status),
                   icon: palette.icon,
                   backgroundColor: palette.background,
                   foregroundColor: palette.foreground,
-                ),
-              ],
+                );
+                if (constraints.maxWidth < 400) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      reference,
+                      const SizedBox(height: 6),
+                      status,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: reference),
+                    const SizedBox(width: 8),
+                    status,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 10),
             Row(

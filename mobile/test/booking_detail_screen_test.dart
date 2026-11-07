@@ -341,6 +341,7 @@ void main() {
       );
       await tester.pumpWidget(_wrap(repo));
       await tester.pumpAndSettle();
+      expect(find.byKey(TestKeys.bookingDetailReferenceCopy), findsOneWidget);
       final ordered = [
         find.byKey(TestKeys.bookingDetailStatus),
         find.text('Estimated delivery time'),

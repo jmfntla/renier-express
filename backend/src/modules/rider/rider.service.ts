@@ -1,3 +1,4 @@
+import { batchCodeFor } from '../batch/batch-code';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { ConfigService } from '@nestjs/config';
@@ -395,17 +396,6 @@ export class RiderService {
     };
   }
 
-  private batchCodeFor(batch: {
-    batchDate: string;
-    assignedHub: string;
-    clusterLabel: number;
-  }) {
-    const datePart = batch.batchDate.replace(/-/g, '').slice(0, 8);
-    const hubPart = batch.assignedHub === 'makati' ? 'MKT' : 'BUL';
-    const seqPart = String(batch.clusterLabel + 1).padStart(2, '0');
-    return `RE-${datePart}-${hubPart}-${seqPart}`;
-  }
-
   private roundMoney(amount: number): number {
     return Math.round(amount * 100) / 100;
   }
@@ -494,7 +484,7 @@ export class RiderService {
           orderId: stop.orderId,
           stopId: stop.id,
           batchId: stop.batchId,
-          batchCode: batch ? this.batchCodeFor(batch) : undefined,
+          batchCode: batch ? batchCodeFor(batch) : undefined,
           batchDate: batch?.batchDate ?? stop.scheduledDate,
           referenceCode: order?.referenceCode ?? stop.orderId,
           stopType: stop.type,

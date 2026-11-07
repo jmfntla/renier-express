@@ -13,6 +13,7 @@ const parserFor = (oid: number): ((value: string) => unknown) =>
 describe('postgres type parsers', () => {
   it('parses NUMERIC into a number', () => {
     expect(parserFor(1700)('1234.50')).toBe(1234.5);
+    expect(parserFor(1700)('1.255')).toBe(1.255);
   });
 
   it('parses TIMESTAMPTZ into an ISO string, not a Date', () => {
