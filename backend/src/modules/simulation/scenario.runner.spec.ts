@@ -21,7 +21,16 @@ import { ItemHandlingDto } from '../booking/dto/item-handling.dto';
 import { PickupProofService } from '../pickup-proof/pickup-proof.service';
 import { PodService } from '../pod/pod.service';
 import { StatusService } from '../status/status.service';
-import { RunState, ScenarioRunner } from './scenario.runner';
+import { SEED_RIDERS } from './fixtures/riders';
+import {
+  BookingAreaMix,
+  RunState,
+  SEED_MEMBER_NAMES,
+  ScenarioRunner,
+  isMetroBucket,
+  isSeededProfile,
+  seedEmail,
+} from './scenario.runner';
 
 function seededRandom(seed: number) {
   return () => {
@@ -121,5 +130,87 @@ describe('ScenarioRunner booking payloads', () => {
       new Set(payloads.map((dto) => dto.itemWeightKg)).size,
     ).toBeGreaterThan(1);
     expect(run.events.filter((event) => event.level === 'warn')).toEqual([]);
+  });
+});
+
+describe('seedEmail', () => {
+  it('builds first.last logins on the renier.test domain', () => {
+    expect(seedEmail('Josh Luna')).toBe('josh.luna@renier.test');
+    expect(seedEmail('Maria Santos')).toBe('maria.santos@renier.test');
+    expect(seedEmail('Cynthia Dela Cruz')).toBe('cynthia.delacruz@renier.test');
+  });
+
+  it('gives every seeded member and rider a distinct login', () => {
+    const emails = [
+      ...SEED_RIDERS.map((rider) => seedEmail(rider.fullName)),
+      ...SEED_MEMBER_NAMES.map((name) => seedEmail(name)),
+    ];
+    expect(new Set(emails).size).toBe(emails.length);
+    for (const email of emails) {
+      expect(email).toMatch(/^[a-z]+\.[a-z]+@renier\.test$/);
+    }
+  });
+});
+
+describe('BookingAreaMix', () => {
+  const countMetro = (share: number, total: number) => {
+    const mix = new BookingAreaMix(share);
+    const buckets = Array.from({ length: total }, () => mix.next());
+    return { buckets, metro: buckets.filter(isMetroBucket).length };
+  };
+
+  it.each([0, 25, 50, 70, 85, 100])(
+    'lands exactly on a %i%% Metro Manila share',
+    (share) => {
+      for (const total of [1, 7, 12, 132]) {
+        expect(countMetro(share, total).metro).toBe(
+          Math.floor((total * share) / 100),
+        );
+      }
+    },
+  );
+
+  it('still gives every seeded rider bucket work at a high share', () => {
+    const { buckets } = countMetro(80, 60);
+    expect(new Set(buckets)).toEqual(
+      new Set(SEED_RIDERS.map((rider) => rider.expectedBucket)),
+    );
+  });
+
+  it('interleaves Metro and provincial bookings instead of bunching them', () => {
+    const { buckets } = countMetro(50, 12);
+    const kinds = buckets.map((bucket) => isMetroBucket(bucket));
+    for (let index = 1; index < kinds.length; index += 1) {
+      expect(kinds[index]).not.toBe(kinds[index - 1]);
+    }
+  });
+});
+
+describe('isSeededProfile', () => {
+  it('needs the seeded domain and the reserved contact prefix together', () => {
+    expect(
+      isSeededProfile({
+        email: 'maria.santos@renier.test',
+        contactNumber: '09990000210',
+      }),
+    ).toBe(true);
+    expect(
+      isSeededProfile({
+        email: 'member01@seed.renier.test',
+        contactNumber: '09990000210',
+      }),
+    ).toBe(true);
+    expect(
+      isSeededProfile({
+        email: 'qa.admin@renier.test',
+        contactNumber: '09170000001',
+      }),
+    ).toBe(false);
+    expect(
+      isSeededProfile({
+        email: 'someone@example.com',
+        contactNumber: '09990000210',
+      }),
+    ).toBe(false);
   });
 });

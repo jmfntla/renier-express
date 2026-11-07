@@ -329,6 +329,11 @@
           daysForward: Number($('daysForward').value),
           memberCount: Number($('members').value),
           ordersPerDay: Number($('perDay').value),
+          // Left out when blank so the server default applies, rather than
+          // Number('') quietly asking for 0% Metro Manila.
+          ...($('metroShare').value.trim() === ''
+            ? {}
+            : { metroSharePercent: Number($('metroShare').value) }),
         }),
       });
       activeRunId = run.id;

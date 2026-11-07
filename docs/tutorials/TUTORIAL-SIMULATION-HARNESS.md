@@ -118,6 +118,7 @@ node scripts/simulate.js seed --tag demo-2026-10-04 --dry-run   # plan only
 | Days ahead | 3 | Future bookings, left pending |
 | Members | 15 | Most approved, two pending, one rejected, so the approvals queue is not empty |
 | Orders/day | 12 | |
+| Metro Manila % | 50 | Share of bookings that run Metro Manila to Metro Manila; the rest stay in the provinces |
 | PRNG seed | 20260908 | Same tag + seed reproduces the same data exactly |
 | Dry run | on | Writes nothing, reports planned counts. **Untick it to actually seed** |
 
@@ -136,7 +137,8 @@ has live data, and future days stay pending. About 40% are COD, and roughly one
 delivery in twenty comes up short with a recorded shortfall reason so
 reconciliation has a real exception to surface.
 
-Seeded logins are all on `@seed.renier.test` with password `SeedPass123!` —
+Seeded logins are the person's name on `@renier.test` (Maria Santos is
+`maria.santos@renier.test`) with password `SeedPass123!` —
 the **Seeded accounts** table in the panel lists every one. Seeded phone
 numbers start `0999000`, so seeded data is recognisable by eye.
 

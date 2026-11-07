@@ -114,6 +114,23 @@ export class StartRunDto {
   ordersPerDay?: number;
 
   @ApiPropertyOptional({
+    example: 70,
+    minimum: 0,
+    maximum: 100,
+    description:
+      'Percentage of bookings that run Metro Manila to Metro Manila (North ' +
+      'Metro, Central Metro, Makati / BGC). The rest stay inside the ' +
+      'provinces (Bulacan, Pampanga, Laguna, Cavite). The split is exact ' +
+      "across the run, and members' saved addresses lean the same way. " +
+      'Defaults to 50.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  metroSharePercent?: number;
+
+  @ApiPropertyOptional({
     example: 'live',
     enum: ['tagged', 'live'],
     description:

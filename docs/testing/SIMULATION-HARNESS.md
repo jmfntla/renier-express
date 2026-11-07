@@ -303,7 +303,25 @@ current day is left deliberately mid-flight across `assigned` through
 roughly one delivery in twenty comes up short with a recorded shortfall reason,
 so reconciliation has a real exception to surface.
 
-All logins use the password `SeedPass123!` on the `@seed.renier.test` domain.
+**Where** — `metroSharePercent` (0-100, default 50; panel field **Metro Manila %**,
+CLI `--metro-share`) sets the share of bookings that run Metro Manila to Metro
+Manila (North Metro, Central Metro, Makati / BGC). The rest stay inside the
+provinces (Bulacan, Pampanga, Laguna, Cavite). The split is exact across the
+run, not random: after n bookings exactly `floor(n * share / 100)` are Metro,
+interleaved with the provincial ones, and within each kind the seeded riders
+take turns so every one still gets work. Members' saved addresses lean the same
+way. The run counts report `metroOrders` next to `orders`.
+
+Changing the split changed how the PRNG stream is consumed, so a seed number
+from before this option no longer reproduces the same data. A database that
+still holds old-format accounts (`member01@seed.renier.test`, `r1@...`) has them
+reused, with a warning in the run log, rather than duplicated; roll back or
+tear down to get name-based logins.
+
+Logins are the person's name on the `@renier.test` domain, first name dot the
+rest of the name run together, all with the password `SeedPass123!`:
+`maria.santos@renier.test`, `cynthia.delacruz@renier.test`,
+`ariel.bautista@renier.test` (rider).
 
 ### Determinism
 
@@ -340,8 +358,11 @@ Layered, so no single mistake is enough:
    sets `renier.test_run_id` can only see and write rows carrying that tag. This
    turns "the repositories are careful" into "the database will not allow it".
    With the setting unset — all ordinary traffic — the policy is a no-op.
-6. **Reserved namespaces.** Seeded emails end in `@seed.renier.test` and seeded
-   phone numbers start `0999000`, so seeded data is recognisable by eye.
+6. **Reserved namespaces.** Seeded emails end in `@renier.test` (formerly
+   `@seed.renier.test`) and seeded phone numbers start `0999000`, so seeded
+   data is recognisable by eye. The domain is generic, so the panel's Seeded
+   accounts list requires both the domain and the phone prefix before it
+   treats an account as seeded.
 7. **Loud clock.** The panel shows a red banner and names who moved the clock
    and when, read from `system_config`; the mobile app shows one too, on every
    role's home screen.
