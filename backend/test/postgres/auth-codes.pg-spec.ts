@@ -246,6 +246,52 @@ describe('Email auth codes over Postgres (integration)', () => {
       ).rejects.toThrow(/incorrect or has expired/i);
     });
 
+    it('refuses a code issued before suspension and keeps the old password', async () => {
+      const profile = await profiles.create(
+        memberInput({ passwordHash: await bcrypt.hash('OldPass123!', 10) }),
+      );
+      await auth.forgotPassword(profile.email);
+      const code = codeSentTo(profile.email);
+      const issued = await codes.findLatest(profile.id, 'password_reset');
+      await profiles.update(profile.id, { isActive: false });
+
+      await expect(
+        auth.resetPassword({
+          email: profile.email,
+          code,
+          newPassword: 'FreshPass456!',
+        }),
+      ).rejects.toThrow(
+        'That code is incorrect or has expired. Request a new one.',
+      );
+
+      const found = await profiles.getByEmailWithHash(profile.email);
+      expect(await bcrypt.compare('OldPass123!', found!.passwordHash!)).toBe(
+        true,
+      );
+      const after = await profiles.getById(profile.id);
+      expect(after!.tokenVersion).toBe(profile.tokenVersion);
+      expect(after!.emailVerifiedAt).toBe(profile.emailVerifiedAt);
+      expect(await codes.findLatest(profile.id, 'password_reset')).toEqual(
+        issued,
+      );
+      expect(await codes.findLive(profile.id, 'password_reset')).toMatchObject({
+        id: issued!.id,
+      });
+    });
+
+    it('sends nothing to a suspended profile that asks for a reset', async () => {
+      const profile = await profiles.create(
+        memberInput({ passwordHash: await bcrypt.hash('OldPass123!', 10) }),
+      );
+      await profiles.update(profile.id, { isActive: false });
+      mail.clear();
+
+      await auth.forgotPassword(profile.email);
+
+      expect(mail.lastTo(profile.email)).toBeUndefined();
+    });
+
     it('matches the email case-insensitively, as login does', async () => {
       const profile = await profiles.create(
         memberInput({ passwordHash: await bcrypt.hash('OldPass123!', 10) }),

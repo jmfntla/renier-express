@@ -392,6 +392,34 @@ describe('Renier Express E2E', () => {
       expect(unknown.body.message).toBe(known.body.message);
     });
 
+    it('answers a suspended account like an unknown email and mails it nothing', async () => {
+      const suspendedEmail = 'suspended.reset@renierexpress.local';
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Suspended Reset',
+          email: suspendedEmail,
+          contactNumber: '09179993434',
+          password: 'Suspended123!',
+          dcphIdPhotoPath: 'dcph-ids/suspended-reset.jpg',
+        })
+        .expect(201);
+      store.getProfileByEmail(suspendedEmail)!.isActive = false;
+
+      const unknown = await request(app.getHttpServer())
+        .post('/auth/forgot-password')
+        .send({ email: 'ghost@nowhere.com' })
+        .expect(201);
+      mail.clear();
+      const suspended = await request(app.getHttpServer())
+        .post('/auth/forgot-password')
+        .send({ email: suspendedEmail })
+        .expect(201);
+
+      expect(suspended.body).toEqual(unknown.body);
+      expect(mail.lastTo(suspendedEmail)).toBeUndefined();
+    });
+
     it('mails a code that sets a new working password', async () => {
       mail.clear();
       await request(app.getHttpServer())

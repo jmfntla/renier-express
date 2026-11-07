@@ -414,10 +414,14 @@ export class AuthService {
    *
    * The response is identical whether or not the account exists, so this
    * endpoint cannot be used to enumerate registered emails.
+   *
+   * Suspended accounts are treated like unknown ones: suspension is reversed
+   * by an admin, not by the member, so a reset must not mail a suspended
+   * person, alert admins on their behalf, or let them change credentials.
    */
   async forgotPassword(email: string): Promise<{ message: string }> {
     const profile = await this.profiles.getByEmail(email);
-    if (!profile || profile.deletedAt) {
+    if (!profile || profile.deletedAt || !profile.isActive) {
       return { message: AuthService.passwordResetAcknowledgement };
     }
 
@@ -448,13 +452,18 @@ export class AuthService {
    * Entering the code proves control of the inbox, so this also settles
    * `emailVerifiedAt` for accounts that had never confirmed their address --
    * there is nothing left to prove once a code sent there has come back.
+   *
+   * Suspended accounts are treated like unknown ones, and are refused before
+   * the code is checked, so a code issued before the suspension cannot be
+   * redeemed: only an admin lifts a suspension, never the member's own reset.
    */
   async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
     const profile = await this.profiles.getByEmail(dto.email);
-    if (!profile || profile.deletedAt) {
+    if (!profile || profile.deletedAt || !profile.isActive) {
       // No live code can exist for an account that does not, so the answer is
       // the one a wrong code gets. Returning "no such account" here would undo
-      // the anti-enumeration work done by forgot-password.
+      // the anti-enumeration work done by forgot-password. A suspended account
+      // gets the same answer for the same reason.
       throw new BadRequestException(
         'That code is incorrect or has expired. Request a new one.',
       );
