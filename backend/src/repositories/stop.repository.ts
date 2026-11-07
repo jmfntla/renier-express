@@ -38,4 +38,6 @@ export abstract class StopRepository {
   abstract getById(id: string): Promise<Stop | undefined>;
   abstract create(input: CreateStopInput): Promise<Stop>;
   abstract update(id: string, patch: UpdateStopInput): Promise<Stop>;
+
+  abstract anonymizeForOrders(ids: string[]): Promise<void>;
 }

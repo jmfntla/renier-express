@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
+import 'package:renier_express/models/data_retention.dart';
 import 'package:renier_express/providers/developer_mode_provider.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_ai_insights_screen.dart';
@@ -35,6 +36,7 @@ import 'support/semantics_assertions.dart';
 class _Repository extends BackendRepository {
   _Repository({
     this.failAiStatus = false,
+    this.failRetention = false,
     this.forecastAvailable = true,
     this.failDashboard = false,
     this.leaderboard = _defaultLeaderboard,
@@ -46,6 +48,7 @@ class _Repository extends BackendRepository {
        super(ApiClient());
 
   final bool failAiStatus;
+  final bool failRetention;
   final bool forecastAvailable;
   final bool failDashboard;
   final List<RiderLeaderboardEntry> leaderboard;
@@ -85,6 +88,12 @@ class _Repository extends BackendRepository {
     RiderDailyDelivery(date: '2026-10-27', count: 11),
     RiderDailyDelivery(date: '2026-10-28', count: 4),
   ];
+
+  @override
+  Future<DataRetention> adminRetention(String accessToken) async {
+    if (failRetention) throw Exception('Retention service unreachable');
+    return const DataRetention(enabled: false, settings: {});
+  }
 
   @override
   Future<AiStatusSummary> aiStatus(
@@ -663,6 +672,20 @@ void main() {
   });
 
   group('Admin settings (profile)', () {
+    testWidgets('retention subtitle shows Unavailable after failure', (
+      tester,
+    ) async {
+      await _mount(
+        tester,
+        const Scaffold(body: AdminProfileScreen()),
+        _Repository(failRetention: true),
+        height: 2400,
+      );
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.text('Loading...'), findsNothing);
+      expectPublished(tester, TestKeys.adminProfileRetention);
+    });
+
     // Tall enough to keep every settings row onstage at phone width; the
     // screen is a lazy ListView, so rows past the fold are not built.
     Future<_Repository> mountProfile(WidgetTester tester) async {
@@ -685,6 +708,7 @@ void main() {
         TestKeys.adminProfileHeader,
         TestKeys.adminProfileAnalytics,
         TestKeys.adminProfileCutoffTime,
+        TestKeys.adminProfileRetention,
         TestKeys.adminProfileCapacity,
         TestKeys.adminProfileDeliveryFee,
         TestKeys.adminProfilePushPreferences,

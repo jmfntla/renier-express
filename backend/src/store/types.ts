@@ -126,6 +126,7 @@ export interface RiderProfile {
 }
 
 export interface Order {
+  anonymizedAt?: string;
   id: string;
   testRunId?: string;
   referenceCode: string;

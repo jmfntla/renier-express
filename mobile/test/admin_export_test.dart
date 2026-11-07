@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
+import 'package:renier_express/models/data_retention.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/admin/admin_analytics_screen.dart';
 import 'package:renier_express/screens/admin/admin_profile_screen.dart';
@@ -25,6 +26,9 @@ class _Repository extends BackendRepository {
   final String csv;
   String? from;
   String? to;
+
+  @override
+  Future<DataRetention> adminRetention(String accessToken) async => const DataRetention(enabled: false, settings: {});
 
   @override
   Future<String> exportOrdersCsv(

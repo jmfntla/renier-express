@@ -124,4 +124,34 @@ export class InMemoryOrderRepository extends OrderRepository {
   countForDeliveryDate(date: string): Promise<number> {
     return Promise.resolve(this.store.countOrdersForDeliveryDate(date));
   }
+
+  countRetainable(cutoff: string): Promise<number> {
+    return Promise.resolve(this.store.retentionOrders(cutoff).length);
+  }
+
+  retentionBatch(
+    cutoff: string,
+    excludedIds: string[] = [],
+    onlyId?: string,
+  ): Promise<Order[]> {
+    return Promise.resolve(
+      this.store
+        .retentionOrders(cutoff)
+        .filter(
+          (row) =>
+            !excludedIds.includes(row.id) && (!onlyId || row.id === onlyId),
+        )
+        .slice(0, 500),
+    );
+  }
+
+  anonymizeBatch(ids: string[], at: string): Promise<number> {
+    return Promise.resolve(this.store.anonymizeOrders(ids, at));
+  }
+  retentionPhotoBatch(after: string): Promise<Order[]> {
+    return Promise.resolve(this.store.retentionOrderPhotos(after));
+  }
+  clearRetainedPhoto(id: string, path: string): Promise<boolean> {
+    return Promise.resolve(this.store.clearRetentionOrderPhoto(id, path));
+  }
 }
