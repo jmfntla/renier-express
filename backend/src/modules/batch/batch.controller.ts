@@ -1,5 +1,5 @@
 /* eslint-disable prettier/prettier */
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
@@ -44,6 +44,16 @@ export class BatchController {
   @Get('preview-summary')
   previewSummary(@Query('date') date: string) {
     return this.batchService.previewSummary(date);
+  }
+
+  @Get('unassigned-stops')
+  @ApiOperation({ summary: 'Stops on a date that are waiting for a batch' })
+  @ApiQuery({ name: 'date', required: true, example: '2026-05-05' })
+  unassignedStops(@Query('date') date: string) {
+    if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) {
+      throw new BadRequestException('Choose a date to list its stops.');
+    }
+    return this.batchService.unassignedStops(date);
   }
 
   @Get(':id')

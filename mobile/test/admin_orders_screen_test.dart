@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:renier_express/config/app_theme.dart';
 import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
@@ -14,6 +17,9 @@ import 'package:renier_express/services/api_client.dart';
 import 'package:renier_express/utils/api_exception.dart';
 import 'package:renier_express/services/backend_repository.dart';
 import 'fixtures/coverage_fixture.dart';
+import 'support/form_test_fonts.dart';
+import 'support/text_fit.dart';
+import 'support/touch_target.dart';
 
 class _StubRepository extends BackendRepository {
   _StubRepository({
@@ -356,6 +362,7 @@ Widget _wrap(
   _StubRepository repo, {
   String initialLocation = '/admin/orders?tab=members',
   ValueChanged<String>? onOrderVisit,
+  ThemeData? theme,
 }) {
   return ProviderScope(
     overrides: [
@@ -365,6 +372,7 @@ Widget _wrap(
       ),
     ],
     child: MaterialApp.router(
+      theme: theme,
       routerConfig: _router(
         initialLocation: initialLocation,
         onOrderVisit: onOrderVisit,
@@ -389,6 +397,62 @@ Future<void> _usePhoneViewport(WidgetTester tester) async {
 }
 
 void main() {
+  // The batch card's Assign/Reassign button set its own 44dp minimum, below
+  // both the theme's 52 and Material's 48dp touch target. Measured with the
+  // real theme and Geist, because the test font and the default theme give
+  // different metrics from a phone.
+  group('batch card rider button', () {
+    // settleWithFonts runs real async, which lets the fake session's restore
+    // reach the secure-storage plugin; the other tests never get that far.
+    setUp(() {
+      FlutterSecureStorage.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    Future<void> pumpBatches(WidgetTester tester) async {
+      await tester.runAsync(installFormTestFonts);
+      await _usePhoneViewport(tester);
+      await tester.pumpWidget(
+        _wrap(
+          _demoRepository(),
+          initialLocation: '/admin/orders?tab=batches',
+          theme: buildAppTheme(),
+        ),
+      );
+      await settleWithFonts(tester);
+    }
+
+    testWidgets('Assign Rider and Reassign Rider are at least 48dp high', (
+      tester,
+    ) async {
+      await pumpBatches(tester);
+
+      expect(find.text('Assign Rider'), findsOneWidget);
+      expect(find.text('Reassign Rider'), findsOneWidget);
+      expectTouchSizedButton(
+        tester,
+        find.byKey(TestKeys.adminBatchAssign('BATCH-001')),
+        'Assign Rider',
+      );
+      expectTouchSizedButton(
+        tester,
+        find.byKey(TestKeys.adminBatchAssign('BATCH-002')),
+        'Reassign Rider',
+      );
+    });
+
+    // A golden of a finder captures its nearest RepaintBoundary, which here
+    // is the whole batches list: both cards, Assign and Reassign.
+    testWidgets('batch cards match the golden', (tester) async {
+      await pumpBatches(tester);
+
+      await expectLater(
+        find.byKey(TestKeys.adminBatchCard('BATCH-001')),
+        matchesGoldenFile('goldens/admin_batches_rider_buttons.png'),
+      );
+    });
+  });
+
   testWidgets('full reference fits a 360dp order card with a long status', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;

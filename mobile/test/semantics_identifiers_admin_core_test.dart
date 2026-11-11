@@ -169,6 +169,13 @@ class _FakeRepository extends BackendRepository {
   }) async => {'id': 'new-rider', 'temporaryPassword': 'Temporary123!'};
 
   @override
+  Future<List<BatchStopDetail>> unassignedStops(
+    String accessToken, {
+    required String date,
+    bool forceRefresh = false,
+  }) async => const [];
+
+  @override
   Future<List<BatchSummary>> batches(
     String accessToken, {
     String? date,

@@ -1,4 +1,5 @@
 import { batchCodeFor } from './batch-code';
+import { describeUnassignedStop } from './unassigned-stop';
 import { isAssignableRider } from '../../common/utils/rider-eligibility';
 import {
   BadRequestException,
@@ -1747,17 +1748,18 @@ export class BatchService {
     );
 
     // Enrich unassigned stops with order data so the admin can identify and manually assign them
-    const enrichedUnassigned = unassignedStops.map((stop) => {
-      const order = orderById.get(stop.orderId);
-      return {
-        ...stop,
-        referenceCode: order?.referenceCode,
-        recipientName: order?.recipientName,
-        pickupAddress: order?.pickupAddress,
-        dropoffAddress: order?.dropoffAddress,
-        itemDescription: order?.itemDescription,
-      };
-    });
+    const pickupBatchByOrderId = new Map(
+      refreshedStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop.batchId] as const),
+    );
+    const enrichedUnassigned = unassignedStops.map((stop) =>
+      describeUnassignedStop(
+        stop,
+        orderById.get(stop.orderId),
+        pickupBatchByOrderId.get(stop.orderId),
+      ),
+    );
 
     return {
       date,
@@ -1856,6 +1858,48 @@ export class BatchService {
     // the only check the detail needs.
     const batch = await this.requireBatch(batchId);
     return this.buildBatchDetail(batch);
+  }
+
+  /**
+   * Every stop on [dateValue] that is waiting for a batch: never batched, or
+   * removed from one by hand. The review screen reloads this list rather than
+   * remembering removals in memory, which lost them as soon as the admin left
+   * the screen, leaving Redo batches as the only way to place them.
+   */
+  async unassignedStops(dateValue: string) {
+    const date = dateValue.slice(0, 10);
+    const [stopRows, allOrders] = await Promise.all([
+      this.stops.list(),
+      this.orders.list(),
+    ]);
+    const allStops = scopeToCurrentTestRun(stopRows);
+    const orderById = new Map(
+      allOrders.map((order) => [order.id, order] as const),
+    );
+    const pickupBatchByOrderId = new Map(
+      allStops
+        .filter((stop) => stop.type === 'pickup')
+        .map((stop) => [stop.orderId, stop.batchId] as const),
+    );
+    // Same rule as eligibleStops(): what a batch on this date could take in.
+    return allStops
+      .filter((stop) => {
+        const order = orderById.get(stop.orderId);
+        return (
+          stop.scheduledDate === date &&
+          !stop.batchId &&
+          order !== undefined &&
+          isBatchableStatus(order.currentStatus)
+        );
+      })
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+      .map((stop) =>
+        describeUnassignedStop(
+          stop,
+          orderById.get(stop.orderId),
+          pickupBatchByOrderId.get(stop.orderId),
+        ),
+      );
   }
 
   async eligibleStops(batchId: string) {

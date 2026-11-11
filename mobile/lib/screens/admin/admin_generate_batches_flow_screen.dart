@@ -319,7 +319,16 @@ class _AdminGenerateBatchesFlowScreenState
         forceRefresh: forceRefresh,
       ),
       repository.adminRiders(token, forceRefresh: forceRefresh),
+      // Stops waiting for a batch come from the server, not from memory: a
+      // stop removed in the editor used to vanish from this screen once the
+      // admin left it, and only Redo batches could place it again.
+      repository.unassignedStops(
+        token,
+        date: _dateKey(selectedDate),
+        forceRefresh: forceRefresh,
+      ),
     ]);
+    final unassigned = results[2] as List<BatchStopDetail>;
 
     final draftBatches =
         (results[0] as List<BatchSummary>).where(_isUnconfirmedDraft).toList()
@@ -365,6 +374,7 @@ class _AdminGenerateBatchesFlowScreenState
     }
     setState(() {
       _reviewBatches = draftBatches;
+      _unassignedStops = unassigned;
       _reviewBatchDetails = retainedDetails;
       _loadingReviewBatchIds = _loadingReviewBatchIds
           .where((batchId) => draftBatchIds.contains(batchId))
@@ -703,6 +713,11 @@ class _AdminGenerateBatchesFlowScreenState
       builder: (context) => _ManageUnassignedStopsSheet(
         unassignedStops: _unassignedStops,
         reviewBatches: _reviewBatches,
+        pickupBatchIdByOrderId: {
+          for (final detail in _reviewBatchDetails.values)
+            for (final stop in detail.stops)
+              if (stop.type == 'pickup') stop.orderId: detail.id,
+        },
         accessToken: token,
       ),
     );
@@ -2449,7 +2464,7 @@ class _ReviewBatchCard extends StatelessWidget {
                             OutlinedButton.icon(
                               key: TestKeys.adminFlowBatchPickRider(batch.id),
                               style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 44),
+                                minimumSize: const Size(0, 48),
                                 side: BorderSide(
                                   color: selectedRider != null
                                       ? AppColors.accent
@@ -2486,7 +2501,7 @@ class _ReviewBatchCard extends StatelessWidget {
                                     // Secondary to "Review assignments" below, so
                                     // neutral rather than a second red button.
                                     style: FilledButton.styleFrom(
-                                      minimumSize: const Size(0, 44),
+                                      minimumSize: const Size(0, 48),
                                       backgroundColor: AppColors.surface,
                                       foregroundColor: AppColors.textPrimary,
                                       side: const BorderSide(
@@ -2510,7 +2525,7 @@ class _ReviewBatchCard extends StatelessWidget {
                                   onPressed: onDelete,
                                   style: IconButton.styleFrom(
                                     foregroundColor: AppColors.primary,
-                                    minimumSize: const Size(44, 44),
+                                    minimumSize: const Size(48, 48),
                                   ),
                                   icon: const Icon(
                                     Icons.delete_outline_rounded,
@@ -3315,11 +3330,16 @@ class _ManageUnassignedStopsSheet extends ConsumerStatefulWidget {
     required this.unassignedStops,
     required this.reviewBatches,
     required this.accessToken,
+    this.pickupBatchIdByOrderId = const {},
   });
 
   final List<BatchStopDetail> unassignedStops;
   final List<BatchSummary> reviewBatches;
   final String accessToken;
+
+  /// The draft batch each still-batched pickup sits in, by order id. A
+  /// same-day delivery can only join its pickup's batch.
+  final Map<String, String> pickupBatchIdByOrderId;
 
   @override
   ConsumerState<_ManageUnassignedStopsSheet> createState() =>
@@ -3331,6 +3351,97 @@ class _ManageUnassignedStopsSheetState
   final Set<String> _assignedIds = {};
   final Map<String, String?> _pickedBatchId = {};
   final Set<String> _assigningIds = {};
+
+  /// The batch each stop was assigned to here, so a same-day delivery can
+  /// follow its pickup and the stop counts stay current.
+  final Map<String, String> _assignedBatchByStop = {};
+
+  /// Why the last attempt for a stop was refused. Shown on that stop's card:
+  /// a SnackBar would be drawn underneath this sheet, where nobody sees it.
+  final Map<String, String> _errors = {};
+
+  static bool _isSameDayDelivery(BatchStopDetail stop) {
+    if (stop.type != 'delivery') return false;
+    final pickupDate = stop.preferredPickupDate;
+    final deliveryDate = stop.preferredDeliveryDate;
+    if (pickupDate == null || deliveryDate == null) return false;
+    if (pickupDate.length < 10 || deliveryDate.length < 10) return false;
+    return pickupDate.substring(0, 10) == deliveryDate.substring(0, 10);
+  }
+
+  /// The batches the server will accept this stop into, mirroring
+  /// BatchService.moveStop: same hub, and a same-day delivery only into the
+  /// batch that holds its pickup. Offering anything else only produces a
+  /// refusal. When nothing qualifies, [blocked] says why.
+  ({List<BatchSummary> targets, bool followsPickup, String? blocked})
+  _optionsFor(BatchStopDetail stop) {
+    final sameHub = widget.reviewBatches
+        .where((batch) => batch.hub == stop.assignedHub)
+        .toList();
+    if (_isSameDayDelivery(stop)) {
+      final pickupHere = widget.unassignedStops
+          .where((s) => s.orderId == stop.orderId && s.type == 'pickup')
+          .firstOrNull;
+      final String? pickupBatchId;
+      if (pickupHere != null) {
+        pickupBatchId = _assignedBatchByStop[pickupHere.id];
+        if (pickupBatchId == null) {
+          return (
+            targets: const [],
+            followsPickup: true,
+            blocked:
+                'Assign the pickup first. A same-day delivery goes in the same batch as its pickup.',
+          );
+        }
+      } else {
+        pickupBatchId =
+            stop.pickupBatchId ?? widget.pickupBatchIdByOrderId[stop.orderId];
+      }
+      if (pickupBatchId != null) {
+        final pickupBatch = sameHub
+            .where((batch) => batch.id == pickupBatchId)
+            .toList();
+        if (pickupBatch.isEmpty) {
+          return (
+            targets: const [],
+            followsPickup: true,
+            blocked:
+                "Its pickup is not in a draft batch for this day, so this delivery cannot be added. Use Redo batches.",
+          );
+        }
+        return (targets: pickupBatch, followsPickup: true, blocked: null);
+      }
+    }
+    if (sameHub.isEmpty) {
+      return (
+        targets: const [],
+        followsPickup: false,
+        blocked:
+            "There is no draft batch from this stop's hub on this day. Use Redo batches.",
+      );
+    }
+    return (targets: sameHub, followsPickup: false, blocked: null);
+  }
+
+  int _stopCountOf(BatchSummary batch) =>
+      batch.stopCount +
+      _assignedBatchByStop.values.where((id) => id == batch.id).length;
+
+  String? _selectionFor(
+    BatchStopDetail stop,
+    ({List<BatchSummary> targets, bool followsPickup, String? blocked})
+    options,
+  ) {
+    final picked = _pickedBatchId[stop.id];
+    if (picked != null && options.targets.any((batch) => batch.id == picked)) {
+      return picked;
+    }
+    // A delivery that has to ride with its pickup has exactly one place to go.
+    if (options.followsPickup && options.targets.length == 1) {
+      return options.targets.single.id;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3410,17 +3521,34 @@ class _ManageUnassignedStopsSheetState
                           index < pending.length;
                           index++
                         ) ...[
-                          _UnassignedStopCard(
-                            stop: pending[index],
-                            reviewBatches: widget.reviewBatches,
-                            selectedBatchId: _pickedBatchId[pending[index].id],
-                            isAssigning: _assigningIds.contains(
-                              pending[index].id,
-                            ),
-                            onBatchSelected: (batchId) => setState(
-                              () => _pickedBatchId[pending[index].id] = batchId,
-                            ),
-                            onAssign: () => _assign(pending[index]),
+                          Builder(
+                            builder: (context) {
+                              final stop = pending[index];
+                              final options = _optionsFor(stop);
+                              final selected = _selectionFor(stop, options);
+                              return _UnassignedStopCard(
+                                stop: stop,
+                                options: [
+                                  for (final batch in options.targets)
+                                    (
+                                      id: batch.id,
+                                      label:
+                                          '${batch.displayCode} - ${_stopCountOf(batch)} stops',
+                                    ),
+                                ],
+                                blockedReason: options.blocked,
+                                error: _errors[stop.id],
+                                selectedBatchId: selected,
+                                isAssigning: _assigningIds.contains(stop.id),
+                                onBatchSelected: (batchId) => setState(() {
+                                  _pickedBatchId[stop.id] = batchId;
+                                  _errors.remove(stop.id);
+                                }),
+                                onAssign: selected == null
+                                    ? null
+                                    : () => _assign(stop, selected),
+                              );
+                            },
                           ),
                           if (index != pending.length - 1)
                             const SizedBox(height: 10),
@@ -3449,23 +3577,25 @@ class _ManageUnassignedStopsSheetState
     );
   }
 
-  Future<void> _assign(BatchStopDetail stop) async {
-    final batchId = _pickedBatchId[stop.id];
-    if (batchId == null) return;
-    setState(() => _assigningIds.add(stop.id));
+  Future<void> _assign(BatchStopDetail stop, String batchId) async {
+    setState(() {
+      _assigningIds.add(stop.id);
+      _errors.remove(stop.id);
+    });
     try {
       await ref
           .read(backendRepositoryProvider)
           .moveStop(widget.accessToken, stop.id, targetBatchId: batchId);
-      setState(() => _assignedIds.add(stop.id));
+      if (!mounted) return;
+      setState(() {
+        _assignedIds.add(stop.id);
+        _assignedBatchByStop[stop.id] = batchId;
+      });
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
+        setState(
+          () => _errors[stop.id] =
               "We couldn't assign this stop. ${describeError(ref, error)}",
-            ),
-          ),
         );
       }
     } finally {
@@ -3600,19 +3730,29 @@ class _UnassignedStopRow extends StatelessWidget {
 class _UnassignedStopCard extends StatelessWidget {
   const _UnassignedStopCard({
     required this.stop,
-    required this.reviewBatches,
+    required this.options,
     required this.selectedBatchId,
     required this.isAssigning,
     required this.onBatchSelected,
     required this.onAssign,
+    this.blockedReason,
+    this.error,
   });
 
   final BatchStopDetail stop;
-  final List<BatchSummary> reviewBatches;
+
+  /// Only the batches this stop can actually join.
+  final List<({String id, String label})> options;
   final String? selectedBatchId;
   final bool isAssigning;
   final ValueChanged<String?> onBatchSelected;
-  final VoidCallback onAssign;
+  final VoidCallback? onAssign;
+
+  /// Why no batch can take this stop right now.
+  final String? blockedReason;
+
+  /// Why the last attempt was refused.
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
@@ -3673,6 +3813,12 @@ class _UnassignedStopCard extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            // initialValue is only read once, so rebuild the field when the
+            // choices or the forced choice change (a delivery whose pickup was
+            // just assigned).
+            key: ValueKey(
+              '${stop.id}|${options.map((o) => o.id).join(',')}|$selectedBatchId',
+            ),
             initialValue: selectedBatchId,
             isExpanded: true,
             decoration: InputDecoration(
@@ -3680,22 +3826,41 @@ class _UnassignedStopCard extends StatelessWidget {
               labelText: 'Assign to batch',
               hintText: 'Select batch',
             ),
-            items: reviewBatches.map((batch) {
-              return DropdownMenuItem<String>(
-                value: batch.id,
-                child: Text(
-                  '${batch.displayCode} - ${batch.stopCount} stops',
-                  overflow: TextOverflow.ellipsis,
+            items: [
+              for (final option in options)
+                DropdownMenuItem<String>(
+                  value: option.id,
+                  child: Text(option.label, overflow: TextOverflow.ellipsis),
                 ),
-              );
-            }).toList(),
-            onChanged: onBatchSelected,
+            ],
+            onChanged: blockedReason == null && !isAssigning
+                ? onBatchSelected
+                : null,
           ),
+          if (blockedReason != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              blockedReason!,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+          if (error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              error!,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppStatusColors.error),
+            ),
+          ],
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerRight,
             child: SizedBox(
-              height: 38,
+              // 48 is Material's touch target; this was 38.
+              height: 48,
               child: TestKeys.semantics(
                 TestKeys.adminFlowAssignConfirm(stop.id),
                 ElevatedButton(

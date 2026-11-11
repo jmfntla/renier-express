@@ -17,6 +17,7 @@ import 'package:renier_express/widgets/form_screen.dart';
 
 import 'support/form_test_fonts.dart';
 import 'support/text_fit.dart';
+import 'support/touch_target.dart';
 
 class _AdminFlowStubRepository extends BackendRepository {
   _AdminFlowStubRepository({
@@ -141,6 +142,44 @@ class _AdminFlowStubRepository extends BackendRepository {
     bool forceRefresh = false,
   }) async {
     return batchDetailsById[batchId]!;
+  }
+
+  /// Every stop move the screen asked for, in order.
+  final moveCalls = <({String stopId, String? targetBatchId})>[];
+
+  /// Stands in for PATCH /admin/stops/:id/move. Throw to refuse the move the
+  /// way the server does; leave null to accept every move.
+  Future<void> Function(String stopId, String? targetBatchId)? onMoveStop;
+
+  @override
+  Future<void> moveStop(
+    String accessToken,
+    String stopId, {
+    String? targetBatchId,
+    int? routeSequenceIndex,
+    bool clearBatch = false,
+  }) async {
+    moveCalls.add((stopId: stopId, targetBatchId: targetBatchId));
+    await onMoveStop?.call(stopId, targetBatchId);
+    if (targetBatchId != null) _placedStopIds.add(stopId);
+  }
+
+  final _placedStopIds = <String>{};
+
+  /// What GET /admin/batches/unassigned-stops reports. Defaults to the stops
+  /// the last generation left over; moves that went through take a stop out.
+  List<BatchStopDetail>? unassignedOnServer;
+
+  @override
+  Future<List<BatchStopDetail>> unassignedStops(
+    String accessToken, {
+    required String date,
+    bool forceRefresh = false,
+  }) async {
+    final stops =
+        unassignedOnServer ??
+        (generationCalled ? generationResult.unassignedStops : const []);
+    return stops.where((s) => !_placedStopIds.contains(s.id)).toList();
   }
 }
 
@@ -1086,6 +1125,294 @@ void main() {
       expect(_stepperValue(tester, 'batch_constraints.min'), '2');
       expect(tester.takeException(), isNull);
     });
+  });
+
+  // "Assign Manually" is where a stop removed from a draft batch gets a new
+  // batch. Reproduced on the A51 against a local server: the sheet listed every
+  // draft batch for the day, the server refused the ones the stop could never
+  // join (another hub; a same-day delivery whose pickup is elsewhere), and the
+  // refusal went to a SnackBar drawn underneath the sheet, so "Assign" looked
+  // like it did nothing.
+  group('Assign Manually sheet', () {
+    final sameDay = batchDate.substring(0, 10);
+    BatchStopDetail orphan(String id, String type) => BatchStopDetail(
+      id: id,
+      orderId: 'order-same-day',
+      type: type,
+      scheduledDate: sameDay,
+      address: type == 'pickup' ? 'Ayala Ave, Makati' : 'BGC, Taguig',
+      latitude: 14.55,
+      longitude: 121.02,
+      contactName: 'Contact',
+      contactNumber: '09170000009',
+      assignedHub: 'makati',
+      isCompleted: false,
+      createdAt: _isoDate(-1),
+      referenceCode: 'RE-SAME-DAY',
+      preferredPickupDate: sameDay,
+      preferredDeliveryDate: sameDay,
+    );
+    final pickup = orphan('orphan-pickup', 'pickup');
+    final delivery = orphan('orphan-delivery', 'delivery');
+
+    _AdminFlowStubRepository repoWithOrphans() {
+      final base = makeRepo();
+      return _AdminFlowStubRepository(
+        bookings: base.bookings,
+        previewSummary: base.previewSummary,
+        capacitySummary: base.capacitySummary,
+        generationResult: BatchGenerationResult(
+          date: batchDate,
+          batches: [draftBatch, secondDraftBatch],
+          unassignedStops: [pickup, delivery],
+        ),
+        batchesForReview: [draftBatch, secondDraftBatch],
+        riders: base.riders,
+        batchDetailsById: base.batchDetailsById,
+      );
+    }
+
+    Future<void> openSheet(WidgetTester tester, BackendRepository repo) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            backendRepositoryProvider.overrideWithValue(repo),
+            sessionProvider.overrideWith(
+              (ref) => _FakeSessionNotifier(_fakeAdmin(), repo, ref),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: const AdminGenerateBatchesFlowScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _startGeneration(tester);
+      await tester.tap(find.byKey(TestKeys.adminFlowAssignManually));
+      await tester.pumpAndSettle();
+    }
+
+    /// The batch dropdowns in the sheet, in card order: pickup, then delivery.
+    List<DropdownButton<String>> pickers(WidgetTester tester) => tester
+        .widgetList<DropdownButton<String>>(find.byType(DropdownButton<String>))
+        .toList();
+
+    Future<void> pick(WidgetTester tester, int card, String label) async {
+      final picker = find.byType(DropdownButton<String>).at(card);
+      await tester.ensureVisible(picker);
+      await tester.pumpAndSettle();
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> assign(WidgetTester tester, String stopId) async {
+      final button = find.byKey(TestKeys.adminFlowAssignConfirm(stopId));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    final sheet = find.byType(BottomSheet);
+
+    testWidgets('offers a stop only the batches it can go into', (
+      tester,
+    ) async {
+      await openSheet(tester, repoWithOrphans());
+
+      // The pickup is a Makati stop: the Bulacan draft is not an option.
+      expect(pickers(tester)[0].items!.map((item) => item.value), [
+        secondDraftBatch.id,
+      ]);
+      // A same-day delivery has to ride with its pickup, which has no batch
+      // yet, so it cannot be assigned until the pickup is.
+      expect(pickers(tester)[1].onChanged, isNull);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text(
+            'Assign the pickup first. A same-day delivery goes in the same batch as its pickup.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a same-day delivery follows its pickup into the batch', (
+      tester,
+    ) async {
+      final repo = repoWithOrphans();
+      await openSheet(tester, repo);
+
+      await pick(tester, 0, '${secondDraftBatch.displayCode} - 3 stops');
+      await assign(tester, pickup.id);
+
+      // Only the delivery is left, and its one option is the pickup's batch,
+      // already chosen.
+      final deliveryPicker = pickers(tester).single;
+      expect(deliveryPicker.items!.map((item) => item.value), [
+        secondDraftBatch.id,
+      ]);
+      expect(deliveryPicker.value, secondDraftBatch.id);
+      await assign(tester, delivery.id);
+
+      expect(repo.moveCalls, [
+        (stopId: pickup.id, targetBatchId: secondDraftBatch.id),
+        (stopId: delivery.id, targetBatchId: secondDraftBatch.id),
+      ]);
+      expect(
+        find.descendant(of: sheet, matching: find.text('All stops assigned')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a refused move is explained inside the sheet', (
+      tester,
+    ) async {
+      final repo = repoWithOrphans()
+        ..onMoveStop = (stopId, targetBatchId) async {
+          throw const ApiException('Only draft batches can receive stops.');
+        };
+      await openSheet(tester, repo);
+
+      await pick(tester, 0, '${secondDraftBatch.displayCode} - 3 stops');
+      await assign(tester, pickup.id);
+
+      expect(repo.moveCalls, hasLength(1));
+      // The stop stays in the list, with the reason next to it, where the
+      // admin is looking.
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.textContaining('Only draft batches can receive stops.'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(TestKeys.adminFlowAssignConfirm(pickup.id)), findsOne);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a stop removed earlier is still offered after reopening', (
+      tester,
+    ) async {
+      // Drafts already exist, so the screen opens straight on the review: no
+      // generation result, no editor visit to remember the removal by.
+      final repo = makeRepo(hasDraftsOnEntry: true)
+        ..unassignedOnServer = [
+          BatchStopDetail(
+            id: delivery.id,
+            orderId: delivery.orderId,
+            type: 'delivery',
+            scheduledDate: sameDay,
+            address: delivery.address,
+            latitude: delivery.latitude,
+            longitude: delivery.longitude,
+            contactName: delivery.contactName,
+            contactNumber: delivery.contactNumber,
+            assignedHub: 'makati',
+            isCompleted: false,
+            createdAt: delivery.createdAt,
+            referenceCode: 'RE-SAME-DAY',
+            preferredPickupDate: sameDay,
+            preferredDeliveryDate: sameDay,
+            pickupBatchId: secondDraftBatch.id,
+          ),
+        ];
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            backendRepositoryProvider.overrideWithValue(repo),
+            sessionProvider.overrideWith(
+              (ref) => _FakeSessionNotifier(_fakeAdmin(), repo, ref),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: const AdminGenerateBatchesFlowScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Review Batches'), findsOneWidget);
+      // Nothing can be confirmed while a stop is left out.
+      expect(find.text('Assign all stops to a batch to continue.'), findsOne);
+      await tester.ensureVisible(find.byKey(TestKeys.adminFlowAssignManually));
+      await tester.tap(find.byKey(TestKeys.adminFlowAssignManually));
+      await tester.pumpAndSettle();
+
+      // Its pickup is already in the Makati draft, so that is its only option.
+      final picker = pickers(tester).single;
+      expect(picker.items!.map((item) => item.value), [secondDraftBatch.id]);
+      expect(picker.value, secondDraftBatch.id);
+      await assign(tester, delivery.id);
+      expect(repo.moveCalls, [
+        (stopId: delivery.id, targetBatchId: secondDraftBatch.id),
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Assign is at least 48dp high', (tester) async {
+      await openSheet(tester, repoWithOrphans());
+      expectTouchSizedButton(
+        tester,
+        find.byKey(TestKeys.adminFlowAssignConfirm(pickup.id)),
+        'Assign',
+      );
+    });
+  });
+
+  // The review card's rider, Edit and Remove buttons used the same 44dp
+  // override as the Manage tab's Assign Rider button.
+  testWidgets('review card buttons are at least 48dp high', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final repo = makeRepo(hasDraftsOnEntry: true);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backendRepositoryProvider.overrideWithValue(repo),
+          sessionProvider.overrideWith(
+            (ref) => _FakeSessionNotifier(_fakeAdmin(), repo, ref),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const AdminGenerateBatchesFlowScreen(),
+        ),
+      ),
+    );
+    await settleWithFonts(tester);
+
+    final pickRider = find.byKey(TestKeys.adminFlowBatchPickRider('B-2026-0407-001'));
+    await tester.ensureVisible(pickRider);
+    await tester.pumpAndSettle();
+    expectTouchSizedButton(tester, pickRider, 'Selected rider');
+    expectTouchSizedButton(
+      tester,
+      find.byKey(TestKeys.adminFlowBatchEdit('B-2026-0407-001')),
+      'Edit',
+    );
+    expectTouchSizedButton(
+      tester,
+      find.byKey(TestKeys.adminFlowBatchRemove('B-2026-0407-001')),
+      'Remove batch',
+    );
   });
 
   group('confirm assignment sheet layout', () {
