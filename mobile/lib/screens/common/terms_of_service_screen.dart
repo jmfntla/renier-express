@@ -153,7 +153,7 @@ class TermsOfServiceScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Text(
-              'Version 8 November 2026',
+              'Version 11 November 2026',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
               ),

@@ -42,6 +42,8 @@ import { ReferenceCodeRepository } from '../../src/repositories/reference-code.r
 import { PostgresReferenceCodeRepository } from '../../src/repositories/reference-code.repository.postgres';
 import { RiderLocationRepository } from '../../src/repositories/rider-location.repository';
 import { PostgresRiderLocationRepository } from '../../src/repositories/rider-location.repository.postgres';
+import { EncryptedArchiveRepository } from '../../src/repositories/encrypted-archive.repository';
+import { PostgresEncryptedArchiveRepository } from '../../src/repositories/encrypted-archive.repository.postgres';
 
 describe('Postgres booking edits', () => {
   let pg: PgService;
@@ -122,6 +124,10 @@ describe('Postgres booking edits', () => {
         {
           provide: RiderLocationRepository,
           useValue: new PostgresRiderLocationRepository(pg),
+        },
+        {
+          provide: EncryptedArchiveRepository,
+          useValue: new PostgresEncryptedArchiveRepository(pg),
         },
       ],
     }).compile();

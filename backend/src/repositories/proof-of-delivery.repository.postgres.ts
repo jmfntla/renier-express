@@ -141,6 +141,22 @@ export class PostgresProofOfDeliveryRepository extends ProofOfDeliveryRepository
     );
     return (rowCount ?? 0) > 0;
   }
+  async lockForRetention(id: string): Promise<ProofOfDelivery | undefined> {
+    const { rows } = await this.pg.query<ProofOfDeliveryRow>(
+      'SELECT * FROM proof_of_delivery WHERE id = $1 FOR UPDATE',
+      [id],
+    );
+    return rows[0] ? rowToPod(rows[0]) : undefined;
+  }
+  async lockRemarksForRetention(
+    orderIds: string[],
+  ): Promise<ProofOfDelivery[]> {
+    const { rows } = await this.pg.query<ProofOfDeliveryRow>(
+      'SELECT * FROM proof_of_delivery WHERE order_id = ANY($1::uuid[]) AND remarks IS NOT NULL ORDER BY order_id, created_at, id FOR UPDATE',
+      [orderIds],
+    );
+    return rows.map(rowToPod);
+  }
   async clearRemarksForOrders(ids: string[]): Promise<void> {
     await this.pg.query(
       'UPDATE proof_of_delivery SET remarks = NULL WHERE order_id = ANY($1::uuid[])',

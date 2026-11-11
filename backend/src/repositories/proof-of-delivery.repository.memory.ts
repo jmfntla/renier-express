@@ -62,6 +62,18 @@ export class InMemoryProofOfDeliveryRepository extends ProofOfDeliveryRepository
       this.store.retentionProofOfDeliveryClear(id, photo, signature),
     );
   }
+  lockForRetention(id: string): Promise<ProofOfDelivery | undefined> {
+    const row = this.store.listProofOfDelivery().find((item) => item.id === id);
+    return Promise.resolve(row ? { ...row } : undefined);
+  }
+  lockRemarksForRetention(orderIds: string[]): Promise<ProofOfDelivery[]> {
+    return Promise.resolve(
+      this.store
+        .listProofOfDelivery()
+        .filter((row) => orderIds.includes(row.orderId) && row.remarks != null)
+        .map((row) => ({ ...row })),
+    );
+  }
   clearRemarksForOrders(ids: string[]): Promise<void> {
     this.store.retentionProofOfDeliveryRemarks(ids);
     return Promise.resolve();

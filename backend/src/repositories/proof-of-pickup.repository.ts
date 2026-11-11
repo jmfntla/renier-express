@@ -16,5 +16,18 @@ export abstract class ProofOfPickupRepository {
     photo?: string,
     signature?: string,
   ): Promise<boolean>;
+  /**
+   * Row-locks and returns one proof so retention can archive what
+   * clearEvidence is about to overwrite. Call inside a UnitOfWork.
+   */
+  abstract lockForRetention(id: string): Promise<ProofOfPickup | undefined>;
+  /**
+   * Row-locks and returns the orders' proofs that still carry remarks, so
+   * retention can archive them before clearRemarksForOrders. Call inside a
+   * UnitOfWork.
+   */
+  abstract lockRemarksForRetention(
+    orderIds: string[],
+  ): Promise<ProofOfPickup[]>;
   abstract clearRemarksForOrders(ids: string[]): Promise<void>;
 }

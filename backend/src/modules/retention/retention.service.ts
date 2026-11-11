@@ -21,6 +21,16 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { StopRepository } from '../../repositories/stop.repository';
 import { OrderStatusHistoryRepository } from '../../repositories/order-status-history.repository';
 import { UnitOfWork } from '../../repositories/unit-of-work';
+import { EncryptedArchiveRepository } from '../../repositories/encrypted-archive.repository';
+import {
+  ArchiveCipher,
+  ArchiveSubjectType,
+} from '../../common/crypto/archive-cipher';
+import {
+  EvidenceArchivePayload,
+  OrderArchivePayload,
+} from '../../common/crypto/archive-payload';
+import { Order, ProofOfDelivery, ProofOfPickup } from '../../store/types';
 import {
   InvalidRetentionPathError,
   isValidRetentionPath,
@@ -88,6 +98,8 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
     private readonly history: OrderStatusHistoryRepository,
     private readonly upload: UploadService,
     private readonly systemConfig: SystemConfigRepository,
+    private readonly cipher: ArchiveCipher,
+    private readonly archives: EncryptedArchiveRepository,
   ) {}
 
   onModuleInit() {
@@ -367,8 +379,127 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
       }
     }
   }
+  /**
+   * Personal text is only ever overwritten after it has been sealed in the
+   * archive, so without a key the classes that overwrite text do not run.
+   */
+  private archiveKeyMissing(
+    result: { skippedReason?: string },
+    name: 'evidence' | 'orders',
+  ): boolean {
+    if (this.cipher.isConfigured()) return false;
+    result.skippedReason = 'archive_key_missing';
+    this.logger.warn(`Retention ${name} paused: archive_key_missing`);
+    return true;
+  }
+  private async seal(
+    subjectType: ArchiveSubjectType,
+    subjectId: string,
+    orderId: string,
+    payload: OrderArchivePayload | EvidenceArchivePayload,
+  ): Promise<void> {
+    const sealed = this.cipher.seal(
+      subjectType,
+      subjectId,
+      payload,
+      orderId,
+    );
+    await this.archives.insertIfAbsent({
+      subjectType,
+      subjectId,
+      orderId,
+      ...sealed,
+    });
+  }
+  /** Seals a proof's remarks and coordinates before clearEvidence blanks them. */
+  private async archiveEvidence(
+    kind: 'pod' | 'pickup',
+    row: ProofOfDelivery | ProofOfPickup,
+  ): Promise<void> {
+    const payload: EvidenceArchivePayload = {
+      remarks: row.remarks ?? null,
+      latitude: row.latitude ?? null,
+      longitude: row.longitude ?? null,
+    };
+    if (
+      payload.remarks === null &&
+      payload.latitude === null &&
+      payload.longitude === null
+    )
+      return;
+    await this.seal(
+      kind === 'pod' ? 'proof_of_delivery' : 'proof_of_pickup',
+      row.id,
+      row.orderId,
+      payload,
+    );
+  }
+  /**
+   * Seals everything anonymize() is about to overwrite. Runs in the same
+   * transaction as the overwrite, on rows locked by retentionBatch and the
+   * lock reads below, so an archive failure leaves every original in place.
+   */
+  private async archiveOrders(rows: Order[]): Promise<void> {
+    const ids = rows.map((row) => row.id);
+    const stops = await this.stops.lockForRetention(ids);
+    const history = await this.history.lockRemarksForRetention(ids);
+    const pods = await this.pod.lockRemarksForRetention(ids);
+    const pickups = await this.pickup.lockRemarksForRetention(ids);
+    const joinRemarks =
+      (proofs: { orderId: string; remarks?: string }[]) =>
+      (orderId: string): string | null => {
+        const remarks = proofs
+          .filter((proof) => proof.orderId === orderId && proof.remarks != null)
+          .map((proof) => proof.remarks as string);
+        return remarks.length ? remarks.join('\n') : null;
+      };
+    const podRemarks = joinRemarks(pods);
+    const pickupRemarks = joinRemarks(pickups);
+    for (const order of rows) {
+      const payload: OrderArchivePayload = {
+        order: {
+          recipientName: order.recipientName,
+          recipientContact: order.recipientContact,
+          recipientId: order.recipientId ?? null,
+          pickupAddress: order.pickupAddress,
+          dropoffAddress: order.dropoffAddress,
+          pickupLatitude: order.pickupLatitude,
+          pickupLongitude: order.pickupLongitude,
+          dropoffLatitude: order.dropoffLatitude,
+          dropoffLongitude: order.dropoffLongitude,
+          itemDescription: order.itemDescription,
+          handlingNotes: order.handlingNotes ?? null,
+          cancellationReason: order.cancellationReason ?? null,
+        },
+        stops: stops
+          .filter((stop) => stop.orderId === order.id)
+          .map((stop) => ({
+            stopId: stop.id,
+            stopType: stop.type,
+            contactName: stop.contactName,
+            contactNumber: stop.contactNumber,
+            address: stop.address,
+            riderRemarks: stop.riderRemarks ?? null,
+            latitude: stop.latitude,
+            longitude: stop.longitude,
+          })),
+        statusHistory: history
+          .filter((entry) => entry.orderId === order.id)
+          .map((entry) => ({
+            id: entry.id,
+            toStatus: entry.toStatus,
+            createdAt: entry.createdAt,
+            remarks: entry.remarks ?? null,
+          })),
+        proofOfDeliveryRemarks: podRemarks(order.id),
+        proofOfPickupRemarks: pickupRemarks(order.id),
+      };
+      await this.seal('order', order.id, order.id, payload);
+    }
+  }
   private async sweepEvidence(cutoff: string, record: RetentionRun) {
     const result = record.classes.evidence;
+    if (this.archiveKeyMissing(result, 'evidence')) return;
     if (!this.upload.isStorageConfigured()) {
       result.skippedReason = 'storage_not_configured';
       return;
@@ -415,9 +546,22 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
         }
         result.rowsCleared += await this.uow.run(async () => {
           let count = 0;
-          for (const row of cleared)
+          for (const row of cleared) {
+            // Re-read under lock what clearEvidence is about to overwrite and
+            // seal it first, in the same transaction.
+            const current = await repo.lockForRetention(row.id);
+            if (!current) continue;
+            const currentSignature =
+              'signaturePath' in current ? current.signaturePath : undefined;
+            const willClear =
+              (row.photo !== undefined && current.photoPath === row.photo) ||
+              (row.signature !== undefined &&
+                currentSignature === row.signature);
+            if (!willClear) continue;
+            await this.archiveEvidence(kind, current);
             if (await repo.clearEvidence(row.id, row.photo, row.signature))
               count++;
+          }
           return count;
         });
         if (rows.length < 50) break;
@@ -449,8 +593,10 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
       return false;
     }
   }
-  private async anonymize(ids: string[], at: string): Promise<number> {
-    if (!ids.length) return 0;
+  private async anonymize(rows: Order[], at: string): Promise<number> {
+    if (!rows.length) return 0;
+    const ids = rows.map((row) => row.id);
+    await this.archiveOrders(rows);
     await this.stops.anonymizeForOrders(ids);
     await this.history.clearRemarksForOrders(ids);
     await this.pod.clearRemarksForOrders(ids);
@@ -459,16 +605,18 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
   }
   private async sweepOrders(cutoff: string, at: string, record: RetentionRun) {
     const result = record.classes.orders;
+    if (this.archiveKeyMissing(result, 'orders')) return;
     const excluded = new Set<string>();
     try {
       while (await this.canContinue(record)) {
         let ids: string[] = [];
         try {
           result.anonymized += await this.uow.run(async () => {
-            ids = (await this.orders.retentionBatch(cutoff, [...excluded])).map(
-              (row) => row.id,
-            );
-            return this.anonymize(ids, at);
+            const rows = await this.orders.retentionBatch(cutoff, [
+              ...excluded,
+            ]);
+            ids = rows.map((row) => row.id);
+            return this.anonymize(rows, at);
           });
           if (!ids.length) break;
         } catch (error) {
@@ -488,10 +636,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
                   [...excluded],
                   id,
                 );
-                return this.anonymize(
-                  rows.map((row) => row.id),
-                  at,
-                );
+                return this.anonymize(rows, at);
               });
             } catch (error) {
               excluded.add(id);

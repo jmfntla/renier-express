@@ -654,6 +654,8 @@ class BookingDetail {
     this.etaComputedAt,
     this.etaSource,
     this.editability = const BookingEditability(),
+    this.anonymizedAt,
+    this.hasArchive = false,
   });
 
   factory BookingDetail.fromJson(Map<String, dynamic> json) {
@@ -724,6 +726,8 @@ class BookingDetail {
           ?.toDouble(),
       etaComputedAt: json['etaComputedAt'] as String?,
       etaSource: json['etaSource'] as String?,
+      anonymizedAt: json['anonymizedAt'] as String?,
+      hasArchive: json['hasArchive'] as bool? ?? false,
     );
   }
 
@@ -778,6 +782,14 @@ class BookingDetail {
 
   /// 'xgboost' when model-derived, 'rule_based' for the static fallback.
   final String? etaSource;
+
+  /// When retention removed the personal text from this booking. Admin
+  /// callers only; members, riders and older backends leave it null.
+  final String? anonymizedAt;
+
+  /// Whether the removed text was sealed in the encrypted archive. Admin
+  /// callers only.
+  final bool hasArchive;
 }
 
 /// One page of a list endpoint.
@@ -3082,4 +3094,179 @@ class AccountDeletionRequest {
           .toList(),
     );
   }
+}
+
+/// What one unlock of a booking's encrypted archive returned.
+///
+/// Decrypted personal data: hold it only in the state of the widget that
+/// asked for it, never in a cache, provider or storage.
+class BookingArchive {
+  const BookingArchive({
+    required this.orderId,
+    required this.referenceCode,
+    required this.unlockedAt,
+    required this.stops,
+    required this.statusHistory,
+    this.order,
+    this.proofOfDelivery,
+    this.proofOfPickup,
+  });
+
+  factory BookingArchive.fromJson(Map<String, dynamic> json) {
+    final order = json['order'];
+    final delivery = json['proofOfDelivery'];
+    final pickup = json['proofOfPickup'];
+    return BookingArchive(
+      orderId: json['orderId'] as String? ?? '',
+      referenceCode: json['referenceCode'] as String? ?? '',
+      unlockedAt: json['unlockedAt'] as String? ?? '',
+      order: order is Map<String, dynamic>
+          ? ArchivedOrder.fromJson(order)
+          : null,
+      stops: ((json['stops'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ArchivedStop.fromJson)
+          .toList(),
+      statusHistory: ((json['statusHistory'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ArchivedStatusNote.fromJson)
+          .toList(),
+      proofOfDelivery: delivery is Map<String, dynamic>
+          ? ArchivedProof.fromJson(delivery)
+          : null,
+      proofOfPickup: pickup is Map<String, dynamic>
+          ? ArchivedProof.fromJson(pickup)
+          : null,
+    );
+  }
+
+  final String orderId;
+  final String referenceCode;
+  final String unlockedAt;
+  final ArchivedOrder? order;
+  final List<ArchivedStop> stops;
+  final List<ArchivedStatusNote> statusHistory;
+  final ArchivedProof? proofOfDelivery;
+  final ArchivedProof? proofOfPickup;
+}
+
+class ArchivedOrder {
+  const ArchivedOrder({
+    this.recipientName,
+    this.recipientContact,
+    this.pickupAddress,
+    this.dropoffAddress,
+    this.itemDescription,
+    this.handlingNotes,
+    this.cancellationReason,
+  });
+
+  factory ArchivedOrder.fromJson(Map<String, dynamic> json) => ArchivedOrder(
+    recipientName: json['recipientName'] as String?,
+    recipientContact: json['recipientContact'] as String?,
+    pickupAddress: json['pickupAddress'] as String?,
+    dropoffAddress: json['dropoffAddress'] as String?,
+    itemDescription: json['itemDescription'] as String?,
+    handlingNotes: json['handlingNotes'] as String?,
+    cancellationReason: json['cancellationReason'] as String?,
+  );
+
+  final String? recipientName;
+  final String? recipientContact;
+  final String? pickupAddress;
+  final String? dropoffAddress;
+  final String? itemDescription;
+  final String? handlingNotes;
+  final String? cancellationReason;
+}
+
+class ArchivedStop {
+  const ArchivedStop({
+    this.stopId,
+    this.stopType,
+    this.contactName,
+    this.contactNumber,
+    this.address,
+    this.riderRemarks,
+  });
+
+  factory ArchivedStop.fromJson(Map<String, dynamic> json) => ArchivedStop(
+    stopId: json['stopId'] as String?,
+    stopType: json['stopType'] as String?,
+    contactName: json['contactName'] as String?,
+    contactNumber: json['contactNumber'] as String?,
+    address: json['address'] as String?,
+    riderRemarks: json['riderRemarks'] as String?,
+  );
+
+  final String? stopId;
+  final String? stopType;
+  final String? contactName;
+  final String? contactNumber;
+  final String? address;
+  final String? riderRemarks;
+}
+
+class ArchivedStatusNote {
+  const ArchivedStatusNote({
+    this.id,
+    this.toStatus,
+    this.createdAt,
+    this.remarks,
+  });
+
+  factory ArchivedStatusNote.fromJson(Map<String, dynamic> json) =>
+      ArchivedStatusNote(
+        id: json['id'] as String?,
+        toStatus: json['toStatus'] as String?,
+        createdAt: json['createdAt'] as String?,
+        remarks: json['remarks'] as String?,
+      );
+
+  final String? id;
+  final String? toStatus;
+  final String? createdAt;
+  final String? remarks;
+}
+
+class ArchivedProof {
+  const ArchivedProof({this.remarks});
+
+  factory ArchivedProof.fromJson(Map<String, dynamic> json) =>
+      ArchivedProof(remarks: json['remarks'] as String?);
+
+  final String? remarks;
+}
+
+/// One recorded attempt to open a booking's archive.
+class BookingArchiveUnlock {
+  const BookingArchiveUnlock({
+    required this.id,
+    required this.adminName,
+    required this.reason,
+    required this.outcome,
+    required this.createdAt,
+    this.adminId,
+  });
+
+  factory BookingArchiveUnlock.fromJson(Map<String, dynamic> json) =>
+      BookingArchiveUnlock(
+        id: json['id'] as String? ?? '',
+        adminId: json['adminId'] as String?,
+        adminName: json['adminName'] as String? ?? '',
+        reason: json['reason'] as String? ?? '',
+        outcome: json['outcome'] as String? ?? 'opened',
+        createdAt: json['createdAt'] as String? ?? '',
+      );
+
+  final String id;
+  final String? adminId;
+  final String adminName;
+  final String reason;
+
+  /// `opened` or `failed`.
+  final String outcome;
+  final String createdAt;
+
+  bool get failed => outcome == 'failed';
 }

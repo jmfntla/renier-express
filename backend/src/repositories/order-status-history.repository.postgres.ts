@@ -79,6 +79,16 @@ export class PostgresOrderStatusHistoryRepository extends OrderStatusHistoryRepo
     return rowToHistory(rows[0]);
   }
 
+  async lockRemarksForRetention(
+    orderIds: string[],
+  ): Promise<OrderStatusHistory[]> {
+    const { rows } = await this.pg.query<OrderStatusHistoryRow>(
+      'SELECT * FROM order_status_history WHERE order_id = ANY($1::uuid[]) AND remarks IS NOT NULL ORDER BY order_id, created_at, id FOR UPDATE',
+      [orderIds],
+    );
+    return rows.map(rowToHistory);
+  }
+
   async clearRemarksForOrders(ids: string[]): Promise<void> {
     await this.pg.query(
       `UPDATE order_status_history SET remarks = NULL WHERE order_id = ANY($1::uuid[])`,

@@ -18,5 +18,13 @@ export abstract class OrderStatusHistoryRepository {
     input: CreateOrderStatusHistoryInput,
   ): Promise<OrderStatusHistory>;
 
+  /**
+   * Row-locks and returns the orders' history rows that carry remarks, so
+   * retention can archive them before clearRemarksForOrders. Call inside a
+   * UnitOfWork.
+   */
+  abstract lockRemarksForRetention(
+    orderIds: string[],
+  ): Promise<OrderStatusHistory[]>;
   abstract clearRemarksForOrders(ids: string[]): Promise<void>;
 }

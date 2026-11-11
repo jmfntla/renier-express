@@ -193,6 +193,7 @@ class _AdminDataRetentionScreenState
     'storage_not_configured' => 'Photo storage is not set up',
     'restore_point_check_failed' =>
       'Paused: could not check for a simulation test',
+    'archive_key_missing' => 'Paused: the archive key is not set up.',
     _ => reason,
   };
 

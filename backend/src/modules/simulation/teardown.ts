@@ -80,6 +80,21 @@ const STEPS: Step[] = [
             OR order_id IN (SELECT id::text FROM _sim_orders)`,
   },
   {
+    // order_id is NO ACTION, so archived seeded orders would otherwise block
+    // the orders delete below. Archives carry no tag of their own.
+    label: 'encrypted_archives',
+    sql: `DELETE FROM encrypted_archives
+           WHERE order_id IN (SELECT id FROM _sim_orders)`,
+  },
+  {
+    // A seeded admin unlocking a real order leaves a row that would block
+    // deleting that admin, the same as order_status_history.changed_by.
+    label: 'archive_unlocks',
+    sql: `DELETE FROM archive_unlocks
+           WHERE order_id IN (SELECT id FROM _sim_orders)
+              OR admin_id IN (SELECT id FROM _sim_profiles)`,
+  },
+  {
     label: 'notifications',
     sql: `DELETE FROM notifications WHERE test_run_id = $1
             OR recipient_id IN (SELECT id FROM _sim_profiles)`,

@@ -34,6 +34,7 @@ import { StopRepository } from '../../repositories/stop.repository';
 import { ReferenceCodeRepository } from '../../repositories/reference-code.repository';
 import { RiderLocationRepository } from '../../repositories/rider-location.repository';
 import { UnitOfWork } from '../../repositories/unit-of-work';
+import { EncryptedArchiveRepository } from '../../repositories/encrypted-archive.repository';
 import { AppStore } from '../../store/app.store';
 import {
   HubId,
@@ -163,6 +164,7 @@ export class BookingService {
     private readonly referenceCodes: ReferenceCodeRepository,
     private readonly unitOfWork: UnitOfWork,
     private readonly riderLocations: RiderLocationRepository,
+    private readonly archives: EncryptedArchiveRepository,
   ) {}
 
   private getHubCoordinates(): Record<
@@ -433,8 +435,20 @@ export class BookingService {
         }
       : undefined;
 
+    // When retention ran and whether the original details were archived is
+    // for admins only; members and riders get the booking without either.
+    const { anonymizedAt, ...bookingFields } = order;
+    const archiveState =
+      user.role === 'admin'
+        ? {
+            anonymizedAt: anonymizedAt ?? null,
+            hasArchive: await this.archives.existsForOrder(order.id),
+          }
+        : {};
+
     return {
-      ...order,
+      ...bookingFields,
+      ...archiveState,
       history: await this.history.listForOrder(order.id),
       pickupStop,
       deliveryStop,

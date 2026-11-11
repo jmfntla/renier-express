@@ -292,7 +292,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const _InfoPage(
       title: 'Privacy Policy',
-      version: 'Version 8 November 2026',
+      version: 'Version 11 November 2026',
       sections: [
         _Section(
           heading: 'Information We Collect',
@@ -387,8 +387,16 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   'to deliver your bookings and to meet legal, tax '
                   'and accounting requirements. Booking and payment '
                   'records are kept as Philippine tax rules '
-                  'require. Rider location history is deleted after '
-                  '48 hours.',
+                  'require. When an older completed booking is '
+                  'cleaned up, the recipient\'s name, contact '
+                  'number, addresses, item description and notes '
+                  'are removed from it and kept in an encrypted '
+                  'archive with no end date, so we can handle '
+                  'disputes and legal requests. Only administrators '
+                  'can open the archive, one booking at a time, and '
+                  'every opening is recorded. Delivery photos and '
+                  'signatures are deleted, not archived. Rider '
+                  'location history is deleted after 48 hours.',
             ),
           ],
         ),

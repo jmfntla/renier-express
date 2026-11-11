@@ -1,4 +1,5 @@
 import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
+import { ArchiveModule } from './modules/archive/archive.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -31,6 +32,7 @@ import { SimulationModule } from './modules/simulation/simulation.module';
 import { SimulationJournalGuardService } from './modules/simulation/simulation-journal-guard.service';
 import { TestSupportModule } from './modules/test-support/test-support.module';
 import { ClockModule } from './common/clock/clock.module';
+import { ArchiveCryptoModule } from './common/crypto/archive-crypto.module';
 import { StoreModule } from './store/store.module';
 import { SystemConfigBootstrapService } from './store/system-config-bootstrap.service';
 import { NotificationPreferencesBootstrapService } from './store/notification-preferences-bootstrap.service';
@@ -52,6 +54,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     }),
     StoreModule,
     ClockModule,
+    ArchiveCryptoModule,
     PostgresModule,
     RepositoriesModule,
     SettingsModule,
@@ -77,6 +80,7 @@ import { RepositoriesModule } from './repositories/repositories.module';
     ReconciliationModule,
     AccountModule,
     AccountDeletionModule,
+    ArchiveModule,
     TestSupportModule,
     // Bootstrap-time exclusion, not a runtime check: with the flag off the
     // simulation routes are never registered, so a misconfigured guard cannot

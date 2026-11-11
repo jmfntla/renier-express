@@ -31,6 +31,8 @@ import {
   addDaysToDateKey,
   philippineDateKey,
 } from '../common/utils/philippine-time';
+import type { EncryptedArchive } from '../repositories/encrypted-archive.repository';
+import type { ArchiveUnlock } from '../repositories/archive-unlock.repository';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -70,6 +72,23 @@ function mergeNotificationPreferences(
 @Injectable()
 export class AppStore {
   private deletionRequests: DeletionRequest[] = [];
+  private encryptedArchives: EncryptedArchive[] = [];
+  private archiveUnlocks: ArchiveUnlock[] = [];
+
+  listEncryptedArchives() {
+    return [...this.encryptedArchives];
+  }
+  addEncryptedArchive(entry: EncryptedArchive) {
+    this.encryptedArchives.push(entry);
+    return entry;
+  }
+  listArchiveUnlocks() {
+    return [...this.archiveUnlocks];
+  }
+  addArchiveUnlock(unlock: ArchiveUnlock) {
+    this.archiveUnlocks.push(unlock);
+    return unlock;
+  }
 
   listDeletionRequests() {
     return [...this.deletionRequests];
@@ -1308,6 +1327,10 @@ export class AppStore {
     return this.proofOfPickup.find((pop) => pop.orderId === orderId);
   }
 
+  listProofOfPickup(): ProofOfPickup[] {
+    return [...this.proofOfPickup];
+  }
+
   createRating(input: Omit<Rating, 'id' | 'createdAt'>): Rating {
     const rating = { id: randomUUID(), createdAt: nowIso(), ...input };
     this.ratings.push(rating);
@@ -1604,6 +1627,17 @@ export class AppStore {
     this.deviceTokens = this.deviceTokens.filter((entry) => !matches(entry));
     this.stops = this.stops.filter((entry) => !matches(entry));
     this.batches = this.batches.filter((entry) => !matches(entry));
+    const removedOrderIds = new Set(
+      this.orders.filter(matches).map((order) => order.id),
+    );
+    this.encryptedArchives = this.encryptedArchives.filter(
+      (entry) => !removedOrderIds.has(entry.orderId),
+    );
+    this.archiveUnlocks = this.archiveUnlocks.filter(
+      (unlock) =>
+        !removedOrderIds.has(unlock.orderId) &&
+        !testProfileIds.has(unlock.adminId),
+    );
     this.orders = this.orders.filter((entry) => !matches(entry));
     this.deletionRequests = this.deletionRequests.filter(
       (request) => !testProfileIds.has(request.profileId),

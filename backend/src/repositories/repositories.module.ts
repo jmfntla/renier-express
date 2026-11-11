@@ -70,6 +70,12 @@ import { PostgresNotificationPreferencesRepository } from './notification-prefer
 import { SystemConfigRepository } from './system-config.repository';
 import { InMemorySystemConfigRepository } from './system-config.repository.memory';
 import { PostgresSystemConfigRepository } from './system-config.repository.postgres';
+import { EncryptedArchiveRepository } from './encrypted-archive.repository';
+import { InMemoryEncryptedArchiveRepository } from './encrypted-archive.repository.memory';
+import { PostgresEncryptedArchiveRepository } from './encrypted-archive.repository.postgres';
+import { ArchiveUnlockRepository } from './archive-unlock.repository';
+import { InMemoryArchiveUnlockRepository } from './archive-unlock.repository.memory';
+import { PostgresArchiveUnlockRepository } from './archive-unlock.repository.postgres';
 
 interface ModeCtors {
   postgres: (pg: PgService) => object;
@@ -180,6 +186,14 @@ const providers: Provider[] = [
     postgres: (pg) => new PostgresSystemConfigRepository(pg),
     memory: () => new InMemorySystemConfigRepository(),
   }),
+  repoProvider(EncryptedArchiveRepository, {
+    postgres: (pg) => new PostgresEncryptedArchiveRepository(pg),
+    memory: (store) => new InMemoryEncryptedArchiveRepository(store),
+  }),
+  repoProvider(ArchiveUnlockRepository, {
+    postgres: (pg) => new PostgresArchiveUnlockRepository(pg),
+    memory: (store) => new InMemoryArchiveUnlockRepository(store),
+  }),
 ];
 
 @Global()
@@ -208,6 +222,8 @@ const providers: Provider[] = [
     RemittanceRepository,
     NotificationPreferencesRepository,
     SystemConfigRepository,
+    EncryptedArchiveRepository,
+    ArchiveUnlockRepository,
   ],
 })
 export class RepositoriesModule {}
