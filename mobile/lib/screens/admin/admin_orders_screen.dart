@@ -1716,7 +1716,10 @@ class _BatchManagementCard extends StatelessWidget {
                         side: _needsAttention
                             ? null
                             : const BorderSide(color: AppColors.borderStrong),
-                        minimumSize: const Size.fromHeight(44),
+                        // 48 is Material's touch target. At 44 the
+                        // padded hit box still reached 48, but the button
+                        // the admin sees was 4dp short of it.
+                        minimumSize: const Size.fromHeight(48),
                       ),
                     ),
                   ),

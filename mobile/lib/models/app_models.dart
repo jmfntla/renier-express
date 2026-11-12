@@ -1087,6 +1087,7 @@ class BatchStopDetail {
     this.itemDescription,
     this.preferredPickupDate,
     this.preferredDeliveryDate,
+    this.pickupBatchId,
   });
 
   factory BatchStopDetail.fromJson(Map<String, dynamic> json) {
@@ -1118,6 +1119,7 @@ class BatchStopDetail {
       itemDescription: json['itemDescription'] as String?,
       preferredPickupDate: json['preferredPickupDate'] as String?,
       preferredDeliveryDate: json['preferredDeliveryDate'] as String?,
+      pickupBatchId: json['pickupBatchId'] as String?,
     );
   }
 
@@ -1148,6 +1150,10 @@ class BatchStopDetail {
   final String? itemDescription;
   final String? preferredPickupDate;
   final String? preferredDeliveryDate;
+
+  /// For a stop waiting for a batch: the batch its order's pickup is in. Only
+  /// sent by the unassigned-stop lists; a same-day delivery can only go there.
+  final String? pickupBatchId;
 
   StopKind get kind => StopKind.parse(type);
 

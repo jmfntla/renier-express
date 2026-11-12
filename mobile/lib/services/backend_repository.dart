@@ -782,6 +782,32 @@ class BackendRepository {
     );
   }
 
+  /// Stops on [date] waiting for a batch: never batched, or removed from one.
+  Future<List<BatchStopDetail>> unassignedStops(
+    String accessToken, {
+    required String date,
+    bool forceRefresh = false,
+  }) {
+    return _readThroughCache(
+      'admin.batches:unassigned:$date',
+      forceRefresh: forceRefresh,
+      loader: () async {
+        final response =
+            await _apiClient.get(
+                  '/admin/batches/unassigned-stops',
+                  accessToken: accessToken,
+                  queryParameters: {'date': date},
+                )
+                as List<dynamic>;
+        return response
+            .map(
+              (item) => BatchStopDetail.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
+      },
+    );
+  }
+
   Future<BatchGenerationResult> generateBatches(
     String accessToken, {
     required DateTime date,
