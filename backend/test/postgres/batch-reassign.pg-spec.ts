@@ -218,27 +218,13 @@ describe('Reassigning a booking between draft batches over Postgres', () => {
 
   it('moves a same-day booking (pickup and delivery) from A to B', async () => {
     const { order, batchA, batchB, pickup } = await removeThenAdd(true);
-    const rows = await dumpRows(order.id, [batchA.id, batchB.id]);
-    const delivery = (rows.stops as Array<{ id: string; type: string }>).find(
+
+    // The delivery came out of A with its pickup. Putting the pickup in B
+    // brings the delivery along: the two have to ride in one batch.
+    const final = await dumpRows(order.id, [batchA.id, batchB.id]);
+    const delivery = (final.stops as Array<{ id: string; type: string }>).find(
       (s) => s.type === 'delivery',
     )!;
-
-    // The delivery came out of A with its pickup; it has to be offered to B
-    // and accepted now that the pickup is there.
-    const eligible = await http()
-      .get(`/admin/batches/${batchB.id}/eligible-stops`)
-      .set(auth())
-      .expect(200);
-    expect((eligible.body as Array<{ id: string }>).map((s) => s.id)).toContain(
-      delivery.id,
-    );
-    await http()
-      .patch(`/admin/stops/${delivery.id}/move`)
-      .set(auth())
-      .send({ targetBatchId: batchB.id })
-      .expect(200);
-
-    const final = await dumpRows(order.id, [batchA.id, batchB.id]);
     expect(final.stops).toEqual([
       expect.objectContaining({ id: delivery.id, batch_id: batchB.id }),
       expect.objectContaining({ id: pickup.id, batch_id: batchB.id }),
@@ -246,6 +232,62 @@ describe('Reassigning a booking between draft batches over Postgres', () => {
     expect(final.batches).toEqual([
       expect.objectContaining({ id: batchA.id, stop_count: 0 }),
       expect.objectContaining({ id: batchB.id, stop_count: 2 }),
+    ]);
+  });
+
+  it('moves a same-day delivery removed on its own into another batch, taking its pickup', async () => {
+    const { order, batchA, batchB, pickup, delivery } = await seed({
+      sameDay: true,
+    });
+
+    // The admin removes only the delivery; its pickup stays in batch A.
+    await http()
+      .patch(`/admin/stops/${delivery!.id}/move`)
+      .set(auth())
+      .send({ targetBatchId: null })
+      .expect(200);
+
+    // Assigning it to B, a batch it was never in, has to work and take the
+    // pickup out of A with it.
+    await http()
+      .patch(`/admin/stops/${delivery!.id}/move`)
+      .set(auth())
+      .send({ targetBatchId: batchB.id })
+      .expect(200);
+
+    const final = await dumpRows(order.id, [batchA.id, batchB.id]);
+    expect(final.stops).toEqual([
+      expect.objectContaining({ id: delivery!.id, batch_id: batchB.id }),
+      expect.objectContaining({ id: pickup.id, batch_id: batchB.id }),
+    ]);
+    expect(final.batches).toEqual([
+      expect.objectContaining({ id: batchA.id, stop_count: 0 }),
+      expect.objectContaining({ id: batchB.id, stop_count: 2 }),
+    ]);
+  });
+
+  it('refuses a same-day delivery whose pickup sits in a confirmed batch', async () => {
+    const { order, batchA, batchB, pickup, delivery } = await seed({
+      sameDay: true,
+    });
+    await pg.query(`UPDATE stops SET batch_id = NULL WHERE id = $1`, [
+      delivery!.id,
+    ]);
+    await pg.query(`UPDATE batches SET is_confirmed = true WHERE id = $1`, [
+      batchA.id,
+    ]);
+
+    const res = await http()
+      .patch(`/admin/stops/${delivery!.id}/move`)
+      .set(auth())
+      .send({ targetBatchId: batchB.id })
+      .expect(400);
+    expect(res.body.message).toContain('confirmed');
+
+    const final = await dumpRows(order.id, [batchA.id, batchB.id]);
+    expect(final.stops).toEqual([
+      expect.objectContaining({ id: delivery!.id, batch_id: null }),
+      expect.objectContaining({ id: pickup.id, batch_id: batchA.id }),
     ]);
   });
 

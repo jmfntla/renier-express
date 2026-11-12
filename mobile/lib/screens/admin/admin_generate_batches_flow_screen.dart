@@ -713,10 +713,10 @@ class _AdminGenerateBatchesFlowScreenState
       builder: (context) => _ManageUnassignedStopsSheet(
         unassignedStops: _unassignedStops,
         reviewBatches: _reviewBatches,
-        pickupBatchIdByOrderId: {
+        batchIdByOrderStop: {
           for (final detail in _reviewBatchDetails.values)
             for (final stop in detail.stops)
-              if (stop.type == 'pickup') stop.orderId: detail.id,
+              '${stop.orderId}|${stop.type}': detail.id,
         },
         accessToken: token,
       ),
@@ -3330,16 +3330,16 @@ class _ManageUnassignedStopsSheet extends ConsumerStatefulWidget {
     required this.unassignedStops,
     required this.reviewBatches,
     required this.accessToken,
-    this.pickupBatchIdByOrderId = const {},
+    this.batchIdByOrderStop = const {},
   });
 
   final List<BatchStopDetail> unassignedStops;
   final List<BatchSummary> reviewBatches;
   final String accessToken;
 
-  /// The draft batch each still-batched pickup sits in, by order id. A
-  /// same-day delivery can only join its pickup's batch.
-  final Map<String, String> pickupBatchIdByOrderId;
+  /// The draft batch each batched stop sits in, keyed `orderId|type`. A
+  /// loose same-day stop came out of the batch its partner is still in.
+  final Map<String, String> batchIdByOrderStop;
 
   @override
   ConsumerState<_ManageUnassignedStopsSheet> createState() =>
@@ -3352,16 +3352,15 @@ class _ManageUnassignedStopsSheetState
   final Map<String, String?> _pickedBatchId = {};
   final Set<String> _assigningIds = {};
 
-  /// The batch each stop was assigned to here, so a same-day delivery can
-  /// follow its pickup and the stop counts stay current.
-  final Map<String, String> _assignedBatchByStop = {};
+  /// How many stops each batch gained (or lost) here, so the counts in the
+  /// dropdown labels stay current until the review reloads.
+  final Map<String, int> _countDelta = {};
 
   /// Why the last attempt for a stop was refused. Shown on that stop's card:
   /// a SnackBar would be drawn underneath this sheet, where nobody sees it.
   final Map<String, String> _errors = {};
 
-  static bool _isSameDayDelivery(BatchStopDetail stop) {
-    if (stop.type != 'delivery') return false;
+  static bool _isSameDay(BatchStopDetail stop) {
     final pickupDate = stop.preferredPickupDate;
     final deliveryDate = stop.preferredDeliveryDate;
     if (pickupDate == null || deliveryDate == null) return false;
@@ -3369,76 +3368,65 @@ class _ManageUnassignedStopsSheetState
     return pickupDate.substring(0, 10) == deliveryDate.substring(0, 10);
   }
 
-  /// The batches the server will accept this stop into, mirroring
-  /// BatchService.moveStop: same hub, and a same-day delivery only into the
-  /// batch that holds its pickup. Offering anything else only produces a
-  /// refusal. When nothing qualifies, [blocked] says why.
-  ({List<BatchSummary> targets, bool followsPickup, String? blocked})
+  static String _partnerType(BatchStopDetail stop) =>
+      stop.type == 'pickup' ? 'delivery' : 'pickup';
+
+  /// The other half of a same-day booking when it is loose in this sheet too.
+  BatchStopDetail? _loosePartnerOf(BatchStopDetail stop) {
+    if (!_isSameDay(stop)) return null;
+    return widget.unassignedStops
+        .where(
+          (s) =>
+              s.orderId == stop.orderId &&
+              s.type == _partnerType(stop) &&
+              !_assignedIds.contains(s.id),
+        )
+        .firstOrNull;
+  }
+
+  /// The batch a loose same-day stop came out of: the one its partner is
+  /// still in. Null when the partner is loose too, or the stop is next-day.
+  String? _homeBatchOf(BatchStopDetail stop) {
+    if (!_isSameDay(stop) || _loosePartnerOf(stop) != null) return null;
+    final key = '${stop.orderId}|${_partnerType(stop)}';
+    return (stop.type == 'delivery' ? stop.pickupBatchId : null) ??
+        widget.batchIdByOrderStop[key];
+  }
+
+  /// Every draft batch from the stop's hub, except the one it came out of.
+  /// The server moves a same-day stop's partner along with it, so any of
+  /// them is accepted. When nothing qualifies, [blocked] says why.
+  ({List<BatchSummary> targets, String? homeBatchId, String? blocked})
   _optionsFor(BatchStopDetail stop) {
-    final sameHub = widget.reviewBatches
-        .where((batch) => batch.hub == stop.assignedHub)
+    final homeBatchId = _homeBatchOf(stop);
+    final targets = widget.reviewBatches
+        .where(
+          (batch) => batch.hub == stop.assignedHub && batch.id != homeBatchId,
+        )
         .toList();
-    if (_isSameDayDelivery(stop)) {
-      final pickupHere = widget.unassignedStops
-          .where((s) => s.orderId == stop.orderId && s.type == 'pickup')
-          .firstOrNull;
-      final String? pickupBatchId;
-      if (pickupHere != null) {
-        pickupBatchId = _assignedBatchByStop[pickupHere.id];
-        if (pickupBatchId == null) {
-          return (
-            targets: const [],
-            followsPickup: true,
-            blocked:
-                'Assign the pickup first. A same-day delivery goes in the same batch as its pickup.',
-          );
-        }
-      } else {
-        pickupBatchId =
-            stop.pickupBatchId ?? widget.pickupBatchIdByOrderId[stop.orderId];
-      }
-      if (pickupBatchId != null) {
-        final pickupBatch = sameHub
-            .where((batch) => batch.id == pickupBatchId)
-            .toList();
-        if (pickupBatch.isEmpty) {
-          return (
-            targets: const [],
-            followsPickup: true,
-            blocked:
-                "Its pickup is not in a draft batch for this day, so this delivery cannot be added. Use Redo batches.",
-          );
-        }
-        return (targets: pickupBatch, followsPickup: true, blocked: null);
-      }
-    }
-    if (sameHub.isEmpty) {
+    if (targets.isEmpty) {
       return (
         targets: const [],
-        followsPickup: false,
-        blocked:
-            "There is no draft batch from this stop's hub on this day. Use Redo batches.",
+        homeBatchId: homeBatchId,
+        blocked: homeBatchId != null
+            ? "There is no other draft batch from this stop's hub on this day. Use Redo batches."
+            : "There is no draft batch from this stop's hub on this day. Use Redo batches.",
       );
     }
-    return (targets: sameHub, followsPickup: false, blocked: null);
+    return (targets: targets, homeBatchId: homeBatchId, blocked: null);
   }
 
   int _stopCountOf(BatchSummary batch) =>
-      batch.stopCount +
-      _assignedBatchByStop.values.where((id) => id == batch.id).length;
+      batch.stopCount + (_countDelta[batch.id] ?? 0);
 
   String? _selectionFor(
     BatchStopDetail stop,
-    ({List<BatchSummary> targets, bool followsPickup, String? blocked})
+    ({List<BatchSummary> targets, String? homeBatchId, String? blocked})
     options,
   ) {
     final picked = _pickedBatchId[stop.id];
     if (picked != null && options.targets.any((batch) => batch.id == picked)) {
       return picked;
-    }
-    // A delivery that has to ride with its pickup has exactly one place to go.
-    if (options.followsPickup && options.targets.length == 1) {
-      return options.targets.single.id;
     }
     return null;
   }
@@ -3537,6 +3525,9 @@ class _ManageUnassignedStopsSheetState
                                     ),
                                 ],
                                 blockedReason: options.blocked,
+                                note: options.homeBatchId == null
+                                    ? null
+                                    : 'Its ${_partnerType(stop)} moves with it. Same-day stops stay in one batch.',
                                 error: _errors[stop.id],
                                 selectedBatchId: selected,
                                 isAssigning: _assigningIds.contains(stop.id),
@@ -3578,6 +3569,10 @@ class _ManageUnassignedStopsSheetState
   }
 
   Future<void> _assign(BatchStopDetail stop, String batchId) async {
+    // Read before the move: the server takes a same-day stop's partner along,
+    // out of its batch or out of this list.
+    final loosePartner = _loosePartnerOf(stop);
+    final homeBatchId = _homeBatchOf(stop);
     setState(() {
       _assigningIds.add(stop.id);
       _errors.remove(stop.id);
@@ -3589,7 +3584,15 @@ class _ManageUnassignedStopsSheetState
       if (!mounted) return;
       setState(() {
         _assignedIds.add(stop.id);
-        _assignedBatchByStop[stop.id] = batchId;
+        _countDelta.update(batchId, (n) => n + 1, ifAbsent: () => 1);
+        if (loosePartner != null) {
+          _assignedIds.add(loosePartner.id);
+          _countDelta.update(batchId, (n) => n + 1, ifAbsent: () => 1);
+        }
+        if (homeBatchId != null) {
+          _countDelta.update(batchId, (n) => n + 1, ifAbsent: () => 1);
+          _countDelta.update(homeBatchId, (n) => n - 1, ifAbsent: () => -1);
+        }
       });
     } catch (error) {
       if (mounted) {
@@ -3736,6 +3739,7 @@ class _UnassignedStopCard extends StatelessWidget {
     required this.onBatchSelected,
     required this.onAssign,
     this.blockedReason,
+    this.note,
     this.error,
   });
 
@@ -3750,6 +3754,9 @@ class _UnassignedStopCard extends StatelessWidget {
 
   /// Why no batch can take this stop right now.
   final String? blockedReason;
+
+  /// What else the move will do, such as bringing a same-day partner along.
+  final String? note;
 
   /// Why the last attempt was refused.
   final String? error;
@@ -3814,8 +3821,7 @@ class _UnassignedStopCard extends StatelessWidget {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             // initialValue is only read once, so rebuild the field when the
-            // choices or the forced choice change (a delivery whose pickup was
-            // just assigned).
+            // choices or the selection change.
             key: ValueKey(
               '${stop.id}|${options.map((o) => o.id).join(',')}|$selectedBatchId',
             ),
@@ -3837,6 +3843,15 @@ class _UnassignedStopCard extends StatelessWidget {
                 ? onBatchSelected
                 : null,
           ),
+          if (blockedReason == null && note != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              note!,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
           if (blockedReason != null) ...[
             const SizedBox(height: 8),
             Text(

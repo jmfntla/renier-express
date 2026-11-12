@@ -287,6 +287,18 @@ void main() {
     deliveryCount: 1,
     orderCount: 3,
   );
+  final thirdDraftBatch = BatchSummary(
+    id: 'B-2026-0407-003',
+    hub: 'makati',
+    stopCount: 2,
+    status: 'Draft',
+    batchDate: batchDate,
+    isConfirmed: false,
+    isRouteOptimized: false,
+    pickupCount: 1,
+    deliveryCount: 1,
+    orderCount: 2,
+  );
   final rider = AdminRiderSummary(
     id: 'rider-1',
     profileId: 'profile-1',
@@ -1163,10 +1175,10 @@ void main() {
         capacitySummary: base.capacitySummary,
         generationResult: BatchGenerationResult(
           date: batchDate,
-          batches: [draftBatch, secondDraftBatch],
+          batches: [draftBatch, secondDraftBatch, thirdDraftBatch],
           unassignedStops: [pickup, delivery],
         ),
-        batchesForReview: [draftBatch, secondDraftBatch],
+        batchesForReview: [draftBatch, secondDraftBatch, thirdDraftBatch],
         riders: base.riders,
         batchDetailsById: base.batchDetailsById,
       );
@@ -1222,51 +1234,33 @@ void main() {
 
     final sheet = find.byType(BottomSheet);
 
-    testWidgets('offers a stop only the batches it can go into', (
-      tester,
-    ) async {
+    testWidgets('offers a stop every batch in its hub', (tester) async {
       await openSheet(tester, repoWithOrphans());
 
-      // The pickup is a Makati stop: the Bulacan draft is not an option.
-      expect(pickers(tester)[0].items!.map((item) => item.value), [
-        secondDraftBatch.id,
-      ]);
-      // A same-day delivery has to ride with its pickup, which has no batch
-      // yet, so it cannot be assigned until the pickup is.
-      expect(pickers(tester)[1].onChanged, isNull);
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text(
-            'Assign the pickup first. A same-day delivery goes in the same batch as its pickup.',
-          ),
-        ),
-        findsOneWidget,
-      );
+      // Both halves are loose, so either can go into any Makati draft. The
+      // Bulacan draft is not an option.
+      for (final picker in pickers(tester)) {
+        expect(picker.items!.map((item) => item.value), [
+          secondDraftBatch.id,
+          thirdDraftBatch.id,
+        ]);
+        expect(picker.onChanged, isNotNull);
+      }
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a same-day delivery follows its pickup into the batch', (
+    testWidgets('assigning one half of a same-day booking places the other', (
       tester,
     ) async {
       final repo = repoWithOrphans();
       await openSheet(tester, repo);
 
-      await pick(tester, 0, '${secondDraftBatch.displayCode} - 3 stops');
+      await pick(tester, 0, '${thirdDraftBatch.displayCode} - 2 stops');
       await assign(tester, pickup.id);
 
-      // Only the delivery is left, and its one option is the pickup's batch,
-      // already chosen.
-      final deliveryPicker = pickers(tester).single;
-      expect(deliveryPicker.items!.map((item) => item.value), [
-        secondDraftBatch.id,
-      ]);
-      expect(deliveryPicker.value, secondDraftBatch.id);
-      await assign(tester, delivery.id);
-
+      // The server brought the delivery along, so nothing is left to place.
       expect(repo.moveCalls, [
-        (stopId: pickup.id, targetBatchId: secondDraftBatch.id),
-        (stopId: delivery.id, targetBatchId: secondDraftBatch.id),
+        (stopId: pickup.id, targetBatchId: thirdDraftBatch.id),
       ]);
       expect(
         find.descendant(of: sheet, matching: find.text('All stops assigned')),
@@ -1275,9 +1269,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a refused move is explained inside the sheet', (
-      tester,
-    ) async {
+    testWidgets('a refused move is explained inside the sheet', (tester) async {
       final repo = repoWithOrphans()
         ..onMoveStop = (stopId, targetBatchId) async {
           throw const ApiException('Only draft batches can receive stops.');
@@ -1293,7 +1285,9 @@ void main() {
       expect(
         find.descendant(
           of: sheet,
-          matching: find.textContaining('Only draft batches can receive stops.'),
+          matching: find.textContaining(
+            'Only draft batches can receive stops.',
+          ),
         ),
         findsOneWidget,
       );
@@ -1306,27 +1300,28 @@ void main() {
     ) async {
       // Drafts already exist, so the screen opens straight on the review: no
       // generation result, no editor visit to remember the removal by.
-      final repo = makeRepo(hasDraftsOnEntry: true)
-        ..unassignedOnServer = [
-          BatchStopDetail(
-            id: delivery.id,
-            orderId: delivery.orderId,
-            type: 'delivery',
-            scheduledDate: sameDay,
-            address: delivery.address,
-            latitude: delivery.latitude,
-            longitude: delivery.longitude,
-            contactName: delivery.contactName,
-            contactNumber: delivery.contactNumber,
-            assignedHub: 'makati',
-            isCompleted: false,
-            createdAt: delivery.createdAt,
-            referenceCode: 'RE-SAME-DAY',
-            preferredPickupDate: sameDay,
-            preferredDeliveryDate: sameDay,
-            pickupBatchId: secondDraftBatch.id,
-          ),
-        ];
+      final repo = makeRepo(hasDraftsOnEntry: true);
+      repo.batchesForReview.add(thirdDraftBatch);
+      repo.unassignedOnServer = [
+        BatchStopDetail(
+          id: delivery.id,
+          orderId: delivery.orderId,
+          type: 'delivery',
+          scheduledDate: sameDay,
+          address: delivery.address,
+          latitude: delivery.latitude,
+          longitude: delivery.longitude,
+          contactName: delivery.contactName,
+          contactNumber: delivery.contactNumber,
+          assignedHub: 'makati',
+          isCompleted: false,
+          createdAt: delivery.createdAt,
+          referenceCode: 'RE-SAME-DAY',
+          preferredPickupDate: sameDay,
+          preferredDeliveryDate: sameDay,
+          pickupBatchId: secondDraftBatch.id,
+        ),
+      ];
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.75;
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -1354,13 +1349,25 @@ void main() {
       await tester.tap(find.byKey(TestKeys.adminFlowAssignManually));
       await tester.pumpAndSettle();
 
-      // Its pickup is already in the Makati draft, so that is its only option.
+      // It came out of the second Makati draft, where its pickup still is.
+      // The offer is every other Makati draft, nothing preselected, and the
+      // card says the pickup will move with it.
       final picker = pickers(tester).single;
-      expect(picker.items!.map((item) => item.value), [secondDraftBatch.id]);
-      expect(picker.value, secondDraftBatch.id);
+      expect(picker.items!.map((item) => item.value), [thirdDraftBatch.id]);
+      expect(picker.value, isNull);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text(
+            'Its pickup moves with it. Same-day stops stay in one batch.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      await pick(tester, 0, '${thirdDraftBatch.displayCode} - 2 stops');
       await assign(tester, delivery.id);
       expect(repo.moveCalls, [
-        (stopId: delivery.id, targetBatchId: secondDraftBatch.id),
+        (stopId: delivery.id, targetBatchId: thirdDraftBatch.id),
       ]);
       expect(tester.takeException(), isNull);
     });
@@ -1399,7 +1406,9 @@ void main() {
     );
     await settleWithFonts(tester);
 
-    final pickRider = find.byKey(TestKeys.adminFlowBatchPickRider('B-2026-0407-001'));
+    final pickRider = find.byKey(
+      TestKeys.adminFlowBatchPickRider('B-2026-0407-001'),
+    );
     await tester.ensureVisible(pickRider);
     await tester.pumpAndSettle();
     expectTouchSizedButton(tester, pickRider, 'Selected rider');
