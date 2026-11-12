@@ -69,6 +69,10 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          # Pinned: 3.50 requires Gradle 9.3.1 and the project is on 8.14, so an
+          # unpinned stable broke the mobile-v1.0.20 build. Bump this together
+          # with mobile/android's Gradle and AGP versions.
+          flutter-version: 3.47.9
           channel: stable
           cache: true
 
