@@ -2290,21 +2290,28 @@ export class BatchService {
       );
     }
 
-    // Same-day order: delivery cannot be added to a batch that does not already
-    // contain its pickup — the rider would have nothing to collect first.
-    if (stop.type === 'delivery' && targetBatch) {
-      const order = await this.orders.getById(stop.orderId);
-      if (order && order.preferredPickupDate === order.preferredDeliveryDate) {
-        const allStops = await this.stops.list();
-        const pickupStop = allStops.find(
-          (s) => s.orderId === stop.orderId && s.type === 'pickup',
-        );
-        if (!pickupStop || pickupStop.batchId !== targetBatch.id) {
-          throw new BadRequestException(
-            'For same-day bookings, the pickup must be in the batch before the delivery can be added.',
-          );
-        }
-      }
+    // A same-day order's pickup and delivery ride in one batch: the rider
+    // cannot deliver what they never collected. Moving either stop into a
+    // batch brings the other along, from wherever it sits, so a delivery
+    // removed on its own can go to any batch, not only back to its pickup's.
+    const order = await this.orders.getById(stop.orderId);
+    const isSameDay =
+      !!order && order.preferredPickupDate === order.preferredDeliveryDate;
+    const partner = isSameDay
+      ? (await this.stops.list()).find(
+          (s) => s.orderId === stop.orderId && s.type !== stop.type,
+        )
+      : undefined;
+    const partnerFollows =
+      !!targetBatch && !!partner && partner.batchId !== targetBatch.id;
+    const partnerSourceBatch =
+      partnerFollows && partner?.batchId
+        ? await this.batches.getById(partner.batchId)
+        : undefined;
+    if (partnerSourceBatch?.isConfirmed) {
+      throw new BadRequestException(
+        `Its ${partner!.type} is in a confirmed batch, and same-day stops have to stay together. Reopen that batch first.`,
+      );
     }
 
     const updatedStop = await this.stops.update(stop.id, {
@@ -2315,33 +2322,27 @@ export class BatchService {
         (dto.targetBatchId === undefined ? stop.routeSequenceIndex : null),
     });
 
-    // Same-day order cascade: when a pickup is moved out of its batch (or to a
-    // different batch), the corresponding delivery in the same source batch must
-    // follow — the rider cannot deliver something they never picked up.
-    const pickupBatchChanged =
-      stop.type === 'pickup' &&
-      dto.targetBatchId !== undefined &&
-      dto.targetBatchId !== sourceBatch?.id;
-    if (pickupBatchChanged && sourceBatch) {
-      const order = await this.orders.getById(stop.orderId);
-      if (order && order.preferredPickupDate === order.preferredDeliveryDate) {
-        const allStops = await this.stops.list();
-        const deliveryStop = allStops.find(
-          (s) =>
-            s.orderId === stop.orderId &&
-            s.type === 'delivery' &&
-            s.batchId === sourceBatch.id,
-        );
-        if (deliveryStop) {
-          await this.stops.update(deliveryStop.id, {
-            batchId: dto.targetBatchId,
-            routeSequenceIndex: null,
-          });
-          if (targetBatch) {
-            await this.refreshBatchStopCount(targetBatch.id);
-          }
-        }
+    if (partnerFollows) {
+      await this.stops.update(partner.id, {
+        batchId: targetBatch.id,
+        routeSequenceIndex: null,
+      });
+      if (partnerSourceBatch && partnerSourceBatch.id !== sourceBatch?.id) {
+        await this.refreshBatchStopCount(partnerSourceBatch.id);
       }
+    } else if (
+      // Removing a pickup takes its delivery out of the same batch with it.
+      // Removing a delivery leaves the pickup, so the review screen can tell
+      // which batch it came from.
+      dto.targetBatchId === null &&
+      stop.type === 'pickup' &&
+      sourceBatch &&
+      partner?.batchId === sourceBatch.id
+    ) {
+      await this.stops.update(partner.id, {
+        batchId: null,
+        routeSequenceIndex: null,
+      });
     }
 
     if (sourceBatch) {

@@ -551,8 +551,10 @@ If POD already exists and order is already `delivered`, the existing POD is retu
 
 ### 11.6 Same-Day Batch Constraint
 
-- Pickup must be in the batch **before** the delivery stop can be added
-- If pickup is moved out of a batch, delivery automatically cascades to follow
+- A same-day order's pickup and delivery always ride in the same batch
+- Moving either stop into a batch brings the other along from wherever it sits, so a delivery removed on its own can be assigned to any draft batch for its date and hub
+- The move is refused when the other stop sits in a confirmed batch
+- If a pickup is removed from a batch, its delivery in that batch is removed with it; removing a delivery leaves its pickup in place
 
 ---
 

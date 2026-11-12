@@ -12,8 +12,8 @@ import '../../widgets/form_screen.dart';
 ///
 /// This used to be a bottom sheet that closed *before* the moves went out, so
 /// a failure threw the selection away, and it fired every move at once, so a
-/// same-day delivery could reach the server before its pickup and be refused
-/// ("the pickup must be in the batch before the delivery can be added").
+/// same-day delivery could reach the server before its pickup and be refused.
+/// (The server now brings a same-day stop's partner along instead.)
 /// Here the moves run while the screen is open, pickups first; a failure keeps
 /// whatever did not go in selected, and the screen pops with the ids that were
 /// added once all of them are in.
