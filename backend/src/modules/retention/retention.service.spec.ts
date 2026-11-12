@@ -16,6 +16,8 @@ import { InMemoryOrderRepository } from '../../repositories/order.repository.mem
 import { InMemoryStopRepository } from '../../repositories/stop.repository.memory';
 import { InMemoryOrderStatusHistoryRepository } from '../../repositories/order-status-history.repository.memory';
 import { InMemoryUnitOfWork } from '../../repositories/unit-of-work.memory';
+import { InMemoryEncryptedArchiveRepository } from '../../repositories/encrypted-archive.repository.memory';
+import { ArchiveCipher } from '../../common/crypto/archive-cipher';
 import { UploadService } from '../upload/upload.service';
 import { RetentionService } from './retention.service';
 import { RetentionController } from './retention.controller';
@@ -25,6 +27,7 @@ import { orderInput } from '../../../test/postgres/harness';
 const NOW = new Date('2035-01-01T00:00:00Z');
 const OLD = '2020-01-01T00:00:00Z';
 const NEW = '2034-12-31T23:59:59Z';
+const ARCHIVE_KEY = Buffer.alloc(32, 7).toString('base64');
 
 describe('Data retention (memory)', () => {
   let store: AppStore;
@@ -43,6 +46,8 @@ describe('Data retention (memory)', () => {
   let previousBucket: string | undefined;
   let dbConfig: Record<string, unknown>;
   let systemConfig: jest.Mocked<SystemConfigRepository>;
+  let cipher: ArchiveCipher;
+  let archives: InMemoryEncryptedArchiveRepository;
 
   beforeEach(() => {
     previousBucket = process.env.S3_BUCKET;
@@ -99,6 +104,10 @@ describe('Data retention (memory)', () => {
       new InMemoryOrderStatusHistoryRepository(store),
       upload,
       systemConfig,
+      (cipher = new ArchiveCipher(
+        new ConfigService({ ARCHIVE_ENCRYPTION_KEY: ARCHIVE_KEY }),
+      )),
+      (archives = new InMemoryEncryptedArchiveRepository(store)),
     );
   });
   afterEach(() => {
@@ -1097,5 +1106,223 @@ describe('Data retention (memory)', () => {
       'SELECT key, value FROM system_config WHERE key = ANY($1)',
       [keys],
     );
+  });
+  describe('encrypted archive', () => {
+    function withoutArchiveKey() {
+      service.onModuleDestroy();
+      service = new RetentionService(
+        store,
+        clock,
+        config,
+        pg,
+        uow,
+        notifications,
+        auth,
+        devices,
+        pod,
+        new InMemoryProofOfPickupRepository(store),
+        orders,
+        new InMemoryStopRepository(store),
+        new InMemoryOrderStatusHistoryRepository(store),
+        upload,
+        systemConfig,
+        new ArchiveCipher(new ConfigService({})),
+        archives,
+      );
+    }
+    async function opened(orderId: string) {
+      const entries = await archives.listForOrder(orderId);
+      return entries.map((entry) => ({
+        subjectType: entry.subjectType,
+        subjectId: entry.subjectId,
+        payload: cipher.open(
+          entry.subjectType,
+          entry.subjectId,
+          entry,
+          entry.orderId,
+        ),
+      }));
+    }
+
+    it('seals the exact original order, stop, history and proof text before anonymizing', async () => {
+      const f = fixture();
+      await enable();
+      const original = { ...f.order };
+      const result = await service.run();
+      expect(result.classes.orders.anonymized).toBe(1);
+      expect(f.order.recipientName).toBe('Anonymized');
+      expect(await opened(f.order.id)).toEqual([
+        {
+          subjectType: 'order',
+          subjectId: f.order.id,
+          payload: {
+            order: {
+              recipientName: original.recipientName,
+              recipientContact: original.recipientContact,
+              recipientId: null,
+              pickupAddress: original.pickupAddress,
+              dropoffAddress: original.dropoffAddress,
+              pickupLatitude: 14.6349,
+              pickupLongitude: 121.0312,
+              dropoffLatitude: 14.5547,
+              dropoffLongitude: 121.0244,
+              itemDescription: original.itemDescription,
+              handlingNotes: 'Private',
+              cancellationReason: 'Private',
+            },
+            stops: [
+              {
+                stopId: f.stop.id,
+                stopType: 'delivery',
+                contactName: 'Private',
+                contactNumber: '09',
+                address: 'Private',
+                riderRemarks: 'Private',
+                latitude: 14.5547,
+                longitude: 121.0244,
+              },
+            ],
+            statusHistory: [
+              {
+                id: f.history.id,
+                toStatus: 'delivered',
+                createdAt: f.history.createdAt,
+                remarks: 'Private',
+              },
+            ],
+            proofOfDeliveryRemarks: 'Private',
+            proofOfPickupRemarks: 'Private',
+          },
+        },
+      ]);
+      const [entry] = await archives.listForOrder(f.order.id);
+      expect(entry.keyId).toBe('k1');
+      expect(entry.nonce).toHaveLength(12);
+      expect(entry.authTag).toHaveLength(16);
+      expect(entry.ciphertext.toString('utf8')).not.toContain(
+        original.recipientName,
+      );
+    });
+
+    it('seals proof remarks and coordinates before the evidence sweep clears them', async () => {
+      const f = fixture();
+      await enable();
+      process.env.S3_BUCKET = 'shared';
+      const result = await service.run();
+      expect(result.classes.evidence.rowsCleared).toBe(2);
+      expect(f.proof.remarks).toBeUndefined();
+      expect(f.pickup.latitude).toBeUndefined();
+      const entries = await opened(f.order.id);
+      expect(entries).toEqual(
+        expect.arrayContaining([
+          {
+            subjectType: 'proof_of_delivery',
+            subjectId: f.proof.id,
+            payload: { remarks: 'Private', latitude: 14.5, longitude: 121 },
+          },
+          {
+            subjectType: 'proof_of_pickup',
+            subjectId: f.pickup.id,
+            payload: { remarks: 'Private', latitude: 14.5, longitude: 121 },
+          },
+        ]),
+      );
+      // The evidence class ran first, so the order entry no longer has
+      // proof remarks to carry; they live in the evidence entries.
+      const order = entries.find((entry) => entry.subjectType === 'order');
+      expect(order?.payload).toMatchObject({
+        proofOfDeliveryRemarks: null,
+        proofOfPickupRemarks: null,
+      });
+      expect(entries).toHaveLength(3);
+    });
+
+    it('does not seal an evidence entry when the proof has no text or coordinates', async () => {
+      const f = fixture();
+      f.order.createdAt = NEW;
+      f.proof.remarks = f.proof.latitude = f.proof.longitude = undefined;
+      await enable();
+      process.env.S3_BUCKET = 'shared';
+      await service.run();
+      expect(f.proof.photoPath).toBe('');
+      expect(
+        (await opened(f.order.id)).map((entry) => entry.subjectType),
+      ).toEqual(['proof_of_pickup']);
+    });
+
+    it('without an archive key skips evidence and orders, overwrites nothing, and still runs the other classes', async () => {
+      const f = fixture();
+      withoutArchiveKey();
+      await enable();
+      process.env.S3_BUCKET = 'shared';
+      const before = JSON.stringify([f.order, f.stop, f.history, f.proof]);
+      const pickupBefore = JSON.stringify(f.pickup);
+      const result = await service.run();
+      expect(result.skippedReason).toBeUndefined();
+      expect(result.classes.evidence).toEqual({
+        objectsDeleted: 0,
+        rowsCleared: 0,
+        skippedInvalidPath: 0,
+        skippedReason: 'archive_key_missing',
+      });
+      expect(result.classes.orders).toEqual({
+        anonymized: 0,
+        photosDeleted: 0,
+        skippedInvalidPath: 0,
+        failed: 0,
+        skippedReason: 'archive_key_missing',
+      });
+      expect(result.classes.notifications.deleted).toBe(1);
+      expect(result.classes.authCodes.deleted).toBe(1);
+      expect(result.classes.deviceTokens.deleted).toBe(1);
+      expect(JSON.stringify([f.order, f.stop, f.history, f.proof])).toBe(
+        before,
+      );
+      expect(JSON.stringify(f.pickup)).toBe(pickupBefore);
+      expect(send).not.toHaveBeenCalled();
+      expect(store.listEncryptedArchives()).toEqual([]);
+      expect((await service.getSettings()).lastRun).toEqual(result);
+    });
+
+    it('leaves every original in place when the archive write fails', async () => {
+      const f = fixture();
+      await enable();
+      jest
+        .spyOn(archives, 'insertIfAbsent')
+        .mockRejectedValue(new Error('archive unavailable'));
+      const before = JSON.stringify([
+        f.order,
+        f.stop,
+        f.history,
+        f.proof,
+        f.pickup,
+      ]);
+      const result = await service.run();
+      expect(result.classes.orders.anonymized).toBe(0);
+      expect(result.classes.orders.failed).toBeGreaterThan(0);
+      expect(
+        JSON.stringify([f.order, f.stop, f.history, f.proof, f.pickup]),
+      ).toBe(before);
+    });
+
+    it('a retry keeps the first archived original instead of overwriting it', async () => {
+      const f = fixture();
+      await enable();
+      await archives.insertIfAbsent({
+        subjectType: 'order',
+        subjectId: f.order.id,
+        orderId: f.order.id,
+        ...cipher.seal('order', f.order.id, { first: true }, f.order.id),
+      });
+      const result = await service.run();
+      expect(result.classes.orders.anonymized).toBe(1);
+      expect(await opened(f.order.id)).toEqual([
+        {
+          subjectType: 'order',
+          subjectId: f.order.id,
+          payload: { first: true },
+        },
+      ]);
+    });
   });
 });

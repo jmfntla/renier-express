@@ -61,6 +61,8 @@ export const ACCESS_MATRIX: RoutePolicy[] = [
   { method: 'GET', path: '/admin/deletion-requests', url: '/admin/deletion-requests', policy: ['admin'], source: 'backend/src/modules/account-deletion/account-deletion.controller.ts:50' },
   { method: 'POST', path: '/admin/deletion-requests/:id/approve', url: '/admin/deletion-requests/a1b2c3d4-e5f6-7890-abcd-ef1234567890/approve', policy: ['admin'], source: 'backend/src/modules/account-deletion/account-deletion.controller.ts:54' },
   { method: 'POST', path: '/admin/deletion-requests/:id/reject', url: '/admin/deletion-requests/a1b2c3d4-e5f6-7890-abcd-ef1234567890/reject', policy: ['admin'], source: 'backend/src/modules/account-deletion/account-deletion.controller.ts:62' },
+  { method: 'POST', path: '/admin/bookings/:id/archive/unlock', url: '/admin/bookings/a1b2c3d4-e5f6-7890-abcd-ef1234567890/archive/unlock', policy: ['admin'], source: 'backend/src/modules/archive/archive.controller.ts:33' },
+  { method: 'GET', path: '/admin/bookings/:id/archive/unlocks', url: '/admin/bookings/a1b2c3d4-e5f6-7890-abcd-ef1234567890/archive/unlocks', policy: ['admin'], source: 'backend/src/modules/archive/archive.controller.ts:64' },
   { method: 'GET', path: '/admin/invite-codes', url: '/admin/invite-codes', policy: ['admin'], source: 'backend/src/modules/auth/auth.controller.ts:102' },
   { method: 'POST', path: '/admin/invite-codes', url: '/admin/invite-codes', policy: ['admin'], source: 'backend/src/modules/auth/auth.controller.ts:91' },
   { method: 'POST', path: '/admin/invites', url: '/admin/invites', policy: ['admin'], source: 'backend/src/modules/auth/auth.controller.ts:110' },

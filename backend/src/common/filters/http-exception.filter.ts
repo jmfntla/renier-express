@@ -10,6 +10,15 @@ import {
 const GENERIC_SERVER_MESSAGE =
   'Something went wrong on our end. Please try again in a moment.';
 
+/**
+ * Response body for a 5xx whose fixed message is meant for the user, such as
+ * "the archive key is not set up". Other 5xx messages are replaced with the
+ * generic one because they may carry database or config detail.
+ */
+export function exposedServerError(message: string) {
+  return { message, exposeMessage: true };
+}
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -46,14 +55,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
       );
     }
 
-    const baseError =
+    const baseError: Record<string, unknown> =
       typeof rawResponse === 'object' && rawResponse !== null
         ? { ...(rawResponse as Record<string, unknown>) }
         : {};
+    // Opt-in for a server error whose message was written for the user and
+    // carries no internal detail (see exposedServerError). Never set from
+    // anything derived from a caught error.
+    const exposeMessage =
+      exception instanceof HttpException && baseError.exposeMessage === true;
+    delete baseError.exposeMessage;
 
-    const userMessage = isServerError
-      ? GENERIC_SERVER_MESSAGE
-      : this.extractUserMessage(rawResponse) ?? GENERIC_SERVER_MESSAGE;
+    const userMessage =
+      isServerError && !exposeMessage
+        ? GENERIC_SERVER_MESSAGE
+        : (this.extractUserMessage(rawResponse) ?? GENERIC_SERVER_MESSAGE);
 
     // Only expose the raw developer-facing detail outside production, or when a
     // trusted DEVELOPER_MODE flag is set. In production the detail stays in the

@@ -1,4 +1,4 @@
-export const CURRENT_TERMS_VERSION = '2026-11-08';
+export const CURRENT_TERMS_VERSION = '2026-11-11';
 
 export function termsState(profile: { termsVersionAccepted?: string | null }) {
   return {

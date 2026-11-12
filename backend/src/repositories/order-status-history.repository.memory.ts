@@ -35,6 +35,15 @@ export class InMemoryOrderStatusHistoryRepository extends OrderStatusHistoryRepo
     );
   }
 
+  lockRemarksForRetention(orderIds: string[]): Promise<OrderStatusHistory[]> {
+    return Promise.resolve(
+      this.store
+        .listAllOrderHistory()
+        .filter((row) => orderIds.includes(row.orderId) && row.remarks != null)
+        .map((row) => ({ ...row })),
+    );
+  }
+
   clearRemarksForOrders(ids: string[]): Promise<void> {
     this.store.clearHistoryRemarksForRetention(ids);
     return Promise.resolve();

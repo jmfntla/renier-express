@@ -195,15 +195,18 @@ void main() {
     'storage_not_configured': 'Photo storage is not set up',
     'restore_point_check_failed':
         'Paused: could not check for a simulation test',
+    'archive_key_missing': 'Paused: the archive key is not set up.',
   }.entries) {
+    final classLevel = const {
+      'storage_not_configured',
+      'archive_key_missing',
+    }.contains(entry.key);
     testWidgets('renders skipped reason ${entry.key}', (tester) async {
       await _mount(
         tester,
         lastRun: RetentionRun(
           finishedAt: DateTime.utc(2030, 1, 2, 3),
-          skippedReason: entry.key == 'storage_not_configured'
-              ? null
-              : entry.key,
+          skippedReason: classLevel ? null : entry.key,
           classes: {
             'evidence': {
               'objectsDeleted': 0,
@@ -211,6 +214,11 @@ void main() {
               if (entry.key == 'storage_not_configured')
                 'skippedReason': entry.key,
             },
+            if (entry.key == 'archive_key_missing')
+              'orders': {
+                'anonymized': 0,
+                'skippedReason': entry.key,
+              },
           },
         ),
       );

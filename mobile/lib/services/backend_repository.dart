@@ -516,6 +516,42 @@ class BackendRepository {
     );
   }
 
+  /// Opens a booking's encrypted archive. The server records the unlock with
+  /// [reason]. The result is decrypted personal data, so it is deliberately
+  /// not cached here or anywhere else: the caller holds it in widget state.
+  Future<BookingArchive> unlockBookingArchive(
+    String accessToken,
+    String bookingId,
+    String reason,
+  ) async {
+    final response =
+        await _apiClient.post(
+              '/admin/bookings/$bookingId/archive/unlock',
+              accessToken: accessToken,
+              data: {'reason': reason.trim()},
+            )
+            as Map<String, dynamic>;
+    return BookingArchive.fromJson(response);
+  }
+
+  /// Every recorded unlock of a booking's archive, newest first. Not cached:
+  /// it has to reflect an unlock that just happened.
+  Future<List<BookingArchiveUnlock>> bookingArchiveUnlocks(
+    String accessToken,
+    String bookingId,
+  ) async {
+    final response =
+        await _apiClient.get(
+              '/admin/bookings/$bookingId/archive/unlocks',
+              accessToken: accessToken,
+            )
+            as List<dynamic>;
+    return response
+        .whereType<Map<String, dynamic>>()
+        .map(BookingArchiveUnlock.fromJson)
+        .toList();
+  }
+
   Future<BookingSummary> createBooking(
     String accessToken,
     CreateBookingInput input,

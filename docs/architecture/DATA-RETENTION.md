@@ -15,6 +15,11 @@ The existing GPS retention sweep operates independently and is unchanged.
 | retention_auth_codes_delete_after_hours | 24 hours | 1-720 |
 | retention_device_tokens_delete_after_days | 90 days | 7-3650 |
 
+Before any personal text is overwritten, its original value is sealed in an
+encrypted archive in the same transaction. See
+[ENCRYPTED-ARCHIVE.md](ENCRYPTED-ARCHIVE.md). Photos and signatures are deleted,
+not archived.
+
 The admin profile's Data retention screen shows the switch, settings, preview,
 and last run. Turning on requires confirmation because the changes are permanent.
 The switch is saved immediately; number fields are applied with Save. Preview uses
@@ -28,19 +33,25 @@ the saved settings, works while switched off, and never changes data.
 - Device tokens: rows older than the cutoff on `updated_at` are deleted.
 - Evidence: POD and pickup proofs older than the cutoff on `created_at` have
   their exact photo/signature objects deleted, then successful paths become
-  empty strings. Remarks and nullable coordinates are cleared. Failed paths stay
-  for retry. With no S3 bucket configured, the whole evidence class is skipped.
+  empty strings. Remarks and nullable coordinates are archived encrypted and
+  then cleared. Failed paths stay for retry. With no S3 bucket configured, the
+  whole evidence class is skipped.
   `created_at` is the real database insertion time; `captured_at` can come from
   the simulated business clock and is never used for aging. Empty paths are
   skipped. Object batches contain at most 50 proof rows.
 - Orders: only delivered, cancelled, or returned_to_sender bookings older than
   the cutoff on `created_at` and without `anonymized_at` are anonymized. Recipient
-  identity, addresses, item description, handling notes, cancellation reason and
-  recipient link are removed. Coordinates are rounded to two decimals. Item
+  identity, addresses, item description, handling notes, cancellation reason,
+  recipient link and exact coordinates are archived encrypted, then the text is
+  removed and coordinates are rounded to two decimals. Item
   photos are deleted by a separate pass over anonymized orders if storage is
   available; otherwise their paths remain for retry on a later run.
   Related stops lose contact/address/remarks and have coordinates rounded;
-  history and proof remarks are cleared in the same transaction.
+  history and proof remarks are cleared in the same transaction. The original
+  stop, history and proof values go into the same order archive entry first.
+
+Without `ARCHIVE_ENCRYPTION_KEY` the orders and evidence classes are skipped
+with `archive_key_missing`, and nothing in them is overwritten or deleted.
 
 POD and pickup rows are **kept**. Reconciliation sums POD `amount_collected`, and
 ratings use the POD rider link. Collection shortfall reasons, amounts, fees,
@@ -103,7 +114,7 @@ the same way.
 
 `POST /admin/retention/preview` counts candidate rows in each class, including
 proof rows (not individual objects). Counts are candidates even when evidence
-storage is unavailable; execution will record that skip. `POST /admin/retention/run`
+storage or the archive key is unavailable; execution will record that skip. `POST /admin/retention/run`
 returns 409 with `Data retention is switched off.` while off. Every enabled run,
 including a simulation pause, writes `retention_last_run` in system config with real
 start/finish times, enabled state, class counts, failures and skip reasons.
@@ -111,8 +122,8 @@ Disabled ticks leave `retention_last_run` untouched and update
 `retention_last_check = { at, skippedReason: 'disabled' }`, returned by the admin
 GET endpoint as `lastCheck`. The mobile Last run section continues to show the last
 real run, or Not run yet. Admin UI translates skips to Switched off, Paused during
-a simulation test, Photo storage is not set up, or Paused: could not check for a
-simulation test.
+a simulation test, Photo storage is not set up, Paused: could not check for a
+simulation test, or Paused: the archive key is not set up.
 
 The DTO and runtime reads share one bounds table. Stored settings that are not
 integers within their allowed range fall back to the default and log a warning.

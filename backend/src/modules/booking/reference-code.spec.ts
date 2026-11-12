@@ -20,6 +20,7 @@ import {
   inMemoryRiderProfileRepositoryProvider,
   inMemoryStopRepositoryProvider,
   inMemoryUnitOfWorkProvider,
+  inMemoryEncryptedArchiveRepositoryProvider,
 } from '../../repositories/testing';
 import {
   addDaysToDateKey,
@@ -65,6 +66,7 @@ describe('Booking reference codes', () => {
         inMemoryRiderProfileRepositoryProvider,
         inMemoryStopRepositoryProvider,
         inMemoryUnitOfWorkProvider,
+        inMemoryEncryptedArchiveRepositoryProvider,
         NotificationService,
         logMailServiceProvider,
         SettingsService,

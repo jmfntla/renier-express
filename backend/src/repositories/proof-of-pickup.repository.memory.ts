@@ -40,6 +40,18 @@ export class InMemoryProofOfPickupRepository extends ProofOfPickupRepository {
   ): Promise<boolean> {
     return Promise.resolve(this.store.retentionProofOfPickupClear(id, photo));
   }
+  lockForRetention(id: string): Promise<ProofOfPickup | undefined> {
+    const row = this.store.listProofOfPickup().find((item) => item.id === id);
+    return Promise.resolve(row ? { ...row } : undefined);
+  }
+  lockRemarksForRetention(orderIds: string[]): Promise<ProofOfPickup[]> {
+    return Promise.resolve(
+      this.store
+        .listProofOfPickup()
+        .filter((row) => orderIds.includes(row.orderId) && row.remarks != null)
+        .map((row) => ({ ...row })),
+    );
+  }
   clearRemarksForOrders(ids: string[]): Promise<void> {
     this.store.retentionProofOfPickupRemarks(ids);
     return Promise.resolve();

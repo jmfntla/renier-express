@@ -32,7 +32,7 @@ void main() {
     await _pumpLegalPage(tester, const TermsOfServiceScreen());
 
     expect(find.byWidgetPredicate(_showsLastUpdated), findsNothing);
-    expect(find.text('Version 8 November 2026'), findsOneWidget);
+    expect(find.text('Version 11 November 2026'), findsOneWidget);
     expect(find.text('10. Contact'), findsOneWidget);
   });
 
@@ -167,6 +167,22 @@ void main() {
     expect(find.textContaining('public OSRM routing service'), findsOneWidget);
     expect(find.textContaining('deleted after 48 hours'), findsNWidgets(2));
     expect(find.textContaining('Data Privacy Act requires.'), findsOneWidget);
+    expect(
+      find.text(
+        'We keep personal data only as long as we need it to deliver your '
+        'bookings and to meet legal, tax and accounting requirements. '
+        'Booking and payment records are kept as Philippine tax rules '
+        'require. When an older completed booking is cleaned up, the '
+        "recipient's name, contact number, addresses, item description and "
+        'notes are removed from it and kept in an encrypted archive with no '
+        'end date, so we can handle disputes and legal requests. Only '
+        'administrators can open the archive, one booking at a time, and '
+        'every opening is recorded. Delivery photos and signatures are '
+        'deleted, not archived. Rider location history is deleted after 48 '
+        'hours.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('does not wrap sections in per-section cards', (tester) async {
@@ -182,7 +198,7 @@ void main() {
 
     expect(find.text('Policy updates'), findsOneWidget);
     expect(find.byWidgetPredicate(_showsLastUpdated), findsNothing);
-    expect(find.text('Version 8 November 2026'), findsOneWidget);
+    expect(find.text('Version 11 November 2026'), findsOneWidget);
     expect(
       find.text(
         'This Privacy Policy may be updated from time to time. '

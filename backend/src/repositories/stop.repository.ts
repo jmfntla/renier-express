@@ -39,5 +39,10 @@ export abstract class StopRepository {
   abstract create(input: CreateStopInput): Promise<Stop>;
   abstract update(id: string, patch: UpdateStopInput): Promise<Stop>;
 
+  /**
+   * Row-locks and returns the orders' stops so retention can archive what
+   * anonymizeForOrders is about to overwrite. Call inside a UnitOfWork.
+   */
+  abstract lockForRetention(orderIds: string[]): Promise<Stop[]>;
   abstract anonymizeForOrders(ids: string[]): Promise<void>;
 }

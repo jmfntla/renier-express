@@ -21,6 +21,8 @@ import { PostgresProfileRepository } from '../../src/repositories/profile.reposi
 import { PostgresRiderProfileRepository } from '../../src/repositories/rider-profile.repository.postgres';
 import { UploadService } from '../../src/modules/upload/upload.service';
 import { RetentionService } from '../../src/modules/retention/retention.service';
+import { ArchiveCipher } from '../../src/common/crypto/archive-cipher';
+import { PostgresEncryptedArchiveRepository } from '../../src/repositories/encrypted-archive.repository.postgres';
 import {
   closePg,
   createPgService,
@@ -84,6 +86,12 @@ describe('Data retention over Postgres', () => {
       history,
       upload,
       new PostgresSystemConfigRepository(pg),
+      new ArchiveCipher(
+        new ConfigService({
+          ARCHIVE_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+        }),
+      ),
+      new PostgresEncryptedArchiveRepository(pg),
     );
   });
   afterEach(async () => {

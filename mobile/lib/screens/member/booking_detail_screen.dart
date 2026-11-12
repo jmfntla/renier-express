@@ -21,6 +21,7 @@ import '../../widgets/app_ui.dart';
 import '../../widgets/reference_code.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/map_fullscreen_page.dart';
+import '../admin/booking_archive_card.dart';
 import 'booking_contacts_sheet.dart';
 import 'booking_reschedule_sheet.dart';
 
@@ -570,6 +571,20 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
                                       ],
                                     ),
                                   ),
+                                  if (_shouldShowArchiveCard(detail)) ...[
+                                    const SizedBox(height: 16),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: TestKeys.semantics(
+                                        TestKeys.bookingArchiveCard,
+                                        BookingArchiveCard(
+                                          key: TestKeys.bookingArchiveCard,
+                                          bookingId: detail.id,
+                                          hasArchive: detail.hasArchive,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                   if (_shouldShowTrackingCard(detail)) ...[
                                     const SizedBox(height: 16),
                                     _FullWidthCard(
@@ -682,6 +697,13 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen>
     final role = ref.read(sessionProvider)?.role;
     return (role == UserRole.member || role == UserRole.admin) &&
         detail.editability.canEdit;
+  }
+
+  /// The archive is an admin tool, and only exists for bookings retention
+  /// has already cleaned up.
+  bool _shouldShowArchiveCard(BookingDetail detail) {
+    return ref.read(sessionProvider)?.role == UserRole.admin &&
+        detail.anonymizedAt != null;
   }
 
   bool _canViewTracking() {

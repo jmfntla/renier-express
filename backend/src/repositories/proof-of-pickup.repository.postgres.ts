@@ -103,6 +103,20 @@ export class PostgresProofOfPickupRepository extends ProofOfPickupRepository {
     );
     return (rowCount ?? 0) > 0;
   }
+  async lockForRetention(id: string): Promise<ProofOfPickup | undefined> {
+    const { rows } = await this.pg.query<ProofOfPickupRow>(
+      'SELECT * FROM proof_of_pickup WHERE id = $1 FOR UPDATE',
+      [id],
+    );
+    return rows[0] ? rowToPickupProof(rows[0]) : undefined;
+  }
+  async lockRemarksForRetention(orderIds: string[]): Promise<ProofOfPickup[]> {
+    const { rows } = await this.pg.query<ProofOfPickupRow>(
+      'SELECT * FROM proof_of_pickup WHERE order_id = ANY($1::uuid[]) AND remarks IS NOT NULL ORDER BY order_id, created_at, id FOR UPDATE',
+      [orderIds],
+    );
+    return rows.map(rowToPickupProof);
+  }
   async clearRemarksForOrders(ids: string[]): Promise<void> {
     await this.pg.query(
       'UPDATE proof_of_pickup SET remarks = NULL WHERE order_id = ANY($1::uuid[])',

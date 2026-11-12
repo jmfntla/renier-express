@@ -191,6 +191,14 @@ export class PostgresStopRepository extends StopRepository {
     return rowToStop(rows[0]);
   }
 
+  async lockForRetention(orderIds: string[]): Promise<Stop[]> {
+    const { rows } = await this.pg.query<StopRow>(
+      'SELECT * FROM stops WHERE order_id = ANY($1::uuid[]) ORDER BY order_id, created_at, id FOR UPDATE',
+      [orderIds],
+    );
+    return rows.map(rowToStop);
+  }
+
   async anonymizeForOrders(ids: string[]): Promise<void> {
     await this.pg.query(
       `UPDATE stops SET contact_name = 'Anonymized', contact_number = '', address = 'Anonymized', rider_remarks = NULL, latitude = round(latitude::numeric, 2), longitude = round(longitude::numeric, 2) WHERE order_id = ANY($1::uuid[])`,

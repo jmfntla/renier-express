@@ -866,6 +866,17 @@ class TestKeys {
     'booking.detail.rating_close',
   );
   static const bookingDetailCallRider = ValueKey('booking.detail.call_rider');
+  static const bookingArchiveCard = ValueKey('booking.detail.archive.card');
+  static const bookingArchiveUnlock = ValueKey('booking.detail.archive.unlock');
+  static const bookingArchiveHide = ValueKey('booking.detail.archive.hide');
+  static const bookingArchiveReason = ValueKey('booking.detail.archive.reason');
+  static const bookingArchiveCancel = ValueKey('booking.detail.archive.cancel');
+  static const bookingArchiveConfirm = ValueKey(
+    'booking.detail.archive.confirm',
+  );
+  static const bookingArchiveHistoryRetry = ValueKey(
+    'booking.detail.archive.history_retry',
+  );
   static const memberHomeError = ValueKey('member.home.error');
   static const savedAddressesBack = ValueKey('saved_addresses.back');
   static const savedAddressesRetry = ValueKey('saved_addresses.retry');

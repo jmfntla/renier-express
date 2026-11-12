@@ -79,6 +79,15 @@ export class InMemoryStopRepository extends StopRepository {
     return Promise.resolve(this.store.saveStop(updated));
   }
 
+  lockForRetention(orderIds: string[]): Promise<Stop[]> {
+    return Promise.resolve(
+      this.store
+        .listStops()
+        .filter((row) => orderIds.includes(row.orderId))
+        .map((row) => ({ ...row })),
+    );
+  }
+
   anonymizeForOrders(ids: string[]): Promise<void> {
     this.store.anonymizeStopsForRetention(ids);
     return Promise.resolve();

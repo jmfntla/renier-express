@@ -36,6 +36,10 @@ import { ReferenceCodeRepository } from './reference-code.repository';
 import { InMemoryReferenceCodeRepository } from './reference-code.repository.memory';
 import { UnitOfWork } from './unit-of-work';
 import { InMemoryUnitOfWork } from './unit-of-work.memory';
+import { EncryptedArchiveRepository } from './encrypted-archive.repository';
+import { InMemoryEncryptedArchiveRepository } from './encrypted-archive.repository.memory';
+import { ArchiveUnlockRepository } from './archive-unlock.repository';
+import { InMemoryArchiveUnlockRepository } from './archive-unlock.repository.memory';
 
 export const inMemoryAddressRepositoryProvider: Provider = {
   provide: AddressRepository,
@@ -127,4 +131,14 @@ export const logMailServiceProvider: Provider = {
 export const inMemoryDeletionRequestRepositoryProvider: Provider = {
   provide: DeletionRequestRepository,
   useClass: InMemoryDeletionRequestRepository,
+};
+
+export const inMemoryEncryptedArchiveRepositoryProvider: Provider = {
+  provide: EncryptedArchiveRepository,
+  useClass: InMemoryEncryptedArchiveRepository,
+};
+
+export const inMemoryArchiveUnlockRepositoryProvider: Provider = {
+  provide: ArchiveUnlockRepository,
+  useClass: InMemoryArchiveUnlockRepository,
 };

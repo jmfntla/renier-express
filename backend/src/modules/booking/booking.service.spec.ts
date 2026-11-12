@@ -31,6 +31,7 @@ import {
   inMemoryRiderLocationRepositoryProvider,
   inMemoryReferenceCodeRepositoryProvider,
   inMemoryUnitOfWorkProvider,
+  inMemoryEncryptedArchiveRepositoryProvider,
 } from '../../repositories/testing';
 import { BookingService } from './booking.service';
 import {
@@ -73,6 +74,7 @@ describe('BookingService', () => {
         inMemoryRiderLocationRepositoryProvider,
         inMemoryReferenceCodeRepositoryProvider,
         inMemoryUnitOfWorkProvider,
+        inMemoryEncryptedArchiveRepositoryProvider,
         NotificationService,
         logMailServiceProvider,
         SettingsService,
@@ -839,7 +841,10 @@ describe('BookingService', () => {
       .listProfiles()
       .find((profile) => profile.role === 'member')!;
     const order = await service.createBooking(member, bookingDto());
-    store.saveOrder({ ...order, currentStatus: 'order_placed' });
+    store.saveOrder({
+      ...store.getOrder(order.id)!,
+      currentStatus: 'order_placed',
+    });
 
     const cancelled = await service.cancelBooking(member, order.id);
     expect(cancelled.currentStatus).toBe('cancelled');
@@ -867,7 +872,7 @@ describe('BookingService', () => {
       for (const stop of orderStops) {
         store.saveStop({ ...stop, batchId: batch.id, routeSequenceIndex: 0 });
       }
-      store.saveOrder({ ...order, currentStatus: status });
+      store.saveOrder({ ...store.getOrder(order.id)!, currentStatus: status });
 
       await expect(service.cancelBooking(member, order.id)).rejects.toThrow(
         new BadRequestException('Booking can no longer be cancelled'),
