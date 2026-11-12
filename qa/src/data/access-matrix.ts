@@ -52,6 +52,7 @@ export const ACCESS_MATRIX: RoutePolicy[] = [
   { method: 'POST', path: '/admin/batches/generate', url: '/admin/batches/generate', policy: ['admin'], source: 'backend/src/modules/batch/batch.controller.ts:28' },
   { method: 'POST', path: '/admin/batches/merge', url: '/admin/batches/merge', policy: ['admin'], source: 'backend/src/modules/batch/batch.controller.ts:83' },
   { method: 'GET', path: '/admin/batches/preview-summary', url: '/admin/batches/preview-summary', policy: ['admin'], source: 'backend/src/modules/batch/batch.controller.ts:45' },
+  { method: 'GET', path: '/admin/batches/unassigned-stops', url: '/admin/batches/unassigned-stops', policy: ['admin'], source: 'backend/src/modules/batch/batch.controller.ts:49' },
   { method: 'GET', path: '/admin/bookings', url: '/admin/bookings', policy: ['admin'], source: 'backend/src/modules/booking/booking.controller.ts:110' },
   { method: 'POST', path: '/admin/bookings', url: '/admin/bookings', policy: ['admin'], source: 'backend/src/modules/booking/booking.controller.ts:125' },
   { method: 'GET', path: '/admin/cash/positions', url: '/admin/cash/positions', policy: ['admin'], source: 'backend/src/modules/reconciliation/reconciliation.controller.ts:35' },
