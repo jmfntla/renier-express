@@ -15,6 +15,7 @@ import '../../widgets/app_ui.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/simulated_clock_banner.dart';
+import '../../utils/formatters.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
   const AdminHomeScreen({super.key});
@@ -457,7 +458,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
                                                   foregroundColor:
                                                       AppColors.primary,
                                                   child: Text(
-                                                    _initials(member.fullName),
+                                                    nameInitials(
+                                                      member.fullName,
+                                                    ),
                                                   ),
                                                 ),
                                                 const SizedBox(width: 12),
@@ -506,14 +509,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen>
         );
       },
     );
-  }
-
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length < 2) {
-      return parts.first.substring(0, 1).toUpperCase();
-    }
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   void _setUnreadFlag(bool hasUnread) {

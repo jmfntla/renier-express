@@ -17,7 +17,7 @@ What is implemented today:
 - `member-receives-delivery-notification.yaml`
 - `_helpers/login.yaml`
 
-The orchestrator in [run-e2e.ps1](../run-e2e.ps1) drives the main golden path through actual app screens for:
+These flows have no orchestrator at present: `run-e2e.ps1` was removed because the `db-assert.ts` helper it depended on no longer exists. Run a flow directly with `maestro test`. Together they cover the main golden path through actual app screens for:
 
 - member approval
 - batch generation
@@ -53,5 +53,3 @@ Before a run, confirm the selectors still match the app:
 cd qa && npm run key-drift
 ```
 
-`run-e2e.ps1` is PowerShell and resolves Maestro only at Windows paths, so it
-does not work on macOS or Linux as written.

@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { getCurrentTestRunId } from '../common/request-context';
 import { CAPACITY_CONSUMING_ORDER_STATUSES } from '../common/constants/status-transitions';
 import { PgService } from '../postgres/pg.service';
-import { buildSet } from '../postgres/pg-helpers';
+import { buildSet, toDateKey } from '../postgres/pg-helpers';
 import {
   HubId,
   Order,
@@ -120,14 +120,6 @@ function toIsoOrUndefined(value: string | Date | null): string | undefined {
     return undefined;
   }
   return value instanceof Date ? value.toISOString() : value;
-}
-
-/** DATE columns come back as a JS Date (or ISO string); normalize to YYYY-MM-DD. */
-function toDateKey(value: string | Date): string {
-  if (value instanceof Date) {
-    return value.toISOString().slice(0, 10);
-  }
-  return value.slice(0, 10);
 }
 
 function patchToRow(patch: UpdateOrderInput): Record<string, unknown> {

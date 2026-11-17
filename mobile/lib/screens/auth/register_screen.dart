@@ -13,6 +13,7 @@ import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/info_widgets.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key, this.initialInviteCode});
@@ -313,7 +314,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 8),
-                    _MessageBanner(message: _error!),
+                    MessageBanner(message: _error!),
                   ],
                   const SizedBox(height: 16),
                   if (_step == 3)
@@ -741,7 +742,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           if (termsField.hasError) ...[
             const SizedBox(height: 8),
-            _MessageBanner(message: termsField.errorText!),
+            MessageBanner(message: termsField.errorText!),
           ],
         ],
       ),
@@ -829,31 +830,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
 /// The inline message box used for form-level errors (verification method,
 /// terms agreement, and failures coming back from the API).
-class _MessageBanner extends StatelessWidget {
-  const _MessageBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppStatusColors.errorTint,
-        borderRadius: const BorderRadius.all(AppRadii.sm),
-        border: Border.all(
-          color: AppStatusColors.error.withValues(alpha: 0.28),
-        ),
-      ),
-      child: Text(
-        message,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: AppStatusColors.error),
-      ),
-    );
-  }
-}
 
 class _LabeledField extends StatelessWidget {
   const _LabeledField({required this.label, required this.child});
@@ -934,7 +910,9 @@ class _PasswordCriteriaRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              met ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+              met
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
               size: 16,
               color: color,
             ),

@@ -3,6 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  nextReferenceCode,
+  normalizePaymentOnDelivery,
+} from './booking-shared';
 import { getLegEditability } from './booking-edit-rules';
 import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
 import { UpdateBookingContactsDto } from './dto/update-booking-contacts.dto';
@@ -282,14 +286,6 @@ export class BookingService {
     }
   }
 
-  private async generateReferenceCode(date: Date): Promise<string> {
-    const dateKey = philippineDateKey(date);
-    const sequence = await this.referenceCodes.nextSequence(
-      dateKey.replace(/-/g, ''),
-    );
-    return `RE-${dateKey.replace(/-/g, '')}-${String(sequence).padStart(4, '0')}`;
-  }
-
   /**
    * Serializes bookings for one delivery date so the capacity check and the
    * insert cannot interleave. Without it two concurrent bookings at the limit
@@ -302,43 +298,6 @@ export class BookingService {
     if ((await this.orders.countForDeliveryDate(deliveryDate)) >= limit) {
       throw new BadRequestException('Selected delivery date is at capacity');
     }
-  }
-
-  private roundMoney(amount: number): number {
-    return Math.round(amount * 100) / 100;
-  }
-
-  private normalizePaymentOnDelivery(
-    dto: Pick<
-      CreateBookingDto,
-      'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
-    >,
-  ) {
-    const paymentOnDelivery = dto.paymentOnDelivery === true;
-    const codAmount =
-      dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
-    const deliveryFeeAmount = this.settingsService.getDeliveryFeePhp();
-
-    if (!paymentOnDelivery) {
-      return {
-        paymentOnDelivery: false,
-        codAmount: undefined,
-        deliveryFeeAmount,
-        totalCollectionAmount: deliveryFeeAmount,
-      };
-    }
-
-    if (codAmount <= 0) {
-      throw new BadRequestException(
-        'Enter the item amount to collect when payment on delivery is enabled',
-      );
-    }
-    return {
-      paymentOnDelivery: true,
-      codAmount,
-      deliveryFeeAmount,
-      totalCollectionAmount: this.roundMoney(codAmount + deliveryFeeAmount),
-    };
   }
 
   private async transitionOrder(
@@ -599,8 +558,14 @@ export class BookingService {
         dto.dropoffLng,
         this.getHubCoordinates(),
       );
-      const referenceCode = await this.generateReferenceCode(this.clock.now());
-      const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+      const referenceCode = await nextReferenceCode(
+        this.referenceCodes,
+        this.clock.now(),
+      );
+      const paymentOnDelivery = normalizePaymentOnDelivery(
+        dto,
+        this.settingsService.getDeliveryFeePhp(),
+      );
 
       const order = await this.orders.create({
         referenceCode,
@@ -723,8 +688,14 @@ export class BookingService {
         dto.dropoffLng,
         this.getHubCoordinates(),
       );
-      const referenceCode = await this.generateReferenceCode(this.clock.now());
-      const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+      const referenceCode = await nextReferenceCode(
+        this.referenceCodes,
+        this.clock.now(),
+      );
+      const paymentOnDelivery = normalizePaymentOnDelivery(
+        dto,
+        this.settingsService.getDeliveryFeePhp(),
+      );
 
       const order = await this.orders.create({
         referenceCode,

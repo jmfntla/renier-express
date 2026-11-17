@@ -19,6 +19,8 @@ import '../../widgets/reference_code.dart';
 import '../../widgets/live_refresh.dart';
 import 'member_review_screen.dart';
 import 'rider_form_screen.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/info_widgets.dart';
 
 enum _AdminManageTab { batches, members, riders, orders }
 
@@ -1945,7 +1947,7 @@ class _MemberManagementCard extends StatelessWidget {
                 radius: 22,
                 backgroundColor: palette.background,
                 foregroundColor: palette.foreground,
-                child: Text(_initials(member.fullName)),
+                child: Text(nameInitials(member.fullName)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1973,9 +1975,9 @@ class _MemberManagementCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _InfoLine(icon: Icons.call_rounded, text: member.contactNumber),
+          InfoLine(icon: Icons.call_rounded, text: member.contactNumber),
           const SizedBox(height: 6),
-          _InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
+          InfoLine(icon: Icons.mail_outline_rounded, text: member.email),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -2134,9 +2136,9 @@ class _RiderManagementCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                _InfoLine(icon: Icons.call_rounded, text: rider.contactNumber),
+                InfoLine(icon: Icons.call_rounded, text: rider.contactNumber),
                 if (rider.vehiclePlate?.isNotEmpty == true)
-                  _InfoLine(
+                  InfoLine(
                     icon: Icons.directions_bike_rounded,
                     text: rider.vehiclePlate!,
                   ),
@@ -2256,11 +2258,7 @@ class _AdminOrderManagementCard extends StatelessWidget {
                 if (constraints.maxWidth < 400) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      reference,
-                      const SizedBox(height: 6),
-                      status,
-                    ],
+                    children: [reference, const SizedBox(height: 6), status],
                   );
                 }
                 return Row(
@@ -2364,31 +2362,6 @@ class _AdminOrderManagementCard extends StatelessWidget {
   }
 }
 
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: AppColors.textTertiary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _AdminManageData {
   const _AdminManageData({
     required this.orders,
@@ -2435,17 +2408,6 @@ String _titleForTab(_AdminManageTab tab) {
     _AdminManageTab.riders => 'Rider Management',
     _AdminManageTab.orders => 'Manage bookings',
   };
-}
-
-String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+'));
-  if (parts.isEmpty || parts.first.isEmpty) {
-    return '?';
-  }
-  if (parts.length == 1) {
-    return parts.first.substring(0, 1).toUpperCase();
-  }
-  return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
 }
 
 String _formatDate(String value, {required String fallback}) {

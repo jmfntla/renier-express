@@ -10,6 +10,8 @@ import '../../utils/philippine_time.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/form_screen.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/info_widgets.dart';
 
 /// What [MemberReviewScreen] pops with once the decision was saved.
 enum MemberReviewOutcome { approved, rejected }
@@ -252,7 +254,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                         radius: 22,
                         backgroundColor: AppStatusColors.warningTint,
                         foregroundColor: AppStatusColors.warning,
-                        child: Text(_initials(member.fullName)),
+                        child: Text(nameInitials(member.fullName)),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
@@ -322,12 +324,12 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
                     icon: Icons.person_outline_rounded,
                     title: 'Applicant Details',
                     children: [
-                      _InfoLine(
+                      InfoLine(
                         icon: Icons.phone_rounded,
                         text: member.contactNumber,
                       ),
                       const SizedBox(height: 6),
-                      _InfoLine(
+                      InfoLine(
                         icon: Icons.mail_outline_rounded,
                         text: member.email,
                       ),
@@ -729,36 +731,4 @@ class _ReasonOption extends StatelessWidget {
       ),
     );
   }
-}
-
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: AppColors.textTertiary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+'));
-  if (parts.isEmpty || parts.first.isEmpty) return '?';
-  if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-  return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
 }

@@ -24,6 +24,7 @@ import '../../widgets/map_fullscreen_page.dart';
 import '../admin/booking_archive_card.dart';
 import 'booking_contacts_sheet.dart';
 import 'booking_reschedule_sheet.dart';
+import '../../utils/formatters.dart';
 
 bool canCancelBooking(UserRole? role, String status) {
   if (role == UserRole.member) {
@@ -838,7 +839,7 @@ class _SummaryCard extends StatelessWidget {
     final deliveryFee =
         detail.deliveryFeeAmount ??
         (totalDue > codAmount ? totalDue - codAmount : 0.0);
-    final recipientDue = totalDue > 0 ? _formatPhp(totalDue) : 'None';
+    final recipientDue = totalDue > 0 ? formatPhp(totalDue) : 'None';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -883,12 +884,12 @@ class _SummaryCard extends StatelessWidget {
             _CompactMeta(label: 'Payment', value: payment),
             _CompactMeta(
               label: 'Flat delivery fee',
-              value: _formatPhp(deliveryFee),
+              value: formatPhp(deliveryFee),
             ),
             if (detail.paymentOnDelivery)
               _CompactMeta(
                 label: 'Item amount to collect',
-                value: _formatPhp(codAmount),
+                value: formatPhp(codAmount),
               ),
             _CompactMeta(label: 'Recipient total due', value: recipientDue),
           ],
@@ -900,8 +901,6 @@ class _SummaryCard extends StatelessWidget {
   String _date(String raw) {
     return formatPhilippineRaw(raw, 'MMM d');
   }
-
-  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
 
 class _CompactMeta extends StatelessWidget {

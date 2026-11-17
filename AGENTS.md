@@ -29,7 +29,6 @@ This repository is a monorepo with:
 - Password reset, email confirmation and change-email all run on one-time 6-digit codes mailed to the address being proven (`auth_codes`, `modules/auth/auth-code.service.ts`). Codes rather than links: there is no deep-link handling in the app and no web front end for a link to land on. An unconfirmed email does not block login — admin approval is the gate that matters — and change-email parks the new address in `profiles.pending_email` until its code comes back.
 - Mail goes through `MailTransport` (`modules/mail/`), picked by `MAIL_TRANSPORT`: `brevo` (its HTTP API, not SMTP) or `log`, which is the default and captures messages in memory for the test suites. When mail cannot be sent, password reset falls back to alerting every admin, who reset it by hand with `POST /admin/members/:id/reset-password`.
 - Schema lives in `backend/db/migrations/*.sql`, applied forward-only by `scripts/migrate.js` and run automatically at boot in postgres mode (`MIGRATE_ON_BOOT`, default on). Seed baseline accounts with `npm run db:seed`.
-- The sandbox and demo seed scripts under `backend/scripts/` (`sandbox.ts`, `seed-sandbox.ts`, `seed-demo-system.ts`, `seed-active-delivery.ts`) still talk to Supabase directly and have not been ported to Postgres. `@supabase/supabase-js` is kept as a devDependency for them only; it is pruned from the production image.
 - The staging simulation harness (`SIMULATION_ENABLED=true`) adds a movable business clock, a scenario seeder and **restore points**: while one is open, Postgres triggers journal the previous contents of every changed row, and rolling it back reverts all of it — including changes made by hand through the app, which teardown-by-tag cannot reach. A seeding run chooses `visibility: 'tagged'` (carries the run tag, removed by teardown, invisible to the admin app) or `'live'` (untagged, visible everywhere, undone by a rollback). The clock reaches the mobile app through the `X-Simulated-Clock-Offset-Ms` response header. See [docs/tutorials/TUTORIAL-SIMULATION-HARNESS.md](docs/tutorials/TUTORIAL-SIMULATION-HARNESS.md) to use it and [docs/testing/SIMULATION-HARNESS.md](docs/testing/SIMULATION-HARNESS.md) for how it works.
 - Admins assign riders to the bookable coverage areas, and changes that would leave an area with no active rider are refused under one advisory lock. `GET /admin/coverage` reports the state. See [docs/architecture/RIDER-COVERAGE.md](docs/architecture/RIDER-COVERAGE.md).
 - Python subprocess scripts for clustering and route ordering live under `backend/python/`.
@@ -156,6 +155,5 @@ Preferred flow:
 
 High-value follow-up work includes:
 
-- port the sandbox and demo seed scripts off Supabase onto Postgres
 - add richer admin and rider screens
 - deepen AI/GPS/live-push surfacing in the mobile UI

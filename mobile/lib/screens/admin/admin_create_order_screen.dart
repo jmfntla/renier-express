@@ -18,6 +18,7 @@ import '../../widgets/booking_steps/booking_step_header.dart';
 import '../../widgets/booking_steps/booking_stage_scaffold.dart';
 import '../../widgets/booking_steps/booking_review_section.dart';
 import '../../widgets/booking_steps/parcel_measurements.dart';
+import '../../utils/formatters.dart';
 
 class AdminCreateOrderScreen extends ConsumerStatefulWidget {
   const AdminCreateOrderScreen({super.key});
@@ -457,7 +458,7 @@ class _AdminCreateOrderScreenState
         border: Border.all(color: AppColors.border),
       ),
       child: Text(
-        'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
+        'Flat delivery fee: ${formatPhp(_flatDeliveryFeePhp)}',
         style: Theme.of(context).textTheme.titleMedium,
       ),
     ),
@@ -491,7 +492,7 @@ class _AdminCreateOrderScreenState
         border: Border.all(color: AppColors.border),
       ),
       child: Text(
-        'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+        'Recipient total due: ${formatPhp(_recipientTotalDue)}',
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
           color: AppColors.primary,
           fontWeight: FontWeight.w700,
@@ -552,11 +553,13 @@ class _AdminCreateOrderScreenState
         Text(
           'Size: ${_lengthCtrl.text} x ${_widthCtrl.text} x ${_heightCtrl.text} cm',
         ),
-        Text('Weight: ${_weightUnit == WeightUnit.kg ? _weightCtrl.text : (int.tryParse(_weightCtrl.text)?.toString() ?? _weightCtrl.text)} ${_weightUnit == WeightUnit.kg ? 'kg' : 'g'}'),
+        Text(
+          'Weight: ${_weightUnit == WeightUnit.kg ? _weightCtrl.text : (int.tryParse(_weightCtrl.text)?.toString() ?? _weightCtrl.text)} ${_weightUnit == WeightUnit.kg ? 'kg' : 'g'}',
+        ),
         Text('Cash on delivery: ${_paymentOnDelivery ? "Yes" : "No"}'),
         if (_paymentOnDelivery)
           Text(
-            'Item amount: ${_formatPhp(Validators.parseDecimal(_codAmountCtrl.text) ?? 0)}',
+            'Item amount: ${formatPhp(Validators.parseDecimal(_codAmountCtrl.text) ?? 0)}',
           ),
       ],
     ),
@@ -574,9 +577,9 @@ class _AdminCreateOrderScreenState
       ],
     ),
     const SizedBox(height: 12),
-    Text('Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}'),
+    Text('Flat delivery fee: ${formatPhp(_flatDeliveryFeePhp)}'),
     Text(
-      'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+      'Recipient total due: ${formatPhp(_recipientTotalDue)}',
       style: Theme.of(context).textTheme.titleMedium?.copyWith(
         color: AppColors.primary,
         fontWeight: FontWeight.w700,
@@ -646,8 +649,6 @@ class _AdminCreateOrderScreenState
       (_paymentOnDelivery
           ? (Validators.parseDecimal(_codAmountCtrl.text) ?? 0)
           : 0);
-
-  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
 
 class _SectionLabel extends StatelessWidget {

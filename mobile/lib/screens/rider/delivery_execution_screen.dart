@@ -16,6 +16,7 @@ import '../../utils/status_palette.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/reference_code.dart';
 import '../../widgets/map_fullscreen_page.dart';
+import '../../utils/formatters.dart';
 
 class DeliveryExecutionScreen extends ConsumerStatefulWidget {
   const DeliveryExecutionScreen({
@@ -486,15 +487,15 @@ class _DeliveryExecutionScreenState
                 const SizedBox(height: 10),
                 _ExecutionInfoLine(
                   label: 'Item amount',
-                  value: _formatPhp(detail.codAmount ?? 0),
+                  value: formatPhp(detail.codAmount ?? 0),
                 ),
                 _ExecutionInfoLine(
                   label: 'Delivery fee',
-                  value: _formatPhp(detail.deliveryFeeAmount ?? 0),
+                  value: formatPhp(detail.deliveryFeeAmount ?? 0),
                 ),
                 _ExecutionInfoLine(
                   label: 'Total due from recipient',
-                  value: _formatPhp(detail.totalCollectionAmount ?? 0),
+                  value: formatPhp(detail.totalCollectionAmount ?? 0),
                 ),
               ],
             ),
@@ -671,8 +672,6 @@ class _DeliveryExecutionScreenState
   String _formatCalendarDate(String raw) {
     return formatPhilippineRaw(raw, 'MMM d, yyyy');
   }
-
-  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 
   bool _hasEarlierIncompleteStops() {
     final currentSequence = widget.routeStop?.sequence;

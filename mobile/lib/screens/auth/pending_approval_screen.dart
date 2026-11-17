@@ -9,6 +9,7 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/email_verification_banner.dart';
+import '../../widgets/info_widgets.dart';
 
 class PendingApprovalScreen extends ConsumerStatefulWidget {
   const PendingApprovalScreen({super.key, this.embeddedInShell = false});
@@ -138,7 +139,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
                   children: [
                     const SectionHeader(title: 'Registered account'),
                     const SizedBox(height: 12),
-                    _InfoRow(
+                    InfoRow(
                       icon: Icons.mail_outline_rounded,
                       label: 'Email',
                       value: user?.email ?? 'Not available',
@@ -146,7 +147,7 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen> {
                     const SizedBox(height: 10),
                     TestKeys.semantics(
                       TestKeys.pendingApprovalStatus,
-                      _InfoRow(
+                      InfoRow(
                         icon: Icons.person_outline_rounded,
                         label: 'Status',
                         value: 'Awaiting admin approval',
@@ -271,38 +272,6 @@ class _PendingStep extends StatelessWidget {
               Text(title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 2),
               Text(description, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        IconTile.neutral(icon: icon),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 2),
-              Text(value, style: Theme.of(context).textTheme.titleMedium),
             ],
           ),
         ),

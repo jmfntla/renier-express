@@ -1,4 +1,5 @@
 import { batchCodeFor } from '../batch/batch-code';
+import { haversineKm } from '../../common/utils/haversine';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { execFile } from 'child_process';
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'fs';
@@ -70,23 +71,6 @@ export class RouteService {
     private readonly notificationService: NotificationService,
   ) {}
 
-  private haversineKm(
-    lat1: number,
-    lng1: number,
-    lat2: number,
-    lng2: number,
-  ): number {
-    const R = 6371;
-    const dLat = ((lat2 - lat1) * Math.PI) / 180;
-    const dLng = ((lng2 - lng1) * Math.PI) / 180;
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos((lat1 * Math.PI) / 180) *
-        Math.cos((lat2 * Math.PI) / 180) *
-        Math.sin(dLng / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
   private buildFallbackOptimization(
     stops: RouteCandidateStop[],
     depot: { latitude: number; longitude: number },
@@ -131,7 +115,7 @@ export class RouteService {
           continue;
         }
 
-        const distance = this.haversineKm(
+        const distance = haversineKm(
           currentLat,
           currentLng,
           stop.latitude,
@@ -166,14 +150,14 @@ export class RouteService {
     };
 
     const routeDistance = (order: RouteCandidateStop[]): number => {
-      let total = this.haversineKm(
+      let total = haversineKm(
         depot.latitude,
         depot.longitude,
         order[0].latitude,
         order[0].longitude,
       );
       for (let i = 1; i < order.length; i += 1) {
-        total += this.haversineKm(
+        total += haversineKm(
           order[i - 1].latitude,
           order[i - 1].longitude,
           order[i].latitude,
@@ -320,7 +304,7 @@ export class RouteService {
       if (!stop) {
         continue;
       }
-      totalDistanceKm += this.haversineKm(
+      totalDistanceKm += haversineKm(
         currentLat,
         currentLng,
         stop.latitude,
