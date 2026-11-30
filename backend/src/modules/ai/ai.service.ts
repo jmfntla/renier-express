@@ -410,8 +410,9 @@ export class AiService {
     // Cache miss: an order dispatched before this column existed, or one whose
     // fire-and-forget write at dispatch has not landed yet. Compute it here and
     // backfill, so only the first reader pays the subprocess.
+    const computedAt = this.estimateTimestamp();
     const computed = await this.computeEta(order);
-    void this.storeEta(orderId, computed);
+    void this.storeEta(orderId, computed, computedAt);
     return computed;
   }
 
@@ -581,6 +582,7 @@ export class AiService {
         );
         return;
       }
+      const computedAt = this.estimateTimestamp();
       const eta = await this.computeEta(order);
       if (!eta.available || eta.estimatedMinutes === null) {
         this.logger.log(
@@ -588,7 +590,7 @@ export class AiService {
         );
         return;
       }
-      await this.storeEta(orderId, eta);
+      await this.storeEta(orderId, eta, computedAt);
       this.logger.log(
         `Stored ETA ${eta.estimatedMinutes} min (${eta.source}) for order ${orderId}`,
       );
@@ -598,11 +600,30 @@ export class AiService {
   }
 
   /**
-   * Write an estimate to the order's cache columns. `etaComputedAt` is stamped
-   * now because the stored minutes are relative to the moment of computation -
-   * the pair is what lets a later read count down instead of repeating itself.
+   * The instant an estimate is made, read before `computeEta` starts.
+   *
+   * The stored minutes are relative to the moment the features were read, so
+   * that is the moment `etaComputedAt` has to record. Reading the clock after
+   * the subprocess returns is not the same thing: `ClockService` is
+   * process-global, and the simulation harness moves it while fire-and-forget
+   * estimates are still in flight, which once stamped an order dispatched on
+   * Nov 28 with Dec 1 09:00 and showed its member an arrival three days out
+   * (SQA BUG-003). Capture this before the await and pass it through.
    */
-  private async storeEta(orderId: string, eta: EtaEstimate): Promise<void> {
+  private estimateTimestamp(): string {
+    return this.clock.now().toISOString();
+  }
+
+  /**
+   * Write an estimate to the order's cache columns. `computedAt` is the
+   * reading taken before the estimate ran (see `estimateTimestamp`); the pair
+   * is what lets a later read count down instead of repeating itself.
+   */
+  private async storeEta(
+    orderId: string,
+    eta: EtaEstimate,
+    computedAt: string,
+  ): Promise<void> {
     if (!eta.available || eta.estimatedMinutes === null) {
       return;
     }
@@ -627,7 +648,7 @@ export class AiService {
       await this.orders.update(orderId, {
         estimatedDeliveryMinutes: minutes,
         etaSource: eta.source ?? undefined,
-        etaComputedAt: this.clock.now().toISOString(),
+        etaComputedAt: computedAt,
       });
     } catch (error) {
       this.logger.warn(`Caching ETA for ${orderId} failed: ${error}`);
