@@ -115,6 +115,13 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen>
     await Future.wait([historyFuture, profileFuture]);
   }
 
+  // The FutureBuilders already render a failed reload as the error card, so the
+  // retry button only has to start one. Awaiting it here would rethrow that
+  // same failure out of the button as an uncaught async error.
+  void _retry() {
+    _refresh().ignore();
+  }
+
   Future<void> _setAvailability(bool value) async {
     final token = ref.read(sessionProvider)?.accessToken;
     if (token == null || token.isEmpty) return;
@@ -231,15 +238,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen>
                                   ),
                                 )
                               : errorMessage != null
-                              ? TestKeys.semantics(
-                                  TestKeys.riderProfileError,
-                                  EmptyStateCard(
-                                    key: TestKeys.riderProfileError,
-                                    icon: Icons.error_outline_rounded,
-                                    title: 'Unable to load rider profile',
-                                    message: errorMessage,
-                                  ),
-                                )
+                              ? _buildLoadError(errorMessage)
                               : Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -687,23 +686,7 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen>
                                     const SizedBox(height: 18),
                                     const AppVersionLabel(),
                                     const SizedBox(height: 18),
-                                    TestKeys.semantics(
-                                      TestKeys.riderProfileLogout,
-                                      OutlinedButton(
-                                        key: TestKeys.riderProfileLogout,
-                                        onPressed: _logout,
-                                        style: OutlinedButton.styleFrom(
-                                          minimumSize: const Size.fromHeight(
-                                            54,
-                                          ),
-                                          foregroundColor: AppColors.primary,
-                                          side: const BorderSide(
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                        child: const Text('Sign Out'),
-                                      ),
-                                    ),
+                                    _buildSignOutButton(),
                                   ],
                                 ),
                         ),
@@ -716,6 +699,58 @@ class _RiderProfileScreenState extends ConsumerState<RiderProfileScreen>
           },
         );
       },
+    );
+  }
+
+  // A failed load must never strand a rider signed in: on a shared phone or a
+  // dead connection, Sign Out is the one action that has to stay reachable. The
+  // rest of the settings list is left out because those actions need the
+  // profile to have loaded.
+  Widget _buildLoadError(String errorMessage) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TestKeys.semantics(
+          TestKeys.riderProfileError,
+          EmptyStateCard(
+            key: TestKeys.riderProfileError,
+            icon: Icons.error_outline_rounded,
+            title: 'Unable to load rider profile',
+            message: errorMessage,
+            action: Center(
+              child: TestKeys.semantics(
+                TestKeys.riderProfileRetry,
+                FilledButton.icon(
+                  key: TestKeys.riderProfileRetry,
+                  onPressed: _retry,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Try again'),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        _buildSignOutButton(),
+      ],
+    );
+  }
+
+  // Shared by the loaded page and the load-error state. Only one of the two
+  // renders at a time, so the key stays unique in the tree.
+  Widget _buildSignOutButton() {
+    return TestKeys.semantics(
+      TestKeys.riderProfileLogout,
+      OutlinedButton(
+        key: TestKeys.riderProfileLogout,
+        onPressed: _logout,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(54),
+          foregroundColor: AppColors.primary,
+          side: const BorderSide(color: AppColors.primary),
+        ),
+        child: const Text('Sign Out'),
+      ),
     );
   }
 

@@ -364,6 +364,7 @@ class TestKeys {
     'rider.profile.privacy_policy',
   );
   static const riderProfileLogout = ValueKey('rider.profile.logout');
+  static const riderProfileRetry = ValueKey('rider.profile.retry');
 
   static const bookingStepIndicator = ValueKey('booking.step_indicator');
   static const bookingNext = ValueKey('booking.next');
