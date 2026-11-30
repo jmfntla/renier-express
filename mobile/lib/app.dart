@@ -55,6 +55,7 @@ import 'screens/rider/rider_shell_screen.dart';
 import 'services/notification_routes.dart';
 import 'services/push_notifications.dart';
 import 'widgets/app_root_back_guard.dart';
+import 'widgets/foreground_notification_snack_bar.dart';
 
 /// Routes any signed-in member, rider or admin may open from their profile.
 /// They intentionally have no role prefix, so the role guard in the router's
@@ -613,11 +614,9 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
 
     final route = resolveNotificationRoute(session, data);
     _scaffoldMessengerKey.currentState?.showSnackBar(
-      SnackBar(
-        content: Text(notification.title ?? notification.body ?? 'New update'),
-        action: route == null
-            ? null
-            : SnackBarAction(label: 'Open', onPressed: () => _router.go(route)),
+      buildForegroundNotificationSnackBar(
+        title: notification.title ?? notification.body ?? 'New update',
+        onOpen: route == null ? null : () => _router.go(route),
       ),
     );
   }
