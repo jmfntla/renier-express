@@ -1318,6 +1318,17 @@ class AdminMemberSummary {
   final String? dcphIdPhotoPath;
   // 'dcph_id' | 'invite_code' | 'unknown'
   final String? verificationMethod;
+
+  /// Whether the member uploaded a DCPH ID photo. The storage path is the
+  /// evidence, not [verificationMethod]: the backend reports an invite code
+  /// ahead of a photo, so a member can have both. An empty path is no photo.
+  /// The pending queue and the review screen both read this, so they cannot
+  /// disagree about whether a photo exists.
+  bool get hasDcphIdPhoto => dcphIdPhotoPath?.isNotEmpty ?? false;
+
+  /// Whether the member registered with an admin-issued invite code, which
+  /// stands in for the photo. Such a member is not "missing" anything.
+  bool get joinedWithInviteCode => verificationMethod == 'invite_code';
 }
 
 /// One generated invite code as the admin list shows it. `status` is decided

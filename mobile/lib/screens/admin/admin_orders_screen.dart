@@ -1913,6 +1913,70 @@ class _BatchRiderAssignmentSheet extends StatelessWidget {
   }
 }
 
+/// What a pending member submitted to prove DCPH membership, as the queue
+/// shows it. It reads the member's own data rather than assuming a photo,
+/// because registration allows an invite code instead, and older accounts may
+/// have neither. Only a submitted photo uses the warning colour: that is the
+/// state with something for the admin to look at. The other two are neutral.
+class _VerificationBadge extends StatelessWidget {
+  const _VerificationBadge({required this.member});
+
+  final AdminMemberSummary member;
+
+  @override
+  Widget build(BuildContext context) {
+    final (
+      IconData icon,
+      String label,
+      Color color,
+      Color tint,
+    ) = member.hasDcphIdPhoto
+        ? (
+            Icons.badge_rounded,
+            'Diecast Philippines (DCPH) ID photo submitted',
+            AppStatusColors.warning,
+            AppStatusColors.warningTint,
+          )
+        : member.joinedWithInviteCode
+        ? (
+            Icons.vpn_key_rounded,
+            'Joined with an invite code',
+            AppStatusColors.neutral,
+            AppStatusColors.neutralTint,
+          )
+        : (
+            Icons.no_photography_outlined,
+            'No ID photo submitted',
+            AppStatusColors.neutral,
+            AppStatusColors.neutralTint,
+          );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: const BorderRadius.all(AppRadii.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MemberManagementCard extends StatelessWidget {
   const _MemberManagementCard({
     required this.member,
@@ -2008,33 +2072,7 @@ class _MemberManagementCard extends StatelessWidget {
           ),
           if (onReview != null) ...[
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppStatusColors.warningTint,
-                borderRadius: const BorderRadius.all(AppRadii.pill),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.badge_rounded,
-                    size: 13,
-                    color: AppStatusColors.warning,
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      'Diecast Philippines (DCPH) ID photo submitted',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppStatusColors.warning,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _VerificationBadge(member: member),
           ],
           if (hasActions) ...[
             const SizedBox(height: 12),

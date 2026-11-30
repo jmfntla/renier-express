@@ -505,7 +505,7 @@ class _MemberReviewScreenState extends ConsumerState<MemberReviewScreen> {
     }
 
     if (_photoUrl == null) {
-      final hasPhoto = widget.member.dcphIdPhotoPath?.isNotEmpty ?? false;
+      final hasPhoto = widget.member.hasDcphIdPhoto;
       return Container(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         decoration: BoxDecoration(

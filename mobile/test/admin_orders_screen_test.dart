@@ -273,6 +273,8 @@ _StubRepository _demoRepository({
         isActive: true,
         bookingCount: 0,
         createdAt: _isoDate(-2),
+        dcphIdPhotoPath: 'member-2/dcph-id.jpg',
+        verificationMethod: 'dcph_id',
       ),
     ],
     stubRiders: [
@@ -357,6 +359,32 @@ GoRouter _router({
     ],
   );
 }
+
+/// One pending member and nothing else, so the badge under test is the only
+/// one on the Members tab.
+_StubRepository _pendingMemberRepository({
+  String? dcphIdPhotoPath,
+  String? verificationMethod,
+}) {
+  return _StubRepository(
+    stubMembers: [
+      AdminMemberSummary(
+        id: 'member-9',
+        fullName: 'Victor Pascual',
+        email: 'victor@renierexpress.local',
+        contactNumber: '09170000009',
+        registrationStatus: 'pending',
+        isActive: true,
+        bookingCount: 0,
+        createdAt: _isoDate(-1),
+        dcphIdPhotoPath: dcphIdPhotoPath,
+        verificationMethod: verificationMethod,
+      ),
+    ],
+  );
+}
+
+const _photoSubmittedBadge = 'Diecast Philippines (DCPH) ID photo submitted';
 
 Widget _wrap(
   _StubRepository repo, {
@@ -1124,6 +1152,64 @@ void main() {
       expect(repo.rejections, [
         (memberId: 'member-2', reason: 'Selfie does not match the ID'),
       ]);
+    });
+  });
+  group('pending member verification badge', () {
+    testWidgets('pending card without a photo says No ID photo submitted', (
+      tester,
+    ) async {
+      // Invariant: the badge never claims a photo that does not exist.
+      await tester.pumpWidget(
+        _wrap(_pendingMemberRepository(verificationMethod: 'unknown')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Victor Pascual'), findsOneWidget);
+      expect(find.text('No ID photo submitted'), findsOneWidget);
+      expect(find.text(_photoSubmittedBadge), findsNothing);
+    });
+
+    testWidgets('pending card with an empty photo path has no photo', (
+      tester,
+    ) async {
+      // Same rule as the review screen: an empty path is not a photo.
+      await tester.pumpWidget(
+        _wrap(_pendingMemberRepository(dcphIdPhotoPath: '')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No ID photo submitted'), findsOneWidget);
+      expect(find.text(_photoSubmittedBadge), findsNothing);
+    });
+
+    testWidgets('pending card that joined by invite says so', (tester) async {
+      // Invariant: invite members are not described as missing a photo.
+      await tester.pumpWidget(
+        _wrap(_pendingMemberRepository(verificationMethod: 'invite_code')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Joined with an invite code'), findsOneWidget);
+      expect(find.text('No ID photo submitted'), findsNothing);
+      expect(find.text(_photoSubmittedBadge), findsNothing);
+    });
+
+    testWidgets('pending card with a photo keeps the submitted badge', (
+      tester,
+    ) async {
+      // Invariant: the true case is unchanged.
+      await tester.pumpWidget(
+        _wrap(
+          _pendingMemberRepository(
+            dcphIdPhotoPath: 'member-9/dcph-id.jpg',
+            verificationMethod: 'dcph_id',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(_photoSubmittedBadge), findsOneWidget);
+      expect(find.text('No ID photo submitted'), findsNothing);
     });
   });
 }
