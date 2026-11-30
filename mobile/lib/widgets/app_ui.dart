@@ -716,7 +716,6 @@ class EmptyStateCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String message;
-  final Widget? action;
 
   /// Optional control drawn under the message, such as a retry button on an
   /// error state. Null leaves the card exactly as it was before the slot
