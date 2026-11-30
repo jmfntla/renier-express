@@ -1578,6 +1578,23 @@ export class AppStore {
     this.deviceTokens = this.deviceTokens.filter((dt) => dt.token !== token);
   }
 
+  /** Memory mode has no is_active: other profiles' copies are removed. */
+  deactivateDeviceTokenForOtherProfiles(
+    token: string,
+    ownerProfileId: string,
+  ): void {
+    this.deviceTokens = this.deviceTokens.filter(
+      (dt) => dt.token !== token || dt.profileId === ownerProfileId,
+    );
+  }
+
+  /** Memory mode has no is_active: the caller's copy is removed. */
+  deactivateDeviceTokenForProfile(profileId: string, token: string): void {
+    this.deviceTokens = this.deviceTokens.filter(
+      (dt) => dt.token !== token || dt.profileId !== profileId,
+    );
+  }
+
   setSystemConfig(key: string, value: unknown): void {
     this.systemConfig[key] = value;
     // Write-through to the persistence backend (no-op in memory mode).

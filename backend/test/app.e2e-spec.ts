@@ -1462,6 +1462,77 @@ describe('Renier Express E2E', () => {
           status.skippedDisabled,
       );
     });
+
+    // SQA BUG-007: signing out has to release the phone's token, or the next
+    // person to use the phone keeps receiving this account's pushes.
+    it('DELETE /notifications/device-token stops pushes to that device', async () => {
+      // 200/204 rather than 400 also proves the route is not swallowed by
+      // DELETE /notifications/:id, whose id pipe rejects "device-token".
+      const released = await request(app.getHttpServer())
+        .delete('/notifications/device-token')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ token: deviceToken });
+      expect([200, 204]).toContain(released.status);
+
+      // A second device the member keeps is the positive control: it proves
+      // the booking below really pushed, so silence on the released token is
+      // meaningful rather than a push that never happened.
+      const keptToken = `e2e-kept-device-${randomUUID()}`;
+      await request(app.getHttpServer())
+        .post('/notifications/device-token')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ token: keptToken, platform: 'ios' })
+        .expect(201);
+
+      push.clear();
+      const booking = await request(app.getHttpServer())
+        .post('/bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          pickupAddress: '90 Release Street, Malolos, Bulacan',
+          pickupLat: 14.7942,
+          pickupLng: 120.88,
+          dropoffAddress: '14 Signed Out Avenue, Makati City',
+          dropoffLat: 14.5547,
+          dropoffLng: 121.0244,
+          recipientName: 'Release Recipient',
+          recipientContact: '09170000088',
+          preferredPickupDate: pickupDate,
+          preferredDeliveryDate: deliveryDate,
+          itemDescription: 'Push release test item',
+          itemLengthCm: 30,
+          itemWidthCm: 20,
+          itemHeightCm: 15,
+          itemWeightKg: 1.5,
+        })
+        .expect(201);
+      const orderId = (booking.body as { id: string }).id;
+
+      const deadline = Date.now() + 5000;
+      let kept: (typeof push.outbox)[number] | undefined;
+      while (!kept && Date.now() < deadline) {
+        kept = push.outbox.find(
+          (message) =>
+            message.token === keptToken && message.data?.orderId === orderId,
+        );
+        if (!kept) await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(kept).toBeDefined();
+      // sendPush walks the recipient's tokens in turn; let it finish.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(
+        push.outbox.filter((message) => message.token === deviceToken),
+      ).toEqual([]);
+    });
+
+    it('rejects a release with no token', async () => {
+      await request(app.getHttpServer())
+        .delete('/notifications/device-token')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({})
+        .expect(400);
+    });
   });
 
   // ─── AI Status ─────────────────────────────────────────────────────────────

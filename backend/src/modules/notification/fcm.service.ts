@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DeviceTokenRepository } from '../../repositories/device-token.repository';
+import { UnitOfWork } from '../../repositories/unit-of-work';
 import { PushDisabledReason, PushTransport } from './push-transport';
 import {
   createPushTransport,
@@ -65,6 +66,7 @@ export class FcmService {
   constructor(
     private readonly deviceTokens: DeviceTokenRepository,
     config: ConfigService,
+    private readonly unitOfWork: UnitOfWork,
   ) {
     this.transport = createPushTransport(config);
   }
@@ -97,12 +99,32 @@ export class FcmService {
     };
   }
 
+  /**
+   * Gives `token` to `profileId` and takes it from everyone else. A phone has
+   * one FCM token whoever is signed in, so the account that registered it most
+   * recently is the only one whose pushes it should show (SQA BUG-007).
+   *
+   * The lock serializes two accounts registering the same token at once,
+   * which could otherwise each deactivate the other and both end up active.
+   */
   async registerToken(
     profileId: string,
     token: string,
     platform: 'android' | 'ios' | 'web',
   ) {
-    return this.deviceTokens.upsert({ profileId, token, platform });
+    return this.unitOfWork.run(async () => {
+      await this.unitOfWork.lock(`device-token:${token}`);
+      await this.deviceTokens.deactivateForOtherProfiles(token, profileId);
+      return this.deviceTokens.upsert({ profileId, token, platform });
+    });
+  }
+
+  /**
+   * Stops pushes to `token` for the signed-out profile only. Signing out has
+   * to do this itself: nothing else tells the server the phone changed hands.
+   */
+  async releaseToken(profileId: string, token: string): Promise<void> {
+    await this.deviceTokens.deactivateForProfile(profileId, token);
   }
 
   async sendPush(
@@ -115,7 +137,13 @@ export class FcmService {
     if (tokens.length === 0) {
       return;
     }
-    const payload = this.stringifyData(data);
+    // Names who the push is for, so the app can drop one that reaches a
+    // phone someone else has since signed in on. Set last so a caller's data
+    // can never claim a different recipient.
+    const payload = this.stringifyData({
+      ...data,
+      recipientProfileId: profileId,
+    });
 
     for (const deviceToken of tokens) {
       this.attempted += 1;

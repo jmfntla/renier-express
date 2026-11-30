@@ -140,6 +140,7 @@ export const ACCESS_MATRIX: RoutePolicy[] = [
   { method: 'GET', path: '/notifications', url: '/notifications', policy: 'any-auth', source: 'backend/src/modules/notification/notification.controller.ts:43' },
   { method: 'DELETE', path: '/notifications/:id', url: '/notifications/a1b2c3d4-e5f6-7890-abcd-ef1234567890', policy: 'any-auth', source: 'backend/src/modules/notification/notification.controller.ts:73' },
   { method: 'PATCH', path: '/notifications/:id/read', url: '/notifications/a1b2c3d4-e5f6-7890-abcd-ef1234567890/read', policy: 'any-auth', source: 'backend/src/modules/notification/notification.controller.ts:57' },
+  { method: 'DELETE', path: '/notifications/device-token', url: '/notifications/device-token', policy: 'any-auth', source: 'backend/src/modules/notification/notification.controller.ts:77' },
   { method: 'POST', path: '/notifications/device-token', url: '/notifications/device-token', policy: 'any-auth', source: 'backend/src/modules/notification/notification.controller.ts:88' },
   { method: 'PATCH', path: '/notifications/read/all', url: '/notifications/read/all', policy: 'any-auth', source: 'backend/src/modules/notification/notification.controller.ts:66' },
   { method: 'POST', path: '/orders/:id/pickup-proof', url: '/orders/a1b2c3d4-e5f6-7890-abcd-ef1234567890/pickup-proof', policy: ['rider'], source: 'backend/src/modules/pickup-proof/pickup-proof.controller.ts:26' },

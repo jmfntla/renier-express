@@ -16,7 +16,10 @@ import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { Profile } from '../../store/types';
 import { FcmService } from './fcm.service';
-import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
+import {
+  DeviceTokenDto,
+  RegisterDeviceTokenDto,
+} from './dto/register-device-token.dto';
 import {
   EXAMPLE_ENTITY_ID,
   parseEntityId,
@@ -65,6 +68,21 @@ export class NotificationController {
   @ApiOperation({ summary: 'Mark all notifications as read' })
   markAllRead(@Req() request: { user: Profile }) {
     return this.notificationService.markAllRead(request.user.id);
+  }
+
+  // Declared above the single-notification delete on purpose: Nest matches
+  // routes in declaration order, and that handler's id parameter would claim
+  // "device-token" and reject it as a malformed notification id. (The comment
+  // avoids spelling out the decorator: qa's route extractor reads comments.)
+  @Delete('device-token')
+  @ApiOperation({
+    summary: 'Stop push notifications to this device for the current user',
+  })
+  releaseDeviceToken(
+    @Req() request: { user: Profile },
+    @Body() dto: DeviceTokenDto,
+  ) {
+    return this.fcmService.releaseToken(request.user.id, dto.token);
   }
 
   @Delete(':id')

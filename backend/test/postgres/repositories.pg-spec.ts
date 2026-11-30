@@ -1,6 +1,10 @@
 import { PgService } from '../../src/postgres/pg.service';
 import { PostgresProfileRepository } from '../../src/repositories/profile.repository.postgres';
 import { PostgresOrderRepository } from '../../src/repositories/order.repository.postgres';
+import { PostgresDeviceTokenRepository } from '../../src/repositories/device-token.repository.postgres';
+import { PostgresUnitOfWork } from '../../src/repositories/unit-of-work.postgres';
+import { FcmService } from '../../src/modules/notification/fcm.service';
+import { ConfigService } from '@nestjs/config';
 import {
   closePg,
   createPgService,
@@ -236,6 +240,69 @@ describe('Postgres repositories (integration)', () => {
       expect(order.currentStatus).toBe('confirmed');
       expect(order.timeWindowPreference).toBe('morning');
       expect(order.assignedHub).toBe('makati');
+    });
+  });
+
+  /**
+   * SQA BUG-007. `device_tokens` is unique per (profile, token), so a shared
+   * phone's single FCM token used to stay active under every account that had
+   * ever signed in on it.
+   */
+  describe('device token ownership', () => {
+    let deviceTokens: PostgresDeviceTokenRepository;
+    let fcm: FcmService;
+    const PHONE = 'pg-shared-phone-token';
+
+    beforeAll(() => {
+      deviceTokens = new PostgresDeviceTokenRepository(pg);
+      fcm = new FcmService(
+        deviceTokens,
+        new ConfigService({ PUSH_TRANSPORT: 'log' }),
+        new PostgresUnitOfWork(pg),
+      );
+    });
+
+    async function activeOwners(token: string): Promise<string[]> {
+      const { rows } = await pg.query<{ profile_id: string }>(
+        'SELECT profile_id FROM device_tokens WHERE token = $1 AND is_active = true',
+        [token],
+      );
+      return rows.map((row) => row.profile_id);
+    }
+
+    it('registering a token moves it off every other profile', async () => {
+      const victor = await profiles.create(memberInput());
+      const paolo = await profiles.create(memberInput());
+
+      await fcm.registerToken(victor.id, PHONE, 'android');
+      await fcm.registerToken(paolo.id, PHONE, 'android');
+
+      // One token, one active owner. Victor's row is flagged, not deleted, so
+      // retention still prunes it on its own schedule.
+      expect(await activeOwners(PHONE)).toEqual([paolo.id]);
+      expect(await deviceTokens.listForProfile(victor.id)).toEqual([]);
+      expect(await deviceTokens.listAllForProfile(victor.id)).toHaveLength(1);
+
+      // Victor signing back in takes it back.
+      await fcm.registerToken(victor.id, PHONE, 'android');
+      expect(await activeOwners(PHONE)).toEqual([victor.id]);
+    });
+
+    it("release only affects the caller's row", async () => {
+      const victor = await profiles.create(memberInput());
+      const paolo = await profiles.create(memberInput());
+      for (const profile of [victor, paolo]) {
+        await deviceTokens.upsert({
+          profileId: profile.id,
+          token: PHONE,
+          platform: 'android',
+          isActive: true,
+        });
+      }
+
+      await fcm.releaseToken(victor.id, PHONE);
+
+      expect(await activeOwners(PHONE)).toEqual([paolo.id]);
     });
   });
 });

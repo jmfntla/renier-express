@@ -362,6 +362,7 @@ Routes:
 - `DELETE /notifications/:id`
 - `DELETE /notifications`
 - `POST /notifications/device-token`
+- `DELETE /notifications/device-token` (body `{ token }`)
 
 Actual behavior:
 
@@ -371,6 +372,9 @@ Actual behavior:
 - authenticated users can delete one of their own notifications or clear all notifications for their profile
 - optional FCM send follows persistence
 - FCM disables cleanly if Firebase credentials are not configured
+- an FCM token has one active owner: registering it deactivates it for every other profile, because a shared phone keeps one token whoever is signed in
+- `DELETE /notifications/device-token` deactivates the token for the caller only; the mobile app calls it on sign-out, best effort
+- every push carries `recipientProfileId` in its data; the app drops a foreground push or tap naming a different profile than the one signed in
 
 ### 5.11 GPS
 
