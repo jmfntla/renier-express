@@ -190,8 +190,13 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen>
     }
   }
 
-  void _openEarnings() {
-    context.go('/rider/history');
+  // Earnings lives outside the rider shell and its back button pops, so it has
+  // to be pushed. Refresh on return like _openBatch so today's figure is fresh.
+  Future<void> _openEarnings() async {
+    await context.push('/rider/earnings');
+    if (mounted) {
+      await _refresh();
+    }
   }
 
   String _currentStopLabel(List<RouteStop> stops) {
