@@ -330,6 +330,85 @@ describe('AiService', () => {
 
       expect(store.getOrder(order.id)?.estimatedDeliveryMinutes).toBe(45);
     });
+
+    describe('stamping etaComputedAt (SQA BUG-003)', () => {
+      // The stored minutes count from the moment the estimate was made. The
+      // clock is process-global and the simulation harness moves it while a
+      // fire-and-forget estimate is still in flight, so a stamp read at write
+      // time can land days after the estimate it describes.
+      const THREE_DAYS_MS = 3 * 24 * 60 * 60_000;
+      let clock: ClockService;
+      let previousSimulationFlag: string | undefined;
+
+      beforeEach(() => {
+        previousSimulationFlag = process.env.SIMULATION_ENABLED;
+        process.env.SIMULATION_ENABLED = 'true';
+        clock = (service as unknown as { clock: ClockService }).clock;
+        clock.setOffsetMs(0, 'test');
+      });
+
+      afterEach(() => {
+        clock.setOffsetMs(0, 'test');
+        if (previousSimulationFlag === undefined) {
+          delete process.env.SIMULATION_ENABLED;
+        } else {
+          process.env.SIMULATION_ENABLED = previousSimulationFlag;
+        }
+      });
+
+      /** An estimator that lets the clock jump forward before it answers. */
+      function estimatorThatAdvancesClock() {
+        jest
+          .spyOn(
+            service as unknown as {
+              computeEta: (order: { id: string }) => Promise<unknown>;
+            },
+            'computeEta',
+          )
+          .mockImplementation(async (order: { id: string }) => {
+            await Promise.resolve();
+            clock.setOffsetMs(THREE_DAYS_MS, 'test');
+            return {
+              orderId: order.id,
+              estimatedMinutes: 88,
+              source: 'rule_based',
+              confidence: null,
+              available: true,
+              reason: null,
+              message: null,
+            };
+          });
+      }
+
+      it('stamps the clock reading taken before the estimate, not after it', async () => {
+        const order = seedOrder('out_for_delivery');
+        estimatorThatAdvancesClock();
+
+        const before = clock.now().getTime();
+        await service.getEta(order.id);
+        await new Promise((resolve) => setImmediate(resolve));
+
+        const stored = store.getOrder(order.id)!;
+        expect(stored.estimatedDeliveryMinutes).toBe(88);
+        expect(
+          Math.abs(Date.parse(stored.etaComputedAt!) - before),
+        ).toBeLessThan(60_000);
+      });
+
+      it('stamps the pre-estimate reading on the dispatch path too', async () => {
+        const order = seedOrder('out_for_delivery');
+        estimatorThatAdvancesClock();
+
+        const before = clock.now().getTime();
+        await service.computeAndStoreEta(order.id);
+
+        const stored = store.getOrder(order.id)!;
+        expect(stored.estimatedDeliveryMinutes).toBe(88);
+        expect(
+          Math.abs(Date.parse(stored.etaComputedAt!) - before),
+        ).toBeLessThan(60_000);
+      });
+    });
   });
 
   it('ignores the enabled flag when the model artifact is missing', async () => {
