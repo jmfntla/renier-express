@@ -19,6 +19,21 @@ String notificationsRouteFor(SessionUser session) {
   };
 }
 
+/// Whether a push belongs to the account signed in on this phone.
+///
+/// A phone has one FCM token whoever is signed in, so a push sent to an
+/// account that used to be signed in here can still arrive after someone else
+/// signs in (SQA BUG-007). The server names the recipient in
+/// `recipientProfileId`; a push naming anyone else must not be shown or
+/// followed. A push without the field comes from a server older than it and
+/// is accepted, as before.
+bool isPushForSession(SessionUser? session, Map<String, dynamic>? data) {
+  final recipient = _stringValue(data?['recipientProfileId']);
+  final namesNoRecipient = recipient == null || recipient.isEmpty;
+  if (namesNoRecipient) return true;
+  return session != null && session.id == recipient;
+}
+
 String? resolveNotificationRoute(
   SessionUser? session,
   Map<String, dynamic>? data,

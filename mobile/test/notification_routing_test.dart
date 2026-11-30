@@ -132,4 +132,43 @@ void main() {
       );
     });
   });
+
+  // SQA BUG-007: on a shared phone a push can still arrive for whoever was
+  // signed in before. The server names the recipient; the app drops the rest.
+  group('isPushForSession', () {
+    test('a push addressed to another profile is not for this session', () {
+      expect(
+        isPushForSession(_session(UserRole.admin), {
+          'recipientProfileId': 'someone-else',
+          'profileId': 'someone-else',
+        }),
+        isFalse,
+      );
+    });
+
+    test('a push addressed to this profile is for this session', () {
+      expect(
+        isPushForSession(_session(UserRole.member), {
+          'recipientProfileId': 'profile-1',
+        }),
+        isTrue,
+      );
+    });
+
+    test('a push with no recipient is accepted', () {
+      // Sent by a server from before the field existed.
+      expect(
+        isPushForSession(_session(UserRole.member), {'orderId': 'order-1'}),
+        isTrue,
+      );
+      expect(isPushForSession(_session(UserRole.member), null), isTrue);
+    });
+
+    test('a push naming a recipient is not for a signed-out phone', () {
+      expect(
+        isPushForSession(null, {'recipientProfileId': 'profile-1'}),
+        isFalse,
+      );
+    });
+  });
 }

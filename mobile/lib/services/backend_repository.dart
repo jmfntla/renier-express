@@ -1274,6 +1274,19 @@ class BackendRepository {
     );
   }
 
+  /// Stops pushes to this device for the account [accessToken] belongs to.
+  /// Called on sign-out so a shared phone stops showing that account's pushes.
+  Future<void> releaseDeviceToken(
+    String accessToken, {
+    required String token,
+  }) async {
+    await _apiClient.delete(
+      '/notifications/device-token',
+      accessToken: accessToken,
+      data: {'token': token},
+    );
+  }
+
   Future<RiderEarningsSummary> riderEarnings(
     String accessToken, {
     bool forceRefresh = false,

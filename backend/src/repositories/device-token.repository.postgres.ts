@@ -67,6 +67,25 @@ export class PostgresDeviceTokenRepository extends DeviceTokenRepository {
     );
   }
 
+  async deactivateForOtherProfiles(
+    token: string,
+    ownerProfileId: string,
+  ): Promise<void> {
+    await this.pg.query(
+      `UPDATE device_tokens SET is_active = false, updated_at = now()
+       WHERE token = $1 AND profile_id <> $2 AND is_active = true`,
+      [token, ownerProfileId],
+    );
+  }
+
+  async deactivateForProfile(profileId: string, token: string): Promise<void> {
+    await this.pg.query(
+      `UPDATE device_tokens SET is_active = false, updated_at = now()
+       WHERE profile_id = $1 AND token = $2 AND is_active = true`,
+      [profileId, token],
+    );
+  }
+
   async listAllForProfile(profileId: string): Promise<DeviceToken[]> {
     const { rows } = await this.pg.query<DeviceTokenRow>(
       'SELECT * FROM device_tokens WHERE profile_id = $1', [profileId],

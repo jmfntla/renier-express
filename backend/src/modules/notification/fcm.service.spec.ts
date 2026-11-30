@@ -2,6 +2,9 @@ import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { deleteApp, getApps } from 'firebase-admin/app';
 import { DeviceTokenRepository } from '../../repositories/device-token.repository';
+import { InMemoryDeviceTokenRepository } from '../../repositories/device-token.repository.memory';
+import { InMemoryUnitOfWork } from '../../repositories/unit-of-work.memory';
+import { AppStore } from '../../store/app.store';
 import { FcmService } from './fcm.service';
 import { LogPushTransport } from './transports/log.transport';
 
@@ -35,6 +38,8 @@ function deviceTokens(activeCount = 0): DeviceTokenRepository {
     listForProfile: jest.fn().mockResolvedValue([]),
     listAllForProfile: jest.fn().mockResolvedValue([]),
     deactivate: jest.fn(),
+    deactivateForOtherProfiles: jest.fn(),
+    deactivateForProfile: jest.fn(),
     countActive: jest.fn().mockResolvedValue(activeCount),
     countExpired: jest.fn().mockResolvedValue(0),
     pruneExpired: jest.fn().mockResolvedValue(0),
@@ -45,7 +50,11 @@ function build(
   values: Record<string, string | undefined>,
   activeCount = 0,
 ): FcmService {
-  return new FcmService(deviceTokens(activeCount), config(values));
+  return new FcmService(
+    deviceTokens(activeCount),
+    config(values),
+    new InMemoryUnitOfWork(),
+  );
 }
 
 const CREDENTIALS = {
@@ -132,6 +141,7 @@ describe('FcmService delivery counters', () => {
     const service = new FcmService(
       repository,
       config({ ...CREDENTIALS, FIREBASE_PRIVATE_KEY: PLACEHOLDER_KEY }),
+      new InMemoryUnitOfWork(),
     );
 
     await service.sendPush('profile-1', 'Out for delivery', 'RE-0055');
@@ -183,6 +193,7 @@ function serviceWithFailingSend(
   const service = new FcmService(
     repository,
     config({ PUSH_TRANSPORT: 'log', ...CREDENTIALS }),
+    new InMemoryUnitOfWork(),
   );
   jest.spyOn(service.transport, 'send').mockRejectedValue(error);
   return { service, deactivate };
@@ -299,6 +310,7 @@ describe('FcmService transport selection', () => {
     const service = new FcmService(
       repository,
       config({ PUSH_TRANSPORT: 'log' }),
+      new InMemoryUnitOfWork(),
     );
 
     await service.sendPush('profile-1', 'Out for delivery', 'RE-0055', {
@@ -414,6 +426,7 @@ describe('FcmService dead-token retirement', () => {
     const service = new FcmService(
       repository,
       config({ PUSH_TRANSPORT: 'log' }),
+      new InMemoryUnitOfWork(),
     );
     jest
       .spyOn(service.transport, 'send')
@@ -448,5 +461,87 @@ describe('FcmService dead-token retirement', () => {
       service.sendPush('profile-1', 'Out for delivery', 'RE-0055'),
     ).resolves.toBeUndefined();
     expect((await service.getStatus()).retired).toBe(1);
+  });
+});
+
+/**
+ * SQA BUG-007: a phone keeps one FCM token across every account that signs in
+ * on it. While that token stayed active under each of them, the next person on
+ * a shared phone received the previous person's account pushes.
+ */
+describe('FcmService device token ownership', () => {
+  function realService() {
+    const repository = new InMemoryDeviceTokenRepository(new AppStore());
+    const service = new FcmService(
+      repository,
+      config({ PUSH_TRANSPORT: 'log' }),
+      new InMemoryUnitOfWork(),
+    );
+    return { repository, service };
+  }
+
+  const PHONE = 'shared-phone-token';
+
+  it('registering a token moves it off every other profile', async () => {
+    const { repository, service } = realService();
+
+    await service.registerToken('victor', PHONE, 'android');
+    await service.registerToken('paolo', PHONE, 'android');
+    await service.registerToken('admin', PHONE, 'android');
+
+    // One token, one active owner: the profile that registered it last.
+    expect(await repository.listForProfile('victor')).toEqual([]);
+    expect(await repository.listForProfile('paolo')).toEqual([]);
+    expect(
+      (await repository.listForProfile('admin')).map((row) => row.token),
+    ).toEqual([PHONE]);
+
+    await service.sendPush('victor', 'Registration approved', 'Welcome');
+    expect((service.transport as LogPushTransport).outbox).toHaveLength(0);
+  });
+
+  it("leaves the registering profile's other devices alone", async () => {
+    const { repository, service } = realService();
+
+    await service.registerToken('victor', 'victor-tablet', 'ios');
+    await service.registerToken('victor', PHONE, 'android');
+
+    expect(
+      (await repository.listForProfile('victor'))
+        .map((row) => row.token)
+        .sort(),
+    ).toEqual([PHONE, 'victor-tablet'].sort());
+  });
+
+  it('releasing a token stops pushes to it for the caller only', async () => {
+    const { repository, service } = realService();
+    await service.registerToken('victor', PHONE, 'android');
+    await service.registerToken('paolo', 'paolo-phone', 'android');
+
+    await service.releaseToken('victor', PHONE);
+    // Someone else naming a token they do not own changes nothing.
+    await service.releaseToken('victor', 'paolo-phone');
+
+    expect(await repository.listForProfile('victor')).toEqual([]);
+    expect(
+      (await repository.listForProfile('paolo')).map((row) => row.token),
+    ).toEqual(['paolo-phone']);
+  });
+
+  it('names the recipient in every push so the app can drop one meant for someone else', async () => {
+    const { service } = realService();
+    await service.registerToken('paolo', PHONE, 'android');
+
+    await service.sendPush('paolo', 'Account suspended', 'Contact support');
+    await service.sendPush('paolo', 'Out for delivery', 'RE-0055', {
+      orderId: 'order-1',
+    });
+
+    const outbox = (service.transport as LogPushTransport).outbox;
+    expect(outbox.map((message) => message.data?.recipientProfileId)).toEqual([
+      'paolo',
+      'paolo',
+    ]);
+    expect(outbox[1].data?.orderId).toBe('order-1');
   });
 });

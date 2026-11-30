@@ -30,6 +30,13 @@ final podOutboxProvider = Provider((ref) => PodOutbox());
 /// Photo drafts are stored separately so they cannot complete a delivery.
 final podDraftStoreProvider = Provider((ref) => PodDraftStore());
 
+/// Where sign-out reads this phone's FCM token from. A provider so tests can
+/// supply one without Firebase.
+final fcmTokenSourceProvider = Provider<Future<String?> Function()>(
+  (ref) =>
+      () => FirebaseMessaging.instance.getToken(),
+);
+
 final unreadNotificationsProvider = StateProvider<bool>((ref) => false);
 
 /// `true` means the member has already seen onboarding (or onboarding is not
@@ -278,7 +285,27 @@ class SessionNotifier extends StateNotifier<SessionUser?> {
   }
 
   void logout() {
+    final accessToken = state?.accessToken;
+    if (accessToken != null && accessToken.isNotEmpty) {
+      // Not awaited: sign-out must never wait on the network or on Firebase.
+      unawaited(_releaseDeviceToken(accessToken));
+    }
     unawaited(_clearSession(announceRouteChange: true));
+  }
+
+  /// Tells the server to stop pushing the signed-out account to this phone.
+  /// A phone has one FCM token whoever is signed in, so without this the next
+  /// person to use it receives this account's pushes (SQA BUG-007). Best
+  /// effort: if it fails, the next account to sign in here takes the token
+  /// over on registration anyway.
+  Future<void> _releaseDeviceToken(String accessToken) async {
+    try {
+      final token = await _ref.read(fcmTokenSourceProvider)();
+      if (token == null || token.isEmpty) return;
+      await _repository.releaseDeviceToken(accessToken, token: token);
+    } catch (_) {
+      // Offline, or Firebase unavailable in local/demo environments.
+    }
   }
 
   Future<void> _restoreSession() async {

@@ -587,10 +587,10 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
   }
 
   void _openMessage(RemoteMessage message) {
-    final route = resolveNotificationRoute(
-      ref.read(sessionProvider),
-      Map<String, dynamic>.from(message.data),
-    );
+    final session = ref.read(sessionProvider);
+    final data = Map<String, dynamic>.from(message.data);
+    if (!isPushForSession(session, data)) return;
+    final route = resolveNotificationRoute(session, data);
     if (route != null && route.isNotEmpty) {
       _router.go(route);
     }
@@ -602,16 +602,16 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
     if (session == null || notification == null) {
       return;
     }
+    final data = Map<String, dynamic>.from(message.data);
+    // Neither the SnackBar nor the tray copy for someone else's push.
+    if (!isPushForSession(session, data)) return;
 
     // Post it to the phone's notification shade too. Android suppresses the
     // tray entry for messages that arrive while the app is in the foreground,
     // so without this the update only ever existed inside the app.
     unawaited(PushNotifications.showForeground(message));
 
-    final route = resolveNotificationRoute(
-      session,
-      Map<String, dynamic>.from(message.data),
-    );
+    final route = resolveNotificationRoute(session, data);
     _scaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Text(notification.title ?? notification.body ?? 'New update'),
@@ -625,7 +625,9 @@ class _RenierExpressAppState extends ConsumerState<RenierExpressApp> {
   /// Routes a tap on a notification this app posted itself, matching what
   /// [FirebaseMessaging.onMessageOpenedApp] does for tray messages.
   void _openLocalNotification(Map<String, dynamic> data) {
-    final route = resolveNotificationRoute(ref.read(sessionProvider), data);
+    final session = ref.read(sessionProvider);
+    if (!isPushForSession(session, data)) return;
+    final route = resolveNotificationRoute(session, data);
     if (route != null && route.isNotEmpty) {
       _router.go(route);
     }
