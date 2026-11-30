@@ -85,6 +85,19 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
     await future;
   }
 
+  /// Retry from the error card.
+  ///
+  /// The FutureBuilder already renders the outcome, including a second
+  /// failure, so the error is dropped here; otherwise a retry while still
+  /// offline would surface as an uncaught async error from the button.
+  Future<void> _retry() async {
+    try {
+      await _refresh();
+    } catch (_) {
+      // Already shown by the FutureBuilder's error branch.
+    }
+  }
+
   /// Background refresh: swaps in already-resolved data so the list does not
   /// flash back through its loading state on every poll.
   Future<void> _silentRefresh() async {
@@ -195,6 +208,14 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
                                 icon: Icons.error_outline_rounded,
                                 title: 'Unable to load orders',
                                 message: describeError(ref, snapshot.error),
+                                action: TestKeys.semantics(
+                                  TestKeys.memberOrdersRetry,
+                                  OutlinedButton(
+                                    key: TestKeys.memberOrdersRetry,
+                                    onPressed: _retry,
+                                    child: const Text('Try again'),
+                                  ),
+                                ),
                               ),
                             )
                           // Nothing to filter yet: this account has never booked, so
@@ -273,8 +294,10 @@ class _MemberOrdersScreenState extends ConsumerState<MemberOrdersScreen>
 
 /// First-run state for an account with no bookings at all.
 ///
-/// [EmptyStateCard] carries no action slot, so the call to action is composed
-/// beside it rather than by widening the shared widget.
+/// The call to action sits under the card rather than in
+/// [EmptyStateCard.action]: it is a full-width primary button with its own
+/// automation id, and moving it into the slot would change both its layout
+/// and the card it belongs to.
 class _FirstBookingEmptyState extends StatelessWidget {
   const _FirstBookingEmptyState({required this.onBook});
 

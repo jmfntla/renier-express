@@ -36,6 +36,7 @@ class _Repository extends BackendRepository {
 
   List<BookingSummary> bookings = [];
   bool failBookings = false;
+  int bookingsCalls = 0;
 
   BookingDetail? detail;
   DeliveryTracking? tracking;
@@ -54,6 +55,7 @@ class _Repository extends BackendRepository {
     int? offset,
     String? search,
   }) async {
+    bookingsCalls++;
     if (failBookings) throw Exception('Bookings unavailable');
     return ResultPage(
       items: bookings,
@@ -457,6 +459,32 @@ void main() {
       await mountOrders(tester, _Repository()..failBookings = true);
       _expectClean(tester);
       expectPublished(tester, TestKeys.memberOrdersError);
+    });
+
+    testWidgets('failed load offers a retry that reloads', (tester) async {
+      final repo = _Repository()..failBookings = true;
+      await mountOrders(tester, repo);
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.memberOrdersRetry);
+
+      // Still offline: the retry fails again and the error card stays, with
+      // no uncaught error escaping the button.
+      final callsBeforeFailedRetry = repo.bookingsCalls;
+      await _tap(tester, find.byKey(TestKeys.memberOrdersRetry));
+      expect(repo.bookingsCalls, callsBeforeFailedRetry + 1);
+      expect(find.byKey(TestKeys.memberOrdersError), findsOneWidget);
+
+      // Back online: the retry reloads and the list replaces the error card.
+      repo
+        ..failBookings = false
+        ..bookings = [_summary('o1', 'confirmed')];
+      final callsBeforeRetry = repo.bookingsCalls;
+      await _tap(tester, find.byKey(TestKeys.memberOrdersRetry));
+      expect(repo.bookingsCalls, callsBeforeRetry + 1);
+      expect(find.byKey(TestKeys.memberOrdersError), findsNothing);
+      expect(find.byKey(TestKeys.memberOrdersRetry), findsNothing);
+      _expectClean(tester);
+      expectPublished(tester, TestKeys.memberOrderItem('o1'));
     });
   });
 

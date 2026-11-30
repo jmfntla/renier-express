@@ -605,6 +605,7 @@ class TestKeys {
   );
   static const loginPasswordVisibility = ValueKey('login.password_visibility');
   static const memberOrdersError = ValueKey('member.orders.error');
+  static const memberOrdersRetry = ValueKey('member.orders.retry');
   static const memberOrdersSearch = ValueKey('member.orders.search');
   static const memberOrdersSearchClear = ValueKey('member.orders.search_clear');
   static ValueKey<String> notificationPreferencesSwitch(
