@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:renier_express/config/test_keys.dart';
 import 'package:renier_express/models/app_models.dart';
 import 'package:renier_express/providers/session_provider.dart';
 import 'package:renier_express/screens/member/member_profile_screen.dart';
@@ -48,13 +49,13 @@ class _Repository extends BackendRepository {
 }
 
 class _Session extends SessionNotifier {
-  _Session(super.repo, super.ref) {
-    state = const SessionUser(
+  _Session(super.repo, super.ref, RegistrationStatus status) {
+    state = SessionUser(
       id: 'member-1',
       fullName: 'Alice Member',
       email: 'member@example.test',
       role: UserRole.member,
-      registrationStatus: RegistrationStatus.approved,
+      registrationStatus: status,
       isActive: true,
       accessToken: 'token',
       emailVerifiedAt: '2026-10-01T00:00:00Z',
@@ -62,7 +63,11 @@ class _Session extends SessionNotifier {
   }
 }
 
-Future<void> _mount(WidgetTester tester, List<String> statuses) async {
+Future<void> _mount(
+  WidgetTester tester,
+  List<String> statuses, {
+  RegistrationStatus registrationStatus = RegistrationStatus.approved,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 1800);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -72,7 +77,9 @@ Future<void> _mount(WidgetTester tester, List<String> statuses) async {
     ProviderScope(
       overrides: [
         backendRepositoryProvider.overrideWithValue(repo),
-        sessionProvider.overrideWith((ref) => _Session(repo, ref)),
+        sessionProvider.overrideWith(
+          (ref) => _Session(repo, ref, registrationStatus),
+        ),
       ],
       child: const MaterialApp(home: Scaffold(body: MemberProfileScreen())),
     ),
@@ -130,6 +137,24 @@ void main() {
     for (final label in ['Total Bookings', 'Completed', 'Active']) {
       _expectStat(tester, label, '0');
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  // The router's pending branch only lets a pending account reach /member and
+  // /member/profile, so a Saved Addresses link would bounce straight back to
+  // the Registration Submitted screen with no message (SQA BUG-004).
+  testWidgets('pending member does not see Saved Addresses', (tester) async {
+    await _mount(tester, [], registrationStatus: RegistrationStatus.pending);
+    expect(find.byKey(TestKeys.memberProfileSavedAddresses), findsNothing);
+    expect(find.text('Saved Addresses'), findsNothing);
+    // The rest of Account Settings is still offered.
+    expect(find.byKey(TestKeys.memberProfileEditProfile), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('approved member still sees Saved Addresses', (tester) async {
+    await _mount(tester, []);
+    expect(find.byKey(TestKeys.memberProfileSavedAddresses), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

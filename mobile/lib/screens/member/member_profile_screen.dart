@@ -76,6 +76,13 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen>
     final registrationStatus =
         session?.registrationStatus ?? RegistrationStatus.pending;
     final isApproved = registrationStatus == RegistrationStatus.approved;
+    // Mirrors the router's pending allow-list (app.dart, the
+    // RegistrationStatus.pending branch of the redirect): a pending account
+    // may only reach /member and /member/profile, so /member/saved-addresses
+    // would bounce it back to the Registration Submitted screen with no
+    // message. Offer the link only once the router will let the tap through.
+    final canOpenSavedAddresses =
+        registrationStatus != RegistrationStatus.pending;
     final memberSince = _memberSinceLabel(session?.createdAt);
 
     return FutureBuilder<List<BookingSummary>>(
@@ -295,13 +302,14 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen>
                                 onTap: () =>
                                     context.push('/account/edit-profile'),
                               ),
-                              _SettingsItem(
-                                icon: Icons.location_on_rounded,
-                                label: 'Saved Addresses',
-                                testKey: TestKeys.memberProfileSavedAddresses,
-                                onTap: () =>
-                                    context.push('/member/saved-addresses'),
-                              ),
+                              if (canOpenSavedAddresses)
+                                _SettingsItem(
+                                  icon: Icons.location_on_rounded,
+                                  label: 'Saved Addresses',
+                                  testKey: TestKeys.memberProfileSavedAddresses,
+                                  onTap: () =>
+                                      context.push('/member/saved-addresses'),
+                                ),
                               _SettingsItem(
                                 icon: Icons.mail_outline_rounded,
                                 label: 'Change Email',
