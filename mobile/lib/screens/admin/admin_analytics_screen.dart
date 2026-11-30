@@ -12,6 +12,8 @@ import '../../services/file_share.dart';
 import '../../utils/philippine_time.dart';
 import '../../utils/simulated_clock.dart';
 import '../../widgets/app_ui.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/info_widgets.dart';
 
 class AdminAnalyticsScreen extends ConsumerStatefulWidget {
   const AdminAnalyticsScreen({super.key});
@@ -275,28 +277,28 @@ class _AdminAnalyticsScreenState extends ConsumerState<AdminAnalyticsScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
-            _StatCard(
+            StatCard(
               label: 'Bookings',
               value: '${data.totalOrders}',
               icon: Icons.inventory_2_outlined,
               iconTint: AppColors.primary,
               iconBg: AppColors.primaryTint,
             ),
-            _StatCard(
+            StatCard(
               label: 'Delivered',
               value: '${data.completedOrders}',
               icon: Icons.check_circle_outline_rounded,
               iconTint: AppStatusColors.success,
               iconBg: AppStatusColors.successTint,
             ),
-            _StatCard(
+            StatCard(
               label: 'Failed attempts',
               value: '${data.failedOrders}',
               icon: Icons.cancel_rounded,
               iconTint: AppStatusColors.warning,
               iconBg: AppStatusColors.warningTint,
             ),
-            _StatCard(
+            StatCard(
               label: 'Completion rate',
               value: '${data.completionRatePercent}%',
               icon: Icons.pie_chart_outline_rounded,
@@ -494,56 +496,6 @@ class _DateRangeChip extends StatelessWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.iconTint,
-    required this.iconBg,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color iconTint;
-  final Color iconBg;
-
-  @override
-  Widget build(BuildContext context) {
-    return SurfaceCard(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IconTile(icon: icon, color: iconTint, background: iconBg, size: 36),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  value,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _VolumeBar extends StatelessWidget {
   const _VolumeBar({
     required this.date,
@@ -664,7 +616,7 @@ class _LeaderboardRow extends StatelessWidget {
                 backgroundColor: AppColors.primaryTint,
                 foregroundColor: AppColors.primary,
                 child: Text(
-                  _initials(entry.riderName),
+                  nameInitials(entry.riderName),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w700,
@@ -695,12 +647,6 @@ class _LeaderboardRow extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length < 2) return parts.first.substring(0, 1).toUpperCase();
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 }
 

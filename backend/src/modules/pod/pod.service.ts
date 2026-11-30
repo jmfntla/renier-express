@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { roundMoney } from '../../common/utils/money';
 import { haversineKm } from '../../common/utils/haversine';
 import { ClockService } from '../../common/clock/clock.service';
 import {
@@ -28,10 +29,6 @@ import { CreatePodDto } from './dto/create-pod.dto';
 @Injectable()
 export class PodService {
   private readonly logger = new Logger(PodService.name);
-
-  private roundMoney(amount: number): number {
-    return Math.round(amount * 100) / 100;
-  }
 
   private formatPhp(amount: number): string {
     return `PHP ${amount.toFixed(2)}`;
@@ -90,9 +87,7 @@ export class PodService {
     }
 
     const amountCollected =
-      dto.amountCollected == null
-        ? undefined
-        : this.roundMoney(dto.amountCollected);
+      dto.amountCollected == null ? undefined : roundMoney(dto.amountCollected);
     const expectedCollectionAmount = order.totalCollectionAmount ?? 0;
     if (
       expectedCollectionAmount > 0 &&

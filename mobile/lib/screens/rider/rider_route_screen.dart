@@ -13,6 +13,7 @@ import '../../widgets/app_ui.dart';
 import '../../widgets/live_refresh.dart';
 import '../../widgets/offline_banner.dart';
 import '../../widgets/route_preview_map.dart';
+import '../../utils/formatters.dart';
 
 class RiderRouteScreen extends ConsumerStatefulWidget {
   const RiderRouteScreen({super.key, this.initialBatchId});
@@ -146,7 +147,8 @@ class _RiderRouteScreenState extends ConsumerState<RiderRouteScreen>
               .map((stop) => stop.batchCode ?? 'Batch')
               .where((value) => value.trim().isNotEmpty)
               .toSet();
-          final screenTitle = stops.every((stop) => stop.batchCode != null) &&
+          final screenTitle =
+              stops.every((stop) => stop.batchCode != null) &&
                   batchLabels.length == 1
               ? batchLabels.first
               : 'Today\'s Route';
@@ -702,7 +704,7 @@ class _RouteStopCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              'COD: ${_formatPhp(stop.totalCollectionAmount ?? 0)}',
+                              'COD: ${formatPhp(stop.totalCollectionAmount ?? 0)}',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: AppColors.primary,
@@ -881,5 +883,3 @@ class _SequenceBadge extends StatelessWidget {
     );
   }
 }
-
-String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';

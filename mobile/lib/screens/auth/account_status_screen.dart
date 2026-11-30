@@ -6,6 +6,7 @@ import '../../config/test_keys.dart';
 import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/info_widgets.dart';
 
 class AccountStatusScreen extends ConsumerWidget {
   const AccountStatusScreen({required this.mode, super.key});
@@ -86,13 +87,13 @@ class AccountStatusScreen extends ConsumerWidget {
                     children: [
                       const SectionHeader(title: 'Account details'),
                       const SizedBox(height: 12),
-                      _InfoRow(
+                      InfoRow(
                         icon: Icons.mail_outline_rounded,
                         label: 'Email',
                         value: user?.email ?? 'Not available',
                       ),
                       const SizedBox(height: 10),
-                      _InfoRow(
+                      InfoRow(
                         icon: Icons.info_outline_rounded,
                         label: 'Status',
                         value: config.statusLabel,
@@ -100,7 +101,7 @@ class AccountStatusScreen extends ConsumerWidget {
                       if (user?.rejectionReason != null &&
                           user!.rejectionReason!.trim().isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        _InfoRow(
+                        InfoRow(
                           icon: Icons.notes_rounded,
                           label: 'Details',
                           value: user.rejectionReason!,
@@ -162,36 +163,4 @@ _AccountStatusConfig _configForMode(String mode, SessionUser? user) {
     tint: AppStatusColors.warningTint,
     accent: AppStatusColors.warning,
   );
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        IconTile.neutral(icon: icon),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 2),
-              Text(value, style: Theme.of(context).textTheme.titleMedium),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }

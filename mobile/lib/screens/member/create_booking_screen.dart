@@ -23,6 +23,7 @@ import '../../widgets/booking_steps/booking_review_section.dart';
 import '../../widgets/booking_steps/parcel_measurements.dart';
 import 'address_form_screen.dart';
 import 'address_picker_screen.dart';
+import '../../utils/formatters.dart';
 
 class CreateBookingScreen extends ConsumerStatefulWidget {
   const CreateBookingScreen({super.key});
@@ -1106,10 +1107,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
             Validators.philippineMobile(value, label: 'Sender phone'),
         decoration: const InputDecoration(
           hintText: '09171234567',
-          prefixIcon: Icon(
-            Icons.phone_rounded,
-            color: AppColors.textSecondary,
-          ),
+          prefixIcon: Icon(Icons.phone_rounded, color: AppColors.textSecondary),
         ),
       ),
     ),
@@ -1196,10 +1194,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
             Validators.philippineMobile(value, label: 'Recipient phone'),
         decoration: const InputDecoration(
           hintText: '09181234567',
-          prefixIcon: Icon(
-            Icons.phone_rounded,
-            color: AppColors.textSecondary,
-          ),
+          prefixIcon: Icon(Icons.phone_rounded, color: AppColors.textSecondary),
         ),
       ),
     ),
@@ -1356,7 +1351,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
+        'Flat delivery fee: ${formatPhp(_flatDeliveryFeePhp)}',
         style: Theme.of(context).textTheme.titleMedium,
       ),
     ),
@@ -1399,7 +1394,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+        'Recipient total due: ${formatPhp(_recipientTotalDue)}',
         style: Theme.of(context).textTheme.titleMedium,
       ),
     ),
@@ -1490,7 +1485,9 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         Text(
           'Size: ${_itemLengthController.text} x ${_itemWidthController.text} x ${_itemHeightController.text} cm',
         ),
-        Text('Weight: ${_weightUnit == WeightUnit.kg ? _itemWeightController.text : (int.tryParse(_itemWeightController.text)?.toString() ?? _itemWeightController.text)} ${_weightUnit == WeightUnit.kg ? 'kg' : 'g'}'),
+        Text(
+          'Weight: ${_weightUnit == WeightUnit.kg ? _itemWeightController.text : (int.tryParse(_itemWeightController.text)?.toString() ?? _itemWeightController.text)} ${_weightUnit == WeightUnit.kg ? 'kg' : 'g'}',
+        ),
         Text('Fragile: ${_isFragile ? "Yes" : "No"}'),
         Text('Keep upright: ${_keepUpright ? "Yes" : "No"}'),
         if (_handlingNotesController.text.trim().isNotEmpty)
@@ -1498,7 +1495,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         Text('Cash on Delivery: ${_paymentOnDelivery ? "Yes" : "No"}'),
         if (_paymentOnDelivery)
           Text(
-            'Item amount to collect: ${_formatPhp(_parseMoney(_codAmountController.text) ?? 0)}',
+            'Item amount to collect: ${formatPhp(_parseMoney(_codAmountController.text) ?? 0)}',
           ),
       ],
     ),
@@ -1526,7 +1523,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Flat delivery fee: ${_formatPhp(_flatDeliveryFeePhp)}',
+            'Flat delivery fee: ${formatPhp(_flatDeliveryFeePhp)}',
             style: Theme.of(
               context,
             ).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
@@ -1536,7 +1533,7 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
             child: Divider(),
           ),
           Text(
-            'Recipient total due: ${_formatPhp(_recipientTotalDue)}',
+            'Recipient total due: ${formatPhp(_recipientTotalDue)}',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
               color: AppColors.primary,
@@ -1618,8 +1615,6 @@ class _CreateBookingScreenState extends ConsumerState<CreateBookingScreen> {
   double get _recipientTotalDue =>
       _flatDeliveryFeePhp +
       (_paymentOnDelivery ? (_parseMoney(_codAmountController.text) ?? 0) : 0);
-
-  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 }
 
 // ── Saved address chip (appears when user has saved addresses) ──────────────

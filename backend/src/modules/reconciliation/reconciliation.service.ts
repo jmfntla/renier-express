@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { roundMoney } from '../../common/utils/money';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { ProofOfDeliveryRepository } from '../../repositories/proof-of-delivery.repository';
 import { RemittanceRepository } from '../../repositories/remittance.repository';
@@ -37,10 +38,6 @@ export class ReconciliationService {
     private readonly notificationService: NotificationService,
   ) {}
 
-  private roundMoney(amount: number): number {
-    return Math.round(amount * 100) / 100;
-  }
-
   async cashPositions(): Promise<{
     positions: RiderCashPosition[];
     totalOutstandingPhp: number;
@@ -58,22 +55,24 @@ export class ReconciliationService {
 
     const positions = riders
       .map((rider) => {
-        const collectedPhp = this.roundMoney(collected[rider.id] ?? 0);
-        const remittedPhp = this.roundMoney(remitted[rider.id] ?? 0);
+        const collectedPhp = roundMoney(collected[rider.id] ?? 0);
+        const remittedPhp = roundMoney(remitted[rider.id] ?? 0);
         return {
           riderProfileId: rider.id,
           riderName: nameByProfileId.get(rider.profileId) ?? 'Unknown rider',
           collectedPhp,
           remittedPhp,
-          outstandingPhp: this.roundMoney(collectedPhp - remittedPhp),
+          outstandingPhp: roundMoney(collectedPhp - remittedPhp),
         };
       })
-      .filter((position) => position.collectedPhp > 0 || position.remittedPhp > 0)
+      .filter(
+        (position) => position.collectedPhp > 0 || position.remittedPhp > 0,
+      )
       .sort((left, right) => right.outstandingPhp - left.outstandingPhp);
 
     return {
       positions,
-      totalOutstandingPhp: this.roundMoney(
+      totalOutstandingPhp: roundMoney(
         positions.reduce((sum, position) => sum + position.outstandingPhp, 0),
       ),
     };
@@ -93,7 +92,7 @@ export class ReconciliationService {
           riderId: pod.riderId,
           expectedPhp: expected,
           collectedPhp: pod.amountCollected ?? 0,
-          shortfallPhp: this.roundMoney(expected - (pod.amountCollected ?? 0)),
+          shortfallPhp: roundMoney(expected - (pod.amountCollected ?? 0)),
           reason: pod.collectionShortfallReason,
           capturedAt: pod.capturedAt,
         };
@@ -121,7 +120,7 @@ export class ReconciliationService {
 
     const remittance = await this.remittances.create({
       riderId: riderProfileId,
-      amountPhp: this.roundMoney(dto.amountPhp),
+      amountPhp: roundMoney(dto.amountPhp),
       remittedOn: dto.remittedOn ?? philippineDateKey(),
       recordedBy: admin.id,
       note: dto.note,

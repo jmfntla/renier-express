@@ -7,6 +7,8 @@ import '../../models/app_models.dart';
 import '../../providers/session_provider.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/app_ui.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/info_widgets.dart';
 
 class AdminRiderDetailScreen extends ConsumerStatefulWidget {
   const AdminRiderDetailScreen({
@@ -59,12 +61,6 @@ class _AdminRiderDetailScreenState
           to: widget.to,
           forceRefresh: true,
         );
-  }
-
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length < 2) return parts.first.substring(0, 1).toUpperCase();
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   String _formatDate(String key) {
@@ -192,7 +188,7 @@ class _AdminRiderDetailScreenState
             backgroundColor: AppColors.primaryTint,
             foregroundColor: AppColors.primary,
             child: Text(
-              _initials(data.riderName),
+              nameInitials(data.riderName),
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 color: AppColors.primary,
                 fontWeight: FontWeight.w700,
@@ -246,28 +242,28 @@ class _AdminRiderDetailScreenState
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       children: [
-        _StatCard(
+        StatCard(
           label: 'Completed',
           value: '${data.completedDeliveries}',
           icon: Icons.check_circle_outline_rounded,
           iconTint: AppStatusColors.success,
           iconBg: AppStatusColors.successTint,
         ),
-        _StatCard(
+        StatCard(
           label: 'Completion rate',
           value: '${data.completionRate}%',
           icon: Icons.pie_chart_outline_rounded,
           iconTint: AppColors.primary,
           iconBg: AppColors.primaryTint,
         ),
-        _StatCard(
+        StatCard(
           label: 'Failed attempts',
           value: '${data.failedAttempts}',
           icon: Icons.cancel_rounded,
           iconTint: AppStatusColors.warning,
           iconBg: AppStatusColors.warningTint,
         ),
-        _StatCard(
+        StatCard(
           label: 'Batches assigned',
           value: '${data.batchesAssigned}',
           icon: Icons.grid_view_rounded,
@@ -311,56 +307,6 @@ class _AdminRiderDetailScreenState
           ),
         ),
       ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.iconTint,
-    required this.iconBg,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color iconTint;
-  final Color iconBg;
-
-  @override
-  Widget build(BuildContext context) {
-    return SurfaceCard(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IconTile(icon: icon, color: iconTint, background: iconBg, size: 36),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  value,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

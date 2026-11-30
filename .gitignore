@@ -15,15 +15,11 @@ backend/.env
 backend/coverage/
 backend/python/venv/
 backend/python/.venv/
-backend/python/__pycache__/
-backend/python/*.pyc
+backend/python/**/__pycache__/
+backend/python/**/*.pyc
+backend/tmp/
 # Trained model artifacts (regenerated on retrain)
 backend/python/models/
-
-# Sandbox runtime state (regenerated per session, not source)
-backend/.sandbox-date
-backend/.sandbox-session.json
-backend/.sandbox-snapshot.json
 
 mobile/.dart_tool/
 mobile/.packages

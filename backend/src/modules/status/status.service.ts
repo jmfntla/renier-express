@@ -22,13 +22,6 @@ import { AiService } from '../ai/ai.service';
 import { SettingsService } from '../settings/settings.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
 
-/**
- * Fallback only. The live value comes from `SettingsService`, which reads the
- * `max_failed_attempts` config key — that key existed but had no readers, so
- * changing it in the admin settings did nothing.
- */
-export const MAX_FAILED_ATTEMPTS = 3;
-
 @Injectable()
 export class StatusService {
   constructor(

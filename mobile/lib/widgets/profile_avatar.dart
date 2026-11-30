@@ -8,6 +8,7 @@ import '../config/design_tokens.dart';
 import '../providers/session_provider.dart';
 import '../utils/error_messages.dart';
 import 'app_ui.dart';
+import '../utils/formatters.dart';
 
 /// A circular profile avatar that displays the signed avatar image when set,
 /// falling back to the user's initials. Tapping it lets the user pick/take a
@@ -170,7 +171,7 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
                   child: hasImage
                       ? null
                       : Text(
-                          _initials(widget.fullName),
+                          nameInitials(widget.fullName),
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(
                                 color: AppColors.primary,
@@ -217,22 +218,6 @@ class _EditableProfileAvatarState extends ConsumerState<EditableProfileAvatar> {
         ),
       ),
     );
-  }
-
-  String _initials(String fullName) {
-    final parts = fullName
-        .split(' ')
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) {
-      return '?';
-    }
-    if (parts.length == 1) {
-      return parts.first.substring(0, 1).toUpperCase();
-    }
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
-        .toUpperCase();
   }
 }
 

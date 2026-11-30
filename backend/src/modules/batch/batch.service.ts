@@ -1,4 +1,5 @@
 import { batchCodeFor } from './batch-code';
+import { haversineKm } from '../../common/utils/haversine';
 import { describeUnassignedStop } from './unassigned-stop';
 import { isAssignableRider } from '../../common/utils/rider-eligibility';
 import {
@@ -24,7 +25,6 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { ProfileRepository } from '../../repositories/profile.repository';
 import { RiderProfileRepository } from '../../repositories/rider-profile.repository';
 import { StopRepository } from '../../repositories/stop.repository';
-import { AppStore } from '../../store/app.store';
 import {
   Batch,
   HubId,
@@ -146,7 +146,6 @@ export class BatchService {
   }
 
   constructor(
-    private readonly store: AppStore,
     private readonly batches: BatchRepository,
     private readonly orders: OrderRepository,
     private readonly stops: StopRepository,
@@ -297,9 +296,7 @@ export class BatchService {
   private async requireEditableBatch(batchId: string): Promise<Batch> {
     const batch = await this.requireBatch(batchId);
     if (batch.isConfirmed) {
-      throw new BadRequestException(
-        'Only draft batches can be edited.',
-      );
+      throw new BadRequestException('Only draft batches can be edited.');
     }
     return batch;
   }
@@ -506,35 +503,12 @@ export class BatchService {
     };
   }
 
-  private haversineKm(
-    lat1: number,
-    lng1: number,
-    lat2: number,
-    lng2: number,
-  ): number {
-    const R = 6371;
-    const dLat = ((lat2 - lat1) * Math.PI) / 180;
-    const dLng = ((lng2 - lng1) * Math.PI) / 180;
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos((lat1 * Math.PI) / 180) *
-        Math.cos((lat2 * Math.PI) / 180) *
-        Math.sin(dLng / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
   private runClusterFallback(
     stops: Stop[],
-    maxStopsPerBatch = this.store.getSystemConfig<number>(
-      'max_stops_per_batch',
-      25,
-    ),
+    maxStopsPerBatch = this.settingsService.getMaxStopsPerBatch(),
   ): ClusterOutput {
-    const eps = this.store.getSystemConfig<number>('dbscan_eps_km', 3);
-    const minSamples = this.store.getSystemConfig<number>(
-      'dbscan_min_samples',
-      2,
-    );
+    const eps = this.settingsService.getDbscanEpsKm();
+    const minSamples = this.settingsService.getDbscanMinSamples();
     const n = stops.length;
 
     const UNVISITED = -2;
@@ -546,7 +520,7 @@ export class BatchService {
       const result: number[] = [];
       for (let i = 0; i < n; i++) {
         if (i === idx) continue;
-        const d = this.haversineKm(
+        const d = haversineKm(
           stops[idx].latitude,
           stops[idx].longitude,
           stops[i].latitude,
@@ -623,7 +597,7 @@ export class BatchService {
     const noiseIds = clusterOutput.noise ?? [];
     const stopById = new Map(hubStops.map((s) => [s.id, s]));
     const maxNoiseMergeDistanceKm = Math.max(
-      this.store.getSystemConfig<number>('dbscan_eps_km', 3) * 1.75,
+      this.settingsService.getDbscanEpsKm() * 1.75,
       4.5,
     );
     const normalizedClusters = validClusters.map((cluster) => ({
@@ -656,7 +630,7 @@ export class BatchService {
 
       for (let i = 0; i < normalizedClusters.length; i += 1) {
         for (const clusterStop of normalizedClusters[i].stops) {
-          const dist = this.haversineKm(
+          const dist = haversineKm(
             noiseStop.latitude,
             noiseStop.longitude,
             clusterStop.latitude,
@@ -929,7 +903,7 @@ export class BatchService {
     let farthestDistance = -1;
     for (let left = 0; left < groups.length; left += 1) {
       for (let right = left + 1; right < groups.length; right += 1) {
-        const distance = this.haversineKm(
+        const distance = haversineKm(
           groups[left].centroidLat,
           groups[left].centroidLng,
           groups[right].centroidLat,
@@ -946,13 +920,13 @@ export class BatchService {
     const leftStopIds: string[] = [];
     const rightStopIds: string[] = [];
     for (const group of groups) {
-      const distanceToA = this.haversineKm(
+      const distanceToA = haversineKm(
         group.centroidLat,
         group.centroidLng,
         groups[seedA].centroidLat,
         groups[seedA].centroidLng,
       );
-      const distanceToB = this.haversineKm(
+      const distanceToB = haversineKm(
         group.centroidLat,
         group.centroidLng,
         groups[seedB].centroidLat,
@@ -1037,7 +1011,7 @@ export class BatchService {
     return compatibleAreas
       .map((area) => {
         const anchor = this.areaAnchors[area];
-        let distance = this.haversineKm(
+        let distance = haversineKm(
           centroidLat,
           centroidLng,
           anchor.latitude,
@@ -1409,14 +1383,8 @@ export class BatchService {
   private async runClusterAsync(
     stops: Stop[],
     targetBatches = 0,
-    maxStopsPerBatch = this.store.getSystemConfig<number>(
-      'max_stops_per_batch',
-      25,
-    ),
-    minStopsPerBatch = this.store.getSystemConfig<number>(
-      'min_stops_per_batch',
-      2,
-    ),
+    maxStopsPerBatch = this.settingsService.getMaxStopsPerBatch(),
+    minStopsPerBatch = this.settingsService.getMinStopsPerBatch(),
     excludedAssignments: Array<{
       stopId: string;
       lat: number;
@@ -1439,11 +1407,8 @@ export class BatchService {
           is_priority: stop.isPriority,
         })),
         params: {
-          eps_km: this.store.getSystemConfig<number>('dbscan_eps_km', 3),
-          min_samples: this.store.getSystemConfig<number>(
-            'dbscan_min_samples',
-            2,
-          ),
+          eps_km: this.settingsService.getDbscanEpsKm(),
+          min_samples: this.settingsService.getDbscanMinSamples(),
           min_stops_per_batch: minStopsPerBatch,
           max_stops_per_batch: maxStopsPerBatch,
           target_batches: targetBatches,
@@ -1532,11 +1497,9 @@ export class BatchService {
     );
 
     const maxStopsPerBatch =
-      dto.maxStopsPerBatch ??
-      this.store.getSystemConfig<number>('max_stops_per_batch', 25);
+      dto.maxStopsPerBatch ?? this.settingsService.getMaxStopsPerBatch();
     const minStopsPerBatch =
-      dto.minStopsPerBatch ??
-      this.store.getSystemConfig<number>('min_stops_per_batch', 2);
+      dto.minStopsPerBatch ?? this.settingsService.getMinStopsPerBatch();
     const existingStopLoad = new Map<string, number>();
     const existingBatchCount = new Map<string, number>();
 
@@ -2074,7 +2037,7 @@ export class BatchService {
 
     if (BatchService.hasBatchStarted(batchStops, orders)) {
       throw new BadRequestException(
-        'This batch is already underway, so the confirmation can\'t be undone. Cancel the affected bookings instead.',
+        "This batch is already underway, so the confirmation can't be undone. Cancel the affected bookings instead.",
       );
     }
 
@@ -2262,14 +2225,10 @@ export class BatchService {
     }
 
     if (sourceBatch?.isConfirmed) {
-      throw new BadRequestException(
-        'Only draft batches can be edited.',
-      );
+      throw new BadRequestException('Only draft batches can be edited.');
     }
     if (targetBatch?.isConfirmed) {
-      throw new BadRequestException(
-        'Only draft batches can receive stops.',
-      );
+      throw new BadRequestException('Only draft batches can receive stops.');
     }
     if (
       targetBatch &&
@@ -2285,9 +2244,7 @@ export class BatchService {
       dto.targetBatchId === undefined &&
       dto.routeSequenceIndex === undefined
     ) {
-      throw new BadRequestException(
-        'No changes to save.',
-      );
+      throw new BadRequestException('No changes to save.');
     }
 
     // A same-day order's pickup and delivery ride in one batch: the rider

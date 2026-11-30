@@ -28,16 +28,6 @@ export function addDaysToDateKey(dateKey: string, days: number): string {
   ].join('-');
 }
 
-export function philippineDayRangeUtc(dateKey: string): {
-  start: Date;
-  end: Date;
-} {
-  const [year, month, day] = dateKey.split('-').map((value) => Number(value));
-  const start = new Date(Date.UTC(year, month - 1, day) - PHILIPPINE_OFFSET_MS);
-  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  return { start, end };
-}
-
 export function matchesPhilippineDate(
   rawIso: string | undefined,
   dateKey: string,

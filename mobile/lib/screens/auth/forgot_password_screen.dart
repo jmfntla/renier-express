@@ -10,6 +10,7 @@ import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/form_scroll.dart';
 import '../../widgets/verification_code_field.dart';
+import '../../widgets/info_widgets.dart';
 
 /// Used only when the API answers without a message of its own. The wording of
 /// the acknowledgement belongs to the backend
@@ -244,7 +245,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            _MessageBanner(message: _error!),
+            MessageBanner(message: _error!),
           ],
           const SizedBox(height: 16),
           TestKeys.semantics(
@@ -358,7 +359,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            _MessageBanner(message: _error!),
+            MessageBanner(message: _error!),
           ],
           const SizedBox(height: 16),
           TestKeys.semantics(
@@ -430,28 +431,3 @@ class _ResetDoneCard extends StatelessWidget {
 
 /// The inline message box used for failures coming back from the API. Matches
 /// the banner the register screen uses for the same job.
-class _MessageBanner extends StatelessWidget {
-  const _MessageBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppStatusColors.errorTint,
-        borderRadius: const BorderRadius.all(AppRadii.sm),
-        border: Border.all(
-          color: AppStatusColors.error.withValues(alpha: 0.28),
-        ),
-      ),
-      child: Text(
-        message,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: AppStatusColors.error),
-      ),
-    );
-  }
-}

@@ -1,4 +1,5 @@
 import { batchCodeFor } from '../batch/batch-code';
+import { roundMoney } from '../../common/utils/money';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { ConfigService } from '@nestjs/config';
@@ -396,10 +397,6 @@ export class RiderService {
     };
   }
 
-  private roundMoney(amount: number): number {
-    return Math.round(amount * 100) / 100;
-  }
-
   async getEarnings(user: Profile) {
     const rider = await this.riderProfiles.getByProfileId(user.id);
     if (!rider) {
@@ -431,7 +428,7 @@ export class RiderService {
     );
 
     const sumEarnings = (stops: typeof completedDeliveryStops) =>
-      this.roundMoney(stops.reduce((total, stop) => total + earnedOn(stop), 0));
+      roundMoney(stops.reduce((total, stop) => total + earnedOn(stop), 0));
 
     const history = last7Days.map((date) => {
       const dayStops = completedDeliveryStops.filter((s) =>

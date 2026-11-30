@@ -21,6 +21,7 @@ import '../../utils/philippine_time.dart';
 import '../../utils/simulated_clock.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_ui.dart';
+import '../../utils/formatters.dart';
 
 class DeliveryPodScreen extends ConsumerStatefulWidget {
   const DeliveryPodScreen({
@@ -433,7 +434,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
       if (expected > 0 && _paymentStatus == 'paid' && amountCollected != null) {
         if (amountCollected > expected) {
           throw Exception(
-            'Amount collected is more than the ${_formatPhp(expected)} due on '
+            'Amount collected is more than the ${formatPhp(expected)} due on '
             'this order. Check the figure and try again.',
           );
         }
@@ -441,7 +442,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
         // reconciles this against the cash the rider hands in.
         if (amountCollected < expected && shortfallReason.isEmpty) {
           throw Exception(
-            'Only ${_formatPhp(amountCollected)} of ${_formatPhp(expected)} was '
+            'Only ${formatPhp(amountCollected)} of ${formatPhp(expected)} was '
             'collected. Give a reason for the shortfall to continue.',
           );
         }
@@ -1135,16 +1136,16 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Item: ${_formatPhp(detail.codAmount ?? 0)}',
+                    'Item: ${formatPhp(detail.codAmount ?? 0)}',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   Text(
-                    'Delivery fee: ${_formatPhp(detail.deliveryFeeAmount ?? 0)}',
+                    'Delivery fee: ${formatPhp(detail.deliveryFeeAmount ?? 0)}',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Total due: ${_formatPhp(detail.totalCollectionAmount ?? 0)}',
+                    'Total due: ${formatPhp(detail.totalCollectionAmount ?? 0)}',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -1196,7 +1197,7 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
                     labelText: 'Reason for short payment',
                     hintText: 'Recipient short on cash, sender to settle',
                     helperText:
-                        'Shortfall: ${_formatPhp(_collectionShortfall(detail))}',
+                        'Shortfall: ${formatPhp(_collectionShortfall(detail))}',
                   ),
                 ),
               ),
@@ -1226,8 +1227,6 @@ class _DeliveryPodScreenState extends ConsumerState<DeliveryPodScreen> {
     }
     return double.tryParse(normalized);
   }
-
-  String _formatPhp(double amount) => 'PHP ${amount.toStringAsFixed(2)}';
 
   Widget _buildMetadataSection(BuildContext context) {
     final locationText = _position == null

@@ -8,6 +8,10 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import {
+  nextReferenceCode,
+  normalizePaymentOnDelivery,
+} from './booking-shared';
 import { haversineKm } from '../../common/utils/haversine';
 import {
   isSameLocation,
@@ -89,43 +93,6 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private roundMoney(amount: number): number {
-    return Math.round(amount * 100) / 100;
-  }
-
-  private normalizePaymentOnDelivery(
-    dto: Pick<
-      CreateIntradayDto,
-      'paymentOnDelivery' | 'codAmount' | 'deliveryFeeAmount'
-    >,
-  ) {
-    const paymentOnDelivery = dto.paymentOnDelivery === true;
-    const codAmount =
-      dto.codAmount == null ? 0 : this.roundMoney(dto.codAmount);
-    const deliveryFeeAmount = this.settingsService.getDeliveryFeePhp();
-
-    if (!paymentOnDelivery) {
-      return {
-        paymentOnDelivery: false,
-        codAmount: undefined,
-        deliveryFeeAmount,
-        totalCollectionAmount: deliveryFeeAmount,
-      };
-    }
-
-    if (codAmount <= 0) {
-      throw new BadRequestException(
-        'Enter the item amount to collect when payment on delivery is enabled',
-      );
-    }
-    return {
-      paymentOnDelivery: true,
-      codAmount,
-      deliveryFeeAmount,
-      totalCollectionAmount: this.roundMoney(codAmount + deliveryFeeAmount),
-    };
-  }
-
   constructor(
     private readonly clock: ClockService,
     private readonly store: AppStore,
@@ -141,17 +108,6 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     private readonly routeService: RouteService,
     private readonly settingsService: SettingsService,
   ) {}
-
-  /**
-   * Draws from the same per-day counter as booking.service. Counting the
-   * day's orders instead handed out numbers the counter would later issue
-   * again, and the next regular booking died on orders_reference_code_key.
-   */
-  private async generateReferenceCode(date: Date): Promise<string> {
-    const dateToken = philippineDateKey(date).replace(/-/g, '');
-    const sequence = await this.referenceCodes.nextSequence(dateToken);
-    return `RE-${dateToken}-${String(sequence).padStart(4, '0')}`;
-  }
 
   async createIntraday(user: Profile, dto: CreateIntradayDto) {
     if (
@@ -276,13 +232,19 @@ export class IntradayService implements OnModuleInit, OnModuleDestroy {
     }
 
     const assignedHub: HubId = dto.pickupLatitude > 14.7 ? 'bulacan' : 'makati';
-    const paymentOnDelivery = this.normalizePaymentOnDelivery(dto);
+    const paymentOnDelivery = normalizePaymentOnDelivery(
+      dto,
+      this.settingsService.getDeliveryFeePhp(),
+    );
     const insertionExpiresAt = new Date(
       Date.now() + INSERTION_RESPONSE_TTL_MS,
     ).toISOString();
 
     const order = await this.orders.create({
-      referenceCode: await this.generateReferenceCode(this.clock.now()),
+      referenceCode: await nextReferenceCode(
+        this.referenceCodes,
+        this.clock.now(),
+      ),
       senderId: user.id,
       recipientName: dto.recipientName,
       recipientContact: dto.recipientContact,
