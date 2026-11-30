@@ -58,6 +58,11 @@ class _Repository extends BackendRepository {
   List<RouteStop> stops = [_stop(1), _stop(2)];
   bool fail = false;
   bool failRoute = false;
+  // Fail one of the two profile-screen loads on its own, to prove a failure in
+  // either future keeps the rider able to sign out.
+  bool failProfile = false;
+  bool failHistory = false;
+  int profileCalls = 0;
   bool bothContacts = false;
   bool sameOrderHistory = false;
   bool emptyHistory = false;
@@ -127,6 +132,7 @@ class _Repository extends BackendRepository {
     bool forceRefresh = false,
   }) async {
     _check();
+    if (failHistory) throw StateError('History unavailable');
     return RiderDeliveryHistory(
       total: emptyHistory ? 0 : 2,
       completed: emptyHistory ? 0 : 2,
@@ -188,7 +194,9 @@ class _Repository extends BackendRepository {
     String accessToken, {
     bool forceRefresh = false,
   }) async {
+    profileCalls++;
     _check();
+    if (failProfile) throw StateError('Profile unavailable');
     return RiderProfileSummary(
       id: 'rider-1',
       profileId: 'user-1',
@@ -932,5 +940,59 @@ void main() {
     );
     _verify(tester);
     expectPublished(tester, TestKeys.riderProfileError);
+  });
+
+  // A rider can always sign out: a failed load must not take Sign Out with it,
+  // or a rider on a shared phone or broken connection is stuck signed in.
+  testWidgets('Rider profile load error still offers Sign Out', (tester) async {
+    await _mount(
+      tester,
+      const RiderProfileScreen(),
+      _Repository()..fail = true,
+    );
+    _verify(tester);
+    expectPublished(tester, TestKeys.riderProfileError);
+    expectPublished(tester, TestKeys.riderProfileLogout);
+    await _tap(tester, TestKeys.riderProfileLogout);
+    _dialog(tester);
+    await _tap(tester, const ValueKey('dialog.cancel'));
+    _verify(tester);
+  });
+
+  testWidgets('Rider profile load error offers a retry that reloads', (
+    tester,
+  ) async {
+    final repo = _Repository()..failProfile = true;
+    await _mount(tester, const RiderProfileScreen(), repo);
+    _verify(tester);
+    expectPublished(tester, TestKeys.riderProfileRetry);
+    // A retry that fails again lands back on the error card, still offering
+    // retry and Sign Out, rather than throwing out of the button.
+    var callsBefore = repo.profileCalls;
+    await _tap(tester, TestKeys.riderProfileRetry);
+    _verify(tester);
+    expect(repo.profileCalls, greaterThan(callsBefore));
+    expectPublished(tester, TestKeys.riderProfileRetry);
+    expectPublished(tester, TestKeys.riderProfileLogout);
+    callsBefore = repo.profileCalls;
+    repo.failProfile = false;
+    await _tap(tester, TestKeys.riderProfileRetry);
+    _verify(tester);
+    expect(repo.profileCalls, greaterThan(callsBefore));
+    expect(find.byKey(TestKeys.riderProfileError), findsNothing);
+    expect(find.byKey(TestKeys.riderProfileRetry), findsNothing);
+    expectPublished(tester, TestKeys.riderProfileAvailabilityToggle);
+    expectPublished(tester, TestKeys.riderProfileLogout);
+  });
+
+  testWidgets('history failure alone still shows Sign Out', (tester) async {
+    await _mount(
+      tester,
+      const RiderProfileScreen(),
+      _Repository()..failHistory = true,
+    );
+    _verify(tester);
+    expectPublished(tester, TestKeys.riderProfileError);
+    expectPublished(tester, TestKeys.riderProfileLogout);
   });
 }
